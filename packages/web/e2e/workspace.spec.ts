@@ -603,7 +603,10 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
   });
   await cdp.send("ServiceWorker.enable");
   await signIn(page);
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+  await page.waitForFunction(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    return active?.state === "activated";
+  });
   await page.getByRole("button", { name: /^Notifications/ }).click();
   await page.getByText("Reminder Settings").click();
   const device = page.getByRole("group", { name: "This Device" });
@@ -625,8 +628,11 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
       const worker = await navigator.serviceWorker.ready;
       return (await worker.getNotifications()).map((note) => note.title);
     });
-  await push({ title: "It Works", body: "", taskId: null, tag: "test" });
-  await expect.poll(shown).toEqual(["It Works"]);
+  // A push sent while the worker starts can get lost; the tag keeps a second one from adding up.
+  await expect(async () => {
+    await push({ title: "It Works", body: "", taskId: null, tag: "test" });
+    await expect.poll(shown, { timeout: 2_000 }).toEqual(["It Works"]);
+  }).toPass();
 
   await device.getByRole("button", { name: "Turn Off" }).click();
   await expect(
