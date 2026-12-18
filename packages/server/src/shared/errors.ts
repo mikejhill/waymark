@@ -9,11 +9,12 @@ export type HttpErrorCode =
   | "forbidden"
   | "notFound"
   | "conflict"
-  | "tooManyRequests";
+  | "tooManyRequests"
+  | "unavailable";
 
 /** An expected failure with an HTTP status and a stable code. */
 export class HttpError extends AppError {
-  readonly status: 400 | 401 | 403 | 404 | 409 | 429;
+  readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 502;
   readonly code: HttpErrorCode;
 
   /**

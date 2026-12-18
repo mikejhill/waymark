@@ -69,3 +69,47 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(asset(event.request));
   }
 });
+
+/** True when someone is looking at Waymark, which then shows the reminder itself. */
+async function isWatched() {
+  const open = await self.clients.matchAll({ type: "window" });
+  return open.some((client) => client.focused);
+}
+
+/** Show a pushed message, unless the open app already does. */
+async function show(message) {
+  if (message.taskId !== null && (await isWatched())) {
+    return;
+  }
+  await self.registration.showNotification(message.title, {
+    body: message.body,
+    tag: message.tag,
+    icon: "/icon-192.png",
+    data: { taskId: message.taskId },
+  });
+}
+
+/** Bring Waymark to the front, or open it, at the notification's task. */
+async function openTask(taskId) {
+  const [client] = await self.clients.matchAll({ type: "window" });
+  if (client === undefined) {
+    const query = taskId === null ? "" : `?task=${encodeURIComponent(taskId)}`;
+    await self.clients.openWindow(`/${query}`);
+    return;
+  }
+  await client.focus();
+  if (taskId !== null) {
+    client.postMessage({ openTask: taskId });
+  }
+}
+
+self.addEventListener("push", (event) => {
+  if (event.data !== null) {
+    event.waitUntil(show(event.data.json()));
+  }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(openTask(event.notification.data?.taskId ?? null));
+});

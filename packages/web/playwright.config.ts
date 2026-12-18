@@ -3,7 +3,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 8787;
-const { WAYMARK_E2E_CHANNEL: channel, CI: ci } = process.env;
+// "chromium" is the full browser; the default headless shell always refuses notifications.
+const { WAYMARK_E2E_CHANNEL: channel = "chromium", CI: ci } = process.env;
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,7 +17,7 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${String(port)}`,
     trace: "off",
     ...devices["Desktop Chrome"],
-    ...(channel === undefined ? {} : { channel }),
+    channel,
   },
   webServer: {
     command: "tsx --conditions=@waymark/source e2e/serve.ts",

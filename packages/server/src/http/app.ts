@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
+import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { Logger } from "../shared/logger.js";
 import type { WorkspaceService } from "../workspace/index.js";
@@ -21,6 +22,7 @@ export interface AppDependencies {
   readonly auth: AuthService;
   readonly workspace: WorkspaceService;
   readonly files: FileService;
+  readonly push: PushService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -39,6 +41,7 @@ const SESSION_COOKIE = "waymark_session";
 const CLIENT_HEADER = "x-waymark-client";
 const MAX_BATCH = 500;
 const FILES_PATH = "/api/files";
+const PUSH_PATH = "/api/push";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -96,6 +99,18 @@ function credentials(body: unknown): { name: string; password: string } {
   return { name, password };
 }
 
+/** Read one non-empty string field from a JSON object. */
+function stringField(body: unknown, name: string): string {
+  const value: unknown =
+    typeof body === "object" && body !== null
+      ? new Map<string, unknown>(Object.entries(body)).get(name)
+      : undefined;
+  if (typeof value !== "string" || value === "") {
+    throw new HttpError(400, "badRequest", `Send ${name} as text`);
+  }
+  return value;
+}
+
 /** Decode a command batch, failing on the first invalid command. */
 function commandBatch(body: unknown): Command[] {
   if (
@@ -134,6 +149,42 @@ function revisionParam(value: string | undefined): number {
     throw new HttpError(400, "badRequest", "since must be a revision number");
   }
   return rev;
+}
+
+/** Add the routes that manage push notifications for a device. */
+function pushRoutes(app: App, push: PushService): void {
+  app.get(PUSH_PATH, (context) =>
+    context.json({ publicKey: push.publicKey() }),
+  );
+
+  app.post(`${PUSH_PATH}/subscribe`, async (context) => {
+    const body = await jsonBody(context);
+    push.subscribe(context.get("user").id, {
+      endpoint: stringField(body, "endpoint"),
+      p256dh: stringField(body, "p256dh"),
+      auth: stringField(body, "auth"),
+    });
+    return context.json({ subscribed: true });
+  });
+
+  app.post(`${PUSH_PATH}/unsubscribe`, async (context) => {
+    const endpoint = stringField(await jsonBody(context), "endpoint");
+    push.unsubscribe(context.get("user").id, endpoint);
+    return context.json({ subscribed: false });
+  });
+
+  app.post(`${PUSH_PATH}/test`, async (context) => {
+    const [failure] = await push.send(context.get("user").id, {
+      title: "Notifications Work",
+      body: "Reminders will look like this.",
+      taskId: null,
+      tag: "test",
+    });
+    if (failure !== undefined) {
+      throw new HttpError(502, "unavailable", failure);
+    }
+    return context.json({ sent: true });
+  });
 }
 
 /** Add the API routes. */
@@ -192,6 +243,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use("/api/sync/*", signedIn);
   app.use(FILES_PATH, signedIn);
   app.use(`${FILES_PATH}/*`, signedIn);
+  app.use(PUSH_PATH, signedIn);
+  app.use(`${PUSH_PATH}/*`, signedIn);
+  pushRoutes(app, deps.push);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

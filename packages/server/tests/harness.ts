@@ -1,8 +1,17 @@
 /** @file Test harness: an app over an in-memory store with a controllable clock. */
 
+import type { Notification } from "@waymark/core";
+
 import { AuthService } from "../src/auth/index.js";
 import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
+import {
+  PushService,
+  type PushSender,
+  type PushSubscription,
+  type SendOutcome,
+  type VapidKeys,
+} from "../src/push/index.js";
 import { ReminderService } from "../src/reminders/index.js";
 import type { Clock } from "../src/shared/clock.js";
 import { Logger } from "../src/shared/logger.js";
@@ -28,6 +37,27 @@ export class FakeClock implements Clock {
   }
 }
 
+/** A push service that records messages, with a switchable outcome. */
+export class FakePushSender implements PushSender {
+  readonly sent: { endpoint: string; message: string }[] = [];
+  outcome: SendOutcome | Error = "sent";
+  #keys = 0;
+
+  /** Make numbered keys. */
+  generateKeys(): VapidKeys {
+    this.#keys++;
+    return { publicKey: `public-${String(this.#keys)}`, privateKey: "private" };
+  }
+
+  /** Record the message. */
+  send(subscription: PushSubscription, message: string): Promise<SendOutcome> {
+    this.sent.push({ endpoint: subscription.endpoint, message });
+    return this.outcome instanceof Error
+      ? Promise.reject(this.outcome)
+      : Promise.resolve(this.outcome);
+  }
+}
+
 /** Everything a test needs. */
 export interface Harness {
   readonly app: ReturnType<typeof createApp>;
@@ -35,6 +65,9 @@ export interface Harness {
   readonly workspace: WorkspaceService;
   readonly files: FileService;
   readonly reminders: ReminderService;
+  /** Notifications handed over for delivery. */
+  readonly delivered: Notification[];
+  readonly pushSender: FakePushSender;
   readonly clock: FakeClock;
   readonly logs: string[];
 }
@@ -48,7 +81,17 @@ export function harness(webDir: string | null = null): Harness {
   const auth = new AuthService(store, clock, (userId) => {
     workspace.initialize(userId);
   });
-  const reminders = new ReminderService(store, workspace, clock);
+  const delivered: Notification[] = [];
+  const reminders = new ReminderService(
+    store,
+    workspace,
+    clock,
+    (_userId, notifications) => {
+      delivered.push(...notifications);
+    },
+  );
+  const pushSender = new FakePushSender();
+  const push = new PushService(store, pushSender, clock);
   const logs: string[] = [];
   const logger = new Logger({ write: (text: string) => logs.push(text) }, () =>
     clock.now(),
@@ -57,12 +100,23 @@ export function harness(webDir: string | null = null): Harness {
     auth,
     workspace,
     files,
+    push,
     logger,
     webDir,
     secureCookies: false,
     version: "test",
   });
-  return { app, store, workspace, files, reminders, clock, logs };
+  return {
+    app,
+    store,
+    workspace,
+    files,
+    reminders,
+    delivered,
+    pushSender,
+    clock,
+    logs,
+  };
 }
 
 /** Send a JSON request with the client header and an optional cookie. */

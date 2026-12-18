@@ -34,6 +34,11 @@ Open <http://localhost:8080> and create the owner account. Put Waymark behind an
 reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true`. Every setting
 is listed in [`.env.example`](.env.example).
 
+Reminders show in the app, and each device can also get them while Waymark is closed: open
+Notifications, then Reminder Settings. Browsers allow that only over HTTPS or on
+`localhost`. Such a reminder goes through the browser maker's push service, encrypted so
+only the device can read it. Nothing is sent unless you turn it on.
+
 The data directory holds `waymark.db` and a `files` folder with comment attachments;
 back up both together.
 

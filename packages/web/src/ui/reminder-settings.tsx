@@ -11,6 +11,7 @@ import {
 
 import { setAutoReminder, setTimeZone } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { PushSettings } from "./push-settings.js";
 
 const CHOICES: readonly (readonly [string, string])[] = [
   [NO_AUTO_REMINDER, "Off"],
@@ -79,6 +80,7 @@ export function ReminderSettings(props: {
           )}
         </p>
       </div>
+      <PushSettings />
     </details>
   );
 }

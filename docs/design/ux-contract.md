@@ -33,6 +33,7 @@ evidence column live in each package's `tests/` folder.
 | UX-21 | Tasks can be dragged to reorder them or into another section, day, priority, project, or label group, in a list or a board of columns, and Alt with the arrow keys moves, nests, and lifts the selected task.   | `UX-21 tasks move by dragging, on a list or a board, and by keyboard`                                                    |
 | UX-22 | Tasks and projects take comments with text, pasted or attached files, and pictures shown in place; comments can be edited and deleted, rows show how many a task has, and search finds tasks by their comments. | `UX-22 comments carry notes and files, and search finds them`                                                            |
 | UX-23 | A reminder written as `!30m` or `!tomorrow 9am`, or the automatic one for a task with a time, alerts once at that moment, can be snoozed or undone, and stays in Notifications until it is read.                | `UX-23 a reminder written in the task line alerts…`; `server/tests/reminders.test.ts`; `core/tests/reminders/`           |
+| UX-24 | Each device can be set to get reminders while Waymark is closed, tried with a test, and turned off again; signing out turns it off.                                                                             | `UX-24 reminders can reach this device while Waymark is closed`; `server/tests/push.test.ts`                             |
 
 ## Visual Design
 

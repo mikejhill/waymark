@@ -55,6 +55,13 @@ export class ServerError extends Error {
   }
 }
 
+/** A device's push address and keys, as the server stores them. */
+export interface PushRegistration {
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
+
 /** Talks to the Waymark API. */
 export interface Transport {
   /** Who is signed in, and whether the server needs setup. */
@@ -71,6 +78,14 @@ export interface Transport {
   send(commands: readonly Command[], since: number): Promise<SendResult>;
   /** Store a file for a comment. */
   upload(file: Blob, name: string): Promise<Attachment>;
+  /** The server's public key for push subscriptions. */
+  pushKey(): Promise<string>;
+  /** Send this account's reminders to a device. */
+  pushSubscribe(registration: PushRegistration): Promise<void>;
+  /** Stop sending to a device. */
+  pushUnsubscribe(endpoint: string): Promise<void>;
+  /** Push a test message to the account's devices. */
+  pushTest(): Promise<void>;
 }
 
 /** What is kept on the device between visits. */

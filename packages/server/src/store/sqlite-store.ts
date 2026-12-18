@@ -37,6 +37,13 @@ export interface FileRecord {
   readonly createdAt: string;
 }
 
+/** A stored device that gets push notifications. */
+export interface PushRecord {
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
+
 /** A previously applied command's outcome, for idempotent retries. */
 export interface CommandRecord {
   readonly rev: number;
@@ -83,6 +90,18 @@ const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX files_by_user ON files (user_id, created_at);`,
   `ALTER TABLE users ADD COLUMN reminders_checked_at TEXT;`,
+  `CREATE TABLE instance (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );
+   CREATE TABLE push_subscriptions (
+     endpoint TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     p256dh TEXT NOT NULL,
+     auth TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX push_by_user ON push_subscriptions (user_id);`,
 ];
 
 /** Read a string column. */
@@ -346,6 +365,61 @@ export class SqliteStore {
       size: integer(row, "size"),
       createdAt: text(row, "created_at"),
     };
+  }
+
+  // ------------------------------------------------------------ push
+
+  /** A value kept for the whole server, or null. */
+  instanceValue(key: string): string | null {
+    const row = this.#db
+      .prepare("SELECT value FROM instance WHERE key = ?")
+      .get(key);
+    return row === undefined ? null : text(row, "value");
+  }
+
+  /** Keep a value for the whole server. */
+  setInstanceValue(key: string, value: string): void {
+    this.#db
+      .prepare(
+        `INSERT INTO instance (key, value) VALUES (?, ?)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      )
+      .run(key, value);
+  }
+
+  /** The devices of a user that get push notifications. */
+  pushSubscriptions(userId: string): PushRecord[] {
+    return this.#db
+      .prepare(
+        "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
+      )
+      .all(userId)
+      .map((row) => ({
+        endpoint: text(row, "endpoint"),
+        p256dh: text(row, "p256dh"),
+        auth: text(row, "auth"),
+      }));
+  }
+
+  /** Record a device; a device belongs to whoever subscribed on it last. */
+  putPushSubscription(userId: string, device: PushRecord, at: string): void {
+    this.#db
+      .prepare(
+        `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (endpoint) DO UPDATE SET
+           user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+      )
+      .run(device.endpoint, userId, device.p256dh, device.auth, at);
+  }
+
+  /** Forget a user's device. */
+  deletePushSubscription(userId: string, endpoint: string): void {
+    this.#db
+      .prepare(
+        "DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
+      )
+      .run(userId, endpoint);
   }
 
   // ------------------------------------------------------------ command log

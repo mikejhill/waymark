@@ -10,6 +10,7 @@ import {
 
 import type { Attachment } from "@waymark/core";
 
+import { PushDevice } from "../push/index.js";
 import {
   SyncEngine,
   type SessionUser,
@@ -150,11 +151,14 @@ function SignedIn(
     [transport],
   );
 
+  const push = useMemo(() => new PushDevice(transport), [transport]);
+
   const signOut = (): void => {
     engine.stop();
-    void Promise.allSettled([transport.signOut(), storage.clear()]).then(
-      onSignedOut,
-    );
+    // Turn push off first: the server only accepts that while signed in.
+    void Promise.allSettled([push.turnOff()])
+      .then(() => Promise.allSettled([transport.signOut(), storage.clear()]))
+      .then(onSignedOut);
   };
 
   return (
@@ -164,6 +168,7 @@ function SignedIn(
         userName={user.name}
         onSignOut={signOut}
         upload={upload}
+        push={push}
       />
     </EngineContext.Provider>
   );

@@ -12,6 +12,7 @@ import {
 import type { Attachment, Priority, Task } from "@waymark/core";
 import { timeZoneNameOf, type Command } from "@waymark/sync";
 
+import type { PushDevice } from "../push/index.js";
 import {
   actionFor,
   arrange,
@@ -62,6 +63,8 @@ export interface WorkspaceScreenProps {
   readonly onSignOut: () => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;
+  /** Push notifications on this device. */
+  readonly push: PushDevice;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -92,6 +95,44 @@ function useViewRef(): [ViewRef, (ref: ViewRef) => void] {
   return [ref, navigate];
 }
 
+/** The task a pressed notification named in the address, if any. */
+function taskFromAddress(): string | null {
+  return new URLSearchParams(window.location.search).get("task");
+}
+
+/** The task id in a service worker's message, or null for any other message. */
+function taskInMessage(data: unknown): string | null {
+  return typeof data === "object" &&
+    data !== null &&
+    "openTask" in data &&
+    typeof data.openTask === "string"
+    ? data.openTask
+    : null;
+}
+
+/** Open the task of a notification pressed while the app is already open. */
+function useOpenFromNotification(open: (taskId: string) => void): void {
+  useEffect(() => {
+    // Drop the task from the address so a reload does not open it again.
+    if (window.location.search !== "") {
+      window.history.replaceState(null, "", `/${window.location.hash}`);
+    }
+    if (!("serviceWorker" in navigator)) {
+      return;
+    }
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      const taskId = taskInMessage(event.data);
+      if (taskId !== null) {
+        open(taskId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
+  }, [open]);
+}
+
 /** A copy of a set with one id added, or removed if it was there. */
 function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   const next = new Set(set);
@@ -110,7 +151,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [viewRef, navigate] = useViewRef();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [marks, setMarks] = useState<ReadonlySet<string>>(() => new Set());
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState(taskFromAddress);
+  useOpenFromNotification(setOpenId);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const [notifications, setNotifications] = useState(false);
@@ -190,8 +232,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       },
       notify,
       upload: props.upload,
+      push: props.push,
     }),
-    [engine, navigate, notify, props.upload],
+    [engine, navigate, notify, props.upload, props.push],
   );
 
   const undo = useCallback(() => {

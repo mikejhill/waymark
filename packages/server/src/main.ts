@@ -9,6 +9,7 @@ import { serve } from "@hono/node-server";
 import { AuthService } from "./auth/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
+import { PushService, WebPushSender } from "./push/index.js";
 import { ReminderService } from "./reminders/index.js";
 import { systemClock } from "./shared/clock.js";
 import { loadConfig } from "./shared/config.js";
@@ -18,6 +19,7 @@ import { WorkspaceService } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
+const PROJECT_URL = "https://github.com/mikejhill/waymark";
 
 const metadata: unknown = createRequire(import.meta.url)("../package.json");
 const version =
@@ -32,7 +34,32 @@ const logger = new Logger(process.stderr);
 const config = loadConfig(process.env, process.cwd());
 const store = new SqliteStore(config.dataDir);
 const workspace = new WorkspaceService(store, systemClock);
-const reminders = new ReminderService(store, workspace, systemClock);
+const push = new PushService(
+  store,
+  // Push services accept only an https contact, so a plain http address cannot be used.
+  new WebPushSender(
+    config.publicUrl?.startsWith("https:") === true
+      ? config.publicUrl
+      : PROJECT_URL,
+  ),
+  systemClock,
+);
+const reminders = new ReminderService(
+  store,
+  workspace,
+  systemClock,
+  (userId, notifications) => {
+    for (const { id, title, taskId } of notifications) {
+      void push
+        .send(userId, { title, body: "Reminder", taskId, tag: id })
+        .then((failures) => {
+          for (const error of failures) {
+            logger.log("error", "Could not push a reminder", { error });
+          }
+        });
+    }
+  },
+);
 const files = new FileService(
   store,
   new DiskBlobs(path.join(config.dataDir, "files")),
@@ -81,6 +108,7 @@ const app = createApp({
   auth,
   workspace,
   files,
+  push,
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,

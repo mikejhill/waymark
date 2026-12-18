@@ -1,0 +1,78 @@
+/** @file The setting that sends reminders to this device even when Waymark is closed. */
+
+import { useEffect, useState, type ReactElement } from "react";
+
+import type { PushState } from "../push/index.js";
+import { useController } from "./controller.js";
+
+const EXPLANATIONS: Readonly<Record<PushState, string>> = {
+  on: "Reminders reach this device even when Waymark is closed.",
+  off: "Get reminders on this device even when Waymark is closed. They travel encrypted through your browser maker's push service.",
+  blocked:
+    "This browser blocks notifications from Waymark. Allow them in the browser's site settings first.",
+  unsupported:
+    "Notifications need HTTPS and a browser that supports them. On an iPhone or iPad, add Waymark to the Home Screen first.",
+};
+
+/** Turn push notifications on or off here, and try them. */
+export function PushSettings(): ReactElement | null {
+  const { push, notify } = useController();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    push.state().then(setState, () => {
+      setState("unsupported");
+    });
+  }, [push]);
+  const run = (work: () => Promise<PushState>): void => {
+    setBusy(true);
+    work()
+      .then(setState, (error: unknown) => {
+        notify(
+          `Couldn't do that: ${error instanceof Error ? error.message : "try again"}`,
+        );
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  const action = (
+    label: string,
+    className: string,
+    work: () => Promise<PushState>,
+  ): ReactElement => (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      onClick={() => {
+        run(work);
+      }}
+    >
+      {label}
+    </button>
+  );
+  if (state === null) {
+    return null;
+  }
+  return (
+    <div className="field" role="group" aria-label="This Device">
+      <span>This Device</span>
+      <p className="hint">{EXPLANATIONS[state]}</p>
+      <div className="notification-actions">
+        {state === "off"
+          ? action("Turn On Notifications", "small", () => push.turnOn())
+          : null}
+        {state === "on" ? (
+          <>
+            {action("Send a Test", "small", async () => {
+              await push.test();
+              return "on";
+            })}
+            {action("Turn Off", "quiet small", () => push.turnOff())}
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
