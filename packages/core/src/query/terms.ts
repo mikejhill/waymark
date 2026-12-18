@@ -150,6 +150,12 @@ export function assigneeTerm(pattern: RegExp | null): Term {
   });
 }
 
+/** Assigned to anyone. */
+export const assignedTerm: Term = term(
+  "assigned",
+  (task) => (task.assigneeId ?? null) !== null,
+);
+
 /** Assigned to nobody. */
 export const unassignedTerm: Term = term(
   "unassigned",

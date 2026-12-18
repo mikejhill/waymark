@@ -10,6 +10,7 @@ import { QueryError } from "../shared/errors.js";
 
 import {
   allTerm,
+  assignedTerm,
   assigneeTerm,
   createdTerm,
   deadlineTerm,
@@ -166,7 +167,7 @@ const FIXED_TERMS: ReadonlyMap<string, Term> = new Map<string, Term>([
   ["no deadline", noDeadlineTerm],
   ["no labels", noLabelsTerm],
   ["no priority", priorityTerm(4)],
-  ["assigned", assigneeTerm(/^/)],
+  ["assigned", assignedTerm],
   ["unassigned", unassignedTerm],
   ["mine", mineTerm],
   ["+me", assigneeTerm(null)],
