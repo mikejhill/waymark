@@ -1,6 +1,6 @@
 {
   "name": "@waymark/core",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Waymark domain core: task line grammar, recurrence, query language, and ordering.",
   "type": "module",

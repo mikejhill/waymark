@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/mikejhill/waymark/compare/v0.6.0...v0.7.0) (2026-12-18)
+
+
+### Features
+
+* add a public API with personal tokens ([#34](https://github.com/mikejhill/waymark/issues/34)) ([ed44b88](https://github.com/mikejhill/waymark/commit/ed44b88ac2b76aaf828755a1316b9ac6d63723ff))
+* add tasks by email ([#37](https://github.com/mikejhill/waymark/issues/37)) ([d253f53](https://github.com/mikejhill/waymark/commit/d253f5318f1a79d83d60c8896c0b24378b341e16))
+* add webhooks ([#36](https://github.com/mikejhill/waymark/issues/36)) ([515a8cf](https://github.com/mikejhill/waymark/commit/515a8cfa1ee962cd911346e232db55d5b096106f))
+* import lists from other task managers ([#38](https://github.com/mikejhill/waymark/issues/38)) ([b955778](https://github.com/mikejhill/waymark/commit/b9557782b03d2d1530aed7f8d02767e2e2371c9b))
+
 ## [0.6.0](https://github.com/mikejhill/waymark/compare/v0.5.0...v0.6.0) (2026-12-18)
 
 
