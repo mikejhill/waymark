@@ -165,4 +165,15 @@ export class HttpTransport implements Transport {
   async pushTest(): Promise<void> {
     await this.#request("POST", "/api/push/test", {});
   }
+
+  /** Whether the server can send email. */
+  async mailConfigured(): Promise<boolean> {
+    return (await this.#request<{ configured: boolean }>("GET", "/api/mail"))
+      .configured;
+  }
+
+  /** Email a test message to the account's address. */
+  async mailTest(): Promise<void> {
+    await this.#request("POST", "/api/mail/test", {});
+  }
 }

@@ -114,8 +114,9 @@ export interface Comment extends EntityBase {
 
 /** A reminder that went off, kept until it is read. */
 export interface Notification extends EntityBase {
-  readonly taskId: string;
-  /** The task's title when the reminder went off. */
+  /** The task to act on, or null for the daily plan. */
+  readonly taskId: string | null;
+  /** The task's title when the reminder went off, or what the plan holds. */
   readonly title: string;
   /** When the reminder was set for. */
   readonly at: string;

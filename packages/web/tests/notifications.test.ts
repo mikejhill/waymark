@@ -2,13 +2,16 @@
 
 import { describe, expect, it } from "vitest";
 
-import { autoReminderOf, timeZoneOf } from "@waymark/sync";
+import { autoReminderOf, emailOf, timeZoneOf } from "@waymark/sync";
 
 import {
   addTask,
+  isEmailAddress,
   markRead,
   nextReminder,
   setAutoReminder,
+  setDailyPlan,
+  setEmail,
   setTimeZone,
   shownNotifications,
   snooze,
@@ -130,6 +133,38 @@ describe("the next reminder", () => {
       ws.run(snooze(ws.context(), late, until));
     }
     expect(nextReminder(ws.state, now, MINUTE)).toEqual(until);
+  });
+});
+
+describe("the daily plan", () => {
+  it("counts as the next reminder until it arrives", () => {
+    const ws = workspace();
+    ws.run(setDailyPlan(ws.context(), "10:00"));
+    const before = new Date("2026-12-17T09:30:00.000Z");
+    const at = new Date("2026-12-17T10:00:00.000Z");
+    expect(nextReminder(ws.state, before, 60 * MINUTE)).toEqual(at);
+    expect(nextReminder(ws.state, at, 60 * MINUTE)).toBeNull();
+  });
+});
+
+describe("email addresses", () => {
+  it("can be set and cleared", () => {
+    const ws = workspace();
+    ws.run(setEmail(ws.context(), "mika@example.com"));
+    expect(emailOf(ws.state)).toBe("mika@example.com");
+    ws.run(setEmail(ws.context(), ""));
+    expect(emailOf(ws.state)).toBeNull();
+  });
+
+  it.each([
+    ["mika@example.com", true],
+    ["mika+tasks@mail.example.com", true],
+    ["mika", false],
+    ["mika@example", false],
+    ["mika@example.com, sam@example.com", false],
+    ["Mika <mika@example.com>", false],
+  ])("judges %s", (text, valid) => {
+    expect(isEmailAddress(text)).toBe(valid);
   });
 });
 

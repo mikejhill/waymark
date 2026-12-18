@@ -34,6 +34,7 @@ evidence column live in each package's `tests/` folder.
 | UX-22 | Tasks and projects take comments with text, pasted or attached files, and pictures shown in place; comments can be edited and deleted, rows show how many a task has, and search finds tasks by their comments. | `UX-22 comments carry notes and files, and search finds them`                                                            |
 | UX-23 | A reminder written as `!30m` or `!tomorrow 9am`, or the automatic one for a task with a time, alerts once at that moment, can be snoozed or undone, and stays in Notifications until it is read.                | `UX-23 a reminder written in the task line alerts…`; `server/tests/reminders.test.ts`; `core/tests/reminders/`           |
 | UX-24 | Each device can be set to get reminders while Waymark is closed, tried with a test, and turned off again; signing out turns it off.                                                                             | `UX-24 reminders can reach this device while Waymark is closed`; `server/tests/push.test.ts`                             |
+| UX-25 | One notification a day can say what is due and overdue, at a chosen hour and only when there is something; it and reminders can also come by email once the owner sets a mail server.                           | `UX-25 a daily plan and email can be turned on and tried`; `server/tests/mail.test.ts`                                   |
 
 ## Visual Design
 

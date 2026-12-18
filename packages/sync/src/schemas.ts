@@ -181,7 +181,7 @@ export const commentSchema = commentBodySchema
 /** A reminder that went off. */
 export const notificationSchema = z.object({
   ...base,
-  taskId: id,
+  taskId: id.nullable(),
   title: z.string().min(1).max(500),
   at: timestamp,
   readAt: timestamp.nullable(),
@@ -191,7 +191,7 @@ export const notificationSchema = z.object({
 /** One account setting. */
 export const settingSchema = z.object({
   ...base,
-  id: z.enum(["homeView", "timeZone", "autoReminder"]),
+  id: z.enum(["homeView", "timeZone", "autoReminder", "email", "dailyPlan"]),
   value: z.string().max(1024),
 }) satisfies z.ZodType<Setting>;
 

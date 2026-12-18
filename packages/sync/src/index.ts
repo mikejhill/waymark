@@ -9,6 +9,7 @@ export {
   type PutTarget,
   type UpdateTarget,
 } from "./commands.js";
+export { isActiveTask, planFor, type DailyPlan } from "./plan.js";
 export { CommandError, type CommandErrorCode } from "./errors.js";
 export {
   dueSchema,
@@ -41,6 +42,8 @@ export {
 } from "./validate.js";
 export {
   autoReminderOf,
+  dailyPlanOf,
+  emailOf,
   DEFAULT_AUTO_REMINDER,
   NO_AUTO_REMINDER,
   timeZoneNameOf,

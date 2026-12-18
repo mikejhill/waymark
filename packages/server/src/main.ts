@@ -5,10 +5,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { serve } from "@hono/node-server";
+import type { Notification } from "@waymark/core";
 
 import { AuthService } from "./auth/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
+import { MailService, SmtpSender } from "./mail/index.js";
 import { PushService, WebPushSender } from "./push/index.js";
 import { ReminderService } from "./reminders/index.js";
 import { systemClock } from "./shared/clock.js";
@@ -44,19 +46,37 @@ const push = new PushService(
   ),
   systemClock,
 );
+const mail = new MailService(
+  config.smtp === null
+    ? null
+    : new SmtpSender(config.smtp.url, config.smtp.from),
+  workspace,
+  systemClock,
+  config.publicUrl,
+  (error) => {
+    logger.log("error", "Could not send email", { error });
+  },
+);
+
+/** Push a notification to the user's devices; failures are logged, not retried. */
+const deliver = async (
+  userId: string,
+  { id, title, taskId }: Notification,
+): Promise<void> => {
+  const body = taskId === null ? "" : "Reminder";
+  const failures = await push.send(userId, { title, body, taskId, tag: id });
+  for (const error of failures) {
+    logger.log("error", "Could not push a reminder", { error });
+  }
+};
 const reminders = new ReminderService(
   store,
   workspace,
   systemClock,
   (userId, notifications) => {
-    for (const { id, title, taskId } of notifications) {
-      void push
-        .send(userId, { title, body: "Reminder", taskId, tag: id })
-        .then((failures) => {
-          for (const error of failures) {
-            logger.log("error", "Could not push a reminder", { error });
-          }
-        });
+    for (const notification of notifications) {
+      void deliver(userId, notification);
+      void mail.deliver(userId, notification);
     }
   },
 );
@@ -109,6 +129,7 @@ const app = createApp({
   workspace,
   files,
   push,
+  mail,
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,

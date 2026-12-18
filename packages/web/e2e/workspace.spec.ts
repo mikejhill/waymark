@@ -626,3 +626,35 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
     device.getByRole("button", { name: "Turn On Notifications" }),
   ).toBeVisible();
 });
+
+test("UX-25 a daily plan and email can be turned on and tried", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await page.getByText("Reminder Settings").click();
+  await page.getByLabel("Daily Plan").selectOption("8am");
+  const email = page.getByRole("group", { name: "Email" });
+  await email.getByRole("button", { name: "Set Address" }).click();
+  const input = email.getByRole("textbox", { name: "Set Address" });
+  await input.fill("nobody");
+  await input.press("Enter");
+  await expect(
+    page.getByText('"nobody" is not an email address.'),
+  ).toBeVisible();
+  await email.getByRole("button", { name: "Set Address" }).click();
+  await input.fill("sam@example.com");
+  await input.press("Enter");
+  await synced(page);
+  await email.getByRole("button", { name: "Send a Test" }).click();
+  await expect(page.getByText("Sent a test to sam@example.com.")).toBeVisible();
+  await page.reload();
+  await synced(page);
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await page.getByText("Reminder Settings").click();
+  await expect(page.getByLabel("Daily Plan")).toHaveValue("08:00");
+  await email.getByRole("button", { name: "Turn Off" }).click();
+  await expect(
+    email.getByRole("button", { name: "Set Address" }),
+  ).toBeVisible();
+});

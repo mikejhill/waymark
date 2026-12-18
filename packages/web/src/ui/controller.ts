@@ -14,6 +14,14 @@ export interface RunOptions {
   readonly silent?: boolean;
 }
 
+/** What the app can ask about the server's email. */
+export interface MailActions {
+  /** Whether the server can send email. */
+  readonly configured: () => Promise<boolean>;
+  /** Email a test message to the account's address. */
+  readonly test: () => Promise<void>;
+}
+
 /** Actions shared by every part of the workspace screen. */
 export interface Controller {
   /** A fresh action context for building commands. */
@@ -34,6 +42,8 @@ export interface Controller {
   readonly upload: (file: File) => Promise<Attachment>;
   /** Push notifications on this device. */
   readonly push: PushDevice;
+  /** Email from the server. */
+  readonly mail: MailActions;
 }
 
 /** The controller from context. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
-import type { Notification } from "@waymark/core";
+import type { Notification, Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
@@ -50,6 +50,16 @@ function runRead(controller: Controller, notification: Notification): void {
   controller.run(markRead(controller.context(), [notification]), null);
 }
 
+/** Go to what a notification is about: its task, or Today for the daily plan. */
+function runOpen(controller: Controller, notification: Notification): void {
+  runRead(controller, notification);
+  if (notification.taskId === null) {
+    controller.navigate({ kind: "builtin", id: "today" });
+  } else {
+    controller.openTask(notification.taskId);
+  }
+}
+
 /** Snooze buttons, and a box for any other time. */
 function Snooze(props: { readonly notification: Notification }): ReactElement {
   const controller = useController();
@@ -82,6 +92,46 @@ function Snooze(props: { readonly notification: Notification }): ReactElement {
   );
 }
 
+/** Snooze and Complete, or a note that the task is already done. */
+function NotificationActions(props: {
+  readonly notification: Notification;
+  /** The task it is about; undefined for the daily plan. */
+  readonly task: Task | undefined;
+}): ReactElement {
+  const controller = useController();
+  const { notification, task } = props;
+  if (task !== undefined && task.completedAt !== null) {
+    return (
+      <div className="notification-actions">
+        <span className="count">Completed</span>
+      </div>
+    );
+  }
+  return (
+    <div className="notification-actions">
+      <Snooze notification={notification} />
+      {task?.uncompletable === false ? (
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            const context = controller.context();
+            controller.run(
+              [
+                ...markRead(context, [notification]),
+                ...toggleComplete(context, task),
+              ],
+              "Completed task",
+            );
+          }}
+        >
+          Complete
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** One notification in the list. */
 function NotificationItem(props: {
   readonly notification: Notification;
@@ -90,17 +140,15 @@ function NotificationItem(props: {
 }): ReactElement {
   const controller = useController();
   const { notification } = props;
-  const task = props.state.task.get(notification.taskId);
+  const task = props.state.task.get(notification.taskId ?? "");
   const unread = notification.readAt === null;
-  const open = task?.completedAt === null;
   return (
     <li className={`notification${unread ? " unread" : ""}`}>
       <button
         type="button"
         className="notification-title"
         onClick={() => {
-          runRead(controller, notification);
-          controller.openTask(notification.taskId);
+          runOpen(controller, notification);
           props.onClose();
         }}
       >
@@ -110,28 +158,7 @@ function NotificationItem(props: {
       <time dateTime={notification.at}>
         {WHEN.format(new Date(notification.at))}
       </time>
-      <div className="notification-actions">
-        {open ? <Snooze notification={notification} /> : null}
-        {open && !task.uncompletable ? (
-          <button
-            type="button"
-            className="small"
-            onClick={() => {
-              const context = controller.context();
-              controller.run(
-                [
-                  ...markRead(context, [notification]),
-                  ...toggleComplete(context, task),
-                ],
-                "Completed task",
-              );
-            }}
-          >
-            Complete
-          </button>
-        ) : null}
-        {open ? null : <span className="count">Completed</span>}
-      </div>
+      <NotificationActions notification={notification} task={task} />
     </li>
   );
 }
@@ -237,7 +264,9 @@ function ReminderAlert(props: {
   return (
     <div className="reminder-alert" role="alert" key={arrivalKey(latest)}>
       <p>
-        <span className="count">Reminder</span>
+        <span className="count">
+          {latest.taskId === null ? "Daily Plan" : "Reminder"}
+        </span>
         <strong>{latest.title}</strong>
       </p>
       <div className="notification-actions">
@@ -245,8 +274,7 @@ function ReminderAlert(props: {
           type="button"
           className="primary small"
           onClick={() => {
-            runRead(controller, latest);
-            controller.openTask(latest.taskId);
+            runOpen(controller, latest);
           }}
         >
           Open

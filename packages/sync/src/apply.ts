@@ -182,7 +182,7 @@ function attachedTo(state: WorkspaceState, refs: readonly Change[]): Change[] {
     .filter((comment) => owners.has(comment.taskId ?? comment.projectId ?? ""))
     .map((comment) => changeOf("comment", comment.id, comment));
   const notifications = [...state.notification.values()]
-    .filter((notification) => owners.has(notification.taskId))
+    .filter((notification) => owners.has(notification.taskId ?? ""))
     .map((notification) =>
       changeOf("notification", notification.id, notification),
     );

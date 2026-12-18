@@ -1,0 +1,183 @@
+/** @file Email: writes reminders and the daily plan as plain text and sends them to the account's address. */
+
+import {
+  formatDateText,
+  formatTimeShort,
+  parseIsoDate,
+  parseTime,
+  type Notification,
+  type Task,
+} from "@waymark/core";
+import { emailOf, planFor, type WorkspaceState } from "@waymark/sync";
+
+import type { Clock } from "../shared/clock.js";
+import { HttpError } from "../shared/errors.js";
+import type { WorkspaceService } from "../workspace/index.js";
+
+/** One plain-text message. */
+export interface Mail {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+/** Hands messages to a mail server; rejects when that fails. */
+export interface MailSender {
+  /** Send one message. */
+  send(mail: Mail): Promise<void>;
+}
+
+/** A task's date and time in words, or an empty string without a date. */
+function dueWords(task: Task): string {
+  if (task.due === null) {
+    return "";
+  }
+  const date = formatDateText(parseIsoDate(task.due.date));
+  return task.due.time === null
+    ? date
+    : `${date} at ${formatTimeShort(parseTime(task.due.time))}`;
+}
+
+/** Sends a user's notifications by email when the server and the account are set up for it. */
+export class MailService {
+  readonly #sender: MailSender | null;
+  readonly #workspace: WorkspaceService;
+  readonly #clock: Clock;
+  readonly #publicUrl: string | null;
+  readonly #onError: (message: string) => void;
+
+  /**
+   * Create the service.
+   * @param sender - The mail server, or null when the owner set none up.
+   * @param workspace - The users' tasks and settings.
+   * @param clock - The time source.
+   * @param publicUrl - Where people reach this server, for links; or null to leave links out.
+   * @param onError - Told why the mail server refused a message.
+   */
+  constructor(
+    sender: MailSender | null,
+    workspace: WorkspaceService,
+    clock: Clock,
+    publicUrl: string | null,
+    onError: (message: string) => void,
+  ) {
+    this.#sender = sender;
+    this.#workspace = workspace;
+    this.#clock = clock;
+    this.#publicUrl = publicUrl;
+    this.#onError = onError;
+  }
+
+  /** Whether the owner set up a mail server. */
+  get configured(): boolean {
+    return this.#sender !== null;
+  }
+
+  /** Email a notification, if the account has an address; returns whether it was sent. */
+  async deliver(userId: string, notification: Notification): Promise<boolean> {
+    const state = this.#workspace.state(userId);
+    const to = emailOf(state);
+    if (this.#sender === null || to === null) {
+      return false;
+    }
+    const text =
+      notification.taskId === null
+        ? this.#planText(state)
+        : this.#reminderText(state, notification.taskId);
+    // Line breaks cannot appear in a subject.
+    const subject = notification.title.replaceAll(/\s+/g, " ");
+    return this.#send(this.#sender, {
+      to,
+      subject: notification.taskId === null ? subject : `Reminder: ${subject}`,
+      text,
+    });
+  }
+
+  /** Send a message; returns whether the mail server took it. */
+  async #send(sender: MailSender, mail: Mail): Promise<boolean> {
+    try {
+      await sender.send(mail);
+      return true;
+    } catch (error: unknown) {
+      this.#onError(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  /**
+   * Send a test message to the account's address.
+   * @throws HttpError when email is not set up, or the mail server refuses.
+   */
+  async test(userId: string): Promise<void> {
+    const to = emailOf(this.#workspace.state(userId));
+    if (this.#sender === null || to === null) {
+      throw new HttpError(409, "conflict", "Set up email first");
+    }
+    const sent = await this.#send(this.#sender, {
+      to,
+      subject: "Waymark Email Works",
+      text: "Reminders and your daily plan will arrive at this address.\n",
+    });
+    if (!sent) {
+      throw new HttpError(
+        502,
+        "unavailable",
+        "The mail server did not accept the message; the server log says why",
+      );
+    }
+  }
+
+  /** The body of a reminder. */
+  #reminderText(state: WorkspaceState, taskId: string): string {
+    const task = state.task.get(taskId);
+    if (task === undefined) {
+      return "";
+    }
+    const due = dueWords(task);
+    const project = state.project.get(task.projectId);
+    return this.#body(
+      [
+        task.title,
+        due === "" ? null : `Due ${due}`,
+        project === undefined ? null : `In ${project.name}`,
+        task.description === "" ? null : `\n${task.description}`,
+      ],
+      `?task=${encodeURIComponent(taskId)}`,
+    );
+  }
+
+  /** The body of the daily plan: what is overdue, then what is due today. */
+  #planText(state: WorkspaceState): string {
+    const plan = planFor(state, this.#clock.now());
+    const list = (
+      heading: string,
+      tasks: readonly Task[],
+      line: (task: Task) => string,
+    ): string | null =>
+      tasks.length === 0
+        ? null
+        : `${heading}\n${tasks.map((task) => `- ${line(task)}`).join("\n")}\n`;
+    return this.#body(
+      [
+        list(
+          "Overdue",
+          plan.overdue,
+          (task) => `${task.title} (${dueWords(task)})`,
+        ),
+        list("Today", plan.today, (task) =>
+          task.due?.time === null || task.due === null
+            ? task.title
+            : `${formatTimeShort(parseTime(task.due.time))} ${task.title}`,
+        ),
+      ],
+      "#/today",
+    );
+  }
+
+  /** Join lines and add a link, when the server knows its address. */
+  #body(lines: readonly (string | null)[], path: string): string {
+    const link =
+      this.#publicUrl === null ? null : `\nOpen: ${this.#publicUrl}/${path}`;
+    return `${[...lines, link].filter((line) => line !== null).join("\n")}\n`;
+  }
+}

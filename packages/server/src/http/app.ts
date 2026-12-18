@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
+import type { MailService } from "../mail/index.js";
 import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { Logger } from "../shared/logger.js";
@@ -23,6 +24,7 @@ export interface AppDependencies {
   readonly workspace: WorkspaceService;
   readonly files: FileService;
   readonly push: PushService;
+  readonly mail: MailService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -42,6 +44,7 @@ const CLIENT_HEADER = "x-waymark-client";
 const MAX_BATCH = 500;
 const FILES_PATH = "/api/files";
 const PUSH_PATH = "/api/push";
+const MAIL_PATH = "/api/mail";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -187,6 +190,18 @@ function pushRoutes(app: App, push: PushService): void {
   });
 }
 
+/** Add the routes that say whether email works and try it. */
+function mailRoutes(app: App, mail: MailService): void {
+  app.get(MAIL_PATH, (context) =>
+    context.json({ configured: mail.configured }),
+  );
+
+  app.post(`${MAIL_PATH}/test`, async (context) => {
+    await mail.test(context.get("user").id);
+    return context.json({ sent: true });
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -246,6 +261,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(PUSH_PATH, signedIn);
   app.use(`${PUSH_PATH}/*`, signedIn);
   pushRoutes(app, deps.push);
+  app.use(MAIL_PATH, signedIn);
+  app.use(`${MAIL_PATH}/*`, signedIn);
+  mailRoutes(app, deps.mail);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());
