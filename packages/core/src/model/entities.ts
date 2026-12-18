@@ -125,8 +125,23 @@ export interface Notification extends EntityBase {
   readonly snoozedUntil: string | null;
 }
 
-/** How a view lays out its tasks: a list, a board of columns, or a calendar page. */
-export type Layout = "list" | "board" | "day" | "week" | "month";
+/** How a view lays out its tasks: a list, a board, a table, or a calendar page. */
+export type Layout = "list" | "board" | "table" | "day" | "week" | "month";
+
+/** The columns a table can show beside the title, in the order they appear. */
+export const COLUMNS = [
+  "due",
+  "deadline",
+  "priority",
+  "duration",
+  "project",
+  "section",
+  "labels",
+  "created",
+] as const;
+
+/** One table column. */
+export type Column = (typeof COLUMNS)[number];
 
 /** How a view groups its tasks; `default` keeps the view's own grouping. */
 export type Grouping =
@@ -144,6 +159,8 @@ export interface DisplaySettings extends EntityBase {
   readonly showCompleted: boolean;
   /** Missing in options saved before boards existed; read as `list`. */
   readonly layout?: Layout | undefined;
+  /** The table's columns; missing until they are changed. */
+  readonly columns?: readonly Column[] | undefined;
 }
 
 /** One synchronized account setting; the id names it (for example `homeView`). */

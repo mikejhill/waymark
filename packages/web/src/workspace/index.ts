@@ -10,6 +10,7 @@ export * from "./display.js";
 export * from "./moves.js";
 export * from "./notifications.js";
 export * from "./places.js";
+export * from "./table.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";

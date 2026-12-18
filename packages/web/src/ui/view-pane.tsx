@@ -29,7 +29,8 @@ import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { ListText, type TextMode } from "./list-text.js";
-import { Groups } from "./groups.js";
+import { emptyMessage, Groups } from "./groups.js";
+import { TaskTable } from "./task-table.js";
 
 /** View pane settings. */
 export interface ViewPaneProps {
@@ -307,6 +308,21 @@ function ViewTasks(props: ViewPaneProps): ReactElement {
         selectedId={selectedId}
         marked={props.marked}
         layout={layout}
+      />
+    );
+  }
+  if (layout === "table") {
+    return view.count === 0 ? (
+      <p className="empty">{emptyMessage(viewRef)}</p>
+    ) : (
+      <TaskTable
+        view={view}
+        viewKey={props.viewKey}
+        display={props.display}
+        state={state}
+        today={localDate(now)}
+        selectedId={selectedId}
+        marked={props.marked}
       />
     );
   }

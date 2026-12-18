@@ -36,6 +36,7 @@ evidence column live in each package's `tests/` folder.
 | UX-24 | Each device can be set to get reminders while Waymark is closed, tried with a test, and turned off again; signing out turns it off.                                                                             | `UX-24 reminders can reach this device while Waymark is closed`; `server/tests/push.test.ts`                             |
 | UX-25 | One notification a day can say what is due and overdue, at a chosen hour and only when there is something; it and reminders can also come by email once the owner sets a mail server.                           | `UX-25 a daily plan and email can be turned on and tried`; `server/tests/mail.test.ts`                                   |
 | UX-26 | Any view can be a calendar of a day, a week, or a month; tasks are planned by dragging them onto a time, resized by their lower edge, added by pressing an hour, and cleared by dragging them back to the tray. | `UX-26 a view can be a calendar where tasks are planned by dragging`; `web/tests/calendar.test.ts`                       |
+| UX-27 | Any view can be a table; its columns are chosen per view, and pressing a heading sorts by it, up, then down, then back.                                                                                         | `UX-27 a view can be a table with chosen columns that sort it`; `web/tests/table.test.ts`                                |
 
 ## Visual Design
 

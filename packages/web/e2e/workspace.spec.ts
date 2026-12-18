@@ -725,3 +725,41 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
     .dragTo(tray);
   await expect(tray).toContainText("Write report");
 });
+
+test("UX-27 a view can be a table with chosen columns that sort it", async ({
+  page,
+}) => {
+  await signIn(page);
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill("Ledger");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name: "Ledger", exact: true }).click();
+  await capture(page, "Beta p1 for 45m");
+  await capture(page, "Alpha p3");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const options = page.getByRole("group", { name: "Display Options" });
+  await options.getByLabel("Layout").selectOption("Table");
+  await options.getByRole("checkbox", { name: "Duration" }).check();
+  await options.getByRole("checkbox", { name: "Project" }).uncheck();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const table = page.getByRole("table", { name: "Ledger" });
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Task",
+    "Due",
+    "Priority",
+    "Duration",
+    "Labels",
+  ]);
+  await expect(table.getByRole("row", { name: /Beta/ })).toContainText("45m");
+  const titles = table.locator(".table-title");
+  await expect(titles).toHaveText(["Beta", "Alpha"]);
+  await table.getByRole("button", { name: "Task", exact: true }).click();
+  await expect(titles).toHaveText(["Alpha", "Beta"]);
+  await table.getByRole("button", { name: "Task", exact: true }).click();
+  await expect(titles).toHaveText(["Beta", "Alpha"]);
+  await titles.first().click();
+  await expect(
+    page.getByRole("complementary").getByRole("textbox").first(),
+  ).toHaveValue(/Beta/);
+});
