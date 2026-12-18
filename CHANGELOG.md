@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/mikejhill/waymark/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* assign tasks to people ([#25](https://github.com/mikejhill/waymark/issues/25)) ([e405c7a](https://github.com/mikejhill/waymark/commit/e405c7a298ea211d00e74d4a261d027d261025f6))
+* let the owner invite people to the server ([#22](https://github.com/mikejhill/waymark/issues/22)) ([c647952](https://github.com/mikejhill/waymark/commit/c647952bc2980f05d6c7f0ff22b3819e51eaacc0))
+* share projects and labels in teams ([#27](https://github.com/mikejhill/waymark/issues/27)) ([e4bdc19](https://github.com/mikejhill/waymark/commit/e4bdc190f4c7075958a45d87f03894c0ca51e979))
+* share projects with roles ([#24](https://github.com/mikejhill/waymark/issues/24)) ([26b51af](https://github.com/mikejhill/waymark/commit/26b51af06188168c3c973ed316883cee6452a0a2))
+* tell people what others do ([#26](https://github.com/mikejhill/waymark/issues/26)) ([35b7fc8](https://github.com/mikejhill/waymark/commit/35b7fc840e99c26ddb926c29ab2fadb2e676482e))
+
 ## [0.4.0](https://github.com/mikejhill/waymark/compare/v0.3.0...v0.4.0) (2026-12-18)
 
 
