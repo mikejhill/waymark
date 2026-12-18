@@ -20,6 +20,18 @@ export interface SessionUser {
 /** Someone with an account on the server. */
 export type Person = SessionUser;
 
+/** What a token may do. */
+export type TokenAccess = "read" | "write";
+
+/** A token another program uses, without its secret. */
+export interface ApiToken {
+  readonly id: string;
+  readonly name: string;
+  readonly access: TokenAccess;
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+}
+
 /** How much an import added. */
 export interface ImportSummary {
   readonly projects: number;
@@ -131,6 +143,12 @@ export interface Transport {
   feedCreate(): Promise<string>;
   /** Stop the feed link from working. */
   feedRemove(): Promise<void>;
+  /** The account's API tokens, oldest first. */
+  tokens(): Promise<readonly ApiToken[]>;
+  /** Make an API token; returns its secret. */
+  createToken(name: string, access: TokenAccess): Promise<string>;
+  /** Stop an API token from working. */
+  revokeToken(id: string): Promise<void>;
   /** One page of the history. */
   history(filter: HistoryFilter): Promise<HistoryPage>;
   /** How many tasks the user completed, by day and project. */

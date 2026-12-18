@@ -8,9 +8,7 @@ import {
   type SavedView,
   type Team,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
-
-import { live } from "./entities.js";
+import { live, type WorkspaceState } from "@waymark/sync";
 
 /** A folder with its projects. */
 export interface Shelf {

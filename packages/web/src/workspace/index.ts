@@ -1,15 +1,14 @@
 /** @file Public surface of the workspace feature: views, actions, and display helpers. */
 
-export * from "./actions.js";
 export * from "./arrange.js";
 export * from "./bulk.js";
 export * from "./calendar.js";
 export * from "./comments.js";
-export * from "./context.js";
 export * from "./display.js";
 export * from "./history.js";
 export * from "./moves.js";
 export * from "./progress.js";
+export * from "./settings.js";
 export * from "./notifications.js";
 export * from "./people.js";
 export * from "./places.js";
@@ -21,3 +20,43 @@ export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
 export * from "./text-mode.js";
+export {
+  type ActionContext,
+  type AddDefaults,
+  type CommentOwner,
+  type Placement,
+  type Spot,
+  addComment,
+  addLabel,
+  addProject,
+  addSection,
+  addTask,
+  addView,
+  assigneeIn,
+  base,
+  commentTextByTask,
+  duplicateTask,
+  editComment,
+  editTaskLine,
+  ensureLabels,
+  keyAfterLast,
+  keyBefore,
+  lineContextFor,
+  live,
+  localDate,
+  localMinutes,
+  moveDescendants,
+  placeAt,
+  queryContextFor,
+  removeComment,
+  rename,
+  restore,
+  setArchived,
+  setPriority,
+  siblingsAt,
+  toggleComplete,
+  toggleFavorite,
+  trash,
+  updateCommand,
+  updateTask,
+} from "@waymark/sync";

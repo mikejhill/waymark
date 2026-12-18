@@ -12,7 +12,12 @@ import type {
 import type { Command } from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
-import type { Person, SessionUser } from "../sync/index.js";
+import type {
+  ApiToken,
+  Person,
+  SessionUser,
+  TokenAccess,
+} from "../sync/index.js";
 import type { ActionContext, ViewRef } from "../workspace/index.js";
 
 /** How a command run is announced. */
@@ -37,6 +42,16 @@ export interface FeedActions {
   readonly create: () => Promise<string>;
   /** Stop the link from working. */
   readonly remove: () => Promise<void>;
+}
+
+/** What the app can do with the tokens other programs use. */
+export interface TokenActions {
+  /** The account's tokens, oldest first. */
+  readonly list: () => Promise<readonly ApiToken[]>;
+  /** Make a token; returns its secret. */
+  readonly create: (name: string, access: TokenAccess) => Promise<string>;
+  /** Stop a token from working. */
+  readonly revoke: (id: string) => Promise<void>;
 }
 
 /** What the app can do with the people on the server. */
@@ -97,6 +112,8 @@ export interface Controller {
   readonly mail: MailActions;
   /** The calendar feed link. */
   readonly feed: FeedActions;
+  /** Tokens for other programs. */
+  readonly tokens: TokenActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
   /** What the user completed, from the server. */

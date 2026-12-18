@@ -1,20 +1,31 @@
 /** @file The parsing and query context for the current user, built from the workspace state. */
 
-import type { LineContext, PlainDate, QueryContext } from "@waymark/core";
-import { membersOf, type WorkspaceState } from "@waymark/sync";
+import type {
+  LineContext,
+  PlainDate,
+  QueryContext,
+  TimeZone,
+} from "@waymark/core";
 
-/** The local calendar date of an instant. */
-export function localDate(now: Date): PlainDate {
-  return {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    day: now.getDate(),
-  };
+import { membersOf } from "../access.js";
+import type { WorkspaceState } from "../state.js";
+
+/** The calendar date of an instant in a time zone; the device's when none is given. */
+export function localDate(now: Date, zone?: TimeZone): PlainDate {
+  return zone === undefined
+    ? {
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        day: now.getDate(),
+      }
+    : zone.local(now.getTime()).date;
 }
 
-/** Minutes since local midnight. */
-export function localMinutes(now: Date): number {
-  return now.getHours() * 60 + now.getMinutes();
+/** Minutes since midnight in a time zone; the device's when none is given. */
+export function localMinutes(now: Date, zone?: TimeZone): number {
+  return zone === undefined
+    ? now.getHours() * 60 + now.getMinutes()
+    : zone.local(now.getTime()).minutes;
 }
 
 /** Live (not trashed or archived) project names, and section names by lowercase project name; "" holds the default project's. */
@@ -69,10 +80,11 @@ export function lineContextFor(
   now: Date,
   disabled: readonly number[] = [],
   defaultProjectId: string | null = null,
+  zone?: TimeZone,
 ): LineContext {
   return {
-    today: localDate(now),
-    nowMinutes: localMinutes(now),
+    today: localDate(now, zone),
+    nowMinutes: localMinutes(now, zone),
     dateOrder: "mdy",
     weekStart: 1,
     disabled,
@@ -85,9 +97,10 @@ export function lineContextFor(
 export function queryContextFor(
   state: WorkspaceState,
   now: Date,
+  zone?: TimeZone,
 ): QueryContext {
   return {
-    today: localDate(now),
+    today: localDate(now, zone),
     projects: state.project,
     sections: state.section,
     teams: new Map([...state.team.values()].map((t) => [t.id, t.name])),

@@ -19,8 +19,10 @@ import {
   type SessionInfo,
   type SessionUser,
   type Transport,
+  type ApiToken,
   type BackupReport,
   type ImportSummary,
+  type TokenAccess,
 } from "./ports.js";
 
 /** A string value, or the fallback for anything else. */
@@ -216,6 +218,27 @@ export class HttpTransport implements Transport {
   /** Stop the feed link from working. */
   async feedRemove(): Promise<void> {
     await this.#request("POST", "/api/feed/remove", {});
+  }
+
+  /** The account's API tokens, oldest first. */
+  async tokens(): Promise<readonly ApiToken[]> {
+    return (await this.#request<{ tokens: ApiToken[] }>("GET", "/api/tokens"))
+      .tokens;
+  }
+
+  /** Make an API token; returns its secret. */
+  async createToken(name: string, access: TokenAccess): Promise<string> {
+    return (
+      await this.#request<{ secret: string }>("POST", "/api/tokens", {
+        name,
+        access,
+      })
+    ).secret;
+  }
+
+  /** Stop an API token from working. */
+  async revokeToken(id: string): Promise<void> {
+    await this.#request("POST", "/api/tokens/revoke", { id });
   }
 
   /** One page of the history. */

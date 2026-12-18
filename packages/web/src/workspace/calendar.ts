@@ -12,9 +12,14 @@ import {
   type PlainDate,
   type Task,
 } from "@waymark/core";
-import { isActiveTask, type Command, type WorkspaceState } from "@waymark/sync";
+import {
+  type ActionContext,
+  type Command,
+  isActiveTask,
+  updateTask,
+  type WorkspaceState,
+} from "@waymark/sync";
 
-import { updateTask, type ActionContext } from "./actions.js";
 import { tasksOf } from "./arrange.js";
 import { monthName, shortDate } from "./display.js";
 import type { ResolvedView, ViewRef } from "./views.js";

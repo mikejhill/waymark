@@ -19,23 +19,23 @@ import {
   type TemplateRow,
 } from "@waymark/core";
 import {
-  applyCommand,
-  decodeCommand,
-  MAX_TASK_DEPTH,
-  type Command,
-  type WorkspaceState,
-} from "@waymark/sync";
-
-import {
+  type ActionContext,
   addProject,
   addSection,
   addTask,
+  applyCommand,
   base,
+  type Command,
+  decodeCommand,
+  keyAfterLast,
+  lineContextFor,
+  live,
+  localDate,
+  MAX_TASK_DEPTH,
   updateCommand,
-  type ActionContext,
-} from "./actions.js";
-import { lineContextFor, localDate } from "./context.js";
-import { keyAfterLast, live } from "./entities.js";
+  type WorkspaceState,
+} from "@waymark/sync";
+
 import { assigneeName } from "./people.js";
 import { lineText, matchLines, parseListText } from "./text-mode.js";
 

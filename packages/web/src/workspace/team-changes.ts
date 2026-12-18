@@ -1,10 +1,17 @@
 /** @file Where a project can go, and the commands that make and arrange teams. */
 
 import type { Folder, Project, Team } from "@waymark/core";
-import { membersOf, type Command, type WorkspaceState } from "@waymark/sync";
+import {
+  type ActionContext,
+  base,
+  type Command,
+  keyAfterLast,
+  live,
+  membersOf,
+  updateCommand,
+  type WorkspaceState,
+} from "@waymark/sync";
 
-import { base, updateCommand, type ActionContext } from "./actions.js";
-import { keyAfterLast, live } from "./entities.js";
 import { isOwner, mayEdit } from "./people.js";
 import { contentsOfTeam, folderOf, teamsOf } from "./teams.js";
 

@@ -10,5 +10,6 @@ export {
   type PushRecord,
   type EntityRow,
   type SessionRecord,
+  type TokenRecord,
   type UserRecord,
 } from "./sqlite-store.js";

@@ -11,6 +11,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 
+import { API_PATH, publicApi, type ApiService } from "../api/index.js";
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.js";
 import type { BackupService } from "../backups/index.js";
@@ -23,10 +24,13 @@ import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { SharingService } from "../sharing/index.js";
 import type { Logger } from "../shared/logger.js";
+import type { TokenService } from "../tokens/index.js";
 import type { WorkspaceService } from "../workspace/index.js";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
+  readonly api: ApiService;
+  readonly tokens: TokenService;
   readonly archive: ArchiveService;
   readonly backups: BackupService;
   readonly auth: AuthService;
@@ -66,6 +70,7 @@ const PROGRESS_PATH = "/api/progress";
 const EXPORT_PATH = "/api/export";
 const IMPORT_PATH = "/api/import";
 const BACKUPS_PATH = "/api/backups";
+const TOKENS_PATH = "/api/tokens";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -370,6 +375,29 @@ function archiveRoutes(app: App, archive: ArchiveService): void {
   });
 }
 
+/** Add the routes that manage the tokens other programs use. */
+function tokenRoutes(app: App, tokens: TokenService): void {
+  app.get(TOKENS_PATH, (context) =>
+    context.json({ tokens: tokens.list(context.get("user").id) }),
+  );
+
+  app.post(TOKENS_PATH, async (context) => {
+    const body = await jsonBody(context);
+    const secret = tokens.create(
+      context.get("user").id,
+      stringField(body, "name"),
+      stringField(body, "access"),
+    );
+    return context.json({ secret });
+  });
+
+  app.post(`${TOKENS_PATH}/revoke`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    tokens.revoke(context.get("user").id, id);
+    return context.json({ revoked: true });
+  });
+}
+
 /** Add the routes that list backups and make one, which are for the owner. */
 function backupRoutes(app: App, backups: BackupService): void {
   app.use(BACKUPS_PATH, async (context, next) => {
@@ -479,6 +507,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   archiveRoutes(app, deps.archive);
   app.use(BACKUPS_PATH, signedIn);
   backupRoutes(app, deps.backups);
+  app.use(TOKENS_PATH, signedIn);
+  app.use(`${TOKENS_PATH}/*`, signedIn);
+  tokenRoutes(app, deps.tokens);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());
@@ -577,6 +608,8 @@ export function createApp(deps: AppDependencies): App {
   app.use("/api/*", async (context, next) => {
     // Browsers cannot send this header cross-site without a CORS preflight, which this server never allows.
     if (
+      // A token is never sent by a browser on its own, so it needs no such proof.
+      !context.req.path.startsWith(`${API_PATH}/`) &&
       context.req.method !== "GET" &&
       context.req.header(CLIENT_HEADER) === undefined
     ) {
@@ -607,6 +640,7 @@ export function createApp(deps: AppDependencies): App {
     );
   });
 
+  app.route(API_PATH, publicApi(deps.api, deps.tokens, deps.version));
   apiRoutes(app, deps);
   if (deps.webDir !== null) {
     webRoutes(app, deps.webDir);

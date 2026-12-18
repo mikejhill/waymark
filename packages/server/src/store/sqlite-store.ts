@@ -23,6 +23,15 @@ export interface SessionRecord {
   readonly expiresAt: string;
 }
 
+/** A stored API token, without its secret. */
+export interface TokenRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly access: "read" | "write";
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+}
+
 /** A stored entity row; `data` is null for a purged entity's tombstone. */
 export interface EntityRow {
   readonly kind: string;
@@ -173,6 +182,16 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX completions_by_user ON completions (user_id, day);
    CREATE INDEX completions_by_task ON completions (task_id);
    CREATE INDEX completions_by_project ON completions (project_id);`,
+  `CREATE TABLE tokens (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     token_hash TEXT NOT NULL UNIQUE,
+     name TEXT NOT NULL,
+     access TEXT NOT NULL CHECK (access IN ('read', 'write')),
+     created_at TEXT NOT NULL,
+     last_used_at TEXT
+   );
+   CREATE INDEX tokens_by_user ON tokens (user_id);`,
 ];
 
 /** Read a string column. */
@@ -204,6 +223,17 @@ function userOf(row: Record<string, SQLOutputValue>): UserRecord {
     createdAt: text(row, "created_at"),
     rev: integer(row, "rev"),
     owner: integer(row, "owner") === 1,
+  };
+}
+
+/** Read an API token. */
+function tokenOf(row: Record<string, SQLOutputValue>): TokenRecord {
+  return {
+    id: text(row, "id"),
+    name: text(row, "name"),
+    access: text(row, "access") === "write" ? "write" : "read",
+    createdAt: text(row, "created_at"),
+    lastUsedAt: nullableText(row, "last_used_at"),
   };
 }
 
@@ -737,6 +767,59 @@ export class SqliteStore {
       .prepare("SELECT user_id FROM feeds WHERE token_hash = ?")
       .get(tokenHash);
     return row === undefined ? null : text(row, "user_id");
+  }
+
+  // ------------------------------------------------------------ tokens
+
+  /** A user's API tokens, oldest first. */
+  tokens(userId: string): TokenRecord[] {
+    return this.#db
+      .prepare(
+        "SELECT * FROM tokens WHERE user_id = ? ORDER BY created_at, rowid",
+      )
+      .all(userId)
+      .map(tokenOf);
+  }
+
+  /** Store an API token by the hash of its secret. */
+  insertToken(userId: string, tokenHash: string, token: TokenRecord): void {
+    this.#db
+      .prepare(
+        `INSERT INTO tokens (id, user_id, token_hash, name, access, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        token.id,
+        userId,
+        tokenHash,
+        token.name,
+        token.access,
+        token.createdAt,
+      );
+  }
+
+  /** The API token behind a secret's hash and whose it is, or null. */
+  findToken(tokenHash: string): { userId: string; token: TokenRecord } | null {
+    const row = this.#db
+      .prepare("SELECT * FROM tokens WHERE token_hash = ?")
+      .get(tokenHash);
+    return row === undefined
+      ? null
+      : { userId: text(row, "user_id"), token: tokenOf(row) };
+  }
+
+  /** Record when an API token was used. */
+  setTokenUsed(id: string, at: string): void {
+    this.#db
+      .prepare("UPDATE tokens SET last_used_at = ? WHERE id = ?")
+      .run(at, id);
+  }
+
+  /** Remove one of a user's API tokens. */
+  deleteToken(userId: string, id: string): void {
+    this.#db
+      .prepare("DELETE FROM tokens WHERE user_id = ? AND id = ?")
+      .run(userId, id);
   }
 
   // ------------------------------------------------------------ command log

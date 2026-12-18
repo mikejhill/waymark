@@ -1,0 +1,443 @@
+/** @file Tests for the public API: tokens, every operation, and the document that describes them. */
+
+import { describe, expect, it } from "vitest";
+
+import { harness, send, signedIn, type Harness } from "./harness.js";
+
+/** A value decoded from a response. */
+type Json = Record<string, unknown>;
+
+/** The page shape of every list. */
+interface PageJson {
+  readonly items: readonly Json[];
+  readonly nextCursor: string | null;
+}
+
+/** Make a token as a signed-in user. */
+async function token(
+  h: Harness,
+  cookie: string,
+  access = "write",
+): Promise<string> {
+  const response = await send(
+    h,
+    "POST",
+    "/api/tokens",
+    { name: "Script", access },
+    cookie,
+  );
+  return ((await response.json()) as { secret: string }).secret;
+}
+
+/** Calls the API with one token. */
+class Client {
+  readonly #h: Harness;
+  readonly #token: string;
+
+  constructor(h: Harness, secret: string) {
+    this.#h = h;
+    this.#token = secret;
+  }
+
+  /** Send a request. */
+  send(method: string, path: string, body?: unknown): Promise<Response> {
+    return Promise.resolve(
+      this.#h.app.request(`/api/v1${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${this.#token}`,
+          "content-type": "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+  }
+
+  /** Send a request that must work, and decode the answer. */
+  async ok(method: string, path: string, body?: unknown): Promise<Json> {
+    const response = await this.send(method, path, body);
+    const json = (await response.json()) as Json;
+    if (!response.ok) {
+      throw new Error(`${method} ${path}: ${JSON.stringify(json)}`);
+    }
+    return json;
+  }
+
+  /** Send a request that must fail; returns the status and message. */
+  async fails(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<[number, string]> {
+    const response = await this.send(method, path, body);
+    const { error } = (await response.json()) as { error: { message: string } };
+    return [response.status, error.message];
+  }
+
+  /** The titles or names in a list. */
+  async names(path: string): Promise<unknown[]> {
+    const { items } = (await this.ok("GET", path)) as unknown as PageJson;
+    return items.map((item) => item["title"] ?? item["name"] ?? item["body"]);
+  }
+}
+
+/** A server with an owner, and a client that may write. */
+async function connected(): Promise<{
+  h: Harness;
+  cookie: string;
+  api: Client;
+}> {
+  const h = harness();
+  const cookie = await signedIn(h);
+  return { h, cookie, api: new Client(h, await token(h, cookie)) };
+}
+
+/** The id in an answer. */
+function idOf(json: Json): string {
+  return String(json["id"]);
+}
+
+describe("tokens", () => {
+  it("are listed without their secret, with when they were last used", async () => {
+    const { h, cookie, api } = await connected();
+    await api.ok("GET", "/user");
+    const list = await (
+      await send(h, "GET", "/api/tokens", undefined, cookie)
+    ).json();
+    expect(list).toEqual({
+      tokens: [
+        {
+          id: expect.any(String) as string,
+          name: "Script",
+          access: "write",
+          createdAt: "2026-12-17T09:00:00.000Z",
+          lastUsedAt: "2026-12-17T09:00:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("stop working when they are revoked", async () => {
+    const { h, cookie, api } = await connected();
+    const id = h.store.tokens(h.store.users()[0]?.id ?? "")[0]?.id;
+    await send(h, "POST", "/api/tokens/revoke", { id }, cookie);
+    expect((await api.send("GET", "/user")).status).toBe(401);
+  });
+
+  it("are needed, and are not a session", async () => {
+    const { h, cookie } = await connected();
+    const withCookie = await h.app.request("/api/v1/user", {
+      headers: { cookie },
+    });
+    expect(withCookie.status).toBe(401);
+    expect((await new Client(h, "").send("GET", "/user")).status).toBe(401);
+    expect((await send(h, "GET", "/api/tokens")).status).toBe(401);
+  });
+
+  it("can be limited to reading", async () => {
+    const { h, cookie } = await connected();
+    const reader = new Client(h, await token(h, cookie, "read"));
+    expect(await reader.names("/projects")).toEqual(["Inbox"]);
+    expect(await reader.fails("POST", "/tasks", { title: "No" })).toEqual([
+      403,
+      "This token can only read",
+    ]);
+  });
+
+  it.each([
+    [{ name: " ", access: "read" }, "Name the token"],
+    [{ name: "x", access: "admin" }, "read or write"],
+  ])("are turned down for %j", async (body, message) => {
+    const { h, cookie } = await connected();
+    const response = await send(h, "POST", "/api/tokens", body, cookie);
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain(message);
+  });
+});
+
+describe("tasks", () => {
+  it("are added from a line, in the user's time zone", async () => {
+    const { h, cookie, api } = await connected();
+    // It is still December 16 in Honolulu.
+    const at = h.clock.now().toISOString();
+    await send(
+      h,
+      "POST",
+      "/api/sync/commands",
+      {
+        commands: [
+          {
+            id: "zone",
+            type: "put",
+            target: {
+              kind: "setting",
+              value: {
+                id: "timeZone",
+                value: "Pacific/Honolulu",
+                createdAt: at,
+                updatedAt: at,
+                deletedAt: null,
+              },
+            },
+          },
+        ],
+      },
+      cookie,
+    );
+    const home = await api.ok("POST", "/projects", { name: "Home" });
+    const task = await api.ok("POST", "/tasks", {
+      line: "Pay rent tomorrow 9am p1 #Home @bills",
+    });
+    expect(task).toMatchObject({
+      title: "Pay rent",
+      projectId: home["id"],
+      priority: 1,
+      labels: ["bills"],
+      due: { date: "2026-12-17", time: "09:00", repeats: false },
+    });
+    expect(await api.ok("GET", "/user")).toMatchObject({
+      name: "Mika",
+      timeZone: "Pacific/Honolulu",
+    });
+  });
+
+  it("are added from fields, which take a title as it is", async () => {
+    const { api } = await connected();
+    const project = idOf(await api.ok("POST", "/projects", { name: "Trip" }));
+    const section = idOf(
+      await api.ok("POST", "/sections", { projectId: project, name: "Before" }),
+    );
+    const parent = await api.ok("POST", "/tasks", {
+      title: "Pack tomorrow p1",
+      description: "Light",
+      due: "every friday 2pm-4pm",
+      deadline: "2027-01-05",
+      labels: ["bag"],
+      priority: 2,
+      sectionId: section,
+    });
+    expect(parent).toMatchObject({
+      title: "Pack tomorrow p1",
+      description: "Light",
+      projectId: project,
+      sectionId: section,
+      priority: 2,
+      deadline: "2027-01-05",
+      durationMinutes: 120,
+      due: { date: "2026-12-18", time: "14:00", repeats: true },
+    });
+    const child = await api.ok("POST", "/tasks", {
+      line: "Socks",
+      parentId: parent["id"],
+    });
+    expect(child).toMatchObject({ parentId: parent["id"], projectId: project });
+  });
+
+  it("are changed and moved, with their sub-tasks", async () => {
+    const { api } = await connected();
+    const project = idOf(await api.ok("POST", "/projects", { name: "Trip" }));
+    const id = idOf(
+      await api.ok("POST", "/tasks", { line: "Pack today for 1h @bag" }),
+    );
+    const child = idOf(
+      await api.ok("POST", "/tasks", { title: "Socks", parentId: id }),
+    );
+    const changed = await api.ok("PATCH", `/tasks/${id}`, {
+      title: "Pack light",
+      projectId: project,
+      labels: ["travel"],
+      durationMinutes: null,
+    });
+    expect(changed).toMatchObject({
+      title: "Pack light",
+      projectId: project,
+      labels: ["travel"],
+      durationMinutes: null,
+      due: { date: "2026-12-17" },
+    });
+    expect(await api.ok("GET", `/tasks/${child}`)).toMatchObject({
+      projectId: project,
+      parentId: id,
+    });
+    const section = idOf(
+      await api.ok("POST", "/sections", { projectId: project, name: "Later" }),
+    );
+    expect(
+      await api.ok("PATCH", `/tasks/${child}`, {
+        sectionId: section,
+        due: null,
+      }),
+    ).toMatchObject({ sectionId: section, parentId: null, due: null });
+    expect(
+      await api.ok("PATCH", `/tasks/${child}`, { parentId: id }),
+    ).toMatchObject({ sectionId: null, parentId: id });
+    expect(
+      await api.ok("PATCH", `/tasks/${child}`, { parentId: null }),
+    ).toMatchObject({ parentId: null, projectId: project });
+  });
+
+  it("are completed, reopened, and deleted", async () => {
+    const { api } = await connected();
+    const id = idOf(await api.ok("POST", "/tasks", { title: "Milk" }));
+    const done = await api.ok("POST", `/tasks/${id}/complete`);
+    expect(done["completedAt"]).toBe("2026-12-17T09:00:00.000Z");
+    expect(await api.ok("POST", `/tasks/${id}/complete`)).toEqual(done);
+    expect(await api.names("/tasks")).toEqual([]);
+    expect(await api.names("/tasks?status=completed")).toEqual(["Milk"]);
+    expect(await api.ok("POST", `/tasks/${id}/reopen`)).toMatchObject({
+      completedAt: null,
+    });
+    expect((await api.send("DELETE", `/tasks/${id}`)).status).toBe(204);
+    expect(await api.fails("GET", `/tasks/${id}`)).toEqual([
+      404,
+      "No such task",
+    ]);
+    const repeating = idOf(
+      await api.ok("POST", "/tasks", { line: "Water every day" }),
+    );
+    expect(await api.ok("POST", `/tasks/${repeating}/complete`)).toMatchObject({
+      completedAt: null,
+      due: { date: "2026-12-18" },
+    });
+  });
+
+  it("are found by query and place, a page at a time", async () => {
+    const { h, api } = await connected();
+    const trip = idOf(await api.ok("POST", "/projects", { name: "Trip" }));
+    for (const line of ["A today", "B #Trip", "C today #Trip", "D"]) {
+      await api.ok("POST", "/tasks", { line });
+      h.clock.advance(1000);
+    }
+    const query = encodeURIComponent("today & #Trip");
+    expect(await api.names(`/tasks?query=${query}`)).toEqual(["C"]);
+    expect(await api.names(`/tasks?projectId=${trip}`)).toEqual(["B", "C"]);
+    const first = (await api.ok(
+      "GET",
+      "/tasks?limit=3",
+    )) as unknown as PageJson;
+    expect(first.items.map((item) => item["title"])).toEqual(["A", "B", "C"]);
+    expect(
+      await api.names(`/tasks?limit=3&cursor=${first.nextCursor ?? ""}`),
+    ).toEqual(["D"]);
+    expect(await api.ok("GET", "/tasks?limit=4")).toMatchObject({
+      nextCursor: null,
+    });
+  });
+
+  it("say what is wrong, and then change nothing", async () => {
+    const { api } = await connected();
+    const fails = (body: unknown): Promise<[number, string]> =>
+      api.fails("POST", "/tasks", body);
+    expect(await fails({})).toEqual([400, "Send either line or title"]);
+    expect(await fails({ title: "x", when: "now" })).toEqual([
+      400,
+      'Unrecognized key: "when"',
+    ]);
+    expect(await fails({ title: "x", due: "someday" })).toMatchObject([
+      400,
+      expect.stringContaining('"someday" is not a date'),
+    ]);
+    expect(await fails({ line: "tomorrow", labels: ["new"] })).toMatchObject([
+      400,
+      expect.any(String),
+    ]);
+    expect(await fails({ title: "x", projectId: "nope" })).toEqual([
+      404,
+      "No such project",
+    ]);
+    expect(await api.fails("GET", "/tasks?query=%28today")).toMatchObject([
+      400,
+      expect.stringMatching(/^query, at character/),
+    ]);
+    const bad = await api.send("POST", "/tasks");
+    expect(bad.status).toBe(400);
+    expect(await api.names("/tasks?status=all")).toEqual([]);
+    expect(await api.names("/labels")).toEqual([]);
+  });
+});
+
+describe("projects, sections, labels, and comments", () => {
+  it("are added, changed, listed, and deleted", async () => {
+    const { api } = await connected();
+    const trip = await api.ok("POST", "/projects", {
+      name: "Trip",
+      color: "teal",
+    });
+    const id = idOf(trip);
+    expect(trip).toMatchObject({ color: "teal", archived: false });
+    expect(
+      await api.ok("POST", "/projects", { name: "Packing", parentId: id }),
+    ).toMatchObject({ parentId: id });
+    expect(
+      await api.ok("PATCH", `/projects/${id}`, {
+        name: "Journey",
+        archived: true,
+      }),
+    ).toMatchObject({ name: "Journey", archived: true });
+    await api.ok("PATCH", `/projects/${id}`, { archived: false });
+    expect(await api.ok("GET", `/projects/${id}`)).toMatchObject({
+      archived: false,
+    });
+
+    const section = idOf(
+      await api.ok("POST", "/sections", { projectId: id, name: "Before" }),
+    );
+    await api.ok("PATCH", `/sections/${section}`, { name: "After" });
+    expect(await api.names(`/sections?projectId=${id}`)).toEqual(["After"]);
+
+    const label = await api.ok("POST", "/labels", { name: "bag" });
+    expect(await api.ok("POST", "/labels", { name: "BAG" })).toEqual(label);
+    expect(await api.names("/labels")).toEqual(["bag"]);
+
+    const comment = idOf(
+      await api.ok("POST", "/comments", { projectId: id, body: "Hello" }),
+    );
+    await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" });
+    expect(await api.names(`/comments?projectId=${id}`)).toEqual(["Goodbye"]);
+    expect(await api.names("/comments?taskId=other")).toEqual([]);
+
+    for (const path of [
+      `/comments/${comment}`,
+      `/labels/${idOf(label)}`,
+      `/sections/${section}`,
+      `/projects/${id}`,
+    ]) {
+      expect((await api.send("DELETE", path)).status).toBe(204);
+      expect((await api.send("DELETE", path)).status).toBe(404);
+    }
+  });
+
+  it("keep the Inbox", async () => {
+    const { api } = await connected();
+    const { inboxId } = await api.ok("GET", "/user");
+    expect((await api.fails("DELETE", `/projects/${String(inboxId)}`))[0]).toBe(
+      400,
+    );
+  });
+});
+
+describe("the OpenAPI document", () => {
+  it("describes every operation without a token", async () => {
+    const h = harness();
+    const response = await h.app.request("/api/v1/openapi.json");
+    const document = (await response.json()) as {
+      paths: Record<string, Record<string, Json>>;
+    };
+    expect(document.paths["/tasks"]?.["post"]).toMatchObject({
+      operationId: "addTask",
+      requestBody: {
+        content: {
+          "application/json": { schema: { additionalProperties: false } },
+        },
+      },
+    });
+    expect(document.paths["/tasks/{id}"]?.["patch"]).toMatchObject({
+      parameters: [{ name: "id", in: "path" }],
+    });
+    const names = Object.values(document.paths).flatMap((path) =>
+      Object.values(path).map(({ operationId }) => operationId),
+    );
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toHaveLength(24);
+  });
+});

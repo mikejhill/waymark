@@ -68,6 +68,7 @@ export function viewOf(hash: string): ViewRef {
     case "completed":
     case "progress":
     case "templates":
+    case "integrations":
       return { kind };
     default:
       return (

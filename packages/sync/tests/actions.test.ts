@@ -18,8 +18,8 @@ import {
   toggleComplete,
   trash,
   updateTask,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/index.js";
+import { NO_DEFAULTS, Workspace } from "./workspace.js";
 
 describe("addTask", () => {
   it("puts a plain task in the Inbox with default priority", () => {

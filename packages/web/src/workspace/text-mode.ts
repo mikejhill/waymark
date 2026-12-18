@@ -15,16 +15,19 @@ import {
   type Task,
   type TaskDraft,
 } from "@waymark/core";
-import type { Command, WorkspaceState } from "@waymark/sync";
-
 import {
+  type ActionContext,
+  assigneeIn,
+  type Command,
   ensureLabels,
+  lineContextFor,
+  localDate,
   trash,
   updateCommand,
-  type ActionContext,
-} from "./actions.js";
-import { assigneeIn, assigneeName } from "./people.js";
-import { lineContextFor, localDate } from "./context.js";
+  type WorkspaceState,
+} from "@waymark/sync";
+
+import { assigneeName } from "./people.js";
 import type { ResolvedView } from "./views.js";
 
 /** One parsed row of list text. */

@@ -51,6 +51,9 @@ Waymark copies both to its `backups` folder every day and keeps a week of them; 
 `WAYMARK_BACKUP_DIR` to a folder on another disk to survive losing this one. See
 [backups and exports](docs/data.md) for how to restore.
 
+Scripts and other apps can use your account through the [API](docs/api.md), with a token you
+make under Integrations.
+
 To run from source instead, see [contributing](CONTRIBUTING.md).
 
 ### Try These Lines
@@ -73,6 +76,7 @@ such as `today & @home | overdue`.
 - [Roadmap](docs/roadmap.md)
 - [UX contract](docs/design/ux-contract.md)
 - [Testing](docs/testing.md)
+- [API](docs/api.md)
 - [Backups and exports](docs/data.md)
 - [Releasing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)

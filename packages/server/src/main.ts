@@ -7,6 +7,7 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { newsText, type Notification } from "@waymark/core";
 
+import { ApiService } from "./api/index.js";
 import { ArchiveService } from "./archive/index.js";
 import { AuthService } from "./auth/index.js";
 import { BackupService } from "./backups/index.js";
@@ -23,6 +24,7 @@ import { loadConfig } from "./shared/config.js";
 import { Logger } from "./shared/logger.js";
 import { SharingService } from "./sharing/index.js";
 import { SqliteStore } from "./store/index.js";
+import { TokenService } from "./tokens/index.js";
 import { WorkspaceService, type Deliver } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
@@ -157,6 +159,8 @@ const sharing = new SharingService(store, workspace, systemClock);
 const history = new HistoryService(store, workspace);
 const app = createApp({
   history,
+  api: new ApiService(store, workspace, systemClock),
+  tokens: new TokenService(store, systemClock),
   archive: new ArchiveService(store, workspace, files, history, systemClock),
   backups,
   auth,

@@ -1272,3 +1272,46 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await dialog.getByRole("button", { name: "Back Up Now" }).click();
   await expect(backups.getByRole("listitem")).toHaveCount(before + 1);
 });
+
+test("UX-38 a token lets another program use the account until it is revoked", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await newProject(page, "Weather Station");
+  await synced(page);
+  await page.getByRole("link", { name: "Integrations" }).click();
+
+  // The secret is shown once, when the token is made.
+  const form = page.getByRole("form", { name: "New Token" });
+  await form.getByLabel("Name").fill("Rain gauge");
+  await form.getByLabel("Access").selectOption("Read and Change");
+  await form.getByRole("button", { name: "Make Token" }).click();
+  const secret = page.getByRole("textbox", { name: "New Token" });
+  await expect(secret).toHaveValue(/^waymark_/);
+  const headers = { authorization: `Bearer ${await secret.inputValue()}` };
+  await expect(
+    page.getByText(/Read and Change · Made .*never used/),
+  ).toBeVisible();
+
+  // What a program adds shows up in the app, here as soon as the window is used again.
+  const added = await request.post("/api/v1/tasks", {
+    headers,
+    data: { line: "Empty the gauge tomorrow p1 #Weather Station" },
+  });
+  expect(added.status()).toBe(201);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByRole("link", { name: "Weather Station" }).click();
+  await expect(
+    page.locator("li.task", { hasText: "Empty the gauge" }),
+  ).toContainText("Tomorrow");
+
+  // Revoking asks first, then the token stops working.
+  await page.getByRole("link", { name: "Integrations" }).click();
+  await expect(secret).toBeHidden();
+  await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
+  await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
+  await expect(page.getByText("No tokens yet.")).toBeVisible();
+  const refused = await request.get("/api/v1/user", { headers });
+  expect(refused.status()).toBe(401);
+});

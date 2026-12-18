@@ -9,15 +9,16 @@ import {
   type Weekday,
 } from "@waymark/core";
 import {
-  isActiveTask,
-  progressSettingOf,
+  type ActionContext,
   type Command,
+  isActiveTask,
+  localDate,
   type ProgressSetting,
+  progressSettingOf,
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { setSetting, type ActionContext } from "./actions.js";
-import { localDate } from "./context.js";
+import { setSetting } from "./settings.js";
 
 /** Earlier goals and breaks to keep; more than anyone needs, and few enough to store. */
 const KEPT = 50;

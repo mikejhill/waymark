@@ -9,11 +9,10 @@ import {
   type Sorting,
   type Task,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { localDate, type WorkspaceState } from "@waymark/sync";
 
 import type { DisplayOptions } from "./arrange.js";
 import { assigneeName } from "./people.js";
-import { localDate } from "./context.js";
 import { dateLabel, dueLabel } from "./display.js";
 
 /** What each column is called. */
