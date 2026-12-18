@@ -35,6 +35,21 @@ export interface SyncStatus {
   readonly message: string | null;
 }
 
+/** The most commands the server takes at once. */
+const MAX_BATCH = 500;
+/** The most text to send at once: UTF-8 can triple it, and the server takes 2 MiB. */
+const MAX_BATCH_CHARS = 600_000;
+
+/** The commands at the front of the queue that fit in one request; always at least one. */
+function firstBatch(queue: readonly Command[]): readonly Command[] {
+  let size = 0;
+  const end = queue.slice(0, MAX_BATCH).findIndex((command, index) => {
+    size += JSON.stringify(command).length;
+    return index > 0 && size > MAX_BATCH_CHARS;
+  });
+  return queue.slice(0, end === -1 ? MAX_BATCH : end);
+}
+
 /** One undoable action. */
 interface UndoEntry {
   readonly label: string;
@@ -227,7 +242,7 @@ export class SyncEngine {
   async #run(): Promise<void> {
     this.#setStatus("syncing", null);
     try {
-      if (this.#pending.length > 0) {
+      while (this.#pending.length > 0) {
         await this.#push();
       }
       this.#receive(await this.#options.transport.changes(this.#rev));
@@ -243,9 +258,9 @@ export class SyncEngine {
     void this.#save();
   }
 
-  /** Send the queued commands. */
+  /** Send the oldest queued commands, as many as one request may hold. */
   async #push(): Promise<void> {
-    const sent = this.#pending;
+    const sent = firstBatch(this.#pending);
     const result = await this.#options.transport.send(sent, this.#rev);
     const sentIds = new Set(sent.map((command) => command.id));
     this.#pending = this.#pending.filter((command) => !sentIds.has(command.id));

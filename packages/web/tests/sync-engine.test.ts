@@ -262,6 +262,53 @@ describe("SyncEngine", () => {
     expect(second).not.toHaveBeenCalled();
   });
 
+  it("sends a long queue in requests the server accepts, in order", async () => {
+    const { engine, server } = setup();
+    await engine.start();
+    const sizes: number[] = [];
+    const send = server.send.bind(server);
+    vi.spyOn(server, "send").mockImplementation((commands, since) => {
+      sizes.push(commands.length);
+      return send(commands, since);
+    });
+    const names = Array.from({ length: 1100 }, (_, i) => `Task ${String(i)}`);
+    for (const name of names) {
+      engine.dispatch(add(engine, name), null);
+    }
+    await engine.sync();
+    expect(sizes).toEqual([500, 500, 100]);
+    expect(titles(engine)).toEqual(names);
+    expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
+  });
+
+  it("splits a queue with long text by its size", async () => {
+    const { engine, server } = setup();
+    await engine.start();
+    const sizes: number[] = [];
+    const send = server.send.bind(server);
+    vi.spyOn(server, "send").mockImplementation((commands, since) => {
+      sizes.push(JSON.stringify(commands).length);
+      return send(commands, since);
+    });
+    for (let i = 0; i < 100; i++) {
+      const [command] = add(engine, `Long ${String(i)}`);
+      if (command?.type === "put" && command.target.kind === "task") {
+        const value = {
+          ...command.target.value,
+          description: "x".repeat(16_000),
+        };
+        engine.dispatch(
+          [{ ...command, target: { kind: "task", value } }],
+          null,
+        );
+      }
+    }
+    await engine.sync();
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThan(700_000);
+    expect(titles(engine)).toHaveLength(100);
+  });
+
   it("shares one run between concurrent sync calls", async () => {
     const { engine, server } = setup();
     const spy = vi.spyOn(server, "changes");
