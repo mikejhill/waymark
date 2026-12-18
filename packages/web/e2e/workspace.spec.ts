@@ -795,3 +795,45 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await layout.selectOption("List");
 });
+
+test("UX-29 the owner invites people by link and can remove them", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "e2e", exact: true }).click();
+  const people = page.getByRole("dialog", { name: "People" });
+  await people.getByRole("button", { name: "Make Invite Link" }).click();
+  const link = await people
+    .getByRole("textbox", { name: "Invite Link" })
+    .inputValue();
+
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  await guest.goto(link);
+  await expect(
+    guest.getByRole("heading", { name: "Join Waymark" }),
+  ).toBeVisible();
+  await guest.getByLabel("Name").fill("Robin");
+  await guest.getByLabel("Password").fill("robin-password-123");
+  await guest.getByRole("button", { name: "Create Account" }).click();
+  await synced(guest);
+  await expect(
+    guest.getByText("Nothing due today. The trail is clear."),
+  ).toBeVisible();
+  await capture(guest, "Robin only");
+  await synced(guest);
+
+  await people.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Robin only")).toHaveCount(0);
+  await page.getByRole("button", { name: "e2e", exact: true }).click();
+  await people.getByRole("button", { name: "Remove Robin…" }).click();
+  await people
+    .getByRole("button", { name: "Remove Robin", exact: true })
+    .click();
+  await expect(people.getByRole("listitem")).toHaveCount(1);
+  await people.getByRole("button", { name: "Close" }).click();
+  await guest.reload();
+  await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
+  await context.close();
+});

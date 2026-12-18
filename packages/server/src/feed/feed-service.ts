@@ -1,17 +1,11 @@
 /** @file The calendar feed: one secret link per account that other calendar apps can read. */
 
-import { createHash, randomBytes } from "node:crypto";
-
 import type { Clock } from "../shared/clock.js";
+import { hashSecret, newSecret } from "../shared/secret.js";
 import type { SqliteStore } from "../store/index.js";
 import type { WorkspaceService } from "../workspace/index.js";
 
 import { writeCalendar } from "./ical.js";
-
-/** Hash a link's secret for storage. */
-function hash(token: string): string {
-  return createHash("sha256").update(token).digest("base64url");
-}
 
 /** Creates, revokes, and serves feed links. */
 export class FeedService {
@@ -46,8 +40,12 @@ export class FeedService {
 
   /** Make a user's link, replacing any earlier one; the secret cannot be read back later. */
   create(userId: string): string {
-    const token = randomBytes(32).toString("base64url");
-    this.#store.putFeed(userId, hash(token), this.#clock.now().toISOString());
+    const token = newSecret();
+    this.#store.putFeed(
+      userId,
+      hashSecret(token),
+      this.#clock.now().toISOString(),
+    );
     return token;
   }
 
@@ -58,7 +56,7 @@ export class FeedService {
 
   /** The calendar behind a link, or null when the link is not valid. */
   read(token: string): string | null {
-    const userId = this.#store.findFeedUser(hash(token));
+    const userId = this.#store.findFeedUser(hashSecret(token));
     return userId === null
       ? null
       : writeCalendar(

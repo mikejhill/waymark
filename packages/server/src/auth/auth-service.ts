@@ -1,9 +1,10 @@
 /** @file Owner setup, sign-in, sessions, and sign-in throttling. */
 
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { HttpError } from "../shared/errors.js";
 import type { Clock } from "../shared/clock.js";
+import { hashSecret, newSecret } from "../shared/secret.js";
 import type { SqliteStore, UserRecord } from "../store/index.js";
 
 import { hashPassword, verifyPassword } from "./password.js";
@@ -12,6 +13,8 @@ import { hashPassword, verifyPassword } from "./password.js";
 export interface SessionUser {
   readonly id: string;
   readonly name: string;
+  /** True for the account that set the server up. */
+  readonly owner: boolean;
 }
 
 /** A new session: the token goes in a cookie, and is stored only as a hash. */
@@ -29,9 +32,9 @@ const MIN_PASSWORD = 10;
 const MAX_FAILURES = 10;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
-/** Hash a session token for storage. */
-function tokenHash(token: string): string {
-  return createHash("sha256").update(token).digest("base64url");
+/** What a session tells the client about its user. */
+function sessionUser({ id, name, owner }: UserRecord): SessionUser {
+  return { id, name, owner };
 }
 
 /** Sign-in and sessions for one instance. */
@@ -57,6 +60,67 @@ export class AuthService {
    * @throws HttpError when setup is already done or the details are not acceptable.
    */
   async setup(name: string, password: string): Promise<NewSession> {
+    const user = await this.#newUser(name, password, true);
+    this.#store.transaction(() => {
+      if (!this.setupRequired()) {
+        throw new HttpError(
+          409,
+          "conflict",
+          "This server already has an owner; sign in instead",
+        );
+      }
+      this.#store.insertUser(user);
+      this.#initialize(user.id);
+    });
+    return this.#createSession(user);
+  }
+
+  /**
+   * Create an account with an invite, which is then used up, and sign in.
+   * @throws HttpError when the invite is not valid, the name is taken, or the details are not acceptable.
+   */
+  async join(
+    invite: string,
+    name: string,
+    password: string,
+  ): Promise<NewSession> {
+    const hash = hashSecret(invite);
+    // Checked before the slow password hash, and again when the invite is used.
+    this.#requireInvite(hash);
+    const user = await this.#newUser(name, password, false);
+    this.#store.transaction(() => {
+      this.#requireInvite(hash);
+      if (this.#store.findUser({ name: user.name }) !== null) {
+        throw new HttpError(
+          409,
+          "conflict",
+          "Someone here already has that name; choose another",
+        );
+      }
+      this.#store.deleteInvite(hash);
+      this.#store.insertUser(user);
+      this.#initialize(user.id);
+    });
+    return this.#createSession(user);
+  }
+
+  /** Throw unless the invite can be used now. */
+  #requireInvite(hash: string): void {
+    if (!this.#store.hasInvite(hash, this.#clock.now().toISOString())) {
+      throw new HttpError(
+        403,
+        "forbidden",
+        "This invite was used or has expired; ask for a new one",
+      );
+    }
+  }
+
+  /** Check a new account's details and build its record. */
+  async #newUser(
+    name: string,
+    password: string,
+    owner: boolean,
+  ): Promise<UserRecord> {
     const trimmed = name.trim();
     if (trimmed === "" || trimmed.length > 60) {
       throw new HttpError(
@@ -72,26 +136,14 @@ export class AuthService {
         `Use a password of at least ${String(MIN_PASSWORD)} characters`,
       );
     }
-    const passwordHash = await hashPassword(password);
-    const user: UserRecord = {
+    return {
       id: randomUUID(),
       name: trimmed,
-      passwordHash,
+      passwordHash: await hashPassword(password),
       createdAt: this.#clock.now().toISOString(),
       rev: 0,
+      owner,
     };
-    this.#store.transaction(() => {
-      if (!this.setupRequired()) {
-        throw new HttpError(
-          409,
-          "conflict",
-          "This server already has an owner; sign in instead",
-        );
-      }
-      this.#store.insertUser(user);
-      this.#initialize(user.id);
-    });
-    return this.#createSession(user);
   }
 
   /**
@@ -141,18 +193,18 @@ export class AuthService {
 
   /** Store a new session for a user. */
   #createSession(user: UserRecord): NewSession {
-    const token = randomBytes(32).toString("base64url");
+    const token = newSecret();
     const now = this.#clock.now();
     const expiresAt = new Date(
       now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000,
     );
     this.#store.insertSession(
-      tokenHash(token),
+      hashSecret(token),
       user.id,
       now.toISOString(),
       expiresAt.toISOString(),
     );
-    return { token, expiresAt, user: { id: user.id, name: user.name } };
+    return { token, expiresAt, user: sessionUser(user) };
   }
 
   /** The user a session token belongs to, or null when it is unknown or expired. */
@@ -160,7 +212,7 @@ export class AuthService {
     if (token === undefined || token === "") {
       return null;
     }
-    const session = this.#store.findSession(tokenHash(token));
+    const session = this.#store.findSession(hashSecret(token));
     if (
       session === null ||
       session.expiresAt < this.#clock.now().toISOString()
@@ -168,13 +220,13 @@ export class AuthService {
       return null;
     }
     const user = this.#store.findUser({ id: session.userId });
-    return user === null ? null : { id: user.id, name: user.name };
+    return user === null ? null : sessionUser(user);
   }
 
   /** End a session. */
   signOut(token: string | undefined): void {
     if (token !== undefined) {
-      this.#store.deleteSession(tokenHash(token));
+      this.#store.deleteSession(hashSecret(token));
     }
   }
 

@@ -12,6 +12,7 @@ import { FeedService } from "./feed/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
 import { MailService, SmtpSender } from "./mail/index.js";
+import { PeopleService } from "./people/index.js";
 import { PushService, WebPushSender } from "./push/index.js";
 import { ReminderService } from "./reminders/index.js";
 import { systemClock } from "./shared/clock.js";
@@ -132,6 +133,7 @@ const app = createApp({
   push,
   mail,
   feed: new FeedService(store, workspace, systemClock, config.publicUrl),
+  people: new PeopleService(store, workspace, files, systemClock),
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,

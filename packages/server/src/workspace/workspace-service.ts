@@ -242,6 +242,11 @@ export class WorkspaceService {
     return purged;
   }
 
+  /** Drop the cached state of a user who was removed. */
+  forget(userId: string): void {
+    this.#cache.delete(userId);
+  }
+
   /** Drop cached state, for example after a restore from backup. */
   invalidate(): void {
     this.#cache.clear();

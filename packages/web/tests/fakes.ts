@@ -18,6 +18,7 @@ import {
   type PushRegistration,
   type SendResult,
   type SessionInfo,
+  type Person,
   type SessionUser,
   type Snapshot,
   type SnapshotStorage,
@@ -91,7 +92,7 @@ export class FakeServer implements Transport {
   session(): Promise<SessionInfo> {
     return Promise.resolve({
       setupRequired: false,
-      user: { id: "u1", name: "Sam" },
+      user: { id: "u1", name: "Sam", owner: true },
     });
   }
 
@@ -99,14 +100,14 @@ export class FakeServer implements Transport {
    *
    */
   setup(name: string): Promise<SessionUser> {
-    return Promise.resolve({ id: "u1", name });
+    return Promise.resolve({ id: "u1", name, owner: true });
   }
 
   /**
    *
    */
   signIn(name: string): Promise<SessionUser> {
-    return Promise.resolve({ id: "u1", name });
+    return Promise.resolve({ id: "u1", name, owner: true });
   }
 
   /**
@@ -179,6 +180,26 @@ export class FakeServer implements Transport {
       return Promise.reject(new OfflineError("offline"));
     }
     this.pushDevices.push(registration.endpoint);
+    return Promise.resolve();
+  }
+
+  /** Join as a fixed user. */
+  join(_token: string, name: string): Promise<SessionUser> {
+    return Promise.resolve({ id: "u2", name, owner: false });
+  }
+
+  /** Nobody. */
+  people(): Promise<readonly Person[]> {
+    return Promise.resolve([]);
+  }
+
+  /** A fixed secret. */
+  invite(): Promise<string> {
+    return Promise.resolve("secret");
+  }
+
+  /** Do nothing. */
+  removePerson(): Promise<void> {
     return Promise.resolve();
   }
 

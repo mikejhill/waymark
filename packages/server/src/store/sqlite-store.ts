@@ -11,6 +11,8 @@ export interface UserRecord {
   readonly passwordHash: string;
   readonly createdAt: string;
   readonly rev: number;
+  /** True for the account that set the server up. */
+  readonly owner: boolean;
 }
 
 /** A stored session. */
@@ -107,6 +109,13 @@ const MIGRATIONS: readonly string[] = [
      token_hash TEXT NOT NULL UNIQUE,
      created_at TEXT NOT NULL
    );`,
+  // Until now a server had one account, its owner's.
+  `ALTER TABLE users ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
+   UPDATE users SET owner = 1;
+   CREATE TABLE invites (
+     token_hash TEXT PRIMARY KEY,
+     expires_at TEXT NOT NULL
+   );`,
 ];
 
 /** Read a string column. */
@@ -127,6 +136,18 @@ function nullableText(
 ): string | null {
   const value = row[column];
   return value === null || value === undefined ? null : String(value);
+}
+
+/** Read a user. */
+function userOf(row: Record<string, SQLOutputValue>): UserRecord {
+  return {
+    id: text(row, "id"),
+    name: text(row, "name"),
+    passwordHash: text(row, "password_hash"),
+    createdAt: text(row, "created_at"),
+    rev: integer(row, "rev"),
+    owner: integer(row, "owner") === 1,
+  };
 }
 
 /** All persistent state of one Waymark instance, in one SQLite file. */
@@ -194,13 +215,33 @@ export class SqliteStore {
       .map((row) => text(row, "id"));
   }
 
+  /** Every user, in the order they joined. */
+  users(): UserRecord[] {
+    return this.#db
+      .prepare("SELECT * FROM users ORDER BY created_at, rowid")
+      .all()
+      .map(userOf);
+  }
+
   /** Insert a user. */
   insertUser(user: UserRecord): void {
     this.#db
       .prepare(
-        "INSERT INTO users (id, name, password_hash, created_at, rev) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, name, password_hash, created_at, rev, owner) VALUES (?, ?, ?, ?, ?, ?)",
       )
-      .run(user.id, user.name, user.passwordHash, user.createdAt, user.rev);
+      .run(
+        user.id,
+        user.name,
+        user.passwordHash,
+        user.createdAt,
+        user.rev,
+        user.owner ? 1 : 0,
+      );
+  }
+
+  /** Delete a user with everything stored for them. */
+  deleteUser(userId: string): void {
+    this.#db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   }
 
   /** Find a user by id or by name (ignoring case). */
@@ -209,16 +250,7 @@ export class SqliteStore {
       "id" in by
         ? this.#db.prepare("SELECT * FROM users WHERE id = ?").get(by.id)
         : this.#db.prepare("SELECT * FROM users WHERE name = ?").get(by.name);
-    if (row === undefined) {
-      return null;
-    }
-    return {
-      id: text(row, "id"),
-      name: text(row, "name"),
-      passwordHash: text(row, "password_hash"),
-      createdAt: text(row, "created_at"),
-      rev: integer(row, "rev"),
-    };
+    return row === undefined ? null : userOf(row);
   }
 
   /** Set a user's current revision. */
@@ -239,6 +271,36 @@ export class SqliteStore {
     this.#db
       .prepare("UPDATE users SET reminders_checked_at = ? WHERE id = ?")
       .run(at, userId);
+  }
+
+  // ------------------------------------------------------------ invites
+
+  /** Store an invite by the hash of its secret. */
+  insertInvite(tokenHash: string, expiresAt: string): void {
+    this.#db
+      .prepare("INSERT INTO invites (token_hash, expires_at) VALUES (?, ?)")
+      .run(tokenHash, expiresAt);
+  }
+
+  /** Whether an invite can still be used at `now`. */
+  hasInvite(tokenHash: string, now: string): boolean {
+    return (
+      this.#db
+        .prepare(
+          "SELECT 1 FROM invites WHERE token_hash = ? AND expires_at > ?",
+        )
+        .get(tokenHash, now) !== undefined
+    );
+  }
+
+  /** Remove a used invite. */
+  deleteInvite(tokenHash: string): void {
+    this.#db.prepare("DELETE FROM invites WHERE token_hash = ?").run(tokenHash);
+  }
+
+  /** Remove invites that expired before `now`. */
+  deleteExpiredInvites(now: string): void {
+    this.#db.prepare("DELETE FROM invites WHERE expires_at <= ?").run(now);
   }
 
   // ------------------------------------------------------------ sessions
@@ -322,6 +384,14 @@ export class SqliteStore {
   }
 
   // ------------------------------------------------------------ files
+
+  /** The ids of a user's files. */
+  fileIds(userId: string): string[] {
+    return this.#db
+      .prepare("SELECT id FROM files WHERE user_id = ?")
+      .all(userId)
+      .map((row) => text(row, "id"));
+  }
 
   /** Record a stored file. */
   insertFile(file: FileRecord): void {

@@ -104,6 +104,7 @@ describe("storage", () => {
       passwordHash: "x",
       createdAt: "2026-12-17T09:00:00Z",
       rev: 0,
+      owner: true,
     });
     first.putEntity("u1", { kind: "label", id: "l1", rev: 1, data: "{}" });
     first.close();
@@ -123,6 +124,7 @@ describe("storage", () => {
           passwordHash: "x",
           createdAt: "2026-12-17T09:00:00Z",
           rev: 0,
+          owner: true,
         });
         throw new Error("boom");
       }),
