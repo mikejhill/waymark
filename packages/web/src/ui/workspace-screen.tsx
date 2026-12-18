@@ -15,20 +15,23 @@ import type { Command } from "@waymark/sync";
 import {
   actionFor,
   arrange,
+  bulkComplete,
+  bulkDelete,
+  bulkPriority,
   completedFor,
   displayOf,
   hashOf,
   homeView,
   localDate,
   resolveView,
-  setPriority,
-  toggleComplete,
-  trash,
   viewKey,
   viewOf,
+  type ActionContext,
+  type BulkResult,
   type ShortcutAction,
   type ViewRef,
 } from "../workspace/index.js";
+import { BulkBar } from "./bulk-bar.js";
 import { CommandPalette, type PaletteItem } from "./command-palette.js";
 import {
   ControllerContext,
@@ -80,6 +83,15 @@ function useViewRef(): [ViewRef, (ref: ViewRef) => void] {
   return [ref, navigate];
 }
 
+/** A copy of a set with one id added, or removed if it was there. */
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (!next.delete(id)) {
+    next.add(id);
+  }
+  return next;
+}
+
 /** The signed-in screen. */
 export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const engine = useEngine();
@@ -88,6 +100,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const now = useNow();
   const [viewRef, navigate] = useViewRef();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [marks, setMarks] = useState<ReadonlySet<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
@@ -121,6 +134,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     () => view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
     [view],
   );
+  const marked = useMemo(
+    () => visible.filter((task) => marks.has(task.id)),
+    [visible, marks],
+  );
+  const clearMarks = useCallback(() => {
+    setMarks(new Set());
+  }, []);
 
   const notify = useCallback((text: string, undo = false) => {
     setToast({ id: Date.now(), text, undo });
@@ -151,9 +171,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       navigate: (ref) => {
         navigate(ref);
         setSelectedId(null);
+        setMarks(new Set());
       },
       openTask: setOpenId,
       selectTask: setSelectedId,
+      toggleMark: (taskId) => {
+        setMarks((current) => toggled(current, taskId));
+      },
       notify,
     }),
     [engine, navigate, notify],
@@ -168,6 +192,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const keyboard = useKeyboard({
     visible,
     selected,
+    marked,
+    clearMarks,
     controller,
     captureRef,
     undo,
@@ -236,6 +262,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           state={state}
           now={now}
           selectedId={selectedId}
+          marked={marks}
           captureRef={captureRef}
         />
         {openTask === undefined ? null : (
@@ -249,6 +276,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           />
         )}
       </div>
+      {marked.length === 0 ? null : (
+        <BulkBar
+          marked={marked}
+          state={state}
+          onMarkAll={() => {
+            setMarks(new Set(visible.map((task) => task.id)));
+          }}
+          onClear={clearMarks}
+        />
+      )}
       {palette ? (
         <CommandPalette
           state={state}
@@ -286,6 +323,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
 interface KeyboardDeps {
   readonly visible: readonly Task[];
   readonly selected: Task | undefined;
+  readonly marked: readonly Task[];
+  readonly clearMarks: () => void;
   readonly controller: Controller;
   readonly captureRef: { readonly current: HTMLInputElement | null };
   readonly undo: () => void;
@@ -299,6 +338,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
   const {
     visible,
     selected,
+    marked,
+    clearMarks,
     controller,
     captureRef,
     undo,
@@ -328,13 +369,22 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         work(selected);
       }
     };
+    // With tasks marked, a shortcut acts on all of them; otherwise on the selected task.
+    const onTargets =
+      (build: (context: ActionContext, tasks: readonly Task[]) => BulkResult) =>
+      (): void => {
+        const targets =
+          marked.length > 0 ? marked : selected === undefined ? [] : [selected];
+        const result = build(controller.context(), targets);
+        if (targets.length === 0 || !result.ok) {
+          return;
+        }
+        if (controller.run(result.commands, result.label)) {
+          clearMarks();
+        }
+      };
     const priority = (value: Priority): (() => void) =>
-      withSelected((task) =>
-        controller.run(
-          setPriority(controller.context(), task, value),
-          `Set priority ${String(value)}`,
-        ),
-      );
+      onTargets((context, tasks) => bulkPriority(context, tasks, value));
     return {
       addTask: () => captureRef.current?.focus(),
       palette: () => {
@@ -349,18 +399,11 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       open: withSelected((task) => {
         setOpenId(task.id);
       }),
-      complete: withSelected((task) =>
-        controller.run(
-          toggleComplete(controller.context(), task),
-          "Completed task",
-        ),
-      ),
-      delete: withSelected((task) =>
-        controller.run(
-          trash(controller.context(), "task", task.id),
-          "Deleted task",
-        ),
-      ),
+      complete: onTargets(bulkComplete),
+      mark: withSelected((task) => {
+        controller.toggleMark(task.id);
+      }),
+      delete: onTargets(bulkDelete),
       priority1: priority(1),
       priority2: priority(2),
       priority3: priority(3),
@@ -371,6 +414,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       },
       close: () => {
         setOpenId(null);
+        clearMarks();
       },
       goInbox: () => {
         controller.navigate({ kind: "builtin", id: "inbox" });
@@ -385,6 +429,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
   }, [
     visible,
     selected,
+    marked,
+    clearMarks,
     controller,
     captureRef,
     undo,

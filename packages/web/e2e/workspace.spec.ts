@@ -1,6 +1,6 @@
 /** @file End-to-end evidence for the UX contract (docs/design/ux-contract.md). */
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 import { blur, capture, signIn } from "./helpers.js";
 
@@ -350,4 +350,44 @@ test("UX-18 the theme can follow the system or stay light or dark", async ({
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Theme: Dark" }).click();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
+});
+
+test("UX-19 marked tasks change together and undo together", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Bulk one");
+  await capture(page, "Bulk two");
+  await capture(page, "Bulk three");
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await row("Bulk one")
+    .locator(".task-body")
+    .click({ modifiers: ["Shift"] });
+  await row("Bulk two")
+    .locator(".task-body")
+    .click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await expect(bar.getByRole("status")).toHaveText("2 tasks marked");
+  await bar.getByLabel("Priority").selectOption("1");
+  await expect(bar).toHaveCount(0);
+  await expect(row("Bulk one")).toHaveClass(/prio-1/);
+  await expect(row("Bulk two")).toHaveClass(/prio-1/);
+  await expect(row("Bulk three")).toHaveClass(/prio-4/);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row("Bulk one")).toHaveClass(/prio-4/);
+  await expect(row("Bulk two")).toHaveClass(/prio-4/);
+  await blur(page);
+  await row("Bulk three")
+    .locator(".task-body")
+    .click({ modifiers: ["Shift"] });
+  await blur(page);
+  await page.keyboard.press("k");
+  await page.keyboard.press("x");
+  await expect(bar.getByRole("status")).toHaveText("2 tasks marked");
+  await page.keyboard.press("c");
+  await expect(row("Bulk two")).toHaveCount(0);
+  await expect(row("Bulk three")).toHaveCount(0);
+  await expect(row("Bulk one")).toHaveCount(1);
 });
