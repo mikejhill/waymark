@@ -125,8 +125,8 @@ export interface Notification extends EntityBase {
   readonly snoozedUntil: string | null;
 }
 
-/** How a view lays out its groups: a list, or a board of columns. */
-export type Layout = "list" | "board";
+/** How a view lays out its tasks: a list, a board of columns, or a calendar page. */
+export type Layout = "list" | "board" | "day" | "week" | "month";
 
 /** How a view groups its tasks; `default` keeps the view's own grouping. */
 export type Grouping =

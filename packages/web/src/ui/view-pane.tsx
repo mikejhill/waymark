@@ -22,6 +22,7 @@ import {
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
+import { Calendar } from "./calendar.js";
 import { CaptureLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
 import { DisplayMenu } from "./display-menu.js";
@@ -292,6 +293,36 @@ function ViewActions(
   );
 }
 
+/** The view's tasks in its chosen layout. */
+function ViewTasks(props: ViewPaneProps): ReactElement {
+  const { view, viewRef, state, now, selectedId } = props;
+  const { layout } = props.display;
+  if (layout === "list" || layout === "board") {
+    return (
+      <Groups
+        view={view}
+        viewRef={viewRef}
+        state={state}
+        today={localDate(now)}
+        selectedId={selectedId}
+        marked={props.marked}
+        layout={layout}
+      />
+    );
+  }
+  return (
+    <Calendar
+      key={hashOf(viewRef)}
+      span={layout}
+      view={view}
+      viewRef={viewRef}
+      state={state}
+      now={now}
+      selectedId={selectedId}
+    />
+  );
+}
+
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
   const controller = useController();
@@ -301,7 +332,6 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],
   );
-  const today = localDate(now);
   const [textMode, setTextMode] = useState<TextMode | null>(null);
   return (
     <main className="view" aria-label={view.title}>
@@ -346,15 +376,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           }
         />
       )}
-      <Groups
-        view={view}
-        viewRef={viewRef}
-        state={state}
-        today={today}
-        selectedId={props.selectedId}
-        marked={props.marked}
-        layout={props.display.layout}
-      />
+      <ViewTasks {...props} />
       {textMode === null ? null : (
         <ListText
           mode={textMode}

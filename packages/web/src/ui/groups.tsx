@@ -6,7 +6,7 @@
 
 import { useEffect, useState, type DragEvent, type ReactElement } from "react";
 
-import type { Layout, PlainDate } from "@waymark/core";
+import type { PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
@@ -17,10 +17,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { TaskRow } from "./task-row.js";
-
-/** The drag payload's type, so drops from other pages or apps are ignored. */
-const DRAG_TYPE = "application/x-waymark-task";
+import { DRAG_TYPE, TaskRow } from "./task-row.js";
 
 /** Group list settings. */
 export interface GroupsProps {
@@ -30,7 +27,7 @@ export interface GroupsProps {
   readonly today: PlainDate;
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
-  readonly layout: Layout;
+  readonly layout: "list" | "board";
 }
 
 /** Where a dragged task would land: a group, before a task or at the end. */

@@ -8,6 +8,9 @@ import type { WorkspaceState } from "@waymark/sync";
 import { dueLabel, restore, toggleComplete } from "../workspace/index.js";
 import { useController } from "./controller.js";
 
+/** The drag payload's type, so drops from other pages or apps are ignored. */
+export const DRAG_TYPE = "application/x-waymark-task";
+
 /** Task row settings. */
 export interface TaskRowProps {
   readonly task: Task;
@@ -25,7 +28,7 @@ export interface TaskRowProps {
 }
 
 /** The blaze marker: outlined in the priority paint, filled when complete. */
-function Check(props: { readonly task: Task }): ReactElement | null {
+export function Check(props: { readonly task: Task }): ReactElement | null {
   const controller = useController();
   const { task } = props;
   if (task.uncompletable) {
@@ -141,7 +144,7 @@ function dragProps(
   return {
     draggable: true,
     onDragStart: (event) => {
-      event.dataTransfer.setData("application/x-waymark-task", dragKey);
+      event.dataTransfer.setData(DRAG_TYPE, dragKey);
       event.dataTransfer.effectAllowed = "move";
     },
   };
