@@ -23,6 +23,7 @@ function fieldsOf(draft: TaskDraft): LineFields {
     projectName: draft.projectName,
     sectionName: draft.sectionName,
     labels: draft.labels,
+    assigneeName: draft.assigneeName,
     due: draft.due,
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
@@ -141,5 +142,20 @@ describe("dueText", () => {
     expect(formatTaskLine({ ...fieldsOf(draft) }, later)).toBe(
       "Pay rent dec 18 2026",
     );
+  });
+});
+
+describe("assignee text", () => {
+  const context = lineContext({ people: new Map([["", ["Sam Lee"]]]) });
+
+  it("reads back as the same person, and a title keeps its plus sign", () => {
+    const first = parseTaskLine("Ask \\+Sam Lee +Sam Lee", context);
+    expect(first.title).toBe("Ask +Sam Lee");
+    const again = parseTaskLine(
+      formatTaskLine(fieldsOf(first), context),
+      context,
+    );
+    expect(again.title).toBe("Ask +Sam Lee");
+    expect(again.assigneeName).toBe("Sam Lee");
   });
 });

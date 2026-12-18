@@ -157,6 +157,25 @@ export class SharingService {
     });
   }
 
+  /** Changes that clear tasks given to people who no longer have the project. */
+  #unassign(
+    state: WorkspaceState,
+    projectId: string,
+    gone: ReadonlySet<string>,
+  ): Change[] {
+    const updatedAt = this.#now();
+    return [...state.task.values()]
+      .filter(
+        (task) =>
+          task.projectId === projectId && gone.has(task.assigneeId ?? ""),
+      )
+      .map((task) => ({
+        kind: "task",
+        id: task.id,
+        entity: { ...task, assigneeId: null, updatedAt },
+      }));
+  }
+
   /** Remove one member's copy and tell the rest; a project left with one person is no longer shared. */
   #leave(members: readonly Member[], projectId: string, userId: string): void {
     this.#workspace.write(
@@ -167,7 +186,13 @@ export class SharingService {
     const gone = members.filter(
       (member) => member.userId === userId || rest.length === 1,
     );
-    this.#writeAll(rest, gone.map(drop));
+    const ids = new Set(gone.map((member) => member.userId));
+    for (const { userId: other } of rest) {
+      this.#workspace.write(other, [
+        ...gone.map(drop),
+        ...this.#unassign(this.#workspace.state(other), projectId, ids),
+      ]);
+    }
   }
 
   /** The owner's workspace, checking that the user may manage the project. */

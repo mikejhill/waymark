@@ -1,7 +1,7 @@
 /** @file Moving tasks by hand: drag and drop between groups, and keyboard moves (P5). */
 
 import { compareKeys, keyBetween, type Task } from "@waymark/core";
-import type { Command } from "@waymark/sync";
+import { membersOf, type Command } from "@waymark/sync";
 
 import { moveDescendants, updateTask, type ActionContext } from "./actions.js";
 import type { DropTarget, TaskGroup } from "./views.js";
@@ -120,6 +120,20 @@ export function dropInProject(
       );
 }
 
+/** Commands giving a task to a member of its project, or to anyone. */
+export function assign(
+  context: ActionContext,
+  task: Task,
+  userId: string | null,
+): Command[] {
+  const members = membersOf(context.state, task.projectId);
+  const known =
+    userId === null || members.some((member) => member.userId === userId);
+  return !known || (task.assigneeId ?? null) === userId
+    ? []
+    : updateTask(context, task, { assigneeId: userId });
+}
+
 /** Commands for dropping a task into a group, before another task or at the end. */
 export function dropTask(
   context: ActionContext,
@@ -141,6 +155,8 @@ export function dropTask(
       return updateTask(context, task, { priority: target.priority });
     case "project":
       return dropInProject(context, task, target.projectId);
+    case "assignee":
+      return assign(context, task, target.userId);
     case "label":
       return updateTask(context, task, {
         labels: relabel(task, from?.drop, target.label),

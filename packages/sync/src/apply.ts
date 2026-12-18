@@ -17,6 +17,7 @@ import {
   inboxOf,
   withChange,
   type Change,
+  type Entities,
   type Entity,
   type EntityKind,
   type EntityMap,
@@ -57,7 +58,8 @@ class Draft {
 
   /** Look up an entity, failing when it does not exist. */
   require<K extends EntityKind>(kind: K, id: string): EntityMap[K] {
-    const map: ReadonlyMap<string, EntityMap[K]> = this.#state[kind];
+    const entities: Entities = this.#state;
+    const map: ReadonlyMap<string, EntityMap[K]> = entities[kind];
     const entity = map.get(id);
     if (entity === undefined) {
       throw new CommandError("notFound", `No ${kind} with id ${id}`);
@@ -406,6 +408,27 @@ function run(draft: Draft, command: Command): void {
   }
 }
 
+/** Clear the assignee of each changed task whose project that person does not have. */
+function settleAssignees(draft: Draft): void {
+  for (const { kind, entity } of draft.changes) {
+    if (kind !== "task" || (entity?.assigneeId ?? null) === null) {
+      continue;
+    }
+    const known = [...draft.state.member.values()].some(
+      (member) =>
+        member.projectId === entity?.projectId &&
+        member.userId === entity.assigneeId,
+    );
+    if (entity !== null && !known) {
+      draft.set({
+        kind,
+        id: entity.id,
+        entity: { ...entity, assigneeId: null },
+      });
+    }
+  }
+}
+
 /**
  * Apply one command.
  * @returns The new state and the entities it changed.
@@ -414,6 +437,7 @@ function run(draft: Draft, command: Command): void {
 export function applyCommand(state: WorkspaceState, command: Command): Applied {
   const draft = new Draft(state);
   run(draft, command);
+  settleAssignees(draft);
   validateChanges(draft.state, draft.changes);
   if (inboxOf(draft.state) === undefined && inboxOf(state) !== undefined) {
     throw new CommandError("forbidden", "The Inbox cannot be removed");

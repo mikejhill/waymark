@@ -12,6 +12,7 @@ import {
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { DisplayOptions } from "./arrange.js";
+import { assigneeName } from "./people.js";
 import { localDate } from "./context.js";
 import { dateLabel, dueLabel } from "./display.js";
 
@@ -20,6 +21,7 @@ export const COLUMN_NAMES: Readonly<Record<Column, string>> = {
   due: "Due",
   deadline: "Deadline",
   priority: "Priority",
+  assignee: "Assignee",
   duration: "Duration",
   project: "Project",
   section: "Section",
@@ -47,6 +49,7 @@ const CELLS: Readonly<
   deadline: (task, _state, today) =>
     task.deadline === null ? "" : dateLabel(parseIsoDate(task.deadline), today),
   priority: (task) => (task.priority === 4 ? "" : `P${String(task.priority)}`),
+  assignee: (task, state) => assigneeName(state, task) ?? "",
   duration: (task) =>
     task.durationMinutes === null
       ? ""

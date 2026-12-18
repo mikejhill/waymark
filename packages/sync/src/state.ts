@@ -47,14 +47,21 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "notification",
 ];
 
-/** All entities of one account, keyed by kind and id. */
-export type WorkspaceState = {
+/** Entities by kind and id. */
+export type Entities = {
   readonly [K in EntityKind]: ReadonlyMap<string, EntityMap[K]>;
 };
 
+/** All entities of one account. */
+export interface WorkspaceState extends Entities {
+  /** Whose workspace this is. */
+  readonly userId: string;
+}
+
 /** A state with no entities. */
-export function emptyState(): WorkspaceState {
+export function emptyState(userId = ""): WorkspaceState {
   return {
+    userId,
     task: new Map(),
     project: new Map(),
     member: new Map(),

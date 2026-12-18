@@ -1,6 +1,11 @@
 /** @file Shared steps for end-to-end tests: one account, signed in per test. */
 
-import { expect, type Page } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 
 /** The test account; created by the first test that needs it on the fresh server. */
 export const ACCOUNT = { name: "e2e", password: "e2e-password-123" } as const;
@@ -29,6 +34,39 @@ export async function capture(page: Page, line: string): Promise<void> {
   await input.fill(line);
   await input.press("Enter");
   await expect(input).toHaveValue("");
+}
+
+/** Invite someone new and sign them in, in a browser of their own. */
+export async function invite(
+  page: Page,
+  browser: Browser,
+  name: string,
+): Promise<{ context: BrowserContext; guest: Page }> {
+  await page.getByRole("button", { name: ACCOUNT.name, exact: true }).click();
+  const people = page.getByRole("dialog", { name: "People" });
+  await people.getByRole("button", { name: "Make Invite Link" }).click();
+  const link = await people
+    .getByRole("textbox", { name: "Invite Link" })
+    .inputValue();
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  await guest.goto(link);
+  await guest.getByLabel("Name").fill(name);
+  await guest.getByLabel("Password").fill("guest-password-123");
+  await guest.getByRole("button", { name: "Create Account" }).click();
+  await synced(guest);
+  await people.getByRole("button", { name: "Close" }).click();
+  return { context, guest };
+}
+
+/** Add a project from the sidebar and open it. */
+export async function newProject(page: Page, name: string): Promise<void> {
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill(name);
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
 /** Leave any text field so the keyboard map receives keys. */

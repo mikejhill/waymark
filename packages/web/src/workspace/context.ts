@@ -1,7 +1,7 @@
 /** @file The parsing and query context for the current user, built from the workspace state. */
 
 import type { LineContext, PlainDate, QueryContext } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { membersOf, type WorkspaceState } from "@waymark/sync";
 
 /** The local calendar date of an instant. */
 export function localDate(now: Date): PlainDate {
@@ -45,6 +45,25 @@ function names(
   return { projects: projects.map((p) => p.name), sections };
 }
 
+/** Names `+` can give tasks to, by lowercase project name; "" holds the default project's. */
+function peopleNames(
+  state: WorkspaceState,
+  defaultProjectId: string | null,
+): ReadonlyMap<string, readonly string[]> {
+  const people = new Map<string, readonly string[]>();
+  for (const { projectId } of state.member.values()) {
+    const project = state.project.get(projectId);
+    if (project?.deletedAt === null) {
+      const names = membersOf(state, projectId).map(({ name }) => name);
+      people.set(project.name.toLowerCase(), [...names, "me"]);
+      if (projectId === defaultProjectId) {
+        people.set("", [...names, "me"]);
+      }
+    }
+  }
+  return people;
+}
+
 /** The context the task line parser needs; `/section` alone looks in the default project, else the Inbox. */
 export function lineContextFor(
   state: WorkspaceState,
@@ -59,6 +78,7 @@ export function lineContextFor(
     weekStart: 1,
     disabled,
     ...names(state, defaultProjectId),
+    people: peopleNames(state, defaultProjectId),
   };
 }
 
@@ -72,6 +92,10 @@ export function queryContextFor(
     projects: state.project,
     sections: state.section,
     comments: commentTextByTask(state),
+    userId: state.userId,
+    people: new Map(
+      [...state.member.values()].map(({ userId, name }) => [userId, name]),
+    ),
   };
 }
 

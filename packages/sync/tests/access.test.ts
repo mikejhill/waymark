@@ -7,6 +7,7 @@ import {
   applyCommand,
   checkAccess,
   membersOf,
+  planFor,
   withAuthor,
   withChange,
   type Command,
@@ -205,6 +206,46 @@ describe("comment authors", () => {
     expect(author(comment("ana", "forged"))).toBe("me");
     expect(author(comment("me", "by-ana"))).toBe("ana");
     expect(author(comment("me", "by-nobody"))).toBeUndefined();
+  });
+});
+
+describe("assignees", () => {
+  const assignTo = (assigneeId: string): Command => ({
+    id: nextId(),
+    type: "update",
+    at: T1,
+    target: { kind: "task", id: "shared", changes: { assigneeId } },
+  });
+
+  it("must have the project, or the task is for anyone", () => {
+    const state = shared("editor");
+    const after = applyCommand(state, assignTo("ana")).state;
+    expect(after.task.get("shared")?.assigneeId).toBe("ana");
+    const stranger = applyCommand(after, assignTo("bo")).state;
+    expect(stranger.task.get("shared")?.assigneeId).toBeNull();
+  });
+
+  it("are cleared when the task moves to a project they do not have", () => {
+    const given = applyCommand(shared("editor"), assignTo("ana")).state;
+    const { state } = applyCommand(given, move("shared", "mine"));
+    expect(state.task.get("shared")?.assigneeId).toBeNull();
+  });
+
+  it("keep a task out of other people's daily plan", () => {
+    const now = new Date("2026-12-17T12:00:00.000Z");
+    const due = { date: "2026-12-17", time: null, recurrence: null, text: "" };
+    const dated = applyCommand(shared("editor"), {
+      id: nextId(),
+      type: "update",
+      at: T1,
+      target: { kind: "task", id: "shared", changes: { due } },
+    }).state;
+    const given = applyCommand(dated, assignTo("ana")).state;
+    const planned = (state: WorkspaceState, userId: string): number =>
+      planFor({ ...state, userId }, now).today.length;
+    expect(planned(dated, "me")).toBe(1);
+    expect(planned(given, "me")).toBe(0);
+    expect(planned(given, "ana")).toBe(1);
   });
 });
 

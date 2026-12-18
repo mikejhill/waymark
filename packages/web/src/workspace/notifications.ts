@@ -11,6 +11,7 @@ import {
 import {
   autoReminderOf,
   dailyPlanOf,
+  isMine,
   timeZoneOf,
   type Command,
   type WorkspaceState,
@@ -118,7 +119,12 @@ export function nextReminder(
   const automatic = autoReminderOf(state);
   const zone = timeZoneOf(state);
   const times = [...state.task.values()]
-    .filter((task) => task.completedAt === null && task.deletedAt === null)
+    .filter(
+      (task) =>
+        task.completedAt === null &&
+        task.deletedAt === null &&
+        isMine(state, task),
+    )
     .flatMap((task) => reminderTimes(task, automatic, span, zone).slice(0, 1));
   const others = [...state.notification.values()]
     .map(({ snoozedUntil }) =>

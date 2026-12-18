@@ -10,11 +10,13 @@ import { QueryError } from "../shared/errors.js";
 
 import {
   allTerm,
+  assigneeTerm,
   createdTerm,
   deadlineTerm,
   dueTerm,
   dueWithinTerm,
   labelTerm,
+  mineTerm,
   noDateTerm,
   noDeadlineTerm,
   noLabelsTerm,
@@ -26,6 +28,7 @@ import {
   searchTerm,
   sectionTerm,
   subtaskTerm,
+  unassignedTerm,
   uncompletableTerm,
   type DateOp,
   type Term,
@@ -163,6 +166,10 @@ const FIXED_TERMS: ReadonlyMap<string, Term> = new Map<string, Term>([
   ["no deadline", noDeadlineTerm],
   ["no labels", noLabelsTerm],
   ["no priority", priorityTerm(4)],
+  ["assigned", assigneeTerm(/^/)],
+  ["unassigned", unassignedTerm],
+  ["mine", mineTerm],
+  ["+me", assigneeTerm(null)],
   ["p1", priorityTerm(1)],
   ["p2", priorityTerm(2)],
   ["p3", priorityTerm(3)],
@@ -220,7 +227,7 @@ function withinTerm(lower: string, context: DateContext): Term | null {
   return dueWithinTerm(null, addDays(context.today, days - 1));
 }
 
-/** Parse a term that starts with a sigil: `@label`, `#project`, `##project`, `/section`. */
+/** Parse a term that starts with a sigil: `@label`, `#project`, `##project`, `/section`, `+person`. */
 function sigilTerm(raw: string): Term | null {
   if (raw.startsWith("##")) {
     return projectTerm(namePattern(raw.slice(2)), true);
@@ -233,6 +240,9 @@ function sigilTerm(raw: string): Term | null {
   }
   if (raw.startsWith("/")) {
     return sectionTerm(namePattern(raw.slice(1)));
+  }
+  if (raw.startsWith("+")) {
+    return assigneeTerm(namePattern(raw.slice(1)));
   }
   return null;
 }

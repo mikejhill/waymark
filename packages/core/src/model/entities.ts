@@ -41,6 +41,8 @@ export interface Task extends EntityBase {
   readonly priority: Priority;
   /** Label names, without the `@`. */
   readonly labels: readonly string[];
+  /** The member of the task's shared project it is for; missing or null means anyone. */
+  readonly assigneeId?: string | null | undefined;
   readonly due: Due | null;
   /** Hard end date `YYYY-MM-DD`, separate from the due date. */
   readonly deadline: string | null;
@@ -146,6 +148,7 @@ export const COLUMNS = [
   "due",
   "deadline",
   "priority",
+  "assignee",
   "duration",
   "project",
   "section",
@@ -158,7 +161,7 @@ export type Column = (typeof COLUMNS)[number];
 
 /** How a view groups its tasks; `default` keeps the view's own grouping. */
 export type Grouping =
-  "default" | "none" | "date" | "priority" | "project" | "label";
+  "default" | "none" | "date" | "priority" | "project" | "label" | "assignee";
 
 /** How a view sorts its tasks; `default` keeps the view's own order. */
 export type Sorting =

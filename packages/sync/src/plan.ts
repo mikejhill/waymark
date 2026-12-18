@@ -24,6 +24,12 @@ export function isActiveTask(state: WorkspaceState, task: Task): boolean {
   );
 }
 
+/** True unless the task is for someone else, so its dates matter to this user. */
+export function isMine(state: WorkspaceState, task: Task): boolean {
+  const assignee = task.assigneeId ?? null;
+  return assignee === null || assignee === state.userId;
+}
+
 /** Where a due task sorts: by date, then time with untimed ones last, then priority. */
 function dueKey(task: Task): string {
   const date = task.due?.date ?? "";
@@ -38,7 +44,8 @@ export function planFor(state: WorkspaceState, now: Date): DailyPlan {
       (task) =>
         task.due !== null &&
         task.due.date <= today &&
-        isActiveTask(state, task),
+        isActiveTask(state, task) &&
+        isMine(state, task),
     )
     .sort(
       (a, b) =>
