@@ -10,17 +10,19 @@ import {
   type TimeZone,
 } from "@waymark/core";
 import {
+  type ActionContext,
   autoReminderOf,
-  dailyPlanOf,
-  mutedNewsOf,
-  isMine,
-  timeZoneOf,
   type Command,
+  dailyPlanOf,
+  isMine,
+  lineContextFor,
+  mutedNewsOf,
+  timeZoneOf,
+  updateCommand,
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { setSetting, updateCommand, type ActionContext } from "./actions.js";
-import { lineContextFor } from "./context.js";
+import { setSetting } from "./settings.js";
 
 const MS_PER_MINUTE = 60_000;
 

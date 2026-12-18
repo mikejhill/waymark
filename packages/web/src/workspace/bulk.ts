@@ -1,18 +1,17 @@
 /** @file Bulk actions: one change applied to many tasks at once, undone as one step. */
 
 import { parseTaskLine, type Priority, type Task } from "@waymark/core";
-import type { Command } from "@waymark/sync";
-
 import {
+  type ActionContext,
+  type Command,
   ensureLabels,
+  lineContextFor,
   moveDescendants,
   setPriority,
   toggleComplete,
   trash,
   updateTask,
-  type ActionContext,
-} from "./actions.js";
-import { lineContextFor } from "./context.js";
+} from "@waymark/sync";
 
 /** A bulk action's commands and the label its undo toast shows, or why it cannot run. */
 export type BulkResult =

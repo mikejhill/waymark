@@ -1085,6 +1085,26 @@ code.query-chip {
   padding: var(--space-2) 0;
 }
 
+/* Integrations: text lines up with the templates list, past the route line. */
+.integration-body {
+  padding-inline-start: 36px;
+}
+
+.integration-body a {
+  color: var(--accent);
+}
+
+.integration {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.secret input {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
 /* Templates: each a fold of its own lines, with its buttons beside the name. */
 .templates {
   list-style: none;

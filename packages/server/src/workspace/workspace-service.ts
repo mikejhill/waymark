@@ -7,6 +7,7 @@ import {
   applyCommand,
   checkAccess,
   CommandError,
+  decodeCommand,
   displaySchema,
   commentSchema,
   notificationSchema,
@@ -170,6 +171,33 @@ export class WorkspaceService {
         ),
       ),
     );
+  }
+
+  /**
+   * Apply the commands that `build` makes from a user's workspace, all or none.
+   * @returns The workspace afterwards.
+   * @throws CommandError when one of them cannot be applied.
+   */
+  act(
+    userId: string,
+    build: (state: WorkspaceState) => readonly Command[],
+  ): WorkspaceState {
+    return this.atomically(() => {
+      for (const built of build(this.state(userId))) {
+        const decoded = decodeCommand(built);
+        if (!decoded.ok) {
+          throw new CommandError("invalid", decoded.error);
+        }
+        const { error } = this.#applyOne(
+          userId,
+          signCommand(this.state(userId), decoded.command, userId),
+        );
+        if (error !== null) {
+          throw new CommandError("invalid", error);
+        }
+      }
+      return this.state(userId);
+    });
   }
 
   /** Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. */

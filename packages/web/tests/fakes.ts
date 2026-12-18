@@ -245,6 +245,21 @@ export class FakeServer implements Transport {
     return Promise.resolve([]);
   }
 
+  /** No tokens. */
+  tokens(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+
+  /** A fixed secret. */
+  createToken(): Promise<string> {
+    return Promise.resolve("waymark_x");
+  }
+
+  /** Do nothing. */
+  revokeToken(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** No feed. */
   feedActive(): Promise<boolean> {
     return Promise.resolve(false);

@@ -10,9 +10,8 @@ import {
   type Member,
   type PlainDate,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { localDate, localMinutes, type WorkspaceState } from "@waymark/sync";
 
-import { localDate, localMinutes } from "./context.js";
 import { dayHeading } from "./display.js";
 
 /** What people can narrow the history to, and what each is called. */

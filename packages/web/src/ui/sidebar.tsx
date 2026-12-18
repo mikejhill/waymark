@@ -480,6 +480,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
             current={props.current}
             label="Templates"
           />
+          <NavLink
+            to={{ kind: "integrations" }}
+            current={props.current}
+            label="Integrations"
+          />
           {progressSettingOf(props.state)?.on === true ? (
             <NavLink
               to={{ kind: "progress" }}

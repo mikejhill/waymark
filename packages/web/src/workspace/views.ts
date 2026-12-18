@@ -15,9 +15,15 @@ import {
   type QueryNode,
   type Task,
 } from "@waymark/core";
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import {
+  type AddDefaults,
+  inboxOf,
+  lineContextFor,
+  localDate,
+  queryContextFor,
+  type WorkspaceState,
+} from "@waymark/sync";
 
-import { lineContextFor, localDate, queryContextFor } from "./context.js";
 import { dayHeading } from "./display.js";
 import { projectsOfTeam } from "./teams.js";
 
@@ -33,6 +39,8 @@ export type ViewRef =
   | { readonly kind: "completed" }
   /** Lists kept to start projects from. */
   | { readonly kind: "templates" }
+  /** How other programs reach the account. */
+  | { readonly kind: "integrations" }
   /** Goals and streaks, for people who turn them on. */
   | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
@@ -42,10 +50,18 @@ export type ViewRef =
       readonly id: string;
     };
 
-/** A view of something other than open tasks: what was deleted, finished, or done, or templates. */
+/** A view of something other than open tasks, such as what was deleted, finished, or done. */
 export type RecordRef = Extract<
   ViewRef,
-  { kind: "trash" | "completed" | "progress" | "history" | "templates" }
+  {
+    kind:
+      | "trash"
+      | "completed"
+      | "progress"
+      | "history"
+      | "templates"
+      | "integrations";
+  }
 >;
 
 /** True for views of something other than open tasks. */
@@ -55,16 +71,9 @@ export function isRecord(ref: ViewRef): ref is RecordRef {
     ref.kind === "completed" ||
     ref.kind === "progress" ||
     ref.kind === "templates" ||
+    ref.kind === "integrations" ||
     ref.kind === "history"
   );
-}
-
-/** Defaults for tasks added from a view. */
-export interface AddDefaults {
-  readonly projectId: string | null;
-  readonly sectionId: string | null;
-  readonly due: "today" | null;
-  readonly labels: readonly string[];
 }
 
 /** A task with the sub-tasks shown under it. */

@@ -1,9 +1,8 @@
-/** @file Build the commands behind each user action; the sync engine applies them (P3, P4). */
+/** @file Build the commands behind each action on tasks, projects, sections, and labels (P3, P4). */
 
 import {
   compareKeys,
   formatIsoDate,
-  type DisplaySettings,
   keyBetween,
   type Due,
   type Label,
@@ -13,26 +12,30 @@ import {
   type Section,
   type Task,
   type TaskDraft,
+  type TimeZone,
 } from "@waymark/core";
-import {
-  inboxOf,
-  type Command,
-  type EntityKind,
-  type UpdateTarget,
-  type WorkspaceState,
-} from "@waymark/sync";
 
-import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
+import type { Command, UpdateTarget } from "../commands.js";
+import { inboxOf, type EntityKind, type WorkspaceState } from "../state.js";
 import { localDate } from "./context.js";
 import { keyAfterLast, live } from "./entities.js";
 import { assigneeIn } from "./people.js";
-import type { AddDefaults } from "./views.js";
 
 /** What every command builder needs. */
 export interface ActionContext {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly newId: () => string;
+  /** Where the user is; left out on their own device. */
+  readonly zone?: TimeZone;
+}
+
+/** Defaults for tasks added from a view. */
+export interface AddDefaults {
+  readonly projectId: string | null;
+  readonly sectionId: string | null;
+  readonly due: "today" | null;
+  readonly labels: readonly string[];
 }
 
 /** Where a new task goes, beyond what its line says. */
@@ -164,7 +167,7 @@ function dueFor(
     return draft.due;
   }
   return {
-    date: formatIsoDate(localDate(context.now)),
+    date: formatIsoDate(localDate(context.now, context.zone)),
     time: null,
     recurrence: null,
     text: "today",
@@ -341,7 +344,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
       type: "complete",
       at,
       taskId: task.id,
-      today: formatIsoDate(localDate(context.now)),
+      today: formatIsoDate(localDate(context.now, context.zone)),
     },
   ];
 }
@@ -475,26 +478,6 @@ export function rename(
   return [updateCommand(context, { kind, id, changes: { name } })];
 }
 
-/** Commands saving display options for the view with this key. */
-export function setDisplay(
-  context: ActionContext,
-  key: string,
-  changes: Partial<DisplayOptions>,
-): Command[] {
-  if (context.state.display.has(key)) {
-    return [updateCommand(context, { kind: "display", id: key, changes })];
-  }
-  const value: DisplaySettings = {
-    ...base(context),
-    ...DEFAULT_DISPLAY,
-    ...changes,
-    id: key,
-  };
-  return [
-    { id: context.newId(), type: "put", target: { kind: "display", value } },
-  ];
-}
-
 /** The key between a task and its next sibling, so a copy lands right below it. */
 function keyAfter(state: WorkspaceState, task: Task): string {
   const next = [...state.task.values()]
@@ -565,43 +548,5 @@ export function setArchived(
       id: projectId,
       changes: { archivedAt: archived ? context.now.toISOString() : null },
     }),
-  ];
-}
-
-/** The hash of the view the app opens to; Today unless the user chose another. */
-export function homeView(state: WorkspaceState): string {
-  const saved = state.setting.get("homeView");
-  return saved?.deletedAt === null ? saved.value : "#/today";
-}
-
-/** Commands making a view the one the app opens to. */
-export function setHomeView(context: ActionContext, hash: string): Command[] {
-  return setSetting(context, "homeView", hash);
-}
-
-/** Commands giving an account setting a value. */
-export function setSetting(
-  context: ActionContext,
-  id:
-    | "homeView"
-    | "timeZone"
-    | "autoReminder"
-    | "email"
-    | "dailyPlan"
-    | "mutedNews"
-    | "progress",
-  value: string,
-): Command[] {
-  if (context.state.setting.has(id)) {
-    return [
-      updateCommand(context, { kind: "setting", id, changes: { value } }),
-    ];
-  }
-  return [
-    {
-      id: context.newId(),
-      type: "put",
-      target: { kind: "setting", value: { ...base(context), id, value } },
-    },
   ];
 }

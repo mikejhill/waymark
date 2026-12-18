@@ -31,6 +31,7 @@ import {
   homeView,
   indent,
   moveByOne,
+  isRecord,
   nextReminder,
   outdent,
   localDate,
@@ -55,7 +56,9 @@ import {
   type PeopleActions,
   type SharingActions,
   type RunOptions,
+  type TokenActions,
 } from "./controller.js";
+import { IntegrationsPane } from "./integrations-pane.js";
 import { NotificationLayer } from "./notifications.js";
 import { DataDialog, type DataActions } from "./data-dialog.js";
 import { HistoryPane } from "./history-pane.js";
@@ -93,6 +96,8 @@ export interface WorkspaceScreenProps {
   readonly mail: MailActions;
   /** The calendar feed link. */
   readonly feed: FeedActions;
+  /** Tokens for other programs. */
+  readonly tokens: TokenActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
   /** What the user completed, from the server. */
@@ -174,7 +179,7 @@ function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return next;
 }
 
-/** The middle of the workspace: history, templates, progress, or the task view given as its child. */
+/** The middle of the workspace: history, templates, integrations, progress, or the task view given as its child. */
 function Screen(props: {
   readonly viewRef: ViewRef;
   readonly state: WorkspaceState;
@@ -182,17 +187,22 @@ function Screen(props: {
   readonly children: ReactElement;
 }): ReactElement {
   const { viewRef, state, now, children } = props;
-  if (viewRef.kind === "history") {
-    return <HistoryPane viewRef={viewRef} state={state} now={now} />;
+  if (!isRecord(viewRef)) {
+    return children;
   }
-  if (viewRef.kind === "templates") {
-    return <TemplatesPane state={state} />;
+  switch (viewRef.kind) {
+    case "history":
+      return <HistoryPane viewRef={viewRef} state={state} now={now} />;
+    case "templates":
+      return <TemplatesPane state={state} />;
+    case "integrations":
+      return <IntegrationsPane />;
+    case "progress":
+      return <ProgressPane state={state} now={now} />;
+    case "trash":
+    case "completed":
+      return children;
   }
-  return viewRef.kind === "progress" ? (
-    <ProgressPane state={state} now={now} />
-  ) : (
-    children
-  );
 }
 
 /** The signed-in screen. */
@@ -290,6 +300,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       push: props.push,
       mail: props.mail,
       feed: props.feed,
+      tokens: props.tokens,
       history: props.history,
       completions: props.completions,
       user: props.user,
@@ -304,6 +315,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.push,
       props.mail,
       props.feed,
+      props.tokens,
       props.history,
       props.completions,
       props.user,

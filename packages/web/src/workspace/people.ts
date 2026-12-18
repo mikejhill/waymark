@@ -35,17 +35,3 @@ export function assigneeName(state: WorkspaceState, task: Task): string | null {
     )?.name ?? null
   );
 }
-
-/** The member of a project a line names, with `me` for the user, or null. */
-export function assigneeIn(
-  state: WorkspaceState,
-  projectId: string,
-  name: string | null,
-): string | null {
-  const lower = name?.toLowerCase();
-  const members = membersOf(state, projectId);
-  const found =
-    members.find((member) => member.name.toLowerCase() === lower) ??
-    members.find((member) => lower === "me" && member.userId === state.userId);
-  return found?.userId ?? null;
-}

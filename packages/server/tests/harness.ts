@@ -6,6 +6,7 @@ import path from "node:path";
 
 import type { Notification } from "@waymark/core";
 
+import { ApiService } from "../src/api/index.js";
 import { ArchiveService } from "../src/archive/index.js";
 import { AuthService } from "../src/auth/index.js";
 import { BackupService } from "../src/backups/index.js";
@@ -27,6 +28,7 @@ import type { Clock } from "../src/shared/clock.js";
 import { Logger } from "../src/shared/logger.js";
 import { SharingService } from "../src/sharing/index.js";
 import { SqliteStore } from "../src/store/index.js";
+import { TokenService } from "../src/tokens/index.js";
 import { WorkspaceService } from "../src/workspace/index.js";
 
 /** A clock tests can move. */
@@ -139,6 +141,8 @@ export function harness(webDir: string | null = null): Harness {
   const dir = mkdtempSync(path.join(tmpdir(), "waymark-test-"));
   const app = createApp({
     history,
+    api: new ApiService(store, workspace, clock),
+    tokens: new TokenService(store, clock),
     archive: new ArchiveService(store, workspace, files, history, clock),
     backups: new BackupService(
       store,

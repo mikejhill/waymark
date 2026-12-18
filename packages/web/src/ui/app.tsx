@@ -16,6 +16,7 @@ import {
   type SessionUser,
   type SnapshotStorage,
   type Transport,
+  type TokenAccess,
 } from "../sync/index.js";
 import { AuthScreen } from "./auth-screen.js";
 import { WorkspaceScreen } from "./workspace-screen.js";
@@ -195,6 +196,16 @@ function SignedIn(
     [transport],
   );
 
+  const tokens = useMemo(
+    () => ({
+      list: () => transport.tokens(),
+      create: (name: string, access: TokenAccess) =>
+        transport.createToken(name, access),
+      revoke: (id: string) => transport.revokeToken(id),
+    }),
+    [transport],
+  );
+
   const history = useCallback(
     (filter: HistoryFilter) => transport.history(filter),
     [transport],
@@ -264,6 +275,7 @@ function SignedIn(
         push={push}
         mail={mail}
         feed={feed}
+        tokens={tokens}
         history={history}
         completions={completions}
       />
