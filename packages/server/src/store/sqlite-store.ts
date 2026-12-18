@@ -102,6 +102,11 @@ const MIGRATIONS: readonly string[] = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX push_by_user ON push_subscriptions (user_id);`,
+  `CREATE TABLE feeds (
+     user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     token_hash TEXT NOT NULL UNIQUE,
+     created_at TEXT NOT NULL
+   );`,
 ];
 
 /** Read a string column. */
@@ -420,6 +425,40 @@ export class SqliteStore {
         "DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
       )
       .run(userId, endpoint);
+  }
+
+  // ------------------------------------------------------------ feeds
+
+  /** Whether a user has a feed link. */
+  hasFeed(userId: string): boolean {
+    return (
+      this.#db.prepare("SELECT 1 FROM feeds WHERE user_id = ?").get(userId) !==
+      undefined
+    );
+  }
+
+  /** Store a user's feed link by the hash of its secret, replacing any earlier one. */
+  putFeed(userId: string, tokenHash: string, at: string): void {
+    this.#db
+      .prepare(
+        `INSERT INTO feeds (user_id, token_hash, created_at) VALUES (?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET
+           token_hash = excluded.token_hash, created_at = excluded.created_at`,
+      )
+      .run(userId, tokenHash, at);
+  }
+
+  /** Remove a user's feed link. */
+  deleteFeed(userId: string): void {
+    this.#db.prepare("DELETE FROM feeds WHERE user_id = ?").run(userId);
+  }
+
+  /** The user a feed link belongs to, or null. */
+  findFeedUser(tokenHash: string): string | null {
+    const row = this.#db
+      .prepare("SELECT user_id FROM feeds WHERE token_hash = ?")
+      .get(tokenHash);
+    return row === undefined ? null : text(row, "user_id");
   }
 
   // ------------------------------------------------------------ command log

@@ -176,4 +176,21 @@ export class HttpTransport implements Transport {
   async mailTest(): Promise<void> {
     await this.#request("POST", "/api/mail/test", {});
   }
+
+  /** Whether the account has a calendar feed link. */
+  async feedActive(): Promise<boolean> {
+    return (await this.#request<{ active: boolean }>("GET", "/api/feed"))
+      .active;
+  }
+
+  /** Make a feed link, replacing any earlier one; returns its path. */
+  async feedCreate(): Promise<string> {
+    return (await this.#request<{ path: string }>("POST", "/api/feed", {}))
+      .path;
+  }
+
+  /** Stop the feed link from working. */
+  async feedRemove(): Promise<void> {
+    await this.#request("POST", "/api/feed/remove", {});
+  }
 }

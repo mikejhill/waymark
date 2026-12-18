@@ -182,6 +182,21 @@ export class FakeServer implements Transport {
     return Promise.resolve();
   }
 
+  /** No feed. */
+  feedActive(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  /** A fixed link. */
+  feedCreate(): Promise<string> {
+    return Promise.resolve("/feeds/x.ics");
+  }
+
+  /** Do nothing. */
+  feedRemove(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** No mail server. */
   mailConfigured(): Promise<boolean> {
     return Promise.resolve(false);

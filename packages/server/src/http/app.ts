@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
+import type { FeedService } from "../feed/index.js";
 import type { MailService } from "../mail/index.js";
 import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
@@ -25,6 +26,7 @@ export interface AppDependencies {
   readonly files: FileService;
   readonly push: PushService;
   readonly mail: MailService;
+  readonly feed: FeedService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -45,6 +47,7 @@ const MAX_BATCH = 500;
 const FILES_PATH = "/api/files";
 const PUSH_PATH = "/api/push";
 const MAIL_PATH = "/api/mail";
+const FEED_PATH = "/api/feed";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -202,6 +205,35 @@ function mailRoutes(app: App, mail: MailService): void {
   });
 }
 
+/** Add the routes that manage the calendar feed, and the one calendar apps read. */
+function feedRoutes(app: App, feed: FeedService): void {
+  app.get(FEED_PATH, (context) =>
+    context.json({ active: feed.active(context.get("user").id) }),
+  );
+
+  app.post(FEED_PATH, (context) =>
+    context.json({
+      path: `/feeds/${feed.create(context.get("user").id)}.ics`,
+    }),
+  );
+
+  app.post(`${FEED_PATH}/remove`, (context) => {
+    feed.remove(context.get("user").id);
+    return context.json({ active: false });
+  });
+
+  app.get("/feeds/:file", (context) => {
+    const calendar = feed.read(context.req.param("file").replace(/\.ics$/, ""));
+    if (calendar === null) {
+      throw new HttpError(404, "notFound", "No such feed");
+    }
+    return context.body(calendar, 200, {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Cache-Control": "private, no-cache",
+    });
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -264,6 +296,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(MAIL_PATH, signedIn);
   app.use(`${MAIL_PATH}/*`, signedIn);
   mailRoutes(app, deps.mail);
+  app.use(FEED_PATH, signedIn);
+  app.use(`${FEED_PATH}/*`, signedIn);
+  feedRoutes(app, deps.feed);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

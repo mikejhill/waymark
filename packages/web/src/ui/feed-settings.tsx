@@ -1,0 +1,78 @@
+/** @file The calendar feed setting: a secret link that shows dated tasks in another calendar app. */
+
+import { useEffect, useState, type ReactElement } from "react";
+
+import { useController } from "./controller.js";
+
+/** Make, copy, replace, or turn off the feed link. */
+export function FeedSettings(): ReactElement | null {
+  const { feed, notify } = useController();
+  const [active, setActive] = useState<boolean | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  useEffect(() => {
+    feed.active().then(setActive, () => {
+      setActive(null);
+    });
+  }, [feed]);
+  const run = (work: Promise<string | null>): void => {
+    work.then(
+      (path) => {
+        setLink(path === null ? null : `${window.location.origin}${path}`);
+        setActive(path !== null);
+      },
+      (error: unknown) => {
+        notify(
+          `Couldn't change the feed: ${error instanceof Error ? error.message : "try again"}`,
+        );
+      },
+    );
+  };
+  if (active === null) {
+    return null;
+  }
+  return (
+    <details className="feed">
+      <summary>Calendar Feed</summary>
+      <p className="hint">
+        {active
+          ? "Your dated tasks can be read through a secret link. Anyone who has it can see them."
+          : "Make a secret link to see your dated tasks in another calendar app. It is read-only."}
+      </p>
+      {link === null ? null : (
+        <label className="field">
+          <span>Link</span>
+          <input
+            readOnly
+            value={link}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+          />
+          <span className="hint">Copy it now. It is not shown again.</span>
+        </label>
+      )}
+      <div className="notification-actions">
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            run(feed.create());
+          }}
+        >
+          {active ? "Replace Link" : "Make Link"}
+        </button>
+        {active ? (
+          <button
+            type="button"
+            className="quiet small"
+            onClick={() => {
+              run(feed.remove().then(() => null));
+            }}
+          >
+            Turn Off
+          </button>
+        ) : null}
+      </div>
+    </details>
+  );
+}

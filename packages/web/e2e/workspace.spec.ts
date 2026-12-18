@@ -763,3 +763,27 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
     page.getByRole("complementary").getByRole("textbox").first(),
   ).toHaveValue(/Beta/);
 });
+
+test("UX-28 another calendar app can read dated tasks through a secret link", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await capture(page, "Feed the cat today 6pm");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const layout = page
+    .getByRole("group", { name: "Display Options" })
+    .getByLabel("Layout");
+  await layout.selectOption("Calendar Day");
+  await synced(page);
+  await page.getByText("Calendar Feed").click();
+  await page.getByRole("button", { name: "Make Link" }).click();
+  const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
+  expect(await (await request.get(link)).text()).toContain(
+    "SUMMARY:Feed the cat",
+  );
+  await page.getByRole("button", { name: "Turn Off" }).click();
+  await expect(page.getByRole("button", { name: "Make Link" })).toBeVisible();
+  expect((await request.get(link)).status()).toBe(404);
+  await layout.selectOption("List");
+});

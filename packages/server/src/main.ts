@@ -8,6 +8,7 @@ import { serve } from "@hono/node-server";
 import type { Notification } from "@waymark/core";
 
 import { AuthService } from "./auth/index.js";
+import { FeedService } from "./feed/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
 import { MailService, SmtpSender } from "./mail/index.js";
@@ -130,6 +131,7 @@ const app = createApp({
   files,
   push,
   mail,
+  feed: new FeedService(store, workspace, systemClock, config.publicUrl),
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,
