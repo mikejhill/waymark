@@ -152,6 +152,13 @@ function SignedIn(
   );
 
   const push = useMemo(() => new PushDevice(transport), [transport]);
+  const mail = useMemo(
+    () => ({
+      configured: () => transport.mailConfigured(),
+      test: () => transport.mailTest(),
+    }),
+    [transport],
+  );
 
   const signOut = (): void => {
     engine.stop();
@@ -169,6 +176,7 @@ function SignedIn(
         onSignOut={signOut}
         upload={upload}
         push={push}
+        mail={mail}
       />
     </EngineContext.Provider>
   );

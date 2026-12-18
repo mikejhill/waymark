@@ -7,6 +7,8 @@ import {
   autoReminderOf,
   commandSchema,
   CommandError,
+  dailyPlanOf,
+  emailOf,
   timeZoneNameOf,
   timeZoneOf,
   withChange,
@@ -17,15 +19,15 @@ import { seeded, T0, T1, task } from "./fixtures.js";
 
 /** A workspace with one setting. */
 function withSetting(
-  id: "timeZone" | "autoReminder",
+  id: "timeZone" | "autoReminder" | "email" | "dailyPlan",
   value: string,
 ): WorkspaceState {
   const entity = { id, value, createdAt: T0, updatedAt: T0, deletedAt: null };
   return withChange(seeded(), { kind: "setting", id, entity });
 }
 
-/** A command adding a notification about a task. */
-function notify(taskId: string): Command {
+/** A command adding a notification about a task, or the daily plan. */
+function notify(taskId: string | null): Command {
   return {
     id: "n",
     type: "put",
@@ -62,6 +64,25 @@ describe("settings", () => {
     expect(autoReminderOf(withSetting("autoReminder", value))).toBe(minutes);
   });
 
+  it("has no daily plan or email until they are set", () => {
+    expect(dailyPlanOf(seeded())).toBeNull();
+    expect(emailOf(seeded())).toBeNull();
+    expect(emailOf(withSetting("email", ""))).toBeNull();
+    expect(emailOf(withSetting("email", "mika@example.com"))).toBe(
+      "mika@example.com",
+    );
+  });
+
+  it.each([
+    ["08:00", "08:00"],
+    ["23:59", "23:59"],
+    ["24:00", null],
+    ["8am", null],
+    ["", null],
+  ])("reads the daily plan time %j", (value, time) => {
+    expect(dailyPlanOf(withSetting("dailyPlan", value))).toBe(time);
+  });
+
   it("falls back to UTC for a zone it does not know", () => {
     expect(timeZoneOf(withSetting("timeZone", "Asia/Tokyo")).name).toBe(
       "Asia/Tokyo",
@@ -71,6 +92,11 @@ describe("settings", () => {
 });
 
 describe("notifications", () => {
+  it("can be about the day instead of a task", () => {
+    const { state } = applyCommand(seeded(), notify(null));
+    expect(state.notification.get("n1")?.taskId).toBeNull();
+  });
+
   it("goes away with its task", () => {
     let state = withChange(seeded(), {
       kind: "task",

@@ -5,6 +5,7 @@ import type { Notification } from "@waymark/core";
 import { AuthService } from "../src/auth/index.js";
 import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
+import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
 import {
   PushService,
   type PushSender,
@@ -58,6 +59,21 @@ export class FakePushSender implements PushSender {
   }
 }
 
+/** A mail server that records messages, with a switchable failure. */
+export class FakeMailSender implements MailSender {
+  readonly sent: Mail[] = [];
+  failure: Error | null = null;
+
+  /** Record the message. */
+  send(mail: Mail): Promise<void> {
+    if (this.failure !== null) {
+      return Promise.reject(this.failure);
+    }
+    this.sent.push(mail);
+    return Promise.resolve();
+  }
+}
+
 /** Everything a test needs. */
 export interface Harness {
   readonly app: ReturnType<typeof createApp>;
@@ -68,6 +84,7 @@ export interface Harness {
   /** Notifications handed over for delivery. */
   readonly delivered: Notification[];
   readonly pushSender: FakePushSender;
+  readonly mailSender: FakeMailSender;
   readonly clock: FakeClock;
   readonly logs: string[];
 }
@@ -92,6 +109,14 @@ export function harness(webDir: string | null = null): Harness {
   );
   const pushSender = new FakePushSender();
   const push = new PushService(store, pushSender, clock);
+  const mailSender = new FakeMailSender();
+  const mail = new MailService(
+    mailSender,
+    workspace,
+    clock,
+    null,
+    () => undefined,
+  );
   const logs: string[] = [];
   const logger = new Logger({ write: (text: string) => logs.push(text) }, () =>
     clock.now(),
@@ -101,6 +126,7 @@ export function harness(webDir: string | null = null): Harness {
     workspace,
     files,
     push,
+    mail,
     logger,
     webDir,
     secureCookies: false,
@@ -114,6 +140,7 @@ export function harness(webDir: string | null = null): Harness {
     reminders,
     delivered,
     pushSender,
+    mailSender,
     clock,
     logs,
   };

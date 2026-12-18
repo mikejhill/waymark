@@ -86,6 +86,10 @@ export interface Transport {
   pushUnsubscribe(endpoint: string): Promise<void>;
   /** Push a test message to the account's devices. */
   pushTest(): Promise<void>;
+  /** Whether the server can send email. */
+  mailConfigured(): Promise<boolean>;
+  /** Email a test message to the account's address. */
+  mailTest(): Promise<void>;
 }
 
 /** What is kept on the device between visits. */

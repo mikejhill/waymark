@@ -42,6 +42,7 @@ import { CommandPalette, type PaletteItem } from "./command-palette.js";
 import {
   ControllerContext,
   type Controller,
+  type MailActions,
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
@@ -65,6 +66,8 @@ export interface WorkspaceScreenProps {
   readonly upload: (file: File) => Promise<Attachment>;
   /** Push notifications on this device. */
   readonly push: PushDevice;
+  /** Email from the server. */
+  readonly mail: MailActions;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -233,8 +236,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       notify,
       upload: props.upload,
       push: props.push,
+      mail: props.mail,
     }),
-    [engine, navigate, notify, props.upload, props.push],
+    [engine, navigate, notify, props.upload, props.push, props.mail],
   );
 
   const undo = useCallback(() => {

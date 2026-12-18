@@ -78,7 +78,8 @@ async function isWatched() {
 
 /** Show a pushed message, unless the open app already does. */
 async function show(message) {
-  if (message.taskId !== null && (await isWatched())) {
+  // A test was asked for from the open app, so it always shows.
+  if (message.tag !== "test" && (await isWatched())) {
     return;
   }
   await self.registration.showNotification(message.title, {

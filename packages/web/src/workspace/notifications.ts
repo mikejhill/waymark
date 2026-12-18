@@ -10,6 +10,7 @@ import {
 } from "@waymark/core";
 import {
   autoReminderOf,
+  dailyPlanOf,
   timeZoneOf,
   type Command,
   type WorkspaceState,
@@ -27,7 +28,8 @@ export function shownNotifications(state: WorkspaceState): Notification[] {
       (notification) =>
         notification.deletedAt === null &&
         notification.snoozedUntil === null &&
-        state.task.get(notification.taskId)?.deletedAt === null,
+        (notification.taskId === null ||
+          state.task.get(notification.taskId)?.deletedAt === null),
     )
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
@@ -97,7 +99,16 @@ function instantOf(date: string, time: string | null, zone: TimeZone): number {
   return zone.instant(parseIsoDate(date), parseTime(time ?? "00:00"));
 }
 
-/** When the next reminder goes off within `ms` from now, or null for none. */
+/** When the daily plan arrives on the day of `now`, or 0 when it is off. */
+function planInstant(state: WorkspaceState, now: Date): number {
+  const time = dailyPlanOf(state);
+  const zone = timeZoneOf(state);
+  return time === null
+    ? 0
+    : zone.instant(zone.local(now.getTime()).date, parseTime(time));
+}
+
+/** When the next reminder or daily plan goes off within `ms` from now, or null for none. */
 export function nextReminder(
   state: WorkspaceState,
   now: Date,
@@ -109,13 +120,13 @@ export function nextReminder(
   const times = [...state.task.values()]
     .filter((task) => task.completedAt === null && task.deletedAt === null)
     .flatMap((task) => reminderTimes(task, automatic, span, zone).slice(0, 1));
-  const snoozed = [...state.notification.values()].flatMap(
-    ({ snoozedUntil }) => {
-      const at = snoozedUntil === null ? 0 : Date.parse(snoozedUntil);
-      return at > span.after && at <= span.until ? [at] : [];
-    },
-  );
-  const all = [...times, ...snoozed];
+  const others = [...state.notification.values()]
+    .map(({ snoozedUntil }) =>
+      snoozedUntil === null ? 0 : Date.parse(snoozedUntil),
+    )
+    .concat(planInstant(state, now))
+    .filter((at) => at > span.after && at <= span.until);
+  const all = [...times, ...others];
   return all.length === 0 ? null : new Date(Math.min(...all));
 }
 
@@ -130,4 +141,19 @@ export function setAutoReminder(
 /** Commands setting the account's time zone, which decides when reminders go off. */
 export function setTimeZone(context: ActionContext, name: string): Command[] {
   return setSetting(context, "timeZone", name);
+}
+
+/** Commands choosing when the daily plan arrives: `HH:MM`, or an empty string for never. */
+export function setDailyPlan(context: ActionContext, time: string): Command[] {
+  return setSetting(context, "dailyPlan", time);
+}
+
+/** Commands choosing where reminders are emailed; an empty string turns email off. */
+export function setEmail(context: ActionContext, address: string): Command[] {
+  return setSetting(context, "email", address);
+}
+
+/** True for text that looks like one email address. */
+export function isEmailAddress(text: string): boolean {
+  return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(text);
 }

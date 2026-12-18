@@ -39,6 +39,9 @@ Notifications, then Reminder Settings. Browsers allow that only over HTTPS or on
 `localhost`. Such a reminder goes through the browser maker's push service, encrypted so
 only the device can read it. Nothing is sent unless you turn it on.
 
+Reminders and an optional daily plan can also come by email, through a mail server you
+choose with `WAYMARK_SMTP_URL` and `WAYMARK_MAIL_FROM`.
+
 The data directory holds `waymark.db` and a `files` folder with comment attachments;
 back up both together.
 

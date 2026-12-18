@@ -182,6 +182,16 @@ export class FakeServer implements Transport {
     return Promise.resolve();
   }
 
+  /** No mail server. */
+  mailConfigured(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  /** Do nothing. */
+  mailTest(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** Forget a device. */
   pushUnsubscribe(endpoint: string): Promise<void> {
     this.pushDevices = this.pushDevices.filter((known) => known !== endpoint);

@@ -1,12 +1,21 @@
-/** @file Watches the clock: turns reminders that come due into notifications. */
+/** @file Watches the clock: turns reminders that come due, and the daily plan, into notifications. */
 
 import { createHash, randomUUID } from "node:crypto";
 
-import { reminderTimes, type Notification, type Task } from "@waymark/core";
+import {
+  formatIsoDate,
+  parseTime,
+  reminderTimes,
+  type Notification,
+} from "@waymark/core";
 import {
   autoReminderOf,
+  dailyPlanOf,
+  isActiveTask,
+  planFor,
   timeZoneOf,
   type Command,
+  type DailyPlan,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -31,15 +40,43 @@ function stableId(...parts: readonly (string | number)[]): string {
     .slice(0, 32);
 }
 
-/** True when a task can still remind: open, not in the trash, and in a project in use. */
-function canRemind(state: WorkspaceState, task: Task): boolean {
-  const project = state.project.get(task.projectId);
-  return (
-    task.completedAt === null &&
-    task.deletedAt === null &&
-    project?.deletedAt === null &&
-    project.archivedAt === null
-  );
+/** "3 due today, 1 overdue", leaving out what there is none of. */
+function planTitle(plan: DailyPlan): string {
+  const parts = [
+    [plan.today.length, "due today"],
+    [plan.overdue.length, "overdue"],
+  ] as const;
+  return `Plan your day: ${parts
+    .filter(([count]) => count > 0)
+    .map(([count, what]) => `${String(count)} ${what}`)
+    .join(", ")}`;
+}
+
+/** A command adding a notification that went off at an instant. */
+function notify(
+  id: string,
+  taskId: string | null,
+  title: string,
+  instant: number,
+  now: number,
+): Command {
+  const createdAt = new Date(now).toISOString();
+  const value: Notification = {
+    id,
+    createdAt,
+    updatedAt: createdAt,
+    deletedAt: null,
+    taskId,
+    title,
+    at: new Date(instant).toISOString(),
+    readAt: null,
+    snoozedUntil: null,
+  };
+  return {
+    id: stableId("remind", id),
+    type: "put",
+    target: { kind: "notification", value },
+  };
 }
 
 /** Told about a user's notifications as they appear, to deliver them outside the app. */
@@ -123,51 +160,70 @@ export class ReminderService {
   #commands(userId: string, last: number, now: number): Command[] {
     const state = this.#workspace.state(userId);
     const after = Math.max(last, now - CATCH_UP_MS);
-    return [...this.#due(state, after, now), ...this.#snoozed(state, now)];
+    return [
+      ...this.#due(state, after, now),
+      ...this.#plan(state, after, now),
+      ...this.#snoozed(state, now),
+    ];
   }
 
   /** Commands adding a notification for each reminder that came due in the span. */
   #due(state: WorkspaceState, after: number, until: number): Command[] {
     const automatic = autoReminderOf(state);
     const zone = timeZoneOf(state);
-    const createdAt = new Date(until).toISOString();
     return [...state.task.values()]
-      .filter((task) => canRemind(state, task))
+      .filter((task) => isActiveTask(state, task))
       .flatMap((task) =>
-        reminderTimes(task, automatic, { after, until }, zone).map(
-          (instant): Command => {
-            const value: Notification = {
-              id: stableId(task.id, instant),
-              createdAt,
-              updatedAt: createdAt,
-              deletedAt: null,
-              taskId: task.id,
-              title: task.title,
-              at: new Date(instant).toISOString(),
-              readAt: null,
-              snoozedUntil: null,
-            };
-            return {
-              id: stableId("remind", value.id),
-              type: "put",
-              target: { kind: "notification", value },
-            };
-          },
+        reminderTimes(task, automatic, { after, until }, zone).map((instant) =>
+          notify(
+            stableId(task.id, instant),
+            task.id,
+            task.title,
+            instant,
+            until,
+          ),
         ),
       );
+  }
+
+  /** The command adding today's plan, if its time fell in the span and anything is due. */
+  #plan(state: WorkspaceState, after: number, until: number): Command[] {
+    const time = dailyPlanOf(state);
+    if (time === null) {
+      return [];
+    }
+    const zone = timeZoneOf(state);
+    const { date } = zone.local(until);
+    const instant = zone.instant(date, parseTime(time));
+    const plan = planFor(state, new Date(until));
+    const empty = plan.today.length + plan.overdue.length === 0;
+    return empty || instant <= after || instant > until
+      ? []
+      : [
+          notify(
+            stableId("plan", formatIsoDate(date)),
+            null,
+            planTitle(plan),
+            instant,
+            until,
+          ),
+        ];
   }
 
   /** Commands bringing back notifications whose snooze ended, if their task is still open. */
   #snoozed(state: WorkspaceState, now: number): Command[] {
     return [...state.notification.values()].flatMap((notification) => {
       const { id, snoozedUntil, deletedAt } = notification;
-      const task = state.task.get(notification.taskId);
+      const task =
+        notification.taskId === null
+          ? null
+          : state.task.get(notification.taskId);
       if (
         snoozedUntil === null ||
         deletedAt !== null ||
         Date.parse(snoozedUntil) > now ||
         task === undefined ||
-        !canRemind(state, task)
+        (task !== null && !isActiveTask(state, task))
       ) {
         return [];
       }
@@ -181,7 +237,7 @@ export class ReminderService {
             id,
             changes: {
               at: snoozedUntil,
-              title: task.title,
+              title: task?.title ?? notification.title,
               readAt: null,
               snoozedUntil: null,
             },

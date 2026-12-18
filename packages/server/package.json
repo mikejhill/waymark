@@ -21,9 +21,11 @@
     "@waymark/core": "workspace:*",
     "@waymark/sync": "workspace:*",
     "hono": "5.0.3",
+    "nodemailer": "10.6.7",
     "web-push": "4.0.0"
   },
   "devDependencies": {
+    "@types/nodemailer": "8.0.2",
     "@types/web-push": "3.6.4"
   }
 }

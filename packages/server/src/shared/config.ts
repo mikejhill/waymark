@@ -15,6 +15,8 @@ export interface ServerConfig {
   readonly secureCookies: boolean;
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
+  /** The mail server for reminders, or null to send no email. */
+  readonly smtp: { readonly url: string; readonly from: string } | null;
 }
 
 /** A configuration value is missing or malformed. */
@@ -60,6 +62,28 @@ function readUrl(name: string, value: string | undefined): string | null {
   return value.replace(/\/$/, "");
 }
 
+/** Read the mail server and sender, which are set together. */
+function readSmtp(
+  url: string | undefined,
+  from: string | undefined,
+): ServerConfig["smtp"] {
+  if ((url ?? "") === "" && (from ?? "") === "") {
+    return null;
+  }
+  if (url === undefined || !/^smtps?:\/\/./.test(url) || !URL.canParse(url)) {
+    // The address may hold a password, so it is never repeated.
+    throw new ConfigError(
+      "WAYMARK_SMTP_URL must look like smtps://user:password@mail.example.com",
+    );
+  }
+  if (!from?.includes("@")) {
+    throw new ConfigError(
+      "WAYMARK_MAIL_FROM must be the address email comes from",
+    );
+  }
+  return { url, from };
+}
+
 /**
  * Decode settings from the environment.
  * @throws ConfigError naming the variable that is wrong.
@@ -81,5 +105,6 @@ export function loadConfig(
       false,
     ),
     publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),
+    smtp: readSmtp(env["WAYMARK_SMTP_URL"], env["WAYMARK_MAIL_FROM"]),
   };
 }
