@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/mikejhill/waymark/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* add a daily plan and reminders by email ([#17](https://github.com/mikejhill/waymark/issues/17)) ([997b87e](https://github.com/mikejhill/waymark/commit/997b87ef1e23d9aad562d7a2db6d8ff49cae558a))
+* add reminders with snooze and notifications ([#14](https://github.com/mikejhill/waymark/issues/14)) ([008d6e2](https://github.com/mikejhill/waymark/commit/008d6e2868c0afb3e79e5e5a7a7764e289b5da16))
+* push reminders to devices ([#16](https://github.com/mikejhill/waymark/issues/16)) ([5be637f](https://github.com/mikejhill/waymark/commit/5be637fe680369200a97f7d6df0df622381e0966))
+
 ## [0.2.0](https://github.com/mikejhill/waymark/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
