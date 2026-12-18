@@ -362,7 +362,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
 /** Commands moving an entity to the trash. */
 export function trash(
   context: ActionContext,
-  kind: EntityKind,
+  kind: Exclude<EntityKind, "member">,
   entityId: string,
 ): Command[] {
   return [
@@ -379,7 +379,7 @@ export function trash(
 /** Commands bringing an entity back from the trash. */
 export function restore(
   context: ActionContext,
-  kind: EntityKind,
+  kind: Exclude<EntityKind, "member">,
   entityId: string,
 ): Command[] {
   return [

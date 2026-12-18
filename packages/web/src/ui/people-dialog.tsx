@@ -3,18 +3,9 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person, SessionUser } from "../sync/index.js";
+import type { PeopleActions } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
 import { Backdrop } from "./overlays.js";
-
-/** What the app can do with the people on the server. */
-export interface PeopleActions {
-  /** Everyone with an account. */
-  readonly list: () => Promise<readonly Person[]>;
-  /** Make an invite; returns its secret. */
-  readonly invite: () => Promise<string>;
-  /** Remove a person and everything in their account. */
-  readonly remove: (id: string) => Promise<void>;
-}
 
 /** Dialog settings. */
 export interface PeopleDialogProps {

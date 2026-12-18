@@ -2,10 +2,11 @@
 
 import { createContext, useContext } from "react";
 
-import type { Attachment } from "@waymark/core";
+import type { Attachment, Role } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
+import type { Person, SessionUser } from "../sync/index.js";
 import type { ActionContext, ViewRef } from "../workspace/index.js";
 
 /** How a command run is announced. */
@@ -32,6 +33,34 @@ export interface FeedActions {
   readonly remove: () => Promise<void>;
 }
 
+/** What the app can do with the people on the server. */
+export interface PeopleActions {
+  /** Everyone with an account. */
+  readonly list: () => Promise<readonly Person[]>;
+  /** Make an invite; returns its secret. */
+  readonly invite: () => Promise<string>;
+  /** Remove a person and everything in their account. */
+  readonly remove: (id: string) => Promise<void>;
+}
+
+/** Who shares a project. Each change is synced before its promise resolves. */
+export interface SharingActions {
+  /** Share a project with someone. */
+  readonly add: (
+    projectId: string,
+    userId: string,
+    role: Role,
+  ) => Promise<void>;
+  /** Change someone's role. */
+  readonly setRole: (
+    projectId: string,
+    userId: string,
+    role: Role,
+  ) => Promise<void>;
+  /** Take the project away from someone, or leave it. */
+  readonly remove: (projectId: string, userId: string) => Promise<void>;
+}
+
 /** Actions shared by every part of the workspace screen. */
 export interface Controller {
   /** A fresh action context for building commands. */
@@ -56,6 +85,12 @@ export interface Controller {
   readonly mail: MailActions;
   /** The calendar feed link. */
   readonly feed: FeedActions;
+  /** Who is signed in. */
+  readonly user: SessionUser;
+  /** The people on this server. */
+  readonly people: PeopleActions;
+  /** Who shares each project. */
+  readonly sharing: SharingActions;
 }
 
 /** The controller from context. */

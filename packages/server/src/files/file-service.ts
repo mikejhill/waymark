@@ -82,42 +82,55 @@ export class FileService {
   }
 
   /**
-   * Read one of a user's files.
+   * Read a file the user stored, or one a comment they can see points at.
+   * @param visible - The file ids the user's comments point at.
    * @throws HttpError when the user has no such file.
    */
-  async open(userId: string, id: string): Promise<StoredFile> {
-    const file = this.#store.findFile(userId, id);
-    const bytes = file === null ? null : await this.#blobs.read(file.id);
+  async open(
+    userId: string,
+    id: string,
+    visible: ReadonlySet<string> = new Set(),
+  ): Promise<StoredFile> {
+    const file = this.#store.findFile(id);
+    const allowed = file?.userId === userId || visible.has(id);
+    const bytes =
+      file === null || !allowed ? null : await this.#blobs.read(file.id);
     if (file === null || bytes === null) {
       throw new HttpError(404, "notFound", "No such file");
     }
     return { file, bytes };
   }
 
-  /** Remove every file of a user who is being removed. */
-  async removeAll(userId: string): Promise<void> {
+  /**
+   * Remove the files of a user who is being removed.
+   * @param inUse - Files other people's comments still point at; these pass to `heirId`.
+   */
+  async removeAll(
+    userId: string,
+    inUse: ReadonlySet<string>,
+    heirId: string,
+  ): Promise<void> {
     for (const id of this.#store.fileIds(userId)) {
-      await this.#blobs.remove(id);
-      this.#store.deleteFile(id);
+      if (inUse.has(id)) {
+        this.#store.setFileUser(id, heirId);
+      } else {
+        await this.#blobs.remove(id);
+        this.#store.deleteFile(id);
+      }
     }
   }
 
   /**
    * Remove files older than a day that no comment points at; returns how many.
-   * @param inUse - The file ids a user's comments point at, trashed comments included.
+   * @param inUse - The file ids anyone's comments point at, trashed comments included.
    */
-  async removeUnused(
-    inUse: (userId: string) => ReadonlySet<string>,
-  ): Promise<number> {
+  async removeUnused(inUse: ReadonlySet<string>): Promise<number> {
     const cutoff = new Date(
       this.#clock.now().getTime() - UNUSED_GRACE_MS,
     ).toISOString();
-    const used = new Map<string, ReadonlySet<string>>();
     let removed = 0;
     for (const file of this.#store.filesBefore(cutoff)) {
-      const ids = used.get(file.userId) ?? inUse(file.userId);
-      used.set(file.userId, ids);
-      if (!ids.has(file.id)) {
+      if (!inUse.has(file.id)) {
         await this.#blobs.remove(file.id);
         this.#store.deleteFile(file.id);
         removed++;

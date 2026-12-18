@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { keyBetween } from "@waymark/core";
 import {
   applyCommand,
+  checkAccess,
   CommandError,
   displaySchema,
   commentSchema,
@@ -13,10 +14,12 @@ import {
   ENTITY_KINDS,
   emptyState,
   labelSchema,
+  memberSchema,
   projectSchema,
   sectionSchema,
   taskSchema,
   viewSchema,
+  withAuthor,
   withChange,
   type Change,
   type Command,
@@ -26,6 +29,8 @@ import {
 
 import type { Clock } from "../shared/clock.js";
 import type { EntityRow, SqliteStore } from "../store/index.js";
+
+import { changesFor, recipients } from "./fan-out.js";
 
 /** The outcome of one command in a batch. */
 export interface CommandResult {
@@ -48,6 +53,7 @@ const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const SCHEMAS = {
   task: taskSchema,
   project: projectSchema,
+  member: memberSchema,
   section: sectionSchema,
   label: labelSchema,
   view: viewSchema,
@@ -130,13 +136,32 @@ export class WorkspaceService {
 
   /** Apply a batch of commands in order. Commands seen before return their recorded outcome. */
   apply(userId: string, commands: readonly Command[]): CommandResult[] {
-    return this.#store.transaction(() =>
-      commands.map((command) => this.#applyOne(userId, command)),
+    return this.atomically(() =>
+      commands.map((command) =>
+        this.#applyOne(userId, withAuthor(this.state(userId), command, userId)),
+      ),
     );
   }
 
+  /** Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. */
+  atomically<T>(work: () => T): T {
+    try {
+      return this.#store.transaction(work);
+    } catch (error: unknown) {
+      this.invalidate();
+      throw error;
+    }
+  }
+
+  /** Write changes the server itself decided on, such as a new member. Call inside `atomically`. */
+  write(userId: string, changes: readonly Change[]): void {
+    if (changes.length > 0) {
+      this.#persist(userId, this.state(userId), changes);
+    }
+  }
+
   /** Apply one command inside the batch transaction. */
-  #applyOne(userId: string, command: Command): CommandResult {
+  #applyOne(userId: string, command: Command, checked = true): CommandResult {
     const previous = this.#store.findCommand(userId, command.id);
     if (previous !== null) {
       return {
@@ -148,7 +173,22 @@ export class WorkspaceService {
     const state = this.state(userId);
     try {
       const result = applyCommand(state, command);
+      if (checked) {
+        checkAccess(state, result.state, result.changes, userId);
+      }
       const rev = this.#persist(userId, state, result.changes);
+      for (const other of recipients(
+        state,
+        result.state,
+        result.changes,
+        userId,
+      )) {
+        const own = this.state(other);
+        this.write(
+          other,
+          changesFor(other, own, state, result.state, result.changes),
+        );
+      }
       this.#store.insertCommand(userId, command.id, { rev, error: null });
       return { id: command.id, status: "applied", error: null };
     } catch (error: unknown) {
@@ -207,6 +247,16 @@ export class WorkspaceService {
     );
   }
 
+  /** Ids of the files anyone's comments point at, leaving out one user's when they are being removed. */
+  filesInUse(exceptUserId?: string): ReadonlySet<string> {
+    return new Set(
+      this.#store
+        .userIds()
+        .filter((userId) => userId !== exceptUserId)
+        .flatMap((userId) => [...this.attachmentIds(userId)]),
+    );
+  }
+
   /** Purge entities that have been in the trash longer than the retention period; returns how many. */
   purgeExpiredTrash(): number {
     const cutoff = new Date(
@@ -215,6 +265,7 @@ export class WorkspaceService {
     let purged = 0;
     for (const userId of this.#store.userIds()) {
       const expired = [...ENTITY_KINDS]
+        .filter((kind) => kind !== "member")
         .reverse()
         .flatMap((kind) =>
           [...this.state(userId)[kind].values()]
@@ -233,9 +284,11 @@ export class WorkspaceService {
             kind,
             entityId: id,
           };
-          purged += this.apply(userId, [command]).filter(
-            (result) => result.status === "applied",
-          ).length;
+          // Old trash goes whoever put it there, so no role is checked.
+          const result = this.atomically(() =>
+            this.#applyOne(userId, command, false),
+          );
+          purged += result.status === "applied" ? 1 : 0;
         }
       }
     }

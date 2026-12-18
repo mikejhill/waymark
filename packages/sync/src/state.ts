@@ -4,6 +4,7 @@ import type {
   Comment,
   DisplaySettings,
   Label,
+  Member,
   Notification,
   Project,
   SavedView,
@@ -16,6 +17,7 @@ import type {
 export interface EntityMap {
   readonly task: Task;
   readonly project: Project;
+  readonly member: Member;
   readonly section: Section;
   readonly label: Label;
   readonly view: SavedView;
@@ -34,6 +36,7 @@ export type Entity = EntityMap[EntityKind];
 /** Every entity kind, in dependency order (parents before children). */
 export const ENTITY_KINDS: readonly EntityKind[] = [
   "project",
+  "member",
   "section",
   "label",
   "view",
@@ -54,6 +57,7 @@ export function emptyState(): WorkspaceState {
   return {
     task: new Map(),
     project: new Map(),
+    member: new Map(),
     section: new Map(),
     label: new Map(),
     view: new Map(),
@@ -76,49 +80,11 @@ export type Change = {
 /** Return a new state with the change applied. */
 export function withChange(
   state: WorkspaceState,
-  change: Change,
+  { kind, id, entity }: Change,
 ): WorkspaceState {
-  switch (change.kind) {
-    case "task":
-      return { ...state, task: updated(state.task, change.id, change.entity) };
-    case "project":
-      return {
-        ...state,
-        project: updated(state.project, change.id, change.entity),
-      };
-    case "section":
-      return {
-        ...state,
-        section: updated(state.section, change.id, change.entity),
-      };
-    case "label":
-      return {
-        ...state,
-        label: updated(state.label, change.id, change.entity),
-      };
-    case "view":
-      return { ...state, view: updated(state.view, change.id, change.entity) };
-    case "display":
-      return {
-        ...state,
-        display: updated(state.display, change.id, change.entity),
-      };
-    case "setting":
-      return {
-        ...state,
-        setting: updated(state.setting, change.id, change.entity),
-      };
-    case "comment":
-      return {
-        ...state,
-        comment: updated(state.comment, change.id, change.entity),
-      };
-    case "notification":
-      return {
-        ...state,
-        notification: updated(state.notification, change.id, change.entity),
-      };
-  }
+  const map: ReadonlyMap<string, Entity> = state[kind];
+  // A change pairs a kind with an entity of that kind, so the map keeps its type.
+  return { ...state, [kind]: updated(map, id, entity) };
 }
 
 /** Copy a map with one entry set or removed. */

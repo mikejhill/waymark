@@ -1,6 +1,6 @@
 /** @file What the sync engine needs from the network and from local storage. */
 
-import type { Attachment } from "@waymark/core";
+import type { Attachment, Role } from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
 /** The signed-in user. */
@@ -109,6 +109,12 @@ export interface Transport {
   invite(): Promise<string>;
   /** Remove a person and everything in their account. */
   removePerson(id: string): Promise<void>;
+  /** Share a project with someone. */
+  addMember(projectId: string, userId: string, role: Role): Promise<void>;
+  /** Change someone's role in a project. */
+  setRole(projectId: string, userId: string, role: Role): Promise<void>;
+  /** Take a project away from someone, or leave it. */
+  removeMember(projectId: string, userId: string): Promise<void>;
 }
 
 /** What is kept on the device between visits. */

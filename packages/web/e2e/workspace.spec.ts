@@ -837,3 +837,73 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
   await context.close();
 });
+
+test("UX-30 a project can be shared with a role, and left again", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "e2e", exact: true }).click();
+  const people = page.getByRole("dialog", { name: "People" });
+  await people.getByRole("button", { name: "Make Invite Link" }).click();
+  const link = await people
+    .getByRole("textbox", { name: "Invite Link" })
+    .inputValue();
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  await guest.goto(link);
+  await guest.getByLabel("Name").fill("Sky");
+  await guest.getByLabel("Password").fill("sky-password-123");
+  await guest.getByRole("button", { name: "Create Account" }).click();
+  await synced(guest);
+  await people.getByRole("button", { name: "Close" }).click();
+
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill("Trip");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name: "Trip", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Trip" }),
+  ).toBeVisible();
+  await capture(page, "Book the ferry");
+  await synced(page);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("dialog", { name: "Share Trip" });
+  await share.getByLabel("Role", { exact: true }).selectOption("Can View");
+  await share.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+
+  await guest.reload();
+  await guest.getByRole("link", { name: "Trip", exact: true }).click();
+  const ferry = guest.locator("li.task", { hasText: "Book the ferry" });
+  await expect(ferry).toBeVisible();
+  await guest.getByRole("textbox", { name: "Add Task" }).fill("Pack light");
+  await guest.getByRole("textbox", { name: "Add Task" }).press("Enter");
+  await expect(
+    guest.getByText("You can view this shared project, but not change it"),
+  ).toBeVisible();
+
+  await share.getByLabel("Role of Sky").selectOption("Can Edit");
+  await expect(share.getByLabel("Role of Sky")).toHaveValue("editor");
+  await share.getByRole("button", { name: "Close" }).click();
+  await guest.reload();
+  await expect(ferry).toBeVisible();
+  await capture(guest, "Pack light");
+  await synced(guest);
+  await page.reload();
+  await expect(
+    page.locator("li.task", { hasText: "Pack light" }),
+  ).toBeVisible();
+
+  await guest.getByRole("button", { name: "Shared by 2" }).click();
+  await guest.getByRole("button", { name: "Leave Project" }).click();
+  await expect(
+    guest.getByRole("link", { name: "Trip", exact: true }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Share", exact: true }),
+  ).toBeVisible();
+  await context.close();
+});

@@ -646,8 +646,7 @@ describe("comments and files", () => {
       cookie,
     );
     const userId = h.store.userIds()[0] ?? "";
-    const inUse = (id: string): ReadonlySet<string> =>
-      h.workspace.attachmentIds(id);
+    const inUse = h.workspace.filesInUse();
     expect(await h.files.removeUnused(inUse)).toBe(0);
     h.clock.advance(25 * 60 * 60 * 1000);
     expect(await h.files.removeUnused(inUse)).toBe(1);

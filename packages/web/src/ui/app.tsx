@@ -8,7 +8,7 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Attachment } from "@waymark/core";
+import type { Attachment, Role } from "@waymark/core";
 
 import { PushDevice } from "../push/index.js";
 import {
@@ -204,6 +204,23 @@ function SignedIn(
     [transport],
   );
 
+  const sharing = useMemo(() => {
+    // A sync already running may have read the server before the change, so run one more.
+    const synced = async (change: Promise<void>): Promise<void> => {
+      await change;
+      await engine.sync();
+      await engine.sync();
+    };
+    return {
+      add: (projectId: string, userId: string, role: Role) =>
+        synced(transport.addMember(projectId, userId, role)),
+      setRole: (projectId: string, userId: string, role: Role) =>
+        synced(transport.setRole(projectId, userId, role)),
+      remove: (projectId: string, userId: string) =>
+        synced(transport.removeMember(projectId, userId)),
+    };
+  }, [transport, engine]);
+
   const signOut = (): void => {
     engine.stop();
     // Turn push off first: the server only accepts that while signed in.
@@ -218,6 +235,7 @@ function SignedIn(
       <WorkspaceScreen
         user={user}
         people={people}
+        sharing={sharing}
         onSignOut={signOut}
         upload={upload}
         push={push}

@@ -1,5 +1,13 @@
 /** @file Public API of the Waymark sync protocol. */
 
+export {
+  checkAccess,
+  membersOf,
+  projectOf,
+  roleOf,
+  sameExcept,
+  withAuthor,
+} from "./access.js";
 export { applyCommand, inverseOf, type Applied } from "./apply.js";
 export {
   commandSchema,
@@ -14,6 +22,7 @@ export { CommandError, type CommandErrorCode } from "./errors.js";
 export {
   dueSchema,
   labelSchema,
+  memberSchema,
   projectSchema,
   recurrenceSchema,
   sectionSchema,

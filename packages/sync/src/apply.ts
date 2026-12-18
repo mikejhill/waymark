@@ -223,7 +223,11 @@ function merge<K extends EntityKind>(
 function applyUpdate(draft: Draft, target: UpdateTarget, at: string): void {
   const current = draft.require(target.kind, target.id);
   draft.set(
-    changeOf(target.kind, target.id, merge(current, target.changes, at)),
+    changeOf(
+      target.kind,
+      target.id,
+      merge<UpdateTarget["kind"]>(current, target.changes, at),
+    ),
   );
 }
 
@@ -269,7 +273,14 @@ function applyPurge(draft: Draft, kind: EntityKind, id: string): void {
     throw new CommandError("forbidden", "The Inbox cannot be deleted");
   }
   draft.require(kind, id);
-  for (const change of dependents(draft.state, kind, id)) {
+  const purged = dependents(draft.state, kind, id);
+  const ids = new Set(purged.map((change) => change.id));
+  for (const member of draft.state.member.values()) {
+    if (ids.has(member.projectId)) {
+      draft.set(changeOf("member", member.id, null));
+    }
+  }
+  for (const change of purged) {
     draft.set(changeOf(change.kind, change.id, null));
   }
 }
@@ -423,6 +434,10 @@ export function inverseOf(
   const puts: Command[] = [];
   const rank = (change: Change): number => ENTITY_KINDS.indexOf(change.kind);
   for (const change of [...changes].sort((a, b) => rank(a) - rank(b))) {
+    if (change.kind === "member") {
+      // Members change only through the server, never through a command.
+      continue;
+    }
     const previous: Entity | undefined = before[change.kind].get(change.id);
     if (previous === undefined) {
       purges.unshift({
