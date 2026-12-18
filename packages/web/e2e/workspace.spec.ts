@@ -1240,7 +1240,7 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await dialog.getByRole("button", { name: "Close" }).click();
 
   // Another account starts empty, and has it all after an import.
-  const { context, guest } = await invite(page, browser, "Juniper");
+  const { context, guest } = await invite(page, browser, "Marlow");
   await guest.getByRole("button", { name: "Your Data" }).click();
   const theirs = guest.getByRole("dialog", { name: "Your Data" });
   await expect(theirs.getByText("Server Backups")).toBeHidden();
