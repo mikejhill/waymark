@@ -1,6 +1,7 @@
 /** @file Test harness: an app over an in-memory store with a controllable clock. */
 
 import { AuthService } from "../src/auth/index.js";
+import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
 import type { Clock } from "../src/shared/clock.js";
 import { Logger } from "../src/shared/logger.js";
@@ -31,6 +32,7 @@ export interface Harness {
   readonly app: ReturnType<typeof createApp>;
   readonly store: SqliteStore;
   readonly workspace: WorkspaceService;
+  readonly files: FileService;
   readonly clock: FakeClock;
   readonly logs: string[];
 }
@@ -40,6 +42,7 @@ export function harness(webDir: string | null = null): Harness {
   const clock = new FakeClock();
   const store = new SqliteStore(":memory:");
   const workspace = new WorkspaceService(store, clock);
+  const files = new FileService(store, new MemoryBlobs(), clock);
   const auth = new AuthService(store, clock, (userId) => {
     workspace.initialize(userId);
   });
@@ -50,12 +53,13 @@ export function harness(webDir: string | null = null): Harness {
   const app = createApp({
     auth,
     workspace,
+    files,
     logger,
     webDir,
     secureCookies: false,
     version: "test",
   });
-  return { app, store, workspace, clock, logs };
+  return { app, store, workspace, files, clock, logs };
 }
 
 /** Send a JSON request with the client header and an optional cookie. */

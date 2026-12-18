@@ -8,6 +8,7 @@ import {
   addSection,
   addTask,
   addView,
+  commentsOn,
   hashOf,
   homeView,
   setArchived,
@@ -22,6 +23,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
+import { Comments } from "./comments.js";
 import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
@@ -243,6 +245,23 @@ function ProjectActions(props: {
   );
 }
 
+/** A project's comments, folded away until opened. */
+function ProjectComments(props: {
+  readonly projectId: string;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const owner = { kind: "project", id: props.projectId } as const;
+  const count = commentsOn(props.state, owner).length;
+  return (
+    <details className="project-comments">
+      <summary>
+        Project Comments <span className="count">{String(count)}</span>
+      </summary>
+      <Comments owner={owner} state={props.state} editable />
+    </details>
+  );
+}
+
 /** The buttons in a view's header. */
 function ViewActions(
   props: ViewPaneProps & { readonly onEditText: () => void },
@@ -305,6 +324,9 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           This project is archived. Its tasks are hidden from every view until
           you unarchive it.
         </p>
+      ) : null}
+      {viewRef.kind === "project" ? (
+        <ProjectComments projectId={viewRef.id} state={state} />
       ) : null}
       {viewRef.kind === "trash" || viewRef.kind === "completed" ? null : (
         <CaptureLine

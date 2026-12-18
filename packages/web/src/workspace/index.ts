@@ -3,6 +3,7 @@
 export * from "./actions.js";
 export * from "./arrange.js";
 export * from "./bulk.js";
+export * from "./comments.js";
 export * from "./context.js";
 export * from "./display.js";
 export * from "./moves.js";

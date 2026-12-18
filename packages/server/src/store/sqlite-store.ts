@@ -27,6 +27,16 @@ export interface EntityRow {
   readonly data: string | null;
 }
 
+/** A stored file's details; its bytes live beside the database. */
+export interface FileRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+  readonly createdAt: string;
+}
+
 /** A previously applied command's outcome, for idempotent retries. */
 export interface CommandRecord {
   readonly rev: number;
@@ -63,6 +73,15 @@ const MIGRATIONS: readonly string[] = [
      error TEXT,
      PRIMARY KEY (user_id, id)
    );`,
+  `CREATE TABLE files (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     type TEXT NOT NULL,
+     size INTEGER NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX files_by_user ON files (user_id, created_at);`,
 ];
 
 /** Read a string column. */
@@ -259,6 +278,57 @@ export class SqliteStore {
       id: text(row, "id"),
       rev: integer(row, "rev"),
       data: nullableText(row, "data"),
+    };
+  }
+
+  // ------------------------------------------------------------ files
+
+  /** Record a stored file. */
+  insertFile(file: FileRecord): void {
+    this.#db
+      .prepare(
+        "INSERT INTO files (id, user_id, name, type, size, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        file.id,
+        file.userId,
+        file.name,
+        file.type,
+        file.size,
+        file.createdAt,
+      );
+  }
+
+  /** Find a user's file. */
+  findFile(userId: string, id: string): FileRecord | null {
+    const row = this.#db
+      .prepare("SELECT * FROM files WHERE user_id = ? AND id = ?")
+      .get(userId, id);
+    return row === undefined ? null : this.#fileRecord(row);
+  }
+
+  /** Files created before `before`, across all users. */
+  filesBefore(before: string): FileRecord[] {
+    return this.#db
+      .prepare("SELECT * FROM files WHERE created_at < ?")
+      .all(before)
+      .map((row) => this.#fileRecord(row));
+  }
+
+  /** Forget a stored file. */
+  deleteFile(id: string): void {
+    this.#db.prepare("DELETE FROM files WHERE id = ?").run(id);
+  }
+
+  /** Map a result row to a file record. */
+  #fileRecord(row: Record<string, SQLOutputValue>): FileRecord {
+    return {
+      id: text(row, "id"),
+      userId: text(row, "user_id"),
+      name: text(row, "name"),
+      type: text(row, "type"),
+      size: integer(row, "size"),
+      createdAt: text(row, "created_at"),
     };
   }
 

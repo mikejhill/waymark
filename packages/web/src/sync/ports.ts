@@ -1,5 +1,6 @@
 /** @file What the sync engine needs from the network and from local storage. */
 
+import type { Attachment } from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
 /** The signed-in user. */
@@ -68,6 +69,8 @@ export interface Transport {
   changes(since: number): Promise<ChangeSet>;
   /** Send commands and fetch changes after `since`. */
   send(commands: readonly Command[], since: number): Promise<SendResult>;
+  /** Store a file for a comment. */
+  upload(file: Blob, name: string): Promise<Attachment>;
 }
 
 /** What is kept on the device between visits. */

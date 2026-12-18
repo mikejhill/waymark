@@ -1,5 +1,6 @@
 /** @file The Transport over fetch, against the same origin's /api. */
 
+import type { Attachment } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import {
@@ -52,22 +53,30 @@ export class HttpTransport implements Transport {
     this.#base = base;
   }
 
-  /** Send a request and decode the JSON answer. */
-  async #request<T>(
+  /** Send a JSON request and decode the JSON answer. */
+  #request<T>(
     method: "GET" | "POST",
     path: string,
     body?: unknown,
   ): Promise<T> {
+    return this.#fetch(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+
+  /** Fetch with the session cookie and client header, and decode the JSON answer. */
+  async #fetch<T>(
+    path: string,
+    init: { method: string; headers: Record<string, string>; body?: BodyInit },
+  ): Promise<T> {
     let response: Response;
     try {
       response = await fetch(`${this.#base}${path}`, {
-        method,
+        ...init,
         credentials: "same-origin",
-        headers: {
-          "content-type": "application/json",
-          "x-waymark-client": "web",
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        headers: { ...init.headers, "x-waymark-client": "web" },
       });
     } catch {
       throw new OfflineError("Can't reach the server");
@@ -118,5 +127,20 @@ export class HttpTransport implements Transport {
     return this.#request("POST", `/api/sync/commands?since=${String(since)}`, {
       commands,
     });
+  }
+
+  /** Store a file for a comment. */
+  async upload(file: Blob, name: string): Promise<Attachment> {
+    return (
+      await this.#fetch<{ attachment: Attachment }>("/api/files", {
+        method: "POST",
+        headers: {
+          "content-type":
+            file.type === "" ? "application/octet-stream" : file.type,
+          "x-file-name": encodeURIComponent(name),
+        },
+        body: file,
+      })
+    ).attachment;
   }
 }

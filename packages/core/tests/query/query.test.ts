@@ -168,6 +168,19 @@ describe("evaluation", () => {
   });
 });
 
+describe("search over comments", () => {
+  it("matches text in a task's comments", () => {
+    const [node] = parseQuery("search: hinge", lineContext());
+    const task = makeTask({ id: "gate", title: "Fix gate" });
+    const withComments = {
+      ...context,
+      comments: new Map([["gate", "The HINGE is bent"]]),
+    };
+    expect(node !== undefined && matches(task, node, context)).toBe(false);
+    expect(node !== undefined && matches(task, node, withComments)).toBe(true);
+  });
+});
+
 describe("errors", () => {
   it.each([
     ["", 0],

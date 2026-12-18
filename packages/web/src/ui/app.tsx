@@ -8,6 +8,8 @@ import {
   type ReactElement,
 } from "react";
 
+import type { Attachment } from "@waymark/core";
+
 import {
   SyncEngine,
   type SessionUser,
@@ -143,6 +145,11 @@ function SignedIn(
     };
   }, [engine]);
 
+  const upload = useCallback(
+    (file: File): Promise<Attachment> => transport.upload(file, file.name),
+    [transport],
+  );
+
   const signOut = (): void => {
     engine.stop();
     void Promise.allSettled([transport.signOut(), storage.clear()]).then(
@@ -153,7 +160,11 @@ function SignedIn(
   return (
     <EngineContext.Provider value={engine}>
       <SignedOutWatcher onSignedOut={onSignedOut} />
-      <WorkspaceScreen userName={user.name} onSignOut={signOut} />
+      <WorkspaceScreen
+        userName={user.name}
+        onSignOut={signOut}
+        upload={upload}
+      />
     </EngineContext.Provider>
   );
 }

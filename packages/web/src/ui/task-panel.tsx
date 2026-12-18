@@ -18,6 +18,7 @@ import {
   type AddDefaults,
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
+import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { TaskRow } from "./task-row.js";
 
@@ -181,6 +182,11 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           />
         ) : null}
       </section>
+      <Comments
+        owner={{ kind: "task", id: task.id }}
+        state={state}
+        editable={task.deletedAt === null}
+      />
       <PanelActions {...props} />
     </aside>
   );

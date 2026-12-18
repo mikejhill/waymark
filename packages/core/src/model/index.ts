@@ -5,6 +5,8 @@ export {
   type ColorName,
   type DisplaySettings,
   type Due,
+  type Attachment,
+  type Comment,
   type Grouping,
   type Layout,
   type EntityBase,

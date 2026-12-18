@@ -85,6 +85,25 @@ export interface SavedView extends EntityBase {
   readonly favorite: boolean;
 }
 
+/** A file attached to a comment; the bytes live on the server under the id. */
+export interface Attachment {
+  readonly id: string;
+  readonly name: string;
+  /** The file's media type, such as `image/png`. */
+  readonly type: string;
+  readonly size: number;
+}
+
+/** A comment on a task or a project: text, files, or both. */
+export interface Comment extends EntityBase {
+  /** The task commented on, or null for a project comment. */
+  readonly taskId: string | null;
+  /** The project commented on, or null for a task comment. */
+  readonly projectId: string | null;
+  readonly body: string;
+  readonly attachments: readonly Attachment[];
+}
+
 /** How a view lays out its groups: a list, or a board of columns. */
 export type Layout = "list" | "board";
 

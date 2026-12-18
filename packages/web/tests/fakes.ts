@@ -1,6 +1,6 @@
 /** @file In-memory stand-ins for the server, device storage, and timers. */
 
-import type { Project } from "@waymark/core";
+import type { Attachment, Project } from "@waymark/core";
 import {
   applyCommand,
   CommandError,
@@ -59,6 +59,7 @@ export class FakeServer implements Transport {
   signedOut = false;
   failure: Error | null = null;
   received: Command[] = [];
+  uploads: string[] = [];
 
   /** Throw the configured failure, if any. */
   #check(): void {
@@ -123,6 +124,21 @@ export class FakeServer implements Transport {
       .filter((entry) => entry.rev > since)
       .map((entry) => entry.change);
     return Promise.resolve({ rev: this.rev, reset: since === 0, changes });
+  }
+
+  /**
+   *
+   */
+  /** Store a file, keeping only its details. */
+  upload(file: Blob, name: string): Promise<Attachment> {
+    this.#check();
+    this.uploads.push(name);
+    return Promise.resolve({
+      id: `file-${String(this.uploads.length)}`,
+      name,
+      type: file.type,
+      size: file.size,
+    });
   }
 
   /**

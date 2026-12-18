@@ -1,6 +1,6 @@
 /** @file Cross-entity rules checked after every command: references, nesting depth, and the Inbox. */
 
-import type { Label, Project, Section, Task } from "@waymark/core";
+import type { Comment, Label, Project, Section, Task } from "@waymark/core";
 
 import { CommandError } from "./errors.js";
 import type { Change, WorkspaceState } from "./state.js";
@@ -101,6 +101,17 @@ function validateSection(state: WorkspaceState, section: Section): void {
   }
 }
 
+/** Check that a comment's task or project exists. */
+function validateComment(state: WorkspaceState, comment: Comment): void {
+  const exists =
+    comment.taskId === null
+      ? state.project.has(comment.projectId ?? "")
+      : state.task.has(comment.taskId);
+  if (!exists) {
+    fail("A comment must be on a task or project that exists");
+  }
+}
+
 /** Check that a label name is unique, ignoring case and trashed labels. */
 function validateLabel(state: WorkspaceState, label: Label): void {
   const clash = [...state.label.values()].some(
@@ -153,6 +164,11 @@ function validateChange(state: WorkspaceState, change: Change): void {
     case "label":
       present(change.entity, (label) => {
         validateLabel(state, label);
+      });
+      return;
+    case "comment":
+      present(change.entity, (comment) => {
+        validateComment(state, comment);
       });
       return;
     case "view":

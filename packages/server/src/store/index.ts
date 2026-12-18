@@ -3,6 +3,7 @@
 export {
   SqliteStore,
   type CommandRecord,
+  type FileRecord,
   type EntityRow,
   type SessionRecord,
   type UserRecord,

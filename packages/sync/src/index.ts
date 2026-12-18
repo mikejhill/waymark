@@ -18,6 +18,7 @@ export {
   sectionSchema,
   taskSchema,
   viewSchema,
+  commentSchema,
   displaySchema,
   settingSchema,
 } from "./schemas.js";

@@ -9,7 +9,7 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Priority, Task } from "@waymark/core";
+import type { Attachment, Priority, Task } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import {
@@ -56,6 +56,8 @@ import {
 export interface WorkspaceScreenProps {
   readonly userName: string;
   readonly onSignOut: () => void;
+  /** Store a file to attach to a comment. */
+  readonly upload: (file: File) => Promise<Attachment>;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -182,8 +184,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         setMarks((current) => toggled(current, taskId));
       },
       notify,
+      upload: props.upload,
     }),
-    [engine, navigate, notify],
+    [engine, navigate, notify, props.upload],
   );
 
   const undo = useCallback(() => {

@@ -71,5 +71,25 @@ export function queryContextFor(
     today: localDate(now),
     projects: state.project,
     sections: state.section,
+    comments: commentTextByTask(state),
   };
+}
+
+/** The text of each task's live comments, for search. */
+export function commentTextByTask(
+  state: WorkspaceState,
+): ReadonlyMap<string, string> {
+  const texts = new Map<string, string>();
+  for (const comment of state.comment.values()) {
+    if (comment.deletedAt === null && comment.taskId !== null) {
+      const names = comment.attachments.map((file) => file.name).join("\n");
+      const previous = texts.get(comment.taskId);
+      const text = `${comment.body}\n${names}`;
+      texts.set(
+        comment.taskId,
+        previous === undefined ? text : `${previous}\n${text}`,
+      );
+    }
+  }
+  return texts;
 }
