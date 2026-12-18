@@ -1632,6 +1632,9 @@ code.query-chip {
 }
 
 .dialog {
+  /* On a short window the dialog scrolls, so its buttons can always be reached. */
+  max-height: calc(88dvh - var(--space-4));
+  overflow-y: auto;
   padding: var(--space-6);
 }
 

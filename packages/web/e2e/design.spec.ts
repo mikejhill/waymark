@@ -280,6 +280,20 @@ test("UX-45 a phone shows the list first, with every place one press away", asyn
   }
 });
 
+test("every dialog can be closed on a short window", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 320 });
+  const dialog = page.getByRole("dialog");
+  for (const name of ["Your Data", "e2e", "Notifications"]) {
+    await page.getByRole("button", { name, exact: name === "e2e" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await page.keyboard.press("?");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test("a menu closes with Escape, a press elsewhere, or a choice", async ({
   page,
 }) => {
