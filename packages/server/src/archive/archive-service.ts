@@ -2,14 +2,20 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { Attachment } from "@waymark/core";
+import { ValidationError, type Attachment } from "@waymark/core";
 import {
   archiveEntities,
   archiveSchema,
   ARCHIVE_VERSION,
   CommandError,
+  foreignArchive,
+  lineContextFor,
   planImport,
+  readForeign,
+  timeZoneOf,
   type Archive,
+  type ForeignContext,
+  type ForeignFile,
 } from "@waymark/sync";
 
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
@@ -26,12 +32,28 @@ export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_JSON_BYTES = 256 * 1024 * 1024;
 const JSON_NAME = "waymark.json";
 
+/** Files other apps export. */
+const FOREIGN = /\.(?:csv|tsv|json|ics)$/i;
+
 /** How much an import added. */
 export interface ImportSummary {
   readonly projects: number;
   readonly tasks: number;
   readonly comments: number;
   readonly files: number;
+  /** Lines of a file from another app that could not be read. */
+  readonly skipped: number;
+}
+
+/** The files in a ZIP by name, each read when needed. */
+type Entries = ReadonlyMap<string, (maxSize: number) => Uint8Array>;
+
+/** What an upload adds, whichever app it came from. */
+interface Incoming {
+  readonly archive: Archive;
+  /** Where the files that comments point at are. */
+  readonly entries: Entries;
+  readonly skipped: number;
 }
 
 /** A file's name in the ZIP: its id, then a name that every system can unpack. */
@@ -88,6 +110,29 @@ function decodeArchive(bytes: Uint8Array | undefined): Archive {
       ? "That file is damaged, or is not a Waymark export"
       : `The export has something wrong at ${issue.path.join(".")}: ${issue.message}`,
   );
+}
+
+/** Read what can be read of some files from another app. */
+function readAll(files: Entries, context: ForeignContext): ForeignFile[] {
+  const problems: string[] = [];
+  const found = [...files].flatMap(([name, read]) => {
+    try {
+      const text = Buffer.from(read(MAX_JSON_BYTES)).toString("utf8");
+      return [readForeign(name, text, context)];
+    } catch (error: unknown) {
+      if (!(error instanceof ValidationError)) {
+        throw error;
+      }
+      problems.push(error.message);
+      return [];
+    }
+  });
+  // A ZIP may hold other things too, so a problem only counts when nothing can be read.
+  const [problem] = problems;
+  if (found.length === 0 && problem !== undefined) {
+    throw new HttpError(400, "badRequest", problem);
+  }
+  return found;
 }
 
 /** Writes and reads exports. */
@@ -151,23 +196,67 @@ export class ArchiveService {
   }
 
   /**
-   * Add everything in an export to an account. Nothing that is there changes.
-   * @throws HttpError when the file is not an export, and then nothing is added.
+   * Add everything in an export, or a file from another app, to an account. Nothing that is
+   * there changes.
+   * @param userId - Whose account it is.
+   * @param name - The file's name.
+   * @param bytes - The file.
+   * @throws HttpError when the file cannot be read, and then nothing is added.
    */
-  async import(userId: string, bytes: Uint8Array): Promise<ImportSummary> {
-    const entries = readZip(bytes);
-    const archive = decodeArchive(entries.get(JSON_NAME)?.(MAX_JSON_BYTES));
+  async import(
+    userId: string,
+    name: string,
+    bytes: Uint8Array,
+  ): Promise<ImportSummary> {
+    const { archive, entries, skipped } = this.#read(userId, name, bytes);
     const files = await this.#storeFiles(userId, archive, entries);
     try {
-      return this.#workspace.atomically(() =>
-        this.#add(userId, archive, files),
-      );
+      return this.#workspace.atomically(() => ({
+        ...this.#add(userId, archive, files),
+        skipped,
+      }));
     } catch (error: unknown) {
       // Files already stored are cleared out later, as no comment points at them.
       throw error instanceof CommandError
         ? new HttpError(400, "badRequest", error.message)
         : error;
     }
+  }
+
+  /** Read an upload: an export, a file from another app, or a ZIP of those. */
+  #read(userId: string, name: string, bytes: Uint8Array): Incoming {
+    if (FOREIGN.test(name)) {
+      return this.#foreign(userId, new Map([[name, () => bytes]]));
+    }
+    const entries = readZip(bytes);
+    const foreign = new Map(
+      [...entries].filter(([entry]) => FOREIGN.test(entry)),
+    );
+    const document = entries.get(JSON_NAME);
+    return document === undefined && foreign.size > 0
+      ? this.#foreign(userId, foreign)
+      : {
+          archive: decodeArchive(document?.(MAX_JSON_BYTES)),
+          entries,
+          skipped: 0,
+        };
+  }
+
+  /** Read files from another app. */
+  #foreign(userId: string, files: Entries): Incoming {
+    const state = this.#workspace.state(userId);
+    const now = this.#clock.now();
+    const zone = timeZoneOf(state);
+    const found = readAll(files, {
+      zone,
+      line: lineContextFor(state, now, [], null, zone),
+    });
+    const lists = found.flatMap((file) => file.lists);
+    return {
+      archive: foreignArchive(lists, now),
+      entries: new Map(),
+      skipped: found.reduce((sum, { skipped }) => sum + skipped, 0),
+    };
   }
 
   /** Store the files that live comments point at; returns them by their id in the export. */
@@ -203,7 +292,7 @@ export class ArchiveService {
     userId: string,
     archive: Archive,
     files: ReadonlyMap<string, Attachment>,
-  ): ImportSummary {
+  ): Omit<ImportSummary, "skipped"> {
     const { changes, completions } = planImport(
       this.#workspace.state(userId),
       archive,

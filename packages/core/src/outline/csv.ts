@@ -169,8 +169,8 @@ function cellAt(
   return { cell: inside + text.slice(from, end), end };
 }
 
-/** Split a file into lines of cells. Quoted cells may hold delimiters and line breaks. */
-function cellsOf(source: string): string[][] {
+/** Split a CSV file into lines of cells. Quoted cells may hold delimiters and line breaks. */
+export function readCells(source: string): string[][] {
   const text = source.replace(/^\uFEFF/, "");
   const delimiter = delimiterOf(text);
   const lines: string[][] = [];
@@ -359,6 +359,9 @@ function addLine(
     case "task":
       rows.push(taskFrom(cells, literal, context));
       return true;
+    case "meta":
+      // How another app showed the list, which is nothing to keep.
+      return true;
     case "note":
       return withNote(rows, cells.title);
     default:
@@ -373,7 +376,7 @@ function addLine(
  * @throws {ValidationError} When the first line names no title column.
  */
 export function readCsv(text: string, context: LineContext): CsvTable {
-  const [heading = [], ...lines] = cellsOf(text);
+  const [heading = [], ...lines] = readCells(text);
   const columns = columnsOf(heading);
   if (!columns.includes("title")) {
     throw new ValidationError(

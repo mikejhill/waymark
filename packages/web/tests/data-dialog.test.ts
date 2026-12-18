@@ -6,14 +6,22 @@ import { sizeText, summaryText } from "../src/ui/data-dialog.js";
 
 describe("what an import added", () => {
   it("always names tasks and projects", () => {
-    expect(summaryText({ tasks: 1, projects: 0, comments: 0, files: 0 })).toBe(
-      "Added 1 task and 0 projects",
-    );
+    expect(
+      summaryText({ tasks: 1, projects: 0, comments: 0, files: 0, skipped: 0 }),
+    ).toBe("Added 1 task and 0 projects");
   });
 
   it("names comments and files when there are any", () => {
-    expect(summaryText({ tasks: 12, projects: 1, comments: 2, files: 1 })).toBe(
-      "Added 12 tasks, 1 project, 2 comments, and 1 file",
+    expect(
+      summaryText({
+        tasks: 12,
+        projects: 1,
+        comments: 2,
+        files: 1,
+        skipped: 2,
+      }),
+    ).toBe(
+      "Added 12 tasks, 1 project, 2 comments, and 1 file. 2 lines could not be read",
     );
   });
 });

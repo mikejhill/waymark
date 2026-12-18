@@ -12,6 +12,7 @@ export {
   spaceOf,
 } from "./access.js";
 export * from "./actions/index.js";
+export * from "./foreign/index.js";
 export { applyCommand, inverseOf, type Applied } from "./apply.js";
 export {
   ARCHIVE_VERSION,

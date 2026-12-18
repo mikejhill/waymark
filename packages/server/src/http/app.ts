@@ -392,7 +392,11 @@ function archiveRoutes(app: App, archive: ArchiveService): void {
 
   app.post(IMPORT_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());
-    return context.json(await archive.import(context.get("user").id, bytes));
+    // Without a name it is taken for an export.
+    const name = fileName(context.req.header("x-file-name"));
+    return context.json(
+      await archive.import(context.get("user").id, name, bytes),
+    );
   });
 }
 

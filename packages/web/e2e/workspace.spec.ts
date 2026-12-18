@@ -1246,7 +1246,7 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await guest.getByRole("button", { name: "Your Data" }).click();
   const theirs = guest.getByRole("dialog", { name: "Your Data" });
   await expect(theirs.getByText("Server Backups")).toBeHidden();
-  const picker = theirs.getByLabel("Waymark Export");
+  const picker = theirs.getByLabel("File to Import");
   await picker.setInputFiles({
     name: "holiday.zip",
     mimeType: "application/zip",
@@ -1426,4 +1426,49 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await expect(page.getByText("Address removed")).toBeVisible();
   await expect(list).toBeHidden();
+});
+
+test("UX-41 lists from another task manager come over in one file", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Hazel");
+  await guest.getByRole("button", { name: "Your Data" }).click();
+  const dialog = guest.getByRole("dialog", { name: "Your Data" });
+  const picker = dialog.getByLabel("File to Import");
+  await picker.setInputFiles({
+    name: "settings.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(dialog.getByRole("alert")).toContainText("JSON file");
+  await picker.setInputFiles({
+    name: "board.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        name: "Greenhouse",
+        lists: [{ id: "l1", name: "To Build", pos: 1 }],
+        cards: [
+          { id: "c1", idList: "l1", name: "Lay the base", pos: 1 },
+          { id: "c2", idList: "l1", name: "Fit the glass", pos: 2 },
+        ],
+        checklists: [
+          {
+            id: "k1",
+            idCard: "c1",
+            checkItems: [{ id: "i1", name: "Level the ground" }],
+          },
+        ],
+      }),
+    ),
+  });
+  await expect(guest.getByText("Added 3 tasks and 1 project")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await guest.getByRole("link", { name: "Greenhouse" }).click();
+  const section = guest.getByRole("region", { name: "To Build" });
+  await expect(section.locator("li.task")).toHaveCount(3);
+  await expect(section).toContainText("Level the ground");
+  await context.close();
 });

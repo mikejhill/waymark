@@ -138,6 +138,7 @@ describe("readCsv", () => {
       "task,Socks,,4,2,,",
       ",,,,,,",
       "meta,view_style=board,,,,,",
+      "widget,Something new,,,,,",
     ].join("\n");
     const { rows, skipped } = readCsv(csv, CONTEXT);
     expect(skipped).toBe(1);
