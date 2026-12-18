@@ -256,3 +256,45 @@ test("UX-11 changes reach another signed-in browser", async ({
   ).toHaveCount(1);
   await other.close();
 });
+
+test("UX-15 a view's display options change it at once and are kept", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Display alpha @zeta");
+  await capture(page, "Display beta @eta");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const options = page.getByRole("group", { name: "Display Options" });
+  await options.getByLabel("Group By").selectOption("label");
+  await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "@zeta" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await options.getByLabel("Group By").selectOption("default");
+  await expect(page.getByRole("region", { name: "@eta" })).toHaveCount(0);
+});
+
+test("UX-16 completed tasks are listed by day and can be reopened", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Finish the fence");
+  await page
+    .getByRole("checkbox", { name: "Complete Finish the fence" })
+    .click();
+  await page.getByRole("link", { name: /^Completed/ }).click();
+  const row = page.locator("li.task", { hasText: "Finish the fence" });
+  await expect(row.getByRole("checkbox")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await row.getByRole("checkbox").click();
+  await expect(row).toHaveCount(0);
+  await page.goto("/#/inbox");
+  await expect(
+    page.locator("li.task", { hasText: "Finish the fence" }),
+  ).toHaveCount(1);
+});

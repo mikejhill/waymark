@@ -3,6 +3,7 @@
 import {
   compareKeys,
   formatIsoDate,
+  type DisplaySettings,
   keyBetween,
   type Due,
   type Label,
@@ -21,6 +22,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
+import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
 import { localDate } from "./context.js";
 import type { AddDefaults } from "./views.js";
 
@@ -477,4 +479,24 @@ export function rename(
   name: string,
 ): Command[] {
   return [updateCommand(context, { kind, id, changes: { name } })];
+}
+
+/** Commands saving display options for the view with this key. */
+export function setDisplay(
+  context: ActionContext,
+  key: string,
+  changes: Partial<DisplayOptions>,
+): Command[] {
+  if (context.state.display.has(key)) {
+    return [updateCommand(context, { kind: "display", id: key, changes })];
+  }
+  const value: DisplaySettings = {
+    ...base(context),
+    ...DEFAULT_DISPLAY,
+    ...changes,
+    id: key,
+  };
+  return [
+    { id: context.newId(), type: "put", target: { kind: "display", value } },
+  ];
 }

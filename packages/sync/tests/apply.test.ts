@@ -1,5 +1,6 @@
 /** @file Tests for applying commands: edits, trash, completion, recurrence, validation, and undo. */
 
+import type { DisplaySettings } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -474,6 +475,30 @@ describe("validation", () => {
       applyCommand(seeded(), put({ kind: "view", value: view })).state.view
         .size,
     ).toBe(1);
+  });
+  it("stores display options under the view's key and rejects bad keys", () => {
+    const display: DisplaySettings = {
+      id: "project/p1",
+      grouping: "label",
+      sorting: "name",
+      descending: true,
+      showCompleted: false,
+      createdAt: T1,
+      updatedAt: T1,
+      deletedAt: null,
+    };
+    const state = applyCommand(
+      seeded(),
+      put({ kind: "display", value: display }),
+    ).state;
+    expect(state.display.get("project/p1")?.grouping).toBe("label");
+    expect(
+      decodeCommand({
+        id: "c",
+        type: "put",
+        target: { kind: "display", value: { ...display, id: "../etc" } },
+      }).ok,
+    ).toBe(false);
   });
 });
 

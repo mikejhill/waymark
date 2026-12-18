@@ -24,6 +24,8 @@ evidence column live in each package's `tests/` folder.
 | UX-12 | A broken query says what is wrong and where, and the view keeps working.                                                                           | `UX-12 a broken query explains itself without breaking the view`; parser error tests in `core/tests/query/query.test.ts` |
 | UX-13 | Projects hold sections, `/section` alone files a task in the current project's section, and sub-tasks sit under their parent.                      | `UX-13 projects hold sections, and sub-tasks sit under their parent`                                                     |
 | UX-14 | An empty view says what to do next instead of looking broken.                                                                                      | `UX-14 an empty view says what to do next`                                                                               |
+| UX-15 | Each view's grouping, sorting, and completed tasks can be changed from its Display menu; the change shows at once and is kept for that view.       | `UX-15 a view's display options change it at once and are kept`                                                          |
+| UX-16 | Completed tasks are listed by the day they were finished, and any of them can be reopened from there.                                              | `UX-16 completed tasks are listed by day and can be reopened`                                                            |
 
 ## Visual Design
 

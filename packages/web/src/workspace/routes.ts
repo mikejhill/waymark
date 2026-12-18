@@ -17,6 +17,8 @@ export function hashOf(ref: ViewRef): string {
       return `#/query/${encodeURIComponent(ref.query)}`;
     case "trash":
       return "#/trash";
+    case "completed":
+      return "#/completed";
   }
 }
 
@@ -38,6 +40,8 @@ export function viewOf(hash: string): ViewRef {
       return { kind: "query", query: value };
     case "trash":
       return { kind: "trash" };
+    case "completed":
+      return { kind: "completed" };
     default:
       return { kind: "builtin", id: "today" };
   }

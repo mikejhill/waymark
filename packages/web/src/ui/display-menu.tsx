@@ -1,0 +1,136 @@
+/** @file The Display menu: grouping, sorting, and completed tasks, saved per view. */
+
+import { useState, type ReactElement } from "react";
+
+import type { Grouping, Sorting } from "@waymark/core";
+
+import { setDisplay, type DisplayOptions } from "../workspace/index.js";
+import { useController } from "./controller.js";
+
+const GROUPINGS: readonly (readonly [Grouping, string])[] = [
+  ["default", "View Default"],
+  ["none", "None"],
+  ["date", "Date"],
+  ["priority", "Priority"],
+  ["project", "Project"],
+  ["label", "Label"],
+];
+
+const SORTINGS: readonly (readonly [Sorting, string])[] = [
+  ["default", "View Default"],
+  ["smart", "Date"],
+  ["priority", "Priority"],
+  ["name", "Name"],
+  ["created", "Date Added"],
+  ["manual", "Manual"],
+];
+
+/** Display menu settings. */
+export interface DisplayMenuProps {
+  /** The key the options are saved under. */
+  readonly viewKey: string;
+  readonly options: DisplayOptions;
+}
+
+/** A labeled select. */
+function Choice<T extends string>(props: {
+  readonly label: string;
+  readonly value: T;
+  readonly choices: readonly (readonly [T, string])[];
+  readonly disabled?: boolean;
+  readonly onChange: (value: T) => void;
+}): ReactElement {
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      <select
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(event) => {
+          const picked = props.choices.find(
+            ([value]) => value === event.target.value,
+          );
+          if (picked !== undefined) {
+            props.onChange(picked[0]);
+          }
+        }}
+      >
+        {props.choices.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The Display button and its options; every change applies and saves at once (P3). */
+export function DisplayMenu(props: DisplayMenuProps): ReactElement {
+  const controller = useController();
+  const [open, setOpen] = useState(false);
+  const { options } = props;
+  const save = (changes: Partial<DisplayOptions>): void => {
+    controller.run(
+      setDisplay(controller.context(), props.viewKey, changes),
+      "Changed display options",
+      { silent: true },
+    );
+  };
+  return (
+    <div className="display">
+      <button
+        type="button"
+        className="quiet small"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        Display
+      </button>
+      {open ? (
+        <div className="display-menu" role="group" aria-label="Display Options">
+          <Choice
+            label="Group By"
+            value={options.grouping}
+            choices={GROUPINGS}
+            onChange={(grouping) => {
+              save({ grouping });
+            }}
+          />
+          <Choice
+            label="Sort By"
+            value={options.sorting}
+            choices={SORTINGS}
+            onChange={(sorting) => {
+              save({ sorting });
+            }}
+          />
+          <Choice
+            label="Direction"
+            value={options.descending ? "descending" : "ascending"}
+            choices={[
+              ["ascending", "Ascending"],
+              ["descending", "Descending"],
+            ]}
+            disabled={options.sorting === "default"}
+            onChange={(direction) => {
+              save({ descending: direction === "descending" });
+            }}
+          />
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={options.showCompleted}
+              onChange={(event) => {
+                save({ showCompleted: event.target.checked });
+              }}
+            />
+            Show Completed
+          </label>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -105,6 +105,7 @@ describe("routes", () => {
     { kind: "saved", id: "v1" },
     { kind: "query", query: "today & #Work/Later" },
     { kind: "trash" },
+    { kind: "completed" },
   ])("round-trips %j through the URL hash", (ref) => {
     expect(viewOf(hashOf(ref))).toEqual(ref);
   });
