@@ -94,6 +94,14 @@ export class FileService {
     return { file, bytes };
   }
 
+  /** Remove every file of a user who is being removed. */
+  async removeAll(userId: string): Promise<void> {
+    for (const id of this.#store.fileIds(userId)) {
+      await this.#blobs.remove(id);
+      this.#store.deleteFile(id);
+    }
+  }
+
   /**
    * Remove files older than a day that no comment points at; returns how many.
    * @param inUse - The file ids a user's comments point at, trashed comments included.

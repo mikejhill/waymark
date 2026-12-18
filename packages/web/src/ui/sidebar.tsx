@@ -28,6 +28,7 @@ export interface SidebarProps {
   readonly current: ViewRef;
   readonly now: Date;
   readonly userName: string;
+  readonly onPeople: () => void;
   readonly onSearch: () => void;
   readonly onNotifications: () => void;
   readonly onSignOut: () => void;
@@ -339,7 +340,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
         <SyncLine status={props.status} />
         <ThemeButton />
         <div className="user">
-          <span>{props.userName}</span>
+          <button
+            type="button"
+            className="quiet small"
+            title="People on this server"
+            onClick={props.onPeople}
+          >
+            {props.userName}
+          </button>
           <button
             type="button"
             className="quiet small"

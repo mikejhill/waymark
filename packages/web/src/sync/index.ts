@@ -6,6 +6,7 @@ export {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type Person,
   type PushRegistration,
   type SendResult,
   type SessionInfo,

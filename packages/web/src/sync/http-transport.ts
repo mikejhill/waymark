@@ -7,6 +7,7 @@ import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type Person,
   type PushRegistration,
   type SendResult,
   type SessionInfo,
@@ -103,6 +104,21 @@ export class HttpTransport implements Transport {
     ).user;
   }
 
+  /** Create an account with an invite. */
+  async join(
+    token: string,
+    name: string,
+    password: string,
+  ): Promise<SessionUser> {
+    return (
+      await this.#request<{ user: SessionUser }>("POST", "/api/join", {
+        token,
+        name,
+        password,
+      })
+    ).user;
+  }
+
   /** Sign in. */
   async signIn(name: string, password: string): Promise<SessionUser> {
     return (
@@ -192,5 +208,23 @@ export class HttpTransport implements Transport {
   /** Stop the feed link from working. */
   async feedRemove(): Promise<void> {
     await this.#request("POST", "/api/feed/remove", {});
+  }
+
+  /** Everyone with an account. */
+  async people(): Promise<readonly Person[]> {
+    return (await this.#request<{ people: Person[] }>("GET", "/api/people"))
+      .people;
+  }
+
+  /** Make an invite; returns its secret. */
+  async invite(): Promise<string> {
+    return (
+      await this.#request<{ token: string }>("POST", "/api/people/invite", {})
+    ).token;
+  }
+
+  /** Remove a person and everything in their account. */
+  async removePerson(id: string): Promise<void> {
+    await this.#request("POST", "/api/people/remove", { id });
   }
 }

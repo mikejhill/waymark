@@ -33,13 +33,42 @@ type Phase =
   | { readonly kind: "unreachable"; readonly message: string }
   | { readonly kind: "setup" }
   | { readonly kind: "signIn" }
+  | { readonly kind: "join"; readonly token: string }
   | { readonly kind: "ready"; readonly user: SessionUser };
+
+/** The screen for someone who is not signed in. */
+function signedOutPhase(setupRequired: boolean): Phase {
+  if (setupRequired) {
+    return { kind: "setup" };
+  }
+  // The secret follows the #, so it never reaches the server's logs.
+  const token = /^#\/join\/([\w-]+)$/.exec(window.location.hash)?.[1];
+  return token === undefined ? { kind: "signIn" } : { kind: "join", token };
+}
 
 /** The message for a failed sign in or setup. */
 function messageOf(error: unknown): string {
   return error instanceof Error
     ? error.message
     : "Something went wrong. Try again.";
+}
+
+/** Create the account or sign in, as the phase asks. */
+async function enter(
+  transport: Transport,
+  phase: Phase,
+  name: string,
+  password: string,
+): Promise<SessionUser> {
+  if (phase.kind === "setup") {
+    return transport.setup(name, password);
+  }
+  if (phase.kind === "join") {
+    const user = await transport.join(phase.token, name, password);
+    window.history.replaceState(null, "", "/");
+    return user;
+  }
+  return transport.signIn(name, password);
 }
 
 /** The root component. */
@@ -53,7 +82,7 @@ export function App(props: AppProps): ReactElement {
         setPhase(
           session.user !== null
             ? { kind: "ready", user: session.user }
-            : { kind: session.setupRequired ? "setup" : "signIn" },
+            : signedOutPhase(session.setupRequired),
         );
       },
       (error: unknown) => {
@@ -69,10 +98,7 @@ export function App(props: AppProps): ReactElement {
     password: string,
   ): Promise<string | null> => {
     try {
-      const user =
-        phase.kind === "setup"
-          ? await transport.setup(name, password)
-          : await transport.signIn(name, password);
+      const user = await enter(transport, phase, name, password);
       setPhase({ kind: "ready", user });
       return null;
     } catch (error: unknown) {
@@ -96,6 +122,7 @@ export function App(props: AppProps): ReactElement {
         </main>
       );
     case "setup":
+    case "join":
     case "signIn":
       return <AuthScreen mode={phase.kind} onSubmit={authenticate} />;
     case "ready":
@@ -168,6 +195,15 @@ function SignedIn(
     [transport],
   );
 
+  const people = useMemo(
+    () => ({
+      list: () => transport.people(),
+      invite: () => transport.invite(),
+      remove: (id: string) => transport.removePerson(id),
+    }),
+    [transport],
+  );
+
   const signOut = (): void => {
     engine.stop();
     // Turn push off first: the server only accepts that while signed in.
@@ -180,7 +216,8 @@ function SignedIn(
     <EngineContext.Provider value={engine}>
       <SignedOutWatcher onSignedOut={onSignedOut} />
       <WorkspaceScreen
-        userName={user.name}
+        user={user}
+        people={people}
         onSignOut={signOut}
         upload={upload}
         push={push}

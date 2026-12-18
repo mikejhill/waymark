@@ -14,6 +14,7 @@ import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
 import type { FeedService } from "../feed/index.js";
 import type { MailService } from "../mail/index.js";
+import type { PeopleService } from "../people/index.js";
 import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { Logger } from "../shared/logger.js";
@@ -27,6 +28,7 @@ export interface AppDependencies {
   readonly push: PushService;
   readonly mail: MailService;
   readonly feed: FeedService;
+  readonly people: PeopleService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -48,6 +50,7 @@ const FILES_PATH = "/api/files";
 const PUSH_PATH = "/api/push";
 const MAIL_PATH = "/api/mail";
 const FEED_PATH = "/api/feed";
+const PEOPLE_PATH = "/api/people";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -234,6 +237,21 @@ function feedRoutes(app: App, feed: FeedService): void {
   });
 }
 
+/** Add the routes that list, invite, and remove people. */
+function peopleRoutes(app: App, people: PeopleService): void {
+  app.get(PEOPLE_PATH, (context) => context.json({ people: people.list() }));
+
+  app.post(`${PEOPLE_PATH}/invite`, (context) =>
+    context.json({ token: people.invite(context.get("user").id) }),
+  );
+
+  app.post(`${PEOPLE_PATH}/remove`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    await people.remove(context.get("user").id, id);
+    return context.json({ removed: true });
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -259,6 +277,13 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.post("/api/setup", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
     return startSession(context, await deps.auth.setup(name, password));
+  });
+
+  app.post("/api/join", async (context) => {
+    const body = await jsonBody(context);
+    const { name, password } = credentials(body);
+    const token = stringField(body, "token");
+    return startSession(context, await deps.auth.join(token, name, password));
   });
 
   app.post("/api/sign-in", async (context) => {
@@ -299,6 +324,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(FEED_PATH, signedIn);
   app.use(`${FEED_PATH}/*`, signedIn);
   feedRoutes(app, deps.feed);
+  app.use(PEOPLE_PATH, signedIn);
+  app.use(`${PEOPLE_PATH}/*`, signedIn);
+  peopleRoutes(app, deps.people);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

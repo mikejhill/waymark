@@ -7,6 +7,7 @@ import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
 import { FeedService } from "../src/feed/index.js";
 import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
+import { PeopleService } from "../src/people/index.js";
 import {
   PushService,
   type PushSender,
@@ -129,6 +130,7 @@ export function harness(webDir: string | null = null): Harness {
     push,
     mail,
     feed: new FeedService(store, workspace, clock, null),
+    people: new PeopleService(store, workspace, files, clock),
     logger,
     webDir,
     secureCookies: false,

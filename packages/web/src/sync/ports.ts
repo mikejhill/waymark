@@ -7,7 +7,12 @@ import type { Change, Command } from "@waymark/sync";
 export interface SessionUser {
   readonly id: string;
   readonly name: string;
+  /** True for the account that set the server up. */
+  readonly owner: boolean;
 }
+
+/** Someone with an account on the server. */
+export type Person = SessionUser;
 
 /** The server's view of the current session. */
 export interface SessionInfo {
@@ -68,6 +73,8 @@ export interface Transport {
   session(): Promise<SessionInfo>;
   /** Create the owner account. */
   setup(name: string, password: string): Promise<SessionUser>;
+  /** Create an account with an invite. */
+  join(token: string, name: string, password: string): Promise<SessionUser>;
   /** Sign in. */
   signIn(name: string, password: string): Promise<SessionUser>;
   /** Sign out. */
@@ -96,6 +103,12 @@ export interface Transport {
   feedCreate(): Promise<string>;
   /** Stop the feed link from working. */
   feedRemove(): Promise<void>;
+  /** Everyone with an account. */
+  people(): Promise<readonly Person[]>;
+  /** Make an invite; returns its secret. */
+  invite(): Promise<string>;
+  /** Remove a person and everything in their account. */
+  removePerson(id: string): Promise<void>;
 }
 
 /** What is kept on the device between visits. */

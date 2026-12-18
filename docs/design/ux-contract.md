@@ -38,6 +38,7 @@ evidence column live in each package's `tests/` folder.
 | UX-26 | Any view can be a calendar of a day, a week, or a month; tasks are planned by dragging them onto a time, resized by their lower edge, added by pressing an hour, and cleared by dragging them back to the tray. | `UX-26 a view can be a calendar where tasks are planned by dragging`; `web/tests/calendar.test.ts`                       |
 | UX-27 | Any view can be a table; its columns are chosen per view, and pressing a heading sorts by it, up, then down, then back.                                                                                         | `UX-27 a view can be a table with chosen columns that sort it`; `web/tests/table.test.ts`                                |
 | UX-28 | Dated tasks can be read by another calendar app through one secret, read-only link, which can be replaced or turned off at any time.                                                                            | `UX-28 another calendar app can read dated tasks through a secret link`; `server/tests/feed.test.ts`                     |
+| UX-29 | The owner invites each person with a link that works once; everyone gets a private account, and removing one says what is deleted and asks first.                                                               | `UX-29 the owner invites people by link and can remove them`; `server/tests/people.test.ts`                              |
 
 ## Visual Design
 

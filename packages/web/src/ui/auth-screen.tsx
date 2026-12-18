@@ -4,9 +4,29 @@ import { useState, type ReactElement, type SyntheticEvent } from "react";
 
 import { useFocusOnMount } from "./focus.js";
 
+/** Setting up the server, joining by invite, or signing in. */
+export type AuthMode = "setup" | "join" | "signIn";
+
+/** What the form says in each mode. */
+const WORDS: Readonly<
+  Record<AuthMode, { title: string; hint: string | null; action: string }>
+> = {
+  setup: {
+    title: "Create Your Account",
+    hint: "This server has no account yet. The first account owns this server.",
+    action: "Create Account",
+  },
+  join: {
+    title: "Join Waymark",
+    hint: "You have an invite to this server. Choose a name and a password.",
+    action: "Create Account",
+  },
+  signIn: { title: "Sign In to Waymark", hint: null, action: "Sign In" },
+};
+
 /** Auth screen settings. */
 export interface AuthScreenProps {
-  readonly mode: "setup" | "signIn";
+  readonly mode: AuthMode;
   /** Resolves with an error message, or null on success. */
   readonly onSubmit: (name: string, password: string) => Promise<string | null>;
 }
@@ -17,7 +37,8 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const setup = props.mode === "setup";
+  const words = WORDS[props.mode];
+  const creating = props.mode !== "signIn";
   const nameInput = useFocusOnMount<HTMLInputElement>();
 
   const submit = (event: SyntheticEvent): void => {
@@ -33,12 +54,8 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
     <main className="auth">
       <form className="auth-card" onSubmit={submit}>
         <img src="/icon.svg" alt="" width={48} height={48} />
-        <h1>{setup ? "Create Your Account" : "Sign In to Waymark"}</h1>
-        {setup ? (
-          <p className="hint">
-            This server has no account yet. The first account owns this server.
-          </p>
-        ) : null}
+        <h1>{words.title}</h1>
+        {words.hint === null ? null : <p className="hint">{words.hint}</p>}
         <label className="field">
           <span>Name</span>
           <input
@@ -56,23 +73,23 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
           <span>Password</span>
           <input
             type="password"
-            autoComplete={setup ? "new-password" : "current-password"}
+            autoComplete={creating ? "new-password" : "current-password"}
             value={password}
             required
-            minLength={setup ? 10 : 1}
+            minLength={creating ? 10 : 1}
             onChange={(event) => {
               setPassword(event.target.value);
             }}
           />
         </label>
-        {setup ? <p className="hint">Use at least 10 characters.</p> : null}
+        {creating ? <p className="hint">Use at least 10 characters.</p> : null}
         {error === null ? null : (
           <p className="error" role="alert">
             {error}
           </p>
         )}
         <button type="submit" className="primary" disabled={busy}>
-          {setup ? "Create Account" : "Sign In"}
+          {words.action}
         </button>
       </form>
     </main>

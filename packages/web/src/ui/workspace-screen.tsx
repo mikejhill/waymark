@@ -13,6 +13,7 @@ import type { Attachment, Priority, Task } from "@waymark/core";
 import { timeZoneNameOf, type Command } from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
+import type { SessionUser } from "../sync/index.js";
 import {
   actionFor,
   arrange,
@@ -47,6 +48,7 @@ import {
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
+import { PeopleDialog, type PeopleActions } from "./people-dialog.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
 import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
@@ -61,7 +63,9 @@ import {
 
 /** Workspace screen settings. */
 export interface WorkspaceScreenProps {
-  readonly userName: string;
+  readonly user: SessionUser;
+  /** The people on this server. */
+  readonly people: PeopleActions;
   readonly onSignOut: () => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;
@@ -162,6 +166,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const [notifications, setNotifications] = useState(false);
+  const [people, setPeople] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
   // Open the chosen home view when the app starts without a view in the address.
@@ -274,7 +279,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   });
   useReminderClock(controller);
 
-  const dialogOpen = palette || help || notifications;
+  const dialogOpen = [palette, help, notifications, people].some(Boolean);
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -316,6 +321,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       hint: "Command",
       run: keyboard.help,
     },
+    {
+      id: "people",
+      title: "Show People",
+      hint: "Command",
+      run: () => {
+        setPeople(true);
+      },
+    },
     { id: "signout", title: "Sign Out", hint: "Command", run: props.onSignOut },
   ];
 
@@ -327,7 +340,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           status={status}
           current={viewRef}
           now={now}
-          userName={props.userName}
+          userName={props.user.name}
+          onPeople={() => {
+            setPeople(true);
+          }}
           onSearch={() => {
             setPalette(true);
           }}
@@ -380,6 +396,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         <ShortcutsDialog
           onClose={() => {
             setHelp(false);
+          }}
+        />
+      ) : null}
+      {people ? (
+        <PeopleDialog
+          user={props.user}
+          people={props.people}
+          onClose={() => {
+            setPeople(false);
           }}
         />
       ) : null}
