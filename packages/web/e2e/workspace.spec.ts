@@ -391,3 +391,38 @@ test("UX-19 marked tasks change together and undo together", async ({
   await expect(row("Bulk three")).toHaveCount(0);
   await expect(row("Bulk one")).toHaveCount(1);
 });
+
+test("UX-20 a list can be written and edited as plain text", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  await page.goto("/#/inbox");
+  const capture = page.getByRole("textbox", { name: "Add Task" });
+  await capture.focus();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText("Text trip p2\n  Text socks\nText taxi"),
+  );
+  await page.keyboard.press("ControlOrMeta+v");
+  const dialog = page.getByRole("dialog", { name: "Add Tasks from Text" });
+  await dialog.getByRole("button", { name: "Add 3 tasks" }).click();
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await expect(row("Text trip")).toHaveClass(/prio-2/);
+  await expect(row("Text socks")).toHaveClass(/branch/);
+  await page.getByRole("button", { name: "Edit as Text" }).click();
+  const editor = page
+    .getByRole("dialog", { name: "Edit Inbox as Text" })
+    .getByRole("textbox", { name: "List as Text" });
+  const text = await editor.inputValue();
+  expect(text).toContain("Text trip p2\n  Text socks\nText taxi");
+  await editor.fill(
+    text
+      .replace("Text taxi", "Text taxi tomorrow")
+      .replace("  Text socks\n", ""),
+  );
+  await editor.press("ControlOrMeta+Enter");
+  await expect(row("Text socks")).toHaveCount(0);
+  await expect(row("Text taxi")).toContainText("Tomorrow");
+});

@@ -27,6 +27,8 @@ export interface CaptureLineProps {
   /** Called with the parsed line on Enter; return true to clear the line. */
   readonly onSubmit: (draft: TaskDraft, text: string) => boolean;
   readonly onCancel?: () => void;
+  /** Called instead of pasting when the pasted text has several lines. */
+  readonly onPasteLines?: (text: string) => void;
   readonly inputRef?: Ref<HTMLInputElement>;
 }
 
@@ -118,6 +120,16 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
             }
           }}
           onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            const pasted = event.clipboardData.getData("text");
+            if (
+              props.onPasteLines !== undefined &&
+              /\r?\n\s*\S/.test(pasted.trim())
+            ) {
+              event.preventDefault();
+              props.onPasteLines(pasted);
+            }
+          }}
         />
       </div>
       <TokenChips

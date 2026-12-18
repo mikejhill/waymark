@@ -963,6 +963,42 @@ code.query-chip {
   border-bottom: 1px dashed var(--rule);
 }
 
+/* Text mode: the list as lines, in the mono face like a route card */
+.dialog.text-mode {
+  width: min(720px, 94vw);
+}
+
+.text-mode textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 2;
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.text-mode textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.dialog-actions .hint {
+  margin-inline-end: auto;
+}
+
 .toast {
   position: fixed;
   bottom: var(--space-6);

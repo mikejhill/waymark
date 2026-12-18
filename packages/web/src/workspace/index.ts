@@ -9,3 +9,4 @@ export * from "./places.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
+export * from "./text-mode.js";

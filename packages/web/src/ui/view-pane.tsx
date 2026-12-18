@@ -1,6 +1,6 @@
 /** @file The main pane: a view's title, its query, the capture line, and its grouped tasks (P1, P2). */
 
-import { useMemo, type ReactElement, type Ref } from "react";
+import { useMemo, useState, type ReactElement, type Ref } from "react";
 
 import type { PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -27,6 +27,7 @@ import { CaptureLine } from "./capture-line.js";
 import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { ListText, type TextMode } from "./list-text.js";
 import { TaskRow } from "./task-row.js";
 
 /** View pane settings. */
@@ -336,6 +337,36 @@ function Groups(
   );
 }
 
+/** The buttons in a view's header. */
+function ViewActions(
+  props: ViewPaneProps & { readonly onEditText: () => void },
+): ReactElement {
+  const { viewRef, state } = props;
+  return (
+    <div className="view-actions">
+      <PlaceActions viewRef={viewRef} state={state} />
+      {props.viewKey === null ? null : (
+        <DisplayMenu viewKey={props.viewKey} options={props.display} />
+      )}
+      {viewRef.kind === "project" ||
+      (viewRef.kind === "builtin" && viewRef.id === "inbox") ? (
+        <button
+          type="button"
+          className="quiet small"
+          onClick={() => {
+            props.onEditText();
+          }}
+        >
+          Edit as Text
+        </button>
+      ) : null}
+      {viewRef.kind === "project" ? (
+        <ProjectActions projectId={viewRef.id} state={state} />
+      ) : null}
+    </div>
+  );
+}
+
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
   const controller = useController();
@@ -346,6 +377,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
     [state, now, projectId],
   );
   const today = localDate(now);
+  const [textMode, setTextMode] = useState<TextMode | null>(null);
   return (
     <main className="view" aria-label={view.title}>
       <header className="view-header">
@@ -353,15 +385,12 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         <span className="count" aria-label={`${String(view.count)} tasks`}>
           {String(view.count)}
         </span>
-        <div className="view-actions">
-          <PlaceActions viewRef={viewRef} state={state} />
-          {props.viewKey === null ? null : (
-            <DisplayMenu viewKey={props.viewKey} options={props.display} />
-          )}
-          {viewRef.kind === "project" ? (
-            <ProjectActions projectId={viewRef.id} state={state} />
-          ) : null}
-        </div>
+        <ViewActions
+          {...props}
+          onEditText={() => {
+            setTextMode({ kind: "edit" });
+          }}
+        />
       </header>
       <QueryBar view={view} viewRef={viewRef} />
       {viewRef.kind === "project" &&
@@ -377,6 +406,9 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           label="Add Task"
           placeholder="Add a task: Pay rent tomorrow 9am #Home p1 @bills"
           inputRef={props.captureRef}
+          onPasteLines={(text) => {
+            setTextMode({ kind: "add", text });
+          }}
           onSubmit={(draft) =>
             controller.run(
               addTask(controller.context(), draft, view.defaults),
@@ -387,6 +419,18 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         />
       )}
       <Groups {...props} today={today} />
+      {textMode === null ? null : (
+        <ListText
+          mode={textMode}
+          view={view}
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          onClose={() => {
+            setTextMode(null);
+          }}
+        />
+      )}
     </main>
   );
 }
