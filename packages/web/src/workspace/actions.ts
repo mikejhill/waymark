@@ -94,7 +94,7 @@ function sectionNamed(
 }
 
 /** Commands creating the labels a task uses that do not exist yet, and the labels' canonical names. */
-function ensureLabels(
+export function ensureLabels(
   context: ActionContext,
   names: readonly string[],
 ): { commands: Command[]; names: string[] } {
@@ -252,7 +252,7 @@ function descendantsOf(state: WorkspaceState, taskId: string): Task[] {
 }
 
 /** Commands moving a task's sub-tasks along with it to another project. */
-function moveDescendants(
+export function moveDescendants(
   context: ActionContext,
   task: Task,
   projectId: string,

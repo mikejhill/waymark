@@ -28,6 +28,7 @@ evidence column live in each package's `tests/` folder.
 | UX-16 | Completed tasks are listed by the day they were finished, and any of them can be reopened from there.                                                                                 | `UX-16 completed tasks are listed by day and can be reopened`                                                            |
 | UX-17 | Projects, labels, and views can be marked as favorites and listed first; any view can be the one the app opens to; archiving a project hides it and its tasks until it is unarchived. | `UX-17 favorites, the home view, and archiving keep the legend tidy`                                                     |
 | UX-18 | The theme follows the system by default and can be set to light or dark on each device.                                                                                               | `UX-18 the theme can follow the system or stay light or dark`                                                            |
+| UX-19 | Several tasks can be marked (Shift click or X) and completed, prioritized, scheduled, moved, labeled, or deleted together, and one Undo reverts the whole change.                     | `UX-19 marked tasks change together and undo together`                                                                   |
 
 ## Visual Design
 

@@ -156,6 +156,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
               state={state}
               today={localDate(now)}
               selected={false}
+              marked={false}
               showProject={false}
               trashed={false}
             />

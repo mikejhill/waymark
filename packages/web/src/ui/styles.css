@@ -1044,3 +1044,95 @@ code.query-chip {
     inset-inline-start: var(--space-4);
   }
 }
+
+/* Bulk actions: marked rows carry a trail-green edge; the bar floats over the route */
+.task.marked {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.bulk-bar {
+  position: fixed;
+  inset-block-end: var(--space-6);
+  /* Centered over the main pane, right of the 248px legend */
+  inset-inline-start: calc(50% + 124px);
+  translate: -50% 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 248px - 2 * var(--space-6));
+  padding: var(--space-2) var(--space-3);
+  background: var(--legend);
+  color: var(--legend-ink);
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.bulk-bar .bulk-count {
+  font-weight: 600;
+  margin-inline-end: var(--space-2);
+}
+
+.bulk-bar .bulk-spacer {
+  flex: 1;
+}
+
+.bulk-bar .field.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.bulk-bar .field.inline span {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--legend-muted);
+}
+
+.bulk-bar button:not(.primary) {
+  background: transparent;
+  border-color: rgb(255 255 255 / 18%);
+  color: var(--legend-ink);
+}
+
+.bulk-bar button:not(.primary):hover {
+  background: var(--legend-hover);
+}
+
+.bulk-bar button.danger {
+  color: light-dark(#f0a08a, var(--p1));
+}
+
+.bulk-bar button.quiet {
+  border-color: transparent;
+}
+
+.bulk-bar select,
+.bulk-bar input {
+  font: inherit;
+  font-size: 13px;
+  padding: 2px var(--space-2);
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 8%);
+  color: var(--legend-ink);
+}
+
+.bulk-bar select option {
+  color: var(--ink);
+  background: var(--card);
+}
+
+@media (width < 760px) {
+  .bulk-bar {
+    inset-inline-start: 50%;
+    max-inline-size: calc(100vw - 2 * var(--space-4));
+  }
+}

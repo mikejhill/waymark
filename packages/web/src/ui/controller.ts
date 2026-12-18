@@ -25,6 +25,8 @@ export interface Controller {
   readonly navigate: (ref: ViewRef) => void;
   readonly openTask: (taskId: string | null) => void;
   readonly selectTask: (taskId: string | null) => void;
+  /** Add a task to the bulk marks, or take it out. */
+  readonly toggleMark: (taskId: string) => void;
   readonly notify: (message: string) => void;
 }
 

@@ -39,6 +39,7 @@ export interface ViewPaneProps {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly selectedId: string | null;
+  readonly marked: ReadonlySet<string>;
   readonly captureRef: Ref<HTMLInputElement>;
 }
 
@@ -323,6 +324,7 @@ function Groups(
                   state={props.state}
                   today={props.today}
                   selected={node.task.id === props.selectedId}
+                  marked={props.marked.has(node.task.id)}
                   showProject={showProject}
                   trashed={props.viewRef.kind === "trash"}
                 />

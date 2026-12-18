@@ -8,6 +8,7 @@ export type ShortcutAction =
   | "previous"
   | "open"
   | "complete"
+  | "mark"
   | "delete"
   | "priority1"
   | "priority2"
@@ -32,13 +33,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "Ctrl K or /", description: "Search or Run a Command" },
   { keys: "J / K or ↓ / ↑", description: "Next or Previous Task" },
   { keys: "Enter or E", description: "Open the Selected Task" },
-  { keys: "C", description: "Complete the Selected Task" },
-  { keys: "Delete", description: "Delete the Selected Task" },
+  { keys: "X or Shift Click", description: "Mark a Task for Bulk Actions" },
+  { keys: "C", description: "Complete the Selected or Marked Tasks" },
+  { keys: "Delete", description: "Delete the Selected or Marked Tasks" },
   { keys: "1 – 4", description: "Set Priority" },
   { keys: "Z or Ctrl Z", description: "Undo" },
   { keys: "G then I / T / U", description: "Go to Inbox, Today, or Upcoming" },
   { keys: "?", description: "Show Shortcuts" },
-  { keys: "Esc", description: "Close" },
+  { keys: "Esc", description: "Close, or Clear Marks" },
 ];
 
 const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
@@ -52,6 +54,7 @@ const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["Enter", "open"],
   ["e", "open"],
   ["c", "complete"],
+  ["x", "mark"],
   ["Delete", "delete"],
   ["Backspace", "delete"],
   ["1", "priority1"],

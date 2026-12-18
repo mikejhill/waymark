@@ -15,6 +15,7 @@ export interface TaskRowProps {
   readonly state: WorkspaceState;
   readonly today: PlainDate;
   readonly selected: boolean;
+  readonly marked: boolean;
   readonly showProject: boolean;
   readonly trashed: boolean;
 }
@@ -93,7 +94,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
   const { task } = props;
   return (
     <li
-      className={`task prio-${String(task.priority)}${props.selected ? " selected" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}`}
+      className={`task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}`}
       style={{ marginInlineStart: `${String(props.depth * 28)}px` }}
       data-task-id={task.id}
     >
@@ -107,9 +108,13 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         type="button"
         className="task-body"
         aria-current={props.selected}
-        onClick={() => {
+        onClick={(event) => {
           controller.selectTask(task.id);
-          controller.openTask(task.id);
+          if (event.shiftKey || event.ctrlKey || event.metaKey) {
+            controller.toggleMark(task.id);
+          } else {
+            controller.openTask(task.id);
+          }
         }}
       >
         <span className="task-title">{task.title}</span>
@@ -119,6 +124,9 @@ export function TaskRow(props: TaskRowProps): ReactElement {
           </span>
         )}
         <Meta {...props} />
+        {props.marked ? (
+          <span className="visually-hidden">, marked</span>
+        ) : null}
         {task.priority < 4 ? (
           <span className="visually-hidden">
             , priority {String(task.priority)}
