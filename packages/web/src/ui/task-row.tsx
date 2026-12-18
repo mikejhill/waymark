@@ -1,6 +1,6 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 
 import type { PlainDate, Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -18,6 +18,10 @@ export interface TaskRowProps {
   readonly marked: boolean;
   readonly showProject: boolean;
   readonly trashed: boolean;
+  /** Show the drop marker above this row. */
+  readonly dropBefore?: boolean;
+  /** The drag payload (`taskId|groupKey`), or null when the row cannot be dragged. */
+  readonly dragKey?: string | null;
 }
 
 /** The blaze marker: outlined in the priority paint, filled when complete. */
@@ -88,13 +92,35 @@ function Meta(props: TaskRowProps): ReactElement | null {
   return parts.length === 0 ? null : <span className="task-meta">{parts}</span>;
 }
 
+/** The row's classes: priority, selection, marks, nesting, and the drop marker. */
+function rowClass(props: TaskRowProps): string {
+  const { task } = props;
+  return `task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}${props.dropBefore === true ? " drop-before" : ""}`;
+}
+
+/** Props that make a row's body draggable, carrying its payload. */
+function dragProps(
+  dragKey: string | null,
+): Pick<ComponentProps<"button">, "draggable" | "onDragStart"> {
+  if (dragKey === null) {
+    return {};
+  }
+  return {
+    draggable: true,
+    onDragStart: (event) => {
+      event.dataTransfer.setData("application/x-waymark-task", dragKey);
+      event.dataTransfer.effectAllowed = "move";
+    },
+  };
+}
+
 /** A task row; clicking selects it and opens its details. */
 export function TaskRow(props: TaskRowProps): ReactElement {
   const controller = useController();
   const { task } = props;
   return (
     <li
-      className={`task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}`}
+      className={rowClass(props)}
       style={{ marginInlineStart: `${String(props.depth * 28)}px` }}
       data-task-id={task.id}
     >
@@ -108,6 +134,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         type="button"
         className="task-body"
         aria-current={props.selected}
+        {...dragProps(props.dragKey ?? null)}
         onClick={(event) => {
           controller.selectTask(task.id);
           if (event.shiftKey || event.ctrlKey || event.metaKey) {

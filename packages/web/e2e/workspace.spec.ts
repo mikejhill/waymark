@@ -426,3 +426,41 @@ test("UX-20 a list can be written and edited as plain text", async ({
   await expect(row("Text socks")).toHaveCount(0);
   await expect(row("Text taxi")).toContainText("Tomorrow");
 });
+
+test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", async ({
+  page,
+}) => {
+  await signIn(page);
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill("Moves");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name: "Moves", exact: true }).click();
+  await page.getByRole("button", { name: "Add Section" }).click();
+  await page.getByRole("textbox", { name: "Add Section" }).fill("Later");
+  await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
+  await capture(page, "Move one");
+  await capture(page, "Move two");
+  const titles = page.locator("li.task .task-title");
+  const body = (title: string): Locator =>
+    page.locator("li.task", { hasText: title }).locator(".task-body");
+  await body("Move two").dragTo(body("Move one"), {
+    targetPosition: { x: 20, y: 4 },
+  });
+  await expect(titles).toHaveText(["Move two", "Move one"]);
+  await blur(page);
+  await body("Move one").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(titles).toHaveText(["Move one", "Move two"]);
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Display Options" })
+    .getByLabel("Layout")
+    .selectOption("board");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const later = page.getByRole("region", { name: "Later" });
+  await expect(later).toHaveClass(/column/);
+  await body("Move two").dragTo(later);
+  await expect(later.locator("li.task")).toHaveText(/Move two/);
+});

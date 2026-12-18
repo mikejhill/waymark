@@ -11,6 +11,7 @@ import {
   sortTasks,
   type BuiltinViewId,
   type PlainDate,
+  type Priority,
   type QueryNode,
   type Task,
 } from "@waymark/core";
@@ -50,7 +51,21 @@ export interface TaskGroup {
   /** The section a group stands for, so tasks can be added to it. */
   readonly sectionId: string | null;
   readonly nodes: readonly TaskNode[];
+  /** What dropping a task into this group changes; absent where a drop means nothing. */
+  readonly drop?: DropTarget;
 }
+
+/** What a group stands for when a task is dragged into it. */
+export type DropTarget =
+  | {
+      readonly kind: "section";
+      readonly projectId: string;
+      readonly sectionId: string | null;
+    }
+  | { readonly kind: "date"; readonly date: string | null }
+  | { readonly kind: "priority"; readonly priority: Priority }
+  | { readonly kind: "project"; readonly projectId: string }
+  | { readonly kind: "label"; readonly label: string | null };
 
 /** Everything the main pane renders. */
 export interface ResolvedView {
@@ -139,12 +154,19 @@ function bySection(
     .sort((a, b) => compareKeys(a.order, b.order));
   const loose = tasks.filter((task) => task.sectionId === null);
   return [
-    { key: "none", title: null, sectionId: null, nodes: asTree(loose) },
+    {
+      key: "none",
+      title: null,
+      sectionId: null,
+      nodes: asTree(loose),
+      drop: { kind: "section", projectId, sectionId: null },
+    },
     ...sections.map((section) => ({
       key: section.id,
       title: section.name,
       sectionId: section.id,
       nodes: asTree(tasks.filter((task) => task.sectionId === section.id)),
+      drop: { kind: "section", projectId, sectionId: section.id } as const,
     })),
   ];
 }
@@ -168,6 +190,9 @@ function byDay(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
         key === "overdue" ? "Overdue" : dayHeading(parseIsoDate(key), today),
       sectionId: null,
       nodes: flat(list),
+      ...(key === "overdue"
+        ? {}
+        : { drop: { kind: "date", date: key } as const }),
     }));
 }
 
@@ -195,6 +220,7 @@ function overdueAndToday(
     title: overdue.length > 0 ? dayHeading(today, today) : null,
     sectionId: null,
     nodes: flat(rest),
+    drop: { kind: "date", date: todayIso },
   });
   return groups;
 }

@@ -9,6 +9,10 @@ export type ShortcutAction =
   | "open"
   | "complete"
   | "mark"
+  | "moveUp"
+  | "moveDown"
+  | "indent"
+  | "outdent"
   | "delete"
   | "priority1"
   | "priority2"
@@ -37,6 +41,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "C", description: "Complete the Selected or Marked Tasks" },
   { keys: "Delete", description: "Delete the Selected or Marked Tasks" },
   { keys: "1 – 4", description: "Set Priority" },
+  { keys: "Alt ↑ / ↓", description: "Move the Selected Task Up or Down" },
+  { keys: "Alt → / ←", description: "Make a Sub-Task, or Lift It Out" },
   { keys: "Z or Ctrl Z", description: "Undo" },
   { keys: "G then I / T / U", description: "Go to Inbox, Today, or Upcoming" },
   { keys: "?", description: "Show Shortcuts" },
@@ -72,6 +78,13 @@ const AFTER_G: ReadonlyMap<string, ShortcutAction> = new Map([
   ["u", "goUpcoming"],
 ]);
 
+const WITH_ALT: ReadonlyMap<string, ShortcutAction> = new Map([
+  ["ArrowUp", "moveUp"],
+  ["ArrowDown", "moveDown"],
+  ["ArrowRight", "indent"],
+  ["ArrowLeft", "outdent"],
+]);
+
 const WITH_CTRL: ReadonlyMap<string, ShortcutAction> = new Map([
   ["k", "palette"],
   ["z", "undo"],
@@ -90,7 +103,7 @@ export function actionFor(
   afterG: boolean,
 ): ShortcutAction | null {
   if (press.alt) {
-    return null;
+    return press.ctrl ? null : (WITH_ALT.get(press.key) ?? null);
   }
   if (press.ctrl) {
     return WITH_CTRL.get(press.key.toLowerCase()) ?? null;

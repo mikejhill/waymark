@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type ReactElement, type Ref } from "react";
 
-import type { PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
@@ -20,7 +19,6 @@ import {
   trash,
   type DisplayOptions,
   type ResolvedView,
-  type TaskGroup,
   type ViewRef,
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
@@ -28,7 +26,7 @@ import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { ListText, type TextMode } from "./list-text.js";
-import { TaskRow } from "./task-row.js";
+import { Groups } from "./groups.js";
 
 /** View pane settings. */
 export interface ViewPaneProps {
@@ -185,6 +183,7 @@ function ProjectActions(props: {
     <div className="project-actions">
       <InlineInput
         label="Add Section"
+        className="quiet small"
         placeholder="Section name"
         onSubmit={(name) => {
           controller.run(
@@ -197,6 +196,7 @@ function ProjectActions(props: {
         <>
           <InlineInput
             label="Rename"
+            className="quiet small"
             placeholder="Project name"
             initial={project.name}
             onSubmit={(name) => {
@@ -223,7 +223,7 @@ function ProjectActions(props: {
           </button>
           <button
             type="button"
-            className="quiet danger"
+            className="quiet small danger"
             onClick={() => {
               if (
                 controller.run(
@@ -240,100 +240,6 @@ function ProjectActions(props: {
         </>
       )}
     </div>
-  );
-}
-
-/** A group heading, with section actions for project sections. */
-function GroupHeading(props: {
-  readonly group: TaskGroup;
-}): ReactElement | null {
-  const controller = useController();
-  const { group } = props;
-  if (group.title === null) {
-    return null;
-  }
-  const sectionId = group.sectionId;
-  return (
-    <h2 className="group-heading">
-      <span className="waypoint" aria-hidden="true" />
-      <span>{group.title}</span>
-      <span className="count">{String(group.nodes.length)}</span>
-      {sectionId === null ? null : (
-        <button
-          type="button"
-          className="quiet small"
-          onClick={() => {
-            controller.run(
-              trash(controller.context(), "section", sectionId),
-              `Deleted ${group.title ?? "section"}`,
-            );
-          }}
-        >
-          Delete Section
-        </button>
-      )}
-    </h2>
-  );
-}
-
-/** What an empty view says, so it never looks broken. */
-function emptyMessage(ref: ViewRef): string {
-  switch (ref.kind) {
-    case "builtin":
-      return ref.id === "today"
-        ? "Nothing due today. The trail is clear."
-        : "Nothing here yet. Type a task above to add one.";
-    case "trash":
-      return "The trash is empty. Deleted items stay here for 30 days.";
-    case "completed":
-      return "Nothing completed yet. Finished tasks gather here.";
-    case "project":
-    case "label":
-    case "saved":
-    case "query":
-      return "No tasks match.";
-  }
-}
-
-/** The task groups of a view. */
-function Groups(
-  props: ViewPaneProps & { readonly today: PlainDate },
-): ReactElement {
-  const { view } = props;
-  if (view.count === 0) {
-    return <p className="empty">{emptyMessage(props.viewRef)}</p>;
-  }
-  const showProject = props.viewRef.kind !== "project";
-  return (
-    <>
-      {view.groups
-        .filter((group) => group.nodes.length > 0 || group.sectionId !== null)
-        .map((group) => (
-          <section
-            key={group.key}
-            className="group"
-            data-leg={group.key}
-            aria-label={group.title ?? view.title}
-          >
-            <GroupHeading group={group} />
-            <ul className="tasks">
-              {group.nodes.map((node) => (
-                <TaskRow
-                  key={node.task.id}
-                  task={node.task}
-                  depth={node.depth}
-                  state={props.state}
-                  today={props.today}
-                  selected={node.task.id === props.selectedId}
-                  marked={props.marked.has(node.task.id)}
-                  showProject={showProject}
-                  trashed={props.viewRef.kind === "trash"}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-    </>
   );
 }
 
@@ -418,7 +324,15 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           }
         />
       )}
-      <Groups {...props} today={today} />
+      <Groups
+        view={view}
+        viewRef={viewRef}
+        state={state}
+        today={today}
+        selectedId={props.selectedId}
+        marked={props.marked}
+        layout={props.display.layout}
+      />
       {textMode === null ? null : (
         <ListText
           mode={textMode}

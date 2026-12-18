@@ -22,6 +22,9 @@ import {
   displayOf,
   hashOf,
   homeView,
+  indent,
+  moveByOne,
+  outdent,
   localDate,
   resolveView,
   viewKey,
@@ -400,6 +403,29 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         setOpenId(task.id);
       }),
       complete: onTargets(bulkComplete),
+      moveUp: withSelected((task) =>
+        controller.run(
+          moveByOne(controller.context(), task, -1),
+          "Moved task",
+          {
+            silent: true,
+          },
+        ),
+      ),
+      moveDown: withSelected((task) =>
+        controller.run(moveByOne(controller.context(), task, 1), "Moved task", {
+          silent: true,
+        }),
+      ),
+      indent: withSelected((task) =>
+        controller.run(indent(controller.context(), task), "Made a sub-task"),
+      ),
+      outdent: withSelected((task) =>
+        controller.run(
+          outdent(controller.context(), task),
+          "Lifted out a sub-task",
+        ),
+      ),
       mark: withSelected((task) => {
         controller.toggleMark(task.id);
       }),

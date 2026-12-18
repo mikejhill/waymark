@@ -126,6 +126,7 @@ export const displaySchema = z.object({
   ]),
   descending: z.boolean(),
   showCompleted: z.boolean(),
+  layout: z.enum(["list", "board"]).optional(),
 }) satisfies z.ZodType<DisplaySettings>;
 
 /** One account setting. */
