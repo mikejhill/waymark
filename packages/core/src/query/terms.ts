@@ -14,6 +14,8 @@ export interface QueryContext {
   readonly today: PlainDate;
   readonly projects: ReadonlyMap<string, Project>;
   readonly sections: ReadonlyMap<string, Section>;
+  /** The text of each task's comments, by task id, for `search:`. */
+  readonly comments?: ReadonlyMap<string, string> | undefined;
 }
 
 /** A date comparison: on the date, before it, or after it. */
@@ -158,11 +160,13 @@ export function sectionTerm(pattern: RegExp): Term {
   });
 }
 
-/** Title or description contains the text, ignoring case. */
+/** Title, description, or a comment contains the text, ignoring case. */
 export function searchTerm(text: string): Term {
   const needle = text.toLowerCase();
-  return term("search", (task) =>
-    `${task.title}\n${task.description}`.toLowerCase().includes(needle),
+  return term("search", (task, { comments }) =>
+    `${task.title}\n${task.description}\n${comments?.get(task.id) ?? ""}`
+      .toLowerCase()
+      .includes(needle),
   );
 }
 

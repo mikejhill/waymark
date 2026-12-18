@@ -11,6 +11,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
+import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { Logger } from "../shared/logger.js";
 import type { WorkspaceService } from "../workspace/index.js";
@@ -19,6 +20,7 @@ import type { WorkspaceService } from "../workspace/index.js";
 export interface AppDependencies {
   readonly auth: AuthService;
   readonly workspace: WorkspaceService;
+  readonly files: FileService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -36,6 +38,36 @@ type App = Hono<{ Variables: Variables }>;
 const SESSION_COOKIE = "waymark_session";
 const CLIENT_HEADER = "x-waymark-client";
 const MAX_BATCH = 500;
+const FILES_PATH = "/api/files";
+
+/** Media types a browser may show in the page; every other file downloads. */
+const INLINE_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
+
+/** Decode the percent-encoded file name header. */
+function fileName(header: string | undefined): string {
+  try {
+    return decodeURIComponent(header ?? "");
+  } catch {
+    throw new HttpError(400, "badRequest", "Percent-encode x-file-name");
+  }
+}
+
+/** The headers that serve a stored file safely. */
+function fileHeaders(name: string, type: string): Record<string, string> {
+  const inline = INLINE_TYPES.has(type);
+  return {
+    "content-type": inline ? type : "application/octet-stream",
+    "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
+    "cache-control": "private, max-age=31536000, immutable",
+    "content-security-policy": "default-src 'none'; sandbox",
+  };
+}
 
 /** Read a JSON body as unknown. */
 async function jsonBody(context: Context): Promise<unknown> {
@@ -146,17 +178,43 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     return context.json({ signedOut: true });
   });
 
-  app.use(
-    "/api/sync/*",
-    async (context: Context<{ Variables: Variables }>, next) => {
-      const user = deps.auth.authenticate(getCookie(context, SESSION_COOKIE));
-      if (user === null) {
-        throw new HttpError(401, "unauthorized", "Sign in to continue");
-      }
-      context.set("user", user);
-      await next();
-    },
-  );
+  const signedIn = async (
+    context: Context<{ Variables: Variables }>,
+    next: () => Promise<void>,
+  ): Promise<void> => {
+    const user = deps.auth.authenticate(getCookie(context, SESSION_COOKIE));
+    if (user === null) {
+      throw new HttpError(401, "unauthorized", "Sign in to continue");
+    }
+    context.set("user", user);
+    await next();
+  };
+  app.use("/api/sync/*", signedIn);
+  app.use(FILES_PATH, signedIn);
+  app.use(`${FILES_PATH}/*`, signedIn);
+
+  app.post(FILES_PATH, async (context) => {
+    const bytes = new Uint8Array(await context.req.arrayBuffer());
+    const attachment = await deps.files.save(
+      context.get("user").id,
+      fileName(context.req.header("x-file-name")),
+      context.req.header("content-type") ?? "",
+      bytes,
+    );
+    return context.json({ attachment });
+  });
+
+  app.get(`${FILES_PATH}/:id`, async (context) => {
+    const { file, bytes } = await deps.files.open(
+      context.get("user").id,
+      context.req.param("id"),
+    );
+    return context.body(
+      new Uint8Array(bytes),
+      200,
+      fileHeaders(file.name, file.type),
+    );
+  });
 
   app.get("/api/sync/changes", (context) => {
     const since = revisionParam(context.req.query("since"));
@@ -210,7 +268,15 @@ export function createApp(deps: AppDependencies): App {
       },
     }),
   );
-  app.use("/api/*", bodyLimit({ maxSize: 2 * 1024 * 1024 }));
+  const smallBodies = bodyLimit({ maxSize: 2 * 1024 * 1024 });
+  const fileBodies = bodyLimit({ maxSize: MAX_FILE_BYTES });
+  app.use(
+    "/api/*",
+    (context: Context<{ Variables: Variables }, string>, next) =>
+      context.req.path === FILES_PATH
+        ? fileBodies(context, next)
+        : smallBodies(context, next),
+  );
   app.use("/api/*", async (context, next) => {
     // Browsers cannot send this header cross-site without a CORS preflight, which this server never allows.
     if (

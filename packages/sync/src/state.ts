@@ -1,6 +1,7 @@
 /** @file The synchronized workspace state and the entity kinds it holds. */
 
 import type {
+  Comment,
   DisplaySettings,
   Label,
   Project,
@@ -19,6 +20,7 @@ export interface EntityMap {
   readonly view: SavedView;
   readonly display: DisplaySettings;
   readonly setting: Setting;
+  readonly comment: Comment;
 }
 
 /** One of the synchronized entity kinds. */
@@ -36,6 +38,7 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "task",
   "display",
   "setting",
+  "comment",
 ];
 
 /** All entities of one account, keyed by kind and id. */
@@ -53,6 +56,7 @@ export function emptyState(): WorkspaceState {
     view: new Map(),
     display: new Map(),
     setting: new Map(),
+    comment: new Map(),
   };
 }
 
@@ -99,6 +103,11 @@ export function withChange(
       return {
         ...state,
         setting: updated(state.setting, change.id, change.entity),
+      };
+    case "comment":
+      return {
+        ...state,
+        comment: updated(state.comment, change.id, change.entity),
       };
   }
 }

@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 
+import type { Attachment } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import type { ActionContext, ViewRef } from "../workspace/index.js";
@@ -28,6 +29,8 @@ export interface Controller {
   /** Add a task to the bulk marks, or take it out. */
   readonly toggleMark: (taskId: string) => void;
   readonly notify: (message: string) => void;
+  /** Store a file to attach to a comment. */
+  readonly upload: (file: File) => Promise<Attachment>;
 }
 
 /** The controller from context. */

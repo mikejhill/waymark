@@ -5,6 +5,7 @@ import type {
   Label,
   Project,
   SavedView,
+  Comment,
   Section,
   Setting,
   Task,
@@ -128,6 +129,38 @@ export const displaySchema = z.object({
   showCompleted: z.boolean(),
   layout: z.enum(["list", "board"]).optional(),
 }) satisfies z.ZodType<DisplaySettings>;
+
+/** A comment's fields, before the rules that tie them together. */
+export const commentBodySchema = z.object({
+  ...base,
+  taskId: id.nullable(),
+  projectId: id.nullable(),
+  body: z.string().max(15_000),
+  attachments: z
+    .array(
+      z.object({
+        id,
+        name: z.string().min(1).max(255),
+        type: z.string().max(255),
+        size: z.number().int().nonnegative(),
+      }),
+    )
+    .max(10)
+    .readonly(),
+});
+
+/** A comment on a task or project, with its attached files. */
+export const commentSchema = commentBodySchema
+  .refine(
+    (comment) => (comment.taskId === null) !== (comment.projectId === null),
+    {
+      error: "A comment belongs to exactly one task or project",
+    },
+  )
+  .refine(
+    (comment) => comment.body.trim() !== "" || comment.attachments.length > 0,
+    { error: "A comment needs text or a file" },
+  ) satisfies z.ZodType<Comment>;
 
 /** One account setting. */
 export const settingSchema = z.object({

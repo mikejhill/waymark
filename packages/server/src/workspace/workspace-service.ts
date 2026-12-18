@@ -7,6 +7,7 @@ import {
   applyCommand,
   CommandError,
   displaySchema,
+  commentSchema,
   settingSchema,
   ENTITY_KINDS,
   emptyState,
@@ -51,6 +52,7 @@ const SCHEMAS = {
   view: viewSchema,
   display: displaySchema,
   setting: settingSchema,
+  comment: commentSchema,
 } as const;
 
 /** True when the text names an entity kind. */
@@ -192,6 +194,15 @@ export class WorkspaceService {
       return change === null ? [] : [{ ...change, rev: row.rev }];
     });
     return { rev, reset, changes };
+  }
+
+  /** Ids of the files a user's comments point at, trashed comments included. */
+  attachmentIds(userId: string): ReadonlySet<string> {
+    return new Set(
+      [...this.state(userId).comment.values()].flatMap((comment) =>
+        comment.attachments.map((attachment) => attachment.id),
+      ),
+    );
   }
 
   /** Purge entities that have been in the trash longer than the retention period; returns how many. */

@@ -413,3 +413,246 @@ describe("web app", () => {
     );
   });
 });
+
+/** A comment on task t1 with defaults. */
+function comment(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: "k1",
+    taskId: "t1",
+    projectId: null,
+    body: "Call first",
+    attachments: [],
+    createdAt: T,
+    updatedAt: T,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+/** Upload bytes as a file and return the response. */
+async function upload(
+  h: ReturnType<typeof harness>,
+  cookie: string,
+  name: string,
+  type: string,
+  bytes: Uint8Array,
+): Promise<Response> {
+  return h.app.request("/api/files", {
+    method: "POST",
+    headers: {
+      "x-waymark-client": "test",
+      "x-file-name": encodeURIComponent(name),
+      "content-type": type,
+      cookie,
+    },
+    body: bytes,
+  });
+}
+
+describe("comments and files", () => {
+  it("keeps comments with their task through trash, restore, and purge", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    const inbox = await inboxId(h, cookie);
+    const put = (id: string, kind: string, value: unknown): unknown => ({
+      id,
+      type: "put",
+      target: { kind, value },
+    });
+    const body = await json(
+      await send(
+        h,
+        "POST",
+        "/api/sync/commands",
+        {
+          commands: [
+            put("c1", "task", task(inbox)),
+            put("c2", "comment", comment()),
+            put("c3", "comment", comment({ id: "k2", taskId: "missing" })),
+            put(
+              "c6",
+              "comment",
+              comment({ id: "k5", taskId: null, projectId: inbox }),
+            ),
+          ],
+        },
+        cookie,
+      ),
+    );
+    expect(
+      (body["results"] as { status: string }[]).map((r) => r.status),
+    ).toEqual(["applied", "applied", "rejected", "applied"]);
+    for (const invalid of [
+      comment({ id: "k3", body: " " }),
+      comment({ id: "k4", projectId: inbox }),
+    ]) {
+      const refused = await send(
+        h,
+        "POST",
+        "/api/sync/commands",
+        { commands: [put("c9", "comment", invalid)] },
+        cookie,
+      );
+      expect(refused.status).toBe(400);
+    }
+    const userId = h.store.userIds()[0] ?? "";
+    await send(
+      h,
+      "POST",
+      "/api/sync/commands",
+      {
+        commands: [
+          { id: "d1", type: "delete", at: T, kind: "task", entityId: "t1" },
+        ],
+      },
+      cookie,
+    );
+    expect(h.workspace.state(userId).comment.get("k1")?.deletedAt).toBe(T);
+    await send(
+      h,
+      "POST",
+      "/api/sync/commands",
+      {
+        commands: [
+          { id: "d2", type: "restore", at: T, kind: "task", entityId: "t1" },
+        ],
+      },
+      cookie,
+    );
+    expect(h.workspace.state(userId).comment.get("k1")?.deletedAt).toBeNull();
+    await send(
+      h,
+      "POST",
+      "/api/sync/commands",
+      { commands: [{ id: "d3", type: "purge", kind: "task", entityId: "t1" }] },
+      cookie,
+    );
+    expect([...h.workspace.state(userId).comment.keys()]).toEqual(["k5"]);
+  });
+
+  it("stores a file and serves it only to its owner, safely", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    const response = await upload(
+      h,
+      cookie,
+      "plan ü.png",
+      "image/png",
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(response.status).toBe(200);
+    const { attachment } = (await response.json()) as {
+      attachment: { id: string; name: string; type: string; size: number };
+    };
+    expect(attachment).toMatchObject({
+      name: "plan ü.png",
+      type: "image/png",
+      size: 3,
+    });
+    const image = await h.app.request(`/api/files/${attachment.id}`, {
+      headers: { cookie },
+    });
+    expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("content-disposition")).toBe(
+      "inline; filename*=UTF-8''plan%20%C3%BC.png",
+    );
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    const page = await upload(
+      h,
+      cookie,
+      "a/b.html",
+      "text/html",
+      new Uint8Array([60]),
+    );
+    const pageId = (
+      (await page.json()) as { attachment: { id: string; name: string } }
+    ).attachment;
+    expect(pageId.name).toBe("ab.html");
+    const served = await h.app.request(`/api/files/${pageId.id}`, {
+      headers: { cookie },
+    });
+    expect(served.headers.get("content-type")).toBe("application/octet-stream");
+    expect(served.headers.get("content-disposition")).toMatch(/^attachment;/);
+    expect((await h.app.request(`/api/files/${attachment.id}`)).status).toBe(
+      401,
+    );
+    expect(
+      (await h.app.request("/api/files/nope", { headers: { cookie } })).status,
+    ).toBe(404);
+  });
+
+  it("refuses empty, unnamed, and badly named uploads", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    expect(
+      (await upload(h, cookie, "a.txt", "text/plain", new Uint8Array())).status,
+    ).toBe(400);
+    expect(
+      (await upload(h, cookie, "", "text/plain", new Uint8Array([1]))).status,
+    ).toBe(400);
+    const bad = await h.app.request("/api/files", {
+      method: "POST",
+      headers: {
+        "x-waymark-client": "test",
+        "x-file-name": "%E0%A4%A",
+        cookie,
+      },
+      body: new Uint8Array([1]),
+    });
+    expect(bad.status).toBe(400);
+    const odd = await upload(h, cookie, "x", "not a type", new Uint8Array([1]));
+    expect(
+      ((await odd.json()) as { attachment: { type: string } }).attachment.type,
+    ).toBe("application/octet-stream");
+  });
+
+  it("removes files no comment points at after a day", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    const inbox = await inboxId(h, cookie);
+    const kept = (
+      (await (
+        await upload(h, cookie, "kept.txt", "text/plain", new Uint8Array([1]))
+      ).json()) as {
+        attachment: { id: string; name: string; type: string; size: number };
+      }
+    ).attachment;
+    await upload(h, cookie, "dropped.txt", "text/plain", new Uint8Array([2]));
+    await send(
+      h,
+      "POST",
+      "/api/sync/commands",
+      {
+        commands: [
+          {
+            id: "c1",
+            type: "put",
+            target: {
+              kind: "comment",
+              value: comment({
+                taskId: null,
+                projectId: inbox,
+                body: "",
+                attachments: [kept],
+              }),
+            },
+          },
+        ],
+      },
+      cookie,
+    );
+    const userId = h.store.userIds()[0] ?? "";
+    const inUse = (id: string): ReadonlySet<string> =>
+      h.workspace.attachmentIds(id);
+    expect(await h.files.removeUnused(inUse)).toBe(0);
+    h.clock.advance(25 * 60 * 60 * 1000);
+    expect(await h.files.removeUnused(inUse)).toBe(1);
+    expect((await h.files.open(userId, kept.id)).bytes).toEqual(
+      new Uint8Array([1]),
+    );
+  });
+});

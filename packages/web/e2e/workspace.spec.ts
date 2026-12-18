@@ -464,3 +464,54 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
   await body("Move two").dragTo(later);
   await expect(later.locator("li.task")).toHaveText(/Move two/);
 });
+
+/** A one-pixel PNG, for attaching a picture. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("UX-22 comments carry notes and files, and search finds them", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Fix the gate");
+  await page
+    .locator("li.task", { hasText: "Fix the gate" })
+    .locator(".task-body")
+    .click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  const comments = panel.getByRole("region", { name: "Comments" });
+  await comments
+    .getByRole("textbox", { name: "Add Comment" })
+    .fill("Hinge is bent; see photo");
+  await comments.locator('input[type="file"]').setInputFiles({
+    name: "hinge.png",
+    mimeType: "image/png",
+    buffer: PIXEL,
+  });
+  await expect(
+    comments.getByRole("list", { name: "Files to Attach" }),
+  ).toContainText("hinge.png");
+  await comments.getByRole("button", { name: "Comment", exact: true }).click();
+  const list = comments.locator(".comment-list");
+  await expect(list).toContainText("Hinge is bent; see photo");
+  const picture = list.getByRole("img", { name: "hinge.png" });
+  await expect(picture).toBeVisible();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1);
+  await expect(
+    page.locator("li.task", { hasText: "Fix the gate" }),
+  ).toContainText("1 Comment");
+  await list.getByRole("button", { name: "Edit" }).click();
+  const edit = list.getByRole("textbox", { name: "Edit Comment" });
+  await edit.fill("Hinge and latch are bent");
+  await edit.press("Control+Enter");
+  await expect(list).toContainText("Hinge and latch are bent");
+  await page.goto(`/#/query/${encodeURIComponent("search: latch")}`);
+  await expect(page.locator("li.task .task-title")).toHaveText([
+    "Fix the gate",
+  ]);
+});

@@ -3,10 +3,12 @@
 import { z } from "zod";
 
 import {
+  commentSchema,
   displaySchema,
   labelSchema,
   projectSchema,
   sectionSchema,
+  commentBodySchema,
   settingSchema,
   taskSchema,
   viewSchema,
@@ -23,6 +25,7 @@ const kind = z.enum([
   "view",
   "display",
   "setting",
+  "comment",
 ]);
 
 const editable = {
@@ -40,6 +43,7 @@ const putValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("view"), value: viewSchema }),
   z.object({ kind: z.literal("display"), value: displaySchema }),
   z.object({ kind: z.literal("setting"), value: settingSchema }),
+  z.object({ kind: z.literal("comment"), value: commentSchema }),
 ]);
 
 const updateValue = z.discriminatedUnion("kind", [
@@ -77,6 +81,11 @@ const updateValue = z.discriminatedUnion("kind", [
     kind: z.literal("setting"),
     id: entityId,
     changes: settingSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("comment"),
+    id: entityId,
+    changes: commentBodySchema.omit(editable).partial(),
   }),
 ]);
 

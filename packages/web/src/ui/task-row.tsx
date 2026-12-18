@@ -50,6 +50,24 @@ function Check(props: { readonly task: Task }): ReactElement | null {
   );
 }
 
+/** How many comments a task has, as a meta part, or null for none. */
+function commentCount(
+  state: TaskRowProps["state"],
+  taskId: string,
+): ReactElement | null {
+  const count = [...state.comment.values()].filter(
+    (comment) => comment.taskId === taskId && comment.deletedAt === null,
+  ).length;
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <span key="comments" className="comment-count">
+      {count === 1 ? "1 Comment" : `${String(count)} Comments`}
+    </span>
+  );
+}
+
 /** The small details line under the title. */
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
@@ -78,6 +96,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
         {String(children.length - open)}/{String(children.length)}
       </span>
     ),
+    commentCount(state, task.id),
     ...task.labels.map((label) => (
       <span key={`@${label}`} className="label">
         @{label}

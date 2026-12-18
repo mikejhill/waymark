@@ -2,10 +2,12 @@
 /** @file Composition root: read configuration, open storage, and serve HTTP. */
 
 import { createRequire } from "node:module";
+import path from "node:path";
 
 import { serve } from "@hono/node-server";
 
 import { AuthService } from "./auth/index.js";
+import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
 import { systemClock } from "./shared/clock.js";
 import { loadConfig } from "./shared/config.js";
@@ -28,6 +30,11 @@ const logger = new Logger(process.stderr);
 const config = loadConfig(process.env, process.cwd());
 const store = new SqliteStore(config.dataDir);
 const workspace = new WorkspaceService(store, systemClock);
+const files = new FileService(
+  store,
+  new DiskBlobs(path.join(config.dataDir, "files")),
+  systemClock,
+);
 const auth = new AuthService(store, systemClock, (userId) => {
   workspace.initialize(userId);
 });
@@ -38,6 +45,18 @@ const housekeeping = (): void => {
   if (purged > 0) {
     logger.log("info", "Purged expired trash", { purged });
   }
+  files
+    .removeUnused((userId) => workspace.attachmentIds(userId))
+    .then((removed) => {
+      if (removed > 0) {
+        logger.log("info", "Removed unused files", { removed });
+      }
+    })
+    .catch((error: unknown) => {
+      logger.log("error", "Could not remove unused files", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
 };
 housekeeping();
 setInterval(housekeeping, HOUSEKEEPING_MS).unref();
@@ -45,6 +64,7 @@ setInterval(housekeeping, HOUSEKEEPING_MS).unref();
 const app = createApp({
   auth,
   workspace,
+  files,
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,

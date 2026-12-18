@@ -7,6 +7,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { hashPassword, verifyPassword } from "../src/auth/index.js";
+import { DiskBlobs } from "../src/files/index.js";
 import { ConfigError, loadConfig } from "../src/shared/config.js";
 import { HttpError } from "../src/shared/errors.js";
 import { Logger } from "../src/shared/logger.js";
@@ -115,5 +116,21 @@ describe("storage", () => {
       }),
     ).toThrow("boom");
     expect(store.countUsers()).toBe(0);
+  });
+});
+
+describe("DiskBlobs", () => {
+  it("writes, reads, and removes bytes, and reads a missing id as null", async () => {
+    const blobs = new DiskBlobs(
+      path.join(mkdtempSync(path.join(tmpdir(), "waymark-blobs-")), "files"),
+    );
+    expect(await blobs.read("a")).toBeNull();
+    await blobs.write("a", new Uint8Array([7, 8]));
+    expect(new Uint8Array((await blobs.read("a")) ?? [])).toEqual(
+      new Uint8Array([7, 8]),
+    );
+    await blobs.remove("a");
+    await blobs.remove("a");
+    expect(await blobs.read("a")).toBeNull();
   });
 });

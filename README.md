@@ -34,6 +34,9 @@ Open <http://localhost:8080> and create the owner account. Put Waymark behind an
 reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true`. Every setting
 is listed in [`.env.example`](.env.example).
 
+The data directory holds `waymark.db` and a `files` folder with comment attachments;
+back up both together.
+
 To run from source instead, see [contributing](CONTRIBUTING.md).
 
 ### Try These Lines
