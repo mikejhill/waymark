@@ -100,7 +100,7 @@ export class WorkspaceService {
     if (cached !== undefined) {
       return cached;
     }
-    let state = emptyState();
+    let state = emptyState(userId);
     for (const row of this.#store.liveEntities(userId)) {
       const change = decodeRow(row);
       if (change !== null) {

@@ -65,6 +65,7 @@ export type DropTarget =
   | { readonly kind: "date"; readonly date: string | null }
   | { readonly kind: "priority"; readonly priority: Priority }
   | { readonly kind: "project"; readonly projectId: string }
+  | { readonly kind: "assignee"; readonly userId: string | null }
   | { readonly kind: "label"; readonly label: string | null };
 
 /** Everything the main pane renders. */

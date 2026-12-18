@@ -8,6 +8,7 @@ const NAMES: Readonly<Record<TokenKind, string>> = {
   project: "Project",
   section: "Section",
   label: "Label",
+  assignee: "Assignee",
   deadline: "Deadline",
   duration: "Duration",
   reminder: "Reminder",

@@ -87,6 +87,7 @@ export const taskSchema = z.object({
   order: orderKey,
   priority: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   labels: z.array(z.string().min(1).max(60)).max(50).readonly(),
+  assigneeId: id.nullable().optional(),
   due: dueSchema.nullable(),
   deadline: isoDate.nullable(),
   durationMinutes: z.number().int().min(1).max(1440).nullable(),
@@ -143,7 +144,15 @@ export const labelSchema = z.object({
 export const displaySchema = z.object({
   ...base,
   id: z.string().regex(/^[a-z]+(\/[0-9A-Za-z_-]{1,48})?$/),
-  grouping: z.enum(["default", "none", "date", "priority", "project", "label"]),
+  grouping: z.enum([
+    "default",
+    "none",
+    "date",
+    "priority",
+    "project",
+    "label",
+    "assignee",
+  ]),
   sorting: z.enum([
     "default",
     "manual",

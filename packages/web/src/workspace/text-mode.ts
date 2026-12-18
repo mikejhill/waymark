@@ -15,7 +15,7 @@ import {
   type Task,
   type TaskDraft,
 } from "@waymark/core";
-import type { Command } from "@waymark/sync";
+import type { Command, WorkspaceState } from "@waymark/sync";
 
 import {
   ensureLabels,
@@ -23,6 +23,7 @@ import {
   updateCommand,
   type ActionContext,
 } from "./actions.js";
+import { assigneeIn, assigneeName } from "./people.js";
 import { lineContextFor, localDate } from "./context.js";
 import type { ResolvedView } from "./views.js";
 
@@ -92,6 +93,7 @@ export function lineText(line: ListLine): string {
 function taskRow(
   task: Task,
   depth: number,
+  state: WorkspaceState,
   context: ReturnType<typeof lineContextFor>,
 ): string {
   const line = formatTaskLine(
@@ -101,6 +103,7 @@ function taskRow(
       projectName: null,
       sectionName: null,
       labels: task.labels,
+      assigneeName: assigneeName(state, task),
       due: task.due,
       deadline: task.deadline,
       durationMinutes: task.durationMinutes,
@@ -134,7 +137,7 @@ export function listEntries(
           },
         ]),
     ...group.nodes.map((node) => ({
-      line: taskRow(node.task, node.depth, lineContext),
+      line: taskRow(node.task, node.depth, context.state, lineContext),
       taskId: node.task.id,
       sectionId: null,
     })),
@@ -445,12 +448,14 @@ function labelsFor(build: Build, names: readonly string[]): string[] {
 function lineFields(
   build: Build,
   draft: TaskDraft,
+  projectId: string,
   isNew: boolean,
 ): Pick<
   Task,
   | "title"
   | "priority"
   | "labels"
+  | "assigneeId"
   | "due"
   | "deadline"
   | "durationMinutes"
@@ -475,6 +480,7 @@ function lineFields(
     title: draft.title,
     priority: draft.priority ?? 4,
     labels,
+    assigneeId: assigneeIn(context.state, projectId, draft.assigneeName),
     due: today,
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
@@ -527,7 +533,8 @@ function changeTask(
   if (draft === null && !moved(current, place, order)) {
     return;
   }
-  const fields = draft === null ? {} : lineFields(build, draft, false);
+  const fields =
+    draft === null ? {} : lineFields(build, draft, place.projectId, false);
   build.commands.push(
     updateCommand(build.context, {
       kind: "task",
@@ -580,7 +587,12 @@ function newTask(
   draft: TaskDraft,
 ): Command {
   const at = build.context.now.toISOString();
-  const fields = lineFields(build, draft, place.parentId === null);
+  const fields = lineFields(
+    build,
+    draft,
+    place.projectId,
+    place.parentId === null,
+  );
   const task: Task = {
     id,
     createdAt: at,

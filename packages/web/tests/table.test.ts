@@ -37,6 +37,7 @@ describe("table cells", () => {
       "Tomorrow 9am",
       "Dec 25",
       "P1",
+      "",
       "45m",
       "Home",
       "Errands",
@@ -46,7 +47,17 @@ describe("table cells", () => {
   });
 
   it("stay empty for details a task does not have", () => {
-    expect(cells("Call")).toEqual(["", "", "", "", "Inbox", "", "", "Today"]);
+    expect(cells("Call")).toEqual([
+      "",
+      "",
+      "",
+      "",
+      "",
+      "Inbox",
+      "",
+      "",
+      "Today",
+    ]);
   });
 });
 

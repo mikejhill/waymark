@@ -24,6 +24,7 @@ import {
 
 import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
 import { localDate } from "./context.js";
+import { assigneeIn } from "./people.js";
 import type { AddDefaults } from "./views.js";
 
 /** What every command builder needs. */
@@ -218,6 +219,7 @@ export function addTask(
     order: keyAfterLast(siblings),
     priority: draft.priority ?? 4,
     labels: labels.names,
+    assigneeId: assigneeIn(context.state, where.projectId, draft.assigneeName),
     due: dueFor(context, draft, withoutDateForSubtask(defaults, parent)),
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
@@ -297,6 +299,7 @@ export function editTaskLine(
       sectionId: section?.id ?? null,
       parentId: moved ? null : task.parentId,
       labels: labels.names,
+      assigneeId: assigneeIn(context.state, projectId, draft.assigneeName),
       due: draft.due,
       deadline: draft.deadline,
       durationMinutes: draft.durationMinutes,

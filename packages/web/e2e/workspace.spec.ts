@@ -2,7 +2,14 @@
 
 import { expect, test, type Locator } from "@playwright/test";
 
-import { blur, capture, signIn, synced } from "./helpers.js";
+import {
+  blur,
+  capture,
+  invite,
+  newProject,
+  signIn,
+  synced,
+} from "./helpers.js";
 
 test.describe.configure({ mode: "serial" });
 
@@ -596,7 +603,10 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
   });
   await cdp.send("ServiceWorker.enable");
   await signIn(page);
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+  await page.waitForFunction(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    return active?.state === "activated";
+  });
   await page.getByRole("button", { name: /^Notifications/ }).click();
   await page.getByText("Reminder Settings").click();
   const device = page.getByRole("group", { name: "This Device" });
@@ -618,8 +628,11 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
       const worker = await navigator.serviceWorker.ready;
       return (await worker.getNotifications()).map((note) => note.title);
     });
-  await push({ title: "It Works", body: "", taskId: null, tag: "test" });
-  await expect.poll(shown).toEqual(["It Works"]);
+  // A push sent while the worker starts can get lost; the tag keeps a second one from adding up.
+  await expect(async () => {
+    await push({ title: "It Works", body: "", taskId: null, tag: "test" });
+    await expect.poll(shown, { timeout: 2_000 }).toEqual(["It Works"]);
+  }).toPass();
 
   await device.getByRole("button", { name: "Turn Off" }).click();
   await expect(
@@ -843,29 +856,9 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   browser,
 }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "e2e", exact: true }).click();
-  const people = page.getByRole("dialog", { name: "People" });
-  await people.getByRole("button", { name: "Make Invite Link" }).click();
-  const link = await people
-    .getByRole("textbox", { name: "Invite Link" })
-    .inputValue();
-  const context = await browser.newContext();
-  const guest = await context.newPage();
-  await guest.goto(link);
-  await guest.getByLabel("Name").fill("Sky");
-  await guest.getByLabel("Password").fill("sky-password-123");
-  await guest.getByRole("button", { name: "Create Account" }).click();
-  await synced(guest);
-  await people.getByRole("button", { name: "Close" }).click();
+  const { context, guest } = await invite(page, browser, "Sky");
 
-  const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill("Trip");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
-  await projects.getByRole("link", { name: "Trip", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Trip" }),
-  ).toBeVisible();
+  await newProject(page, "Trip");
   await capture(page, "Book the ferry");
   await synced(page);
   await page.getByRole("button", { name: "Share", exact: true }).click();
@@ -905,5 +898,42 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   await expect(
     page.getByRole("button", { name: "Share", exact: true }),
   ).toBeVisible();
+  await context.close();
+});
+
+test("UX-31 a task can be given to someone, and shows in their Today", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Rowan");
+  await newProject(page, "Harvest");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("dialog", { name: "Share Harvest" });
+  await share.getByLabel("Person").selectOption("Rowan");
+  await share.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+  await share.getByRole("button", { name: "Close" }).click();
+
+  await capture(page, "Pick the pears today +Rowan");
+  const pears = page.locator("li.task", { hasText: "Pick the pears" });
+  await expect(pears.locator(".assignee")).toHaveText("+Rowan");
+  await synced(page);
+  await page.getByRole("link", { name: "Today" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Today" }),
+  ).toBeVisible();
+  await expect(pears).toHaveCount(0);
+
+  await guest.reload();
+  await guest.getByRole("link", { name: "Today" }).click();
+  const theirs = guest.locator("li.task", { hasText: "Pick the pears" });
+  await expect(theirs).toBeVisible();
+  await theirs.locator(".task-body").click();
+  await guest.getByLabel("Assignee").selectOption("Anyone");
+  await expect(theirs.locator(".assignee")).toHaveCount(0);
+  await synced(guest);
+  await page.reload();
+  await expect(pears).toBeVisible();
   await context.close();
 });

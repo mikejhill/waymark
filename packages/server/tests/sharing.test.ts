@@ -171,7 +171,14 @@ function sharedPart(state: WorkspaceState): string {
       .map(({ id, name, deletedAt }) => [id, name, deletedAt]),
     tasks
       .sort(byId)
-      .map((t) => [t.id, t.title, t.sectionId, t.completedAt, t.deletedAt]),
+      .map((t) => [
+        t.id,
+        t.title,
+        t.sectionId,
+        t.assigneeId ?? null,
+        t.completedAt,
+        t.deletedAt,
+      ]),
     [...state.comment.values()]
       .filter((c) => ids.has(c.taskId ?? ""))
       .sort(byId)
@@ -329,6 +336,21 @@ describe("leaving", () => {
     expect(team.state("ana").task.has("t1")).toBe(true);
   });
 
+  it("frees the tasks of the one who leaves", () => {
+    const team = new Team();
+    team.share("bo");
+    team.share("cy");
+    team.put("ana", { kind: "task", value: task("t2", "team") });
+    team.update("ana", "t1", { assigneeId: "bo" });
+    team.update("ana", "t2", { assigneeId: "cy" });
+    team.h.sharing.remove("ana", "team", "bo");
+    for (const userId of ["ana", "cy"]) {
+      const tasks = team.state(userId).task;
+      expect(tasks.get("t1")?.assigneeId).toBeNull();
+      expect(tasks.get("t2")?.assigneeId).toBe("cy");
+    }
+  });
+
   it("is not for the owner, and members cannot remove each other", () => {
     const team = new Team();
     team.share("bo");
@@ -381,6 +403,30 @@ describe("leaving", () => {
   });
 });
 
+describe("reminders", () => {
+  it("go to the person a task is for", () => {
+    const team = new Team();
+    team.share("bo");
+    team.h.reminders.check();
+    const due = new Date(team.h.clock.now().getTime() + 60_000);
+    const iso = due.toISOString();
+    team.update("ana", "t1", {
+      assigneeId: "bo",
+      due: {
+        date: iso.slice(0, 10),
+        time: iso.slice(11, 16),
+        recurrence: null,
+        text: "",
+      },
+      reminders: [{ kind: "before", minutes: 0 }],
+    });
+    team.h.clock.advance(5 * 60_000);
+    team.h.reminders.check();
+    expect(team.state("bo").notification.size).toBe(1);
+    expect(team.state("ana").notification.size).toBe(0);
+  });
+});
+
 describe("deleting a shared project", () => {
   it("trashes, restores, and finally purges every copy", () => {
     const team = new Team();
@@ -425,6 +471,7 @@ describe("every member's copy", () => {
           team.put(userId, { kind: "comment", value: comment(nextId(), id) }),
         () => team.update(userId, id, { title: nextId() }),
         () => team.update(userId, id, { collapsed: true }),
+        () => team.update(userId, id, { assigneeId: pick(["ana", "bo"]) }),
         () =>
           team.update(userId, id, {
             projectId: pick(["team", `${userId}-own`]),

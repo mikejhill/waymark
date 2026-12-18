@@ -81,8 +81,8 @@ export class SyncEngine {
   readonly #options: EngineOptions;
   readonly #timers: Timers;
   readonly #listeners = new Set<() => void>();
-  #base: WorkspaceState = emptyState();
-  #view: WorkspaceState = emptyState();
+  #base: WorkspaceState;
+  #view: WorkspaceState;
   #rev = 0;
   #pending: Command[] = [];
   #undo: UndoEntry[] = [];
@@ -94,6 +94,8 @@ export class SyncEngine {
 
   constructor(options: EngineOptions) {
     this.#options = options;
+    this.#base = emptyState(options.userId);
+    this.#view = this.#base;
     this.#timers = options.timers ?? {
       setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
       clearTimeout: (handle) => {
@@ -141,7 +143,10 @@ export class SyncEngine {
   async start(): Promise<void> {
     const snapshot = await this.#options.storage.load();
     if (snapshot?.userId === this.#options.userId) {
-      this.#base = applyChanges(emptyState(), snapshot.changes);
+      this.#base = applyChanges(
+        emptyState(this.#options.userId),
+        snapshot.changes,
+      );
       this.#rev = snapshot.rev;
       this.#pending = [...snapshot.pending];
       this.#rebuild();
@@ -256,7 +261,9 @@ export class SyncEngine {
 
   /** Apply a change set from the server and rebuild the view. */
   #receive(changeSet: ChangeSet): void {
-    const base = changeSet.reset ? emptyState() : this.#base;
+    const base = changeSet.reset
+      ? emptyState(this.#options.userId)
+      : this.#base;
     this.#base = applyChanges(base, changeSet.changes);
     this.#rev = changeSet.rev;
     this.#rebuild();

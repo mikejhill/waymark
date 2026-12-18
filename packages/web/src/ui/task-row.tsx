@@ -5,7 +5,12 @@ import type { ComponentProps, ReactElement } from "react";
 import type { PlainDate, Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import { dueLabel, restore, toggleComplete } from "../workspace/index.js";
+import {
+  assigneeName,
+  dueLabel,
+  restore,
+  toggleComplete,
+} from "../workspace/index.js";
 import { useController } from "./controller.js";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
@@ -84,6 +89,19 @@ function reminderCount(task: Task): ReactElement | null {
   );
 }
 
+/** Who a task is for, as a meta part, or null for anyone. */
+function assignee(
+  state: TaskRowProps["state"],
+  task: Task,
+): ReactElement | null {
+  const name = assigneeName(state, task);
+  return name === null ? null : (
+    <span key="assignee" className="assignee">
+      +{name}
+    </span>
+  );
+}
+
 /** The small details line under the title. */
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
@@ -112,6 +130,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
         {String(children.length - open)}/{String(children.length)}
       </span>
     ),
+    assignee(state, task),
     reminderCount(task),
     commentCount(state, task.id),
     ...task.labels.map((label) => (

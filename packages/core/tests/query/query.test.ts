@@ -204,3 +204,36 @@ describe("errors", () => {
     );
   });
 });
+
+describe("people", () => {
+  const people: QueryContext = {
+    ...context,
+    userId: "u1",
+    people: new Map([
+      ["u1", "Ana"],
+      ["u2", "Sam Lee"],
+    ]),
+  };
+  const tasks = [
+    makeTask({ id: "free" }),
+    makeTask({ id: "ana", assigneeId: "u1" }),
+    makeTask({ id: "sam", assigneeId: "u2" }),
+  ];
+
+  it.each([
+    ["assigned", ["ana", "sam"]],
+    ["unassigned", ["free"]],
+    ["mine", ["free", "ana"]],
+    ["+me", ["ana"]],
+    ["+sam lee", ["sam"]],
+    ["+s*", ["sam"]],
+    ["assigned & !+me", ["sam"]],
+  ])("%s", (query, ids) => {
+    const [node] = parseQuery(query, lineContext());
+    expect(
+      tasks
+        .filter((task) => node !== undefined && matches(task, node, people))
+        .map(({ id }) => id),
+    ).toEqual(ids);
+  });
+});

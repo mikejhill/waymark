@@ -17,7 +17,7 @@ export {
   type PutTarget,
   type UpdateTarget,
 } from "./commands.js";
-export { isActiveTask, planFor, type DailyPlan } from "./plan.js";
+export { isActiveTask, isMine, planFor, type DailyPlan } from "./plan.js";
 export { CommandError, type CommandErrorCode } from "./errors.js";
 export {
   dueSchema,

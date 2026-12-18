@@ -34,6 +34,7 @@ export interface LineFields {
   readonly projectName: string | null;
   readonly sectionName: string | null;
   readonly labels: readonly string[];
+  readonly assigneeName?: string | null | undefined;
   readonly due: Due | null;
   readonly deadline: string | null;
   readonly durationMinutes: number | null;
@@ -144,6 +145,7 @@ export function dueText(due: Due, context: LineContext): string {
     ...context,
     projects: [],
     sections: new Map(),
+    people: undefined,
     disabled: [],
   });
   const same =
@@ -189,6 +191,11 @@ export function escapeTitle(title: string, context: LineContext): string {
   return escaped;
 }
 
+/** A name after its sigil, or nothing. */
+function named(sigil: string, name: string | null): string[] {
+  return name === null ? [] : [`${sigil}${name}`];
+}
+
 /**
  * Write a task as one line. With a context, title words that would parse as tokens are
  * escaped with a backslash so the line parses back to the same task.
@@ -221,12 +228,11 @@ export function formatTaskLine(
   if (fields.priority !== 4) {
     parts.push(`p${String(fields.priority)}`);
   }
-  if (fields.projectName !== null) {
-    parts.push(`#${fields.projectName}`);
-  }
-  if (fields.sectionName !== null) {
-    parts.push(`/${fields.sectionName}`);
-  }
-  parts.push(...fields.labels.map((label) => `@${label}`));
+  parts.push(
+    ...named("#", fields.projectName),
+    ...named("/", fields.sectionName),
+    ...named("+", fields.assigneeName ?? null),
+    ...fields.labels.map((label) => `@${label}`),
+  );
   return parts.join(" ");
 }

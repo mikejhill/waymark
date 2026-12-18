@@ -54,5 +54,5 @@ prevents that, and a test compares every member's copy after random commands.
 Files attached to comments are stored once. Access is decided by whether the reader's own
 workspace holds a comment that points at the file.
 
-A task's reminders go off for every member. Assigning tasks, also in Phase 5, narrows
-them to the person the task is for.
+A task's reminders go off for every member, unless the task is assigned: then only for
+the person it is for.

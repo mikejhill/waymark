@@ -19,6 +19,7 @@ export type TokenKind =
   | "project"
   | "section"
   | "label"
+  | "assignee"
   | "deadline"
   | "duration"
   | "reminder"
@@ -38,6 +39,8 @@ export interface NameContext {
   readonly projects: readonly string[];
   /** Section names by lowercase project name; the empty key holds the default project's sections. */
   readonly sections: ReadonlyMap<string, readonly string[]>;
+  /** Names a task can be assigned to after `+`, by project name in the same way. */
+  readonly people?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
 /** Everything the parser needs besides the line. */
@@ -53,6 +56,7 @@ export interface TaskDraft {
   readonly projectName: string | null;
   readonly sectionName: string | null;
   readonly labels: readonly string[];
+  readonly assigneeName: string | null;
   readonly due: Due | null;
   readonly deadline: string | null;
   readonly durationMinutes: number | null;
@@ -413,11 +417,19 @@ function claimUncompletable(scan: Scan): boolean {
   return true;
 }
 
+/** The names known in a project, or with null, in the default one. */
+function namesIn(
+  names: ReadonlyMap<string, readonly string[]> | undefined,
+  projectName: string | null,
+): readonly string[] {
+  return names?.get(projectName?.toLowerCase() ?? "") ?? [];
+}
+
 /**
  * Parse one task line.
  *
- * Recognized parts become tokens and are removed from the title. Projects and sections are
- * recognized only when they exist; labels are always recognized. Words the user reverted (by
+ * Recognized parts become tokens and are removed from the title. Projects, sections, and
+ * people are recognized only when they exist; labels are always recognized. Words the user reverted (by
  * start offset in `context.disabled`) and words written with a leading backslash (`\\tom`)
  * stay plain text; the backslash is dropped from the title.
  */
@@ -432,8 +444,10 @@ export function parseTaskLine(line: string, context: LineContext): TaskDraft {
   };
   const uncompletable = claimUncompletable(scan);
   const projectName = claimName(scan, "#", "project", context.projects);
-  const sections = context.sections.get(projectName?.toLowerCase() ?? "") ?? [];
+  const sections = namesIn(context.sections, projectName);
   const sectionName = claimName(scan, "/", "section", sections);
+  const people = namesIn(context.people, projectName);
+  const assigneeName = claimName(scan, "+", "assignee", people);
   const labels = claimLabels(scan);
   const priority = claimPriority(scan);
   const deadline = claimDeadline(scan);
@@ -446,6 +460,7 @@ export function parseTaskLine(line: string, context: LineContext): TaskDraft {
     projectName,
     sectionName,
     labels,
+    assigneeName,
     due: due?.due ?? null,
     deadline,
     durationMinutes: duration ?? due?.time?.durationMinutes ?? null,

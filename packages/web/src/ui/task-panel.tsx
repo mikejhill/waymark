@@ -3,10 +3,11 @@
 import { useMemo, type ReactElement } from "react";
 
 import type { Task } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { membersOf, type WorkspaceState } from "@waymark/sync";
 
 import {
   addTask,
+  assign,
   editTaskLine,
   lineContextFor,
   localDate,
@@ -96,6 +97,41 @@ function PanelActions(props: TaskPanelProps): ReactElement {
   );
 }
 
+/** Who the task is for; shown only in a shared project. */
+function Assignee(props: {
+  readonly task: Task;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const controller = useController();
+  const { task } = props;
+  const members = membersOf(props.state, task.projectId);
+  if (members.length === 0) {
+    return null;
+  }
+  return (
+    <label className="field">
+      <span>Assignee</span>
+      <select
+        value={task.assigneeId ?? ""}
+        onChange={(event) => {
+          const userId = event.target.value;
+          controller.run(
+            assign(controller.context(), task, userId === "" ? null : userId),
+            "Changed assignee",
+          );
+        }}
+      >
+        <option value="">Anyone</option>
+        {members.map((member) => (
+          <option key={member.id} value={member.userId}>
+            {member.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** The panel for one task. */
 export function TaskPanel(props: TaskPanelProps): ReactElement {
   const controller = useController();
@@ -124,7 +160,11 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
       <p className="hint">
         Edit the whole line and press Enter. Dates, #projects, @labels, and
         p1–p4 work here too, and !30m or !tomorrow 9am sets a reminder.
+        {state.member.size === 0
+          ? null
+          : " In a shared project, +name assigns the task."}
       </p>
+      <Assignee task={task} state={state} />
       <label className="field">
         <span>Description</span>
         <textarea

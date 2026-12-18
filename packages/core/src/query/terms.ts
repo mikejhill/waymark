@@ -14,6 +14,10 @@ export interface QueryContext {
   readonly today: PlainDate;
   readonly projects: ReadonlyMap<string, Project>;
   readonly sections: ReadonlyMap<string, Section>;
+  /** Whose tasks these are, for `+me` and `mine`. */
+  readonly userId?: string | undefined;
+  /** The names of people who share projects, by user id. */
+  readonly people?: ReadonlyMap<string, string> | undefined;
   /** The text of each task's comments, by task id, for `search:`. */
   readonly comments?: ReadonlyMap<string, string> | undefined;
 }
@@ -132,6 +136,37 @@ export function labelTerm(pattern: RegExp): Term {
 export const noLabelsTerm: Term = term(
   "noLabels",
   (task) => task.labels.length === 0,
+);
+
+/** Assigned to someone whose name matches the pattern, or with null, to the user. */
+export function assigneeTerm(pattern: RegExp | null): Term {
+  return term("assignee", ({ assigneeId }, { userId, people }) => {
+    if (assigneeId === null || assigneeId === undefined) {
+      return false;
+    }
+    return pattern === null
+      ? assigneeId === userId
+      : pattern.test(people?.get(assigneeId) ?? "");
+  });
+}
+
+/** Assigned to anyone. */
+export const assignedTerm: Term = term(
+  "assigned",
+  (task) => (task.assigneeId ?? null) !== null,
+);
+
+/** Assigned to nobody. */
+export const unassignedTerm: Term = term(
+  "unassigned",
+  (task) => (task.assigneeId ?? null) === null,
+);
+
+/** Not assigned to someone else. */
+export const mineTerm: Term = term(
+  "mine",
+  ({ assigneeId }, { userId }) =>
+    (assigneeId ?? null) === null || assigneeId === userId,
 );
 
 /** In a project matching the pattern, or with `withChildren`, in any of its sub-projects. */

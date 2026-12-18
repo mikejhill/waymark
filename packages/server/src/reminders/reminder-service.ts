@@ -12,6 +12,7 @@ import {
   autoReminderOf,
   dailyPlanOf,
   isActiveTask,
+  isMine,
   planFor,
   timeZoneOf,
   type Command,
@@ -172,7 +173,7 @@ export class ReminderService {
     const automatic = autoReminderOf(state);
     const zone = timeZoneOf(state);
     return [...state.task.values()]
-      .filter((task) => isActiveTask(state, task))
+      .filter((task) => isActiveTask(state, task) && isMine(state, task))
       .flatMap((task) =>
         reminderTimes(task, automatic, { after, until }, zone).map((instant) =>
           notify(

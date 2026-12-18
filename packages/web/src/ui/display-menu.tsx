@@ -19,6 +19,7 @@ const GROUPINGS: readonly (readonly [Grouping, string])[] = [
   ["priority", "Priority"],
   ["project", "Project"],
   ["label", "Label"],
+  ["assignee", "Assignee"],
 ];
 
 const SORTINGS: readonly (readonly [Sorting, string])[] = [
@@ -138,7 +139,13 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           <Choice
             label="Group By"
             value={options.grouping}
-            choices={GROUPINGS}
+            // Without shared projects every task is the user's own.
+            choices={GROUPINGS.filter(
+              ([grouping]) =>
+                grouping !== "assignee" ||
+                options.grouping === "assignee" ||
+                controller.context().state.member.size > 0,
+            )}
             onChange={(grouping) => {
               save({ grouping });
             }}

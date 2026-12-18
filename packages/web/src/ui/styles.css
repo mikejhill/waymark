@@ -389,12 +389,18 @@ button.nav-link {
 .view-actions {
   margin-inline-start: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
 }
 
+.view-actions button {
+  white-space: nowrap;
+}
+
+/* Its buttons wrap together with the rest of the header's. */
 .project-actions {
-  display: flex;
-  gap: var(--space-1);
+  display: contents;
 }
 
 /* Display menu: a field card under its button. */
@@ -553,8 +559,10 @@ code.query-chip {
   --paint: var(--p3);
 }
 
+.tok-assignee,
 .tok-label,
 .tok-reminder,
+.chip.tok-assignee,
 .chip.tok-label,
 .chip.tok-reminder {
   --paint: var(--p2);

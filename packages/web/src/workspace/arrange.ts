@@ -16,6 +16,7 @@ import {
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
+import { assigneeName } from "./people.js";
 import { dayHeading } from "./display.js";
 import {
   newestFirst,
@@ -140,6 +141,21 @@ function projectSlot(task: Task, context: GroupContext): Slot {
   };
 }
 
+/** The group of the person a task is for: the user first, tasks for anyone last. */
+function assigneeSlot(task: Task, { state }: GroupContext): Slot {
+  const name = assigneeName(state, task);
+  const userId = name === null ? null : (task.assigneeId ?? null);
+  return {
+    key: `+${userId ?? ""}`,
+    title: name ?? "Unassigned",
+    rank:
+      name === null
+        ? "~"
+        : `${userId === state.userId ? "0" : "1"}${name.toLowerCase()}`,
+    drop: { kind: "assignee", userId },
+  };
+}
+
 /** The groups a task falls in for each grouping; a task with two labels is in both. */
 const SLOTS: Readonly<
   Record<
@@ -157,6 +173,7 @@ const SLOTS: Readonly<
     },
   ],
   project: (task, context) => [projectSlot(task, context)],
+  assignee: (task, context) => [assigneeSlot(task, context)],
   label: (task) =>
     task.labels.length === 0
       ? [

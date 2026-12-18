@@ -259,3 +259,21 @@ describe("reverting and escaping", () => {
     expect(draft.title).toBe("Call tom about p1");
   });
 });
+
+describe("assignees", () => {
+  const people = new Map([["home", ["Sam", "Sam Lee", "me"]]]);
+
+  it("are the longest known name in the task's project", () => {
+    const draft = parse("Paint +Sam Lee #Home", { people });
+    expect(draft).toMatchObject({ title: "Paint", assigneeName: "Sam Lee" });
+    expect(parse("Paint +me #Home", { people }).assigneeName).toBe("me");
+  });
+
+  it("stay text for anyone who does not have the project", () => {
+    for (const line of ["Paint +Sam", "Paint +Kit #Home", "Paint +5 #Home"]) {
+      const draft = parse(line, { people });
+      expect(draft.assigneeName).toBeNull();
+      expect(draft.title).toContain("+");
+    }
+  });
+});

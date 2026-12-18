@@ -14,6 +14,8 @@ import {
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
+import { assigneeName } from "./people.js";
+
 /** How urgent a date looks: colors carry meaning only (P6). */
 export type DateTone = "overdue" | "today" | "soon" | "later";
 
@@ -106,6 +108,7 @@ export function taskLineOf(
         project === undefined || project.isInbox ? null : project.name,
       sectionName: section?.name ?? null,
       labels: task.labels,
+      assigneeName: assigneeName(state, task),
       due: task.due,
       deadline: task.deadline,
       durationMinutes: task.durationMinutes,
