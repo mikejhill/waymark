@@ -25,12 +25,14 @@ import { HttpError } from "../shared/errors.js";
 import type { SharingService } from "../sharing/index.js";
 import type { Logger } from "../shared/logger.js";
 import type { TokenService } from "../tokens/index.js";
+import type { WebhookService } from "../webhooks/index.js";
 import type { WorkspaceService } from "../workspace/index.js";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
   readonly api: ApiService;
   readonly tokens: TokenService;
+  readonly webhooks: WebhookService;
   readonly archive: ArchiveService;
   readonly backups: BackupService;
   readonly auth: AuthService;
@@ -71,6 +73,7 @@ const EXPORT_PATH = "/api/export";
 const IMPORT_PATH = "/api/import";
 const BACKUPS_PATH = "/api/backups";
 const TOKENS_PATH = "/api/tokens";
+const WEBHOOKS_PATH = "/api/webhooks";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -136,6 +139,21 @@ function stringField(body: unknown, name: string): string {
       : undefined;
   if (typeof value !== "string" || value === "") {
     throw new HttpError(400, "badRequest", `Send ${name} as text`);
+  }
+  return value;
+}
+
+/** Read a list of strings from a request body. */
+function listField(body: unknown, name: string): string[] {
+  const value: unknown =
+    typeof body === "object" && body !== null
+      ? new Map<string, unknown>(Object.entries(body)).get(name)
+      : undefined;
+  if (
+    !Array.isArray(value) ||
+    !value.every((item): item is string => typeof item === "string")
+  ) {
+    throw new HttpError(400, "badRequest", `Send ${name} as a list of text`);
   }
   return value;
 }
@@ -398,6 +416,41 @@ function tokenRoutes(app: App, tokens: TokenService): void {
   });
 }
 
+/** Add the routes that manage webhooks. */
+function webhookRoutes(app: App, webhooks: WebhookService): void {
+  app.get(WEBHOOKS_PATH, (context) =>
+    context.json({ webhooks: webhooks.list(context.get("user").id) }),
+  );
+
+  app.post(WEBHOOKS_PATH, async (context) => {
+    const body = await jsonBody(context);
+    const secret = webhooks.create(
+      context.get("user").id,
+      stringField(body, "url"),
+      listField(body, "topics"),
+    );
+    return context.json({ secret });
+  });
+
+  app.post(`${WEBHOOKS_PATH}/remove`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    webhooks.remove(context.get("user").id, id);
+    return context.json({ removed: true });
+  });
+
+  app.post(`${WEBHOOKS_PATH}/resume`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    webhooks.resume(context.get("user").id, id);
+    return context.json({ resumed: true });
+  });
+
+  app.post(`${WEBHOOKS_PATH}/test`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    await webhooks.test(context.get("user").id, id);
+    return context.json({ sent: true });
+  });
+}
+
 /** Add the routes that list backups and make one, which are for the owner. */
 function backupRoutes(app: App, backups: BackupService): void {
   app.use(BACKUPS_PATH, async (context, next) => {
@@ -510,6 +563,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(TOKENS_PATH, signedIn);
   app.use(`${TOKENS_PATH}/*`, signedIn);
   tokenRoutes(app, deps.tokens);
+  app.use(WEBHOOKS_PATH, signedIn);
+  app.use(`${WEBHOOKS_PATH}/*`, signedIn);
+  webhookRoutes(app, deps.webhooks);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

@@ -11,5 +11,6 @@ export {
   type EntityRow,
   type SessionRecord,
   type TokenRecord,
+  type WebhookRecord,
   type UserRecord,
 } from "./sqlite-store.js";

@@ -32,6 +32,31 @@ export interface TokenRecord {
   readonly lastUsedAt: string | null;
 }
 
+/** A stored webhook. */
+export interface WebhookRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly url: string;
+  /** Signs each message, so unlike other secrets it is kept as it is. */
+  readonly secret: string;
+  readonly topics: readonly string[];
+  readonly createdAt: string;
+  /** False once too many messages in a row could not be delivered. */
+  readonly active: boolean;
+  /** Failed tries since the last message that arrived. */
+  readonly failures: number;
+  /** No tries before this time, or null to try at once. */
+  readonly nextAt: string | null;
+  readonly lastSentAt: string | null;
+  readonly lastError: string | null;
+}
+
+/** A message waiting to go to a webhook. */
+export interface DeliveryRecord {
+  readonly id: string;
+  readonly body: string;
+}
+
 /** A stored entity row; `data` is null for a purged entity's tombstone. */
 export interface EntityRow {
   readonly kind: string;
@@ -192,6 +217,27 @@ const MIGRATIONS: readonly string[] = [
      last_used_at TEXT
    );
    CREATE INDEX tokens_by_user ON tokens (user_id);`,
+  `CREATE TABLE webhooks (
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     url TEXT NOT NULL,
+     secret TEXT NOT NULL,
+     topics TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     active INTEGER NOT NULL DEFAULT 1,
+     failures INTEGER NOT NULL DEFAULT 0,
+     next_at TEXT,
+     last_sent_at TEXT,
+     last_error TEXT
+   );
+   CREATE INDEX webhooks_by_user ON webhooks (user_id);
+   CREATE TABLE deliveries (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     id TEXT NOT NULL UNIQUE,
+     webhook_id TEXT NOT NULL REFERENCES webhooks (id) ON DELETE CASCADE,
+     body TEXT NOT NULL
+   );
+   CREATE INDEX deliveries_by_webhook ON deliveries (webhook_id, seq);`,
 ];
 
 /** Read a string column. */
@@ -234,6 +280,23 @@ function tokenOf(row: Record<string, SQLOutputValue>): TokenRecord {
     access: text(row, "access") === "write" ? "write" : "read",
     createdAt: text(row, "created_at"),
     lastUsedAt: nullableText(row, "last_used_at"),
+  };
+}
+
+/** Read a webhook. */
+function webhookOf(row: Record<string, SQLOutputValue>): WebhookRecord {
+  return {
+    id: text(row, "id"),
+    userId: text(row, "user_id"),
+    url: text(row, "url"),
+    secret: text(row, "secret"),
+    topics: text(row, "topics").split(" "),
+    createdAt: text(row, "created_at"),
+    active: integer(row, "active") === 1,
+    failures: integer(row, "failures"),
+    nextAt: nullableText(row, "next_at"),
+    lastSentAt: nullableText(row, "last_sent_at"),
+    lastError: nullableText(row, "last_error"),
   };
 }
 
@@ -820,6 +883,105 @@ export class SqliteStore {
     this.#db
       .prepare("DELETE FROM tokens WHERE user_id = ? AND id = ?")
       .run(userId, id);
+  }
+
+  // ------------------------------------------------------------ webhooks
+
+  /** Everyone's webhooks, oldest first. */
+  webhooks(): WebhookRecord[] {
+    return this.#db
+      .prepare("SELECT * FROM webhooks ORDER BY created_at, rowid")
+      .all()
+      .map(webhookOf);
+  }
+
+  /** Store a new webhook. */
+  insertWebhook(
+    webhook: Pick<
+      WebhookRecord,
+      "id" | "userId" | "url" | "secret" | "topics" | "createdAt"
+    >,
+  ): void {
+    this.#db
+      .prepare(
+        `INSERT INTO webhooks (id, user_id, url, secret, topics, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        webhook.id,
+        webhook.userId,
+        webhook.url,
+        webhook.secret,
+        webhook.topics.join(" "),
+        webhook.createdAt,
+      );
+  }
+
+  /** Record how a webhook is doing. */
+  setWebhookHealth(
+    id: string,
+    health: Pick<
+      WebhookRecord,
+      "active" | "failures" | "nextAt" | "lastSentAt" | "lastError"
+    >,
+  ): void {
+    this.#db
+      .prepare(
+        `UPDATE webhooks SET active = ?, failures = ?, next_at = ?,
+           last_sent_at = ?, last_error = ? WHERE id = ?`,
+      )
+      .run(
+        health.active ? 1 : 0,
+        health.failures,
+        health.nextAt,
+        health.lastSentAt,
+        health.lastError,
+        id,
+      );
+  }
+
+  /** Remove a webhook and what was waiting for it. */
+  deleteWebhook(id: string): void {
+    this.#db.prepare("DELETE FROM webhooks WHERE id = ?").run(id);
+  }
+
+  /** Put a message at the end of a webhook's line. */
+  queueDelivery(webhookId: string, { id, body }: DeliveryRecord): void {
+    this.#db
+      .prepare("INSERT INTO deliveries (id, webhook_id, body) VALUES (?, ?, ?)")
+      .run(id, webhookId, body);
+  }
+
+  /** The message at the front of a webhook's line, or null. */
+  nextDelivery(webhookId: string): DeliveryRecord | null {
+    const row = this.#db
+      .prepare(
+        "SELECT id, body FROM deliveries WHERE webhook_id = ? ORDER BY seq LIMIT 1",
+      )
+      .get(webhookId);
+    return row === undefined
+      ? null
+      : { id: text(row, "id"), body: text(row, "body") };
+  }
+
+  /** How many messages wait for a webhook. */
+  countDeliveries(webhookId: string): number {
+    const row = this.#db
+      .prepare("SELECT COUNT(*) AS count FROM deliveries WHERE webhook_id = ?")
+      .get(webhookId);
+    return row === undefined ? 0 : integer(row, "count");
+  }
+
+  /** Take a delivered message out of the line. */
+  deleteDelivery(id: string): void {
+    this.#db.prepare("DELETE FROM deliveries WHERE id = ?").run(id);
+  }
+
+  /** Empty a webhook's line. */
+  clearDeliveries(webhookId: string): void {
+    this.#db
+      .prepare("DELETE FROM deliveries WHERE webhook_id = ?")
+      .run(webhookId);
   }
 
   // ------------------------------------------------------------ command log

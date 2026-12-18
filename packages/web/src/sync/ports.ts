@@ -32,6 +32,21 @@ export interface ApiToken {
   readonly lastUsedAt: string | null;
 }
 
+/** What can be done with a webhook. */
+export type WebhookAction = "remove" | "resume" | "test";
+
+/** An address that is told what happens, without the secret that signs its messages. */
+export interface Webhook {
+  readonly id: string;
+  readonly url: string;
+  readonly topics: readonly string[];
+  readonly createdAt: string;
+  /** False once it did not answer for days. */
+  readonly active: boolean;
+  readonly lastSentAt: string | null;
+  readonly lastError: string | null;
+}
+
 /** How much an import added. */
 export interface ImportSummary {
   readonly projects: number;
@@ -149,6 +164,12 @@ export interface Transport {
   createToken(name: string, access: TokenAccess): Promise<string>;
   /** Stop an API token from working. */
   revokeToken(id: string): Promise<void>;
+  /** The account's webhooks, oldest first. */
+  webhooks(): Promise<readonly Webhook[]>;
+  /** Make a webhook; returns the secret that signs its messages. */
+  createWebhook(url: string, topics: readonly string[]): Promise<string>;
+  /** Remove a webhook, turn it back on, or post a test message to it. */
+  webhookAction(id: string, action: WebhookAction): Promise<void>;
   /** One page of the history. */
   history(filter: HistoryFilter): Promise<HistoryPage>;
   /** How many tasks the user completed, by day and project. */

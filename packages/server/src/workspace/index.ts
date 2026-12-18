@@ -8,4 +8,5 @@ export {
   type ChangeSet,
   type CommandResult,
   type Deliver,
+  type Watch,
 } from "./workspace-service.js";
