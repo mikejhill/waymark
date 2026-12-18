@@ -1,0 +1,114 @@
+/** @file Runtime schemas for every entity, used to decode untrusted JSON at the sync boundary. */
+
+import type { Label, Project, SavedView, Section, Task } from "@waymark/core";
+import { z } from "zod";
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const timestamp = z.iso.datetime();
+const id = z.string().min(1).max(64);
+const orderKey = z.string().regex(/^[0-9A-Za-z]{1,64}$/);
+const color = z.string().min(1).max(32);
+
+const weekday = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+  z.literal(6),
+]);
+
+/** A recurrence rule. */
+export const recurrenceSchema = z.object({
+  basis: z.enum(["schedule", "completion"]),
+  frequency: z.enum(["hour", "day", "week", "month", "year"]),
+  interval: z.number().int().min(1).max(999),
+  weekdays: z.array(weekday).readonly(),
+  monthDays: z.array(z.number().int().min(-1).max(31)).readonly(),
+  nthWeekday: z
+    .object({ n: z.number().int().min(-1).max(5), weekday })
+    .nullable(),
+  month: z.number().int().min(1).max(12).nullable(),
+  anchor: isoDate,
+  until: isoDate.nullable(),
+});
+
+/** A due date. */
+export const dueSchema = z.object({
+  date: isoDate,
+  time: isoTime.nullable(),
+  recurrence: recurrenceSchema.nullable(),
+  text: z.string().max(200),
+});
+
+const base = {
+  id,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  deletedAt: timestamp.nullable(),
+};
+
+/** A task. */
+export const taskSchema = z.object({
+  ...base,
+  title: z.string().min(1).max(500),
+  description: z.string().max(16_000),
+  projectId: id,
+  sectionId: id.nullable(),
+  parentId: id.nullable(),
+  order: orderKey,
+  priority: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  labels: z.array(z.string().min(1).max(60)).max(50).readonly(),
+  due: dueSchema.nullable(),
+  deadline: isoDate.nullable(),
+  durationMinutes: z.number().int().min(1).max(1440).nullable(),
+  uncompletable: z.boolean(),
+  completedAt: timestamp.nullable(),
+  completionCount: z.number().int().min(0),
+  collapsed: z.boolean(),
+}) satisfies z.ZodType<Task>;
+
+/** A project. */
+export const projectSchema = z.object({
+  ...base,
+  name: z.string().min(1).max(120),
+  description: z.string().max(16_000),
+  color,
+  parentId: id.nullable(),
+  order: orderKey,
+  isInbox: z.boolean(),
+  favorite: z.boolean(),
+  archivedAt: timestamp.nullable(),
+  collapsed: z.boolean(),
+}) satisfies z.ZodType<Project>;
+
+/** A section. */
+export const sectionSchema = z.object({
+  ...base,
+  projectId: id,
+  name: z.string().min(1).max(120),
+  order: orderKey,
+  archivedAt: timestamp.nullable(),
+  collapsed: z.boolean(),
+}) satisfies z.ZodType<Section>;
+
+/** A label. */
+export const labelSchema = z.object({
+  ...base,
+  name: z.string().regex(/^[^\s@#{}]{1,60}$/),
+  color,
+  order: orderKey,
+  favorite: z.boolean(),
+}) satisfies z.ZodType<Label>;
+
+/** A saved view. */
+export const viewSchema = z.object({
+  ...base,
+  name: z.string().min(1).max(60),
+  query: z.string().min(1).max(1024),
+  color,
+  order: orderKey,
+  favorite: z.boolean(),
+}) satisfies z.ZodType<SavedView>;

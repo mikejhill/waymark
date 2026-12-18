@@ -1,0 +1,185 @@
+/** @file Filter terms: each term is compiled to a test when the query is parsed. */
+
+import {
+  compareDates,
+  formatIsoDate,
+  parseIsoDate,
+  parseTime,
+  type PlainDate,
+} from "../dates/index.js";
+import type { Priority, Project, Section, Task } from "../model/index.js";
+
+/** What evaluation needs besides the task: the current date and the entities tasks refer to by id. */
+export interface QueryContext {
+  readonly today: PlainDate;
+  readonly projects: ReadonlyMap<string, Project>;
+  readonly sections: ReadonlyMap<string, Section>;
+}
+
+/** A date comparison: on the date, before it, or after it. */
+export type DateOp = "on" | "before" | "after";
+
+/** A compiled filter term: a name for display and the test it applies. */
+export interface Term {
+  readonly type: string;
+  /** True when the task matches. */
+  test(task: Task, context: QueryContext): boolean;
+}
+
+/** Compare a number with a threshold by a date operator. */
+function byOp(difference: number, op: DateOp): boolean {
+  if (op === "on") {
+    return difference === 0;
+  }
+  return op === "before" ? difference < 0 : difference > 0;
+}
+
+/** Compare an ISO date with a term's date. */
+function compareIso(value: string, op: DateOp, date: PlainDate): boolean {
+  return byOp(compareDates(parseIsoDate(value), date), op);
+}
+
+/** Build a term from its type and test. */
+function term(type: string, test: Term["test"]): Term {
+  return { type, test };
+}
+
+/** Matches every task. */
+export const allTerm: Term = term("all", () => true);
+
+/** Due on, before, or after a date; compares times when both sides have one on the same day. */
+export function dueTerm(
+  op: DateOp,
+  date: PlainDate,
+  time: number | null,
+): Term {
+  const iso = formatIsoDate(date);
+  return term("due", (task) => {
+    if (task.due === null) {
+      return false;
+    }
+    if (time === null || task.due.time === null || task.due.date !== iso) {
+      return compareIso(task.due.date, op, date);
+    }
+    return byOp(parseTime(task.due.time) - time, op);
+  });
+}
+
+/** Due inside `[from, to]`; an open start includes overdue tasks. */
+export function dueWithinTerm(from: PlainDate | null, to: PlainDate): Term {
+  return term("dueWithin", (task) => {
+    if (task.due === null) {
+      return false;
+    }
+    const date = parseIsoDate(task.due.date);
+    const afterFrom = from === null || compareDates(date, from) >= 0;
+    return afterFrom && compareDates(date, to) <= 0;
+  });
+}
+
+/** Due before today. */
+export const overdueTerm: Term = term(
+  "overdue",
+  (task, { today }) =>
+    task.due !== null && compareDates(parseIsoDate(task.due.date), today) < 0,
+);
+
+/** No due date. */
+export const noDateTerm: Term = term("noDate", (task) => task.due === null);
+
+/** A due date without a time. */
+export const noTimeTerm: Term = term(
+  "noTime",
+  (task) => task.due?.time === null,
+);
+
+/** Deadline on, before, or after a date. */
+export function deadlineTerm(op: DateOp, date: PlainDate): Term {
+  return term(
+    "deadline",
+    (task) => task.deadline !== null && compareIso(task.deadline, op, date),
+  );
+}
+
+/** No deadline. */
+export const noDeadlineTerm: Term = term(
+  "noDeadline",
+  (task) => task.deadline === null,
+);
+
+/** Created on, before, or after a date (by the creation timestamp's date). */
+export function createdTerm(op: DateOp, date: PlainDate): Term {
+  return term("created", (task) =>
+    compareIso(task.createdAt.slice(0, 10), op, date),
+  );
+}
+
+/** A priority. */
+export function priorityTerm(value: Priority): Term {
+  return term("priority", (task) => task.priority === value);
+}
+
+/** Has a label matching the pattern. */
+export function labelTerm(pattern: RegExp): Term {
+  return term("label", (task) =>
+    task.labels.some((label) => pattern.test(label)),
+  );
+}
+
+/** Has no labels. */
+export const noLabelsTerm: Term = term(
+  "noLabels",
+  (task) => task.labels.length === 0,
+);
+
+/** In a project matching the pattern, or with `withChildren`, in any of its sub-projects. */
+export function projectTerm(pattern: RegExp, withChildren: boolean): Term {
+  return term("project", (task, { projects }) => {
+    let project = projects.get(task.projectId);
+    for (let depth = 0; project !== undefined && depth < 32; depth++) {
+      if (pattern.test(project.name)) {
+        return true;
+      }
+      project =
+        withChildren && project.parentId !== null
+          ? projects.get(project.parentId)
+          : undefined;
+    }
+    return false;
+  });
+}
+
+/** In a section matching the pattern. */
+export function sectionTerm(pattern: RegExp): Term {
+  return term("section", (task, { sections }) => {
+    const section =
+      task.sectionId === null ? undefined : sections.get(task.sectionId);
+    return section !== undefined && pattern.test(section.name);
+  });
+}
+
+/** Title or description contains the text, ignoring case. */
+export function searchTerm(text: string): Term {
+  const needle = text.toLowerCase();
+  return term("search", (task) =>
+    `${task.title}\n${task.description}`.toLowerCase().includes(needle),
+  );
+}
+
+/** Has a recurring due date. */
+export const recurringTerm: Term = term(
+  "recurring",
+  (task) => (task.due?.recurrence ?? null) !== null,
+);
+
+/** Is a sub-task. */
+export const subtaskTerm: Term = term(
+  "subtask",
+  (task) => task.parentId !== null,
+);
+
+/** Has no checkbox. */
+export const uncompletableTerm: Term = term(
+  "uncompletable",
+  (task) => task.uncompletable,
+);

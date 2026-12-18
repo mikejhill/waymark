@@ -1,0 +1,172 @@
+/** @file The task panel: edit a task as one line, add notes and sub-tasks, complete or delete it (P4, P8). */
+
+import { useMemo, type ReactElement } from "react";
+
+import type { Task } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import {
+  addTask,
+  editTaskLine,
+  lineContextFor,
+  localDate,
+  taskLineOf,
+  toggleComplete,
+  trash,
+  updateTask,
+  type AddDefaults,
+} from "../workspace/index.js";
+import { CaptureLine } from "./capture-line.js";
+import { useController } from "./controller.js";
+import { TaskRow } from "./task-row.js";
+
+/** Task panel settings. */
+export interface TaskPanelProps {
+  readonly task: Task;
+  readonly state: WorkspaceState;
+  readonly now: Date;
+  readonly onClose: () => void;
+}
+
+const SUBTASK_DEFAULTS: AddDefaults = {
+  projectId: null,
+  sectionId: null,
+  due: null,
+  labels: [],
+};
+
+/** Complete, delete, and close buttons. */
+function PanelActions(props: TaskPanelProps): ReactElement {
+  const controller = useController();
+  const { task } = props;
+  const done = task.completedAt !== null;
+  return (
+    <div className="panel-actions">
+      {task.uncompletable || task.deletedAt !== null ? null : (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            controller.run(
+              toggleComplete(controller.context(), task),
+              done ? "Reopened task" : "Completed task",
+            );
+          }}
+        >
+          {done ? "Reopen" : "Complete"}
+        </button>
+      )}
+      {task.deletedAt === null ? (
+        <button
+          type="button"
+          className="danger"
+          onClick={() => {
+            if (
+              controller.run(
+                trash(controller.context(), "task", task.id),
+                "Deleted task",
+              )
+            ) {
+              props.onClose();
+            }
+          }}
+        >
+          Delete
+        </button>
+      ) : null}
+      <button type="button" className="quiet" onClick={props.onClose}>
+        Close
+      </button>
+    </div>
+  );
+}
+
+/** The panel for one task. */
+export function TaskPanel(props: TaskPanelProps): ReactElement {
+  const controller = useController();
+  const { task, state, now } = props;
+  const context = useMemo(() => lineContextFor(state, now), [state, now]);
+  const line = taskLineOf(task, state, context);
+  const children = [...state.task.values()].filter(
+    (child) => child.parentId === task.id && child.deletedAt === null,
+  );
+  return (
+    <aside className="panel" aria-label="Task Details">
+      <CaptureLine
+        key={`${task.id}:${line}`}
+        context={context}
+        label="Task Line"
+        placeholder="Task title and details"
+        initial={line}
+        onSubmit={(draft) => {
+          controller.run(
+            editTaskLine(controller.context(), task, draft),
+            "Edited task",
+          );
+          return false;
+        }}
+      />
+      <p className="hint">
+        Edit the whole line and press Enter. Dates, #projects, @labels, and
+        p1–p4 work here too.
+      </p>
+      <label className="field">
+        <span>Description</span>
+        <textarea
+          key={task.id}
+          defaultValue={task.description}
+          rows={4}
+          placeholder="Notes, links, and context"
+          onBlur={(event) => {
+            const description = event.target.value;
+            if (description !== task.description) {
+              controller.run(
+                updateTask(controller.context(), task, { description }),
+                "Edited description",
+              );
+            }
+          }}
+        />
+      </label>
+      <section aria-label="Sub-tasks">
+        <h2 className="group-heading">
+          <span>Sub-tasks</span>
+          <span className="count">{String(children.length)}</span>
+        </h2>
+        <ul className="tasks">
+          {children.map((child) => (
+            <TaskRow
+              key={child.id}
+              task={child}
+              depth={0}
+              state={state}
+              today={localDate(now)}
+              selected={false}
+              showProject={false}
+              trashed={false}
+            />
+          ))}
+        </ul>
+        {task.deletedAt === null ? (
+          <CaptureLine
+            context={context}
+            label="Add Sub-task"
+            placeholder="Add a sub-task"
+            onSubmit={(draft) =>
+              controller.run(
+                addTask(controller.context(), draft, SUBTASK_DEFAULTS, {
+                  parentId: task.id,
+                }),
+                "Added sub-task",
+                {
+                  silent: true,
+                },
+              )
+            }
+          />
+        ) : null}
+      </section>
+      <PanelActions {...props} />
+    </aside>
+  );
+}

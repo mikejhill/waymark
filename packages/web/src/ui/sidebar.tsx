@@ -1,0 +1,259 @@
+/** @file The sidebar: built-in views, projects, labels, saved views, trash, and sync status. */
+
+import type { ReactElement } from "react";
+
+import { compareKeys, type Project } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import type { SyncStatus } from "../sync/index.js";
+import {
+  addLabel,
+  addProject,
+  hashOf,
+  resolveView,
+  todayCount,
+  type ViewRef,
+} from "../workspace/index.js";
+import { useController } from "./controller.js";
+import { InlineInput } from "./inline-input.js";
+
+/** Sidebar settings. */
+export interface SidebarProps {
+  readonly state: WorkspaceState;
+  readonly status: SyncStatus;
+  readonly current: ViewRef;
+  readonly now: Date;
+  readonly userName: string;
+  readonly onSearch: () => void;
+  readonly onSignOut: () => void;
+}
+
+/** A navigation link to a view. */
+function NavLink(props: {
+  readonly to: ViewRef;
+  readonly current: ViewRef;
+  readonly label: string;
+  readonly count?: number;
+  readonly depth?: number;
+}): ReactElement {
+  const href = hashOf(props.to);
+  const active = href === hashOf(props.current);
+  return (
+    <li>
+      <a
+        href={href}
+        className={`nav-link${active ? " active" : ""}`}
+        aria-current={active ? "page" : undefined}
+        style={{
+          paddingInlineStart: `${String(12 + (props.depth ?? 0) * 14)}px`,
+        }}
+      >
+        <span>{props.label}</span>
+        {props.count === undefined || props.count === 0 ? null : (
+          <span className="count">{String(props.count)}</span>
+        )}
+      </a>
+    </li>
+  );
+}
+
+/** Live, unarchived, non-Inbox projects as a depth-first list. */
+function projectTree(
+  state: WorkspaceState,
+): { project: Project; depth: number }[] {
+  const projects = [...state.project.values()]
+    .filter(
+      (project) =>
+        project.deletedAt === null &&
+        project.archivedAt === null &&
+        !project.isInbox,
+    )
+    .sort((a, b) => compareKeys(a.order, b.order));
+  const visit = (
+    parentId: string | null,
+    depth: number,
+  ): { project: Project; depth: number }[] =>
+    projects
+      .filter((project) => project.parentId === parentId)
+      .flatMap((project) => [
+        { project, depth },
+        ...visit(project.id, depth + 1),
+      ]);
+  return visit(null, 0);
+}
+
+/** The status line at the bottom of the sidebar (P3: honest about sync). */
+function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
+  const { status } = props;
+  const text: Record<SyncStatus["state"], string> = {
+    synced: "Synced",
+    queued: `Saving ${String(status.queued)}…`,
+    syncing: "Syncing…",
+    offline: "Offline",
+    signedOut: "Signed Out",
+    error: "Sync Error",
+  };
+  return (
+    <p
+      className={`sync sync-${status.state}`}
+      title={status.message ?? text[status.state]}
+      role="status"
+    >
+      <span className="dot" aria-hidden="true" />
+      {text[status.state]}
+    </p>
+  );
+}
+
+/** Projects with a button to add one. */
+function Projects(props: SidebarProps): ReactElement {
+  const controller = useController();
+  return (
+    <nav aria-label="Projects">
+      <h2 className="nav-heading">
+        Projects
+        <InlineInput
+          label="+"
+          className="quiet small"
+          placeholder="Project name"
+          onSubmit={(name) => {
+            controller.run(
+              addProject(controller.context(), name, null),
+              "Added project",
+              { silent: true },
+            );
+          }}
+        />
+      </h2>
+      <ul>
+        {projectTree(props.state).map(({ project, depth }) => (
+          <NavLink
+            key={project.id}
+            to={{ kind: "project", id: project.id }}
+            current={props.current}
+            label={project.name}
+            depth={depth}
+          />
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Labels and saved views. */
+function LabelsAndViews(props: SidebarProps): ReactElement {
+  const controller = useController();
+  const labels = [...props.state.label.values()]
+    .filter((label) => label.deletedAt === null)
+    .sort((a, b) => compareKeys(a.order, b.order));
+  const views = [...props.state.view.values()]
+    .filter((view) => view.deletedAt === null)
+    .sort((a, b) => compareKeys(a.order, b.order));
+  return (
+    <>
+      <nav aria-label="Views">
+        <h2 className="nav-heading">Views</h2>
+        <ul>
+          {views.map((view) => (
+            <NavLink
+              key={view.id}
+              to={{ kind: "saved", id: view.id }}
+              current={props.current}
+              label={view.name}
+            />
+          ))}
+        </ul>
+      </nav>
+      <nav aria-label="Labels">
+        <h2 className="nav-heading">
+          Labels
+          <InlineInput
+            label="+"
+            className="quiet small"
+            placeholder="Label name"
+            onSubmit={(name) => {
+              controller.run(
+                addLabel(controller.context(), name.replace(/^@/, "")),
+                "Added label",
+                { silent: true },
+              );
+            }}
+          />
+        </h2>
+        <ul>
+          {labels.map((label) => (
+            <NavLink
+              key={label.id}
+              to={{ kind: "label", name: label.name }}
+              current={props.current}
+              label={`@${label.name}`}
+            />
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+}
+
+/** The sidebar. */
+export function Sidebar(props: SidebarProps): ReactElement {
+  const inbox = resolveView(
+    props.state,
+    { kind: "builtin", id: "inbox" },
+    props.now,
+  );
+  return (
+    <aside className="sidebar">
+      <div className="brand">
+        <img src="/icon.svg" alt="" width={24} height={24} />
+        <span>Waymark</span>
+      </div>
+      <button type="button" className="search" onClick={props.onSearch}>
+        Search or Run a Command <kbd>Ctrl K</kbd>
+      </button>
+      <nav aria-label="Main">
+        <ul>
+          <NavLink
+            to={{ kind: "builtin", id: "inbox" }}
+            current={props.current}
+            label="Inbox"
+            count={inbox.count}
+          />
+          <NavLink
+            to={{ kind: "builtin", id: "today" }}
+            current={props.current}
+            label="Today"
+            count={todayCount(props.state, props.now)}
+          />
+          <NavLink
+            to={{ kind: "builtin", id: "upcoming" }}
+            current={props.current}
+            label="Upcoming"
+          />
+        </ul>
+      </nav>
+      <Projects {...props} />
+      <LabelsAndViews {...props} />
+      <div className="sidebar-footer">
+        <ul>
+          <NavLink
+            to={{ kind: "trash" }}
+            current={props.current}
+            label="Trash"
+          />
+        </ul>
+        <SyncLine status={props.status} />
+        <div className="user">
+          <span>{props.userName}</span>
+          <button
+            type="button"
+            className="quiet small"
+            onClick={props.onSignOut}
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

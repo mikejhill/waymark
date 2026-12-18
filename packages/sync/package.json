@@ -1,0 +1,29 @@
+{
+  "name": "@waymark/sync",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Waymark sync protocol: commands, validation, and the apply function shared by server and clients.",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@waymark/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@waymark/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

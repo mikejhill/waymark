@@ -1,0 +1,96 @@
+/** @file Test harness: an app over an in-memory store with a controllable clock. */
+
+import { AuthService } from "../src/auth/index.js";
+import { createApp } from "../src/http/index.js";
+import type { Clock } from "../src/shared/clock.js";
+import { Logger } from "../src/shared/logger.js";
+import { SqliteStore } from "../src/store/index.js";
+import { WorkspaceService } from "../src/workspace/index.js";
+
+/** A clock tests can move. */
+export class FakeClock implements Clock {
+  #time: number;
+
+  constructor(iso = "2026-12-17T09:00:00.000Z") {
+    this.#time = Date.parse(iso);
+  }
+
+  /** The current fake instant. */
+  now(): Date {
+    return new Date(this.#time);
+  }
+
+  /** Move forward by milliseconds. */
+  advance(ms: number): void {
+    this.#time += ms;
+  }
+}
+
+/** Everything a test needs. */
+export interface Harness {
+  readonly app: ReturnType<typeof createApp>;
+  readonly store: SqliteStore;
+  readonly workspace: WorkspaceService;
+  readonly clock: FakeClock;
+  readonly logs: string[];
+}
+
+/** Build a fresh app. */
+export function harness(webDir: string | null = null): Harness {
+  const clock = new FakeClock();
+  const store = new SqliteStore(":memory:");
+  const workspace = new WorkspaceService(store, clock);
+  const auth = new AuthService(store, clock, (userId) => {
+    workspace.initialize(userId);
+  });
+  const logs: string[] = [];
+  const logger = new Logger({ write: (text: string) => logs.push(text) }, () =>
+    clock.now(),
+  );
+  const app = createApp({
+    auth,
+    workspace,
+    logger,
+    webDir,
+    secureCookies: false,
+    version: "test",
+  });
+  return { app, store, workspace, clock, logs };
+}
+
+/** Send a JSON request with the client header and an optional cookie. */
+export async function send(
+  h: Harness,
+  method: string,
+  url: string,
+  body?: unknown,
+  cookie?: string,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "x-waymark-client": "test",
+  };
+  if (cookie !== undefined) {
+    headers["cookie"] = cookie;
+  }
+  return h.app.request(url, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+/** Read the session cookie a response set. */
+export function sessionCookie(response: Response): string {
+  const header = response.headers.get("set-cookie") ?? "";
+  return header.split(";")[0] ?? "";
+}
+
+/** Set up the owner and return the session cookie. */
+export async function signedIn(h: Harness): Promise<string> {
+  const response = await send(h, "POST", "/api/setup", {
+    name: "Mika",
+    password: "correct horse battery",
+  });
+  return sessionCookie(response);
+}

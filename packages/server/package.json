@@ -1,0 +1,25 @@
+{
+  "name": "@waymark/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Waymark server: HTTP API, sign-in, SQLite storage, and the sync change log.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "dev": "tsx watch --conditions=@waymark/source src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc",
+    "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "@waymark/core": "workspace:*",
+    "@waymark/sync": "workspace:*",
+    "hono": "5.0.3"
+  }
+}

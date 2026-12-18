@@ -1,0 +1,41 @@
+/** @file What the workspace screen offers its children: run commands, navigate, and select tasks. */
+
+import { createContext, useContext } from "react";
+
+import type { Command } from "@waymark/sync";
+
+import type { ActionContext, ViewRef } from "../workspace/index.js";
+
+/** How a command run is announced. */
+export interface RunOptions {
+  /** Skip the undo toast, for frequent actions such as adding a task. */
+  readonly silent?: boolean;
+}
+
+/** Actions shared by every part of the workspace screen. */
+export interface Controller {
+  /** A fresh action context for building commands. */
+  readonly context: () => ActionContext;
+  /** Apply commands; a label makes the action undoable and shows it in a toast. */
+  readonly run: (
+    commands: readonly Command[],
+    label: string | null,
+    options?: RunOptions,
+  ) => boolean;
+  readonly navigate: (ref: ViewRef) => void;
+  readonly openTask: (taskId: string | null) => void;
+  readonly selectTask: (taskId: string | null) => void;
+  readonly notify: (message: string) => void;
+}
+
+/** The controller from context. */
+export const ControllerContext = createContext<Controller | null>(null);
+
+/** The workspace controller. */
+export function useController(): Controller {
+  const controller = useContext(ControllerContext);
+  if (controller === null) {
+    throw new Error("useController needs a ControllerContext provider");
+  }
+  return controller;
+}

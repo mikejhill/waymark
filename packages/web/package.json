@@ -1,0 +1,29 @@
+{
+  "name": "@waymark/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Waymark web app: local-first task views, the capture line, and the command bar.",
+  "type": "module",
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && vite build",
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
+    "test": "vitest run --coverage",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@waymark/core": "workspace:*",
+    "@waymark/sync": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  }
+}

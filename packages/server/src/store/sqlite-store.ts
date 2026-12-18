@@ -1,0 +1,289 @@
+/** @file SQLite storage for users, sessions, entities, and the command log. */
+
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
+
+/** A stored user. */
+export interface UserRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly passwordHash: string;
+  readonly createdAt: string;
+  readonly rev: number;
+}
+
+/** A stored session. */
+export interface SessionRecord {
+  readonly userId: string;
+  readonly expiresAt: string;
+}
+
+/** A stored entity row; `data` is null for a purged entity's tombstone. */
+export interface EntityRow {
+  readonly kind: string;
+  readonly id: string;
+  readonly rev: number;
+  readonly data: string | null;
+}
+
+/** A previously applied command's outcome, for idempotent retries. */
+export interface CommandRecord {
+  readonly rev: number;
+  readonly error: string | null;
+}
+
+const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE users (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     password_hash TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     rev INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE sessions (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );
+   CREATE TABLE entities (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     id TEXT NOT NULL,
+     rev INTEGER NOT NULL,
+     data TEXT,
+     PRIMARY KEY (user_id, kind, id)
+   );
+   CREATE INDEX entities_by_rev ON entities (user_id, rev);
+   CREATE TABLE commands (
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     id TEXT NOT NULL,
+     rev INTEGER NOT NULL,
+     error TEXT,
+     PRIMARY KEY (user_id, id)
+   );`,
+];
+
+/** Read a string column. */
+function text(row: Record<string, SQLOutputValue>, column: string): string {
+  const value = row[column];
+  return typeof value === "string" ? value : String(value);
+}
+
+/** Read an integer column. */
+function integer(row: Record<string, SQLOutputValue>, column: string): number {
+  return Number(row[column]);
+}
+
+/** Read a nullable string column. */
+function nullableText(
+  row: Record<string, SQLOutputValue>,
+  column: string,
+): string | null {
+  const value = row[column];
+  return value === null || value === undefined ? null : String(value);
+}
+
+/** All persistent state of one Waymark instance, in one SQLite file. */
+export class SqliteStore {
+  readonly #db: DatabaseSync;
+
+  /**
+   * Open (creating if needed) the database in `dataDir`, or an in-memory one for `:memory:`.
+   */
+  constructor(dataDir: string) {
+    if (dataDir === ":memory:") {
+      this.#db = new DatabaseSync(":memory:");
+    } else {
+      mkdirSync(dataDir, { recursive: true });
+      this.#db = new DatabaseSync(path.join(dataDir, "waymark.db"));
+      this.#db.exec("PRAGMA journal_mode = WAL");
+    }
+    this.#db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000");
+    this.#migrate();
+  }
+
+  /** Apply schema migrations not yet recorded in `user_version`. */
+  #migrate(): void {
+    const row = this.#db.prepare("PRAGMA user_version").get();
+    const version = row === undefined ? 0 : integer(row, "user_version");
+    MIGRATIONS.slice(version).forEach((sql, offset) => {
+      this.transaction(() => {
+        this.#db.exec(sql);
+        this.#db.exec(`PRAGMA user_version = ${String(version + offset + 1)}`);
+      });
+    });
+  }
+
+  /** Run `work` in a transaction, rolling back if it throws. */
+  transaction<T>(work: () => T): T {
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = work();
+      this.#db.exec("COMMIT");
+      return result;
+    } catch (error: unknown) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /** Close the database. */
+  close(): void {
+    this.#db.close();
+  }
+
+  // ------------------------------------------------------------ users
+
+  /** How many users exist. */
+  countUsers(): number {
+    const row = this.#db.prepare("SELECT COUNT(*) AS n FROM users").get();
+    return row === undefined ? 0 : integer(row, "n");
+  }
+
+  /** Every user id. */
+  userIds(): string[] {
+    return this.#db
+      .prepare("SELECT id FROM users")
+      .all()
+      .map((row) => text(row, "id"));
+  }
+
+  /** Insert a user. */
+  insertUser(user: UserRecord): void {
+    this.#db
+      .prepare(
+        "INSERT INTO users (id, name, password_hash, created_at, rev) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(user.id, user.name, user.passwordHash, user.createdAt, user.rev);
+  }
+
+  /** Find a user by id or by name (ignoring case). */
+  findUser(by: { id: string } | { name: string }): UserRecord | null {
+    const row =
+      "id" in by
+        ? this.#db.prepare("SELECT * FROM users WHERE id = ?").get(by.id)
+        : this.#db.prepare("SELECT * FROM users WHERE name = ?").get(by.name);
+    if (row === undefined) {
+      return null;
+    }
+    return {
+      id: text(row, "id"),
+      name: text(row, "name"),
+      passwordHash: text(row, "password_hash"),
+      createdAt: text(row, "created_at"),
+      rev: integer(row, "rev"),
+    };
+  }
+
+  /** Set a user's current revision. */
+  setUserRev(userId: string, rev: number): void {
+    this.#db.prepare("UPDATE users SET rev = ? WHERE id = ?").run(rev, userId);
+  }
+
+  // ------------------------------------------------------------ sessions
+
+  /** Store a session by the hash of its token. */
+  insertSession(
+    tokenHash: string,
+    userId: string,
+    createdAt: string,
+    expiresAt: string,
+  ): void {
+    this.#db
+      .prepare(
+        "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+      )
+      .run(tokenHash, userId, createdAt, expiresAt);
+  }
+
+  /** Find a session by the hash of its token. */
+  findSession(tokenHash: string): SessionRecord | null {
+    const row = this.#db
+      .prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?")
+      .get(tokenHash);
+    return row === undefined
+      ? null
+      : { userId: text(row, "user_id"), expiresAt: text(row, "expires_at") };
+  }
+
+  /** Remove a session. */
+  deleteSession(tokenHash: string): void {
+    this.#db
+      .prepare("DELETE FROM sessions WHERE token_hash = ?")
+      .run(tokenHash);
+  }
+
+  /** Remove sessions that expired before `now`. */
+  deleteExpiredSessions(now: string): void {
+    this.#db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  }
+
+  // ------------------------------------------------------------ entities
+
+  /** Every live (not purged) entity row of a user. */
+  liveEntities(userId: string): EntityRow[] {
+    return this.#db
+      .prepare(
+        "SELECT kind, id, rev, data FROM entities WHERE user_id = ? AND data IS NOT NULL",
+      )
+      .all(userId)
+      .map((row) => this.#entityRow(row));
+  }
+
+  /** Entity rows (including tombstones) changed after `rev`, oldest first. */
+  entitiesSince(userId: string, rev: number): EntityRow[] {
+    return this.#db
+      .prepare(
+        "SELECT kind, id, rev, data FROM entities WHERE user_id = ? AND rev > ? ORDER BY rev",
+      )
+      .all(userId, rev)
+      .map((row) => this.#entityRow(row));
+  }
+
+  /** Insert or replace an entity row. */
+  putEntity(userId: string, row: EntityRow): void {
+    this.#db
+      .prepare(
+        `INSERT INTO entities (user_id, kind, id, rev, data) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, data = excluded.data`,
+      )
+      .run(userId, row.kind, row.id, row.rev, row.data);
+  }
+
+  /** Map a result row to an entity row. */
+  #entityRow(row: Record<string, SQLOutputValue>): EntityRow {
+    return {
+      kind: text(row, "kind"),
+      id: text(row, "id"),
+      rev: integer(row, "rev"),
+      data: nullableText(row, "data"),
+    };
+  }
+
+  // ------------------------------------------------------------ command log
+
+  /** Find a command a user already sent. */
+  findCommand(userId: string, commandId: string): CommandRecord | null {
+    const row = this.#db
+      .prepare("SELECT rev, error FROM commands WHERE user_id = ? AND id = ?")
+      .get(userId, commandId);
+    return row === undefined
+      ? null
+      : { rev: integer(row, "rev"), error: nullableText(row, "error") };
+  }
+
+  /** Record a command's outcome. */
+  insertCommand(
+    userId: string,
+    commandId: string,
+    record: CommandRecord,
+  ): void {
+    this.#db
+      .prepare(
+        "INSERT INTO commands (user_id, id, rev, error) VALUES (?, ?, ?, ?)",
+      )
+      .run(userId, commandId, record.rev, record.error);
+  }
+}

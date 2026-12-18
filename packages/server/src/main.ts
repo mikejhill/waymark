@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/** @file Composition root: read configuration, open storage, and serve HTTP. */
+
+import { createRequire } from "node:module";
+
+import { serve } from "@hono/node-server";
+
+import { AuthService } from "./auth/index.js";
+import { createApp } from "./http/index.js";
+import { systemClock } from "./shared/clock.js";
+import { loadConfig } from "./shared/config.js";
+import { Logger } from "./shared/logger.js";
+import { SqliteStore } from "./store/index.js";
+import { WorkspaceService } from "./workspace/index.js";
+
+const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
+
+const metadata: unknown = createRequire(import.meta.url)("../package.json");
+const version =
+  typeof metadata === "object" &&
+  metadata !== null &&
+  "version" in metadata &&
+  typeof metadata.version === "string"
+    ? metadata.version
+    : "unknown";
+
+const logger = new Logger(process.stderr);
+const config = loadConfig(process.env, process.cwd());
+const store = new SqliteStore(config.dataDir);
+const workspace = new WorkspaceService(store, systemClock);
+const auth = new AuthService(store, systemClock, (userId) => {
+  workspace.initialize(userId);
+});
+
+const housekeeping = (): void => {
+  auth.cleanUp();
+  const purged = workspace.purgeExpiredTrash();
+  if (purged > 0) {
+    logger.log("info", "Purged expired trash", { purged });
+  }
+};
+housekeeping();
+setInterval(housekeeping, HOUSEKEEPING_MS).unref();
+
+const app = createApp({
+  auth,
+  workspace,
+  logger,
+  webDir: config.webDir,
+  secureCookies: config.secureCookies,
+  version,
+});
+const server = serve(
+  { fetch: app.fetch, hostname: config.host, port: config.port },
+  (info) => {
+    logger.log("info", "Waymark is listening", {
+      url: `http://${config.host}:${String(info.port)}`,
+      dataDir: config.dataDir,
+      version,
+    });
+  },
+);
+
+const shutdown = (): void => {
+  server.close(() => {
+    store.close();
+  });
+};
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

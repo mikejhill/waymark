@@ -1,0 +1,8 @@
+/** @file Public surface of the workspace feature: views, actions, and display helpers. */
+
+export * from "./actions.js";
+export * from "./context.js";
+export * from "./display.js";
+export * from "./views.js";
+export * from "./routes.js";
+export * from "./shortcuts.js";

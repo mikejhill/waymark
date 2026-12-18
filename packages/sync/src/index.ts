@@ -1,0 +1,37 @@
+/** @file Public API of the Waymark sync protocol. */
+
+export { applyCommand, inverseOf, type Applied } from "./apply.js";
+export {
+  commandSchema,
+  decodeCommand,
+  type Command,
+  type CommandType,
+  type PutTarget,
+  type UpdateTarget,
+} from "./commands.js";
+export { CommandError, type CommandErrorCode } from "./errors.js";
+export {
+  dueSchema,
+  labelSchema,
+  projectSchema,
+  recurrenceSchema,
+  sectionSchema,
+  taskSchema,
+  viewSchema,
+} from "./schemas.js";
+export {
+  ENTITY_KINDS,
+  emptyState,
+  inboxOf,
+  withChange,
+  type Change,
+  type Entity,
+  type EntityKind,
+  type EntityMap,
+  type WorkspaceState,
+} from "./state.js";
+export {
+  MAX_PROJECT_DEPTH,
+  MAX_TASK_DEPTH,
+  validateChanges,
+} from "./validate.js";

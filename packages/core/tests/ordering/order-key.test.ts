@@ -1,0 +1,41 @@
+/** @file Tests for fractional ordering keys. */
+
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+
+import { compareKeys, keyBetween, ValidationError } from "../../src/index.js";
+
+describe("ordering keys", () => {
+  it("creates a first key with room on both sides", () => {
+    const first = keyBetween(null, null);
+    expect(compareKeys(keyBetween(null, first), first)).toBe(-1);
+    expect(compareKeys(keyBetween(first, null), first)).toBe(1);
+  });
+
+  it("always finds a key strictly between two keys", () => {
+    void fc.assert(
+      fc.property(
+        fc.array(fc.boolean(), { minLength: 1, maxLength: 60 }),
+        (choices) => {
+          let low: string | null = null;
+          let high: string | null = null;
+          for (const goLow of choices) {
+            const key = keyBetween(low, high);
+            expect(low === null || low < key).toBe(true);
+            expect(high === null || key < high).toBe(true);
+            expect(key.endsWith("0")).toBe(false);
+            if (goLow) {
+              high = key;
+            } else {
+              low = key;
+            }
+          }
+        },
+      ),
+    );
+  });
+
+  it("refuses bounds in the wrong order", () => {
+    expect(() => keyBetween("b", "a")).toThrow(ValidationError);
+  });
+});

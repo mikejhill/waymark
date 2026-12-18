@@ -14,8 +14,8 @@ what changes next. The self-hosted alternatives keep the data local but give up 
 speed, the natural language capture, and the depth of filtering and recurrence that
 make a task manager worth opening every day.
 
-**The promise:** *Capture anything in one line, find it with one query, and keep it
-all on your own server.*
+**The promise:** _Capture anything in one line, find it with one query, and keep it
+all on your own server._
 
 ## Principles
 
@@ -83,12 +83,12 @@ A TypeScript workspace. The domain core is pure and shared by the server and the
 browser, so the parser, recurrence engine, and query evaluator behave the same
 online and offline.
 
-| Package | Responsibility | May depend on |
-| --- | --- | --- |
-| `core` | Domain types, task line grammar, date and recurrence engine, query language, ordering keys, sorting and grouping | Nothing outside the standard library |
-| `sync` | Command and change-log protocol: command types, validation, and the apply function shared by server and client | `core` |
-| `server` | HTTP API, authentication, SQLite storage, change log, reminders, export and import | `core`, `sync` |
-| `web` | Browser app: local store, offline command queue, views, command bar, keyboard layer | `core`, `sync` |
+| Package  | Responsibility                                                                                                   | May depend on                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `core`   | Domain types, task line grammar, date and recurrence engine, query language, ordering keys, sorting and grouping | Nothing outside the standard library |
+| `sync`   | Command and change-log protocol: command types, validation, and the apply function shared by server and client   | `core`                               |
+| `server` | HTTP API, authentication, SQLite storage, change log, reminders, export and import                               | `core`, `sync`                       |
+| `web`    | Browser app: local store, offline command queue, views, command bar, keyboard layer                              | `core`, `sync`                       |
 
 **Main flow:** the user types a line in the web app. `core` parses it into a task
 draft. The app turns the draft into an `add` command, applies it to its local store
@@ -99,13 +99,13 @@ and apply them the same way.
 
 ## Prior Art
 
-| Project | What we take | Why this project is still needed |
-| --- | --- | --- |
-| Vikunja | Proof that a self-hosted task server with a web client works for households and teams | Thinner natural language capture and recurrence; no offline-first client |
-| Taskwarrior | A real query language and the idea that every report is a filter | Command line only, single user, no web or mobile experience |
-| todo.txt | Plain text as a durable, portable task format | No structure beyond one flat file; no recurrence engine, reminders, or sharing |
-| OmniFocus | Saved perspectives as first-class views | Proprietary, Apple only, not self-hosted |
-| Things | Calm, uncluttered presentation and restraint with color | Proprietary, Apple only, no sharing, no query language |
+| Project     | What we take                                                                          | Why this project is still needed                                               |
+| ----------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Vikunja     | Proof that a self-hosted task server with a web client works for households and teams | Thinner natural language capture and recurrence; no offline-first client       |
+| Taskwarrior | A real query language and the idea that every report is a filter                      | Command line only, single user, no web or mobile experience                    |
+| todo.txt    | Plain text as a durable, portable task format                                         | No structure beyond one flat file; no recurrence engine, reminders, or sharing |
+| OmniFocus   | Saved perspectives as first-class views                                               | Proprietary, Apple only, not self-hosted                                       |
+| Things      | Calm, uncluttered presentation and restraint with color                               | Proprietary, Apple only, no sharing, no query language                         |
 
 ## Out of Scope
 

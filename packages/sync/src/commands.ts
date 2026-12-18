@@ -1,0 +1,131 @@
+/** @file Commands: the only way state changes, on the server and in every client. */
+
+import { z } from "zod";
+
+import {
+  labelSchema,
+  projectSchema,
+  sectionSchema,
+  taskSchema,
+  viewSchema,
+} from "./schemas.js";
+
+const commandId = z.string().min(1).max(64);
+const at = z.iso.datetime();
+const entityId = z.string().min(1).max(64);
+const kind = z.enum(["task", "project", "section", "label", "view"]);
+
+const editable = {
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+} as const;
+
+const putValue = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("task"), value: taskSchema }),
+  z.object({ kind: z.literal("project"), value: projectSchema }),
+  z.object({ kind: z.literal("section"), value: sectionSchema }),
+  z.object({ kind: z.literal("label"), value: labelSchema }),
+  z.object({ kind: z.literal("view"), value: viewSchema }),
+]);
+
+const updateValue = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("task"),
+    id: entityId,
+    changes: taskSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("project"),
+    id: entityId,
+    changes: projectSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("section"),
+    id: entityId,
+    changes: sectionSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("label"),
+    id: entityId,
+    changes: labelSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("view"),
+    id: entityId,
+    changes: viewSchema.omit(editable).partial(),
+  }),
+]);
+
+/** Every command, discriminated by `type`. */
+export const commandSchema = z.discriminatedUnion("type", [
+  /** Create or replace a whole entity. */
+  z.object({ id: commandId, type: z.literal("put"), target: putValue }),
+  /** Change some fields of an entity. */
+  z.object({
+    id: commandId,
+    type: z.literal("update"),
+    at,
+    target: updateValue,
+  }),
+  /** Move an entity and its dependents to the trash. */
+  z.object({ id: commandId, type: z.literal("delete"), at, kind, entityId }),
+  /** Bring an entity and the dependents trashed with it back from the trash. */
+  z.object({ id: commandId, type: z.literal("restore"), at, kind, entityId }),
+  /** Remove an entity and its dependents permanently. */
+  z.object({ id: commandId, type: z.literal("purge"), kind, entityId }),
+  /** Complete a task, or advance a recurring one; `today` is the client's local date. */
+  z.object({
+    id: commandId,
+    type: z.literal("complete"),
+    at,
+    taskId: entityId,
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+  /** Complete a recurring task without scheduling another occurrence. */
+  z.object({
+    id: commandId,
+    type: z.literal("completeForever"),
+    at,
+    taskId: entityId,
+  }),
+  /** Reopen a completed task. */
+  z.object({
+    id: commandId,
+    type: z.literal("uncomplete"),
+    at,
+    taskId: entityId,
+  }),
+]);
+
+/** A decoded command. */
+export type Command = z.infer<typeof commandSchema>;
+
+/** The `type` of a command. */
+export type CommandType = Command["type"];
+
+/** Field changes for one entity kind. */
+export type UpdateTarget = z.infer<typeof updateValue>;
+
+/** A whole entity for a `put` command. */
+export type PutTarget = z.infer<typeof putValue>;
+
+/**
+ * Decode untrusted JSON into a command.
+ * @returns The command, or the first validation problem as text.
+ */
+export function decodeCommand(
+  input: unknown,
+): { ok: true; command: Command } | { ok: false; error: string } {
+  const result = commandSchema.safeParse(input);
+  if (result.success) {
+    return { ok: true, command: result.data };
+  }
+  const issue = result.error.issues[0];
+  const path = issue?.path.join(".") ?? "";
+  return {
+    ok: false,
+    error: `${path === "" ? "command" : path}: ${issue?.message ?? "invalid"}`,
+  };
+}

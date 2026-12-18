@@ -1,0 +1,28 @@
+/** @file Vitest configuration for the web app's logic (components are covered by Playwright). */
+
+import { defineConfig } from "vitest/config";
+
+const conditions = ["@waymark/source"];
+
+export default defineConfig({
+  resolve: { conditions },
+  ssr: { resolve: { conditions } },
+  test: {
+    include: ["tests/**/*.test.ts"],
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+    sequence: { shuffle: true },
+    coverage: {
+      provider: "v8",
+      include: ["src/sync/**/*.ts", "src/workspace/**/*.ts"],
+      exclude: [
+        "src/**/index.ts",
+        "src/sync/idb-storage.ts",
+        "src/sync/http-transport.ts",
+      ],
+      reporter: ["text-summary", "lcov"],
+      thresholds: { lines: 90, branches: 85, functions: 90, statements: 90 },
+    },
+  },
+});

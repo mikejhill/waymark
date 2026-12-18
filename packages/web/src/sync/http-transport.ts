@@ -1,0 +1,122 @@
+/** @file The Transport over fetch, against the same origin's /api. */
+
+import type { Command } from "@waymark/sync";
+
+import {
+  OfflineError,
+  ServerError,
+  type ChangeSet,
+  type SendResult,
+  type SessionInfo,
+  type SessionUser,
+  type Transport,
+} from "./ports.js";
+
+/** A string value, or the fallback for anything else. */
+function text(value: unknown, fallback: string): string {
+  return typeof value === "string" && value !== "" ? value : fallback;
+}
+
+/** Read an error body's code and message, falling back to the status text. */
+async function failure(response: Response): Promise<ServerError> {
+  try {
+    const body: unknown = await response.json();
+    const error: unknown =
+      typeof body === "object" && body !== null && "error" in body
+        ? body.error
+        : null;
+    if (typeof error === "object" && error !== null) {
+      const code = "code" in error ? error.code : null;
+      const message = "message" in error ? error.message : null;
+      return new ServerError(
+        response.status,
+        text(code, "error"),
+        text(message, response.statusText),
+      );
+    }
+  } catch {
+    // Not JSON; use the status text below.
+  }
+  return new ServerError(
+    response.status,
+    "error",
+    response.statusText || `The server answered ${String(response.status)}`,
+  );
+}
+
+/** Calls the Waymark API with fetch. Responses are trusted as the server's own JSON. */
+export class HttpTransport implements Transport {
+  readonly #base: string;
+
+  constructor(base = "") {
+    this.#base = base;
+  }
+
+  /** Send a request and decode the JSON answer. */
+  async #request<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.#base}${path}`, {
+        method,
+        credentials: "same-origin",
+        headers: {
+          "content-type": "application/json",
+          "x-waymark-client": "web",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch {
+      throw new OfflineError("Can't reach the server");
+    }
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    return (await response.json()) as T;
+  }
+
+  /** Who is signed in. */
+  session(): Promise<SessionInfo> {
+    return this.#request("GET", "/api/session");
+  }
+
+  /** Create the owner account. */
+  async setup(name: string, password: string): Promise<SessionUser> {
+    return (
+      await this.#request<{ user: SessionUser }>("POST", "/api/setup", {
+        name,
+        password,
+      })
+    ).user;
+  }
+
+  /** Sign in. */
+  async signIn(name: string, password: string): Promise<SessionUser> {
+    return (
+      await this.#request<{ user: SessionUser }>("POST", "/api/sign-in", {
+        name,
+        password,
+      })
+    ).user;
+  }
+
+  /** Sign out. */
+  async signOut(): Promise<void> {
+    await this.#request("POST", "/api/sign-out", {});
+  }
+
+  /** Fetch changes after `since`. */
+  changes(since: number): Promise<ChangeSet> {
+    return this.#request("GET", `/api/sync/changes?since=${String(since)}`);
+  }
+
+  /** Send commands and fetch changes after `since`. */
+  send(commands: readonly Command[], since: number): Promise<SendResult> {
+    return this.#request("POST", `/api/sync/commands?since=${String(since)}`, {
+      commands,
+    });
+  }
+}

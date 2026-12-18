@@ -1,0 +1,71 @@
+/** @file Server configuration decoded from environment variables. */
+
+import path from "node:path";
+
+import { AppError } from "@waymark/core";
+
+/** Decoded server settings. */
+export interface ServerConfig {
+  readonly dataDir: string;
+  readonly host: string;
+  readonly port: number;
+  /** Directory of the built web app, or null to serve the API only. */
+  readonly webDir: string | null;
+  /** Mark session cookies `Secure`; set when the server is reached over HTTPS. */
+  readonly secureCookies: boolean;
+}
+
+/** A configuration value is missing or malformed. */
+export class ConfigError extends AppError {}
+
+/** Read a boolean variable. */
+function readBoolean(
+  name: string,
+  value: string | undefined,
+  fallback: boolean,
+): boolean {
+  if (value === undefined || value === "") {
+    return fallback;
+  }
+  if (value === "true" || value === "1") {
+    return true;
+  }
+  if (value === "false" || value === "0") {
+    return false;
+  }
+  throw new ConfigError(`${name} must be true or false, not "${value}"`);
+}
+
+/** Read a TCP port. */
+function readPort(value: string | undefined): number {
+  const port = Number(value ?? "8080");
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new ConfigError(
+      `WAYMARK_PORT must be a port number, not "${value ?? ""}"`,
+    );
+  }
+  return port;
+}
+
+/**
+ * Decode settings from the environment.
+ * @throws ConfigError naming the variable that is wrong.
+ */
+export function loadConfig(
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+): ServerConfig {
+  const webDir = env["WAYMARK_WEB_DIR"];
+  return {
+    dataDir: path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data"),
+    host: env["WAYMARK_HOST"] ?? "0.0.0.0",
+    port: readPort(env["WAYMARK_PORT"]),
+    webDir:
+      webDir === undefined || webDir === "" ? null : path.resolve(cwd, webDir),
+    secureCookies: readBoolean(
+      "WAYMARK_SECURE_COOKIES",
+      env["WAYMARK_SECURE_COOKIES"],
+      false,
+    ),
+  };
+}

@@ -1,0 +1,226 @@
+/** @file In-memory stand-ins for the server, device storage, and timers. */
+
+import type { Project } from "@waymark/core";
+import {
+  applyCommand,
+  CommandError,
+  emptyState,
+  withChange,
+  type Change,
+  type Command,
+  type WorkspaceState,
+} from "@waymark/sync";
+
+import {
+  OfflineError,
+  ServerError,
+  type ChangeSet,
+  type SendResult,
+  type SessionInfo,
+  type SessionUser,
+  type Snapshot,
+  type SnapshotStorage,
+  type Timers,
+  type Transport,
+} from "../src/sync/index.js";
+
+export const NOW = new Date(2026, 11, 17, 9, 30);
+export const AT = "2026-12-17T09:00:00.000Z";
+
+/** The Inbox every workspace starts with. */
+export const INBOX: Project = {
+  id: "inbox",
+  name: "Inbox",
+  description: "",
+  color: "slate",
+  parentId: null,
+  order: "V",
+  isInbox: true,
+  favorite: false,
+  archivedAt: null,
+  collapsed: false,
+  createdAt: AT,
+  updatedAt: AT,
+  deletedAt: null,
+};
+
+/** A server that applies commands like the real one, with switches for failures. */
+export class FakeServer implements Transport {
+  state: WorkspaceState = withChange(emptyState(), {
+    kind: "project",
+    id: INBOX.id,
+    entity: INBOX,
+  });
+  log: { rev: number; change: Change }[] = [
+    { rev: 1, change: { kind: "project", id: INBOX.id, entity: INBOX } },
+  ];
+  rev = 1;
+  offline = false;
+  signedOut = false;
+  failure: Error | null = null;
+  received: Command[] = [];
+
+  /** Throw the configured failure, if any. */
+  #check(): void {
+    if (this.offline) {
+      throw new OfflineError("offline");
+    }
+    if (this.signedOut) {
+      throw new ServerError(401, "unauthorized", "Sign in to continue");
+    }
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+  }
+
+  /** Apply a command as if another device sent it. */
+  apply(command: Command): void {
+    const result = applyCommand(this.state, command);
+    this.state = result.state;
+    for (const change of result.changes) {
+      this.rev++;
+      this.log.push({ rev: this.rev, change });
+    }
+  }
+
+  /**
+   *
+   */
+  session(): Promise<SessionInfo> {
+    return Promise.resolve({
+      setupRequired: false,
+      user: { id: "u1", name: "Sam" },
+    });
+  }
+
+  /**
+   *
+   */
+  setup(name: string): Promise<SessionUser> {
+    return Promise.resolve({ id: "u1", name });
+  }
+
+  /**
+   *
+   */
+  signIn(name: string): Promise<SessionUser> {
+    return Promise.resolve({ id: "u1", name });
+  }
+
+  /**
+   *
+   */
+  signOut(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /**
+   *
+   */
+  changes(since: number): Promise<ChangeSet> {
+    this.#check();
+    const changes = this.log
+      .filter((entry) => entry.rev > since)
+      .map((entry) => entry.change);
+    return Promise.resolve({ rev: this.rev, reset: since === 0, changes });
+  }
+
+  /**
+   *
+   */
+  async send(commands: readonly Command[], since: number): Promise<SendResult> {
+    this.#check();
+    const results = commands.map((command) => {
+      this.received.push(command);
+      try {
+        this.apply(command);
+        return { id: command.id, status: "applied" as const, error: null };
+      } catch (error: unknown) {
+        if (error instanceof CommandError) {
+          return {
+            id: command.id,
+            status: "rejected" as const,
+            error: error.message,
+          };
+        }
+        throw error;
+      }
+    });
+    return { ...(await this.changes(since)), results };
+  }
+}
+
+/** Device storage in memory. */
+export class MemoryStorage implements SnapshotStorage {
+  snapshot: Snapshot | null = null;
+
+  /**
+   *
+   */
+  load(): Promise<Snapshot | null> {
+    return Promise.resolve(this.snapshot);
+  }
+
+  /**
+   *
+   */
+  save(snapshot: Snapshot): Promise<void> {
+    this.snapshot = snapshot;
+    return Promise.resolve();
+  }
+
+  /**
+   *
+   */
+  clear(): Promise<void> {
+    this.snapshot = null;
+    return Promise.resolve();
+  }
+}
+
+/** Timers that run only when the test says so. */
+export class ManualTimers implements Timers {
+  readonly scheduled = new Map<number, { callback: () => void; ms: number }>();
+  #next = 0;
+
+  /**
+   *
+   */
+  setTimeout(callback: () => void, ms: number): unknown {
+    this.#next++;
+    this.scheduled.set(this.#next, { callback, ms });
+    return this.#next;
+  }
+
+  /**
+   *
+   */
+  clearTimeout(handle: unknown): void {
+    if (typeof handle === "number") {
+      this.scheduled.delete(handle);
+    }
+  }
+
+  /** The delays of every scheduled callback. */
+  delays(): number[] {
+    return [...this.scheduled.values()].map((entry) => entry.ms);
+  }
+
+  /** Run every scheduled callback once. */
+  runAll(): void {
+    const entries = [...this.scheduled.entries()];
+    this.scheduled.clear();
+    for (const [, entry] of entries) {
+      entry.callback();
+    }
+  }
+}
+
+/** Sequential ids: id1, id2, … */
+export function idSource(prefix = "id"): () => string {
+  let count = 0;
+  return () => {
+    count++;
+    return `${prefix}${String(count)}`;
+  };
+}

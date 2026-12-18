@@ -6,14 +6,14 @@ check followed by a dot, the next waymark ahead.
 
 ## Assets
 
-| File | Use |
-| --- | --- |
-| `icon.svg` | Square master; the source of every raster |
-| `wordmark-light.svg`, `wordmark-dark.svg` | Icon and name for light and dark surfaces; letters are drawn paths, not font text |
-| `icon-<size>.png` | Transparent exports at 16, 24, 32, 48, 64, 128, 256, and 512 px |
-| `wordmark-light.png`, `wordmark-dark.png` | 2x raster wordmarks |
-| `waymark.ico` | Multi-size favicon |
-| `social-preview.svg`, `social-preview.png` | 1280x640 repository social image |
+| File                                       | Use                                                                               |
+| ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `icon.svg`                                 | Square master; the source of every raster                                         |
+| `wordmark-light.svg`, `wordmark-dark.svg`  | Icon and name for light and dark surfaces; letters are drawn paths, not font text |
+| `icon-<size>.png`                          | Transparent exports at 16, 24, 32, 48, 64, 128, 256, and 512 px                   |
+| `wordmark-light.png`, `wordmark-dark.png`  | 2x raster wordmarks                                                               |
+| `waymark.ico`                              | Multi-size favicon                                                                |
+| `social-preview.svg`, `social-preview.png` | 1280x640 repository social image                                                  |
 
 Runtime copies: the web app serves `icon.svg`, `icon-192` and `icon-512` equivalents,
 and `waymark.ico` from `packages/web/public/`.

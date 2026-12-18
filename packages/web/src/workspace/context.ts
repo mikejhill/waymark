@@ -1,0 +1,75 @@
+/** @file The parsing and query context for the current user, built from the workspace state. */
+
+import type { LineContext, PlainDate, QueryContext } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+/** The local calendar date of an instant. */
+export function localDate(now: Date): PlainDate {
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    day: now.getDate(),
+  };
+}
+
+/** Minutes since local midnight. */
+export function localMinutes(now: Date): number {
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+/** Live (not trashed or archived) project names, and section names by lowercase project name; "" holds the default project's. */
+function names(
+  state: WorkspaceState,
+  defaultProjectId: string | null,
+): Pick<LineContext, "projects" | "sections"> {
+  const projects = [...state.project.values()].filter(
+    (p) => p.deletedAt === null && p.archivedAt === null,
+  );
+  const sections = new Map<string, string[]>();
+  for (const section of state.section.values()) {
+    const project = state.project.get(section.projectId);
+    if (project !== undefined && section.deletedAt === null) {
+      const key = project.name.toLowerCase();
+      sections.set(key, [...(sections.get(key) ?? []), section.name]);
+    }
+  }
+  const fallback =
+    projects.find((p) => p.id === defaultProjectId) ??
+    projects.find((p) => p.isInbox);
+  sections.set(
+    "",
+    fallback === undefined
+      ? []
+      : (sections.get(fallback.name.toLowerCase()) ?? []),
+  );
+  return { projects: projects.map((p) => p.name), sections };
+}
+
+/** The context the task line parser needs; `/section` alone looks in the default project, else the Inbox. */
+export function lineContextFor(
+  state: WorkspaceState,
+  now: Date,
+  disabled: readonly number[] = [],
+  defaultProjectId: string | null = null,
+): LineContext {
+  return {
+    today: localDate(now),
+    nowMinutes: localMinutes(now),
+    dateOrder: "mdy",
+    weekStart: 1,
+    disabled,
+    ...names(state, defaultProjectId),
+  };
+}
+
+/** The context queries are evaluated in. */
+export function queryContextFor(
+  state: WorkspaceState,
+  now: Date,
+): QueryContext {
+  return {
+    today: localDate(now),
+    projects: state.project,
+    sections: state.section,
+  };
+}
