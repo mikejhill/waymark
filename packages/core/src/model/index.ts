@@ -6,6 +6,7 @@ export {
   type DisplaySettings,
   type Due,
   type Grouping,
+  type Layout,
   type EntityBase,
   type Label,
   type Priority,

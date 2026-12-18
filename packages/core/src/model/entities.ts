@@ -85,6 +85,9 @@ export interface SavedView extends EntityBase {
   readonly favorite: boolean;
 }
 
+/** How a view lays out its groups: a list, or a board of columns. */
+export type Layout = "list" | "board";
+
 /** How a view groups its tasks; `default` keeps the view's own grouping. */
 export type Grouping =
   "default" | "none" | "date" | "priority" | "project" | "label";
@@ -99,6 +102,8 @@ export interface DisplaySettings extends EntityBase {
   readonly sorting: Sorting;
   readonly descending: boolean;
   readonly showCompleted: boolean;
+  /** Missing in options saved before boards existed; read as `list`. */
+  readonly layout?: Layout | undefined;
 }
 
 /** One synchronized account setting; the id names it (for example `homeView`). */

@@ -1172,3 +1172,58 @@ code.query-chip {
     max-inline-size: calc(100vw - 2 * var(--space-4));
   }
 }
+
+/* Drag and drop: a trail-green line marks where a dragged task will land */
+.task.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.group.drop-end > .tasks {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.task-body[draggable="true"] {
+  cursor: grab;
+}
+
+/* Board: each group becomes a column on the map, read left to right */
+.view > .board {
+  max-width: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  overflow-x: auto;
+  padding-bottom: var(--space-4);
+}
+
+.board .column {
+  flex: 0 0 280px;
+  margin-bottom: 0;
+  padding: var(--space-3) var(--space-2);
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  border-radius: var(--radius-card);
+  min-height: 120px;
+}
+
+.board .column::before {
+  display: none;
+}
+
+.board .group-heading {
+  padding-inline-start: 28px;
+}
+
+.board .waypoint {
+  inset-inline-start: 6px;
+}
+
+.board .task {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-2);
+}
+
+.board .task .bar {
+  display: none;
+}

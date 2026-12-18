@@ -92,6 +92,17 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
       {open ? (
         <div className="display-menu" role="group" aria-label="Display Options">
           <Choice
+            label="Layout"
+            value={options.layout}
+            choices={[
+              ["list", "List"],
+              ["board", "Board"],
+            ]}
+            onChange={(layout) => {
+              save({ layout });
+            }}
+          />
+          <Choice
             label="Group By"
             value={options.grouping}
             choices={GROUPINGS}

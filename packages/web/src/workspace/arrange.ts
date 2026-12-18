@@ -7,8 +7,10 @@ import {
   sortTasks,
   type DisplaySettings,
   type Grouping,
+  type Layout,
   type PlainDate,
   type Sorting,
+  type Priority,
   type Task,
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -16,6 +18,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { dayHeading } from "./display.js";
 import {
   newestFirst,
+  type DropTarget,
   type ResolvedView,
   type TaskGroup,
   type TaskNode,
@@ -28,6 +31,7 @@ export interface DisplayOptions {
   readonly sorting: Sorting;
   readonly descending: boolean;
   readonly showCompleted: boolean;
+  readonly layout: Layout;
 }
 
 /** Options for a view nobody has changed. */
@@ -36,6 +40,7 @@ export const DEFAULT_DISPLAY: DisplayOptions = {
   sorting: "default",
   descending: false,
   showCompleted: false,
+  layout: "list",
 };
 
 /** Where one task falls when grouped: the group's key, title, and rank. */
@@ -43,6 +48,7 @@ interface Slot {
   readonly key: string;
   readonly title: string;
   readonly rank: string;
+  readonly drop?: DropTarget;
 }
 
 /** What grouping needs besides the tasks. */
@@ -92,6 +98,7 @@ export function displayOf(
     sorting: saved.sorting,
     descending: saved.descending,
     showCompleted: saved.showCompleted,
+    layout: saved.layout ?? "list",
   };
 }
 
@@ -100,7 +107,12 @@ function dateSlot(task: Task, context: GroupContext): Slot {
   const todayIso = formatIsoDate(context.today);
   const date = task.due?.date;
   if (date === undefined) {
-    return { key: "nodate", title: "No Date", rank: "~" };
+    return {
+      key: "nodate",
+      title: "No Date",
+      rank: "~",
+      drop: { kind: "date", date: null },
+    };
   }
   if (date < todayIso) {
     return { key: "overdue", title: "Overdue", rank: "0" };
@@ -109,6 +121,7 @@ function dateSlot(task: Task, context: GroupContext): Slot {
     key: date,
     title: dayHeading(parseIsoDate(date), context.today),
     rank: `1${date}`,
+    drop: { kind: "date", date },
   };
 }
 
@@ -119,6 +132,7 @@ function projectSlot(task: Task, context: GroupContext): Slot {
     key: task.projectId,
     title: project?.name ?? "Missing Project",
     rank: project?.isInbox === true ? "0" : `1${project?.order ?? "~"}`,
+    drop: { kind: "project", projectId: task.projectId },
   };
 }
 
@@ -135,16 +149,25 @@ const SLOTS: Readonly<
       key: `p${String(task.priority)}`,
       title: `Priority ${String(task.priority)}`,
       rank: String(task.priority),
+      drop: { kind: "priority", priority: task.priority satisfies Priority },
     },
   ],
   project: (task, context) => [projectSlot(task, context)],
   label: (task) =>
     task.labels.length === 0
-      ? [{ key: "nolabel", title: "No Label", rank: "~" }]
+      ? [
+          {
+            key: "nolabel",
+            title: "No Label",
+            rank: "~",
+            drop: { kind: "label", label: null },
+          },
+        ]
       : task.labels.map((name) => ({
           key: `@${name}`,
           title: `@${name}`,
           rank: name.toLowerCase(),
+          drop: { kind: "label", label: name } as const,
         })),
 };
 
@@ -186,6 +209,7 @@ function regroup(
       title: slot.title,
       sectionId: null,
       nodes: smart(list),
+      ...(slot.drop === undefined ? {} : { drop: slot.drop }),
     }));
 }
 
