@@ -668,6 +668,9 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await page.getByRole("textbox", { name: "+" }).fill("Planner");
   await page.getByRole("textbox", { name: "+" }).press("Enter");
   await projects.getByRole("link", { name: "Planner", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Planner" }),
+  ).toBeVisible();
   await capture(page, "Write report");
   const layout = async (name: string): Promise<void> => {
     await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -735,6 +738,9 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   await page.getByRole("textbox", { name: "+" }).fill("Ledger");
   await page.getByRole("textbox", { name: "+" }).press("Enter");
   await projects.getByRole("link", { name: "Ledger", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ledger" }),
+  ).toBeVisible();
   await capture(page, "Beta p1 for 45m");
   await capture(page, "Alpha p3");
   await page.getByRole("button", { name: "Display", exact: true }).click();
