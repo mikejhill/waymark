@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/mikejhill/waymark/compare/v0.1.0...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* add a board layout and move tasks by drag or keyboard ([#12](https://github.com/mikejhill/waymark/issues/12)) ([e72d3d8](https://github.com/mikejhill/waymark/commit/e72d3d8e674dad473d80b5971be865f293333590))
+* add comments with attachments and search over them ([#13](https://github.com/mikejhill/waymark/issues/13)) ([1a5fb49](https://github.com/mikejhill/waymark/commit/1a5fb49c89362d71aa3dafb800318bc0e99200cf))
+* add display options per view and a completed list ([#8](https://github.com/mikejhill/waymark/issues/8)) ([5b33161](https://github.com/mikejhill/waymark/commit/5b33161b9ce45e4bd9ac75e270040ccb008579c4))
+* add favorites, archiving, home view, theme, and offline shell ([#9](https://github.com/mikejhill/waymark/issues/9)) ([6644608](https://github.com/mikejhill/waymark/commit/6644608cb2d326f943e3c9feb8faf0bac51e54a1))
+* adopt the trail map visual language ([#6](https://github.com/mikejhill/waymark/issues/6)) ([f6409f7](https://github.com/mikejhill/waymark/commit/f6409f7f91f0a8a228780e93cdc5a10f1b74990c))
+* mark several tasks and change them together ([#10](https://github.com/mikejhill/waymark/issues/10)) ([2aacc6f](https://github.com/mikejhill/waymark/commit/2aacc6f5f6f12e6378f9570a1d5383668930441a))
+* write and edit lists as plain text ([#11](https://github.com/mikejhill/waymark/issues/11)) ([fa624d8](https://github.com/mikejhill/waymark/commit/fa624d89480a43c25372bc79cfe4b3b9b3ffe2d7))
+
 ## 0.1.0 (2026-12-18)
 
 
