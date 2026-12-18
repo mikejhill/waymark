@@ -4,6 +4,7 @@ import type {
   Comment,
   DisplaySettings,
   Label,
+  Notification,
   Project,
   SavedView,
   Section,
@@ -21,6 +22,7 @@ export interface EntityMap {
   readonly display: DisplaySettings;
   readonly setting: Setting;
   readonly comment: Comment;
+  readonly notification: Notification;
 }
 
 /** One of the synchronized entity kinds. */
@@ -39,6 +41,7 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "display",
   "setting",
   "comment",
+  "notification",
 ];
 
 /** All entities of one account, keyed by kind and id. */
@@ -57,6 +60,7 @@ export function emptyState(): WorkspaceState {
     display: new Map(),
     setting: new Map(),
     comment: new Map(),
+    notification: new Map(),
   };
 }
 
@@ -108,6 +112,11 @@ export function withChange(
       return {
         ...state,
         comment: updated(state.comment, change.id, change.entity),
+      };
+    case "notification":
+      return {
+        ...state,
+        notification: updated(state.notification, change.id, change.entity),
       };
   }
 }

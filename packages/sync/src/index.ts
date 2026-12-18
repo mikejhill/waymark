@@ -19,6 +19,7 @@ export {
   taskSchema,
   viewSchema,
   commentSchema,
+  notificationSchema,
   displaySchema,
   settingSchema,
 } from "./schemas.js";
@@ -38,3 +39,10 @@ export {
   MAX_TASK_DEPTH,
   validateChanges,
 } from "./validate.js";
+export {
+  autoReminderOf,
+  DEFAULT_AUTO_REMINDER,
+  NO_AUTO_REMINDER,
+  timeZoneNameOf,
+  timeZoneOf,
+} from "./settings.js";

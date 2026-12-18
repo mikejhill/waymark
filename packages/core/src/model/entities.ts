@@ -14,6 +14,12 @@ export interface Due {
   readonly text: string;
 }
 
+/** When to remind: some minutes before the task is due, or at a date and time of its own. */
+export type Reminder =
+  | { readonly kind: "before"; readonly minutes: number }
+  /** `due` always has a time, and repeats when it has a recurrence. */
+  | { readonly kind: "at"; readonly due: Due };
+
 /** Fields every stored entity carries. */
 export interface EntityBase {
   readonly id: string;
@@ -39,6 +45,8 @@ export interface Task extends EntityBase {
   /** Hard end date `YYYY-MM-DD`, separate from the due date. */
   readonly deadline: string | null;
   readonly durationMinutes: number | null;
+  /** The task's own reminders; missing or empty means the automatic one applies. */
+  readonly reminders?: readonly Reminder[] | undefined;
   /** A heading-like task with no checkbox. */
   readonly uncompletable: boolean;
   readonly completedAt: string | null;
@@ -102,6 +110,18 @@ export interface Comment extends EntityBase {
   readonly projectId: string | null;
   readonly body: string;
   readonly attachments: readonly Attachment[];
+}
+
+/** A reminder that went off, kept until it is read. */
+export interface Notification extends EntityBase {
+  readonly taskId: string;
+  /** The task's title when the reminder went off. */
+  readonly title: string;
+  /** When the reminder was set for. */
+  readonly at: string;
+  readonly readAt: string | null;
+  /** Hidden until then, when it comes back unread; null when not snoozed. */
+  readonly snoozedUntil: string | null;
 }
 
 /** How a view lays out its groups: a list, or a board of columns. */

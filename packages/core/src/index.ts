@@ -6,5 +6,6 @@ export * from "./model/index.js";
 export * from "./ordering/index.js";
 export * from "./query/index.js";
 export * from "./recurrence/index.js";
+export * from "./reminders/index.js";
 export * from "./views/index.js";
 export { AppError, QueryError, ValidationError } from "./shared/errors.js";

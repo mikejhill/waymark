@@ -1,7 +1,7 @@
 /** @file The task line parser: turns one line of text into a task draft and the tokens it recognized. */
 
 import { formatIsoDate, formatTime } from "../dates/index.js";
-import type { Due, Priority } from "../model/index.js";
+import type { Due, Priority, Reminder } from "../model/index.js";
 
 import {
   parseDate,
@@ -21,6 +21,7 @@ export type TokenKind =
   | "label"
   | "deadline"
   | "duration"
+  | "reminder"
   | "uncompletable";
 
 /** A recognized part of the line, by character offsets, for highlighting and revert. */
@@ -55,6 +56,7 @@ export interface TaskDraft {
   readonly due: Due | null;
   readonly deadline: string | null;
   readonly durationMinutes: number | null;
+  readonly reminders: readonly Reminder[];
   readonly uncompletable: boolean;
   readonly tokens: readonly LineToken[];
 }
@@ -283,8 +285,12 @@ interface DueMatch {
 }
 
 /** Try a recurrence, then a plain date or time, at one word index. */
-function dueAt(scan: Scan, index: number): Match<DueMatch> | null {
-  const recurrence = parseRecurrence(scan.words, index, scan.context);
+function dueAt(
+  words: readonly Word[],
+  index: number,
+  context: LineContext,
+): Match<DueMatch> | null {
+  const recurrence = parseRecurrence(words, index, context);
   if (recurrence !== null) {
     const { rule, first, time } = recurrence.value;
     return {
@@ -300,7 +306,7 @@ function dueAt(scan: Scan, index: number): Match<DueMatch> | null {
       end: recurrence.end,
     };
   }
-  const dateTime = parseDateTime(scan.words, index, scan.context);
+  const dateTime = parseDateTime(words, index, context);
   if (dateTime === null) {
     return null;
   }
@@ -325,13 +331,60 @@ function claimDue(scan: Scan): DueMatch | null {
     if (!available(scan, index)) {
       continue;
     }
-    const match = dueAt(scan, index);
+    const match = dueAt(scan.words, index, scan.context);
     if (match !== null && rangeFree(scan, index, match.end)) {
       const text = claim(scan, "due", index, match.end);
       return { ...match.value, due: { ...match.value.due, text } };
     }
   }
   return null;
+}
+
+/** Read `!30m`, `!0m`, or `!` with a date and time, at one word index. */
+function reminderAt(scan: Scan, index: number): Match<Reminder> | null {
+  const word = scan.words[index];
+  if (word === undefined || !/^![^!]/.test(word.text)) {
+    return null;
+  }
+  // The rest of the phrase reads like any date or duration once the sigil is gone.
+  const words = scan.words.with(index, {
+    ...word,
+    text: word.text.slice(1),
+    lower: word.lower.slice(1),
+  });
+  if (/^0(m|min|mins)$/.test(wordAt(words, index))) {
+    return { value: { kind: "before", minutes: 0 }, end: index + 1 };
+  }
+  const before = durationAt(words, index);
+  if (before !== null) {
+    return {
+      value: { kind: "before", minutes: before.value },
+      end: before.end,
+    };
+  }
+  const match = dueAt(words, index, scan.context);
+  if (match === null || match.value.due.time === null) {
+    return null;
+  }
+  const last = words[match.end - 1];
+  const text = scan.line.slice(word.start + 1, last?.end);
+  return {
+    value: { kind: "at", due: { ...match.value.due, text } },
+    end: match.end,
+  };
+}
+
+/** Claim every `!` reminder. */
+function claimReminders(scan: Scan): Reminder[] {
+  const reminders: Reminder[] = [];
+  for (let index = 0; index < scan.words.length; index++) {
+    const match = available(scan, index) ? reminderAt(scan, index) : null;
+    if (match !== null && rangeFree(scan, index, match.end)) {
+      claim(scan, "reminder", index, match.end);
+      reminders.push(match.value);
+    }
+  }
+  return reminders;
 }
 
 /** Remove token text from the line and tidy the spacing left behind. */
@@ -345,7 +398,7 @@ function titleWithout(line: string, tokens: readonly LineToken[]): string {
     title
       .replace(/\s+/g, " ")
       // Spaces are single after the line above, so one space before punctuation is enough.
-      .replace(/ ([,.;:!?])/g, "$1")
+      .replace(/ ([,.;:!?])(?=\s|$)/g, "$1")
       .replace(/(^|\s)\\(?=\S)/g, "$1")
       .trim()
   );
@@ -384,6 +437,7 @@ export function parseTaskLine(line: string, context: LineContext): TaskDraft {
   const labels = claimLabels(scan);
   const priority = claimPriority(scan);
   const deadline = claimDeadline(scan);
+  const reminders = claimReminders(scan);
   const duration = claimDuration(scan);
   const due = claimDue(scan);
   return {
@@ -395,6 +449,7 @@ export function parseTaskLine(line: string, context: LineContext): TaskDraft {
     due: due?.due ?? null,
     deadline,
     durationMinutes: duration ?? due?.time?.durationMinutes ?? null,
+    reminders,
     uncompletable,
     tokens: [...scan.tokens].sort((a, b) => a.start - b.start),
   };

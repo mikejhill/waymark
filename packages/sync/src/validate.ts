@@ -171,6 +171,13 @@ function validateChange(state: WorkspaceState, change: Change): void {
         validateComment(state, comment);
       });
       return;
+    case "notification":
+      present(change.entity, (notification) => {
+        if (!state.task.has(notification.taskId)) {
+          fail("A notification must be about a task that exists");
+        }
+      });
+      return;
     case "view":
     case "display":
     case "setting":

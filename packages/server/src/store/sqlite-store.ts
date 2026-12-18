@@ -82,6 +82,7 @@ const MIGRATIONS: readonly string[] = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX files_by_user ON files (user_id, created_at);`,
+  `ALTER TABLE users ADD COLUMN reminders_checked_at TEXT;`,
 ];
 
 /** Read a string column. */
@@ -199,6 +200,21 @@ export class SqliteStore {
   /** Set a user's current revision. */
   setUserRev(userId: string, rev: number): void {
     this.#db.prepare("UPDATE users SET rev = ? WHERE id = ?").run(rev, userId);
+  }
+
+  /** When a user's reminders were last checked, or null before the first check. */
+  remindersCheckedAt(userId: string): string | null {
+    const row = this.#db
+      .prepare("SELECT reminders_checked_at FROM users WHERE id = ?")
+      .get(userId);
+    return row === undefined ? null : nullableText(row, "reminders_checked_at");
+  }
+
+  /** Record when a user's reminders were checked. */
+  setRemindersCheckedAt(userId: string, at: string): void {
+    this.#db
+      .prepare("UPDATE users SET reminders_checked_at = ? WHERE id = ?")
+      .run(at, userId);
   }
 
   // ------------------------------------------------------------ sessions

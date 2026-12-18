@@ -9,6 +9,7 @@ import { serve } from "@hono/node-server";
 import { AuthService } from "./auth/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
+import { ReminderService } from "./reminders/index.js";
 import { systemClock } from "./shared/clock.js";
 import { loadConfig } from "./shared/config.js";
 import { Logger } from "./shared/logger.js";
@@ -16,6 +17,7 @@ import { SqliteStore } from "./store/index.js";
 import { WorkspaceService } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
+const REMINDERS_MS = 5 * 1000;
 
 const metadata: unknown = createRequire(import.meta.url)("../package.json");
 const version =
@@ -30,6 +32,7 @@ const logger = new Logger(process.stderr);
 const config = loadConfig(process.env, process.cwd());
 const store = new SqliteStore(config.dataDir);
 const workspace = new WorkspaceService(store, systemClock);
+const reminders = new ReminderService(store, workspace, systemClock);
 const files = new FileService(
   store,
   new DiskBlobs(path.join(config.dataDir, "files")),
@@ -41,6 +44,7 @@ const auth = new AuthService(store, systemClock, (userId) => {
 
 const housekeeping = (): void => {
   auth.cleanUp();
+  reminders.removeOld();
   const purged = workspace.purgeExpiredTrash();
   if (purged > 0) {
     logger.log("info", "Purged expired trash", { purged });
@@ -60,6 +64,18 @@ const housekeeping = (): void => {
 };
 housekeeping();
 setInterval(housekeeping, HOUSEKEEPING_MS).unref();
+
+const checkReminders = (): void => {
+  try {
+    reminders.check();
+  } catch (error: unknown) {
+    logger.log("error", "Could not check reminders", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+checkReminders();
+setInterval(checkReminders, REMINDERS_MS).unref();
 
 const app = createApp({
   auth,

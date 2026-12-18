@@ -10,6 +10,7 @@ const NAMES: Readonly<Record<TokenKind, string>> = {
   label: "Label",
   deadline: "Deadline",
   duration: "Duration",
+  reminder: "Reminder",
   uncompletable: "Note",
 };
 

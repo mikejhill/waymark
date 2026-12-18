@@ -123,7 +123,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
       />
       <p className="hint">
         Edit the whole line and press Enter. Dates, #projects, @labels, and
-        p1–p4 work here too.
+        p1–p4 work here too, and !30m or !tomorrow 9am sets a reminder.
       </p>
       <label className="field">
         <span>Description</span>
