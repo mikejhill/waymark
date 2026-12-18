@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/mikejhill/waymark/compare/v0.7.0...v0.8.0) (2026-12-18)
+
+
+### Features
+
+* refine the design and test UX and speed ([#39](https://github.com/mikejhill/waymark/issues/39)) ([236192b](https://github.com/mikejhill/waymark/commit/236192b75d831749018bf16646c75852b43f249e))
+
 ## [0.7.0](https://github.com/mikejhill/waymark/compare/v0.6.0...v0.7.0) (2026-12-18)
 
 
