@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/mikejhill/waymark/compare/v0.5.0...v0.6.0) (2026-12-18)
+
+
+### Features
+
+* export everything and back up daily ([#33](https://github.com/mikejhill/waymark/issues/33)) ([d85a08b](https://github.com/mikejhill/waymark/commit/d85a08be07bce0334446e0c81548ae1e9ce37c7e))
+* show the history of what people did ([#28](https://github.com/mikejhill/waymark/issues/28)) ([21cef64](https://github.com/mikejhill/waymark/commit/21cef64b9d40556f65b7dc81a00e63fc8c25e4bd))
+* start projects from templates and CSV files ([#32](https://github.com/mikejhill/waymark/issues/32)) ([a32b399](https://github.com/mikejhill/waymark/commit/a32b399335a0d5ea7d9662ee32599ef6711986c1))
+* track goals and streaks for those who want them ([#30](https://github.com/mikejhill/waymark/issues/30)) ([b16266e](https://github.com/mikejhill/waymark/commit/b16266ecbf6f262a8ee4e13413c51066a6f999ee))
+
+
+### Bug Fixes
+
+* sync long queues in parts ([#31](https://github.com/mikejhill/waymark/issues/31)) ([5292db9](https://github.com/mikejhill/waymark/commit/5292db9968b7700bd145e3a487892ab8a85ec15e))
+
 ## [0.5.0](https://github.com/mikejhill/waymark/compare/v0.4.0...v0.5.0) (2026-12-18)
 
 
