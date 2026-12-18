@@ -61,6 +61,14 @@ interface GroupContext {
   readonly today: PlainDate;
 }
 
+/** The key of a label's view, or null when the label is gone. */
+function labelKey(state: WorkspaceState, name: string): string | null {
+  const label = [...state.label.values()].find(
+    (candidate) => candidate.name === name && candidate.deletedAt === null,
+  );
+  return label === undefined ? null : `label/${label.id}`;
+}
+
 /**
  * The key display options are saved under, or null for views that cannot save them.
  * @returns For example `today`, `project/<id>`, or `label/<id>`.
@@ -75,16 +83,12 @@ export function viewKey(state: WorkspaceState, ref: ViewRef): string | null {
       return `team/${ref.id}`;
     case "saved":
       return `view/${ref.id}`;
-    case "label": {
-      const label = [...state.label.values()].find(
-        (candidate) =>
-          candidate.name === ref.name && candidate.deletedAt === null,
-      );
-      return label === undefined ? null : `label/${label.id}`;
-    }
+    case "label":
+      return labelKey(state, ref.name);
     case "query":
     case "trash":
     case "completed":
+    case "history":
       return null;
   }
 }

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
+import { isActivityEvent, type ActivityEvent } from "@waymark/core";
 import { decodeCommand, type Command } from "@waymark/sync";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -13,6 +14,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
 import type { FeedService } from "../feed/index.js";
+import type { HistoryService } from "../history/index.js";
 import type { MailService } from "../mail/index.js";
 import type { PeopleService } from "../people/index.js";
 import type { PushService } from "../push/index.js";
@@ -31,6 +33,7 @@ export interface AppDependencies {
   readonly feed: FeedService;
   readonly people: PeopleService;
   readonly sharing: SharingService;
+  readonly history: HistoryService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -54,6 +57,7 @@ const MAIL_PATH = "/api/mail";
 const FEED_PATH = "/api/feed";
 const PEOPLE_PATH = "/api/people";
 const MEMBERS_PATH = "/api/members";
+const HISTORY_PATH = "/api/history";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -158,7 +162,7 @@ function commandBatch(body: unknown): Command[] {
 function revisionParam(value: string | undefined): number {
   const rev = Number(value ?? "0");
   if (!Number.isInteger(rev) || rev < 0) {
-    throw new HttpError(400, "badRequest", "since must be a revision number");
+    throw new HttpError(400, "badRequest", "Send a whole number");
   }
   return rev;
 }
@@ -290,6 +294,34 @@ function sharingRoutes(app: App, sharing: SharingService): void {
   });
 }
 
+/** Read an event name, or null when none is asked for. */
+function eventParam(value: string | undefined): ActivityEvent | null {
+  if (value === undefined) {
+    return null;
+  }
+  if (!isActivityEvent(value)) {
+    throw new HttpError(400, "badRequest", "No such event");
+  }
+  return value;
+}
+
+/** Add the route that reads the history. */
+function historyRoutes(app: App, history: HistoryService): void {
+  app.get(HISTORY_PATH, (context) => {
+    const query = (name: string): string | undefined => context.req.query(name);
+    const before = query("before");
+    return context.json(
+      history.read(context.get("user").id, {
+        projectId: query("project") ?? null,
+        taskId: query("task") ?? null,
+        actorId: query("actor") ?? null,
+        event: eventParam(query("event")),
+        before: before === undefined ? null : revisionParam(before),
+      }),
+    );
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -367,6 +399,8 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   peopleRoutes(app, deps.people);
   app.use(`${MEMBERS_PATH}/*`, signedIn);
   sharingRoutes(app, deps.sharing);
+  app.use(HISTORY_PATH, signedIn);
+  historyRoutes(app, deps.history);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

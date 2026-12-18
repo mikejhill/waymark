@@ -46,6 +46,33 @@ export interface PushRecord {
   readonly auth: string;
 }
 
+/** A stored history entry; its event and kind are text the history service wrote. */
+export interface ActivityRow {
+  readonly seq: number;
+  readonly at: string;
+  readonly actorId: string;
+  readonly actor: string;
+  readonly event: string;
+  readonly kind: string;
+  readonly entityId: string;
+  readonly projectId: string;
+  readonly taskId: string | null;
+  readonly title: string;
+  readonly detail: string;
+}
+
+/** Which history entries to read; null leaves a condition out. */
+export interface ActivityQuery {
+  /** The projects and teams the reader has. */
+  readonly projectIds: readonly string[];
+  readonly taskId: string | null;
+  readonly actorId: string | null;
+  readonly event: string | null;
+  /** Only entries older than this one. */
+  readonly before: number | null;
+  readonly limit: number;
+}
+
 /** A previously applied command's outcome, for idempotent retries. */
 export interface CommandRecord {
   readonly rev: number;
@@ -116,6 +143,23 @@ const MIGRATIONS: readonly string[] = [
      token_hash TEXT PRIMARY KEY,
      expires_at TEXT NOT NULL
    );`,
+  // An entry names its project, not a user: whoever has the project can read it.
+  `CREATE TABLE activity (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     at TEXT NOT NULL,
+     actor_id TEXT NOT NULL,
+     actor TEXT NOT NULL,
+     event TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     entity_id TEXT NOT NULL,
+     project_id TEXT NOT NULL,
+     task_id TEXT,
+     title TEXT NOT NULL,
+     detail TEXT NOT NULL
+   );
+   CREATE INDEX activity_by_project ON activity (project_id, seq);
+   CREATE INDEX activity_by_task ON activity (task_id, seq);
+   CREATE INDEX activity_by_entity ON activity (entity_id);`,
 ];
 
 /** Read a string column. */
@@ -381,6 +425,83 @@ export class SqliteStore {
       rev: integer(row, "rev"),
       data: nullableText(row, "data"),
     };
+  }
+
+  // ------------------------------------------------------------ history
+
+  /** Add a history entry. */
+  insertActivity(row: Omit<ActivityRow, "seq">): void {
+    this.#db
+      .prepare(
+        `INSERT INTO activity
+           (at, actor_id, actor, event, kind, entity_id, project_id, task_id, title, detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        row.at,
+        row.actorId,
+        row.actor,
+        row.event,
+        row.kind,
+        row.entityId,
+        row.projectId,
+        row.taskId,
+        row.title,
+        row.detail,
+      );
+  }
+
+  /** History entries, newest first. */
+  activity(query: ActivityQuery): ActivityRow[] {
+    return this.#db
+      .prepare(
+        `SELECT * FROM activity
+         WHERE project_id IN (SELECT value FROM json_each(:projects))
+           AND (:task IS NULL OR task_id = :task)
+           AND (:actor IS NULL OR actor_id = :actor)
+           AND (:event IS NULL OR event = :event)
+           AND (:before IS NULL OR seq < :before)
+         ORDER BY seq DESC LIMIT :limit`,
+      )
+      .all({
+        projects: JSON.stringify(query.projectIds),
+        task: query.taskId,
+        actor: query.actorId,
+        event: query.event,
+        before: query.before,
+        limit: query.limit,
+      })
+      .map((row) => ({
+        seq: integer(row, "seq"),
+        at: text(row, "at"),
+        actorId: text(row, "actor_id"),
+        actor: text(row, "actor"),
+        event: text(row, "event"),
+        kind: text(row, "kind"),
+        entityId: text(row, "entity_id"),
+        projectId: text(row, "project_id"),
+        taskId: nullableText(row, "task_id"),
+        title: text(row, "title"),
+        detail: text(row, "detail"),
+      }));
+  }
+
+  /** Remove the history of something that was deleted for good, and of what was in it. */
+  deleteActivityOf(id: string): void {
+    this.#db
+      .prepare(
+        "DELETE FROM activity WHERE entity_id = :id OR task_id = :id OR project_id = :id",
+      )
+      .run({ id });
+  }
+
+  /** Remove the history of projects and teams that nobody has any more. */
+  deleteOrphanedActivity(): void {
+    this.#db.exec(
+      `DELETE FROM activity WHERE project_id NOT IN (
+         SELECT id FROM entities WHERE kind IN ('project', 'team') AND data IS NOT NULL
+       )`,
+    );
   }
 
   // ------------------------------------------------------------ files

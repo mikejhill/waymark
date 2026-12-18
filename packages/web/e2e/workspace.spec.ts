@@ -1059,3 +1059,52 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   await expect(theirs).toHaveCount(0);
   await context.close();
 });
+
+test("UX-34 history shows who did what, where, and when", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  await newProject(page, "Logbook");
+  await capture(page, "Sharpen the axe");
+  await page
+    .locator("li.task", { hasText: "Sharpen the axe" })
+    .getByRole("checkbox")
+    .click();
+  await synced(page);
+  await page.getByRole("main").getByRole("link", { name: "History" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "History of Logbook" }),
+  ).toBeVisible();
+  const lines = page.locator(".history li");
+  await expect(lines).toHaveText([
+    /You completed Sharpen the axe/,
+    /You added Sharpen the axe/,
+    /You added Logbook/,
+  ]);
+  await page.getByRole("button", { name: "Copy as Markdown" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("You completed **Sharpen the axe**");
+
+  await page.getByLabel("Kind", { exact: true }).selectOption("Completed");
+  await expect(lines).toHaveCount(1);
+  await lines.getByRole("button", { name: "Sharpen the axe" }).click();
+  await page
+    .getByRole("complementary", { name: "Task Details" })
+    .getByRole("link", { name: "History" })
+    .click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "History of Sharpen the axe" }),
+  ).toBeVisible();
+
+  await context.setOffline(true);
+  await page.getByLabel("Project", { exact: true }).selectOption("Logbook");
+  await expect(page.getByRole("alert")).toContainText(
+    "History comes from the server",
+  );
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Try Again" }).click();
+  await expect(lines).toHaveText([/You completed Sharpen the axe/]);
+});

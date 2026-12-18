@@ -1,6 +1,11 @@
 /** @file What the sync engine needs from the network and from local storage. */
 
-import type { Attachment, Role } from "@waymark/core";
+import type {
+  Attachment,
+  HistoryFilter,
+  HistoryPage,
+  Role,
+} from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
 /** The signed-in user. */
@@ -103,6 +108,8 @@ export interface Transport {
   feedCreate(): Promise<string>;
   /** Stop the feed link from working. */
   feedRemove(): Promise<void>;
+  /** One page of the history. */
+  history(filter: HistoryFilter): Promise<HistoryPage>;
   /** Everyone with an account. */
   people(): Promise<readonly Person[]>;
   /** Make an invite; returns its secret. */

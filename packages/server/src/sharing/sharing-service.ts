@@ -17,6 +17,7 @@ import type { SqliteStore } from "../store/index.js";
 import {
   attach,
   detach,
+  type ActivityDraft,
   type News,
   type WorkspaceService,
 } from "../workspace/index.js";
@@ -55,6 +56,24 @@ function named(
   return team === undefined
     ? { projectId: id, title: state.project.get(id)?.name ?? "" }
     : { projectId: null, teamId: id, title: team.name };
+}
+
+/** A history entry for someone joining or leaving; no name when they did it themselves. */
+function membership(
+  event: "joined" | "left",
+  state: WorkspaceState,
+  projectId: string,
+  person: { readonly id: string; readonly name: string },
+): ActivityDraft {
+  return {
+    event,
+    kind: "member",
+    entityId: person.id,
+    projectId,
+    taskId: null,
+    title: named(state, projectId).title,
+    detail: person.name,
+  };
 }
 
 /** Refuse projects that cannot have members of their own. */
@@ -132,6 +151,9 @@ export class SharingService {
           ...named(state, projectId),
         },
       ]);
+      this.#workspace.record(actorId, [
+        membership("joined", state, projectId, person),
+      ]);
     });
   }
 
@@ -166,8 +188,14 @@ export class SharingService {
           ? this.#workspace.state(actorId)
           : this.#owned(actorId, projectId);
       const members = membersOf(state, projectId);
-      this.#ordinary(members, userId);
+      const { name } = this.#ordinary(members, userId);
       this.#leave(members, projectId, userId);
+      this.#workspace.record(actorId, [
+        membership("left", state, projectId, {
+          id: userId,
+          name: actorId === userId ? "" : name,
+        }),
+      ]);
     });
   }
 
@@ -192,6 +220,9 @@ export class SharingService {
           ]);
         }
         this.#leave(members, projectId, userId);
+        this.#workspace.record(userId, [
+          membership("left", state, projectId, { id: userId, name: "" }),
+        ]);
       }
     });
   }

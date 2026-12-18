@@ -2,7 +2,12 @@
 
 import { createContext, useContext } from "react";
 
-import type { Attachment, Role } from "@waymark/core";
+import type {
+  Attachment,
+  HistoryFilter,
+  HistoryPage,
+  Role,
+} from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
@@ -61,6 +66,9 @@ export interface SharingActions {
   readonly remove: (projectId: string, userId: string) => Promise<void>;
 }
 
+/** Read one page of the history from the server. */
+export type ReadHistory = (filter: HistoryFilter) => Promise<HistoryPage>;
+
 /** Actions shared by every part of the workspace screen. */
 export interface Controller {
   /** A fresh action context for building commands. */
@@ -85,6 +93,8 @@ export interface Controller {
   readonly mail: MailActions;
   /** The calendar feed link. */
   readonly feed: FeedActions;
+  /** What happened, from the server. */
+  readonly history: ReadHistory;
   /** Who is signed in. */
   readonly user: SessionUser;
   /** The people on this server. */

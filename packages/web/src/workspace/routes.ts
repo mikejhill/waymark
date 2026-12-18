@@ -2,6 +2,14 @@
 
 import type { ViewRef } from "./views.js";
 
+/** The hash for the history of a project, a task, or everything. */
+function historyHash({
+  of,
+  id,
+}: Extract<ViewRef, { kind: "history" }>): string {
+  return of === "all" ? "#/history" : `#/history/${of}/${id}`;
+}
+
 /** The hash for a view. */
 export function hashOf(ref: ViewRef): string {
   switch (ref.kind) {
@@ -18,10 +26,19 @@ export function hashOf(ref: ViewRef): string {
     case "query":
       return `#/query/${encodeURIComponent(ref.query)}`;
     case "trash":
-      return "#/trash";
     case "completed":
-      return "#/completed";
+      return `#/${ref.kind}`;
+    case "history":
+      return historyHash(ref);
   }
+}
+
+/** The history a hash names: of a project, a task, or everything. */
+function historyView(value: string): ViewRef {
+  const [of = "", id = ""] = value.split("/");
+  return (of === "project" || of === "task") && id !== ""
+    ? { kind: "history", of, id }
+    : { kind: "history", of: "all", id: "" };
 }
 
 /** The view of one thing, such as a project, or null when the hash names no such kind. */
@@ -37,6 +54,8 @@ function placeView(kind: string, value: string): ViewRef | null {
       return { kind: "saved", id: value };
     case "query":
       return { kind: "query", query: value };
+    case "history":
+      return historyView(value);
     default:
       return null;
   }

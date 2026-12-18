@@ -24,6 +24,7 @@ import {
   teamSchema,
   viewSchema,
   withChange,
+  type Applied,
   type Change,
   type Command,
   type EntityKind,
@@ -33,6 +34,7 @@ import {
 import type { Clock } from "../shared/clock.js";
 import type { EntityRow, SqliteStore } from "../store/index.js";
 
+import { activityFor, type ActivityDraft } from "./activity.js";
 import { changesFor, recipients } from "./fan-out.js";
 import { newsFor, type News } from "./news.js";
 
@@ -216,6 +218,15 @@ export class WorkspaceService {
     );
   }
 
+  /** Record what someone did in the history. Call inside `atomically`. */
+  record(actorId: string, entries: readonly ActivityDraft[]): void {
+    const actor = this.#store.findUser({ id: actorId })?.name ?? "";
+    const at = this.#clock.now().toISOString();
+    for (const entry of entries) {
+      this.#store.insertActivity({ ...entry, at, actorId, actor });
+    }
+  }
+
   /** Write changes the server itself decided on, such as a new member. Call inside `atomically`. */
   write(userId: string, changes: readonly Change[]): void {
     if (changes.length > 0) {
@@ -239,24 +250,7 @@ export class WorkspaceService {
       if (checked) {
         checkAccess(state, result.state, result.changes, userId);
       }
-      const rev = this.#persist(userId, state, result.changes);
-      for (const other of recipients(
-        state,
-        result.state,
-        result.changes,
-        userId,
-      )) {
-        const own = this.state(other);
-        this.write(
-          other,
-          changesFor(other, own, state, result.state, result.changes),
-        );
-        this.tell(
-          other,
-          userId,
-          newsFor(other, state, result.state, result.changes),
-        );
-      }
+      const rev = this.#accept(userId, state, command, result);
       this.#store.insertCommand(userId, command.id, { rev, error: null });
       return { id: command.id, status: "applied", error: null };
     } catch (error: unknown) {
@@ -270,6 +264,28 @@ export class WorkspaceService {
       });
       return { id: command.id, status: "rejected", error: error.message };
     }
+  }
+
+  /** Keep a command's changes: in the user's workspace, the history, and everyone else's copies. */
+  #accept(
+    userId: string,
+    before: WorkspaceState,
+    command: Command,
+    { state: after, changes }: Applied,
+  ): number {
+    const rev = this.#persist(userId, before, changes);
+    this.record(userId, activityFor(before, after, command, changes));
+    for (const { id, entity } of changes) {
+      if (entity === null) {
+        this.#store.deleteActivityOf(id);
+      }
+    }
+    for (const other of recipients(before, after, changes, userId)) {
+      const own = this.state(other);
+      this.write(other, changesFor(other, own, before, after, changes));
+      this.tell(other, userId, newsFor(other, before, after, changes));
+    }
+    return rev;
   }
 
   /** Write changes on top of `state` at the next revision and update the cache; returns the new revision. */

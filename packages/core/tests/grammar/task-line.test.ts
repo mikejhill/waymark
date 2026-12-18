@@ -43,12 +43,29 @@ describe("dates and times", () => {
     ["Buy milk 12/25/27", "2027-12-25"],
     ["Buy milk the 5th", "2027-01-05"],
     ["Buy milk the 20th", "2026-12-20"],
+    ["Buy milk the first", "2027-01-01"],
   ])("reads %s as due %s", (line, date) => {
     const draft = parse(line);
     expect(draft.title).toBe("Buy milk");
     expect(draft.due?.date).toBe(date);
     expect(draft.due?.time).toBeNull();
   });
+
+  it("reads a spelled-out day before a time", () => {
+    expect(parse("Pay rent the first at 9am").due).toMatchObject({
+      date: "2027-01-01",
+      time: "09:00",
+    });
+  });
+
+  it.each(["Fix the gate before the first snow", "Send the second draft"])(
+    "keeps the words in %s",
+    (line) => {
+      const draft = parse(line);
+      expect(draft.title).toBe(line);
+      expect(draft.due).toBeNull();
+    },
+  );
 
   it("reads numeric dates in day-month order when configured", () => {
     expect(parse("Pay 25/12", { dateOrder: "dmy" }).due?.date).toBe(

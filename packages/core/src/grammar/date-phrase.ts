@@ -383,10 +383,19 @@ const numericDate: Rule<PlainDate> = (words, index, { today, dateOrder }) => {
   return value === null ? null : { value, end: index + 1 };
 };
 
+/** True for "the first snow" and "the second draft", where the ordinal counts things, not days. */
+function countsThings(ordinal: string, next: string): boolean {
+  return /^[a-z]+$/.test(ordinal) && /^[a-z]+$/.test(next) && next !== "at";
+}
+
 /** `the 27th`: the next date with that day of the month. */
 const theOrdinal: Rule<PlainDate> = (words, index, { today }) => {
   const day = dayNumber(wordAt(words, index + 1));
-  if (wordAt(words, index) !== "the" || day === null) {
+  if (
+    wordAt(words, index) !== "the" ||
+    day === null ||
+    countsThings(wordAt(words, index + 1), wordAt(words, index + 2))
+  ) {
     return null;
   }
   for (let months = 0; months < 12; months++) {

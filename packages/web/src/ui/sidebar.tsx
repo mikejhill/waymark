@@ -470,6 +470,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
             label="Completed"
           />
           <NavLink
+            to={{ kind: "history", of: "all", id: "" }}
+            current={props.current}
+            label="History"
+          />
+          <NavLink
             to={{ kind: "trash" }}
             current={props.current}
             label="Trash"

@@ -45,12 +45,14 @@ import {
   ControllerContext,
   type Controller,
   type FeedActions,
+  type ReadHistory,
   type MailActions,
   type PeopleActions,
   type SharingActions,
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
+import { HistoryPane } from "./history-pane.js";
 import { openTeam } from "./team-actions.js";
 import { PeopleDialog } from "./people-dialog.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
@@ -81,6 +83,8 @@ export interface WorkspaceScreenProps {
   readonly mail: MailActions;
   /** The calendar feed link. */
   readonly feed: FeedActions;
+  /** What happened, from the server. */
+  readonly history: ReadHistory;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -252,6 +256,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       push: props.push,
       mail: props.mail,
       feed: props.feed,
+      history: props.history,
       user: props.user,
       people: props.people,
       sharing: props.sharing,
@@ -264,6 +269,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.push,
       props.mail,
       props.feed,
+      props.history,
       props.user,
       props.people,
       props.sharing,
@@ -373,17 +379,21 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onNotifications={keyboard.notifications}
           onSignOut={props.onSignOut}
         />
-        <ViewPane
-          view={view}
-          viewRef={viewRef}
-          viewKey={key}
-          display={display}
-          state={state}
-          now={now}
-          selectedId={selectedId}
-          marked={marks}
-          captureRef={captureRef}
-        />
+        {viewRef.kind === "history" ? (
+          <HistoryPane viewRef={viewRef} state={state} now={now} />
+        ) : (
+          <ViewPane
+            view={view}
+            viewRef={viewRef}
+            viewKey={key}
+            display={display}
+            state={state}
+            now={now}
+            selectedId={selectedId}
+            marked={marks}
+            captureRef={captureRef}
+          />
+        )}
         {openTask === undefined ? null : (
           <TaskPanel
             task={openTask}

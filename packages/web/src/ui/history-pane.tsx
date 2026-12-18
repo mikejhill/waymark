@@ -1,0 +1,323 @@
+/** @file The history screen: what happened, by day, narrowed by project, person, and kind of change. */
+
+import { useEffect, useMemo, useState, type ReactElement } from "react";
+
+import {
+  isActivityEvent,
+  type Activity,
+  type ActivityEvent,
+  type HistoryFilter,
+} from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import {
+  EVENT_NAMES,
+  hashOf,
+  historyDays,
+  historyMarkdown,
+  localDate,
+  peopleIn,
+  type HistoryLine,
+  type ViewRef,
+} from "../workspace/index.js";
+import { useController } from "./controller.js";
+import { emptyMessage } from "./groups.js";
+
+/** The view this screen shows. */
+type HistoryRef = Extract<ViewRef, { kind: "history" }>;
+
+/** Screen settings. */
+export interface HistoryPaneProps {
+  readonly viewRef: HistoryRef;
+  readonly state: WorkspaceState;
+  readonly now: Date;
+}
+
+/** Entries read so far. */
+interface Loaded {
+  readonly entries: readonly Activity[];
+  readonly more: boolean;
+}
+
+/** What reading the history has come to. */
+interface Reading {
+  /** Null until the first page is here. */
+  readonly loaded: Loaded | null;
+  readonly failed: boolean;
+  /** Read the next page, or the first again after a failure. */
+  readonly next: () => void;
+}
+
+/** Read the history a page at a time. Give the component a new key to start over with another filter. */
+function useHistory(filter: Omit<HistoryFilter, "before">): Reading {
+  const { history } = useController();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    let current = true;
+    const before = loaded?.entries.at(-1)?.seq ?? null;
+    history({ ...filter, before }).then(
+      ({ entries, more }) => {
+        if (current) {
+          setFailed(false);
+          setLoaded((known) => ({
+            entries: [...(known?.entries ?? []), ...entries],
+            more,
+          }));
+        }
+      },
+      () => {
+        if (current) {
+          setFailed(true);
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+    // Only asking for a page reads one: what is loaded and the filter do not change on their own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, page]);
+  return {
+    loaded,
+    failed,
+    next: () => {
+      setPage((count) => count + 1);
+    },
+  };
+}
+
+/** A choice that narrows the history. */
+function Narrow(props: {
+  readonly label: string;
+  readonly all: string;
+  readonly value: string;
+  readonly options: readonly (readonly [value: string, name: string])[];
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <select
+      className="place"
+      aria-label={props.label}
+      value={props.value}
+      onChange={(event) => {
+        props.onChange(event.target.value);
+      }}
+    >
+      <option value="">{props.all}</option>
+      {props.options.map(([value, name]) => (
+        <option key={value} value={value}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The thing an entry is about: opens the task, goes to the project, or is plain text when it is gone. */
+function Subject(props: {
+  readonly entry: Activity;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const controller = useController();
+  const { entry, state } = props;
+  const { taskId, projectId, title } = entry;
+  if (taskId !== null) {
+    return state.task.has(taskId) ? (
+      <button
+        type="button"
+        className="history-title"
+        onClick={() => {
+          controller.openTask(taskId);
+        }}
+      >
+        {title}
+      </button>
+    ) : (
+      <strong>{title}</strong>
+    );
+  }
+  const kind = state.team.has(projectId) ? "team" : "project";
+  return (
+    <a className="history-title" href={hashOf({ kind, id: projectId })}>
+      {title}
+    </a>
+  );
+}
+
+/** One entry. */
+function Line(props: {
+  readonly line: HistoryLine;
+  readonly state: WorkspaceState;
+  /** Name the project, when the entries may be from several. */
+  readonly withProject: boolean;
+}): ReactElement {
+  const { line, state } = props;
+  const { entry } = line;
+  const project = state.project.get(entry.projectId)?.name;
+  return (
+    <li className={`history-${entry.event}`}>
+      <time dateTime={entry.at}>{line.time}</time>
+      <span>
+        {line.who} {line.before} <Subject entry={entry} state={state} />
+        {line.after}
+      </span>
+      {!props.withProject || project === undefined ? null : (
+        <span className="hint">#{project}</span>
+      )}
+    </li>
+  );
+}
+
+/** What the filters let through, by day. */
+function Entries(
+  props: HistoryPaneProps & {
+    readonly title: string;
+    readonly filter: Omit<HistoryFilter, "before">;
+  },
+): ReactElement {
+  const { user, notify } = useController();
+  const { state, title } = props;
+  const { loaded, failed, next } = useHistory(props.filter);
+  const today = localDate(props.now);
+  const days = historyDays(loaded?.entries ?? [], user.id, today);
+  const copy = (): void => {
+    navigator.clipboard.writeText(historyMarkdown(title, days, state)).then(
+      () => {
+        notify("Copied what is shown as Markdown");
+      },
+      () => {
+        notify("The browser did not allow copying.");
+      },
+    );
+  };
+  return (
+    <>
+      {days.map((day) => (
+        <section key={day.key} className="group" aria-label={day.title}>
+          <h2 className="group-heading">
+            <span className="waypoint" aria-hidden="true" />
+            <span>{day.title}</span>
+          </h2>
+          <ul className="history">
+            {day.lines.map((line) => (
+              <Line
+                key={line.entry.seq}
+                line={line}
+                state={state}
+                withProject={
+                  props.viewRef.of !== "project" && line.entry.taskId !== null
+                }
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {failed ? (
+        <p className="notice" role="alert">
+          History comes from the server, which can&rsquo;t be reached right now.{" "}
+          <button type="button" className="quiet small" onClick={next}>
+            Try Again
+          </button>
+        </p>
+      ) : null}
+      {loaded !== null && days.length === 0 ? (
+        <p className="empty">{emptyMessage(props.viewRef)}</p>
+      ) : null}
+      <div className="history-more">
+        {loaded?.more === true && !failed ? (
+          <button type="button" onClick={next}>
+            Show Older
+          </button>
+        ) : null}
+        {days.length === 0 ? null : (
+          <button type="button" className="quiet small" onClick={copy}>
+            Copy as Markdown
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Projects and teams by name, for the filter. */
+function placesIn(state: WorkspaceState): (readonly [string, string])[] {
+  return [...state.project.values(), ...state.team.values()]
+    .filter(({ deletedAt }) => deletedAt === null)
+    .map(({ id, name }) => [id, name] as const)
+    .sort(([, a], [, b]) => a.localeCompare(b));
+}
+
+/** The name of what the history is of, or null for everything. */
+function nameOf(state: WorkspaceState, { of, id }: HistoryRef): string | null {
+  if (of === "task") {
+    return state.task.get(id)?.title ?? "a Deleted Task";
+  }
+  return of === "all"
+    ? null
+    : ((state.project.get(id) ?? state.team.get(id))?.name ??
+        "a Deleted Project");
+}
+
+/** The screen. */
+export function HistoryPane(props: HistoryPaneProps): ReactElement {
+  const { navigate, user } = useController();
+  const { viewRef, state } = props;
+  const [actor, setActor] = useState("");
+  const [event, setEvent] = useState<ActivityEvent | null>(null);
+  const people = useMemo(() => peopleIn(state, user), [state, user]);
+  const name = nameOf(state, viewRef);
+  const title = name === null ? "History" : `History of ${name}`;
+  return (
+    <main className="view" aria-label={title}>
+      <header className="view-header">
+        <h1>{title}</h1>
+        <div className="view-actions">
+          <Narrow
+            label="Project"
+            all="Everything"
+            value={viewRef.of === "project" ? viewRef.id : ""}
+            options={placesIn(state)}
+            onChange={(id) => {
+              navigate({
+                kind: "history",
+                of: id === "" ? "all" : "project",
+                id,
+              });
+            }}
+          />
+          {people.length < 2 ? null : (
+            <Narrow
+              label="Person"
+              all="Everyone"
+              value={actor}
+              options={people.map((person) => [person.userId, person.name])}
+              onChange={setActor}
+            />
+          )}
+          <Narrow
+            label="Kind"
+            all="Every Kind"
+            value={event ?? ""}
+            options={EVENT_NAMES}
+            onChange={(value) => {
+              setEvent(isActivityEvent(value) ? value : null);
+            }}
+          />
+        </div>
+      </header>
+      <Entries
+        key={[hashOf(viewRef), actor, event ?? ""].join(" ")}
+        {...props}
+        title={title}
+        filter={{
+          projectId: viewRef.of === "project" ? viewRef.id : null,
+          taskId: viewRef.of === "task" ? viewRef.id : null,
+          actorId: actor === "" ? null : actor,
+          event,
+        }}
+      />
+    </main>
+  );
+}
