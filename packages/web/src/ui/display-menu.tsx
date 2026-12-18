@@ -1,6 +1,6 @@
 /** @file The Display menu: grouping, sorting, and completed tasks, saved per view. */
 
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import { COLUMNS, type Grouping, type Sorting } from "@waymark/core";
 
@@ -11,6 +11,7 @@ import {
   type DisplayOptions,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { Menu } from "./menu.js";
 
 const GROUPINGS: readonly (readonly [Grouping, string])[] = [
   ["default", "View Default"],
@@ -98,7 +99,6 @@ function Columns(props: {
 /** The Display button and its options; every change applies and saves at once (P3). */
 export function DisplayMenu(props: DisplayMenuProps): ReactElement {
   const controller = useController();
-  const [open, setOpen] = useState(false);
   const { options } = props;
   const save = (changes: Partial<DisplayOptions>): void => {
     controller.run(
@@ -108,19 +108,9 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
     );
   };
   return (
-    <div className="display">
-      <button
-        type="button"
-        className="quiet small"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        Display
-      </button>
-      {open ? (
-        <div className="display-menu" role="group" aria-label="Display Options">
+    <Menu label="Display" title="Display Options">
+      {() => (
+        <div className="menu-options">
           <Choice
             label="Layout"
             value={options.layout}
@@ -189,7 +179,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
             />
           ) : null}
         </div>
-      ) : null}
-    </div>
+      )}
+    </Menu>
   );
 }

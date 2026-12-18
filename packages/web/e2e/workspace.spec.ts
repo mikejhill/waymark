@@ -10,6 +10,7 @@ import {
   blur,
   capture,
   invite,
+  more,
   newProject,
   signIn,
   synced,
@@ -48,10 +49,10 @@ test("UX-02 one typed line becomes a task with its date, project, label, and pri
   await signIn(page);
   await page
     .getByRole("navigation", { name: "Projects" })
-    .getByRole("button", { name: "+" })
+    .getByRole("button", { name: "New Project" })
     .click();
-  await page.getByRole("textbox", { name: "+" }).fill("Home");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await page.getByRole("textbox", { name: "New Project" }).fill("Home");
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await page.getByRole("link", { name: /^Inbox/ }).click();
   const input = page.getByRole("textbox", { name: "Add Task" });
   await input.fill("Pay rent tomorrow 9am #Home p1 @bills");
@@ -218,7 +219,7 @@ test("UX-13 projects hold sections, and sub-tasks sit under their parent", async
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "Add Section" }).click();
+  await more(page, "Add Section");
   await page.getByRole("textbox", { name: "Add Section" }).fill("Garden");
   await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
   await capture(page, "Weed beds /Garden");
@@ -321,37 +322,40 @@ test("UX-17 favorites, the home view, and archiving keep the legend tidy", async
 }) => {
   await signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill("Garden");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("textbox", { name: "New Project" }).fill("Garden");
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Garden", exact: true }).click();
-  await page.getByRole("button", { name: "Favorite", exact: true }).click();
+  await more(page, "Favorite");
   await expect(
     page
       .getByRole("navigation", { name: "Favorites" })
       .getByRole("link", { name: "Garden" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Set as Home" }).click();
+  await more(page, "Set as Home");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set as Home" })).toHaveCount(
     0,
   );
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("status").filter({ hasText: "Synced" }),
   ).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/#\/project\//);
-  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await more(page, "Archive");
   await expect(page.getByText("This project is archived.")).toBeVisible();
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Unarchive" }).click();
+  await more(page, "Unarchive");
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toBeVisible();
   await page.goto("/#/inbox");
   await page.getByRole("link", { name: /^Today/ }).click();
-  await page.getByRole("button", { name: "Set as Home" }).click();
+  await more(page, "Set as Home");
 });
 
 test("UX-18 the theme can follow the system or stay light or dark", async ({
@@ -359,13 +363,13 @@ test("UX-18 the theme can follow the system or stay light or dark", async ({
 }) => {
   await signIn(page);
   const root = page.locator("html");
-  await page.getByRole("button", { name: "Theme: System" }).click();
+  await page.getByRole("button", { name: "Theme System" }).click();
   await expect(root).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Theme: Light" }).click();
+  await page.getByRole("button", { name: "Theme Light" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(root).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Theme: Dark" }).click();
+  await page.getByRole("button", { name: "Theme Dark" }).click();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
 });
 
@@ -428,7 +432,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
     page.locator("li.task", { hasText: title });
   await expect(row("Text trip")).toHaveClass(/prio-2/);
   await expect(row("Text socks")).toHaveClass(/branch/);
-  await page.getByRole("button", { name: "Edit as Text" }).click();
+  await more(page, "Edit as Text");
   const editor = page
     .getByRole("dialog", { name: "Edit Inbox as Text" })
     .getByRole("textbox", { name: "List as Text" });
@@ -449,11 +453,11 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
 }) => {
   await signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill("Moves");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("textbox", { name: "New Project" }).fill("Moves");
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Moves", exact: true }).click();
-  await page.getByRole("button", { name: "Add Section" }).click();
+  await more(page, "Add Section");
   await page.getByRole("textbox", { name: "Add Section" }).fill("Later");
   await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
   await capture(page, "Move one");
@@ -681,9 +685,9 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
 }) => {
   await signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill("Planner");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("textbox", { name: "New Project" }).fill("Planner");
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Planner", exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Planner" }),
@@ -751,9 +755,9 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
 }) => {
   await signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill("Ledger");
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("textbox", { name: "New Project" }).fill("Ledger");
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Ledger", exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Ledger" }),
@@ -1014,7 +1018,7 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   ).toBeVisible();
 
   const add = async (button: string, text: string): Promise<void> => {
-    await page.getByRole("button", { name: button, exact: true }).click();
+    await more(page, button);
     await page.getByRole("textbox", { name: button }).fill(text);
     await page.keyboard.press("Enter");
   };
@@ -1022,9 +1026,11 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   await add("Add Project", "North Trail");
   const crew = page.getByRole("navigation", { name: "Crew" });
   await crew.getByRole("link", { name: "North Trail" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByLabel("Place").selectOption("Crew / Signposts");
   await capture(page, "Paint the arrows @weatherproof");
   await page.getByRole("link", { name: "@weatherproof" }).first().click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByLabel("Team", { exact: true }).selectOption("Crew");
   await expect(crew.getByRole("link", { name: "@weatherproof" })).toBeVisible();
 
@@ -1046,10 +1052,12 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   await expect(
     guest.locator("li.task", { hasText: "Paint the arrows" }),
   ).toBeVisible();
+  await guest.getByRole("button", { name: "More", exact: true }).click();
   await expect(guest.getByLabel("Place").getByRole("option")).toHaveText([
     "Crew",
     "Crew / Signposts",
   ]);
+  await guest.keyboard.press("Escape");
   await capture(guest, "Buy varnish");
   await synced(guest);
   await page.reload();
@@ -1077,7 +1085,7 @@ test("UX-34 history shows who did what, where, and when", async ({
     .getByRole("checkbox")
     .click();
   await synced(page);
-  await page.getByRole("main").getByRole("link", { name: "History" }).click();
+  await more(page, "History");
   await expect(
     page.getByRole("heading", { level: 1, name: "History of Logbook" }),
   ).toBeVisible();
@@ -1164,7 +1172,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   await capture(page, "Return the canoe in 8 days");
 
   // Keep it as a template: dates count from its first day.
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Save as Template" }).click();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
@@ -1193,14 +1201,14 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   await expect(taskRow("Ask for paddles")).toBeVisible();
 
   // Out as a file, and back in.
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   const saved = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export Open Tasks as CSV" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toBe("Canoe Again.csv");
   const file = await readFile(await download.path(), "utf8");
   expect(file).toContain("task,Return the canoe,,1,2031-05-08");
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByLabel("Import CSV").setInputFiles({
     name: "more.csv",
     mimeType: "text/csv",
@@ -1214,7 +1222,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   ).toHaveCount(2);
 
   // A starter adds its tasks to a project that is already under way.
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Add from Template" }).click();
   const dialog = page.getByRole("dialog", { name: "Add from Template" });
   await dialog.getByLabel("Template").selectOption("Weekly Review");

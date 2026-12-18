@@ -5,7 +5,7 @@
 
 [![CI](https://github.com/mikejhill/waymark/actions/workflows/ci.yml/badge.svg)](https://github.com/mikejhill/waymark/actions/workflows/ci.yml)
 [![Release](https://github.com/mikejhill/waymark/actions/workflows/release.yml/badge.svg)](https://github.com/mikejhill/waymark/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0E7C66.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-14773C.svg)](LICENSE)
 
 A self-hosted task manager: capture anything in one line, find it with one query,
 and keep it all on your own server.

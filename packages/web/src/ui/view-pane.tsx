@@ -6,22 +6,14 @@ import type { Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  addSection,
   addTask,
   addView,
   commentsOn,
   hashOf,
-  homeView,
-  isOwner,
-  setArchived,
-  setHomeView,
-  toggleFavorite,
   lineContextFor,
   localDate,
   mayComment,
   mayEdit,
-  rename,
-  trash,
   type DisplayOptions,
   type ResolvedView,
   type ViewRef,
@@ -29,20 +21,13 @@ import {
 import { Calendar } from "./calendar.js";
 import { CaptureLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
-import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { ListMenu } from "./list-menu.js";
 import { ListText, type TextMode } from "./list-text.js";
 import { emptyMessage, Groups } from "./groups.js";
-import { ShareButton } from "./share-dialog.js";
 import { TaskTable } from "./task-table.js";
-import {
-  OfferSelect,
-  PlaceSelect,
-  TeamActions,
-  TeamFolders,
-} from "./team-actions.js";
+import { TeamFolders } from "./team-actions.js";
+import { ViewActions } from "./view-actions.js";
 
 /** View pane settings. */
 export interface ViewPaneProps {
@@ -106,197 +91,6 @@ function QueryBar(props: {
   );
 }
 
-/** The entity a view can mark as a favorite, if any. */
-function favoriteTarget(
-  state: WorkspaceState,
-  ref: ViewRef,
-): {
-  kind: "project" | "label" | "view";
-  id: string;
-  favorite: boolean;
-} | null {
-  if (ref.kind === "project") {
-    const project = state.project.get(ref.id);
-    return project === undefined || project.isInbox
-      ? null
-      : { kind: "project", id: project.id, favorite: project.favorite };
-  }
-  if (ref.kind === "saved") {
-    const view = state.view.get(ref.id);
-    return view === undefined
-      ? null
-      : { kind: "view", id: view.id, favorite: view.favorite };
-  }
-  if (ref.kind === "label") {
-    const label = [...state.label.values()].find(
-      (candidate) =>
-        candidate.name === ref.name && candidate.deletedAt === null,
-    );
-    return label === undefined
-      ? null
-      : { kind: "label", id: label.id, favorite: label.favorite };
-  }
-  return null;
-}
-
-/** Favorite and Set as Home buttons for the current view. */
-function PlaceActions(props: {
-  readonly viewRef: ViewRef;
-  readonly state: WorkspaceState;
-}): ReactElement {
-  const controller = useController();
-  const target = favoriteTarget(props.state, props.viewRef);
-  const hash = hashOf(props.viewRef);
-  const canBeHome =
-    props.viewRef.kind !== "query" && props.viewRef.kind !== "trash";
-  return (
-    <>
-      {target === null ? null : (
-        <button
-          type="button"
-          className="quiet small"
-          aria-pressed={target.favorite}
-          onClick={() => {
-            controller.run(
-              toggleFavorite(controller.context(), target.kind, target.id),
-              target.favorite ? "Removed from favorites" : "Added to favorites",
-              { silent: true },
-            );
-          }}
-        >
-          {target.favorite ? "Unfavorite" : "Favorite"}
-        </button>
-      )}
-      {target === null || target.kind === "project" ? null : (
-        <OfferSelect kind={target.kind} id={target.id} state={props.state} />
-      )}
-      {canBeHome && homeView(props.state) !== hash ? (
-        <button
-          type="button"
-          className="quiet small"
-          onClick={() => {
-            controller.run(
-              setHomeView(controller.context(), hash),
-              "Set as home view",
-            );
-          }}
-        >
-          Set as Home
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-/** Archive or delete a project. */
-function EndingActions(props: { readonly project: Project }): ReactElement {
-  const controller = useController();
-  const { project } = props;
-  return (
-    <>
-      <button
-        type="button"
-        className="quiet small"
-        onClick={() => {
-          const archived = project.archivedAt === null;
-          controller.run(
-            setArchived(controller.context(), project.id, archived),
-            archived ? `Archived ${project.name}` : `Restored ${project.name}`,
-          );
-        }}
-      >
-        {project.archivedAt === null ? "Archive" : "Unarchive"}
-      </button>
-      <button
-        type="button"
-        className="quiet small danger"
-        onClick={() => {
-          if (
-            controller.run(
-              trash(controller.context(), "project", project.id),
-              `Deleted ${project.name}`,
-            )
-          ) {
-            controller.navigate({ kind: "builtin", id: "inbox" });
-          }
-        }}
-      >
-        Delete Project
-      </button>
-    </>
-  );
-}
-
-/** Place, rename, or end a project other than the Inbox. */
-function ProjectChanges(props: {
-  readonly project: Project;
-  readonly state: WorkspaceState;
-}): ReactElement {
-  const controller = useController();
-  const { project, state } = props;
-  // A team's editors share the shelf; a project shared by itself is its owner's to end.
-  const mayEnd =
-    isOwner(state, project.id) || (project.teamId ?? null) !== null;
-  return (
-    <>
-      <PlaceSelect project={project} state={state} />
-      <InlineInput
-        label="Rename"
-        className="quiet small"
-        placeholder="Project name"
-        initial={project.name}
-        onSubmit={(name) => {
-          controller.run(
-            rename(controller.context(), "project", project.id, name),
-            "Renamed project",
-          );
-        }}
-      />
-      {mayEnd ? <EndingActions project={project} /> : null}
-    </>
-  );
-}
-
-/** Share, add a section to, or change the project a view shows. */
-function ProjectActions(props: {
-  readonly projectId: string;
-  readonly state: WorkspaceState;
-}): ReactElement | null {
-  const controller = useController();
-  const project = props.state.project.get(props.projectId);
-  if (project === undefined) {
-    return null;
-  }
-  const { id, name, isInbox } = project;
-  const editable = mayEdit(props.state, id);
-  return (
-    <div className="project-actions">
-      {isInbox || (project.teamId ?? null) !== null ? null : (
-        <ShareButton
-          space={{ kind: "project", id, name }}
-          state={props.state}
-        />
-      )}
-      {editable ? (
-        <InlineInput
-          label="Add Section"
-          className="quiet small"
-          placeholder="Section name"
-          onSubmit={(text) => {
-            controller.run(
-              addSection(controller.context(), id, text),
-              "Added section",
-            );
-          }}
-        />
-      ) : null}
-      {isInbox || !editable ? null : (
-        <ProjectChanges project={project} state={props.state} />
-      )}
-    </div>
-  );
-}
-
 /** A project's comments, folded away until opened. */
 function ProjectComments(props: {
   readonly projectId: string;
@@ -309,62 +103,8 @@ function ProjectComments(props: {
       <summary>
         Project Comments <span className="count">{String(count)}</span>
       </summary>
-      <Comments owner={owner} state={props.state} editable />
+      <Comments owner={owner} state={props.state} editable headed={false} />
     </details>
-  );
-}
-
-/** The More menu of a project or the Inbox. */
-function ProjectMenu(props: ViewPaneProps): ReactElement | null {
-  const { viewRef, view, state } = props;
-  const isList =
-    viewRef.kind === "project" ||
-    (viewRef.kind === "builtin" && viewRef.id === "inbox");
-  const project = state.project.get(view.defaults.projectId ?? "");
-  return isList && project !== undefined ? (
-    <ListMenu key={project.id} project={project} state={state} />
-  ) : null;
-}
-
-/** The buttons in a view's header. */
-function ViewActions(
-  props: ViewPaneProps & { readonly onEditText: () => void },
-): ReactElement {
-  const { viewRef, state } = props;
-  return (
-    <div className="view-actions">
-      <PlaceActions viewRef={viewRef} state={state} />
-      {props.viewKey === null ? null : (
-        <DisplayMenu viewKey={props.viewKey} options={props.display} />
-      )}
-      {(viewRef.kind === "project" && mayEdit(state, viewRef.id)) ||
-      (viewRef.kind === "builtin" && viewRef.id === "inbox") ? (
-        <button
-          type="button"
-          className="quiet small"
-          onClick={() => {
-            props.onEditText();
-          }}
-        >
-          Edit as Text
-        </button>
-      ) : null}
-      <ProjectMenu {...props} />
-      {viewRef.kind === "project" || viewRef.kind === "team" ? (
-        <a
-          className="button quiet small"
-          href={hashOf({ kind: "history", of: "project", id: viewRef.id })}
-        >
-          History
-        </a>
-      ) : null}
-      {viewRef.kind === "project" ? (
-        <ProjectActions projectId={viewRef.id} state={state} />
-      ) : null}
-      {viewRef.kind === "team" ? (
-        <TeamActions teamId={viewRef.id} state={state} />
-      ) : null}
-    </div>
   );
 }
 
@@ -465,6 +205,17 @@ function takesTasks(props: ViewPaneProps): boolean {
   );
 }
 
+/** The project a view lists: one of its own, or the Inbox. */
+function listedProject(props: ViewPaneProps): Project | null {
+  const { viewRef, view, state } = props;
+  const isList =
+    viewRef.kind === "project" ||
+    (viewRef.kind === "builtin" && viewRef.id === "inbox");
+  return isList
+    ? (state.project.get(view.defaults.projectId ?? "") ?? null)
+    : null;
+}
+
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
   const controller = useController();
@@ -476,14 +227,21 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
   );
   const [textMode, setTextMode] = useState<TextMode | null>(null);
   return (
-    <main className="view" aria-label={view.title}>
+    <main
+      className={props.display.layout === "list" ? "view" : "view wide"}
+      aria-label={view.title}
+    >
       <header className="view-header">
         <h1>{view.title}</h1>
         <span className="count" aria-label={`${String(view.count)} tasks`}>
           {String(view.count)}
         </span>
         <ViewActions
-          {...props}
+          viewRef={viewRef}
+          viewKey={props.viewKey}
+          display={props.display}
+          state={state}
+          project={listedProject(props)}
           onEditText={() => {
             setTextMode({ kind: "edit" });
           }}

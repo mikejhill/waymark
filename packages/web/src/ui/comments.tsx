@@ -37,6 +37,8 @@ export interface CommentsProps {
   readonly state: WorkspaceState;
   /** False for an item in the trash: comments show, but cannot change. */
   readonly editable: boolean;
+  /** Whether to show a heading; false where something above already says it. */
+  readonly headed?: boolean;
 }
 
 const WHEN = new Intl.DateTimeFormat(undefined, {
@@ -358,7 +360,7 @@ function Composer(props: {
         </ul>
       )}
       <div className="comment-actions">
-        <label className="button quiet small">
+        <label className="button small">
           Attach Files
           <input
             type="file"
@@ -402,10 +404,12 @@ export function Comments(props: CommentsProps): ReactElement {
   const others = [...people].filter(([id]) => id !== user.id);
   return (
     <section className="comments" aria-label="Comments">
-      <h2 className="group-heading">
-        <span>Comments</span>
-        <span className="count">{String(comments.length)}</span>
-      </h2>
+      {props.headed === false ? null : (
+        <h2 className="group-heading">
+          <span>Comments</span>
+          <span className="count">{String(comments.length)}</span>
+        </h2>
+      )}
       {comments.length === 0 ? (
         <p className="hint">No comments yet.</p>
       ) : (

@@ -21,7 +21,6 @@ import {
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { ShareButton } from "./share-dialog.js";
 
 /** Go to the team that some commands just created. */
 export function openTeam(
@@ -35,77 +34,90 @@ export function openTeam(
   }
 }
 
-/** Share, rename, fill, or delete a team. */
-export function TeamActions(props: {
+/** Fill or rename a team. */
+export function TeamItems(props: {
   readonly teamId: string;
   readonly state: WorkspaceState;
+  readonly close: () => void;
 }): ReactElement | null {
   const controller = useController();
-  const { state } = props;
+  const { state, close } = props;
   const team = state.team.get(props.teamId);
-  if (team === undefined) {
+  if (team === undefined || !mayEdit(state, team.id)) {
     return null;
   }
   const { id, name } = team;
   return (
-    <div className="project-actions">
-      <ShareButton space={{ kind: "team", id, name }} state={state} />
-      {mayEdit(state, id) ? (
-        <>
-          <InlineInput
-            label="Add Project"
-            className="quiet small"
-            placeholder="Project name"
-            onSubmit={(text) => {
-              controller.run(
-                addProject(controller.context(), text, null, id),
-                "Added project",
-              );
-            }}
-          />
-          <InlineInput
-            label="Add Folder"
-            className="quiet small"
-            placeholder="Folder name"
-            onSubmit={(text) => {
-              controller.run(
-                addFolder(controller.context(), id, text),
-                "Added folder",
-              );
-            }}
-          />
-          <InlineInput
-            label="Rename"
-            className="quiet small"
-            placeholder="Team name"
-            initial={name}
-            onSubmit={(text) => {
-              controller.run(
-                rename(controller.context(), "team", id, text),
-                "Renamed team",
-              );
-            }}
-          />
-        </>
-      ) : null}
-      {isOwner(state, id) ? (
-        <button
-          type="button"
-          className="quiet small danger"
-          onClick={() => {
-            if (
-              controller.run(
-                trash(controller.context(), "team", id),
-                `Deleted ${name} and everything in it`,
-              )
-            ) {
-              controller.navigate({ kind: "builtin", id: "inbox" });
-            }
-          }}
-        >
-          Delete Team
-        </button>
-      ) : null}
+    <>
+      <InlineInput
+        label="Add Project"
+        className="menu-item"
+        placeholder="Project name"
+        onSubmit={(text) => {
+          controller.run(
+            addProject(controller.context(), text, null, id),
+            "Added project",
+          );
+          close();
+        }}
+      />
+      <InlineInput
+        label="Add Folder"
+        className="menu-item"
+        placeholder="Folder name"
+        onSubmit={(text) => {
+          controller.run(
+            addFolder(controller.context(), id, text),
+            "Added folder",
+          );
+          close();
+        }}
+      />
+      <InlineInput
+        label="Rename"
+        className="menu-item"
+        placeholder="Team name"
+        initial={name}
+        onSubmit={(text) => {
+          controller.run(
+            rename(controller.context(), "team", id, text),
+            "Renamed team",
+          );
+          close();
+        }}
+      />
+    </>
+  );
+}
+
+/** Delete a team, for its owner. */
+export function DeleteTeam(props: {
+  readonly teamId: string;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const controller = useController();
+  const team = props.state.team.get(props.teamId);
+  if (team === undefined || !isOwner(props.state, team.id)) {
+    return null;
+  }
+  return (
+    <div className="menu-part">
+      <button
+        type="button"
+        className="menu-item danger"
+        onClick={() => {
+          if (
+            controller.run(
+              trash(controller.context(), "team", team.id),
+              `Deleted ${team.name} and everything in it`,
+            )
+          ) {
+            controller.navigate({ kind: "builtin", id: "inbox" });
+          }
+        }}
+      >
+        Delete Team
+      </button>
     </div>
   );
 }

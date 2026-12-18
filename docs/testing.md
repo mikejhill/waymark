@@ -11,13 +11,15 @@ pnpm check
 
 ## Suites
 
-| Suite                | What it covers                                                                                                                                                                                   | Command                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Unit and integration | `core` grammar, dates, recurrence, queries, ordering; `sync` commands, cascades, validation, undo; `server` store, auth, HTTP API over a real SQLite file; `web` sync engine, views, and actions | `pnpm test`                                |
-| End to end           | The [UX contract](design/ux-contract.md), in Chromium, against the real server serving the built web app on a fresh data folder                                                                  | `pnpm build`, then `pnpm e2e`              |
-| Container            | The image builds, starts, and serves the API and the web app                                                                                                                                     | CI job `Container image builds and serves` |
-| Static               | Prettier, ESLint (strict type-checked, JSDoc, React hooks, accessibility), `tsc`, dependency-cruiser boundaries                                                                                  | `pnpm check`                               |
-| Security             | CodeQL, dependency review, `pnpm audit`, zizmor and actionlint on workflows                                                                                                                      | CI                                         |
+| Suite                | What it covers                                                                                                                                                                                          | Command                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Unit and integration | `core` grammar, dates, recurrence, queries, ordering; `sync` commands, cascades, validation, undo; `server` store, auth, HTTP API over a real SQLite file; `web` sync engine, views, and actions        | `pnpm test`                                |
+| End to end           | The [UX contract](design/ux-contract.md), in Chromium, against the real server serving the built web app on a fresh data folder                                                                         | `pnpm build`, then `pnpm e2e`              |
+| UX                   | Measured alignment and control heights, WCAG AA contrast and names on every screen in both themes ([axe](https://github.com/dequelabs/axe-core)), the checkbox, and phone layout (`e2e/design.spec.ts`) | Part of `pnpm e2e`                         |
+| Performance          | Download size, and the time to open, type, complete, search, and change views with 2,000 tasks (`e2e/performance.spec.ts`)                                                                              | Part of `pnpm e2e`                         |
+| Container            | The image builds, starts, and serves the API and the web app                                                                                                                                            | CI job `Container image builds and serves` |
+| Static               | Prettier, ESLint (strict type-checked, JSDoc, React hooks, accessibility), `tsc`, dependency-cruiser boundaries                                                                                         | `pnpm check`                               |
+| Security             | CodeQL, dependency review, `pnpm audit`, zizmor and actionlint on workflows                                                                                                                             | CI                                         |
 
 Coverage floors are enforced per package by Vitest (`vitest.config.ts` in each package).
 
@@ -30,6 +32,15 @@ browser instead of downloading one, name its channel:
 ```powershell
 $env:WAYMARK_E2E_CHANNEL = 'msedge'; pnpm e2e
 ```
+
+Run one suite with `--project`, and leave out the ones before it with `--no-deps`:
+
+```powershell
+pnpm --filter @waymark/web exec playwright test --project=design --no-deps
+```
+
+The speed tests print each timing next to its budget in the HTML report. Budgets leave room
+for slow machines: raise one only for a reason you can write down.
 
 ## Writing Tests
 

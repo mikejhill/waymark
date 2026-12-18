@@ -222,12 +222,7 @@ function ShareDialog(props: {
           </p>
         )}
         <div className="dialog-actions">
-          <button
-            ref={close}
-            type="button"
-            className="primary"
-            onClick={onClose}
-          >
+          <button ref={close} type="button" className="plain" onClick={onClose}>
             Close
           </button>
         </div>
@@ -247,7 +242,7 @@ export function ShareButton(props: {
     <>
       <button
         type="button"
-        className="quiet small"
+        className="small"
         onClick={() => {
           setOpen(true);
         }}

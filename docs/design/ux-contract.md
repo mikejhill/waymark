@@ -51,6 +51,12 @@ evidence column live in each package's `tests/` folder.
 | UX-39 | Another program can be told what happens as it happens, by a webhook you can test. One that stops answering is tried again for days, then turned off, and the screen says why.                                  | `UX-39 a webhook tells another program what happens`; `server/tests/webhooks.test.ts`                                                                     |
 | UX-40 | Email sent to an address you make becomes a task in the project you chose, with its subject read like a task line, its text as the description, and its files attached.                                         | `UX-40 email becomes a task in the project its address is for`; `server/tests/inbound.test.ts`                                                            |
 | UX-41 | Lists from another task manager come over in one file, without saying which app it is from. What Waymark cannot say the same way is kept in the description.                                                    | `UX-41 lists from another task manager come over in one file`; `sync/tests/foreign.test.ts`                                                               |
+| UX-42 | Buttons, fields, and text line up: controls in a row share their height and edges, and lists, the sidebar, and forms each hang from one line.                                                                   | `UX-42 buttons, fields, and text line up`                                                                                                                 |
+| UX-43 | Every screen can be read and used with assistive technology in both themes: text meets WCAG AA contrast and every control has a name.                                                                           | `UX-43 every screen can be read and used with assistive technology…` (light and dark)                                                                     |
+| UX-44 | The square checkbox says what it does before it is pressed, and completing shows: it fills green, and the title is struck through.                                                                              | `UX-44 the square checkbox completes a task and shows it`                                                                                                 |
+| UX-45 | On a phone the list comes first, every place is under Menu, and nothing is wider than the screen.                                                                                                               | `UX-45 a phone shows the list first, with every place one press away`                                                                                     |
+| UX-46 | The app stays light to load.                                                                                                                                                                                    | `UX-46 the app stays light to load`                                                                                                                       |
+| UX-47 | With thousands of tasks, typing, completing, searching, and changing views still feel immediate, and a list never becomes too long to add to.                                                                   | `UX-47 thousands of tasks do not slow it down`; `core/tests/ordering`                                                                                     |
 
 ## Visual Design
 
@@ -59,17 +65,18 @@ The full rules, tokens, and their reasons are in the [visual language](visual-la
 - **Theme.** Paper and ink in light mode, the same trail at night in dark mode, following
   the operating system live. Both themes share the layout; the legend sidebar is dark in
   both.
-- **Color.** Ink first, paint rarely. Trail Green (`#0E7C66` light, `#3FBF9B` dark) marks
+- **Color.** Ink first, paint rarely. Trail Green (`#14773C` light, `#5FDC7A` dark) marks
   focus, the active place, and primary actions. Priority uses ember, ochre, and slate with
   a bar whose length also shows the priority. Overdue uses ember and its own leg. Dates are
   words in ink, never colored by how soon they are.
-- **Shape.** Tasks are waymarks on a dashed trail line; markers are blazes (rounded
-  rectangles), not circles. No dividers between rows.
+- **Shape.** Tasks are waymarks on a dashed trail line; each has a square
+  checkbox with a faint check, filled green when done. No dividers between rows.
 - **Type.** View titles in Fraunces at 28 px; body in the system UI font at 15 px; details
   at 13 px; queries, typed dates, and keys in the system monospace font.
-- **Spacing.** A 4, 8, 12, 16, 24, 32 px scale.
+- **Spacing.** A 4, 8, 12, 16, 24, 32 px scale. Controls are 36 or 28 px tall, so rows of
+  them line up.
 - **Layout.** Legend sidebar, route, and an optional field card on the right. Below 760 px
-  the legend stacks above the route and the field card covers the screen.
+  the legend folds into a bar with a Menu button and the field card covers the screen.
 - **Interface text.** Title Case for titles, buttons, labels, and status values
   (`Synced`, `Sign Out`, `Save as View`); sentence case for hints, errors, and empty
   states. Product names keep their casing. One term per concept: a task is a _task_,

@@ -59,12 +59,21 @@ export async function invite(
   return { context, guest };
 }
 
+/** Press something in the More menu of the view. */
+export async function more(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page
+    .getByRole("group", { name: "More" })
+    .getByText(name, { exact: true })
+    .click();
+}
+
 /** Add a project from the sidebar and open it. */
 export async function newProject(page: Page, name: string): Promise<void> {
   const projects = page.getByRole("navigation", { name: "Projects" });
-  await projects.getByRole("button", { name: "+" }).click();
-  await page.getByRole("textbox", { name: "+" }).fill(name);
-  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("button", { name: "New Project" }).click();
+  await page.getByRole("textbox", { name: "New Project" }).fill(name);
+  await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }

@@ -40,7 +40,7 @@ const SUBTASK_DEFAULTS: AddDefaults = {
   labels: [],
 };
 
-/** Complete, delete, and close buttons. */
+/** Complete, duplicate, history, and delete buttons. */
 function PanelActions(props: TaskPanelProps): ReactElement {
   const controller = useController();
   const { task } = props;
@@ -100,9 +100,6 @@ function PanelActions(props: TaskPanelProps): ReactElement {
           Delete
         </button>
       ) : null}
-      <button type="button" className="quiet" onClick={props.onClose}>
-        Close
-      </button>
     </div>
   );
 }
@@ -194,6 +191,12 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
   );
   return (
     <aside className="panel" aria-label="Task Details">
+      <div className="panel-head">
+        <h2>Task Details</h2>
+        <button type="button" className="quiet small" onClick={props.onClose}>
+          Close
+        </button>
+      </div>
       <TaskLine task={task} state={state} now={now} />
       <Assignee task={task} state={state} />
       <label className="field">

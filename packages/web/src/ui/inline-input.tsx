@@ -7,6 +7,8 @@ import { useFocusOnMount } from "./focus.js";
 /** Inline input settings. */
 export interface InlineInputProps {
   readonly label: string;
+  /** What the button shows instead of its label, such as a plus sign. */
+  readonly face?: string;
   readonly placeholder: string;
   readonly initial?: string;
   readonly className?: string;
@@ -23,12 +25,14 @@ export function InlineInput(props: InlineInputProps): ReactElement {
       <button
         type="button"
         className={props.className ?? "quiet"}
+        aria-label={props.face === undefined ? undefined : props.label}
+        title={props.face === undefined ? undefined : props.label}
         onClick={() => {
           setValue(props.initial ?? "");
           setEditing(true);
         }}
       >
-        {props.label}
+        {props.face ?? props.label}
       </button>
     );
   }

@@ -32,7 +32,7 @@ export interface TaskRowProps {
   readonly dragKey?: string | null;
 }
 
-/** The blaze marker: outlined in the priority paint, filled when complete. */
+/** The checkbox that completes a task: a square with a faint check, outlined in the priority paint. */
 export function Check(props: { readonly task: Task }): ReactElement | null {
   const controller = useController();
   const { task } = props;
@@ -54,7 +54,11 @@ export function Check(props: { readonly task: Task }): ReactElement | null {
           done ? "Reopened task" : "Completed task",
         );
       }}
-    />
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.5 8.4 6.6 11.5 12.5 4.9" pathLength={1} />
+      </svg>
+    </button>
   );
 }
 
@@ -150,7 +154,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
 /** The row's classes: priority, selection, marks, nesting, and the drop marker. */
 function rowClass(props: TaskRowProps): string {
   const { task } = props;
-  return `task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}${props.dropBefore === true ? " drop-before" : ""}`;
+  return `task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${task.completedAt === null ? "" : " done"}${props.depth > 0 ? " branch" : ""}${props.dropBefore === true ? " drop-before" : ""}`;
 }
 
 /** Props that make a row's body draggable, carrying its payload. */

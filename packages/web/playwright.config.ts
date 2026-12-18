@@ -13,6 +13,20 @@ export default defineConfig({
   forbidOnly: ci !== undefined,
   retries: 0,
   reporter: ci === undefined ? "list" : [["list"], ["html", { open: "never" }]],
+  // One server serves them all: the contract starts it fresh, and the speed tests fill it up.
+  projects: [
+    { name: "contract", testMatch: "workspace.spec.ts" },
+    {
+      name: "design",
+      testMatch: "design.spec.ts",
+      dependencies: ["contract"],
+    },
+    {
+      name: "performance",
+      testMatch: "performance.spec.ts",
+      dependencies: ["design"],
+    },
+  ],
   use: {
     baseURL: `http://127.0.0.1:${String(port)}`,
     trace: "off",

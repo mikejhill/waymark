@@ -1,0 +1,222 @@
+/**
+ * @file Speed tests: what the app may weigh, and how long it may take with thousands of tasks.
+ * Budgets sit well above what a laptop needs, so a slow machine passes and a slip in kind fails.
+ */
+
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { capture, more, newProject, signIn, synced } from "./helpers.js";
+
+/** How many tasks the long project holds. */
+const TASKS = 2_000;
+
+const LONG_PROJECT = "Long Trail";
+
+/** Milliseconds each step may take; each is run a few times and judged by the middle one. */
+const BUDGET_MS = {
+  typing: 100,
+  completing: 400,
+  palette: 300,
+  switching: 1_000,
+  opening: 5_000,
+  changes: 1_500,
+} as const;
+
+/** Compressed kilobytes a first visit may load. */
+const BUDGET_KB = { script: 190, styles: 12, fonts: 90 } as const;
+
+test.describe.configure({ mode: "serial" });
+
+/** The middle of some timings, which one slow run does not move. */
+function median(times: readonly number[]): number {
+  return [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)] ?? 0;
+}
+
+/** Check a step against its budget, and note the figure in the report. */
+function withinBudget(
+  step: keyof typeof BUDGET_MS,
+  times: readonly number[],
+): void {
+  const taken = median(times);
+  test.info().annotations.push({
+    type: "timing",
+    description: `${step}: ${taken.toFixed(0)} ms of ${String(BUDGET_MS[step])} ms`,
+  });
+  expect(taken, `${step}, in milliseconds`).toBeLessThan(BUDGET_MS[step]);
+}
+
+/**
+ * Do something in the page and time it until the result has been drawn: the event, the work
+ * it starts, and the next frame, without the test runner's own delays.
+ */
+async function untilDrawn(
+  page: Page,
+  selector: string,
+  act: "click" | "type",
+  text = "",
+): Promise<number> {
+  return page.evaluate(
+    async ([target, kind, typed]) => {
+      const element = document.querySelector<HTMLElement>(target);
+      if (element === null) {
+        throw new Error(`Nothing matches ${target}`);
+      }
+      const start = performance.now();
+      if (kind === "click") {
+        element.click();
+      } else {
+        // As the browser does it: the value first, then the event React listens for.
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(element, typed);
+        element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      }
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          setTimeout(resolve, 0);
+        });
+      });
+      return performance.now() - start;
+    },
+    [selector, act, text] as const,
+  );
+}
+
+/** Run a step a few times. */
+async function times(
+  count: number,
+  step: (index: number) => Promise<number>,
+): Promise<readonly number[]> {
+  const taken: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    taken.push(await step(index));
+  }
+  return taken;
+}
+
+test("UX-46 the app stays light to load", async () => {
+  const assets = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../dist/assets",
+  );
+  const names = await readdir(assets);
+  const kilobytes = async (
+    wanted: (name: string) => boolean,
+  ): Promise<number> => {
+    const files = await Promise.all(
+      names.filter(wanted).map((name) => readFile(path.join(assets, name))),
+    );
+    return files.reduce((sum, file) => sum + gzipSync(file).length, 0) / 1024;
+  };
+  expect(await kilobytes((name) => name.endsWith(".js"))).toBeLessThan(
+    BUDGET_KB.script,
+  );
+  expect(await kilobytes((name) => name.endsWith(".css"))).toBeLessThan(
+    BUDGET_KB.styles,
+  );
+  expect(await kilobytes((name) => name.endsWith(".woff2"))).toBeLessThan(
+    BUDGET_KB.fonts,
+  );
+});
+
+test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  await newProject(page, LONG_PROJECT);
+  const rows = Array.from(
+    { length: TASKS },
+    (_, index) =>
+      `task,Step ${String(index + 1)} of the long trail,${index % 4 === 0 ? "2031-05-09" : ""}`,
+  );
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByLabel("Import CSV").setInputFiles({
+    name: "long.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(["Type,Title,Date", ...rows].join("\n")),
+  });
+  const tasks = page.locator(".view li.task");
+  await expect(tasks).toHaveCount(TASKS, { timeout: 60_000 });
+  await synced(page);
+
+  // Opening the app with everything in it, as after closing the browser.
+  const address = page.url();
+  const opening = await times(3, async () => {
+    const start = Date.now();
+    await page.goto("about:blank");
+    await page.goto(address);
+    await expect(tasks).toHaveCount(TASKS, { timeout: 60_000 });
+    return Date.now() - start;
+  });
+  withinBudget("opening", opening);
+  await synced(page);
+
+  const line = ".view .capture-input";
+  withinBudget(
+    "typing",
+    await times(7, (index) =>
+      untilDrawn(page, line, "type", "a step on".slice(0, index + 2)),
+    ),
+  );
+  await page.getByRole("textbox", { name: "Add Task" }).fill("");
+
+  withinBudget(
+    "completing",
+    await times(5, () =>
+      untilDrawn(page, ".view li.task .check[aria-checked='false']", "click"),
+    ),
+  );
+  await expect(tasks).toHaveCount(TASKS - 5);
+  await synced(page);
+
+  withinBudget(
+    "palette",
+    await times(3, async () => {
+      const taken = await untilDrawn(page, ".sidebar .search", "click");
+      await expect(page.locator(".palette")).toBeVisible();
+      await page.keyboard.press("Escape");
+      return taken;
+    }),
+  );
+
+  withinBudget(
+    "switching",
+    await times(3, async () => {
+      await page.getByRole("link", { name: /^Today/ }).click();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Today" }),
+      ).toBeVisible();
+      const taken = await untilDrawn(
+        page,
+        `.sidebar a[href="${new URL(address).hash}"]`,
+        "click",
+      );
+      await expect(tasks).toHaveCount(TASKS - 5);
+      return taken;
+    }),
+  );
+
+  // Everything the server holds for this account, as a new device would ask for it.
+  withinBudget(
+    "changes",
+    await times(3, () =>
+      page.evaluate(async () => {
+        const start = performance.now();
+        const answer = await fetch("/api/sync/changes?since=0");
+        await answer.json();
+        return performance.now() - start;
+      }),
+    ),
+  );
+
+  await capture(page, "One more step");
+  await expect(tasks).toHaveCount(TASKS - 4);
+  await synced(page);
+  await more(page, "Delete Project");
+  await synced(page);
+});

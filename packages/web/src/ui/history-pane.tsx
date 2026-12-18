@@ -217,7 +217,7 @@ function Entries(
       {failed ? (
         <p className="notice" role="alert">
           History comes from the server, which can&rsquo;t be reached right now.{" "}
-          <button type="button" className="quiet small" onClick={next}>
+          <button type="button" className="small" onClick={next}>
             Try Again
           </button>
         </p>
@@ -232,7 +232,7 @@ function Entries(
           </button>
         ) : null}
         {days.length === 0 ? null : (
-          <button type="button" className="quiet small" onClick={copy}>
+          <button type="button" className="small" onClick={copy}>
             Copy as Markdown
           </button>
         )}

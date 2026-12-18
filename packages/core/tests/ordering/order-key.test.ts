@@ -35,6 +35,29 @@ describe("ordering keys", () => {
     );
   });
 
+  it.each([
+    ["end", (key: string) => keyBetween(key, null), 1],
+    ["start", (key: string) => keyBetween(null, key), -1],
+  ] as const)(
+    "stays short when thousands are added at the %s",
+    (_, next, direction) => {
+      let key = keyBetween(null, null);
+      for (let count = 0; count < 20_000; count++) {
+        const added = next(key);
+        expect(compareKeys(added, key)).toBe(direction);
+        key = added;
+      }
+      expect(key.length).toBeLessThanOrEqual(8);
+    },
+  );
+
+  it("goes on from the long keys older versions made", () => {
+    const long = "z".repeat(60) + "V";
+    const next = keyBetween(long, null);
+    expect(compareKeys(next, long)).toBe(1);
+    expect(next.length).toBe(64);
+  });
+
   it("refuses bounds in the wrong order", () => {
     expect(() => keyBetween("b", "a")).toThrow(ValidationError);
   });
