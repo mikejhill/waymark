@@ -17,6 +17,8 @@ import {
   toggleFavorite,
   lineContextFor,
   localDate,
+  mayComment,
+  mayEdit,
   rename,
   trash,
   type DisplayOptions,
@@ -227,23 +229,26 @@ function ProjectActions(props: {
   const owned =
     (roleOf(props.state, project.id, controller.user.id) ?? "owner") ===
     "owner";
+  const editable = mayEdit(props.state, project.id);
   return (
     <div className="project-actions">
       {project.isInbox ? null : (
         <ShareButton project={project} state={props.state} />
       )}
-      <InlineInput
-        label="Add Section"
-        className="quiet small"
-        placeholder="Section name"
-        onSubmit={(name) => {
-          controller.run(
-            addSection(controller.context(), project.id, name),
-            "Added section",
-          );
-        }}
-      />
-      {project.isInbox ? null : (
+      {editable ? (
+        <InlineInput
+          label="Add Section"
+          className="quiet small"
+          placeholder="Section name"
+          onSubmit={(name) => {
+            controller.run(
+              addSection(controller.context(), project.id, name),
+              "Added section",
+            );
+          }}
+        />
+      ) : null}
+      {project.isInbox || !editable ? null : (
         <>
           <InlineInput
             label="Rename"
@@ -292,7 +297,7 @@ function ViewActions(
       {props.viewKey === null ? null : (
         <DisplayMenu viewKey={props.viewKey} options={props.display} />
       )}
-      {viewRef.kind === "project" ||
+      {(viewRef.kind === "project" && mayEdit(state, viewRef.id)) ||
       (viewRef.kind === "builtin" && viewRef.id === "inbox") ? (
         <button
           type="button"
@@ -356,6 +361,42 @@ function ViewTasks(props: ViewPaneProps): ReactElement {
   );
 }
 
+/** Says why a project cannot be changed, or why its tasks are missing elsewhere. */
+function ProjectNotices(props: {
+  readonly projectId: string;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const { projectId, state } = props;
+  const archived = state.project.get(projectId)?.archivedAt ?? null;
+  return (
+    <>
+      {archived === null ? null : (
+        <p className="notice">
+          This project is archived. Its tasks are hidden from every view until
+          you unarchive it.
+        </p>
+      )}
+      {mayEdit(state, projectId) ? null : (
+        <p className="notice">
+          {mayComment(state, projectId)
+            ? "You can read and comment in this project, but not change its tasks."
+            : "You can read this project, but not change it."}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Whether a view takes new tasks. */
+function takesTasks(props: ViewPaneProps): boolean {
+  const { view, viewRef, state } = props;
+  return (
+    viewRef.kind !== "trash" &&
+    viewRef.kind !== "completed" &&
+    mayEdit(state, view.defaults.projectId)
+  );
+}
+
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
   const controller = useController();
@@ -381,17 +422,13 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         />
       </header>
       <QueryBar view={view} viewRef={viewRef} />
-      {viewRef.kind === "project" &&
-      (state.project.get(viewRef.id)?.archivedAt ?? null) !== null ? (
-        <p className="notice">
-          This project is archived. Its tasks are hidden from every view until
-          you unarchive it.
-        </p>
+      {viewRef.kind === "project" ? (
+        <ProjectNotices projectId={viewRef.id} state={state} />
       ) : null}
       {viewRef.kind === "project" ? (
         <ProjectComments projectId={viewRef.id} state={state} />
       ) : null}
-      {viewRef.kind === "trash" || viewRef.kind === "completed" ? null : (
+      {!takesTasks(props) ? null : (
         <CaptureLine
           context={context}
           label="Add Task"

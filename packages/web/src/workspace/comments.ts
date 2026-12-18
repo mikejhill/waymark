@@ -1,6 +1,6 @@
 /** @file Comments on tasks and projects: reading them in order and the commands that change them. */
 
-import type { Attachment, Comment } from "@waymark/core";
+import type { Attachment, Comment, Reaction } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
 
 import type { ActionContext } from "./actions.js";
@@ -132,7 +132,7 @@ export function editComment(
   ];
 }
 
-/** Commands removing a comment for good; undo puts it back. */
+/** Commands removing a comment; undo puts it back, and the trash empties after 30 days. */
 export function removeComment(
   context: ActionContext,
   comment: Comment,
@@ -140,9 +140,32 @@ export function removeComment(
   return [
     {
       id: context.newId(),
-      type: "purge",
+      type: "delete",
+      at: context.now.toISOString(),
       kind: "comment",
       entityId: comment.id,
+    },
+  ];
+}
+
+/** Commands adding the user's reaction to a comment, or taking it back. */
+export function toggleReaction(
+  context: ActionContext,
+  comment: Comment,
+  emoji: Reaction["emoji"],
+): Command[] {
+  const { userId } = context.state;
+  const chosen = (comment.reactions ?? []).some(
+    (reaction) => reaction.emoji === emoji && reaction.userIds.includes(userId),
+  );
+  return [
+    {
+      id: context.newId(),
+      type: "react",
+      commentId: comment.id,
+      userId,
+      emoji,
+      on: !chosen,
     },
   ];
 }

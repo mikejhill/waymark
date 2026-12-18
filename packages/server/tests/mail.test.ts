@@ -124,6 +124,29 @@ describe("reminder email", () => {
     expect(sent[0]?.text).toBe("Call mom\nDue dec 17 2026\nIn Inbox\n");
   });
 
+  it("says what someone else did", async () => {
+    const { h, mail, sent, userId } = await desk();
+    addTask(h, "t1", "Call mom", "2026-12-17");
+    const news = { event: "commented", actor: "Bo", text: "Done?" } as const;
+    await mail.deliver(userId, { ...note("t1", "Call mom"), ...news });
+    await mail.deliver(userId, {
+      ...note(null, "Trip"),
+      event: "shared",
+      actor: "Bo",
+      projectId: "p1",
+    });
+    expect(sent.map(({ subject, text }) => [subject, text])).toEqual([
+      [
+        "Call mom",
+        "Call mom\nBo commented: Done?\n\nOpen: https://tasks.example.com/?task=t1\n",
+      ],
+      [
+        "Trip",
+        "Trip\nBo shared this project with you\n\nOpen: https://tasks.example.com/#/project/p1\n",
+      ],
+    ]);
+  });
+
   it("is not sent without an address or a mail server", async () => {
     const { h, mail, sent, userId } = await desk();
     const none = new MailService(

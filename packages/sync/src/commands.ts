@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   commentSchema,
   displaySchema,
+  emojiSchema,
   notificationSchema,
   labelSchema,
   projectSchema,
@@ -88,7 +89,9 @@ const updateValue = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("comment"),
     id: entityId,
-    changes: commentBodySchema.omit({ ...editable, authorId: true }).partial(),
+    changes: commentBodySchema
+      .omit({ ...editable, authorId: true, reactions: true })
+      .partial(),
   }),
   z.object({
     kind: z.literal("notification"),
@@ -135,6 +138,15 @@ export const commandSchema = z.discriminatedUnion("type", [
     type: z.literal("uncomplete"),
     at,
     taskId: entityId,
+  }),
+  /** Add or take back a user's reaction to a comment; the server decides whose it is. */
+  z.object({
+    id: commandId,
+    type: z.literal("react"),
+    commentId: entityId,
+    userId: entityId,
+    emoji: emojiSchema,
+    on: z.boolean(),
   }),
 ]);
 

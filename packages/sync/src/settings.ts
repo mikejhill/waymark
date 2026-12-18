@@ -13,7 +13,7 @@ export const NO_AUTO_REMINDER = "off";
 /** A setting's value, or undefined when it was never set. */
 function valueOf(
   state: WorkspaceState,
-  id: "timeZone" | "autoReminder" | "email" | "dailyPlan",
+  id: "timeZone" | "autoReminder" | "email" | "dailyPlan" | "mutedNews",
 ): string | undefined {
   const setting = state.setting.get(id);
   return setting?.deletedAt === null ? setting.value : undefined;
@@ -40,6 +40,11 @@ export function emailOf(state: WorkspaceState): string | null {
 export function dailyPlanOf(state: WorkspaceState): string | null {
   const value = valueOf(state, "dailyPlan") ?? "";
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
+}
+
+/** The kinds of news the user does not want to be told. */
+export function mutedNewsOf(state: WorkspaceState): ReadonlySet<string> {
+  return new Set((valueOf(state, "mutedNews") ?? "").split(","));
 }
 
 /** The account's time zone name, or null when it was never set. */

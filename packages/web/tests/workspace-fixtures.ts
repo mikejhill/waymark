@@ -1,6 +1,6 @@
 /** @file Build workspace states by running the same actions the UI runs. */
 
-import { parseTaskLine, type Task } from "@waymark/core";
+import { parseTaskLine, type Member, type Task } from "@waymark/core";
 import {
   applyCommand,
   emptyState,
@@ -10,6 +10,8 @@ import {
 } from "@waymark/sync";
 
 import {
+  addProject,
+  addTask,
   lineContextFor,
   type ActionContext,
   type AddDefaults,
@@ -73,4 +75,35 @@ export class Workspace {
         ?.id ?? ""
     );
   }
+}
+
+/** A workspace with a project shared between its user, Ana, and Sam. */
+export function team(): Workspace {
+  const ws = new Workspace();
+  ws.state = { ...ws.state, userId: "ana" };
+  ws.run(addProject(ws.context(), "Trip", null));
+  for (const [userId, name] of [
+    ["ana", "Ana"],
+    ["sam", "Sam"],
+  ] as const) {
+    const entity: Member = {
+      id: `m-${userId}`,
+      projectId: ws.projectId("Trip"),
+      userId,
+      name,
+      role: userId === "ana" ? "owner" : "editor",
+      createdAt: ws.now.toISOString(),
+      updatedAt: ws.now.toISOString(),
+      deletedAt: null,
+    };
+    ws.state = withChange(ws.state, { kind: "member", id: entity.id, entity });
+  }
+  for (const line of [
+    "Pack today +Sam #Trip",
+    "Book today +me #Trip",
+    "Plan today #Trip",
+  ]) {
+    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+  }
+  return ws;
 }

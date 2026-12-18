@@ -2,7 +2,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { autoReminderOf, emailOf, timeZoneOf } from "@waymark/sync";
+import {
+  autoReminderOf,
+  emailOf,
+  mutedNewsOf,
+  timeZoneOf,
+} from "@waymark/sync";
 
 import {
   addTask,
@@ -12,6 +17,7 @@ import {
   setAutoReminder,
   setDailyPlan,
   setEmail,
+  setNewsWanted,
   setTimeZone,
   shownNotifications,
   snooze,
@@ -19,7 +25,7 @@ import {
   trash,
   unreadNotifications,
 } from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
 
 const MINUTE = 60_000;
 
@@ -176,5 +182,37 @@ describe("reminder settings", () => {
     ws.run(setTimeZone(ws.context(), "Asia/Tokyo"));
     expect(autoReminderOf(ws.state)).toBe(0);
     expect(timeZoneOf(ws.state).name).toBe("Asia/Tokyo");
+  });
+});
+
+describe("news", () => {
+  it("about a project hides while the project is in the trash", () => {
+    const ws = team();
+    const at = ws.now.toISOString();
+    const value = {
+      id: "n-shared",
+      createdAt: at,
+      updatedAt: at,
+      deletedAt: null,
+      event: "shared" as const,
+      taskId: null,
+      projectId: ws.projectId("Trip"),
+      title: "Trip",
+      at,
+      readAt: null,
+      snoozedUntil: null,
+    };
+    ws.run([{ id: at, type: "put", target: { kind: "notification", value } }]);
+    expect(titles(shownNotifications(ws.state))).toEqual(["Trip"]);
+    ws.run(trash(ws.context(), "project", value.projectId));
+    expect(shownNotifications(ws.state)).toEqual([]);
+  });
+
+  it("can be turned off and on by kind", () => {
+    const ws = team();
+    ws.run(setNewsWanted(ws.context(), "assigned", false));
+    ws.run(setNewsWanted(ws.context(), "completed", false));
+    ws.run(setNewsWanted(ws.context(), "assigned", true));
+    expect([...mutedNewsOf(ws.state)]).toEqual(["completed"]);
   });
 });

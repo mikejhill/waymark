@@ -593,7 +593,13 @@ export function setHomeView(context: ActionContext, hash: string): Command[] {
 /** Commands giving an account setting a value. */
 export function setSetting(
   context: ActionContext,
-  id: "homeView" | "timeZone" | "autoReminder" | "email" | "dailyPlan",
+  id:
+    | "homeView"
+    | "timeZone"
+    | "autoReminder"
+    | "email"
+    | "dailyPlan"
+    | "mutedNews",
   value: string,
 ): Command[] {
   if (context.state.setting.has(id)) {

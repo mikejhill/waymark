@@ -8,7 +8,7 @@ import {
   checkAccess,
   membersOf,
   planFor,
-  withAuthor,
+  signCommand,
   withChange,
   type Command,
   type PutTarget,
@@ -79,7 +79,7 @@ function shared(role: Role): WorkspaceState {
 /** Whether a role allows a command. */
 function allows(role: Role, command: Command): boolean {
   const before = shared(role);
-  const signed = withAuthor(before, command, "me");
+  const signed = signCommand(before, command, "me");
   const { state, changes } = applyCommand(before, signed);
   try {
     checkAccess(before, state, changes, "me");
@@ -121,6 +121,18 @@ function remove(
   entityId: string,
 ): Command {
   return { id: nextId(), type: "delete", at: T1, kind, entityId };
+}
+
+/** React to a comment, claiming to be someone else. */
+function react(commentId: string, on = true): Command {
+  return {
+    id: nextId(),
+    type: "react",
+    commentId,
+    userId: "ana",
+    emoji: "👍",
+    on,
+  };
 }
 
 describe("roles", () => {
@@ -173,6 +185,11 @@ describe("roles", () => {
       ["owner"],
     ],
     [
+      "react to someone else's comment",
+      react("by-ana"),
+      ["owner", "editor", "commenter"],
+    ],
+    [
       "place the project in their own sidebar",
       updateProject({ favorite: true, collapsed: true, parentId: "mine" }),
       ["owner", "editor", "commenter", "viewer"],
@@ -200,12 +217,40 @@ describe("comment authors", () => {
   it("are recorded for a new comment and never change", () => {
     const state = shared("editor");
     const author = (value: Comment): string | undefined => {
-      const command = withAuthor(state, putAs("comment", value), "me");
+      const command = signCommand(state, putAs("comment", value), "me");
       return applyCommand(state, command).state.comment.get(value.id)?.authorId;
     };
     expect(author(comment("ana", "forged"))).toBe("me");
     expect(author(comment("me", "by-ana"))).toBe("ana");
     expect(author(comment("me", "by-nobody"))).toBeUndefined();
+  });
+});
+
+describe("reactions", () => {
+  const apply = (state: WorkspaceState, command: Command): WorkspaceState =>
+    applyCommand(state, signCommand(state, command, "me")).state;
+  const reactions = (state: WorkspaceState): unknown =>
+    state.comment.get("by-me")?.reactions;
+
+  it("belong to whoever sends them, once each, and can be taken back", () => {
+    const once = apply(shared("commenter"), react("by-me"));
+    expect(reactions(once)).toEqual([{ emoji: "👍", userIds: ["me"] }]);
+    expect(reactions(apply(once, react("by-me")))).toEqual(reactions(once));
+    expect(reactions(apply(once, react("by-me", false)))).toEqual([]);
+  });
+
+  it("stay when the comment is edited, and cannot be made up", () => {
+    const once = apply(shared("commenter"), react("by-me"));
+    const forged = {
+      ...comment("me", "by-me"),
+      body: "Changed",
+      reactions: [{ emoji: "🎉" as const, userIds: ["ana"] }],
+    };
+    const edited = apply(once, putAs("comment", forged));
+    expect(edited.comment.get("by-me")?.body).toBe("Changed");
+    expect(reactions(edited)).toEqual(reactions(once));
+    const made = apply(once, putAs("comment", { ...forged, id: "new" }));
+    expect(made.comment.get("new")?.reactions).toBeUndefined();
   });
 });
 
@@ -215,6 +260,26 @@ describe("assignees", () => {
     type: "update",
     at: T1,
     target: { kind: "task", id: "shared", changes: { assigneeId } },
+  });
+
+  it("remember who gave them the task, whatever the command says", () => {
+    const state = shared("editor");
+    const sign = (before: WorkspaceState, command: Command): WorkspaceState =>
+      applyCommand(before, signCommand(before, command, "me")).state;
+    const given = sign(state, assignTo("ana"));
+    expect(given.task.get("shared")?.assignerId).toBe("me");
+    const value = given.task.get("shared");
+    if (value === undefined) {
+      throw new Error("No task");
+    }
+    const forged = sign(
+      given,
+      putAs("task", { ...value, title: "New", assignerId: "ana" }),
+    );
+    expect(forged.task.get("shared")?.title).toBe("New");
+    expect(forged.task.get("shared")?.assignerId).toBe("me");
+    const freed = sign(given, putAs("task", { ...value, assigneeId: null }));
+    expect(freed.task.get("shared")?.assignerId).toBeNull();
   });
 
   it("must have the project, or the task is for anyone", () => {

@@ -1,20 +1,22 @@
-/** @file Reminder settings: the automatic reminder and the time zone reminders use. */
+/** @file Notification settings: automatic reminders, the daily plan, news of what others do, and where they arrive. */
 
 import type { ReactElement } from "react";
 
 import {
   autoReminderOf,
   dailyPlanOf,
+  mutedNewsOf,
   NO_AUTO_REMINDER,
   timeZoneOf,
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { formatTimeShort } from "@waymark/core";
+import { formatTimeShort, type NewsEvent } from "@waymark/core";
 
 import {
   setAutoReminder,
   setDailyPlan,
+  setNewsWanted,
   setTimeZone,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
@@ -73,12 +75,59 @@ function DailyPlanChoice(props: {
   );
 }
 
+/** The news a user can turn off. */
+const NEWS: readonly (readonly [NewsEvent, string])[] = [
+  ["assigned", "Gives You a Task"],
+  ["completed", "Completes a Task You Follow"],
+  ["commented", "Comments Where You Follow"],
+  ["mentioned", "Mentions You"],
+];
+
+/** Which news to be told about; shown once a project is shared. */
+function NewsChoices(props: {
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const controller = useController();
+  const muted = mutedNewsOf(props.state);
+  if (props.state.member.size === 0) {
+    return null;
+  }
+  return (
+    <fieldset className="news-choices">
+      <legend>Tell Me When Someone</legend>
+      {NEWS.map(([event, text]) => (
+        <label key={event} className="toggle">
+          <input
+            type="checkbox"
+            checked={!muted.has(event)}
+            onChange={(change) => {
+              controller.run(
+                setNewsWanted(
+                  controller.context(),
+                  event,
+                  change.target.checked,
+                ),
+                "Changed notifications",
+              );
+            }}
+          />
+          {text}
+        </label>
+      ))}
+      <p className="hint">
+        You follow tasks that are yours, that you gave out, or that you
+        commented on.
+      </p>
+    </fieldset>
+  );
+}
+
 /** This device's time zone name. */
 export function deviceTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-/** The reminder settings, folded away until opened. */
+/** The notification settings, folded away until opened. */
 export function ReminderSettings(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
@@ -89,7 +138,7 @@ export function ReminderSettings(props: {
   const device = deviceTimeZone();
   return (
     <details className="reminder-settings">
-      <summary>Reminder Settings</summary>
+      <summary>Notification Settings</summary>
       <label className="field">
         <span>Tasks with a Time</span>
         <select
@@ -112,6 +161,7 @@ export function ReminderSettings(props: {
         Reminders written in a task replace this one for that task.
       </p>
       <DailyPlanChoice state={props.state} />
+      <NewsChoices state={props.state} />
       <div className="field">
         <span>Time Zone</span>
         <p>

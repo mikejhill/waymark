@@ -41,6 +41,7 @@ evidence column live in each package's `tests/` folder.
 | UX-29 | The owner invites each person with a link that works once; everyone gets a private account, and removing one says what is deleted and asks first.                                                               | `UX-29 the owner invites people by link and can remove them`; `server/tests/people.test.ts`                               |
 | UX-30 | A project can be shared with people on the server to edit, comment, or view; everyone sees the same tasks, keeps their own place for the project, and can leave.                                                | `UX-30 a project can be shared with a role, and left again`; `server/tests/sharing.test.ts`; `sync/tests/access.test.ts`  |
 | UX-31 | In a shared project, `+name` gives a task to one person. Today, Upcoming, and reminders leave out tasks given to someone else.                                                                                  | `UX-31 a task can be given to someone, and shows in their Today`; `web/tests/assign.test.ts`; `sync/tests/access.test.ts` |
+| UX-32 | In a shared project, people are told when they are mentioned, given a task, or when one they follow gets a comment or is completed; each kind can be turned off. Comments can have reactions.                   | `UX-32 people hear when they are mentioned or given a task, and can react`; `server/tests/sharing.test.ts`                |
 
 ## Visual Design
 

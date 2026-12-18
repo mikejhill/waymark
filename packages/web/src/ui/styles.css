@@ -872,7 +872,8 @@ code.query-chip {
   margin: var(--space-3) 0;
 }
 
-.field span {
+.field span,
+.news-choices legend {
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.06em;
@@ -888,6 +889,12 @@ code.query-chip {
   padding: var(--space-2);
   background: var(--paper);
   resize: vertical;
+}
+
+.panel-line {
+  margin: 0 0 var(--space-4);
+  font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .panel-actions {
@@ -1925,4 +1932,48 @@ label.button:focus-within {
 
 .share li .hint {
   margin: 0;
+}
+
+.mention {
+  color: var(--accent);
+}
+
+.mentions,
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.reactions {
+  margin-top: var(--space-1);
+}
+
+button.reaction {
+  padding: 0 var(--space-2);
+  font-size: 13px;
+}
+
+button.reaction[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.notification-news {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.news-choices {
+  border: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.news-choices legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
 }

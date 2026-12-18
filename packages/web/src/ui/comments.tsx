@@ -1,14 +1,21 @@
 /** @file Comments on a task or project: read them, write one with files attached, and edit or remove your own. */
 
 import {
+  useRef,
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 
-import type { Attachment, Comment } from "@waymark/core";
-import { membersOf, projectOf, type WorkspaceState } from "@waymark/sync";
+import { mentionsIn, type Attachment, type Comment } from "@waymark/core";
+import {
+  membersOf,
+  projectOf,
+  roleOf,
+  type WorkspaceState,
+} from "@waymark/sync";
 
 import {
   addComment,
@@ -16,11 +23,13 @@ import {
   editComment,
   fileUrl,
   isPicture,
+  mayComment,
   removeComment,
   sizeText,
   type CommentOwner,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { Reactions } from "./reactions.js";
 
 /** Comment list settings. */
 export interface CommentsProps {
@@ -71,9 +80,35 @@ function AttachmentLink(props: {
   );
 }
 
+/** A comment's text with the people it mentions set apart. */
+function CommentText(props: {
+  readonly body: string;
+  readonly names: readonly string[];
+}): ReactElement {
+  const { body } = props;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const { start, end } of mentionsIn(body, props.names)) {
+    parts.push(
+      body.slice(at, start),
+      <strong key={start} className="mention">
+        {body.slice(start, end)}
+      </strong>,
+    );
+    at = end;
+  }
+  return (
+    <p className="comment-text">
+      {parts}
+      {body.slice(at)}
+    </p>
+  );
+}
+
 /** A comment's text, or the box that edits it. */
 function CommentBody(props: {
   readonly comment: Comment;
+  readonly names: readonly string[];
   readonly editing: boolean;
   readonly onDone: () => void;
 }): ReactElement | null {
@@ -82,7 +117,7 @@ function CommentBody(props: {
   const [text, setText] = useState(comment.body);
   if (!props.editing) {
     return comment.body === "" ? null : (
-      <p className="comment-text">{comment.body}</p>
+      <CommentText body={comment.body} names={props.names} />
     );
   }
   const save = (): void => {
@@ -127,18 +162,13 @@ function CommentBody(props: {
 
 /** Who wrote a comment, when it was someone else. */
 function authorName(
-  state: WorkspaceState,
+  people: ReadonlyMap<string, string>,
   comment: Comment,
   userId: string,
 ): string | null {
-  if (comment.authorId === undefined || comment.authorId === userId) {
-    return null;
-  }
-  const projectId = projectOf(state, "comment", comment.id) ?? "";
-  const author = membersOf(state, projectId).find(
-    (member) => member.userId === comment.authorId,
-  );
-  return author?.name ?? "Former member";
+  return comment.authorId === undefined || comment.authorId === userId
+    ? null
+    : (people.get(comment.authorId) ?? "Former member");
 }
 
 /** One comment with its files and actions. */
@@ -146,7 +176,11 @@ function CommentItem(props: {
   readonly comment: Comment;
   /** Who wrote it, or null for the reader. */
   readonly author: string | null;
+  /** The names of people in the project, by user id. */
+  readonly people: ReadonlyMap<string, string>;
   readonly editable: boolean;
+  /** Whether the reader may delete comments by others. */
+  readonly moderates: boolean;
 }): ReactElement {
   const controller = useController();
   const { comment } = props;
@@ -161,7 +195,9 @@ function CommentItem(props: {
         {comment.updatedAt === comment.createdAt ? null : (
           <span className="count">Edited</span>
         )}
-        {props.editable && !editing ? (
+        {props.editable &&
+        !editing &&
+        (props.author === null || props.moderates) ? (
           <span className="comment-actions">
             {props.author === null ? (
               <button
@@ -192,6 +228,7 @@ function CommentItem(props: {
       <CommentBody
         key={`${String(editing)}:${comment.body}`}
         comment={comment}
+        names={[...props.people.values()]}
         editing={editing}
         onDone={() => {
           setEditing(false);
@@ -204,6 +241,11 @@ function CommentItem(props: {
           ))}
         </ul>
       )}
+      <Reactions
+        comment={comment}
+        people={props.people}
+        editable={props.editable}
+      />
     </li>
   );
 }
@@ -214,8 +256,13 @@ function pastedFiles(event: ClipboardEvent): File[] {
 }
 
 /** The box that writes a new comment and attaches files. */
-function Composer(props: { readonly owner: CommentOwner }): ReactElement {
+function Composer(props: {
+  readonly owner: CommentOwner;
+  /** Who can be mentioned. */
+  readonly names: readonly string[];
+}): ReactElement {
   const controller = useController();
+  const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<readonly Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -257,6 +304,7 @@ function Composer(props: { readonly owner: CommentOwner }): ReactElement {
   return (
     <div className="composer">
       <textarea
+        ref={box}
         aria-label="Add Comment"
         placeholder="Write a comment; paste or attach files"
         value={text}
@@ -278,6 +326,24 @@ function Composer(props: { readonly owner: CommentOwner }): ReactElement {
           }
         }}
       />
+      {props.names.length === 0 ? null : (
+        <div className="mentions" role="group" aria-label="Mention">
+          <span className="count">Mention</span>
+          {props.names.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="quiet small"
+              onClick={() => {
+                setText(`${text === "" ? "" : `${text.trimEnd()} `}+${name} `);
+                box.current?.focus();
+              }}
+            >
+              +{name}
+            </button>
+          ))}
+        </div>
+      )}
       {files.length === 0 ? null : (
         <ul className="attachments" aria-label="Files to Attach">
           {files.map((file) => (
@@ -325,7 +391,15 @@ function Composer(props: { readonly owner: CommentOwner }): ReactElement {
 /** The comments on a task or project, and a box to add one. */
 export function Comments(props: CommentsProps): ReactElement {
   const { user } = useController();
-  const comments = commentsOn(props.state, props.owner);
+  const { owner, state } = props;
+  const comments = commentsOn(state, owner);
+  const projectId = projectOf(state, owner.kind, owner.id) ?? "";
+  const people = new Map(
+    membersOf(state, projectId).map((member) => [member.userId, member.name]),
+  );
+  const editable = props.editable && mayComment(state, projectId);
+  const moderates = roleOf(state, projectId, user.id) === "owner";
+  const others = [...people].filter(([id]) => id !== user.id);
   return (
     <section className="comments" aria-label="Comments">
       <h2 className="group-heading">
@@ -340,13 +414,17 @@ export function Comments(props: CommentsProps): ReactElement {
             <CommentItem
               key={comment.id}
               comment={comment}
-              author={authorName(props.state, comment, user.id)}
-              editable={props.editable}
+              author={authorName(people, comment, user.id)}
+              people={people}
+              editable={editable}
+              moderates={moderates}
             />
           ))}
         </ol>
       )}
-      {props.editable ? <Composer owner={props.owner} /> : null}
+      {editable ? (
+        <Composer owner={owner} names={others.map(([, name]) => name)} />
+      ) : null}
     </section>
   );
 }

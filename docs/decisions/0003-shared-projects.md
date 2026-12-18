@@ -56,3 +56,8 @@ workspace holds a comment that points at the file.
 
 A task's reminders go off for every member, unless the task is assigned: then only for
 the person it is for.
+
+News of what others do is written by the server, in the same transaction as the change it
+is about, as a notification in the workspace of each person it concerns. It is sent by
+push and email only after that transaction is kept. The server also records who wrote a
+comment, who reacted, and who gave out a task; a client cannot claim to be someone else.

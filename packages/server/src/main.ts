@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { serve } from "@hono/node-server";
-import type { Notification } from "@waymark/core";
+import { newsText, type Notification } from "@waymark/core";
 
 import { AuthService } from "./auth/index.js";
 import { FeedService } from "./feed/index.js";
@@ -20,7 +20,7 @@ import { loadConfig } from "./shared/config.js";
 import { Logger } from "./shared/logger.js";
 import { SharingService } from "./sharing/index.js";
 import { SqliteStore } from "./store/index.js";
-import { WorkspaceService } from "./workspace/index.js";
+import { WorkspaceService, type Deliver } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
@@ -64,24 +64,27 @@ const mail = new MailService(
 /** Push a notification to the user's devices; failures are logged, not retried. */
 const deliver = async (
   userId: string,
-  { id, title, taskId }: Notification,
+  notification: Notification,
 ): Promise<void> => {
-  const body = taskId === null ? "" : "Reminder";
+  const { id, title, taskId } = notification;
+  const body = newsText(notification) ?? (taskId === null ? "" : "Reminder");
   const failures = await push.send(userId, { title, body, taskId, tag: id });
   for (const error of failures) {
-    logger.log("error", "Could not push a reminder", { error });
+    logger.log("error", "Could not push a notification", { error });
   }
 };
+const deliverAll: Deliver = (userId, notifications) => {
+  for (const notification of notifications) {
+    void deliver(userId, notification);
+    void mail.deliver(userId, notification);
+  }
+};
+workspace.onNews(deliverAll);
 const reminders = new ReminderService(
   store,
   workspace,
   systemClock,
-  (userId, notifications) => {
-    for (const notification of notifications) {
-      void deliver(userId, notification);
-      void mail.deliver(userId, notification);
-    }
-  },
+  deliverAll,
 );
 const files = new FileService(
   store,

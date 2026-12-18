@@ -608,7 +608,7 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
     return active?.state === "activated";
   });
   await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Reminder Settings").click();
+  await page.getByText("Notification Settings").click();
   const device = page.getByRole("group", { name: "This Device" });
   await device.getByRole("button", { name: "Turn On Notifications" }).click();
   await expect(device).toContainText("even when Waymark is closed");
@@ -645,7 +645,7 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
 }) => {
   await signIn(page);
   await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Reminder Settings").click();
+  await page.getByText("Notification Settings").click();
   await page.getByLabel("Daily Plan").selectOption("8am");
   const email = page.getByRole("group", { name: "Email" });
   await email.getByRole("button", { name: "Set Address" }).click();
@@ -664,7 +664,7 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
   await page.reload();
   await synced(page);
   await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Reminder Settings").click();
+  await page.getByText("Notification Settings").click();
   await expect(page.getByLabel("Daily Plan")).toHaveValue("08:00");
   await email.getByRole("button", { name: "Turn Off" }).click();
   await expect(
@@ -871,8 +871,11 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   await guest.getByRole("link", { name: "Trip", exact: true }).click();
   const ferry = guest.locator("li.task", { hasText: "Book the ferry" });
   await expect(ferry).toBeVisible();
-  await guest.getByRole("textbox", { name: "Add Task" }).fill("Pack light");
-  await guest.getByRole("textbox", { name: "Add Task" }).press("Enter");
+  await expect(
+    guest.getByText("You can read this project, but not change it."),
+  ).toBeVisible();
+  await expect(guest.getByRole("textbox", { name: "Add Task" })).toHaveCount(0);
+  await ferry.getByRole("checkbox").click();
   await expect(
     guest.getByText("You can view this shared project, but not change it"),
   ).toBeVisible();
@@ -935,5 +938,58 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   await synced(guest);
   await page.reload();
   await expect(pears).toBeVisible();
+  await context.close();
+});
+
+test("UX-32 people hear when they are mentioned or given a task, and can react", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Linden");
+  await newProject(page, "Orchard");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("dialog", { name: "Share Orchard" });
+  await share.getByLabel("Person").selectOption("Linden");
+  await share.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+  await share.getByRole("button", { name: "Close" }).click();
+  await capture(page, "Prune the apple tree +Linden");
+  await page
+    .locator("li.task", { hasText: "Prune the apple tree" })
+    .locator(".task-body")
+    .click();
+  const panel = page.locator(".comments").last();
+  await panel.getByRole("button", { name: "+Linden" }).click();
+  await panel.getByLabel("Add Comment").pressSequentially("is Friday fine?");
+  await panel.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(panel.locator(".mention")).toHaveText("+Linden");
+  await synced(page);
+
+  await guest.reload();
+  await guest.getByRole("button", { name: /^Notifications/ }).click();
+  const list = guest.getByRole("dialog", { name: "Notifications" });
+  await expect(list).toContainText("gave you this task");
+  await expect(list).toContainText("shared this project with you");
+  await list
+    .getByRole("listitem")
+    .filter({ hasText: "mentioned you: +Linden is Friday fine?" })
+    .getByRole("button", { name: "Prune the apple tree" })
+    .click();
+  const theirs = guest.locator(".comments").last();
+  await theirs.getByRole("button", { name: "React", exact: true }).click();
+  await theirs.getByRole("button", { name: "React with Thumbs Up" }).click();
+  await expect(
+    theirs.getByRole("button", { name: "Thumbs Up: Linden" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await synced(guest);
+  await page.reload();
+  await page
+    .locator("li.task", { hasText: "Prune the apple tree" })
+    .locator(".task-body")
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Thumbs Up: Linden" }),
+  ).toHaveText("👍 1");
   await context.close();
 });

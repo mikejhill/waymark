@@ -3,6 +3,7 @@
 import {
   formatDateText,
   formatTimeShort,
+  newsText,
   parseIsoDate,
   parseTime,
   type Notification,
@@ -80,17 +81,33 @@ export class MailService {
     if (this.#sender === null || to === null) {
       return false;
     }
-    const text =
-      notification.taskId === null
-        ? this.#planText(state)
-        : this.#reminderText(state, notification.taskId);
+    const { prefix, text } = this.#content(state, notification);
     // Line breaks cannot appear in a subject.
     const subject = notification.title.replaceAll(/\s+/g, " ");
     return this.#send(this.#sender, {
       to,
-      subject: notification.taskId === null ? subject : `Reminder: ${subject}`,
+      subject: `${prefix}${subject}`,
       text,
     });
+  }
+
+  /** How a message's subject starts, and its body. */
+  #content(
+    state: WorkspaceState,
+    notification: Notification,
+  ): { prefix: string; text: string } {
+    const { taskId, projectId, title } = notification;
+    const news = newsText(notification);
+    if (news !== null) {
+      const path =
+        taskId === null
+          ? `#/project/${projectId ?? ""}`
+          : `?task=${encodeURIComponent(taskId)}`;
+      return { prefix: "", text: this.#body([title, news], path) };
+    }
+    return taskId === null
+      ? { prefix: "", text: this.#planText(state) }
+      : { prefix: "Reminder: ", text: this.#reminderText(state, taskId) };
   }
 
   /** Send a message; returns whether the mail server took it. */

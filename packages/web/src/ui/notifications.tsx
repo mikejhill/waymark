@@ -1,8 +1,8 @@
-/** @file Reminders that went off: the alert when one arrives, and the list with snooze and settings (P6). */
+/** @file Reminders that went off and news of what others did: the reminder alert, and the list with snooze and settings (P6). */
 
 import { useEffect, useState, type ReactElement } from "react";
 
-import type { Notification, Task } from "@waymark/core";
+import { newsText, type Notification, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
@@ -50,13 +50,18 @@ function runRead(controller: Controller, notification: Notification): void {
   controller.run(markRead(controller.context(), [notification]), null);
 }
 
-/** Go to what a notification is about: its task, or Today for the daily plan. */
+/** Go to what a notification is about: its task, its project, or Today for the daily plan. */
 function runOpen(controller: Controller, notification: Notification): void {
   runRead(controller, notification);
-  if (notification.taskId === null) {
-    controller.navigate({ kind: "builtin", id: "today" });
+  const { taskId, projectId = null } = notification;
+  if (taskId !== null) {
+    controller.openTask(taskId);
   } else {
-    controller.openTask(notification.taskId);
+    controller.navigate(
+      projectId === null
+        ? { kind: "builtin", id: "today" }
+        : { kind: "project", id: projectId },
+    );
   }
 }
 
@@ -97,9 +102,13 @@ function NotificationActions(props: {
   readonly notification: Notification;
   /** The task it is about; undefined for the daily plan. */
   readonly task: Task | undefined;
-}): ReactElement {
+}): ReactElement | null {
   const controller = useController();
   const { notification, task } = props;
+  if (![undefined, "assigned"].includes(notification.event)) {
+    // Nothing to do about what is already done or said.
+    return null;
+  }
   if (task !== undefined && task.completedAt !== null) {
     return (
       <div className="notification-actions">
@@ -142,6 +151,7 @@ function NotificationItem(props: {
   const { notification } = props;
   const task = props.state.task.get(notification.taskId ?? "");
   const unread = notification.readAt === null;
+  const news = newsText(notification);
   return (
     <li className={`notification${unread ? " unread" : ""}`}>
       <button
@@ -158,6 +168,7 @@ function NotificationItem(props: {
       <time dateTime={notification.at}>
         {WHEN.format(new Date(notification.at))}
       </time>
+      {news === null ? null : <p className="notification-news">{news}</p>}
       <NotificationActions notification={notification} task={task} />
     </li>
   );
@@ -255,7 +266,10 @@ function ReminderAlert(props: {
   // Reminders from before the app was opened wait in the list instead of interrupting.
   const [openedAt] = useState(() => Date.now());
   const arrived = unread.filter(
-    (notification) => Date.parse(notification.at) > openedAt - 60_000,
+    // News never interrupts; it waits in the list and raises the count.
+    (notification) =>
+      notification.event === undefined &&
+      Date.parse(notification.at) > openedAt - 60_000,
   );
   const [latest] = arrived;
   if (latest === undefined) {

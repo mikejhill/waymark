@@ -182,7 +182,12 @@ function sharedPart(state: WorkspaceState): string {
     [...state.comment.values()]
       .filter((c) => ids.has(c.taskId ?? ""))
       .sort(byId)
-      .map(({ id, body, deletedAt }) => [id, body, deletedAt]),
+      .map(({ id, body, reactions, deletedAt }) => [
+        id,
+        body,
+        reactions,
+        deletedAt,
+      ]),
     [...state.member.values()]
       .sort(byId)
       .map(({ userId, role }) => [userId, role]),
@@ -422,8 +427,123 @@ describe("reminders", () => {
     });
     team.h.clock.advance(5 * 60_000);
     team.h.reminders.check();
-    expect(team.state("bo").notification.size).toBe(1);
-    expect(team.state("ana").notification.size).toBe(0);
+    const reminders = (userId: string): number =>
+      [...team.state(userId).notification.values()].filter(
+        ({ event }) => event === undefined,
+      ).length;
+    expect(reminders("bo")).toBe(1);
+    expect(reminders("ana")).toBe(0);
+  });
+});
+
+describe("news", () => {
+  /** What someone was told, oldest first. */
+  const told = (team: Team, userId: string): unknown[] =>
+    [...team.state(userId).notification.values()].map(
+      ({ event, actor, title, text }) => [event, actor, title, text],
+    );
+  const say = (id: string, body: string, taskId = "t1"): Comment => ({
+    ...comment(id, taskId),
+    body,
+  });
+
+  /** Ana's project shared with Bo and Cy, with the news of that cleared away. */
+  function shared(): Team {
+    const team = new Team();
+    team.share("bo");
+    team.share("cy");
+    for (const userId of ["bo", "cy"]) {
+      expect(told(team, userId)).toEqual([["shared", "ana", "team", ""]]);
+      const [id = ""] = team.state(userId).notification.keys();
+      team.run(userId, {
+        id: nextId(),
+        type: "purge",
+        kind: "notification",
+        entityId: id,
+      });
+    }
+    return team;
+  }
+
+  it("goes to the one given a task, and back when it is done", () => {
+    const team = shared();
+    team.update("ana", "t1", { assigneeId: "bo" });
+    team.update("ana", "t1", { title: "Dig" });
+    expect(told(team, "bo")).toEqual([["assigned", "ana", "t1", ""]]);
+    team.run("bo", {
+      id: nextId(),
+      type: "complete",
+      at: AT,
+      taskId: "t1",
+      today: "2026-12-17",
+    });
+    expect(told(team, "ana")).toEqual([["completed", "bo", "Dig", ""]]);
+    expect(told(team, "bo")).toHaveLength(1);
+    expect(told(team, "cy")).toEqual([]);
+  });
+
+  it("goes to people who follow a comment's task, and to anyone it mentions", () => {
+    const team = shared();
+    team.put("bo", { kind: "comment", value: say("c2", "Ready?\nI am") });
+    expect(told(team, "ana")).toEqual([
+      ["commented", "bo", "t1", "Ready? I am"],
+    ]);
+    expect(told(team, "cy")).toEqual([]);
+    team.put("ana", { kind: "comment", value: say("c3", "Ask +cy") });
+    expect(told(team, "cy")).toEqual([["mentioned", "ana", "t1", "Ask +cy"]]);
+    expect(told(team, "bo")).toEqual([["commented", "ana", "t1", "Ask +cy"]]);
+    team.put("ana", { kind: "comment", value: say("c3", "Do ask +cy") });
+    expect(told(team, "cy")).toHaveLength(1);
+  });
+
+  it("covers comments on the project itself, and shortens long ones", () => {
+    const team = shared();
+    team.put("ana", {
+      kind: "comment",
+      value: {
+        ...say("c4", `+bo ${"word ".repeat(100)}`),
+        taskId: null,
+        projectId: "team",
+      },
+    });
+    const [note] = team.state("bo").notification.values();
+    expect(note).toMatchObject({ taskId: null, projectId: "team" });
+    expect(note?.text).toHaveLength(200);
+    team.h.sharing.remove("ana", "team", "bo");
+    expect(team.state("bo").notification.size).toBe(0);
+  });
+
+  it("leaves out what someone turned off", () => {
+    const team = shared();
+    team.put("bo", {
+      kind: "setting",
+      value: { ...BASE, id: "mutedNews", value: "assigned,commented" },
+    });
+    team.update("ana", "t1", { assigneeId: "bo" });
+    expect(told(team, "bo")).toEqual([]);
+  });
+
+  it("is delivered only once the changes are kept", () => {
+    const team = shared();
+    const delivered: string[] = [];
+    team.h.workspace.onNews((userId) => delivered.push(userId));
+    expect(() =>
+      team.h.workspace.atomically(() => {
+        team.h.workspace.tell("bo", "ana", [
+          {
+            event: "assigned",
+            taskId: "t1",
+            projectId: null,
+            title: "Dig",
+            text: "",
+          },
+        ]);
+        throw new Error("Disk full");
+      }),
+    ).toThrow("Disk full");
+    expect(told(team, "bo")).toEqual([]);
+    team.update("ana", "t1", { assigneeId: "bo" });
+    expect(delivered).toEqual(["bo"]);
   });
 });
 
@@ -476,6 +596,15 @@ describe("every member's copy", () => {
           team.update(userId, id, {
             projectId: pick(["team", `${userId}-own`]),
             sectionId: null,
+          }),
+        () =>
+          team.run(userId, {
+            id: nextId(),
+            type: "react",
+            commentId: pick([...team.state(userId).comment.keys(), "none"]),
+            userId,
+            emoji: "👍",
+            on: pick([true, false]),
           }),
         () => team.remove(userId, pick(["delete", "restore"]), "task", id),
         () => team.remove(userId, "purge", "task", id),

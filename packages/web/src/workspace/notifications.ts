@@ -5,12 +5,14 @@ import {
   parseTaskLine,
   parseTime,
   reminderTimes,
+  type NewsEvent,
   type Notification,
   type TimeZone,
 } from "@waymark/core";
 import {
   autoReminderOf,
   dailyPlanOf,
+  mutedNewsOf,
   isMine,
   timeZoneOf,
   type Command,
@@ -22,15 +24,23 @@ import { lineContextFor } from "./context.js";
 
 const MS_PER_MINUTE = 60_000;
 
-/** Notifications to show: not snoozed, about a task that is not in the trash, newest first. */
+/** True when what a notification is about still exists and is not in the trash. */
+function isCurrent(state: WorkspaceState, notification: Notification): boolean {
+  const { taskId, projectId = null } = notification;
+  return (
+    (taskId === null || state.task.get(taskId)?.deletedAt === null) &&
+    (projectId === null || state.project.get(projectId)?.deletedAt === null)
+  );
+}
+
+/** Notifications to show: not snoozed, about something that is not in the trash, newest first. */
 export function shownNotifications(state: WorkspaceState): Notification[] {
   return [...state.notification.values()]
     .filter(
       (notification) =>
         notification.deletedAt === null &&
         notification.snoozedUntil === null &&
-        (notification.taskId === null ||
-          state.task.get(notification.taskId)?.deletedAt === null),
+        isCurrent(state, notification),
     )
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
@@ -152,6 +162,19 @@ export function setTimeZone(context: ActionContext, name: string): Command[] {
 /** Commands choosing when the daily plan arrives: `HH:MM`, or an empty string for never. */
 export function setDailyPlan(context: ActionContext, time: string): Command[] {
   return setSetting(context, "dailyPlan", time);
+}
+
+/** Commands choosing whether the user is told about a kind of news. */
+export function setNewsWanted(
+  context: ActionContext,
+  event: NewsEvent,
+  wanted: boolean,
+): Command[] {
+  const others = [...mutedNewsOf(context.state)].filter(
+    (muted) => muted !== event && muted !== "",
+  );
+  const muted = wanted ? others : [...others, event];
+  return setSetting(context, "mutedNews", muted.join(","));
 }
 
 /** Commands choosing where reminders are emailed; an empty string turns email off. */
