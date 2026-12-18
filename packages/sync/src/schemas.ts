@@ -24,7 +24,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const isoTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const timestamp = z.iso.datetime();
 const id = z.string().min(1).max(64);
-const orderKey = z.string().regex(/^[0-9A-Za-z]{1,64}$/);
+// Keys are short, but lists that older versions filled at one end may be at 64 already.
+const orderKey = z.string().regex(/^[0-9A-Za-z]{1,200}$/);
 const color = z.string().min(1).max(32);
 
 const weekday = z.union([

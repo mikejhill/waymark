@@ -268,6 +268,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const notify = useCallback((text: string, undo = false) => {
     setToast({ id: Date.now(), text, undo });
   }, []);
+  // Stable, so drawing the screen again does not start the toast's time over.
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
 
   const controller = useMemo<Controller>(
     () => ({
@@ -532,9 +536,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             setToast(null);
             undo();
           }}
-          onDismiss={() => {
-            setToast(null);
-          }}
+          onDismiss={dismissToast}
         />
       )}
     </ControllerContext.Provider>

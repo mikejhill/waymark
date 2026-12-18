@@ -264,7 +264,7 @@ export function TemplatesPane(props: {
         <div className="view-actions">
           <InlineInput
             label="New Template"
-            className="quiet small"
+            className="small"
             placeholder="Template name"
             onSubmit={(name) => {
               runIfValid(

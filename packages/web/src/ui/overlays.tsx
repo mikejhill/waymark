@@ -75,14 +75,16 @@ export function ShortcutsDialog(props: {
             ))}
           </tbody>
         </table>
-        <button
-          ref={close}
-          type="button"
-          className="primary"
-          onClick={props.onClose}
-        >
-          Close
-        </button>
+        <div className="dialog-actions">
+          <button
+            ref={close}
+            type="button"
+            className="plain"
+            onClick={props.onClose}
+          >
+            Close
+          </button>
+        </div>
       </div>
     </Backdrop>
   );

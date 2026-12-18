@@ -22,7 +22,7 @@ and `waymark.ico` from `packages/web/public/`.
 ## Design Rules
 
 - Field: Forest `#17342C`. Reached blaze: Paper `#F2EAD3`. Next blaze: Trail Green
-  bright `#3FBF9B`. Interface accent: Trail Green `#0E7C66`.
+  bright `#5FDC7A`. Interface accent: Trail Green `#14773C`.
 - Wordmark text: `#1E2A24` on light surfaces, `#E7E9E1` on dark surfaces. Nothing
   else changes between the variants.
 - The name is lowercase in the wordmark, `waymark` in packages and commands, and

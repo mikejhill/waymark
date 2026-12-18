@@ -1,6 +1,8 @@
 # Visual Language
 
-Status: Accepted, 2026-12-18. See [decision 0002](../decisions/0002-visual-language.md).
+Status: Accepted, 2026-12-18. See decisions
+[0002](../decisions/0002-visual-language.md) and
+[0013](../decisions/0013-clearer-controls.md).
 This document is the source for every color, shape, and type choice in the web app; the
 [UX contract](ux-contract.md) summarizes it.
 
@@ -25,8 +27,8 @@ So the interface reads like a trail map and a field notebook:
 - **Lists are routes.** Each group (Overdue, Today, a day in Upcoming, a section in a
   project) is a leg of the route, drawn as a dashed trail line. Each task is a waymark on
   that line.
-- **Markers are blazes.** A task's marker is a rounded rectangle, the shape of a painted
-  blaze, not a circle. Completing it fills the blaze.
+- **Markers are checkpoints.** A task's marker is a square on the line with a faint check
+  inside it. Completing the task fills the square with Trail Green.
 - **Paper and ink.** Light mode is warm paper with dark ink; dark mode is the same trail at
   night. Color is paint on that paper: used rarely, so it means something (P6).
 - **The legend.** The sidebar is the map's legend: a dark forest panel in both themes that
@@ -77,29 +79,38 @@ and blue triad common to task apps.
 
 ### V5. One Accent, Two Surfaces
 
-Trail Green marks focus, the active place, and the brand. It is never used for status or
-dates. The legend panel and the paper surface are the only two backgrounds; overlays are
+Trail Green marks focus, the active place, the main action, finished work, and the brand.
+It is never used for dates or priority. The legend panel and the paper surface are the only two backgrounds; overlays are
 paper cards.
+
+### V6. One Axis, Two Heights
+
+Everything in a view hangs from the same lines. The checkbox, the waypoint, and the capture
+line's plus are centered on the trail line; every title starts at the same lane; and a
+view's buttons end where its capture line ends. Controls come in two heights, 36 and 28 px
+(40 and 36 px for a finger), so a row of them shares its top and bottom edge. A button has a
+border unless it repeats in every row. UX-42 measures this.
 
 ## Tokens
 
-| Token                        | Light     | Dark      | Use                                  |
-| ---------------------------- | --------- | --------- | ------------------------------------ |
-| Paper (`--paper`)            | `#F6F2E7` | `#121815` | Main background                      |
-| Card (`--card`)              | `#FFFCF4` | `#19211D` | Panel, palette, dialogs, inputs      |
-| Ink (`--ink`)                | `#1E2A24` | `#E7E9E1` | Text and markers                     |
-| Ink 2 (`--ink-2`)            | `#56635B` | `#A9B2AA` | Details line, headings' counts       |
-| Ink 3 (`--ink-3`)            | `#7A857D` | `#7D8880` | Placeholders, P4 markers             |
-| Rule (`--rule`)              | `#DDD6C4` | `#2A3530` | Trail lines, borders                 |
-| Legend (`--legend`)          | `#17342C` | `#0C1411` | Sidebar background, both themes      |
-| Legend text (`--legend-ink`) | `#E9E4D4` | `#D9DED5` | Sidebar text                         |
-| Trail Green (`--accent`)     | `#0E7C66` | `#3FBF9B` | Focus, active place, primary buttons |
-| Ember (`--p1`, `--overdue`)  | `#C2452A` | `#F07A5A` | Priority 1, overdue leg, errors      |
-| Ochre (`--p2`)               | `#B27A16` | `#E3B04B` | Priority 2, queued sync              |
-| Slate (`--p3`)               | `#5D7686` | `#8FA9B8` | Priority 3                           |
+| Token                        | Light     | Dark      | Use                                        |
+| ---------------------------- | --------- | --------- | ------------------------------------------ |
+| Paper (`--paper`)            | `#F6F2E7` | `#101917` | Main background                            |
+| Card (`--card`)              | `#FFFCF4` | `#182421` | Panel, palette, dialogs, inputs            |
+| Ink (`--ink`)                | `#1E2A24` | `#EEF1EA` | Text and markers                           |
+| Ink 2 (`--ink-2`)            | `#56635B` | `#ADBAB4` | Details line, headings' counts             |
+| Ink 3 (`--ink-3`)            | `#5F6B65` | `#8B9A93` | Placeholders, P4 markers                   |
+| Rule (`--rule`)              | `#DDD6C4` | `#293A35` | Trail lines, borders                       |
+| Edge (`--edge`)              | `#C9C0AA` | `#3B504A` | Borders of buttons and fields              |
+| Legend (`--legend`)          | `#17342C` | `#0B1311` | Sidebar background, both themes            |
+| Legend text (`--legend-ink`) | `#E9E4D4` | `#DDE4DE` | Sidebar text                               |
+| Trail Green (`--accent`)     | `#14773C` | `#5FDC7A` | Focus, active place, primary buttons, done |
+| Ember (`--p1`, `--overdue`)  | `#B63C23` | `#F07A5A` | Priority 1, overdue leg, errors            |
+| Ochre (`--p2`)               | `#8A5C0C` | `#E3B04B` | Priority 2, queued sync                    |
+| Slate (`--p3`)               | `#526B7B` | `#8FA9B8` | Priority 3                                 |
 
-All text pairs meet WCAG AA (4.5:1) on their background; ember and ochre are used for
-text only at the dark-on-light and light-on-dark values above.
+All text pairs meet WCAG AA (4.5:1) on their background, in both themes. UX-43 checks this
+on every screen.
 
 **Type.** View titles: Fraunces (variable, bundled, SIL Open Font License), 28 px,
 weight 600. Body: the system UI font at 15 px, line height 1.5. Details line: 13 px.
@@ -107,20 +118,27 @@ Queries, typed dates, and keys: the system monospace font.
 
 **Spacing.** 4, 8, 12, 16, 24, 32 px. Rows are 8 px apart; legs are 24 px apart.
 
-**Shape.** Blaze markers are 14 by 18 px with a 4 px radius. Cards and inputs use a 10 px
-radius. Buttons are pills only when they are tags; actions use a 8 px radius.
+**Shape.** Checkboxes are 18 px squares with a 5 px radius, 13 px in the calendar. Cards use
+a 10 px radius; buttons and fields use an 8 px radius. Buttons are pills only when they are
+tags.
 
 ## Components
 
-- **Blaze marker.** Outline in ink (P4) or in the priority paint; filled with a check when
-  complete. It sits on the trail line of its leg.
+- **Checkbox.** A square with a check that is always there: faint at rest, so it says "done"
+  rather than "select", and solid green under the pointer. Its outline carries the priority
+  paint, or ink for P4. Completing fills it with Trail Green, draws the check, and strikes
+  the title through. Marking tasks for a bulk change never uses a checkbox; marked rows get a
+  tint and a green edge.
 - **Priority bar.** A 4 px bar at the row's trailing edge, painted and sized by priority
   (24, 16, and 8 px tall for P1, P2, and P3).
 - **Waypoint heading.** A small filled node on the trail line, the leg's name in ink, its
   count in Ink 2. The Overdue leg's node and line are ember.
-- **Trailhead (capture line).** A ruled line with a leading `+` blaze; recognized parts
+- **Trailhead (capture line).** A ruled line with a leading green plus; recognized parts
   get a painted underline and a chip below with the same paint.
 - **Legend (sidebar).** Places as text rows; the active place has a Trail Green blaze at
   its leading edge and bold text. Counts are tabular numerals.
-- **Field card (task panel).** A card with a Trail Green blaze across its top edge.
+- **View header.** The title and, at the far edge, Share and Display as bordered buttons.
+  Everything used less often is under More, grouped, with deleting last.
+- **Field card (task panel).** A card with its name and Close at the top and its actions at
+  the bottom. Everything in it shares one left edge.
 - **Toast.** A card at the bottom left with the action in words and an Undo button.

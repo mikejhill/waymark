@@ -1,6 +1,6 @@
 /** @file The sidebar: built-in views, projects, labels, saved views, trash, and sync status. */
 
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 
 import { compareKeys, type Project, type Team } from "@waymark/core";
 import { progressSettingOf, type WorkspaceState } from "@waymark/sync";
@@ -101,7 +101,7 @@ function isPersonal(entity: {
   return (entity.teamId ?? null) === null;
 }
 
-/** The status line at the bottom of the sidebar (P3: honest about sync). */
+/** The sync state, beside the name (P3: honest about sync). */
 function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
   const { status } = props;
   const text: Record<SyncStatus["state"], string> = {
@@ -182,13 +182,14 @@ function ThemeButton(): ReactElement {
   return (
     <button
       type="button"
-      className="quiet small"
+      className="nav-link"
       title={`Switch to the ${THEME_NAMES[next].toLowerCase()} theme`}
       onClick={() => {
         setTheme(next);
       }}
     >
-      Theme: {THEME_NAMES[theme]}
+      <span>Theme</span>
+      <span className="count">{THEME_NAMES[theme]}</span>
     </button>
   );
 }
@@ -201,8 +202,9 @@ function Projects(props: SidebarProps): ReactElement {
       <h2 className="nav-heading">
         Projects
         <InlineInput
-          label="+"
-          className="quiet small"
+          label="New Project"
+          face="+"
+          className="quiet plus"
           placeholder="Project name"
           onSubmit={(name) => {
             controller.run(
@@ -334,8 +336,9 @@ function TeamSection(
         </a>
         {mayEdit(state, team.id) ? (
           <InlineInput
-            label="+"
-            className="quiet small"
+            label="New Project"
+            face="+"
+            className="quiet plus"
             placeholder="Project name"
             onSubmit={(name) => {
               controller.run(
@@ -363,7 +366,7 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
     .sort((a, b) => compareKeys(a.order, b.order));
   return (
     <>
-      <nav aria-label="Views">
+      <nav aria-label="Views" hidden={views.length === 0}>
         <h2 className="nav-heading">Views</h2>
         <ul>
           {views.map((view) => (
@@ -380,8 +383,9 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
         <h2 className="nav-heading">
           Labels
           <InlineInput
-            label="+"
-            className="quiet small"
+            label="New Label"
+            face="+"
+            className="quiet plus"
             placeholder="Label name"
             onSubmit={(name) => {
               controller.run(
@@ -407,124 +411,165 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
   );
 }
 
-/** The sidebar. */
-export function Sidebar(props: SidebarProps): ReactElement {
-  const inbox = resolveView(
-    props.state,
-    { kind: "builtin", id: "inbox" },
-    props.now,
-  );
-  const unread = unreadNotifications(props.state).length;
+/** Who is signed in, their data, the theme, and signing out. */
+function Account(props: SidebarProps): ReactElement {
   return (
-    <aside className="sidebar">
+    <section aria-label="Account">
+      <h2 className="nav-heading">Account</h2>
+      <button
+        type="button"
+        className="nav-link"
+        title="People on this server"
+        onClick={props.onPeople}
+      >
+        <span>{props.userName}</span>
+      </button>
+      <button
+        type="button"
+        className="nav-link"
+        title="Export, import, and backups"
+        onClick={props.onData}
+      >
+        <span>Your Data</span>
+      </button>
+      <ThemeButton />
+      <button type="button" className="nav-link" onClick={props.onSignOut}>
+        <span>Sign Out</span>
+      </button>
+    </section>
+  );
+}
+
+/** The links under everything else. */
+function Records(props: SidebarProps): ReactElement {
+  const places: readonly (readonly [ViewRef, string])[] = [
+    [{ kind: "completed" }, "Completed"],
+    [{ kind: "history", of: "all", id: "" }, "History"],
+    ...(progressSettingOf(props.state)?.on === true
+      ? ([[{ kind: "progress" }, "Progress"]] as const)
+      : []),
+    [{ kind: "templates" }, "Templates"],
+    [{ kind: "integrations" }, "Integrations"],
+    [{ kind: "trash" }, "Trash"],
+  ];
+  return (
+    <ul>
+      {places.map(([to, label]) => (
+        <NavLink key={label} to={to} current={props.current} label={label} />
+      ))}
+    </ul>
+  );
+}
+
+/** The views everyone has. */
+function MainPlaces(props: SidebarProps): ReactElement {
+  const { state, now, current } = props;
+  const inbox = resolveView(state, { kind: "builtin", id: "inbox" }, now);
+  const unread = unreadNotifications(state).length;
+  return (
+    <nav aria-label="Main">
+      <ul>
+        <NavLink
+          to={{ kind: "builtin", id: "inbox" }}
+          current={current}
+          label="Inbox"
+          count={inbox.count}
+        />
+        <NavLink
+          to={{ kind: "builtin", id: "today" }}
+          current={current}
+          label="Today"
+          count={todayCount(state, now)}
+        />
+        <NavLink
+          to={{ kind: "builtin", id: "upcoming" }}
+          current={current}
+          label="Upcoming"
+        />
+        <li>
+          <button
+            type="button"
+            className="nav-link"
+            onClick={props.onNotifications}
+          >
+            <span>Notifications</span>
+            {unread === 0 ? null : (
+              <span className="count unread-count">{String(unread)}</span>
+            )}
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+/** Whether the sidebar is open on a narrow screen; going somewhere folds it away. */
+function useUnfolded(): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const fold = (): void => {
+      setOpen(false);
+    };
+    window.addEventListener("hashchange", fold);
+    return () => {
+      window.removeEventListener("hashchange", fold);
+    };
+  }, []);
+  return [open, setOpen];
+}
+
+/** The sidebar; on a narrow screen a bar with a Menu button that unfolds it. */
+export function Sidebar(props: SidebarProps): ReactElement {
+  const [open, setOpen] = useUnfolded();
+  const folding =
+    (action: () => void): (() => void) =>
+    () => {
+      setOpen(false);
+      action();
+    };
+  const inner: SidebarProps = {
+    ...props,
+    onPeople: folding(props.onPeople),
+    onData: folding(props.onData),
+    onSearch: folding(props.onSearch),
+    onNotifications: folding(props.onNotifications),
+  };
+  return (
+    <aside className={open ? "sidebar" : "sidebar folded"}>
       <div className="brand">
         <img src="/icon.svg" alt="" width={24} height={24} />
         <span>Waymark</span>
-      </div>
-      <button type="button" className="search" onClick={props.onSearch}>
-        Search or Run a Command <kbd>Ctrl K</kbd>
-      </button>
-      <nav aria-label="Main">
-        <ul>
-          <NavLink
-            to={{ kind: "builtin", id: "inbox" }}
-            current={props.current}
-            label="Inbox"
-            count={inbox.count}
-          />
-          <NavLink
-            to={{ kind: "builtin", id: "today" }}
-            current={props.current}
-            label="Today"
-            count={todayCount(props.state, props.now)}
-          />
-          <NavLink
-            to={{ kind: "builtin", id: "upcoming" }}
-            current={props.current}
-            label="Upcoming"
-          />
-          <li>
-            <button
-              type="button"
-              className="nav-link"
-              onClick={props.onNotifications}
-            >
-              <span>Notifications</span>
-              {unread === 0 ? null : (
-                <span className="count unread-count">{String(unread)}</span>
-              )}
-            </button>
-          </li>
-        </ul>
-      </nav>
-      <Favorites {...props} />
-      <Projects {...props} />
-      {teamsOf(props.state).map((team) => (
-        <TeamSection key={team.id} {...props} team={team} />
-      ))}
-      <LabelsAndViews {...props} />
-      <div className="sidebar-footer">
-        <ul>
-          <NavLink
-            to={{ kind: "completed" }}
-            current={props.current}
-            label="Completed"
-          />
-          <NavLink
-            to={{ kind: "history", of: "all", id: "" }}
-            current={props.current}
-            label="History"
-          />
-          <NavLink
-            to={{ kind: "templates" }}
-            current={props.current}
-            label="Templates"
-          />
-          <NavLink
-            to={{ kind: "integrations" }}
-            current={props.current}
-            label="Integrations"
-          />
-          {progressSettingOf(props.state)?.on === true ? (
-            <NavLink
-              to={{ kind: "progress" }}
-              current={props.current}
-              label="Progress"
-            />
-          ) : null}
-          <NavLink
-            to={{ kind: "trash" }}
-            current={props.current}
-            label="Trash"
-          />
-        </ul>
         <SyncLine status={props.status} />
-        <ThemeButton />
-        <div className="user">
-          <button
-            type="button"
-            className="quiet small"
-            title="People on this server"
-            onClick={props.onPeople}
-          >
-            {props.userName}
-          </button>
-          <button
-            type="button"
-            className="quiet small"
-            title="Export, import, and backups"
-            onClick={props.onData}
-          >
-            Your Data
-          </button>
-          <button
-            type="button"
-            className="quiet small"
-            onClick={props.onSignOut}
-          >
-            Sign Out
-          </button>
-        </div>
+        <button
+          type="button"
+          className="quiet small menu-toggle"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          Menu
+        </button>
+      </div>
+      <button
+        type="button"
+        className="search"
+        title="Search or run a command"
+        aria-keyshortcuts="Control+K"
+        onClick={inner.onSearch}
+      >
+        Search <kbd aria-hidden="true">Ctrl K</kbd>
+      </button>
+      <MainPlaces {...inner} />
+      <Favorites {...inner} />
+      <Projects {...inner} />
+      {teamsOf(props.state).map((team) => (
+        <TeamSection key={team.id} {...inner} team={team} />
+      ))}
+      <LabelsAndViews {...inner} />
+      <div className="sidebar-footer">
+        <Records {...inner} />
+        <Account {...inner} />
       </div>
     </aside>
   );

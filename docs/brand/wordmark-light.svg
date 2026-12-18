@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 466 84" width="466" height="84">
   <title>Waymark</title>
-  <g transform="translate(4 4) scale(1.1875)"><rect x="0" y="0" width="64" height="64" rx="15" fill="#17342C"/><rect x="14" y="25" width="13" height="27" rx="3.5" fill="#F2EAD3"/><rect x="36" y="12" width="13" height="21" rx="3.5" fill="#3FBF9B"/></g>
+  <g transform="translate(4 4) scale(1.1875)"><rect x="0" y="0" width="64" height="64" rx="15" fill="#17342C"/><rect x="14" y="25" width="13" height="27" rx="3.5" fill="#F2EAD3"/><rect x="36" y="12" width="13" height="21" rx="3.5" fill="#5FDC7A"/></g>
   <g transform="translate(100 8)" fill="none" stroke="#1E2A24" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M0 18 L10 50 L22 26 L34 50 L44 18"/><g transform="translate(62 0)"><circle cx="16" cy="34" r="16"/><path d="M32 18 V50"/></g><path transform="translate(112 0)" d="M0 18 L17 48 M34 18 L12 66"/><path transform="translate(164 0)" d="M0 50 V30 Q0 18 13 18 Q26 18 26 30 V50 M26 30 Q26 18 39 18 Q52 18 52 30 V50"/><g transform="translate(234 0)"><circle cx="16" cy="34" r="16"/><path d="M32 18 V50"/></g><path transform="translate(284 0)" d="M0 50 V30 Q0 18 14 18 H22"/><path transform="translate(324 0)" d="M0 0 V50 M28 18 L4 36 M12 30 L30 50"/></g>
 </svg>

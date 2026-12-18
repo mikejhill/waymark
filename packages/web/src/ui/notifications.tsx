@@ -245,12 +245,7 @@ function NotificationsDialog(props: {
               Mark All as Read
             </button>
           )}
-          <button
-            ref={close}
-            type="button"
-            className="primary"
-            onClick={onClose}
-          >
+          <button ref={close} type="button" className="plain" onClick={onClose}>
             Close
           </button>
         </div>

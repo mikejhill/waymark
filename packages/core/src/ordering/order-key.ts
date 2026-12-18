@@ -47,6 +47,34 @@ function midpoint(low: string, high: string | null): string {
 }
 
 /**
+ * The key one step beyond `key`, up or down. Halving the room left would add a digit every
+ * few steps; counting instead keeps keys to a few digits however long a list grows. The run
+ * of digits at the very end of the range is kept, so a longer run means a wider counter.
+ */
+function stepFrom(key: string, step: 1 | -1): string {
+  const edge = step === 1 ? digit(BASE - 1) : digit(0);
+  let run = 0;
+  while (key.charAt(run) === edge) {
+    run++;
+  }
+  const width = run === 0 ? 2 : 4;
+  const counter = key.slice(run, run + width).padEnd(width, digit(0));
+  let value = 0;
+  for (let place = 0; place < width; place++) {
+    value = value * BASE + digitValue(counter.charAt(place));
+  }
+  do {
+    value += step;
+  } while (value % BASE === 0);
+  let digits = "";
+  for (let place = 0; place < width; place++) {
+    digits = digit(value % BASE) + digits;
+    value = Math.floor(value / BASE);
+  }
+  return key.slice(0, run) + digits;
+}
+
+/**
  * A key that sorts after `before` and before `after`. Pass null for an open end.
  * @throws ValidationError when `before` does not sort before `after`.
  */
@@ -56,6 +84,12 @@ export function keyBetween(
 ): string {
   if (before !== null && after !== null && before >= after) {
     throw new ValidationError(`"${before}" must sort before "${after}"`);
+  }
+  if (before !== null && after === null) {
+    return stepFrom(before, 1);
+  }
+  if (before === null && after !== null) {
+    return stepFrom(after, -1);
   }
   return midpoint(before ?? "", after);
 }

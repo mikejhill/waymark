@@ -216,7 +216,9 @@ export function Groups(props: GroupsProps): ReactElement {
     };
   }, []);
   const { view } = props;
-  if (view.count === 0 && props.layout === "list") {
+  // Completed tasks are not counted, but they are still something to show.
+  const nothing = view.groups.every((group) => group.nodes.length === 0);
+  if (nothing && props.layout === "list") {
     return <p className="empty">{emptyMessage(props.viewRef)}</p>;
   }
   const onDrop =

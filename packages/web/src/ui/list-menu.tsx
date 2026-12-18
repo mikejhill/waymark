@@ -1,4 +1,4 @@
-/** @file A project's More menu: keep it as a template, add one to it, and CSV files in and out. */
+/** @file Menu items for a project's list: keep it as a template, add one to it, and CSV files in and out. */
 
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -70,7 +70,7 @@ async function importFile(
 }
 
 /** Choose a template and its first day, and add its tasks to the project. */
-function FromTemplateDialog(
+export function FromTemplateDialog(
   props: ListMenuProps & { readonly onClose: () => void },
 ): ReactElement {
   const controller = useController();
@@ -208,83 +208,61 @@ function Additions(props: {
   );
 }
 
-/** The More button and its menu. */
-export function ListMenu(props: ListMenuProps): ReactElement {
+/** Templates and CSV files for a project's list. */
+export function ListItems(
+  props: ListMenuProps & {
+    readonly close: () => void;
+    readonly onTemplate: () => void;
+  },
+): ReactElement {
   const controller = useController();
-  const { project, state } = props;
-  const [open, setOpen] = useState(false);
-  const [choosing, setChoosing] = useState(false);
-  const close = (): void => {
-    setOpen(false);
-  };
+  const { project, state, close } = props;
   return (
-    <div className="display">
-      <button
-        type="button"
-        className="quiet small"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
+    <>
+      <InlineInput
+        label="Save as Template"
+        className="menu-item"
+        placeholder="Template name"
+        initial={project.name}
+        onSubmit={(name) => {
+          const commands = saveAsTemplate(
+            controller.context(),
+            project.id,
+            name,
+          );
+          const problem = problemWith(commands);
+          if (problem === null) {
+            controller.run(commands, `Saved ${name} as a template`);
+          } else {
+            controller.notify(`Not saved. ${problem}`);
+          }
+          close();
         }}
-      >
-        More
-      </button>
-      {open ? (
-        <div className="display-menu" role="group" aria-label="More">
-          <InlineInput
-            label="Save as Template"
-            className="menu-item"
-            placeholder="Template name"
-            initial={project.name}
-            onSubmit={(name) => {
-              const commands = saveAsTemplate(
-                controller.context(),
-                project.id,
-                name,
-              );
-              const problem = problemWith(commands);
-              if (problem === null) {
-                controller.run(commands, `Saved ${name} as a template`);
-              } else {
-                controller.notify(`Not saved. ${problem}`);
-              }
-              close();
-            }}
-          />
-          {mayEdit(state, project.id) ? (
-            <Additions
-              projectId={project.id}
-              onTemplate={() => {
-                close();
-                setChoosing(true);
-              }}
-              onDone={close}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="menu-item"
-            onClick={() => {
-              downloadText(
-                `${project.name}.csv`,
-                "text/csv;charset=utf-8",
-                projectCsv(controller.context().state, project.id),
-              );
-              close();
-            }}
-          >
-            Export Open Tasks as CSV
-          </button>
-        </div>
-      ) : null}
-      {choosing ? (
-        <FromTemplateDialog
-          {...props}
-          onClose={() => {
-            setChoosing(false);
+      />
+      {mayEdit(state, project.id) ? (
+        <Additions
+          projectId={project.id}
+          onTemplate={() => {
+            close();
+            props.onTemplate();
           }}
+          onDone={close}
         />
       ) : null}
-    </div>
+      <button
+        type="button"
+        className="menu-item"
+        onClick={() => {
+          downloadText(
+            `${project.name}.csv`,
+            "text/csv;charset=utf-8",
+            projectCsv(controller.context().state, project.id),
+          );
+          close();
+        }}
+      >
+        Export Open Tasks as CSV
+      </button>
+    </>
   );
 }
