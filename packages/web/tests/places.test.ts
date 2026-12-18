@@ -17,6 +17,7 @@ import {
   setHomeView,
   toggleComplete,
   toggleFavorite,
+  trash,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
 
@@ -51,6 +52,15 @@ describe("favorites", () => {
       "Urgent",
     ]);
   });
+
+  it("leaves out deleted favorites", () => {
+    const ws = new Workspace();
+    ws.run(addLabel(ws.context(), "calls"));
+    const { label } = ids(ws);
+    ws.run(toggleFavorite(ws.context(), "label", label));
+    ws.run(trash(ws.context(), "label", label));
+    expect(favoritesOf(ws.state)).toEqual([]);
+  });
 });
 
 describe("archiving", () => {
@@ -71,6 +81,19 @@ describe("archiving", () => {
     ws.run(setArchived(ws.context(), project, false));
     expect(today()).toBe(1);
     expect(archivedProjects(ws.state)).toEqual([]);
+  });
+
+  it("lists the most recently archived project first", () => {
+    const ws = new Workspace();
+    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(addProject(ws.context(), "Work", null));
+    ws.run(setArchived(ws.context(), ws.projectId("Home"), true));
+    const later = { ...ws.context(), now: new Date(ws.now.getTime() + 60_000) };
+    ws.run(setArchived(later, ws.projectId("Work"), true));
+    expect(archivedProjects(ws.state).map((p) => p.name)).toEqual([
+      "Work",
+      "Home",
+    ]);
   });
 });
 

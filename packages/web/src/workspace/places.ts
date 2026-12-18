@@ -50,8 +50,11 @@ export function favoritesOf(state: WorkspaceState): Place[] {
 /** Archived projects, most recently archived first. */
 export function archivedProjects(state: WorkspaceState): Project[] {
   return [...state.project.values()]
-    .filter(
-      (project) => project.deletedAt === null && project.archivedAt !== null,
+    .flatMap((project) =>
+      project.deletedAt === null && project.archivedAt !== null
+        ? [{ project, at: project.archivedAt }]
+        : [],
     )
-    .sort((a, b) => compareKeys(b.archivedAt ?? "", a.archivedAt ?? ""));
+    .sort((a, b) => compareKeys(b.at, a.at))
+    .map((entry) => entry.project);
 }
