@@ -142,6 +142,9 @@ test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help"
     page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
+  ).toHaveCount(0);
   await page.keyboard.press("g");
   await page.keyboard.press("t");
   await expect(page).toHaveURL(/#\/today$/);

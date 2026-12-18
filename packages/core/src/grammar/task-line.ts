@@ -341,11 +341,14 @@ function titleWithout(line: string, tokens: readonly LineToken[]): string {
   for (const token of sorted) {
     title = `${title.slice(0, token.start)} ${title.slice(token.end)}`;
   }
-  return title
-    .replace(/\s+/g, " ")
-    .replace(/\s+([,.;:!?])/g, "$1")
-    .replace(/(^|\s)\\(?=\S)/g, "$1")
-    .trim();
+  return (
+    title
+      .replace(/\s+/g, " ")
+      // Spaces are single after the line above, so one space before punctuation is enough.
+      .replace(/ ([,.;:!?])/g, "$1")
+      .replace(/(^|\s)\\(?=\S)/g, "$1")
+      .trim()
+  );
 }
 
 /** Mark the uncompletable `* ` prefix, if present. */
