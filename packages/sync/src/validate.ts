@@ -125,30 +125,38 @@ export function validateChanges(
   }
 }
 
+/** Run a check on an entity unless it was purged. */
+function present<T>(entity: T | null, check: (value: T) => void): void {
+  if (entity !== null) {
+    check(entity);
+  }
+}
+
 /** Check one changed entity; purges need no check. */
 function validateChange(state: WorkspaceState, change: Change): void {
   switch (change.kind) {
     case "task":
-      if (change.entity !== null) {
-        validateTask(state, change.entity);
-      }
+      present(change.entity, (task) => {
+        validateTask(state, task);
+      });
       return;
     case "project":
-      if (change.entity !== null) {
-        validateProject(state, change.entity);
-      }
+      present(change.entity, (project) => {
+        validateProject(state, project);
+      });
       return;
     case "section":
-      if (change.entity !== null) {
-        validateSection(state, change.entity);
-      }
+      present(change.entity, (section) => {
+        validateSection(state, section);
+      });
       return;
     case "label":
-      if (change.entity !== null) {
-        validateLabel(state, change.entity);
-      }
+      present(change.entity, (label) => {
+        validateLabel(state, label);
+      });
       return;
     case "view":
+    case "display":
       return;
   }
 }

@@ -6,6 +6,7 @@ import { keyBetween } from "@waymark/core";
 import {
   applyCommand,
   CommandError,
+  displaySchema,
   ENTITY_KINDS,
   emptyState,
   labelSchema,
@@ -47,6 +48,7 @@ const SCHEMAS = {
   section: sectionSchema,
   label: labelSchema,
   view: viewSchema,
+  display: displaySchema,
 } as const;
 
 /** True when the text names an entity kind. */

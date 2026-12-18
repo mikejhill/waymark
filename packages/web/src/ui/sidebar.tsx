@@ -237,6 +237,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
       <div className="sidebar-footer">
         <ul>
           <NavLink
+            to={{ kind: "completed" }}
+            current={props.current}
+            label="Completed"
+          />
+          <NavLink
             to={{ kind: "trash" }}
             current={props.current}
             label="Trash"

@@ -14,11 +14,16 @@ import type { Command } from "@waymark/sync";
 
 import {
   actionFor,
+  arrange,
+  completedFor,
+  displayOf,
   hashOf,
+  localDate,
   resolveView,
   setPriority,
   toggleComplete,
   trash,
+  viewKey,
   viewOf,
   type ShortcutAction,
   type ViewRef,
@@ -87,9 +92,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
+  const key = viewKey(state, viewRef);
+  const display = displayOf(state, key);
   const view = useMemo(
-    () => resolveView(state, viewRef, now),
-    [state, viewRef, now],
+    () =>
+      arrange(
+        resolveView(state, viewRef, now),
+        display,
+        display.showCompleted ? completedFor(state, viewRef, now) : [],
+        { state, today: localDate(now) },
+      ),
+    [state, viewRef, now, display],
   );
   const visible = useMemo(
     () => view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
@@ -205,6 +218,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         <ViewPane
           view={view}
           viewRef={viewRef}
+          viewKey={key}
+          display={display}
           state={state}
           now={now}
           selectedId={selectedId}

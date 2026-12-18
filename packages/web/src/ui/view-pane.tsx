@@ -13,11 +13,13 @@ import {
   localDate,
   rename,
   trash,
+  type DisplayOptions,
   type ResolvedView,
   type TaskGroup,
   type ViewRef,
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
+import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { TaskRow } from "./task-row.js";
@@ -26,6 +28,9 @@ import { TaskRow } from "./task-row.js";
 export interface ViewPaneProps {
   readonly view: ResolvedView;
   readonly viewRef: ViewRef;
+  /** Where display options are saved, or null when the view cannot save them. */
+  readonly viewKey: string | null;
+  readonly display: DisplayOptions;
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly selectedId: string | null;
@@ -91,7 +96,7 @@ function ProjectActions(props: {
     return null;
   }
   return (
-    <div className="view-actions">
+    <div className="project-actions">
       <InlineInput
         label="Add Section"
         placeholder="Section name"
@@ -179,6 +184,8 @@ function emptyMessage(ref: ViewRef): string {
         : "Nothing here yet. Type a task above to add one.";
     case "trash":
       return "The trash is empty. Deleted items stay here for 30 days.";
+    case "completed":
+      return "Nothing completed yet. Finished tasks gather here.";
     case "project":
     case "label":
     case "saved":
@@ -245,12 +252,17 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         <span className="count" aria-label={`${String(view.count)} tasks`}>
           {String(view.count)}
         </span>
-        {viewRef.kind === "project" ? (
-          <ProjectActions projectId={viewRef.id} state={state} />
-        ) : null}
+        <div className="view-actions">
+          {props.viewKey === null ? null : (
+            <DisplayMenu viewKey={props.viewKey} options={props.display} />
+          )}
+          {viewRef.kind === "project" ? (
+            <ProjectActions projectId={viewRef.id} state={state} />
+          ) : null}
+        </div>
       </header>
       <QueryBar view={view} viewRef={viewRef} />
-      {viewRef.kind === "trash" ? null : (
+      {viewRef.kind === "trash" || viewRef.kind === "completed" ? null : (
         <CaptureLine
           context={context}
           label="Add Task"

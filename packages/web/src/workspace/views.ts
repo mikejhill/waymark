@@ -14,7 +14,7 @@ import {
   type QueryNode,
   type Task,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
 import { lineContextFor, localDate, queryContextFor } from "./context.js";
 import { dayHeading } from "./display.js";
@@ -26,7 +26,8 @@ export type ViewRef =
   | { readonly kind: "label"; readonly name: string }
   | { readonly kind: "saved"; readonly id: string }
   | { readonly kind: "query"; readonly query: string }
-  | { readonly kind: "trash" };
+  | { readonly kind: "trash" }
+  | { readonly kind: "completed" };
 
 /** Defaults for tasks added from a view. */
 export interface AddDefaults {
@@ -79,10 +80,15 @@ export function quoteName(name: string): string {
 
 /** Open, live tasks in live projects. */
 function openTasks(state: WorkspaceState): Task[] {
+  return liveTasks(state, false);
+}
+
+/** Live tasks in live projects, either the open or the completed ones. */
+function liveTasks(state: WorkspaceState, completed: boolean): Task[] {
   return [...state.task.values()].filter((task) => {
     const project = state.project.get(task.projectId);
     return (
-      task.completedAt === null &&
+      (task.completedAt !== null) === completed &&
       task.deletedAt === null &&
       project?.deletedAt === null &&
       project.archivedAt === null
@@ -198,11 +204,12 @@ function runQuery(
   state: WorkspaceState,
   query: string,
   now: Date,
+  completed = false,
 ): { tasks: Task[]; lists: QueryNode[]; error: ResolvedView["error"] } {
   try {
     const lists = parseQuery(query, lineContextFor(state, now));
     const context = queryContextFor(state, now);
-    const tasks = openTasks(state).filter((task) =>
+    const tasks = liveTasks(state, completed).filter((task) =>
       lists.some((node) => matches(task, node, context)),
     );
     return { tasks, lists, error: null };
@@ -327,6 +334,95 @@ function trashView(state: WorkspaceState): ResolvedView {
   };
 }
 
+/** The local date a timestamp falls on, as an ISO date. */
+function localIso(timestamp: string): string {
+  return formatIsoDate(localDate(new Date(timestamp)));
+}
+
+/** Completed tasks grouped by the day they were completed, newest first. */
+function completedView(state: WorkspaceState, now: Date): ResolvedView {
+  const today = localDate(now);
+  const done = newestFirst(liveTasks(state, true));
+  const days = new Map<string, Task[]>();
+  for (const task of done) {
+    const day = localIso(task.completedAt ?? "");
+    days.set(day, [...(days.get(day) ?? []), task]);
+  }
+  const groups = [...days.entries()].map(([day, list]) => ({
+    key: day,
+    title: dayHeading(parseIsoDate(day), today),
+    sectionId: null,
+    nodes: list.map((task) => ({ task, depth: 0 })),
+  }));
+  return {
+    title: "Completed",
+    query: "",
+    error: null,
+    groups,
+    count: done.length,
+    defaults: NO_DEFAULTS,
+    editableQuery: false,
+  };
+}
+
+/** Tasks ordered by completion time, newest first. */
+export function newestFirst(tasks: readonly Task[]): Task[] {
+  return [...tasks].sort((a, b) =>
+    compareKeys(b.completedAt ?? "", a.completedAt ?? ""),
+  );
+}
+
+/** The project a view lists, for views that show one project. */
+function projectOfView(state: WorkspaceState, ref: ViewRef): string | null {
+  if (ref.kind === "project") {
+    return ref.id;
+  }
+  return ref.kind === "builtin" && ref.id === "inbox"
+    ? (inboxOf(state)?.id ?? null)
+    : null;
+}
+
+/** The query behind a query-backed view, or null for other views. */
+function queryOfView(state: WorkspaceState, ref: ViewRef): string | null {
+  switch (ref.kind) {
+    case "builtin":
+      return builtinQuery(ref.id);
+    case "label":
+      return `@${quoteName(ref.name)}`;
+    case "saved":
+      return state.view.get(ref.id)?.query ?? null;
+    case "project":
+    case "query":
+    case "trash":
+    case "completed":
+      return null;
+  }
+}
+
+/** The completed tasks that belong to a view, for its Show Completed option. */
+export function completedFor(
+  state: WorkspaceState,
+  ref: ViewRef,
+  now: Date,
+): Task[] {
+  const projectId = projectOfView(state, ref);
+  if (projectId !== null) {
+    return completedInProject(state, projectId);
+  }
+  const query = queryOfView(state, ref);
+  return query === null ? [] : runQuery(state, query, now, true).tasks;
+}
+
+/** Completed tasks in one project. */
+function completedInProject(state: WorkspaceState, projectId: string): Task[] {
+  return liveTasks(state, true).filter((task) => task.projectId === projectId);
+}
+
+/** The query behind a built-in view. */
+function builtinQuery(id: BuiltinViewId): string {
+  return BUILTIN_VIEWS.find((view) => view.id === id)?.query ?? "";
+}
+
 /** Resolve a saved view. */
 function savedView(state: WorkspaceState, id: string, now: Date): ResolvedView {
   const view = state.view.get(id);
@@ -361,6 +457,8 @@ export function resolveView(
       return queryView(state, "Search", ref.query, now, NO_DEFAULTS);
     case "trash":
       return trashView(state);
+    case "completed":
+      return completedView(state, now);
   }
 }
 

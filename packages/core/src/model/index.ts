@@ -3,12 +3,15 @@
 export {
   COLORS,
   type ColorName,
+  type DisplaySettings,
   type Due,
+  type Grouping,
   type EntityBase,
   type Label,
   type Priority,
   type Project,
   type SavedView,
   type Section,
+  type Sorting,
   type Task,
 } from "./entities.js";

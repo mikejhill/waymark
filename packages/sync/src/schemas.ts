@@ -1,6 +1,13 @@
 /** @file Runtime schemas for every entity, used to decode untrusted JSON at the sync boundary. */
 
-import type { Label, Project, SavedView, Section, Task } from "@waymark/core";
+import type {
+  DisplaySettings,
+  Label,
+  Project,
+  SavedView,
+  Section,
+  Task,
+} from "@waymark/core";
 import { z } from "zod";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -102,6 +109,23 @@ export const labelSchema = z.object({
   order: orderKey,
   favorite: z.boolean(),
 }) satisfies z.ZodType<Label>;
+
+/** Display options saved for one view. */
+export const displaySchema = z.object({
+  ...base,
+  id: z.string().regex(/^[a-z]+(\/[0-9A-Za-z_-]{1,48})?$/),
+  grouping: z.enum(["default", "none", "date", "priority", "project", "label"]),
+  sorting: z.enum([
+    "default",
+    "manual",
+    "smart",
+    "priority",
+    "name",
+    "created",
+  ]),
+  descending: z.boolean(),
+  showCompleted: z.boolean(),
+}) satisfies z.ZodType<DisplaySettings>;
 
 /** A saved view. */
 export const viewSchema = z.object({

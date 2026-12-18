@@ -85,6 +85,22 @@ export interface SavedView extends EntityBase {
   readonly favorite: boolean;
 }
 
+/** How a view groups its tasks; `default` keeps the view's own grouping. */
+export type Grouping =
+  "default" | "none" | "date" | "priority" | "project" | "label";
+
+/** How a view sorts its tasks; `default` keeps the view's own order. */
+export type Sorting =
+  "default" | "manual" | "smart" | "priority" | "name" | "created";
+
+/** Display options saved for one view; the id is the view's key (for example `today`). */
+export interface DisplaySettings extends EntityBase {
+  readonly grouping: Grouping;
+  readonly sorting: Sorting;
+  readonly descending: boolean;
+  readonly showCompleted: boolean;
+}
+
 /** The named colors projects, labels, and views can use. */
 export const COLORS = [
   "slate",
