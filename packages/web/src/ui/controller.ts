@@ -5,6 +5,7 @@ import { createContext, useContext } from "react";
 import type { Attachment } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
+import type { PushDevice } from "../push/index.js";
 import type { ActionContext, ViewRef } from "../workspace/index.js";
 
 /** How a command run is announced. */
@@ -31,6 +32,8 @@ export interface Controller {
   readonly notify: (message: string) => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;
+  /** Push notifications on this device. */
+  readonly push: PushDevice;
 }
 
 /** The controller from context. */

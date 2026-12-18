@@ -15,6 +15,7 @@ import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type PushRegistration,
   type SendResult,
   type SessionInfo,
   type SessionUser,
@@ -163,6 +164,33 @@ export class FakeServer implements Transport {
       }
     });
     return { ...(await this.changes(since)), results };
+  }
+
+  pushDevices: string[] = [];
+
+  /** A fixed key. */
+  pushKey(): Promise<string> {
+    return Promise.resolve("AQID");
+  }
+
+  /** Remember a device. */
+  pushSubscribe(registration: PushRegistration): Promise<void> {
+    if (this.offline) {
+      return Promise.reject(new OfflineError("offline"));
+    }
+    this.pushDevices.push(registration.endpoint);
+    return Promise.resolve();
+  }
+
+  /** Forget a device. */
+  pushUnsubscribe(endpoint: string): Promise<void> {
+    this.pushDevices = this.pushDevices.filter((known) => known !== endpoint);
+    return Promise.resolve();
+  }
+
+  /** Do nothing. */
+  pushTest(): Promise<void> {
+    return Promise.resolve();
   }
 }
 

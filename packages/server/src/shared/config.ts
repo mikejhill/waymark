@@ -13,6 +13,8 @@ export interface ServerConfig {
   readonly webDir: string | null;
   /** Mark session cookies `Secure`; set when the server is reached over HTTPS. */
   readonly secureCookies: boolean;
+  /** Where people reach this server, or null: used in links and as the contact for push services. */
+  readonly publicUrl: string | null;
 }
 
 /** A configuration value is missing or malformed. */
@@ -47,6 +49,17 @@ function readPort(value: string | undefined): number {
   return port;
 }
 
+/** Read an optional https or http address, without a trailing slash. */
+function readUrl(name: string, value: string | undefined): string | null {
+  if (value === undefined || value === "") {
+    return null;
+  }
+  if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
+    throw new ConfigError(`${name} must be a web address, not "${value}"`);
+  }
+  return value.replace(/\/$/, "");
+}
+
 /**
  * Decode settings from the environment.
  * @throws ConfigError naming the variable that is wrong.
@@ -67,5 +80,6 @@ export function loadConfig(
       env["WAYMARK_SECURE_COOKIES"],
       false,
     ),
+    publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),
   };
 }

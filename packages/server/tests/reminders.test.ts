@@ -128,6 +128,7 @@ describe("reminders coming due", () => {
     expect(desk.notes()).toMatchObject([
       { taskId, title: "Call mom", at: "2026-12-17T13:30:00.000Z" },
     ]);
+    expect(desk.h.delivered).toEqual(desk.notes());
   });
 
   it("uses the account's automatic reminder setting", async () => {
@@ -184,7 +185,9 @@ describe("reminders coming due", () => {
     desk.add("Call mom today at 9am");
     const { store, workspace, clock } = desk.h;
     clock.advance(6 * HOUR);
-    expect(new ReminderService(store, workspace, clock).check()).toBe(1);
+    expect(
+      new ReminderService(store, workspace, clock, () => undefined).check(),
+    ).toBe(1);
   });
 });
 
@@ -200,6 +203,7 @@ describe("snooze and cleanup", () => {
     expect(desk.notes()).toMatchObject([
       { at: snoozedUntil, readAt: null, snoozedUntil: null },
     ]);
+    expect(desk.h.delivered).toHaveLength(2);
   });
 
   it("does not bring it back once the task is done", async () => {

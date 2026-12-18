@@ -42,17 +42,37 @@ function canRemind(state: WorkspaceState, task: Task): boolean {
   );
 }
 
+/** Told about a user's notifications as they appear, to deliver them outside the app. */
+export type Deliver = (
+  userId: string,
+  notifications: readonly Notification[],
+) => void;
+
 /** Creates notifications for reminders as they come due. */
 export class ReminderService {
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
   readonly #clock: Clock;
+  readonly #deliver: Deliver;
   readonly #checked = new Map<string, number>();
 
-  constructor(store: SqliteStore, workspace: WorkspaceService, clock: Clock) {
+  /**
+   * Create the service.
+   * @param store - Where the time of the last check is kept.
+   * @param workspace - The users' tasks and notifications.
+   * @param clock - The time source.
+   * @param deliver - Called after notifications are stored.
+   */
+  constructor(
+    store: SqliteStore,
+    workspace: WorkspaceService,
+    clock: Clock,
+    deliver: Deliver,
+  ) {
     this.#store = store;
     this.#workspace = workspace;
     this.#clock = clock;
+    this.#deliver = deliver;
   }
 
   /** Notify every user of what came due since the last check; returns how many. */
@@ -78,7 +98,25 @@ export class ReminderService {
     if (commands.length > 0 || stale) {
       this.#store.setRemindersCheckedAt(userId, new Date(now).toISOString());
     }
+    if (commands.length > 0) {
+      this.#deliver(userId, this.#changed(userId, commands));
+    }
     return commands.length;
+  }
+
+  /** The notifications that applied commands added or brought back. */
+  #changed(userId: string, commands: readonly Command[]): Notification[] {
+    const { notification } = this.#workspace.state(userId);
+    return commands.flatMap((command) => {
+      const id =
+        command.type === "put"
+          ? command.target.value.id
+          : command.type === "update"
+            ? command.target.id
+            : "";
+      const found = notification.get(id);
+      return found === undefined ? [] : [found];
+    });
   }
 
   /** Commands for everything that came due after `last`, up to `now`. */

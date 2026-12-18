@@ -1,3 +1,3 @@
 /** @file Public surface of the reminders feature. */
 
-export { ReminderService } from "./reminder-service.js";
+export { ReminderService, type Deliver } from "./reminder-service.js";

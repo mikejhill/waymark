@@ -21,6 +21,7 @@ describe("configuration", () => {
       port: 8080,
       webDir: null,
       secureCookies: false,
+      publicUrl: null,
     });
   });
 
@@ -32,6 +33,7 @@ describe("configuration", () => {
         WAYMARK_HOST: "127.0.0.1",
         WAYMARK_WEB_DIR: "web",
         WAYMARK_SECURE_COOKIES: "true",
+        WAYMARK_PUBLIC_URL: "https://tasks.example.com/",
       },
       "/srv",
     );
@@ -39,6 +41,7 @@ describe("configuration", () => {
       port: 3000,
       host: "127.0.0.1",
       secureCookies: true,
+      publicUrl: "https://tasks.example.com",
       webDir: path.resolve("/srv", "web"),
     });
     expect(
@@ -50,6 +53,8 @@ describe("configuration", () => {
     { WAYMARK_PORT: "http" },
     { WAYMARK_PORT: "70000" },
     { WAYMARK_SECURE_COOKIES: "yes" },
+    { WAYMARK_PUBLIC_URL: "tasks" },
+    { WAYMARK_PUBLIC_URL: "ftp://tasks.example.com" },
   ])("rejects %j", (env) => {
     expect(() => loadConfig(env, "/srv")).toThrow(ConfigError);
   });

@@ -7,6 +7,7 @@ import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type PushRegistration,
   type SendResult,
   type SessionInfo,
   type SessionUser,
@@ -142,5 +143,26 @@ export class HttpTransport implements Transport {
         body: file,
       })
     ).attachment;
+  }
+
+  /** The server's public key for push subscriptions. */
+  async pushKey(): Promise<string> {
+    return (await this.#request<{ publicKey: string }>("GET", "/api/push"))
+      .publicKey;
+  }
+
+  /** Send this account's reminders to a device. */
+  async pushSubscribe(registration: PushRegistration): Promise<void> {
+    await this.#request("POST", "/api/push/subscribe", registration);
+  }
+
+  /** Stop sending to a device. */
+  async pushUnsubscribe(endpoint: string): Promise<void> {
+    await this.#request("POST", "/api/push/unsubscribe", { endpoint });
+  }
+
+  /** Push a test message to the account's devices. */
+  async pushTest(): Promise<void> {
+    await this.#request("POST", "/api/push/test", {});
   }
 }

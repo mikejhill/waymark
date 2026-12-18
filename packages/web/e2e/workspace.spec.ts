@@ -556,3 +556,73 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
     list.getByRole("button", { name: "Mark All as Read" }),
   ).toHaveCount(0);
 });
+
+/** A push subscription the page believes in; a test browser has no push service to ask. */
+function fakePushManager(): void {
+  let current: object | null = null;
+  const endpoint = "https://push.example.com/e2e";
+  const subscription = {
+    endpoint,
+    toJSON: () => ({ endpoint, keys: { p256dh: "key", auth: "secret" } }),
+    unsubscribe: () => {
+      current = null;
+      return Promise.resolve(true);
+    },
+  };
+  Object.assign(PushManager.prototype, {
+    subscribe: () => {
+      current = subscription;
+      return Promise.resolve(subscription);
+    },
+    getSubscription: () => Promise.resolve(current),
+  });
+}
+
+test("UX-24 reminders can reach this device while Waymark is closed", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await page.addInitScript(fakePushManager);
+  const cdp = await context.newCDPSession(page);
+  const registered = new Promise<string>((resolve) => {
+    cdp.on("ServiceWorker.workerRegistrationUpdated", (event) => {
+      const [first] = event.registrations;
+      if (first !== undefined) {
+        resolve(first.registrationId);
+      }
+    });
+  });
+  await cdp.send("ServiceWorker.enable");
+  await signIn(page);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await page.getByText("Reminder Settings").click();
+  const device = page.getByRole("group", { name: "This Device" });
+  await device.getByRole("button", { name: "Turn On Notifications" }).click();
+  await expect(device).toContainText("even when Waymark is closed");
+  await expect(
+    device.getByRole("button", { name: "Send a Test" }),
+  ).toBeVisible();
+
+  const registrationId = await registered;
+  const push = (message: object): Promise<unknown> =>
+    cdp.send("ServiceWorker.deliverPushMessage", {
+      origin: baseURL ?? "",
+      registrationId,
+      data: JSON.stringify(message),
+    });
+  const shown = (): Promise<string[]> =>
+    page.evaluate(async () => {
+      const worker = await navigator.serviceWorker.ready;
+      return (await worker.getNotifications()).map((note) => note.title);
+    });
+  await push({ title: "It Works", body: "", taskId: null, tag: "test" });
+  await expect.poll(shown).toEqual(["It Works"]);
+
+  await device.getByRole("button", { name: "Turn Off" }).click();
+  await expect(
+    device.getByRole("button", { name: "Turn On Notifications" }),
+  ).toBeVisible();
+});
