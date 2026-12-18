@@ -203,6 +203,7 @@ const SHARED_KINDS = [
   "folder",
   "label",
   "view",
+  "template",
   "project",
   "section",
   "task",

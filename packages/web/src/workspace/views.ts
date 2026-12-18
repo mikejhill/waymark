@@ -31,6 +31,8 @@ export type ViewRef =
   | { readonly kind: "query"; readonly query: string }
   | { readonly kind: "trash" }
   | { readonly kind: "completed" }
+  /** Lists kept to start projects from. */
+  | { readonly kind: "templates" }
   /** Goals and streaks, for people who turn them on. */
   | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
@@ -40,18 +42,19 @@ export type ViewRef =
       readonly id: string;
     };
 
-/** A view of the record: what was deleted, finished, or done, rather than open tasks. */
+/** A view of something other than open tasks: what was deleted, finished, or done, or templates. */
 export type RecordRef = Extract<
   ViewRef,
-  { kind: "trash" | "completed" | "progress" | "history" }
+  { kind: "trash" | "completed" | "progress" | "history" | "templates" }
 >;
 
-/** True for views of the record. */
+/** True for views of something other than open tasks. */
 export function isRecord(ref: ViewRef): ref is RecordRef {
   return (
     ref.kind === "trash" ||
     ref.kind === "completed" ||
     ref.kind === "progress" ||
+    ref.kind === "templates" ||
     ref.kind === "history"
   );
 }

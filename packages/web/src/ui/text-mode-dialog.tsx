@@ -10,6 +10,8 @@ import { Backdrop } from "./overlays.js";
 export interface TextModeDialogProps {
   readonly title: string;
   readonly initial: string;
+  /** More to know about writing this text. */
+  readonly hint?: string;
   /** Label for the save button, given how many task rows the text holds. */
   readonly saveLabel: (rows: number) => string;
   /** Apply the text; return true to close the dialog. */
@@ -52,7 +54,8 @@ export function TextModeDialog(props: TextModeDialogProps): ReactElement {
         <h2>{props.title}</h2>
         <p className="hint">
           One task per line, written as in the capture line. Indent with two
-          spaces for a sub-task. A line ending in a colon is a section.
+          spaces for a sub-task. A line ending in a colon is a section.{" "}
+          {props.hint}
         </p>
         <textarea
           ref={area}

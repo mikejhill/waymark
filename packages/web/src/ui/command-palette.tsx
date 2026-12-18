@@ -64,6 +64,7 @@ function viewItems(
       .map((view) => go(view.id, view.name, { kind: "saved", id: view.id })),
     go("history", "History", { kind: "history", of: "all", id: "" }),
     go("progress", "Progress", { kind: "progress" }),
+    go("templates", "Templates", { kind: "templates" }),
     go("trash", "Trash", { kind: "trash" }),
   ];
 }

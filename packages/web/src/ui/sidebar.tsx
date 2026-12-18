@@ -474,6 +474,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
             current={props.current}
             label="History"
           />
+          <NavLink
+            to={{ kind: "templates" }}
+            current={props.current}
+            label="Templates"
+          />
           {progressSettingOf(props.state)?.on === true ? (
             <NavLink
               to={{ kind: "progress" }}

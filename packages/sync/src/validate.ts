@@ -219,6 +219,7 @@ const CHECKS: {
   section: validateSection,
   folder: requireTeam,
   view: requireTeam,
+  template: requireTeam,
   label: validateLabel,
   comment: validateComment,
   notification: validateNotification,

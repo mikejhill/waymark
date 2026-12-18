@@ -1,0 +1,217 @@
+/** @file Tests for templates and CSV files: rows out of a project, and back into one. */
+
+import { describe, expect, it } from "vitest";
+
+import { parseTaskLine, type Template } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import {
+  addFromTemplate,
+  addProject,
+  addSection,
+  addTemplate,
+  editTemplate,
+  importCsv,
+  lineContextFor,
+  problemWith,
+  projectCsv,
+  projectRows,
+  rowsFromText,
+  saveAsTemplate,
+  STARTERS,
+  startFromTemplate,
+  templatesOf,
+  templateText,
+  toggleComplete,
+  updateTask,
+} from "../src/workspace/index.js";
+import { Workspace } from "./workspace-fixtures.js";
+
+/** Titles, depths, and sections of the open tasks in a project. */
+function outline(state: WorkspaceState, projectId: string): string[] {
+  return projectRows(state, projectId).map((row) =>
+    row.kind === "section"
+      ? `${row.name}:`
+      : `${"  ".repeat(row.depth)}${row.fields.title}`,
+  );
+}
+
+/** The only template in a workspace. */
+function onlyTemplate(space: Workspace): Template {
+  const [template, ...rest] = templatesOf(space.state);
+  if (template === undefined || rest.length > 0) {
+    throw new Error("Expected one template");
+  }
+  return template;
+}
+
+/** A project with a section, sub-tasks, and dates. */
+function trip(): { space: Workspace; projectId: string } {
+  const space = new Workspace();
+  const rows = rowsFromText(
+    [],
+    `Look at the map in 3 days
+Before:
+Pack in 5 days at 9am {in 6 days} p1 @bag
+  Socks
+Water the plants every mon
+After:
+Wash up in 10 days`,
+  );
+  const { projectId, commands } = startFromTemplate(space.context(), rows, {
+    name: "Trip",
+    start: "2026-12-17",
+    teamId: null,
+  });
+  space.run(commands);
+  return { space, projectId };
+}
+
+describe("starting from a template", () => {
+  it("creates the project with its sections, sub-tasks, and dates", () => {
+    const { space, projectId } = trip();
+    expect(space.state.project.get(projectId)?.name).toBe("Trip");
+    expect(outline(space.state, projectId)).toEqual([
+      "Look at the map",
+      "Before:",
+      "Pack",
+      "  Socks",
+      "Water the plants",
+      "After:",
+      "Wash up",
+    ]);
+    expect(space.task("Pack")).toMatchObject({
+      due: { date: "2026-12-22", time: "09:00" },
+      deadline: "2026-12-23",
+      priority: 1,
+      labels: ["bag"],
+    });
+  });
+
+  it("adds to a project under way, in the sections it already has", () => {
+    const space = new Workspace();
+    space.run(addSection(space.context(), "inbox", "Before"));
+    const rows = rowsFromText([], "BEFORE:\nPack\nAfter:\nRest tomorrow");
+    space.run(addFromTemplate(space.context(), "inbox", rows, "2027-01-31"));
+    expect(outline(space.state, "inbox")).toEqual([
+      "Before:",
+      "Pack",
+      "After:",
+      "Rest",
+    ]);
+    expect(space.task("Rest").due?.date).toBe("2027-02-01");
+  });
+
+  it.each(STARTERS.map((starter) => [starter.name, starter] as const))(
+    "reads every line of the starter %s",
+    (_, { name, rows }) => {
+      const space = new Workspace();
+      const { projectId, commands } = startFromTemplate(space.context(), rows, {
+        name,
+        start: "2027-01-01",
+        teamId: null,
+      });
+      expect(problemWith(commands)).toBeNull();
+      space.run(commands);
+      const written = projectRows(space.state, projectId);
+      expect(written).toHaveLength(rows.length);
+      for (const row of written) {
+        expect(
+          row.kind === "section" || !/\b(days|today)\b/.test(row.fields.title),
+        ).toBe(true);
+      }
+    },
+  );
+});
+
+describe("saving a template", () => {
+  it("counts dates from the first one, and leaves finished tasks out", () => {
+    const { space, projectId } = trip();
+    space.run(toggleComplete(space.context(), space.task("Wash up")));
+    space.run(saveAsTemplate(space.context(), projectId, "Trip"));
+    expect(templateText(onlyTemplate(space).rows)).toBe(
+      `Look at the map today
+Before:
+Pack in 2 days at 9am {in 3 days} p1 @bag
+  Socks
+Water the plants every mon
+After:`,
+    );
+  });
+
+  it("includes folded sub-tasks, and those whose parent is finished", () => {
+    const { space, projectId } = trip();
+    space.run(
+      updateTask(space.context(), space.task("Pack"), { collapsed: true }),
+    );
+    expect(outline(space.state, projectId)).toContain("  Socks");
+    const pack = space.task("Pack");
+    space.run(
+      updateTask(space.context(), pack, {
+        completedAt: "2026-12-17T10:00:00.000Z",
+      }),
+    );
+    expect(outline(space.state, projectId)).toContain("Socks");
+  });
+
+  it("keeps descriptions through a change as text", () => {
+    const { space, projectId } = trip();
+    space.run(
+      updateTask(space.context(), space.task("Pack"), {
+        description: "Light",
+      }),
+    );
+    space.run(saveAsTemplate(space.context(), projectId, "Trip"));
+    const template = onlyTemplate(space);
+    const text = templateText(template.rows).replace("Pack", "Pack bags");
+    space.run(editTemplate(space.context(), template, `Buy maps\n${text}`));
+    const rows = onlyTemplate(space).rows;
+    expect(rows[0]).toMatchObject({ line: "Buy maps", description: "" });
+    expect(rows[3]).toMatchObject({
+      line: "Pack bags in 2 days at 9am {in 3 days} p1 @bag",
+      description: "Light",
+    });
+  });
+
+  it("says why a template cannot be saved", () => {
+    const space = new Workspace();
+    const long = addTemplate(space.context(), "Long", "Task\n".repeat(1001));
+    expect(problemWith(long)).not.toBeNull();
+    expect(problemWith(addTemplate(space.context(), "Short", ""))).toBeNull();
+  });
+});
+
+describe("CSV files", () => {
+  it("copy a project into another", () => {
+    const { space, projectId } = trip();
+    const csv = projectCsv(space.state, projectId);
+    const result = importCsv(space.context(), "inbox", csv);
+    expect(result).toMatchObject({ tasks: 5, skipped: 0 });
+    expect(problemWith(result.commands)).toBeNull();
+    space.run(result.commands);
+    expect(outline(space.state, "inbox")).toEqual(
+      outline(space.state, projectId),
+    );
+    const kept = projectRows(space.state, "inbox").map((row) =>
+      row.kind === "section" ? null : [row.fields.due?.date, row.fields.labels],
+    );
+    expect(kept[2]).toEqual(["2026-12-22", ["bag"]]);
+  });
+
+  it("put every task in the chosen project, whatever a title names", () => {
+    const space = new Workspace();
+    space.run(addProject(space.context(), "Home", null));
+    const { commands } = importCsv(
+      space.context(),
+      "inbox",
+      "Title\nPaint #Home",
+    );
+    space.run(commands);
+    expect(space.task("Paint #Home").projectId).toBe("inbox");
+    const line = parseTaskLine(
+      "Paint #Home",
+      lineContextFor(space.state, space.now),
+    );
+    expect(line.projectName).toBe("Home");
+  });
+});

@@ -32,6 +32,7 @@ import { Comments } from "./comments.js";
 import { DisplayMenu } from "./display-menu.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { ListMenu } from "./list-menu.js";
 import { ListText, type TextMode } from "./list-text.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { ShareButton } from "./share-dialog.js";
@@ -313,6 +314,18 @@ function ProjectComments(props: {
   );
 }
 
+/** The More menu of a project or the Inbox. */
+function ProjectMenu(props: ViewPaneProps): ReactElement | null {
+  const { viewRef, view, state } = props;
+  const isList =
+    viewRef.kind === "project" ||
+    (viewRef.kind === "builtin" && viewRef.id === "inbox");
+  const project = state.project.get(view.defaults.projectId ?? "");
+  return isList && project !== undefined ? (
+    <ListMenu key={project.id} project={project} state={state} />
+  ) : null;
+}
+
 /** The buttons in a view's header. */
 function ViewActions(
   props: ViewPaneProps & { readonly onEditText: () => void },
@@ -336,6 +349,7 @@ function ViewActions(
           Edit as Text
         </button>
       ) : null}
+      <ProjectMenu {...props} />
       {viewRef.kind === "project" || viewRef.kind === "team" ? (
         <a
           className="button quiet small"

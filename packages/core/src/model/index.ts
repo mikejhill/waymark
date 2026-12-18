@@ -30,4 +30,6 @@ export {
   type Setting,
   type Sorting,
   type Task,
+  type Template,
+  type TemplateRow,
 } from "./entities.js";

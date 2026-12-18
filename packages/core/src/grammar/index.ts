@@ -16,6 +16,8 @@ export {
   formatRecurrence,
   formatReminder,
   formatTaskLine,
+  recurrencePhrase,
+  type DateWording,
   type LineFields,
 } from "./format.js";
 export { parseRecurrence, type RecurrenceValue } from "./recurrence-phrase.js";

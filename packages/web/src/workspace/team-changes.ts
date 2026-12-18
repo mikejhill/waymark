@@ -135,10 +135,10 @@ export function moveProject(
   ];
 }
 
-/** Commands offering a label or saved view to a team, or taking it back with null. */
+/** Commands offering a label, saved view, or template to a team, or taking it back with null. */
 export function offerToTeam(
   context: ActionContext,
-  kind: "label" | "view",
+  kind: "label" | "view" | "template",
   id: string,
   teamId: string | null,
 ): Command[] {

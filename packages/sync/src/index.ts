@@ -32,6 +32,7 @@ export {
   sectionSchema,
   taskSchema,
   teamSchema,
+  templateSchema,
   viewSchema,
   commentSchema,
   notificationSchema,

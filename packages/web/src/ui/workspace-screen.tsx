@@ -65,6 +65,7 @@ import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
 import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
+import { TemplatesPane } from "./templates-pane.js";
 import { ViewPane } from "./view-pane.js";
 import {
   useEngine,
@@ -170,7 +171,7 @@ function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return next;
 }
 
-/** The middle of the workspace: history, progress, or the task view given as its child. */
+/** The middle of the workspace: history, templates, progress, or the task view given as its child. */
 function Screen(props: {
   readonly viewRef: ViewRef;
   readonly state: WorkspaceState;
@@ -180,6 +181,9 @@ function Screen(props: {
   const { viewRef, state, now, children } = props;
   if (viewRef.kind === "history") {
     return <HistoryPane viewRef={viewRef} state={state} now={now} />;
+  }
+  if (viewRef.kind === "templates") {
+    return <TemplatesPane state={state} />;
   }
   return viewRef.kind === "progress" ? (
     <ProgressPane state={state} now={now} />
