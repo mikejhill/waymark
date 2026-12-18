@@ -19,7 +19,7 @@ export interface TaskRowProps {
   readonly trashed: boolean;
 }
 
-/** The round checkbox, ringed in the priority color. */
+/** The blaze marker: outlined in the priority paint, filled when complete. */
 function Check(props: { readonly task: Task }): ReactElement | null {
   const controller = useController();
   const { task } = props;
@@ -93,10 +93,11 @@ export function TaskRow(props: TaskRowProps): ReactElement {
   const { task } = props;
   return (
     <li
-      className={`task${props.selected ? " selected" : ""}${task.uncompletable ? " note" : ""}`}
-      style={{ paddingInlineStart: `${String(props.depth * 28 + 8)}px` }}
+      className={`task prio-${String(task.priority)}${props.selected ? " selected" : ""}${task.uncompletable ? " note" : ""}${props.depth > 0 ? " branch" : ""}`}
+      style={{ marginInlineStart: `${String(props.depth * 28)}px` }}
       data-task-id={task.id}
     >
+      <span className="bar" aria-hidden="true" />
       {props.trashed ? (
         <span className="check-spacer" aria-hidden="true" />
       ) : (
@@ -118,6 +119,11 @@ export function TaskRow(props: TaskRowProps): ReactElement {
           </span>
         )}
         <Meta {...props} />
+        {task.priority < 4 ? (
+          <span className="visually-hidden">
+            , priority {String(task.priority)}
+          </span>
+        ) : null}
       </button>
       {props.trashed ? (
         <button

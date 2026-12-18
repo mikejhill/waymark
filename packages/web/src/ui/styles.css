@@ -1,65 +1,75 @@
-/* Waymark: one accent, calm neutrals, light and dark from the OS (P6). */
+/*
+ * Waymark's trail map visual language (docs/design/visual-language.md).
+ * Paper and ink, a dark legend, routes of blazes. Ink first, paint rarely (V1).
+ */
 
 :root {
   color-scheme: light dark;
+
+  /* Surfaces and ink */
+  --paper: #f6f2e7;
+  --card: #fffcf4;
+  --ink: #1e2a24;
+  --ink-2: #56635b;
+  --ink-3: #7a857d;
+  --rule: #ddd6c4;
+  --hover: #ece6d6;
+  --legend: #17342c;
+  --legend-ink: #e9e4d4;
+  --legend-muted: #a9b8ae;
+  --legend-hover: rgb(255 255 255 / 7%);
+
+  /* Paint */
   --accent: #0e7c66;
-  --accent-soft: #0e7c661f;
-  --bg: #ffffff;
-  --bg-side: #f6f7f8;
-  --bg-hover: #eef0f2;
-  --bg-raised: #ffffff;
-  --text: #1b1f23;
-  --text-muted: #5b636b;
-  --border: #e1e4e8;
-  --p1: #d1242f;
-  --p2: #d97706;
-  --p3: #2563eb;
-  --p4: #8b949e;
-  --overdue: #c0262d;
-  --today: #0e7c66;
-  --soon: #7c3aed;
-  --tok-due: #0e7c6626;
-  --tok-project: #2563eb26;
-  --tok-label: #7c3aed26;
-  --tok-priority: #d9770626;
-  --shadow: 0 8px 28px rgb(0 0 0 / 14%);
-  --radius: 8px;
+  --accent-bright: #3fbf9b;
+  --accent-ink: #ffffff;
+  --p1: #c2452a;
+  --p2: #b27a16;
+  --p3: #5d7686;
+  --overdue: #c2452a;
+
+  /* Scale */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--text);
-  background: var(--bg);
+  --space-8: 32px;
+  --radius: 8px;
+  --radius-card: 10px;
+  --shadow: 0 10px 30px rgb(30 42 36 / 16%);
+  --font-body:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent: #2fb394;
-    --accent-soft: #2fb39429;
-    --bg: #15181b;
-    --bg-side: #1b1f23;
-    --bg-hover: #252a2f;
-    --bg-raised: #1f2428;
-    --text: #f2f4f5;
-    --text-muted: #9aa4ad;
-    --border: #2d3338;
-    --p1: #ff6b6b;
-    --p2: #f5a524;
-    --p3: #6ea8fe;
-    --p4: #7d8590;
-    --overdue: #ff7b72;
-    --today: #2fb394;
-    --soon: #b197fc;
-    --shadow: 0 8px 28px rgb(0 0 0 / 50%);
+    --paper: #121815;
+    --card: #19211d;
+    --ink: #e7e9e1;
+    --ink-2: #a9b2aa;
+    --ink-3: #7d8880;
+    --rule: #2a3530;
+    --hover: #1f2924;
+    --legend: #0c1411;
+    --legend-ink: #d9ded5;
+    --legend-muted: #8c9a91;
+    --accent: #3fbf9b;
+    --accent-bright: #3fbf9b;
+    --accent-ink: #0c1411;
+    --p1: #f07a5a;
+    --p2: #e3b04b;
+    --p3: #8fa9b8;
+    --overdue: #f07a5a;
+    --shadow: 0 10px 30px rgb(0 0 0 / 55%);
   }
 }
 
@@ -78,33 +88,40 @@ textarea {
   color: inherit;
 }
 
+/* Buttons */
+
 button {
   cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--bg-raised);
-  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  border-radius: var(--radius);
   padding: var(--space-1) var(--space-3);
 }
 
 button:hover {
-  background: var(--bg-hover);
+  background: var(--hover);
 }
 
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 
 button.quiet {
   border-color: transparent;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--ink-2);
 }
 
 button.quiet:hover {
-  background: var(--bg-hover);
-  color: var(--text);
+  background: var(--hover);
+  color: var(--ink);
 }
 
 button.danger {
@@ -113,21 +130,21 @@ button.danger {
 
 button.small {
   padding: 0 var(--space-2);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 kbd {
-  font-family: ui-monospace, "Cascadia Code", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
-  border: 1px solid var(--border);
+  border: 1px solid currentcolor;
   border-radius: 4px;
   padding: 0 var(--space-1);
-  color: var(--text-muted);
+  opacity: 0.7;
 }
 
 .visually-hidden {
@@ -140,13 +157,14 @@ kbd {
 }
 
 .count {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .hint {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
   margin: var(--space-1) 0 var(--space-3);
 }
 
@@ -162,22 +180,25 @@ kbd {
 
 .shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   height: 100vh;
 }
 
 .shell.with-panel {
-  grid-template-columns: 260px minmax(0, 1fr) minmax(320px, 420px);
+  grid-template-columns: 248px minmax(0, 1fr) minmax(320px, 420px);
 }
 
+/* Legend (sidebar): the map's key, dark in both themes. */
+
 .sidebar {
-  background: var(--bg-side);
-  border-inline-end: 1px solid var(--border);
-  padding: var(--space-3);
+  background: var(--legend);
+  color: var(--legend-ink);
+  padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   overflow-y: auto;
+  color-scheme: dark;
 }
 
 .sidebar ul {
@@ -186,50 +207,96 @@ kbd {
   padding: 0;
 }
 
+.sidebar button.quiet {
+  color: var(--legend-muted);
+}
+
+.sidebar button.quiet:hover {
+  background: var(--legend-hover);
+  color: var(--legend-ink);
+}
+
+.sidebar .count {
+  color: var(--legend-muted);
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 650;
-  font-size: 16px;
-  padding: var(--space-1) var(--space-2) var(--space-2);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.brand img {
+  border-radius: 6px;
 }
 
 .search {
+  font-size: 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: var(--text-muted);
   text-align: start;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--legend-muted);
+  padding: var(--space-2) var(--space-3);
+}
+
+.search kbd {
+  white-space: nowrap;
+}
+
+.search:hover {
+  background: var(--legend-hover);
+  color: var(--legend-ink);
 }
 
 .nav-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin: var(--space-3) var(--space-2) var(--space-1);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--legend-muted);
+  margin: var(--space-4) var(--space-3) var(--space-1);
 }
 
 .nav-link {
+  position: relative;
   display: flex;
   justify-content: space-between;
-  padding: var(--space-1) var(--space-3);
+  padding: 5px var(--space-3);
   border-radius: 6px;
   color: inherit;
   text-decoration: none;
 }
 
 .nav-link:hover {
-  background: var(--bg-hover);
+  background: var(--legend-hover);
 }
 
 .nav-link.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
+  font-weight: 650;
+  color: #ffffff;
+  background: rgb(255 255 255 / 9%);
+}
+
+/* The active place carries a Trail Green blaze (V5). */
+.nav-link.active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -6px;
+  top: 7px;
+  width: 4px;
+  height: calc(100% - 14px);
+  border-radius: 2px;
+  background: var(--accent-bright);
 }
 
 .sidebar-footer {
@@ -237,6 +304,8 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid rgb(255 255 255 / 10%);
 }
 
 .user {
@@ -252,33 +321,38 @@ kbd {
   gap: var(--space-2);
   margin: 0;
   padding: 0 var(--space-2);
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  color: var(--legend-muted);
 }
 
 .sync .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent-bright);
 }
 
 .sync-queued .dot,
 .sync-syncing .dot {
-  background: var(--p2);
+  background: #e3b04b;
 }
 
 .sync-offline .dot,
 .sync-error .dot,
 .sync-signedOut .dot {
-  background: var(--overdue);
+  background: #f07a5a;
 }
 
-/* View pane */
+/* View pane: the route. */
 
 .view {
   overflow-y: auto;
-  padding: var(--space-6) clamp(var(--space-4), 5vw, 64px);
+  padding: var(--space-8) clamp(var(--space-4), 5vw, 72px) 96px;
+}
+
+.view > * {
+  max-width: 780px;
+  margin-inline: auto;
 }
 
 .view-header {
@@ -289,7 +363,10 @@ kbd {
 }
 
 .view-header h1 {
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -303,46 +380,65 @@ kbd {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: var(--space-2) 0 var(--space-4);
+  margin: var(--space-2) auto var(--space-4);
   flex-wrap: wrap;
 }
 
 .query-chip,
 code.query-chip {
-  font-family: ui-monospace, "Cascadia Code", Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
-  background: var(--bg-side);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 2px var(--space-3);
-  color: var(--text-muted);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 2px var(--space-2);
+  color: var(--ink-2);
 }
 
 .inline-input {
   border: 1px solid var(--accent);
   border-radius: 6px;
   padding: 2px var(--space-2);
-  background: var(--bg);
+  background: var(--card);
+  color: var(--ink);
   min-width: 180px;
 }
 
-/* Capture line */
+/* Trailhead: the capture line is a ruled notebook line (P1). */
 
 .capture {
-  margin: var(--space-2) 0 var(--space-4);
+  margin: var(--space-2) auto var(--space-6);
 }
 
 .capture-field {
   position: relative;
 }
 
+.capture-field::before {
+  content: "+";
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 9px;
+  width: 18px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .capture-layer,
 .capture-input {
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: normal;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid transparent;
+  padding: 8px var(--space-2) 8px 36px;
+  border: none;
+  border-bottom: 2px solid transparent;
   white-space: pre;
 }
 
@@ -358,32 +454,47 @@ code.query-chip {
   position: relative;
   width: 100%;
   background: transparent;
-  border-color: var(--border);
-  border-radius: var(--radius);
+  border-bottom-color: var(--rule);
+}
+
+.capture-input::placeholder {
+  color: var(--ink-3);
 }
 
 .capture-input:focus {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
   outline: none;
+}
+
+/* Recognized parts get a painted underline, not a highlight. */
+.tok,
+.chip {
+  --paint: var(--accent);
 }
 
 .tok {
   color: transparent;
-  border-radius: 3px;
-  background: var(--tok-due);
+  background: none;
+  border-bottom: 3px solid var(--paint);
 }
 
 .tok-project,
-.tok-section {
-  background: var(--tok-project);
+.tok-section,
+.chip.tok-project,
+.chip.tok-section {
+  --paint: var(--p3);
 }
 
-.tok-label {
-  background: var(--tok-label);
+.tok-label,
+.chip.tok-label {
+  --paint: var(--p2);
 }
 
-.tok-priority {
-  background: var(--tok-priority);
+.tok-priority,
+.tok-deadline,
+.chip.tok-priority,
+.chip.tok-deadline {
+  --paint: var(--p1);
 }
 
 .chips {
@@ -397,40 +508,73 @@ code.query-chip {
 
 .chip {
   font-size: 12px;
-  border-radius: 999px;
   border: none;
+  border-inline-start: 3px solid var(--paint);
+  border-radius: 4px;
   padding: 1px var(--space-2);
-  background: var(--tok-due);
+  background: color-mix(in srgb, var(--paint) 12%, var(--card));
+  color: var(--ink);
 }
 
-.chip.tok-project,
-.chip.tok-section {
-  background: var(--tok-project);
+.chip:hover {
+  background: color-mix(in srgb, var(--paint) 22%, var(--card));
 }
 
-.chip.tok-label {
-  background: var(--tok-label);
+/* Legs and waymarks (V3): a dashed trail line runs through each group. */
+
+.group {
+  position: relative;
+  margin-bottom: var(--space-6);
 }
 
-.chip.tok-priority {
-  background: var(--tok-priority);
+.group::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 4px;
+  bottom: 8px;
+  border-inline-start: 2px dashed var(--rule);
 }
 
-/* Task list */
+.group[data-leg="overdue"]::before {
+  border-inline-start-color: color-mix(
+    in srgb,
+    var(--overdue) 45%,
+    transparent
+  );
+}
 
 .group-heading {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: var(--space-1);
-  margin: var(--space-6) 0 var(--space-1);
+  margin: 0 0 var(--space-1);
+  padding-inline-start: 36px;
 }
 
 .group-heading button {
   margin-inline-start: auto;
+}
+
+.waypoint {
+  position: absolute;
+  inset-inline-start: 9px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.group[data-leg="overdue"] .waypoint {
+  background: var(--overdue);
+}
+
+.group[data-leg="overdue"] .group-heading > span:nth-child(2) {
+  color: var(--overdue);
 }
 
 .tasks {
@@ -440,20 +584,55 @@ code.query-chip {
 }
 
 .task {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--border);
+  padding: 7px var(--space-6) 7px var(--space-2);
+  border-radius: var(--radius);
   cursor: default;
 }
 
 .task:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
 }
 
 .task.selected {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+
+/* A sub-task branches off its parent's trail. */
+.task.branch::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -13px;
+  top: 16px;
+  width: 21px;
+  border-top: 2px dashed var(--rule);
+}
+
+/* Priority bar (V2): paint and length both show priority. */
+.bar {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  top: 10px;
+  width: 4px;
+  border-radius: 2px;
+}
+
+.prio-1 .bar {
+  height: 24px;
+  background: var(--p1);
+}
+
+.prio-2 .bar {
+  height: 16px;
+  background: var(--p2);
+}
+
+.prio-3 .bar {
+  height: 8px;
+  background: var(--p3);
 }
 
 .task-body {
@@ -475,12 +654,14 @@ code.query-chip {
 }
 
 .task.note .task-title {
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-weight: 600;
 }
 
 .task-description {
-  color: var(--text-muted);
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -490,71 +671,120 @@ code.query-chip {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
 }
 
+/* Dates are words in ink (V1); only overdue is painted. */
 .tone-overdue {
   color: var(--overdue);
+  font-weight: 600;
 }
 
 .tone-today {
-  color: var(--today);
+  color: var(--ink);
+  font-weight: 600;
 }
 
-.tone-soon {
-  color: var(--soon);
+.tone-soon,
+.tone-later {
+  color: var(--ink-2);
 }
 
+/* Blaze marker: a rounded rectangle that sits on the trail line. */
 .check {
+  --paint: var(--ink-3);
+
+  position: relative;
   flex: none;
-  width: 18px;
+  width: 14px;
   height: 18px;
   padding: 0;
-  margin-top: 1px;
-  border-radius: 50%;
-  border: 2px solid var(--p4);
-  background: transparent;
+  margin: 2px 0 0 1px;
+  border-radius: 4px;
+  border: 2px solid var(--paint);
+  background: var(--paper);
 }
 
 .check.p1 {
-  border-color: var(--p1);
-  background: color-mix(in srgb, var(--p1) 12%, transparent);
+  --paint: var(--p1);
 }
 
 .check.p2 {
-  border-color: var(--p2);
-  background: color-mix(in srgb, var(--p2) 12%, transparent);
+  --paint: var(--p2);
 }
 
 .check.p3 {
-  border-color: var(--p3);
-  background: color-mix(in srgb, var(--p3) 12%, transparent);
+  --paint: var(--p3);
+}
+
+.check:hover,
+.check[aria-checked="true"] {
+  background: color-mix(in srgb, var(--paint) 22%, var(--paper));
 }
 
 .check[aria-checked="true"] {
-  background: var(--p4);
+  background: var(--paint);
+}
+
+.check:hover::after,
+.check[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 4px;
+  height: 7px;
+  border: solid var(--paper);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.check:hover::after {
+  border-color: var(--paint);
 }
 
 .check-spacer {
   flex: none;
-  width: 18px;
+  width: 15px;
 }
 
 .empty {
-  color: var(--text-muted);
+  color: var(--ink-2);
   text-align: center;
   margin-top: 64px;
+  font-family: var(--font-display);
+  font-size: 18px;
 }
 
-/* Task panel */
+/* Field card (task panel). */
 
 .panel {
-  border-inline-start: 1px solid var(--border);
-  padding: var(--space-4);
+  border-inline-start: 1px solid var(--rule);
+  border-top: 4px solid var(--accent);
+  padding: var(--space-6) var(--space-4);
   overflow-y: auto;
-  background: var(--bg-raised);
+  background: var(--card);
+}
+
+.panel .capture-field::before {
+  display: none;
+}
+
+.panel .capture-layer,
+.panel .capture-input {
+  padding-inline-start: var(--space-2);
+}
+
+.panel .group-heading {
+  padding-inline-start: 0;
+  margin-top: var(--space-6);
+}
+
+.panel .task.branch::before {
+  display: none;
 }
 
 .field {
@@ -566,16 +796,18 @@ code.query-chip {
 
 .field span {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
 }
 
 .field input,
 .field textarea {
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
   padding: var(--space-2);
-  background: var(--bg);
+  background: var(--paper);
   resize: vertical;
 }
 
@@ -590,7 +822,7 @@ code.query-chip {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 30%);
+  background: rgb(12 20 17 / 40%);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -600,10 +832,10 @@ code.query-chip {
 
 .palette,
 .dialog {
-  width: min(560px, 92vw);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  width: min(580px, 92vw);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow);
   overflow: hidden;
 }
@@ -611,9 +843,9 @@ code.query-chip {
 .palette input {
   width: 100%;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
   padding: var(--space-4);
-  font-size: 16px;
+  font-size: 17px;
   background: transparent;
   outline: none;
 }
@@ -627,6 +859,7 @@ code.query-chip {
 }
 
 .palette li button {
+  position: relative;
   display: flex;
   width: 100%;
   justify-content: space-between;
@@ -638,7 +871,18 @@ code.query-chip {
 }
 
 .palette li button.active {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.palette li button.active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .palette .hint {
@@ -650,6 +894,8 @@ code.query-chip {
 }
 
 .dialog h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
   margin-top: 0;
 }
 
@@ -661,30 +907,32 @@ code.query-chip {
 
 .dialog td {
   padding: var(--space-1) 0;
+  border-bottom: 1px dashed var(--rule);
 }
 
 .toast {
   position: fixed;
   bottom: var(--space-6);
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline-start: calc(248px + var(--space-6));
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  background: var(--text);
-  color: var(--bg);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-inline-start: 4px solid var(--accent);
   border-radius: var(--radius);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   box-shadow: var(--shadow);
   z-index: 20;
 }
 
 .toast button {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 650;
 }
 
-/* Auth */
+/* Sign in and first run */
 
 .auth,
 .splash {
@@ -692,27 +940,32 @@ code.query-chip {
   display: grid;
   place-items: center;
   margin: 0;
-  color: var(--text-muted);
+  color: var(--ink-2);
+  background: var(--paper);
 }
 
 .auth-card {
-  width: min(380px, 92vw);
+  width: min(400px, 92vw);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-raised);
-  color: var(--text);
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--rule);
+  border-top: 4px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
 }
 
 .auth-card h1 {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 24px;
   margin: var(--space-2) 0;
 }
 
-/* Narrow screens: stack the panel over the list. */
+/* Narrow screens: the legend stacks above the route; the field card covers it. */
 
 @media (width < 760px) {
   .shell,
@@ -726,13 +979,15 @@ code.query-chip {
 
   .sidebar {
     max-height: 38vh;
-    border-inline-end: none;
-    border-bottom: 1px solid var(--border);
   }
 
   .panel {
     position: fixed;
     inset: 0;
     z-index: 5;
+  }
+
+  .toast {
+    inset-inline-start: var(--space-4);
   }
 }

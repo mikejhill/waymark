@@ -1,8 +1,9 @@
 # Brand
 
 **Waymark** is a marker along a trail that shows the way forward. Each task is a
-waymark: a small, visible step on the path you are taking. The mark is a completed
-check followed by a dot, the next waymark ahead.
+waymark: a small, visible step on the path you are taking. The mark is two trail
+blazes on a forest field: the cream blaze you have reached and the green one ahead.
+The interface uses the same language; see the [visual language](../design/visual-language.md).
 
 ## Assets
 
@@ -20,8 +21,9 @@ and `waymark.ico` from `packages/web/public/`.
 
 ## Design Rules
 
-- Accent: Trail Green `#0E7C66`. Mark: white `#FFFFFF`.
-- Wordmark text: `#1B1F23` on light surfaces, `#F2F4F5` on dark surfaces. Nothing
+- Field: Forest `#17342C`. Reached blaze: Paper `#F2EAD3`. Next blaze: Trail Green
+  bright `#3FBF9B`. Interface accent: Trail Green `#0E7C66`.
+- Wordmark text: `#1E2A24` on light surfaces, `#E7E9E1` on dark surfaces. Nothing
   else changes between the variants.
 - The name is lowercase in the wordmark, `waymark` in packages and commands, and
   Waymark in prose.
