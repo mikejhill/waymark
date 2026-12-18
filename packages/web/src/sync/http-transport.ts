@@ -23,6 +23,7 @@ import {
   type BackupReport,
   type ImportSummary,
   type TokenAccess,
+  type MailAddresses,
   type Webhook,
   type WebhookAction,
 } from "./ports.js";
@@ -241,6 +242,26 @@ export class HttpTransport implements Transport {
   /** Stop an API token from working. */
   async revokeToken(id: string): Promise<void> {
     await this.#request("POST", "/api/tokens/revoke", { id });
+  }
+
+  /** The addresses that turn email into tasks. */
+  mailAddresses(): Promise<MailAddresses> {
+    return this.#request<MailAddresses>("GET", "/api/inbound");
+  }
+
+  /** Make an address that adds tasks to a project. */
+  async createMailAddress(projectId: string): Promise<void> {
+    await this.#request("POST", "/api/inbound", { projectId });
+  }
+
+  /** Stop an address from adding tasks. */
+  async removeMailAddress(address: string): Promise<void> {
+    await this.#request("POST", "/api/inbound/remove", { address });
+  }
+
+  /** Look for new email now. */
+  async checkMail(): Promise<void> {
+    await this.#request("POST", "/api/inbound/check", {});
   }
 
   /** The account's webhooks, oldest first. */

@@ -14,6 +14,7 @@ import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
 import { FeedService } from "../src/feed/index.js";
 import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
+import { ImapMailbox, InboundService } from "../src/inbound/index.js";
 import { HistoryService } from "../src/history/index.js";
 import { PeopleService } from "../src/people/index.js";
 import {
@@ -120,12 +121,16 @@ export interface Harness {
   readonly mailSender: FakeMailSender;
   readonly webhooks: WebhookService;
   readonly webhookSender: FakeWebhookSender;
+  readonly inbound: InboundService;
   readonly clock: FakeClock;
   readonly logs: string[];
 }
 
 /** Build a fresh app. */
-export function harness(webDir: string | null = null): Harness {
+export function harness(
+  webDir: string | null = null,
+  imapUrl: string | null = null,
+): Harness {
   const clock = new FakeClock();
   const store = new SqliteStore(":memory:");
   const workspace = new WorkspaceService(store, clock);
@@ -166,9 +171,22 @@ export function harness(webDir: string | null = null): Harness {
   const people = new PeopleService(store, workspace, files, sharing, clock);
   const history = new HistoryService(store, workspace);
   const dir = mkdtempSync(path.join(tmpdir(), "waymark-test-"));
+  const api = new ApiService(store, workspace, clock);
+  const inbound = new InboundService(
+    { store, workspace, api, files },
+    clock,
+    imapUrl === null
+      ? null
+      : {
+          mailbox: new ImapMailbox(imapUrl),
+          pattern: "tasks+*@example.com",
+        },
+    (message) => logs.push(message),
+  );
   const app = createApp({
     history,
-    api: new ApiService(store, workspace, clock),
+    api,
+    inbound,
     tokens: new TokenService(store, clock),
     webhooks,
     archive: new ArchiveService(store, workspace, files, history, clock),
@@ -203,6 +221,7 @@ export function harness(webDir: string | null = null): Harness {
     mailSender,
     webhooks,
     webhookSender,
+    inbound,
     clock,
     logs,
   };

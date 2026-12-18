@@ -260,6 +260,26 @@ export class FakeServer implements Transport {
     return Promise.resolve();
   }
 
+  /** No mailbox. */
+  mailAddresses(): Promise<{ configured: boolean; addresses: [] }> {
+    return Promise.resolve({ configured: false, addresses: [] });
+  }
+
+  /** Do nothing. */
+  createMailAddress(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Do nothing. */
+  removeMailAddress(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Do nothing. */
+  checkMail(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** No webhooks. */
   webhooks(): Promise<[]> {
     return Promise.resolve([]);

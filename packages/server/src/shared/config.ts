@@ -17,6 +17,8 @@ export interface ServerConfig {
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
   readonly smtp: { readonly url: string; readonly from: string } | null;
+  /** The mailbox tasks are read from and what its addresses look like, or null to read none. */
+  readonly inbound: { readonly url: string; readonly pattern: string } | null;
   /** Where daily backups go, and how many to keep; 0 keeps none. */
   readonly backups: { readonly dir: string; readonly keep: number };
 }
@@ -97,6 +99,28 @@ function readSmtp(
   return { url, from };
 }
 
+/** Read the mailbox to take tasks from and its addresses, which are set together. */
+function readInbound(
+  url: string | undefined,
+  pattern: string | undefined,
+): ServerConfig["inbound"] {
+  if (`${url ?? ""}${pattern ?? ""}` === "") {
+    return null;
+  }
+  if (url === undefined || !/^imaps?:\/\/./.test(url) || !URL.canParse(url)) {
+    // The address may hold a password, so it is never repeated.
+    throw new ConfigError(
+      "WAYMARK_IMAP_URL must look like imaps://user:password@mail.example.com",
+    );
+  }
+  if (pattern === undefined || !/^[^@*\s]*\*[^@*\s]*@[^@*\s]+$/.test(pattern)) {
+    throw new ConfigError(
+      "WAYMARK_MAIL_IN must be an address with a star where its secret goes, such as tasks+*@example.com",
+    );
+  }
+  return { url, pattern };
+}
+
 /**
  * Decode settings from the environment.
  * @throws ConfigError naming the variable that is wrong.
@@ -121,6 +145,7 @@ export function loadConfig(
     ),
     publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),
     smtp: readSmtp(env["WAYMARK_SMTP_URL"], env["WAYMARK_MAIL_FROM"]),
+    inbound: readInbound(env["WAYMARK_IMAP_URL"], env["WAYMARK_MAIL_IN"]),
     backups: {
       dir:
         backupDir === ""

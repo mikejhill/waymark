@@ -207,6 +207,18 @@ function SignedIn(
     [transport],
   );
 
+  const mailIn = useMemo(
+    () => ({
+      list: () => transport.mailAddresses(),
+      create: (projectId: string) => transport.createMailAddress(projectId),
+      remove: (address: string) => transport.removeMailAddress(address),
+      check: async () => {
+        await transport.checkMail();
+        await engine.sync();
+      },
+    }),
+    [transport, engine],
+  );
   const webhooks = useMemo(
     () => ({
       list: () => transport.webhooks(),
@@ -289,6 +301,7 @@ function SignedIn(
         feed={feed}
         tokens={tokens}
         webhooks={webhooks}
+        mailIn={mailIn}
         history={history}
         completions={completions}
       />

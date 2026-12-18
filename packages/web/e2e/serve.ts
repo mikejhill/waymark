@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ImapSource } from "../../server/tests/imap-source.js";
 import { SmtpSink } from "../../server/tests/smtp-sink.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +17,16 @@ process.env["WAYMARK_HOST"] = "127.0.0.1";
 process.env["WAYMARK_PORT"] = process.env["WAYMARK_E2E_PORT"] ?? "8787";
 
 // A mail server that accepts everything, so the email settings can be tried for real.
-process.env["WAYMARK_SMTP_URL"] = await new SmtpSink().listen();
+const sink = new SmtpSink();
+process.env["WAYMARK_SMTP_URL"] = await sink.listen(
+  Number(process.env["WAYMARK_PORT"]) + 1,
+);
 process.env["WAYMARK_MAIL_FROM"] = "waymark@example.com";
+
+// Whatever is sent through it lands in the mailbox that tasks are added from.
+process.env["WAYMARK_IMAP_URL"] = await new ImapSource(() =>
+  sink.messages.map((message) => message.replaceAll("\n", "\r\n")),
+).listen();
+process.env["WAYMARK_MAIL_IN"] = "tasks+*@example.com";
 
 await import("../../server/src/main.js");

@@ -57,10 +57,10 @@ export class SmtpSink {
     }
   }
 
-  /** Start; returns the address to send through. */
-  async listen(): Promise<string> {
+  /** Start, on a free port unless told which; returns the address to send through. */
+  async listen(at = 0): Promise<string> {
     await new Promise<void>((resolve) => {
-      this.#server.listen(0, "127.0.0.1", resolve);
+      this.#server.listen(at, "127.0.0.1", resolve);
     });
     const address = this.#server.address();
     const port =

@@ -19,6 +19,7 @@ export {
   type BackupReport,
   type ImportSummary,
   type TokenAccess,
+  type MailAddresses,
   type Webhook,
   type WebhookAction,
 } from "./ports.js";

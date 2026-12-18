@@ -1090,8 +1090,13 @@ code.query-chip {
   padding-inline-start: 36px;
 }
 
-.integration-body a {
+.integration-body a,
+.integration a {
   color: var(--accent);
+}
+
+.integration-body > button {
+  margin-block: var(--space-2);
 }
 
 .integration {

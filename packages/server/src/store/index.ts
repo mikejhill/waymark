@@ -7,6 +7,7 @@ export {
   SqliteStore,
   type CommandRecord,
   type FileRecord,
+  type MailAddressRecord,
   type PushRecord,
   type EntityRow,
   type SessionRecord,

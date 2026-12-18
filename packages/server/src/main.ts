@@ -15,6 +15,7 @@ import { FeedService } from "./feed/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
 import { MailService, SmtpSender } from "./mail/index.js";
+import { ImapMailbox, InboundService } from "./inbound/index.js";
 import { HistoryService } from "./history/index.js";
 import { PeopleService } from "./people/index.js";
 import { PushService, WebPushSender } from "./push/index.js";
@@ -32,6 +33,7 @@ const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
 const BACKUP_CHECK_MS = 60 * 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
 const WEBHOOKS_MS = 10 * 1000;
+const INBOUND_MS = 60 * 1000;
 const PROJECT_URL = "https://github.com/mikejhill/waymark";
 
 const metadata: unknown = createRequire(import.meta.url)("../package.json");
@@ -183,9 +185,46 @@ setInterval(checkReminders, REMINDERS_MS).unref();
 
 const sharing = new SharingService(store, workspace, systemClock);
 const history = new HistoryService(store, workspace);
+const api = new ApiService(store, workspace, systemClock);
+const inbound = new InboundService(
+  { store, workspace, api, files },
+  systemClock,
+  config.inbound === null
+    ? null
+    : {
+        mailbox: new ImapMailbox(config.inbound.url),
+        pattern: config.inbound.pattern,
+      },
+  (error) => {
+    logger.log("error", "Could not add a task from an email", { error });
+  },
+);
+
+let mailProblem = "";
+/** Read new email; a problem that lasts is logged once, not every minute. */
+const checkInbound = (): void => {
+  inbound.check().then(
+    () => {
+      mailProblem = "";
+    },
+    (error: unknown) => {
+      const problem = error instanceof Error ? error.message : String(error);
+      if (problem !== mailProblem) {
+        logger.log("error", "Could not read the mailbox", { error: problem });
+      }
+      mailProblem = problem;
+    },
+  );
+};
+if (inbound.configured) {
+  checkInbound();
+  setInterval(checkInbound, INBOUND_MS).unref();
+}
+
 const app = createApp({
   history,
-  api: new ApiService(store, workspace, systemClock),
+  api,
+  inbound,
   tokens: new TokenService(store, systemClock),
   webhooks,
   archive: new ArchiveService(store, workspace, files, history, systemClock),
