@@ -1,6 +1,6 @@
 /** @file Who may change what in a shared project. The same rules run on the server and in clients. */
 
-import type { Comment, Member, Role } from "@waymark/core";
+import type { Comment, Member, Role, Task } from "@waymark/core";
 
 import type { Command } from "./commands.js";
 import { CommandError } from "./errors.js";
@@ -109,6 +109,9 @@ function mayChangeComment(
   if (RANK[role] < RANK.commenter) {
     return false;
   }
+  if (sameExcept(before, change.entity, ["reactions"])) {
+    return true;
+  }
   // A comment without an author was written before the project was shared, by its owner.
   const own =
     before === undefined ||
@@ -195,20 +198,98 @@ export function checkAccess(
   }
 }
 
-/** Record who wrote a comment; an author never changes, and cannot be claimed. */
-export function withAuthor(
+/** A comment as its author wrote it: nobody can claim another author, or others' reactions. */
+function signComment(
+  state: WorkspaceState,
+  value: Comment,
+  userId: string,
+): Comment {
+  const before = state.comment.get(value.id);
+  return before === undefined
+    ? { ...value, authorId: userId, reactions: undefined }
+    : { ...value, authorId: before.authorId, reactions: before.reactions };
+}
+
+/** Who gave a task to its assignee: the user when they change it, else whoever did before. */
+function assignerFor(
+  before: Task | undefined,
+  assigneeId: string | null,
+  userId: string,
+): string | null | undefined {
+  if (assigneeId === (before?.assigneeId ?? null)) {
+    return before?.assignerId;
+  }
+  return assigneeId === null ? null : userId;
+}
+
+/** A `put` command with who wrote the comment or gave out the task. */
+function signPut(
+  state: WorkspaceState,
+  command: Extract<Command, { type: "put" }>,
+  userId: string,
+): Command {
+  const { target } = command;
+  if (target.kind === "comment") {
+    const value = signComment(state, target.value, userId);
+    return { ...command, target: { kind: "comment", value } };
+  }
+  if (target.kind === "task") {
+    const { value } = target;
+    const assignerId = assignerFor(
+      state.task.get(value.id),
+      value.assigneeId ?? null,
+      userId,
+    );
+    return {
+      ...command,
+      target: { kind: "task", value: { ...value, assignerId } },
+    };
+  }
+  return command;
+}
+
+/** An `update` command with who gave out the task, when it does. */
+function signUpdate(
+  state: WorkspaceState,
+  command: Extract<Command, { type: "update" }>,
+  userId: string,
+): Command {
+  const { target } = command;
+  if (target.kind !== "task") {
+    return command;
+  }
+  const { assigneeId } = target.changes;
+  const before = state.task.get(target.id);
+  const assignerId =
+    assigneeId === undefined
+      ? undefined
+      : assignerFor(before, assigneeId, userId);
+  const changes = { ...target.changes, assignerId };
+  return { ...command, target: { ...target, changes } };
+}
+
+/**
+ * Put the user's name to what a command does: who wrote a comment, gave out a task, or
+ * reacted. What the command itself says about that is never believed.
+ */
+export function signCommand(
   state: WorkspaceState,
   command: Command,
   userId: string,
 ): Command {
-  if (command.type !== "put" || command.target.kind !== "comment") {
-    return command;
+  switch (command.type) {
+    case "put":
+      return signPut(state, command, userId);
+    case "update":
+      return signUpdate(state, command, userId);
+    case "react":
+      return { ...command, userId };
+    case "delete":
+    case "restore":
+    case "purge":
+    case "complete":
+    case "completeForever":
+    case "uncomplete":
+      return command;
   }
-  const { value } = command.target;
-  const before = state.comment.get(value.id);
-  const authorId = before === undefined ? userId : before.authorId;
-  return {
-    ...command,
-    target: { kind: "comment", value: { ...value, authorId } },
-  };
 }

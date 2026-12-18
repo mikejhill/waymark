@@ -5,4 +5,5 @@ export {
   WorkspaceService,
   type ChangeSet,
   type CommandResult,
+  type Deliver,
 } from "./workspace-service.js";

@@ -1,7 +1,22 @@
-/** @file Who a shared project's tasks are for: finding people by id and by name. */
+/** @file People in shared projects: who a task is for, and what the user may do. */
 
 import type { Task } from "@waymark/core";
-import { membersOf, type WorkspaceState } from "@waymark/sync";
+import { membersOf, roleOf, type WorkspaceState } from "@waymark/sync";
+
+/** Whether the user may change a project's tasks; true for a project that is not shared. */
+export function mayEdit(
+  state: WorkspaceState,
+  projectId: string | null,
+): boolean {
+  const role =
+    projectId === null ? null : roleOf(state, projectId, state.userId);
+  return role === null || role === "owner" || role === "editor";
+}
+
+/** Whether the user may comment in a project. */
+export function mayComment(state: WorkspaceState, projectId: string): boolean {
+  return roleOf(state, projectId, state.userId) !== "viewer";
+}
 
 /** The name of the person a task is for, or null when it is for anyone. */
 export function assigneeName(state: WorkspaceState, task: Task): string | null {

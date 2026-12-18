@@ -1,11 +1,9 @@
 /** @file Tests for giving tasks to people: lines, views, grouping, and drops. */
 
-import type { Member } from "@waymark/core";
 import { withChange } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
   addTask,
   arrange,
   assign,
@@ -17,43 +15,15 @@ import {
   lineContextFor,
   listEntries,
   localDate,
+  mayComment,
+  mayEdit,
   resolveView,
   taskLineOf,
   todayCount,
 } from "../src/workspace/index.js";
 
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
-
-/** A workspace with a project shared between its user, Ana, and Sam. */
-function team(): Workspace {
-  const ws = new Workspace();
-  ws.state = { ...ws.state, userId: "ana" };
-  ws.run(addProject(ws.context(), "Trip", null));
-  for (const [userId, name] of [
-    ["ana", "Ana"],
-    ["sam", "Sam"],
-  ] as const) {
-    const entity: Member = {
-      id: `m-${userId}`,
-      projectId: ws.projectId("Trip"),
-      userId,
-      name,
-      role: userId === "ana" ? "owner" : "editor",
-      createdAt: ws.now.toISOString(),
-      updatedAt: ws.now.toISOString(),
-      deletedAt: null,
-    };
-    ws.state = withChange(ws.state, { kind: "member", id: entity.id, entity });
-  }
-  for (const line of [
-    "Pack today +Sam #Trip",
-    "Book today +me #Trip",
-    "Plan today #Trip",
-  ]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
-  }
-  return ws;
-}
+import { INBOX } from "./fakes.js";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
 
 describe("assigning", () => {
   it("reads names in a task line and writes them back", () => {
@@ -111,5 +81,35 @@ describe("assigning", () => {
     }
     ws.run(dropTask(ws.context(), ws.task("Plan"), undefined, sam, null));
     expect(assigneeName(ws.state, ws.task("Plan"))).toBe("Sam");
+  });
+});
+
+describe("what the user may do", () => {
+  it.each([
+    ["owner", true, true],
+    ["editor", true, true],
+    ["commenter", false, true],
+    ["viewer", false, false],
+  ] as const)("as %s", (role, edits, comments) => {
+    const ws = team();
+    const id = ws.projectId("Trip");
+    const own = ws.state.member.get("m-ana");
+    if (own === undefined) {
+      throw new Error("No member");
+    }
+    ws.state = withChange(ws.state, {
+      kind: "member",
+      id: own.id,
+      entity: { ...own, role },
+    });
+    expect(mayEdit(ws.state, id)).toBe(edits);
+    expect(mayComment(ws.state, id)).toBe(comments);
+  });
+
+  it("is everything where nothing is shared", () => {
+    const ws = new Workspace();
+    expect(mayEdit(ws.state, null)).toBe(true);
+    expect(mayEdit(ws.state, INBOX.id)).toBe(true);
+    expect(mayComment(ws.state, INBOX.id)).toBe(true);
   });
 });

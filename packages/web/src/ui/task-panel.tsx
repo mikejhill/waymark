@@ -11,6 +11,7 @@ import {
   editTaskLine,
   lineContextFor,
   localDate,
+  mayEdit,
   taskLineOf,
   duplicateTask,
   toggleComplete,
@@ -43,9 +44,11 @@ function PanelActions(props: TaskPanelProps): ReactElement {
   const controller = useController();
   const { task } = props;
   const done = task.completedAt !== null;
+  const editable =
+    task.deletedAt === null && mayEdit(props.state, task.projectId);
   return (
     <div className="panel-actions">
-      {task.uncompletable || task.deletedAt !== null ? null : (
+      {task.uncompletable || !editable ? null : (
         <button
           type="button"
           className="primary"
@@ -59,7 +62,7 @@ function PanelActions(props: TaskPanelProps): ReactElement {
           {done ? "Reopen" : "Complete"}
         </button>
       )}
-      {task.deletedAt === null ? (
+      {editable ? (
         <button
           type="button"
           onClick={() => {
@@ -72,7 +75,7 @@ function PanelActions(props: TaskPanelProps): ReactElement {
           Duplicate
         </button>
       ) : null}
-      {task.deletedAt === null ? (
+      {editable ? (
         <button
           type="button"
           className="danger"
@@ -113,6 +116,7 @@ function Assignee(props: {
       <span>Assignee</span>
       <select
         value={task.assigneeId ?? ""}
+        disabled={!mayEdit(props.state, task.projectId)}
         onChange={(event) => {
           const userId = event.target.value;
           controller.run(
@@ -132,17 +136,21 @@ function Assignee(props: {
   );
 }
 
-/** The panel for one task. */
-export function TaskPanel(props: TaskPanelProps): ReactElement {
+/** The task as one line: a box that edits it, or plain text for someone who may not. */
+function TaskLine(props: {
+  readonly task: Task;
+  readonly state: WorkspaceState;
+  readonly now: Date;
+}): ReactElement {
   const controller = useController();
   const { task, state, now } = props;
   const context = useMemo(() => lineContextFor(state, now), [state, now]);
   const line = taskLineOf(task, state, context);
-  const children = [...state.task.values()].filter(
-    (child) => child.parentId === task.id && child.deletedAt === null,
-  );
+  if (!mayEdit(state, task.projectId)) {
+    return <p className="panel-line">{line}</p>;
+  }
   return (
-    <aside className="panel" aria-label="Task Details">
+    <>
       <CaptureLine
         key={`${task.id}:${line}`}
         context={context}
@@ -164,6 +172,22 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           ? null
           : " In a shared project, +name assigns the task."}
       </p>
+    </>
+  );
+}
+
+/** The panel for one task. */
+export function TaskPanel(props: TaskPanelProps): ReactElement {
+  const controller = useController();
+  const { task, state, now } = props;
+  const context = useMemo(() => lineContextFor(state, now), [state, now]);
+  const editable = mayEdit(state, task.projectId);
+  const children = [...state.task.values()].filter(
+    (child) => child.parentId === task.id && child.deletedAt === null,
+  );
+  return (
+    <aside className="panel" aria-label="Task Details">
+      <TaskLine task={task} state={state} now={now} />
       <Assignee task={task} state={state} />
       <label className="field">
         <span>Description</span>
@@ -171,6 +195,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           key={task.id}
           defaultValue={task.description}
           rows={4}
+          readOnly={!editable}
           placeholder="Notes, links, and context"
           onBlur={(event) => {
             const description = event.target.value;
@@ -203,7 +228,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
             />
           ))}
         </ul>
-        {task.deletedAt === null ? (
+        {editable && task.deletedAt === null ? (
           <CaptureLine
             context={context}
             label="Add Sub-task"

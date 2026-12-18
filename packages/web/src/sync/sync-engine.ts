@@ -7,7 +7,7 @@ import {
   emptyState,
   ENTITY_KINDS,
   inverseOf,
-  withAuthor,
+  signCommand,
   withChange,
   type Change,
   type Command,
@@ -168,7 +168,7 @@ export class SyncEngine {
     const authored: Command[] = [];
     try {
       for (const unsigned of commands) {
-        const command = withAuthor(state, unsigned, userId);
+        const command = signCommand(state, unsigned, userId);
         const result = applyCommand(state, command);
         checkAccess(state, result.state, result.changes, userId);
         authored.push(command);

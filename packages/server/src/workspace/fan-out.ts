@@ -54,10 +54,10 @@ export function copyFor(
     : { kind: "comment", id, entity: comment };
 }
 
-/** A member's own notifications about a task that left their copy. */
-function notificationsOf(own: WorkspaceState, taskId: string): Change[] {
+/** A member's own notifications about a task or project that left their copy. */
+function notificationsOf(own: WorkspaceState, ownerId: string): Change[] {
   return [...own.notification.values()]
-    .filter((notification) => notification.taskId === taskId)
+    .filter(({ taskId, projectId }) => (taskId ?? projectId) === ownerId)
     .map(({ id }) => ({ kind: "notification", id, entity: null }));
 }
 
@@ -80,7 +80,9 @@ function aftermath(own: WorkspaceState, change: Change): Change[] {
   if (change.kind === "task") {
     return notificationsOf(own, change.id);
   }
-  return change.kind === "project" ? liftedFrom(own, change.id) : [];
+  return change.kind === "project"
+    ? [...notificationsOf(own, change.id), ...liftedFrom(own, change.id)]
+    : [];
 }
 
 /** The changes plus the comments of every task that moved to another project. */

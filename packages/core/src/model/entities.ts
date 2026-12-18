@@ -43,6 +43,8 @@ export interface Task extends EntityBase {
   readonly labels: readonly string[];
   /** The member of the task's shared project it is for; missing or null means anyone. */
   readonly assigneeId?: string | null | undefined;
+  /** Who gave it to them. */
+  readonly assignerId?: string | null | undefined;
   readonly due: Due | null;
   /** Hard end date `YYYY-MM-DD`, separate from the due date. */
   readonly deadline: string | null;
@@ -124,12 +126,42 @@ export interface Comment extends EntityBase {
   readonly body: string;
   /** Who wrote it; missing on comments from before accounts could share. */
   readonly authorId?: string | undefined;
+  readonly reactions?: readonly Reaction[] | undefined;
   readonly attachments: readonly Attachment[];
 }
 
-/** A reminder that went off, kept until it is read. */
+/** The emoji people can react to a comment with, in the order they are offered. */
+export const REACTIONS = ["👍", "❤️", "🎉", "😄", "👀", "✅"] as const;
+
+/** One emoji on a comment, and who chose it. */
+export interface Reaction {
+  readonly emoji: (typeof REACTIONS)[number];
+  readonly userIds: readonly string[];
+}
+
+/** What someone else did that a notification can be about. */
+export const NEWS_EVENTS = [
+  "assigned",
+  "completed",
+  "commented",
+  "mentioned",
+  "shared",
+] as const;
+
+/** One such event. */
+export type NewsEvent = (typeof NEWS_EVENTS)[number];
+
+/** A reminder that went off, or news of what someone else did, kept until it is read. */
 export interface Notification extends EntityBase {
-  /** The task to act on, or null for the daily plan. */
+  /** What someone else did; missing for reminders and the daily plan. */
+  readonly event?: NewsEvent | undefined;
+  /** The name of the person who did it. */
+  readonly actor?: string | undefined;
+  /** What they wrote, shortened. */
+  readonly text?: string | undefined;
+  /** The project the news is about, when it is not about a task. */
+  readonly projectId?: string | null | undefined;
+  /** The task to act on, or null for the daily plan and news about a project. */
   readonly taskId: string | null;
   /** The task's title when the reminder went off, or what the plan holds. */
   readonly title: string;

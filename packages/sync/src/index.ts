@@ -6,7 +6,7 @@ export {
   projectOf,
   roleOf,
   sameExcept,
-  withAuthor,
+  signCommand,
 } from "./access.js";
 export { applyCommand, inverseOf, type Applied } from "./apply.js";
 export {
@@ -52,6 +52,7 @@ export {
 export {
   autoReminderOf,
   dailyPlanOf,
+  mutedNewsOf,
   emailOf,
   DEFAULT_AUTO_REMINDER,
   NO_AUTO_REMINDER,

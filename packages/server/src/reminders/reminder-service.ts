@@ -22,7 +22,7 @@ import {
 
 import type { Clock } from "../shared/clock.js";
 import type { SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { Deliver, WorkspaceService } from "../workspace/index.js";
 
 /** Reminders missed while the server was off are still shown if they are newer than this. */
 const CATCH_UP_MS = 24 * 60 * 60 * 1000;
@@ -79,12 +79,6 @@ function notify(
     target: { kind: "notification", value },
   };
 }
-
-/** Told about a user's notifications as they appear, to deliver them outside the app. */
-export type Deliver = (
-  userId: string,
-  notifications: readonly Notification[],
-) => void;
 
 /** Creates notifications for reminders as they come due. */
 export class ReminderService {

@@ -14,10 +14,11 @@ import {
   removeComment,
   resolveView,
   sizeText,
+  toggleReaction,
   trash,
   type CommentOwner,
 } from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
 
 const PICTURE = { id: "f1", name: "gate.png", type: "image/png", size: 2048 };
 const RECEIPT = {
@@ -72,7 +73,7 @@ describe("comments", () => {
     ws.run(editComment(ws.context(), comment, "Hinge and latch"));
     expect(commentsOn(ws.state, owner)[0]?.body).toBe("Hinge and latch");
     ws.run(removeComment(ws.context(), comment));
-    expect(ws.state.comment.size).toBe(0);
+    expect(commentsOn(ws.state, owner)).toEqual([]);
   });
 
   it("keeps project comments apart and hides comments of trashed tasks", () => {
@@ -113,5 +114,23 @@ describe("comments", () => {
     expect(sizeText(3_500_000)).toBe("3.3 MB");
     expect(sizeText(50 * 1024 * 1024)).toBe("50 MB");
     expect(sizeText(5 * 1024 ** 4)).toBe("5120 GB");
+  });
+});
+
+describe("reactions", () => {
+  it("are added and taken back by the same press", () => {
+    const ws = team();
+    const owner: CommentOwner = { kind: "task", id: ws.task("Pack").id };
+    ws.run(addComment(ws.context(), owner, "Bring the tent", []));
+    const press = (): unknown => {
+      const [comment] = commentsOn(ws.state, owner);
+      if (comment === undefined) {
+        throw new Error("No comment");
+      }
+      ws.run(toggleReaction(ws.context(), comment, "🎉"));
+      return commentsOn(ws.state, owner)[0]?.reactions;
+    };
+    expect(press()).toEqual([{ emoji: "🎉", userIds: ["ana"] }]);
+    expect(press()).toEqual([]);
   });
 });

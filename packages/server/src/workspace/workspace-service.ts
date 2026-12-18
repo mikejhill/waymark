@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { keyBetween } from "@waymark/core";
+import { keyBetween, type Notification } from "@waymark/core";
 import {
   applyCommand,
   checkAccess,
@@ -17,9 +17,10 @@ import {
   memberSchema,
   projectSchema,
   sectionSchema,
+  mutedNewsOf,
+  signCommand,
   taskSchema,
   viewSchema,
-  withAuthor,
   withChange,
   type Change,
   type Command,
@@ -31,6 +32,7 @@ import type { Clock } from "../shared/clock.js";
 import type { EntityRow, SqliteStore } from "../store/index.js";
 
 import { changesFor, recipients } from "./fan-out.js";
+import { newsFor, type News } from "./news.js";
 
 /** The outcome of one command in a batch. */
 export interface CommandResult {
@@ -83,15 +85,29 @@ function decodeRow(row: EntityRow): Change | null {
     : null;
 }
 
+/** Told about a user's notifications as they appear, to deliver them outside the app. */
+export type Deliver = (
+  userId: string,
+  notifications: readonly Notification[],
+) => void;
+
 /** The per-user command engine on top of the store. */
 export class WorkspaceService {
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #cache = new Map<string, WorkspaceState>();
+  /** News written in the open transaction, delivered once it is kept. */
+  readonly #undelivered: (readonly [string, Notification])[] = [];
+  #deliver: Deliver = () => undefined;
 
   constructor(store: SqliteStore, clock: Clock) {
     this.#store = store;
     this.#clock = clock;
+  }
+
+  /** Choose who is told about news as it appears. */
+  onNews(deliver: Deliver): void {
+    this.#deliver = deliver;
   }
 
   /** The current state of a user's workspace. */
@@ -138,19 +154,62 @@ export class WorkspaceService {
   apply(userId: string, commands: readonly Command[]): CommandResult[] {
     return this.atomically(() =>
       commands.map((command) =>
-        this.#applyOne(userId, withAuthor(this.state(userId), command, userId)),
+        this.#applyOne(
+          userId,
+          signCommand(this.state(userId), command, userId),
+        ),
       ),
     );
   }
 
   /** Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. */
   atomically<T>(work: () => T): T {
+    let result: T;
     try {
-      return this.#store.transaction(work);
+      result = this.#store.transaction(work);
     } catch (error: unknown) {
       this.invalidate();
+      this.#undelivered.length = 0;
       throw error;
     }
+    for (const [userId, notification] of this.#undelivered.splice(0)) {
+      this.#deliver(userId, [notification]);
+    }
+    return result;
+  }
+
+  /** Tell a user what someone else did, unless they muted it. Call inside `atomically`. */
+  tell(userId: string, actorId: string, news: readonly News[]): void {
+    const state = this.state(userId);
+    const muted = mutedNewsOf(state);
+    const at = this.#clock.now().toISOString();
+    const notifications = news
+      .filter(
+        ({ event, taskId }) =>
+          !muted.has(event) && (taskId === null || state.task.has(taskId)),
+      )
+      .map((item): Notification => ({
+        ...item,
+        id: randomUUID(),
+        createdAt: at,
+        updatedAt: at,
+        deletedAt: null,
+        actor: this.#store.findUser({ id: actorId })?.name ?? "",
+        at,
+        readAt: null,
+        snoozedUntil: null,
+      }));
+    this.write(
+      userId,
+      notifications.map((entity) => ({
+        kind: "notification",
+        id: entity.id,
+        entity,
+      })),
+    );
+    this.#undelivered.push(
+      ...notifications.map((entity) => [userId, entity] as const),
+    );
   }
 
   /** Write changes the server itself decided on, such as a new member. Call inside `atomically`. */
@@ -187,6 +246,11 @@ export class WorkspaceService {
         this.write(
           other,
           changesFor(other, own, state, result.state, result.changes),
+        );
+        this.tell(
+          other,
+          userId,
+          newsFor(other, state, result.state, result.changes),
         );
       }
       this.#store.insertCommand(userId, command.id, { rev, error: null });

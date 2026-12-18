@@ -184,7 +184,7 @@ function attachedTo(state: WorkspaceState, refs: readonly Change[]): Change[] {
     .filter((comment) => owners.has(comment.taskId ?? comment.projectId ?? ""))
     .map((comment) => changeOf("comment", comment.id, comment));
   const notifications = [...state.notification.values()]
-    .filter((notification) => owners.has(notification.taskId ?? ""))
+    .filter(({ taskId, projectId }) => owners.has(taskId ?? projectId ?? ""))
     .map((notification) =>
       changeOf("notification", notification.id, notification),
     );
@@ -405,7 +405,34 @@ function run(draft: Draft, command: Command): void {
     case "uncomplete":
       applyUncomplete(draft, command.taskId, command.at);
       return;
+    case "react":
+      applyReact(draft, command);
+      return;
   }
+}
+
+/** Apply `react`: add or take back one person's reaction. The comment does not count as edited. */
+function applyReact(
+  draft: Draft,
+  { commentId, userId, emoji, on }: Extract<Command, { type: "react" }>,
+): void {
+  const comment = draft.require("comment", commentId);
+  const before = comment.reactions ?? [];
+  const known = before.some((reaction) => reaction.emoji === emoji);
+  const reactions = (known ? before : [...before, { emoji, userIds: [] }])
+    .map((reaction) => {
+      if (reaction.emoji !== emoji) {
+        return reaction;
+      }
+      const others = reaction.userIds.filter((id) => id !== userId);
+      return { emoji, userIds: on ? [...others, userId] : others };
+    })
+    .filter((reaction) => reaction.userIds.length > 0);
+  draft.set({
+    kind: "comment",
+    id: commentId,
+    entity: { ...comment, reactions },
+  });
 }
 
 /** Clear the assignee of each changed task whose project that person does not have. */

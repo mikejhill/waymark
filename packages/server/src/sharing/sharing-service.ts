@@ -93,6 +93,15 @@ export class SharingService {
         ...attach(this.#workspace.state(userId), state, projectId),
         ...[...current, ...added].map(put),
       ]);
+      this.#workspace.tell(userId, actorId, [
+        {
+          event: "shared",
+          taskId: null,
+          projectId,
+          title: state.project.get(projectId)?.name ?? "",
+          text: "",
+        },
+      ]);
     });
   }
 

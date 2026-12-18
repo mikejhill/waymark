@@ -2,6 +2,8 @@
 
 import {
   COLUMNS,
+  NEWS_EVENTS,
+  REACTIONS,
   type DisplaySettings,
   type Label,
   type Member,
@@ -88,6 +90,7 @@ export const taskSchema = z.object({
   priority: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   labels: z.array(z.string().min(1).max(60)).max(50).readonly(),
   assigneeId: id.nullable().optional(),
+  assignerId: id.nullable().optional(),
   due: dueSchema.nullable(),
   deadline: isoDate.nullable(),
   durationMinutes: z.number().int().min(1).max(1440).nullable(),
@@ -167,6 +170,9 @@ export const displaySchema = z.object({
   columns: z.array(z.enum(COLUMNS)).max(COLUMNS.length).readonly().optional(),
 }) satisfies z.ZodType<DisplaySettings>;
 
+/** An emoji a comment can have. */
+export const emojiSchema = z.enum(REACTIONS);
+
 /** A comment's fields, before the rules that tie them together. */
 export const commentBodySchema = z.object({
   ...base,
@@ -174,6 +180,10 @@ export const commentBodySchema = z.object({
   projectId: id.nullable(),
   body: z.string().max(15_000),
   authorId: id.optional(),
+  reactions: z
+    .array(z.object({ emoji: emojiSchema, userIds: z.array(id).readonly() }))
+    .readonly()
+    .optional(),
   attachments: z
     .array(
       z.object({
@@ -200,9 +210,13 @@ export const commentSchema = commentBodySchema
     { error: "A comment needs text or a file" },
   ) satisfies z.ZodType<Comment>;
 
-/** A reminder that went off. */
+/** A reminder that went off, or news of what someone else did. */
 export const notificationSchema = z.object({
   ...base,
+  event: z.enum(NEWS_EVENTS).optional(),
+  actor: z.string().max(60).optional(),
+  text: z.string().max(500).optional(),
+  projectId: id.nullable().optional(),
   taskId: id.nullable(),
   title: z.string().min(1).max(500),
   at: timestamp,
@@ -213,7 +227,14 @@ export const notificationSchema = z.object({
 /** One account setting. */
 export const settingSchema = z.object({
   ...base,
-  id: z.enum(["homeView", "timeZone", "autoReminder", "email", "dailyPlan"]),
+  id: z.enum([
+    "homeView",
+    "timeZone",
+    "autoReminder",
+    "email",
+    "dailyPlan",
+    "mutedNews",
+  ]),
   value: z.string().max(1024),
 }) satisfies z.ZodType<Setting>;
 
