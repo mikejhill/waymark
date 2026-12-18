@@ -11,6 +11,7 @@ import {
   lineContextFor,
   localDate,
   taskLineOf,
+  duplicateTask,
   toggleComplete,
   trash,
   updateTask,
@@ -56,6 +57,19 @@ function PanelActions(props: TaskPanelProps): ReactElement {
           {done ? "Reopen" : "Complete"}
         </button>
       )}
+      {task.deletedAt === null ? (
+        <button
+          type="button"
+          onClick={() => {
+            controller.run(
+              duplicateTask(controller.context(), task),
+              "Duplicated task",
+            );
+          }}
+        >
+          Duplicate
+        </button>
+      ) : null}
       {task.deletedAt === null ? (
         <button
           type="button"

@@ -101,6 +101,11 @@ export interface DisplaySettings extends EntityBase {
   readonly showCompleted: boolean;
 }
 
+/** One synchronized account setting; the id names it (for example `homeView`). */
+export interface Setting extends EntityBase {
+  readonly value: string;
+}
+
 /** The named colors projects, labels, and views can use. */
 export const COLORS = [
   "slate",

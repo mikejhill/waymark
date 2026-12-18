@@ -298,3 +298,56 @@ test("UX-16 completed tasks are listed by day and can be reopened", async ({
     page.locator("li.task", { hasText: "Finish the fence" }),
   ).toHaveCount(1);
 });
+
+test("UX-17 favorites, the home view, and archiving keep the legend tidy", async ({
+  page,
+}) => {
+  await signIn(page);
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill("Garden");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name: "Garden", exact: true }).click();
+  await page.getByRole("button", { name: "Favorite", exact: true }).click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Favorites" })
+      .getByRole("link", { name: "Garden" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Set as Home" }).click();
+  await expect(page.getByRole("button", { name: "Set as Home" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible();
+  await page.goto("/");
+  await expect(page).toHaveURL(/#\/project\//);
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByText("This project is archived.")).toBeVisible();
+  await expect(
+    projects.getByRole("link", { name: "Garden", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Unarchive" }).click();
+  await expect(
+    projects.getByRole("link", { name: "Garden", exact: true }),
+  ).toBeVisible();
+  await page.goto("/#/inbox");
+  await page.getByRole("link", { name: /^Today/ }).click();
+  await page.getByRole("button", { name: "Set as Home" }).click();
+});
+
+test("UX-18 the theme can follow the system or stay light or dark", async ({
+  page,
+}) => {
+  await signIn(page);
+  const root = page.locator("html");
+  await page.getByRole("button", { name: "Theme: System" }).click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Theme: Light" }).click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Theme: Dark" }).click();
+  await expect(root).not.toHaveAttribute("data-theme", /.+/);
+});

@@ -157,6 +157,7 @@ function validateChange(state: WorkspaceState, change: Change): void {
       return;
     case "view":
     case "display":
+    case "setting":
       return;
   }
 }

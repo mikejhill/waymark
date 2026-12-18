@@ -6,6 +6,7 @@ import type {
   Project,
   SavedView,
   Section,
+  Setting,
   Task,
 } from "@waymark/core";
 import { z } from "zod";
@@ -126,6 +127,13 @@ export const displaySchema = z.object({
   descending: z.boolean(),
   showCompleted: z.boolean(),
 }) satisfies z.ZodType<DisplaySettings>;
+
+/** One account setting. */
+export const settingSchema = z.object({
+  ...base,
+  id: z.enum(["homeView"]),
+  value: z.string().max(1024),
+}) satisfies z.ZodType<Setting>;
 
 /** A saved view. */
 export const viewSchema = z.object({

@@ -1,32 +1,33 @@
 /*
  * Waymark's trail map visual language (docs/design/visual-language.md).
  * Paper and ink, a dark legend, routes of blazes. Ink first, paint rarely (V1).
+ * Colors use light-dark(): the theme setting or the OS picks the side.
  */
 
 :root {
   color-scheme: light dark;
 
   /* Surfaces and ink */
-  --paper: #f6f2e7;
-  --card: #fffcf4;
-  --ink: #1e2a24;
-  --ink-2: #56635b;
-  --ink-3: #7a857d;
-  --rule: #ddd6c4;
-  --hover: #ece6d6;
-  --legend: #17342c;
-  --legend-ink: #e9e4d4;
-  --legend-muted: #a9b8ae;
+  --paper: light-dark(#f6f2e7, #121815);
+  --card: light-dark(#fffcf4, #19211d);
+  --ink: light-dark(#1e2a24, #e7e9e1);
+  --ink-2: light-dark(#56635b, #a9b2aa);
+  --ink-3: light-dark(#7a857d, #7d8880);
+  --rule: light-dark(#ddd6c4, #2a3530);
+  --hover: light-dark(#ece6d6, #1f2924);
+  --legend: light-dark(#17342c, #0c1411);
+  --legend-ink: light-dark(#e9e4d4, #d9ded5);
+  --legend-muted: light-dark(#a9b8ae, #8c9a91);
   --legend-hover: rgb(255 255 255 / 7%);
 
   /* Paint */
-  --accent: #0e7c66;
+  --accent: light-dark(#0e7c66, #3fbf9b);
   --accent-bright: #3fbf9b;
-  --accent-ink: #ffffff;
-  --p1: #c2452a;
-  --p2: #b27a16;
-  --p3: #5d7686;
-  --overdue: #c2452a;
+  --accent-ink: light-dark(#ffffff, #0c1411);
+  --p1: light-dark(#c2452a, #f07a5a);
+  --p2: light-dark(#b27a16, #e3b04b);
+  --p3: light-dark(#5d7686, #8fa9b8);
+  --overdue: light-dark(#c2452a, #f07a5a);
 
   /* Scale */
   --space-1: 4px;
@@ -37,7 +38,7 @@
   --space-8: 32px;
   --radius: 8px;
   --radius-card: 10px;
-  --shadow: 0 10px 30px rgb(30 42 36 / 16%);
+  --shadow: 0 10px 30px light-dark(rgb(30 42 36 / 16%), rgb(0 0 0 / 55%));
   --font-body:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
@@ -50,27 +51,12 @@
   background: var(--paper);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #121815;
-    --card: #19211d;
-    --ink: #e7e9e1;
-    --ink-2: #a9b2aa;
-    --ink-3: #7d8880;
-    --rule: #2a3530;
-    --hover: #1f2924;
-    --legend: #0c1411;
-    --legend-ink: #d9ded5;
-    --legend-muted: #8c9a91;
-    --accent: #3fbf9b;
-    --accent-bright: #3fbf9b;
-    --accent-ink: #0c1411;
-    --p1: #f07a5a;
-    --p2: #e3b04b;
-    --p3: #8fa9b8;
-    --overdue: #f07a5a;
-    --shadow: 0 10px 30px rgb(0 0 0 / 55%);
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -198,7 +184,6 @@ kbd {
   flex-direction: column;
   gap: var(--space-2);
   overflow-y: auto;
-  color-scheme: dark;
 }
 
 .sidebar ul {
@@ -297,6 +282,22 @@ kbd {
   height: calc(100% - 14px);
   border-radius: 2px;
   background: var(--accent-bright);
+}
+
+.archived summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  color: var(--legend-muted);
+  padding: var(--space-1) var(--space-3);
+}
+
+.archived summary::before {
+  content: "▸ ";
+}
+
+.archived[open] summary::before {
+  content: "▾ ";
 }
 
 .sidebar-footer {
@@ -446,6 +447,15 @@ code.query-chip {
   background: var(--card);
   color: var(--ink);
   min-width: 180px;
+}
+
+.notice {
+  border-inline-start: 3px solid var(--p2);
+  background: var(--card);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 14px;
 }
 
 /* Trailhead: the capture line is a ruled notebook line (P1). */

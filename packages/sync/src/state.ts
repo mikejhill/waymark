@@ -6,6 +6,7 @@ import type {
   Project,
   SavedView,
   Section,
+  Setting,
   Task,
 } from "@waymark/core";
 
@@ -17,6 +18,7 @@ export interface EntityMap {
   readonly label: Label;
   readonly view: SavedView;
   readonly display: DisplaySettings;
+  readonly setting: Setting;
 }
 
 /** One of the synchronized entity kinds. */
@@ -33,6 +35,7 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "view",
   "task",
   "display",
+  "setting",
 ];
 
 /** All entities of one account, keyed by kind and id. */
@@ -49,6 +52,7 @@ export function emptyState(): WorkspaceState {
     label: new Map(),
     view: new Map(),
     display: new Map(),
+    setting: new Map(),
   };
 }
 
@@ -90,6 +94,11 @@ export function withChange(
       return {
         ...state,
         display: updated(state.display, change.id, change.entity),
+      };
+    case "setting":
+      return {
+        ...state,
+        setting: updated(state.setting, change.id, change.entity),
       };
   }
 }

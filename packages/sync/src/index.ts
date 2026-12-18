@@ -19,6 +19,7 @@ export {
   taskSchema,
   viewSchema,
   displaySchema,
+  settingSchema,
 } from "./schemas.js";
 export {
   ENTITY_KINDS,
