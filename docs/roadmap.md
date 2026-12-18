@@ -1,0 +1,85 @@
+# Roadmap
+
+Status: Draft 1, 2026-12-17.
+
+Each phase ends in a release that is useful on its own. A phase lists what it
+delivers, not how; the principles it leans on are in the
+[philosophy](design/philosophy.md).
+
+## Phase 1: Capture and Plan (Single User)
+
+The smallest Waymark worth using every day.
+
+- Workspace, toolchain, CI, container image, and a documented install.
+- Domain core: tasks with sub-tasks (four levels), nested projects, sections,
+  labels, four priorities, descriptions in Markdown, and the permanent Inbox.
+- Task line grammar: dates and times, `every` and `every!` recurrence with
+  `starting` and `until` bounds, priorities, `#project`, `/section`, `@label`,
+  `{deadline}`, and `for <duration>`, with live token highlighting and one-key
+  revert (P1, P8).
+- Recurrence engine: completing a recurring task advances it and logs the
+  completion; "complete forever" ends it.
+- Query language: parser and evaluator for dates, deadlines, priorities, labels,
+  projects, sections, text, structure, and boolean operators (P2).
+- Views: Inbox, Today (with overdue), Upcoming, project, label, and saved views,
+  each showing its query; list layout.
+- Sync: command log with revisions, local-first web store, offline queue, and a
+  visible sync status (P3).
+- Undo for every routine action, and a 30-day trash (P4).
+- Command bar and the keyboard layer (P5).
+- Single owner account with password sign-in and sessions.
+
+## Phase 2: Organize and Display
+
+- Display options per view: grouping, sorting, completed tasks, saved per view.
+- Board layout with sections or groups as columns; drag and drop everywhere,
+  including keyboard pick-up-and-move.
+- Bulk selection and bulk actions.
+- Text mode: open any list as plain text, edit, and save (P8).
+- Comments with attachments on tasks and projects; search over titles,
+  descriptions, and comments.
+- Completed tasks list, reopen, duplicate, archive, favorites, home view setting.
+- Light, dark, and system themes; installable progressive web app.
+
+## Phase 3: Reminders and Notifications
+
+- Automatic, relative, absolute, and recurring reminders; snooze.
+- Delivery through web push and email (SMTP), configured by the owner.
+- In-app notification panel; optional daily digest and day-planning prompts.
+
+## Phase 4: Calendar and Time
+
+- Durations drive a calendar layout (day, week, month) with time blocking and an
+  unscheduled tray.
+- Table layout with configurable columns.
+- Read-only iCalendar feed; two-way calendar sync is evaluated afterward.
+
+## Phase 5: People
+
+- Multiple users per instance, project sharing by invite, and roles.
+- Assignment, mentions, reactions, and notifications for what others do.
+- Team spaces with folders, shared labels, and shared saved views.
+
+## Phase 6: History, Progress, and Templates
+
+- Activity log with filters and Markdown export.
+- Opt-in progress: daily and weekly goals, streaks, days off, and per-project
+  progress (P6).
+- Templates: save a project as a template and apply one; CSV import and export.
+- Full export and import in the open format; scheduled backups (P7).
+
+## Phase 7: Integrations
+
+- Documented public API with personal tokens; webhooks.
+- Email to Inbox or to a project, with inline task line syntax.
+- Importers from other task managers.
+
+## Phase 8: Assisted Capture (Future)
+
+- Voice capture of several tasks at once.
+- Capturing tasks from pasted text, images, and documents.
+- An MCP server for external agents.
+- Turning forwarded email into structured tasks.
+
+Not planned: natural language to query translation, and AI assistants or
+automations.

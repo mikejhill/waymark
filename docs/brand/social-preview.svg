@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 640" width="1280" height="640">
+  <title>Waymark</title>
+  <rect width="1280" height="640" fill="#0D1117"/>
+  <image href="wordmark-dark.svg" x="290" y="210" width="700" height="126"/>
+  <text x="640" y="430" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="38" fill="#C9D1D9">Capture anything in one line. Keep it on your own server.</text>
+</svg>
