@@ -16,7 +16,7 @@ export function newMailSecret(): string {
 
 /** The address with a secret, given where it goes as `tasks+*@example.com`. */
 export function addressWith(pattern: string, secret: string): string {
-  return pattern.replace("*", secret);
+  return pattern.split("*").join(secret);
 }
 
 /** The secrets in a message's recipient headers. */
