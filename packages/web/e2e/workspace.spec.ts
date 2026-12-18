@@ -658,3 +658,70 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
     email.getByRole("button", { name: "Set Address" }),
   ).toBeVisible();
 });
+
+test("UX-26 a view can be a calendar where tasks are planned by dragging", async ({
+  page,
+}) => {
+  await signIn(page);
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "+" }).click();
+  await page.getByRole("textbox", { name: "+" }).fill("Planner");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await projects.getByRole("link", { name: "Planner", exact: true }).click();
+  await capture(page, "Write report");
+  const layout = async (name: string): Promise<void> => {
+    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page
+      .getByRole("group", { name: "Display Options" })
+      .getByLabel("Layout")
+      .selectOption(name);
+    await page.getByRole("button", { name: "Display", exact: true }).click();
+  };
+  await layout("Calendar Day");
+  const tray = page.getByRole("region", { name: "Unscheduled" });
+  const report = page.getByRole("button", { name: /Write report/ }).last();
+  await expect(tray).toContainText("Write report");
+
+  const ten = page.getByRole("button", { name: /^Add Task on .* at 10am$/ });
+  await report.dragTo(ten, {
+    sourcePosition: { x: 10, y: 1 },
+    targetPosition: { x: 20, y: 2 },
+  });
+  const block = page.locator(".cal-block", { hasText: "Write report" });
+  await expect(block).toContainText("10am");
+  await expect(tray).not.toContainText("Write report");
+
+  const edge = await block.locator(".cal-resize").boundingBox();
+  if (edge === null) {
+    throw new Error("The block has no edge to drag");
+  }
+  await page.mouse.move(edge.x + 20, edge.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + 20, edge.y + 3 + 48, { steps: 4 });
+  await page.mouse.up();
+  await block.getByRole("button", { name: /Write report/ }).click();
+  await expect(
+    page.getByRole("complementary").getByRole("textbox").first(),
+  ).toHaveValue(/10am.*1h30m|1h30m.*10am/);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /^Add Task on .* at 1pm$/ }).click();
+  const add = page.getByRole("textbox", { name: /^New Task on .* at 1pm$/ });
+  await add.fill("Lunch walk");
+  await add.press("Enter");
+  await expect(
+    page.locator(".cal-block", { hasText: "Lunch walk" }),
+  ).toContainText("1pm");
+
+  await layout("Calendar Month");
+  await expect(page.locator(".cal-cell.today")).toContainText("Write report");
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(page.locator(".cal-cell.today")).toHaveCount(0);
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page
+    .locator(".cal-cell.today")
+    .getByRole("button", { name: /Write report/ })
+    .last()
+    .dragTo(tray);
+  await expect(tray).toContainText("Write report");
+});

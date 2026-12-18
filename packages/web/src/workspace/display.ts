@@ -116,9 +116,24 @@ export function taskLineOf(
   );
 }
 
+/** A month's short name: "Dec". */
+export function monthName(date: PlainDate): string {
+  return MONTH_NAMES[date.month - 1] ?? "";
+}
+
+/** A day and month: "17 Dec". */
+export function shortDate(date: PlainDate): string {
+  return `${String(date.day)} ${monthName(date)}`;
+}
+
+/** A short weekday and date: "Thu 17 Dec". */
+export function weekdayDate(date: PlainDate): string {
+  return `${(WEEKDAY_NAMES[weekday(date)] ?? "").slice(0, 3)} ${shortDate(date)}`;
+}
+
 /** A day heading for Upcoming: "Today · Thursday 17 Dec", or "Monday 21 Dec". */
 export function dayHeading(date: PlainDate, today: PlainDate): string {
-  const full = `${WEEKDAY_NAMES[weekday(date)] ?? ""} ${String(date.day)} ${MONTH_NAMES[date.month - 1] ?? ""}`;
+  const full = `${WEEKDAY_NAMES[weekday(date)] ?? ""} ${shortDate(date)}`;
   const days = daysBetween(today, date);
   return days === 0 || days === 1
     ? `${dateLabel(date, today)} · ${full}`

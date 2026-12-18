@@ -172,7 +172,7 @@ const SLOTS: Readonly<
 };
 
 /** Every task a view shows, once each. */
-function tasksOf(view: ResolvedView): Task[] {
+export function tasksOf(view: ResolvedView): Task[] {
   const seen = new Map<string, Task>();
   for (const node of view.groups.flatMap((group) => group.nodes)) {
     seen.set(node.task.id, node.task);

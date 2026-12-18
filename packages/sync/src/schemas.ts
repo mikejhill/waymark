@@ -143,7 +143,7 @@ export const displaySchema = z.object({
   ]),
   descending: z.boolean(),
   showCompleted: z.boolean(),
-  layout: z.enum(["list", "board"]).optional(),
+  layout: z.enum(["list", "board", "day", "week", "month"]).optional(),
 }) satisfies z.ZodType<DisplaySettings>;
 
 /** A comment's fields, before the rules that tie them together. */

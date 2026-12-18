@@ -97,6 +97,9 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
             choices={[
               ["list", "List"],
               ["board", "Board"],
+              ["day", "Calendar Day"],
+              ["week", "Calendar Week"],
+              ["month", "Calendar Month"],
             ]}
             onChange={(layout) => {
               save({ layout });
