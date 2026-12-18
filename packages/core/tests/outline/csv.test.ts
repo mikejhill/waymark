@@ -106,14 +106,14 @@ describe("readCsv", () => {
         fields: {
           ...parseTaskLine("x", CONTEXT),
           priority: 4,
-          title: title.replace("\n", " "),
+          title: title.replaceAll("\n", " "),
         },
         description: title,
       }),
     ]);
     const row = onlyTask(csv);
     expect(row.draft).toMatchObject({
-      title: title.replace("\n", " "),
+      title: title.replaceAll("\n", " "),
       due: null,
       uncompletable: false,
     });
