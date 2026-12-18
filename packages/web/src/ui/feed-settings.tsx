@@ -48,8 +48,10 @@ export function FeedSettings(): ReactElement | null {
               event.currentTarget.select();
             }}
           />
-          <span className="hint">Copy it now. It is not shown again.</span>
         </label>
+      )}
+      {link === null ? null : (
+        <p className="hint">Copy it now. It is not shown again.</p>
       )}
       <div className="notification-actions">
         <button

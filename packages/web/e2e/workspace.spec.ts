@@ -775,6 +775,7 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
     .getByRole("group", { name: "Display Options" })
     .getByLabel("Layout");
   await layout.selectOption("Calendar Day");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
   await synced(page);
   await page.getByText("Calendar Feed").click();
   await page.getByRole("button", { name: "Make Link" }).click();
@@ -785,5 +786,6 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   await page.getByRole("button", { name: "Turn Off" }).click();
   await expect(page.getByRole("button", { name: "Make Link" })).toBeVisible();
   expect((await request.get(link)).status()).toBe(404);
+  await page.getByRole("button", { name: "Display", exact: true }).click();
   await layout.selectOption("List");
 });
