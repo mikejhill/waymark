@@ -372,6 +372,13 @@ class Importer {
     });
   }
 
+  /** A view's address, with the id at its end replaced by the new one. */
+  #hash(address: string): string {
+    const start = address.lastIndexOf("/") + 1;
+    const old = address.slice(start);
+    return address.slice(0, start) + (this.#ids.get(old) ?? old);
+  }
+
   /** Settings the user has not chosen yet. */
   #settings(): Setting[] {
     return this.#archive.entities.setting
@@ -383,10 +390,7 @@ class Importer {
         setting.id === "homeView"
           ? {
               ...setting,
-              value: setting.value.replace(
-                /[^/]+$/,
-                (old) => this.#ids.get(old) ?? old,
-              ),
+              value: this.#hash(setting.value),
             }
           : setting,
       );
