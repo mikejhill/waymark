@@ -7,6 +7,7 @@ import {
   labelSchema,
   projectSchema,
   sectionSchema,
+  settingSchema,
   taskSchema,
   viewSchema,
 } from "./schemas.js";
@@ -14,7 +15,15 @@ import {
 const commandId = z.string().min(1).max(64);
 const at = z.iso.datetime();
 const entityId = z.string().min(1).max(64);
-const kind = z.enum(["task", "project", "section", "label", "view", "display"]);
+const kind = z.enum([
+  "task",
+  "project",
+  "section",
+  "label",
+  "view",
+  "display",
+  "setting",
+]);
 
 const editable = {
   id: true,
@@ -30,6 +39,7 @@ const putValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("label"), value: labelSchema }),
   z.object({ kind: z.literal("view"), value: viewSchema }),
   z.object({ kind: z.literal("display"), value: displaySchema }),
+  z.object({ kind: z.literal("setting"), value: settingSchema }),
 ]);
 
 const updateValue = z.discriminatedUnion("kind", [
@@ -62,6 +72,11 @@ const updateValue = z.discriminatedUnion("kind", [
     kind: z.literal("display"),
     id: entityId,
     changes: displaySchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("setting"),
+    id: entityId,
+    changes: settingSchema.omit(editable).partial(),
   }),
 ]);
 

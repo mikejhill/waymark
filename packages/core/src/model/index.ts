@@ -12,6 +12,7 @@ export {
   type Project,
   type SavedView,
   type Section,
+  type Setting,
   type Sorting,
   type Task,
 } from "./entities.js";

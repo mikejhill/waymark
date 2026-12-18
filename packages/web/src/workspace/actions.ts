@@ -500,3 +500,105 @@ export function setDisplay(
     { id: context.newId(), type: "put", target: { kind: "display", value } },
   ];
 }
+
+/** The key between a task and its next sibling, so a copy lands right below it. */
+function keyAfter(state: WorkspaceState, task: Task): string {
+  const next = [...state.task.values()]
+    .filter(
+      (other) =>
+        other.deletedAt === null &&
+        other.projectId === task.projectId &&
+        other.sectionId === task.sectionId &&
+        other.parentId === task.parentId &&
+        compareKeys(other.order, task.order) > 0,
+    )
+    .sort((a, b) => compareKeys(a.order, b.order))[0];
+  return keyBetween(task.order, next?.order ?? null);
+}
+
+/** Commands copying an open task and its live sub-tasks right below it. */
+export function duplicateTask(context: ActionContext, task: Task): Command[] {
+  const ids = new Map<string, string>();
+  const copy = (source: Task, order: string): Task => {
+    const fresh = base(context);
+    ids.set(source.id, fresh.id);
+    return {
+      ...source,
+      ...fresh,
+      order,
+      parentId:
+        source.parentId === null
+          ? null
+          : (ids.get(source.parentId) ?? source.parentId),
+      completedAt: null,
+      completionCount: 0,
+    };
+  };
+  const tasks = [
+    copy(task, keyAfter(context.state, task)),
+    ...descendantsOf(context.state, task.id)
+      .filter((child) => child.deletedAt === null)
+      .map((child) => copy(child, child.order)),
+  ];
+  return tasks.map((value) => ({
+    id: context.newId(),
+    type: "put",
+    target: { kind: "task", value },
+  }));
+}
+
+/** Commands marking a project, label, or saved view as a favorite, or not. */
+export function toggleFavorite(
+  context: ActionContext,
+  kind: "project" | "label" | "view",
+  id: string,
+): Command[] {
+  const favorite = context.state[kind].get(id)?.favorite ?? false;
+  return [
+    updateCommand(context, { kind, id, changes: { favorite: !favorite } }),
+  ];
+}
+
+/** Commands archiving a project, which hides it and its tasks, or bringing it back. */
+export function setArchived(
+  context: ActionContext,
+  projectId: string,
+  archived: boolean,
+): Command[] {
+  return [
+    updateCommand(context, {
+      kind: "project",
+      id: projectId,
+      changes: { archivedAt: archived ? context.now.toISOString() : null },
+    }),
+  ];
+}
+
+/** The hash of the view the app opens to; Today unless the user chose another. */
+export function homeView(state: WorkspaceState): string {
+  const saved = state.setting.get("homeView");
+  return saved?.deletedAt === null ? saved.value : "#/today";
+}
+
+/** Commands making a view the one the app opens to. */
+export function setHomeView(context: ActionContext, hash: string): Command[] {
+  if (context.state.setting.has("homeView")) {
+    return [
+      updateCommand(context, {
+        kind: "setting",
+        id: "homeView",
+        changes: { value: hash },
+      }),
+    ];
+  }
+  return [
+    {
+      id: context.newId(),
+      type: "put",
+      target: {
+        kind: "setting",
+        value: { ...base(context), id: "homeView", value: hash },
+      },
+    },
+  ];
+}

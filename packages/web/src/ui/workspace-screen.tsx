@@ -18,6 +18,7 @@ import {
   completedFor,
   displayOf,
   hashOf,
+  homeView,
   localDate,
   resolveView,
   setPriority,
@@ -92,6 +93,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [help, setHelp] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
+  // Open the chosen home view when the app starts without a view in the address.
+  const homeApplied = useRef(false);
+  useEffect(() => {
+    if (homeApplied.current || state.project.size === 0) {
+      return;
+    }
+    homeApplied.current = true;
+    if (window.location.hash === "") {
+      window.location.replace(homeView(state));
+    }
+  }, [state]);
+
   const key = viewKey(state, viewRef);
   const display = displayOf(state, key);
   const view = useMemo(

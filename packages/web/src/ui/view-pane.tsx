@@ -9,6 +9,11 @@ import {
   addSection,
   addTask,
   addView,
+  hashOf,
+  homeView,
+  setArchived,
+  setHomeView,
+  toggleFavorite,
   lineContextFor,
   localDate,
   rename,
@@ -85,6 +90,85 @@ function QueryBar(props: {
   );
 }
 
+/** The entity a view can mark as a favorite, if any. */
+function favoriteTarget(
+  state: WorkspaceState,
+  ref: ViewRef,
+): {
+  kind: "project" | "label" | "view";
+  id: string;
+  favorite: boolean;
+} | null {
+  if (ref.kind === "project") {
+    const project = state.project.get(ref.id);
+    return project === undefined || project.isInbox
+      ? null
+      : { kind: "project", id: project.id, favorite: project.favorite };
+  }
+  if (ref.kind === "saved") {
+    const view = state.view.get(ref.id);
+    return view === undefined
+      ? null
+      : { kind: "view", id: view.id, favorite: view.favorite };
+  }
+  if (ref.kind === "label") {
+    const label = [...state.label.values()].find(
+      (candidate) =>
+        candidate.name === ref.name && candidate.deletedAt === null,
+    );
+    return label === undefined
+      ? null
+      : { kind: "label", id: label.id, favorite: label.favorite };
+  }
+  return null;
+}
+
+/** Favorite and Set as Home buttons for the current view. */
+function PlaceActions(props: {
+  readonly viewRef: ViewRef;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const controller = useController();
+  const target = favoriteTarget(props.state, props.viewRef);
+  const hash = hashOf(props.viewRef);
+  const canBeHome =
+    props.viewRef.kind !== "query" && props.viewRef.kind !== "trash";
+  return (
+    <>
+      {target === null ? null : (
+        <button
+          type="button"
+          className="quiet small"
+          aria-pressed={target.favorite}
+          onClick={() => {
+            controller.run(
+              toggleFavorite(controller.context(), target.kind, target.id),
+              target.favorite ? "Removed from favorites" : "Added to favorites",
+              { silent: true },
+            );
+          }}
+        >
+          {target.favorite ? "Unfavorite" : "Favorite"}
+        </button>
+      )}
+      {canBeHome && homeView(props.state) !== hash ? (
+        <button
+          type="button"
+          className="quiet small"
+          onClick={() => {
+            controller.run(
+              setHomeView(controller.context(), hash),
+              "Set as home view",
+            );
+          }}
+        >
+          Set as Home
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 /** Rename, add a section, or delete the project a view shows. */
 function ProjectActions(props: {
   readonly projectId: string;
@@ -120,6 +204,21 @@ function ProjectActions(props: {
               );
             }}
           />
+          <button
+            type="button"
+            className="quiet small"
+            onClick={() => {
+              const archived = project.archivedAt === null;
+              controller.run(
+                setArchived(controller.context(), project.id, archived),
+                archived
+                  ? `Archived ${project.name}`
+                  : `Restored ${project.name}`,
+              );
+            }}
+          >
+            {project.archivedAt === null ? "Archive" : "Unarchive"}
+          </button>
           <button
             type="button"
             className="quiet danger"
@@ -253,6 +352,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           {String(view.count)}
         </span>
         <div className="view-actions">
+          <PlaceActions viewRef={viewRef} state={state} />
           {props.viewKey === null ? null : (
             <DisplayMenu viewKey={props.viewKey} options={props.display} />
           )}
@@ -262,6 +362,13 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         </div>
       </header>
       <QueryBar view={view} viewRef={viewRef} />
+      {viewRef.kind === "project" &&
+      (state.project.get(viewRef.id)?.archivedAt ?? null) !== null ? (
+        <p className="notice">
+          This project is archived. Its tasks are hidden from every view until
+          you unarchive it.
+        </p>
+      ) : null}
       {viewRef.kind === "trash" || viewRef.kind === "completed" ? null : (
         <CaptureLine
           context={context}

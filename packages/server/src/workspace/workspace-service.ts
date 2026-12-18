@@ -7,6 +7,7 @@ import {
   applyCommand,
   CommandError,
   displaySchema,
+  settingSchema,
   ENTITY_KINDS,
   emptyState,
   labelSchema,
@@ -49,6 +50,7 @@ const SCHEMAS = {
   label: labelSchema,
   view: viewSchema,
   display: displaySchema,
+  setting: settingSchema,
 } as const;
 
 /** True when the text names an entity kind. */

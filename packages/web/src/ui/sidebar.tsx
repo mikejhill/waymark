@@ -9,6 +9,8 @@ import type { SyncStatus } from "../sync/index.js";
 import {
   addLabel,
   addProject,
+  archivedProjects,
+  favoritesOf,
   hashOf,
   resolveView,
   todayCount,
@@ -16,6 +18,7 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { useTheme, type Theme } from "./theme.js";
 
 /** Sidebar settings. */
 export interface SidebarProps {
@@ -105,6 +108,75 @@ function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
   );
 }
 
+/** Favorite projects, labels, and views, when there are any. */
+function Favorites(props: SidebarProps): ReactElement | null {
+  const places = favoritesOf(props.state);
+  if (places.length === 0) {
+    return null;
+  }
+  return (
+    <nav aria-label="Favorites">
+      <h2 className="nav-heading">Favorites</h2>
+      <ul>
+        {places.map((place) => (
+          <NavLink
+            key={place.key}
+            to={place.ref}
+            current={props.current}
+            label={place.label}
+          />
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Archived projects, folded away until opened. */
+function Archived(props: SidebarProps): ReactElement | null {
+  const projects = archivedProjects(props.state);
+  if (projects.length === 0) {
+    return null;
+  }
+  return (
+    <details className="archived">
+      <summary>Archived {String(projects.length)}</summary>
+      <ul>
+        {projects.map((project) => (
+          <NavLink
+            key={project.id}
+            to={{ kind: "project", id: project.id }}
+            current={props.current}
+            label={project.name}
+          />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const THEME_NAMES: Readonly<Record<Theme, string>> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
+
+/** A button that steps through the themes. */
+function ThemeButton(): ReactElement {
+  const { theme, next, setTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      className="quiet small"
+      title={`Switch to the ${THEME_NAMES[next].toLowerCase()} theme`}
+      onClick={() => {
+        setTheme(next);
+      }}
+    >
+      Theme: {THEME_NAMES[theme]}
+    </button>
+  );
+}
+
 /** Projects with a button to add one. */
 function Projects(props: SidebarProps): ReactElement {
   const controller = useController();
@@ -136,6 +208,7 @@ function Projects(props: SidebarProps): ReactElement {
           />
         ))}
       </ul>
+      <Archived {...props} />
     </nav>
   );
 }
@@ -232,6 +305,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           />
         </ul>
       </nav>
+      <Favorites {...props} />
       <Projects {...props} />
       <LabelsAndViews {...props} />
       <div className="sidebar-footer">
@@ -248,6 +322,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           />
         </ul>
         <SyncLine status={props.status} />
+        <ThemeButton />
         <div className="user">
           <span>{props.userName}</span>
           <button

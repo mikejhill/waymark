@@ -4,6 +4,7 @@ export * from "./actions.js";
 export * from "./arrange.js";
 export * from "./context.js";
 export * from "./display.js";
+export * from "./places.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
