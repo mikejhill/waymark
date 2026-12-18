@@ -31,6 +31,8 @@ The smallest Waymark worth using every day.
 
 ## Phase 2: Organize and Display
 
+- Waymark's own [visual language](design/visual-language.md): routes and blazes,
+  paper and ink, an owned palette, and a new icon, applied to every screen first.
 - Display options per view: grouping, sorting, completed tasks, saved per view.
 - Board layout with sections or groups as columns; drag and drop everywhere,
   including keyboard pick-up-and-move.

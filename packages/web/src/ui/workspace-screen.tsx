@@ -150,8 +150,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     setOpenId,
   });
 
+  // The g prefix must survive re-renders between the two key presses.
+  const afterG = useRef(false);
   useEffect(() => {
-    let afterG = false;
     const onKeyDown = (event: KeyboardEvent): void => {
       const press = {
         key: event.key,
@@ -161,8 +162,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       if ((isTyping(event.target) && !press.ctrl) || palette || help) {
         return;
       }
-      const action = actionFor(press, afterG);
-      afterG = !press.ctrl && event.key === "g" && !afterG;
+      const action = actionFor(press, afterG.current);
+      afterG.current = !press.ctrl && event.key === "g" && !afterG.current;
       if (action !== null) {
         event.preventDefault();
         keyboard[action]();

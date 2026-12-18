@@ -149,6 +149,7 @@ function GroupHeading(props: {
   const sectionId = group.sectionId;
   return (
     <h2 className="group-heading">
+      <span className="waypoint" aria-hidden="true" />
       <span>{group.title}</span>
       <span className="count">{String(group.nodes.length)}</span>
       {sectionId === null ? null : (
@@ -174,7 +175,7 @@ function emptyMessage(ref: ViewRef): string {
   switch (ref.kind) {
     case "builtin":
       return ref.id === "today"
-        ? "Nothing due today. Enjoy the clear runway."
+        ? "Nothing due today. The trail is clear."
         : "Nothing here yet. Type a task above to add one.";
     case "trash":
       return "The trash is empty. Deleted items stay here for 30 days.";
@@ -203,6 +204,7 @@ function Groups(
           <section
             key={group.key}
             className="group"
+            data-leg={group.key}
             aria-label={group.title ?? view.title}
           >
             <GroupHeading group={group} />

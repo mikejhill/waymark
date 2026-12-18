@@ -27,17 +27,22 @@ evidence column live in each package's `tests/` folder.
 
 ## Visual Design
 
-- **Theme.** Light and dark follow the operating system, including live changes. Both
-  themes use the same layout and change only colors.
-- **Color.** One accent, Trail Green (`#0E7C66` light, `#2FB394` dark), plus neutrals.
-  Color carries meaning only: priority rings (P1 red, P2 amber, P3 blue), date tones
-  (overdue red, today green, this week violet), and the sync dot. Text meets WCAG AA in
-  both themes.
-- **Type.** The system UI font at 14 px; 22 px view titles; 12 px for details. Code-like
-  text (queries) uses the system monospace font.
-- **Spacing.** A 4, 8, 12, 16, 24 px scale.
-- **Layout.** Sidebar, list, and an optional task panel on the right. Below 760 px the
-  sidebar stacks above the list and the panel covers the screen.
+The full rules, tokens, and their reasons are in the [visual language](visual-language.md).
+
+- **Theme.** Paper and ink in light mode, the same trail at night in dark mode, following
+  the operating system live. Both themes share the layout; the legend sidebar is dark in
+  both.
+- **Color.** Ink first, paint rarely. Trail Green (`#0E7C66` light, `#3FBF9B` dark) marks
+  focus, the active place, and primary actions. Priority uses ember, ochre, and slate with
+  a bar whose length also shows the priority. Overdue uses ember and its own leg. Dates are
+  words in ink, never colored by how soon they are.
+- **Shape.** Tasks are waymarks on a dashed trail line; markers are blazes (rounded
+  rectangles), not circles. No dividers between rows.
+- **Type.** View titles in Fraunces at 28 px; body in the system UI font at 15 px; details
+  at 13 px; queries, typed dates, and keys in the system monospace font.
+- **Spacing.** A 4, 8, 12, 16, 24, 32 px scale.
+- **Layout.** Legend sidebar, route, and an optional field card on the right. Below 760 px
+  the legend stacks above the route and the field card covers the screen.
 - **Interface text.** Title Case for titles, buttons, labels, and status values
   (`Synced`, `Sign Out`, `Save as View`); sentence case for hints, errors, and empty
   states. Product names keep their casing. One term per concept: a task is a _task_,
