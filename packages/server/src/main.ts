@@ -25,11 +25,13 @@ import { Logger } from "./shared/logger.js";
 import { SharingService } from "./sharing/index.js";
 import { SqliteStore } from "./store/index.js";
 import { TokenService } from "./tokens/index.js";
+import { HttpWebhookSender, WebhookService } from "./webhooks/index.js";
 import { WorkspaceService, type Deliver } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
 const BACKUP_CHECK_MS = 60 * 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
+const WEBHOOKS_MS = 10 * 1000;
 const PROJECT_URL = "https://github.com/mikejhill/waymark";
 
 const metadata: unknown = createRequire(import.meta.url)("../package.json");
@@ -67,6 +69,27 @@ const mail = new MailService(
   },
 );
 
+const webhooks = new WebhookService(
+  store,
+  workspace,
+  new HttpWebhookSender(),
+  systemClock,
+);
+workspace.onActivity((actorId, entries) => {
+  webhooks.happened(actorId, entries);
+});
+
+/** Send webhook messages that are due another try. */
+const flushWebhooks = (): void => {
+  webhooks.flush().catch((error: unknown) => {
+    logger.log("error", "Could not send webhooks", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+};
+flushWebhooks();
+setInterval(flushWebhooks, WEBHOOKS_MS).unref();
+
 /** Push a notification to the user's devices; failures are logged, not retried. */
 const deliver = async (
   userId: string,
@@ -90,7 +113,10 @@ const reminders = new ReminderService(
   store,
   workspace,
   systemClock,
-  deliverAll,
+  (userId, notifications) => {
+    deliverAll(userId, notifications);
+    webhooks.reminded(userId, notifications);
+  },
 );
 const filesDir = path.join(config.dataDir, "files");
 const files = new FileService(store, new DiskBlobs(filesDir), systemClock);
@@ -161,6 +187,7 @@ const app = createApp({
   history,
   api: new ApiService(store, workspace, systemClock),
   tokens: new TokenService(store, systemClock),
+  webhooks,
   archive: new ArchiveService(store, workspace, files, history, systemClock),
   backups,
   auth,

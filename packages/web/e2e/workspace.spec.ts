@@ -1,6 +1,8 @@
 /** @file End-to-end evidence for the UX contract (docs/design/ux-contract.md). */
 
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 
 import { expect, test, type Locator } from "@playwright/test";
 
@@ -1314,4 +1316,57 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   await expect(page.getByText("No tokens yet.")).toBeVisible();
   const refused = await request.get("/api/v1/user", { headers });
   expect(refused.status()).toBe(401);
+});
+
+test("UX-39 a webhook tells another program what happens", async ({ page }) => {
+  // The other program: it keeps the type and headers of what it gets.
+  const got: { type: string; signature: unknown }[] = [];
+  const program = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      const { type } = JSON.parse(Buffer.concat(chunks).toString()) as {
+        type: string;
+      };
+      got.push({ type, signature: request.headers["webhook-signature"] });
+      response.writeHead(204).end();
+    });
+  });
+  await new Promise<void>((resolve) => {
+    program.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = program.address() as AddressInfo;
+  const address = `http://127.0.0.1:${String(port)}/hook`;
+
+  await signIn(page);
+  await page.getByRole("link", { name: "Integrations" }).click();
+  const form = page.getByRole("form", { name: "New Webhook" });
+  await form.getByLabel("Address").fill(address);
+  await form.getByRole("button", { name: "Make Webhook" }).click();
+  await expect(page.getByLabel("Signing Secret")).toHaveValue(/^whsec_/);
+
+  const list = page.getByRole("list", { name: "Webhooks" });
+  await list.getByRole("button", { name: "Send Test" }).click();
+  await expect.poll(() => got.map(({ type }) => type)).toEqual(["test"]);
+  expect(got[0]?.signature).toMatch(/^v1,/);
+
+  // Added and Completed are chosen from the start, so a change of priority says nothing.
+  await newProject(page, "Lighthouse");
+  await capture(page, "Polish the lens");
+  const row = page.locator("li.task", { hasText: "Polish the lens" });
+  await row.getByRole("checkbox").click();
+  await expect
+    .poll(() => got.map(({ type }) => type))
+    .toEqual(["test", "task.added", "task.completed"]);
+
+  // Once the program is gone, a test says so.
+  await page.getByRole("link", { name: "Integrations" }).click();
+  await expect(list).toContainText("Last sent");
+  program.closeAllConnections();
+  await new Promise((resolve) => program.close(resolve));
+  await list.getByRole("button", { name: "Send Test" }).click();
+  await expect(page.getByRole("alert")).toContainText("Nothing answered");
+  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await expect(page.getByText("No webhooks yet.")).toBeVisible();
 });

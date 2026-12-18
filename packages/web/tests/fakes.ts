@@ -260,6 +260,21 @@ export class FakeServer implements Transport {
     return Promise.resolve();
   }
 
+  /** No webhooks. */
+  webhooks(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+
+  /** A fixed secret. */
+  createWebhook(): Promise<string> {
+    return Promise.resolve("whsec_x");
+  }
+
+  /** Do nothing. */
+  webhookAction(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** No feed. */
   feedActive(): Promise<boolean> {
     return Promise.resolve(false);

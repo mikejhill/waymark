@@ -102,6 +102,12 @@ export type Deliver = (
   notifications: readonly Notification[],
 ) => void;
 
+/** Told what someone did, inside the transaction that keeps it. */
+export type Watch = (
+  actorId: string,
+  entries: readonly ActivityDraft[],
+) => void;
+
 /** The per-user command engine on top of the store. */
 export class WorkspaceService {
   readonly #store: SqliteStore;
@@ -109,7 +115,10 @@ export class WorkspaceService {
   readonly #cache = new Map<string, WorkspaceState>();
   /** News written in the open transaction, delivered once it is kept. */
   readonly #undelivered: (readonly [string, Notification])[] = [];
+  /** What was recorded in the open transaction, for the watcher. */
+  readonly #recorded: (readonly [string, readonly ActivityDraft[]])[] = [];
   #deliver: Deliver = () => undefined;
+  #watch: Watch = () => undefined;
 
   constructor(store: SqliteStore, clock: Clock) {
     this.#store = store;
@@ -119,6 +128,11 @@ export class WorkspaceService {
   /** Choose who is told about news as it appears. */
   onNews(deliver: Deliver): void {
     this.#deliver = deliver;
+  }
+
+  /** Choose who is told what people do, once everyone's copies are up to date. */
+  onActivity(watch: Watch): void {
+    this.#watch = watch;
   }
 
   /** The current state of a user's workspace. */
@@ -204,10 +218,17 @@ export class WorkspaceService {
   atomically<T>(work: () => T): T {
     let result: T;
     try {
-      result = this.#store.transaction(work);
+      result = this.#store.transaction(() => {
+        const value = work();
+        for (const [actorId, entries] of this.#recorded.splice(0)) {
+          this.#watch(actorId, entries);
+        }
+        return value;
+      });
     } catch (error: unknown) {
       this.invalidate();
       this.#undelivered.length = 0;
+      this.#recorded.length = 0;
       throw error;
     }
     for (const [userId, notification] of this.#undelivered.splice(0)) {
@@ -257,6 +278,7 @@ export class WorkspaceService {
     for (const entry of entries) {
       this.#store.insertActivity({ ...entry, at, actorId, actor });
     }
+    this.#recorded.push([actorId, entries]);
   }
 
   /** Write changes the server itself decided on, such as a new member. Call inside `atomically`. */

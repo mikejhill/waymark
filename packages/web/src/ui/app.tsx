@@ -17,6 +17,7 @@ import {
   type SnapshotStorage,
   type Transport,
   type TokenAccess,
+  type WebhookAction,
 } from "../sync/index.js";
 import { AuthScreen } from "./auth-screen.js";
 import { WorkspaceScreen } from "./workspace-screen.js";
@@ -206,6 +207,17 @@ function SignedIn(
     [transport],
   );
 
+  const webhooks = useMemo(
+    () => ({
+      list: () => transport.webhooks(),
+      create: (url: string, topics: readonly string[]) =>
+        transport.createWebhook(url, topics),
+      act: (id: string, action: WebhookAction) =>
+        transport.webhookAction(id, action),
+    }),
+    [transport],
+  );
+
   const history = useCallback(
     (filter: HistoryFilter) => transport.history(filter),
     [transport],
@@ -276,6 +288,7 @@ function SignedIn(
         mail={mail}
         feed={feed}
         tokens={tokens}
+        webhooks={webhooks}
         history={history}
         completions={completions}
       />

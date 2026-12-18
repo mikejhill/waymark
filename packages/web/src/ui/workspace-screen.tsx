@@ -57,6 +57,7 @@ import {
   type SharingActions,
   type RunOptions,
   type TokenActions,
+  type WebhookActions,
 } from "./controller.js";
 import { IntegrationsPane } from "./integrations-pane.js";
 import { NotificationLayer } from "./notifications.js";
@@ -98,6 +99,8 @@ export interface WorkspaceScreenProps {
   readonly feed: FeedActions;
   /** Tokens for other programs. */
   readonly tokens: TokenActions;
+  /** Addresses that are told what happens. */
+  readonly webhooks: WebhookActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
   /** What the user completed, from the server. */
@@ -301,6 +304,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       mail: props.mail,
       feed: props.feed,
       tokens: props.tokens,
+      webhooks: props.webhooks,
       history: props.history,
       completions: props.completions,
       user: props.user,
@@ -316,6 +320,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.mail,
       props.feed,
       props.tokens,
+      props.webhooks,
       props.history,
       props.completions,
       props.user,

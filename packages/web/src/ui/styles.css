@@ -1099,6 +1099,36 @@ code.query-chip {
   min-width: 0;
 }
 
+.integration .template-name + .hint {
+  margin-block: 0;
+}
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.topics legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.topics label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+}
+
 .secret input {
   width: 100%;
   font-family: var(--font-mono);

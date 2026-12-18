@@ -17,6 +17,8 @@ import type {
   Person,
   SessionUser,
   TokenAccess,
+  Webhook,
+  WebhookAction,
 } from "../sync/index.js";
 import type { ActionContext, ViewRef } from "../workspace/index.js";
 
@@ -52,6 +54,16 @@ export interface TokenActions {
   readonly create: (name: string, access: TokenAccess) => Promise<string>;
   /** Stop a token from working. */
   readonly revoke: (id: string) => Promise<void>;
+}
+
+/** What the app can do with the addresses that are told what happens. */
+export interface WebhookActions {
+  /** The account's webhooks, oldest first. */
+  readonly list: () => Promise<readonly Webhook[]>;
+  /** Make a webhook; returns the secret that signs its messages. */
+  readonly create: (url: string, topics: readonly string[]) => Promise<string>;
+  /** Remove a webhook, turn it back on, or post a test message to it. */
+  readonly act: (id: string, action: WebhookAction) => Promise<void>;
 }
 
 /** What the app can do with the people on the server. */
@@ -114,6 +126,8 @@ export interface Controller {
   readonly feed: FeedActions;
   /** Tokens for other programs. */
   readonly tokens: TokenActions;
+  /** Addresses that are told what happens. */
+  readonly webhooks: WebhookActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
   /** What the user completed, from the server. */

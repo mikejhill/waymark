@@ -19,6 +19,8 @@ export {
   type BackupReport,
   type ImportSummary,
   type TokenAccess,
+  type Webhook,
+  type WebhookAction,
 } from "./ports.js";
 export {
   SyncEngine,

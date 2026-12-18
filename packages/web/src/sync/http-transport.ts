@@ -23,6 +23,8 @@ import {
   type BackupReport,
   type ImportSummary,
   type TokenAccess,
+  type Webhook,
+  type WebhookAction,
 } from "./ports.js";
 
 /** A string value, or the fallback for anything else. */
@@ -239,6 +241,28 @@ export class HttpTransport implements Transport {
   /** Stop an API token from working. */
   async revokeToken(id: string): Promise<void> {
     await this.#request("POST", "/api/tokens/revoke", { id });
+  }
+
+  /** The account's webhooks, oldest first. */
+  async webhooks(): Promise<readonly Webhook[]> {
+    return (
+      await this.#request<{ webhooks: Webhook[] }>("GET", "/api/webhooks")
+    ).webhooks;
+  }
+
+  /** Make a webhook; returns the secret that signs its messages. */
+  async createWebhook(url: string, topics: readonly string[]): Promise<string> {
+    return (
+      await this.#request<{ secret: string }>("POST", "/api/webhooks", {
+        url,
+        topics,
+      })
+    ).secret;
+  }
+
+  /** Remove a webhook, turn it back on, or post a test message to it. */
+  async webhookAction(id: string, action: WebhookAction): Promise<void> {
+    await this.#request("POST", `/api/webhooks/${action}`, { id });
   }
 
   /** One page of the history. */

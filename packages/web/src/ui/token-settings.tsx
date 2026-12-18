@@ -1,0 +1,128 @@
+/** @file The API Tokens section of the Integrations screen. */
+
+import { useState, type ReactElement, type SubmitEvent } from "react";
+
+import type { TokenAccess } from "../sync/index.js";
+import { useController } from "./controller.js";
+import {
+  dayText,
+  EndButton,
+  IntegrationSection,
+  SecretField,
+  useServerList,
+} from "./integration-parts.js";
+
+/** The form that makes a token. */
+function NewToken(props: {
+  readonly onCreate: (name: string, access: TokenAccess) => Promise<void>;
+}): ReactElement {
+  const [name, setName] = useState("");
+  const [access, setAccess] = useState<TokenAccess>("read");
+  const [busy, setBusy] = useState(false);
+  const submit = (event: SubmitEvent): void => {
+    event.preventDefault();
+    if (name.trim() === "") {
+      return;
+    }
+    setBusy(true);
+    void props.onCreate(name, access).finally(() => {
+      setBusy(false);
+      setName("");
+    });
+  };
+  return (
+    <form className="start-form" aria-label="New Token" onSubmit={submit}>
+      <label className="field">
+        <span>Name</span>
+        <input
+          value={name}
+          maxLength={60}
+          placeholder="What will use it"
+          onChange={(event) => {
+            setName(event.currentTarget.value);
+          }}
+        />
+      </label>
+      <label className="field">
+        <span>Access</span>
+        <select
+          value={access}
+          onChange={(event) => {
+            setAccess(event.currentTarget.value === "write" ? "write" : "read");
+          }}
+        >
+          <option value="read">Read Only</option>
+          <option value="write">Read and Change</option>
+        </select>
+      </label>
+      <button type="submit" className="primary" disabled={busy}>
+        Make Token
+      </button>
+    </form>
+  );
+}
+
+/** Make, list, and revoke tokens. */
+export function TokenSettings(): ReactElement {
+  const { tokens, notify } = useController();
+  const { items, error, run } = useServerList(tokens.list);
+  const [secret, setSecret] = useState<string | null>(null);
+  const create = async (name: string, access: TokenAccess): Promise<void> => {
+    await run(async () => {
+      setSecret(await tokens.create(name, access));
+    });
+  };
+  const revoke = async (id: string, name: string): Promise<void> => {
+    const worked = await run(() => tokens.revoke(id));
+    if (worked) {
+      setSecret(null);
+      notify(`Revoked ${name}`);
+    }
+  };
+  const list =
+    items === null || items.length === 0 ? null : (
+      <ul className="templates" aria-label="Tokens">
+        {items.map(({ id, name, access, createdAt, lastUsedAt }) => (
+          <li key={id} className="template">
+            <div className="integration">
+              <span className="template-name">{name}</span>
+              <span className="hint">
+                {access === "write" ? "Read and Change" : "Read Only"}
+                {" · "}
+                {lastUsedAt === null
+                  ? `Made ${dayText(createdAt)}, never used`
+                  : `Last used ${dayText(lastUsedAt)}`}
+              </span>
+            </div>
+            <div className="template-actions">
+              <EndButton
+                verb="Revoke"
+                name={name}
+                onEnd={() => {
+                  void revoke(id, name);
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <IntegrationSection title="API Tokens" error={error} list={list}>
+      <p className="hint">
+        A token lets a script or another app use Waymark as you. Programs can
+        read what the API offers at{" "}
+        <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>.
+      </p>
+      <NewToken onCreate={create} />
+      {secret === null ? null : (
+        <SecretField
+          label="New Token"
+          value={secret}
+          hint="Copy it now. It is not shown again, and whoever has it can use your account this way."
+        />
+      )}
+      {items?.length === 0 ? <p className="hint">No tokens yet.</p> : null}
+    </IntegrationSection>
+  );
+}

@@ -29,6 +29,11 @@ import { Logger } from "../src/shared/logger.js";
 import { SharingService } from "../src/sharing/index.js";
 import { SqliteStore } from "../src/store/index.js";
 import { TokenService } from "../src/tokens/index.js";
+import {
+  WebhookService,
+  type WebhookMessage,
+  type WebhookSender,
+} from "../src/webhooks/index.js";
 import { WorkspaceService } from "../src/workspace/index.js";
 
 /** A clock tests can move. */
@@ -47,6 +52,20 @@ export class FakeClock implements Clock {
   /** Move forward by milliseconds. */
   advance(ms: number): void {
     this.#time += ms;
+  }
+}
+
+/** A webhook sender that records messages, with a switchable answer. */
+export class FakeWebhookSender implements WebhookSender {
+  readonly sent: WebhookMessage[] = [];
+  answer: number | Error = 200;
+
+  /** Record a message. */
+  send(message: WebhookMessage): Promise<number> {
+    this.sent.push(message);
+    return this.answer instanceof Error
+      ? Promise.reject(this.answer)
+      : Promise.resolve(this.answer);
   }
 }
 
@@ -99,6 +118,8 @@ export interface Harness {
   readonly delivered: Notification[];
   readonly pushSender: FakePushSender;
   readonly mailSender: FakeMailSender;
+  readonly webhooks: WebhookService;
+  readonly webhookSender: FakeWebhookSender;
   readonly clock: FakeClock;
   readonly logs: string[];
 }
@@ -112,13 +133,19 @@ export function harness(webDir: string | null = null): Harness {
   const auth = new AuthService(store, clock, (userId) => {
     workspace.initialize(userId);
   });
+  const webhookSender = new FakeWebhookSender();
+  const webhooks = new WebhookService(store, workspace, webhookSender, clock);
+  workspace.onActivity((actorId, entries) => {
+    webhooks.happened(actorId, entries);
+  });
   const delivered: Notification[] = [];
   const reminders = new ReminderService(
     store,
     workspace,
     clock,
-    (_userId, notifications) => {
+    (userId, notifications) => {
       delivered.push(...notifications);
+      webhooks.reminded(userId, notifications);
     },
   );
   const pushSender = new FakePushSender();
@@ -143,6 +170,7 @@ export function harness(webDir: string | null = null): Harness {
     history,
     api: new ApiService(store, workspace, clock),
     tokens: new TokenService(store, clock),
+    webhooks,
     archive: new ArchiveService(store, workspace, files, history, clock),
     backups: new BackupService(
       store,
@@ -173,6 +201,8 @@ export function harness(webDir: string | null = null): Harness {
     delivered,
     pushSender,
     mailSender,
+    webhooks,
+    webhookSender,
     clock,
     logs,
   };
