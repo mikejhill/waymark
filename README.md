@@ -42,6 +42,9 @@ only the device can read it. Nothing is sent unless you turn it on.
 Reminders and an optional daily plan can also come by email, through a mail server you
 choose with `WAYMARK_SMTP_URL` and `WAYMARK_MAIL_FROM`.
 
+Email can become tasks, too, once Waymark has a mailbox to read. See
+[email to tasks](docs/email.md).
+
 Another calendar app can show your dated tasks: choose a Calendar layout under Display, open
 Calendar Feed, and make a link. The app must be able to reach your server. Repeating tasks
 appear 90 days ahead.
@@ -78,6 +81,7 @@ such as `today & @home | overdue`.
 - [Testing](docs/testing.md)
 - [API](docs/api.md)
 - [Webhooks](docs/webhooks.md)
+- [Email to tasks](docs/email.md)
 - [Backups and exports](docs/data.md)
 - [Releasing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)

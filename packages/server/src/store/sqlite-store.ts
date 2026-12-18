@@ -57,6 +57,15 @@ export interface DeliveryRecord {
   readonly body: string;
 }
 
+/** A stored address that turns email into tasks. */
+export interface MailAddressRecord {
+  /** The part of the address nobody can guess. */
+  readonly secret: string;
+  readonly userId: string;
+  /** Where tasks go, or null for the Inbox. */
+  readonly projectId: string | null;
+}
+
 /** A stored entity row; `data` is null for a purged entity's tombstone. */
 export interface EntityRow {
   readonly kind: string;
@@ -238,6 +247,12 @@ const MIGRATIONS: readonly string[] = [
      body TEXT NOT NULL
    );
    CREATE INDEX deliveries_by_webhook ON deliveries (webhook_id, seq);`,
+  `CREATE TABLE mail_addresses (
+     secret TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     project_id TEXT
+   );
+   CREATE INDEX mail_addresses_by_user ON mail_addresses (user_id);`,
 ];
 
 /** Read a string column. */
@@ -982,6 +997,34 @@ export class SqliteStore {
     this.#db
       .prepare("DELETE FROM deliveries WHERE webhook_id = ?")
       .run(webhookId);
+  }
+
+  // ------------------------------------------------------------ mail addresses
+
+  /** Every address that turns email into tasks, oldest first. */
+  mailAddresses(): MailAddressRecord[] {
+    return this.#db
+      .prepare("SELECT * FROM mail_addresses ORDER BY rowid")
+      .all()
+      .map((row) => ({
+        secret: text(row, "secret"),
+        userId: text(row, "user_id"),
+        projectId: nullableText(row, "project_id"),
+      }));
+  }
+
+  /** Store an address. */
+  insertMailAddress({ secret, userId, projectId }: MailAddressRecord): void {
+    this.#db
+      .prepare(
+        "INSERT INTO mail_addresses (secret, user_id, project_id) VALUES (?, ?, ?)",
+      )
+      .run(secret, userId, projectId);
+  }
+
+  /** Remove an address. */
+  deleteMailAddress(secret: string): void {
+    this.#db.prepare("DELETE FROM mail_addresses WHERE secret = ?").run(secret);
   }
 
   // ------------------------------------------------------------ command log

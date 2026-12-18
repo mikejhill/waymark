@@ -348,7 +348,10 @@ export class ApiService {
   }
 
   /** Add a task from a line or from fields; fields win over the line. */
-  addTask(userId: string, input: z.output<typeof newTask>): object {
+  addTask(
+    userId: string,
+    input: z.output<typeof newTask>,
+  ): ReturnType<typeof taskView> {
     const { line, title, assigneeId } = input;
     const task = this.#create(userId, "task", (context) => {
       const place = placeFor(context.state, input);

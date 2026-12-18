@@ -2,7 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 
 import { expect, test, type Locator } from "@playwright/test";
 
@@ -1369,4 +1369,61 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await expect(page.getByText("No webhooks yet.")).toBeVisible();
+});
+
+/** Send a message through the test mail server, which listens next to Waymark. */
+async function email(to: string, subject: string, text: string): Promise<void> {
+  const socket = connect(8788, "127.0.0.1");
+  socket.setEncoding("utf8");
+  await new Promise<void>((resolve, reject) => {
+    socket.on("error", reject);
+    socket.on("data", (answer: string) => {
+      if (answer.includes("250 kept")) {
+        resolve();
+      }
+    });
+    socket.write(
+      [
+        "HELO test",
+        "MAIL FROM:<someone@example.com>",
+        `RCPT TO:<${to}>`,
+        "DATA",
+        `To: ${to}`,
+        `Subject: ${subject}`,
+        "",
+        text,
+        ".",
+        "",
+      ].join("\r\n"),
+    );
+  });
+  socket.destroy();
+}
+
+test("UX-40 email becomes a task in the project its address is for", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Quince Grove");
+  await page.getByRole("link", { name: "Integrations" }).click();
+  const form = page.getByRole("form", { name: "New Address" });
+  await form.getByLabel("Add Tasks To").selectOption("Quince Grove");
+  await form.getByRole("button", { name: "Make Address" }).click();
+  const list = page.getByRole("list", { name: "Addresses" });
+  await expect(list).toContainText("Adds to Quince Grove");
+  const address = await list.getByRole("link").innerText();
+
+  await email(address, "Fwd: Prune the pear tree p1", "Before the frost.");
+  await page.getByRole("button", { name: "Check for Email Now" }).click();
+  await expect(page.getByText("Checked for new email")).toBeVisible();
+  await page.getByRole("link", { name: "Quince Grove" }).click();
+  const row = page.locator("li.task", { hasText: "Prune the pear tree" });
+  await expect(row).toContainText("Before the frost.");
+
+  // A removed address adds nothing more.
+  await page.getByRole("link", { name: "Integrations" }).click();
+  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await expect(page.getByText("Address removed")).toBeVisible();
+  await expect(list).toBeHidden();
 });

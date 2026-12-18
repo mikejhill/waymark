@@ -17,6 +17,7 @@ import type {
   Person,
   SessionUser,
   TokenAccess,
+  MailAddresses,
   Webhook,
   WebhookAction,
 } from "../sync/index.js";
@@ -54,6 +55,18 @@ export interface TokenActions {
   readonly create: (name: string, access: TokenAccess) => Promise<string>;
   /** Stop a token from working. */
   readonly revoke: (id: string) => Promise<void>;
+}
+
+/** What the app can do with the addresses that turn email into tasks. */
+export interface MailInActions {
+  /** The addresses, and whether there is a mailbox at all. */
+  readonly list: () => Promise<MailAddresses>;
+  /** Make an address that adds tasks to a project. */
+  readonly create: (projectId: string) => Promise<void>;
+  /** Stop an address from adding tasks. */
+  readonly remove: (address: string) => Promise<void>;
+  /** Look for new email now. */
+  readonly check: () => Promise<void>;
 }
 
 /** What the app can do with the addresses that are told what happens. */
@@ -126,6 +139,8 @@ export interface Controller {
   readonly feed: FeedActions;
   /** Tokens for other programs. */
   readonly tokens: TokenActions;
+  /** Addresses that turn email into tasks. */
+  readonly mailIn: MailInActions;
   /** Addresses that are told what happens. */
   readonly webhooks: WebhookActions;
   /** What happened, from the server. */

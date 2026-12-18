@@ -17,6 +17,7 @@ import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.js";
 import type { BackupService } from "../backups/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
 import type { FeedService } from "../feed/index.js";
+import type { InboundService } from "../inbound/index.js";
 import type { HistoryService } from "../history/index.js";
 import type { MailService } from "../mail/index.js";
 import type { PeopleService } from "../people/index.js";
@@ -33,6 +34,7 @@ export interface AppDependencies {
   readonly api: ApiService;
   readonly tokens: TokenService;
   readonly webhooks: WebhookService;
+  readonly inbound: InboundService;
   readonly archive: ArchiveService;
   readonly backups: BackupService;
   readonly auth: AuthService;
@@ -74,6 +76,7 @@ const IMPORT_PATH = "/api/import";
 const BACKUPS_PATH = "/api/backups";
 const TOKENS_PATH = "/api/tokens";
 const WEBHOOKS_PATH = "/api/webhooks";
+const INBOUND_PATH = "/api/inbound";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -451,6 +454,44 @@ function webhookRoutes(app: App, webhooks: WebhookService): void {
   });
 }
 
+/** Add the routes that manage the addresses that turn email into tasks. */
+function inboundRoutes(app: App, inbound: InboundService): void {
+  app.get(INBOUND_PATH, (context) =>
+    context.json({
+      configured: inbound.configured,
+      addresses: inbound.list(context.get("user").id),
+    }),
+  );
+
+  app.post(INBOUND_PATH, async (context) => {
+    const projectId = stringField(await jsonBody(context), "projectId");
+    inbound.create(context.get("user").id, projectId);
+    return context.json({ created: true });
+  });
+
+  app.post(`${INBOUND_PATH}/remove`, async (context) => {
+    const address = stringField(await jsonBody(context), "address");
+    inbound.remove(context.get("user").id, address);
+    return context.json({ removed: true });
+  });
+
+  app.post(`${INBOUND_PATH}/check`, async (context) => {
+    try {
+      await inbound.check();
+    } catch (error: unknown) {
+      if (error instanceof HttpError) {
+        throw error;
+      }
+      throw new HttpError(
+        502,
+        "unavailable",
+        "The mailbox could not be read; the server log says why",
+      );
+    }
+    return context.json({ checked: true });
+  });
+}
+
 /** Add the routes that list backups and make one, which are for the owner. */
 function backupRoutes(app: App, backups: BackupService): void {
   app.use(BACKUPS_PATH, async (context, next) => {
@@ -566,6 +607,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(WEBHOOKS_PATH, signedIn);
   app.use(`${WEBHOOKS_PATH}/*`, signedIn);
   webhookRoutes(app, deps.webhooks);
+  app.use(INBOUND_PATH, signedIn);
+  app.use(`${INBOUND_PATH}/*`, signedIn);
+  inboundRoutes(app, deps.inbound);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

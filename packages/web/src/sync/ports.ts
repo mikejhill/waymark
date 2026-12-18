@@ -32,6 +32,17 @@ export interface ApiToken {
   readonly lastUsedAt: string | null;
 }
 
+/** The addresses that turn email into tasks. */
+export interface MailAddresses {
+  /** False while the server's owner has set up no mailbox. */
+  readonly configured: boolean;
+  readonly addresses: readonly {
+    readonly address: string;
+    /** Where tasks go, or null for the Inbox. */
+    readonly projectId: string | null;
+  }[];
+}
+
 /** What can be done with a webhook. */
 export type WebhookAction = "remove" | "resume" | "test";
 
@@ -164,6 +175,14 @@ export interface Transport {
   createToken(name: string, access: TokenAccess): Promise<string>;
   /** Stop an API token from working. */
   revokeToken(id: string): Promise<void>;
+  /** The addresses that turn email into tasks. */
+  mailAddresses(): Promise<MailAddresses>;
+  /** Make an address that adds tasks to a project. */
+  createMailAddress(projectId: string): Promise<void>;
+  /** Stop an address from adding tasks. */
+  removeMailAddress(address: string): Promise<void>;
+  /** Look for new email now. */
+  checkMail(): Promise<void>;
   /** The account's webhooks, oldest first. */
   webhooks(): Promise<readonly Webhook[]>;
   /** Make a webhook; returns the secret that signs its messages. */

@@ -1,0 +1,150 @@
+/** @file The Email to Tasks section of the Integrations screen. */
+
+import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import {
+  useCallback,
+  useState,
+  type ReactElement,
+  type SubmitEvent,
+} from "react";
+
+import { mayEdit } from "../workspace/index.js";
+import { useController } from "./controller.js";
+import {
+  EndButton,
+  IntegrationSection,
+  useServerList,
+} from "./integration-parts.js";
+
+/** The projects a person can add tasks to, the Inbox first. */
+function openProjects(
+  state: WorkspaceState,
+): { readonly id: string; readonly name: string }[] {
+  const inbox = inboxOf(state);
+  const others = [...state.project.values()]
+    .filter(
+      ({ id, isInbox, deletedAt, archivedAt }) =>
+        !isInbox &&
+        deletedAt === null &&
+        archivedAt === null &&
+        mayEdit(state, id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return inbox === undefined ? others : [inbox, ...others];
+}
+
+/** The form that makes an address. */
+function NewAddress(props: {
+  readonly state: WorkspaceState;
+  readonly onCreate: (projectId: string) => void;
+}): ReactElement {
+  const projects = openProjects(props.state);
+  const [chosen, setChosen] = useState("");
+  const projectId = chosen === "" ? (projects[0]?.id ?? "") : chosen;
+  const submit = (event: SubmitEvent): void => {
+    event.preventDefault();
+    props.onCreate(projectId);
+  };
+  return (
+    <form className="inline-form" aria-label="New Address" onSubmit={submit}>
+      <label className="field">
+        <span>Add Tasks To</span>
+        <select
+          value={projectId}
+          onChange={(event) => {
+            setChosen(event.currentTarget.value);
+          }}
+        >
+          {projects.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="primary">
+        Make Address
+      </button>
+    </form>
+  );
+}
+
+/** Make, list, and remove addresses that turn email into tasks. */
+export function MailInSettings(props: {
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const { state } = props;
+  const { mailIn, notify } = useController();
+  const [configured, setConfigured] = useState(true);
+  const read = useCallback(async () => {
+    const found = await mailIn.list();
+    setConfigured(found.configured);
+    return found.addresses;
+  }, [mailIn]);
+  const { items, error, run } = useServerList(read);
+  const nameOf = (projectId: string | null): string => {
+    const project =
+      projectId === null ? inboxOf(state) : state.project.get(projectId);
+    return project?.name ?? "the Inbox, as the project is gone";
+  };
+  const report = async (
+    work: () => Promise<void>,
+    done: string,
+  ): Promise<void> => {
+    if (await run(work)) {
+      notify(done);
+    }
+  };
+  const list =
+    !configured || items === null || items.length === 0 ? null : (
+      <ul className="templates" aria-label="Addresses">
+        {items.map(({ address, projectId }) => (
+          <li key={address} className="template">
+            <div className="integration">
+              <a className="template-name" href={`mailto:${address}`}>
+                {address}
+              </a>
+              <p className="hint">Adds to {nameOf(projectId)}</p>
+            </div>
+            <div className="template-actions">
+              <EndButton
+                verb="Remove"
+                name={address}
+                onEnd={() => {
+                  void report(() => mailIn.remove(address), "Address removed");
+                }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <IntegrationSection title="Email to Tasks" error={error} list={list}>
+      <p className="hint">
+        {configured
+          ? "Email sent to one of these addresses becomes a task. The subject is read like a task line, the text becomes the description, and files are attached. Anyone who knows an address can add tasks with it."
+          : "Waymark can turn email into tasks once the server's owner gives it a mailbox to read."}
+      </p>
+      {configured ? (
+        <NewAddress
+          state={state}
+          onCreate={(projectId) => {
+            void run(() => mailIn.create(projectId));
+          }}
+        />
+      ) : null}
+      {configured && items !== null && items.length > 0 ? (
+        <button
+          type="button"
+          className="quiet small"
+          onClick={() => {
+            void report(() => mailIn.check(), "Checked for new email");
+          }}
+        >
+          Check for Email Now
+        </button>
+      ) : null}
+    </IntegrationSection>
+  );
+}

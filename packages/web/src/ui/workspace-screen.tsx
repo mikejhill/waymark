@@ -57,6 +57,7 @@ import {
   type SharingActions,
   type RunOptions,
   type TokenActions,
+  type MailInActions,
   type WebhookActions,
 } from "./controller.js";
 import { IntegrationsPane } from "./integrations-pane.js";
@@ -99,6 +100,8 @@ export interface WorkspaceScreenProps {
   readonly feed: FeedActions;
   /** Tokens for other programs. */
   readonly tokens: TokenActions;
+  /** Addresses that turn email into tasks. */
+  readonly mailIn: MailInActions;
   /** Addresses that are told what happens. */
   readonly webhooks: WebhookActions;
   /** What happened, from the server. */
@@ -199,7 +202,7 @@ function Screen(props: {
     case "templates":
       return <TemplatesPane state={state} />;
     case "integrations":
-      return <IntegrationsPane />;
+      return <IntegrationsPane state={state} />;
     case "progress":
       return <ProgressPane state={state} now={now} />;
     case "trash":
@@ -305,6 +308,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       feed: props.feed,
       tokens: props.tokens,
       webhooks: props.webhooks,
+      mailIn: props.mailIn,
       history: props.history,
       completions: props.completions,
       user: props.user,
@@ -321,6 +325,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.feed,
       props.tokens,
       props.webhooks,
+      props.mailIn,
       props.history,
       props.completions,
       props.user,
