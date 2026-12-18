@@ -5,6 +5,7 @@ import {
   formatIsoDate,
   parseIsoDate,
   sortTasks,
+  type Column,
   type DisplaySettings,
   type Grouping,
   type Layout,
@@ -32,6 +33,7 @@ export interface DisplayOptions {
   readonly descending: boolean;
   readonly showCompleted: boolean;
   readonly layout: Layout;
+  readonly columns: readonly Column[];
 }
 
 /** Options for a view nobody has changed. */
@@ -41,6 +43,7 @@ export const DEFAULT_DISPLAY: DisplayOptions = {
   descending: false,
   showCompleted: false,
   layout: "list",
+  columns: ["due", "priority", "project", "labels"],
 };
 
 /** Where one task falls when grouped: the group's key, title, and rank. */
@@ -98,7 +101,8 @@ export function displayOf(
     sorting: saved.sorting,
     descending: saved.descending,
     showCompleted: saved.showCompleted,
-    layout: saved.layout ?? "list",
+    layout: saved.layout ?? DEFAULT_DISPLAY.layout,
+    columns: saved.columns ?? DEFAULT_DISPLAY.columns,
   };
 }
 

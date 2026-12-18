@@ -2,6 +2,7 @@
 
 export {
   COLORS,
+  COLUMNS,
   type ColorName,
   type DisplaySettings,
   type Due,
@@ -10,6 +11,7 @@ export {
   type Notification,
   type Reminder,
   type Grouping,
+  type Column,
   type Layout,
   type EntityBase,
   type Label,

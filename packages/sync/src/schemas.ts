@@ -1,15 +1,16 @@
 /** @file Runtime schemas for every entity, used to decode untrusted JSON at the sync boundary. */
 
-import type {
-  DisplaySettings,
-  Label,
-  Notification,
-  Project,
-  SavedView,
-  Comment,
-  Section,
-  Setting,
-  Task,
+import {
+  COLUMNS,
+  type DisplaySettings,
+  type Label,
+  type Notification,
+  type Project,
+  type SavedView,
+  type Comment,
+  type Section,
+  type Setting,
+  type Task,
 } from "@waymark/core";
 import { z } from "zod";
 
@@ -143,7 +144,8 @@ export const displaySchema = z.object({
   ]),
   descending: z.boolean(),
   showCompleted: z.boolean(),
-  layout: z.enum(["list", "board", "day", "week", "month"]).optional(),
+  layout: z.enum(["list", "board", "table", "day", "week", "month"]).optional(),
+  columns: z.array(z.enum(COLUMNS)).max(COLUMNS.length).readonly().optional(),
 }) satisfies z.ZodType<DisplaySettings>;
 
 /** A comment's fields, before the rules that tie them together. */

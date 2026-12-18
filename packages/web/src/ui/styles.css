@@ -1768,3 +1768,96 @@ label.button:focus-within {
     max-height: none;
   }
 }
+
+/* Table: the same route, ruled for comparing details */
+.columns {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.view > .table-scroll {
+  max-width: none;
+  overflow-x: auto;
+}
+
+.task-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.task-table th,
+.task-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  text-align: start;
+  font-weight: 400;
+  border-bottom: 1px solid var(--rule);
+}
+
+.task-table td {
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-table thead th {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.task-table thead button {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+.task-table .table-group th {
+  padding-top: var(--space-4);
+  font-weight: 650;
+}
+
+.task-table .table-group[data-leg="overdue"] th {
+  color: var(--overdue);
+}
+
+.table-task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 200px;
+}
+
+.table-title {
+  flex: 1;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+
+.task-table tr.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.task-table tr.marked {
+  background: var(--hover);
+}
+
+.task-table tr.done .table-title {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.col-priority.prio-1 {
+  color: var(--p1);
+}
+
+.col-priority.prio-2 {
+  color: var(--p2);
+}
+
+.col-priority.prio-3 {
+  color: var(--p3);
+}

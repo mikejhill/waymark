@@ -2,9 +2,14 @@
 
 import { useState, type ReactElement } from "react";
 
-import type { Grouping, Sorting } from "@waymark/core";
+import { COLUMNS, type Grouping, type Sorting } from "@waymark/core";
 
-import { setDisplay, type DisplayOptions } from "../workspace/index.js";
+import {
+  COLUMN_NAMES,
+  setDisplay,
+  toggleColumn,
+  type DisplayOptions,
+} from "../workspace/index.js";
 import { useController } from "./controller.js";
 
 const GROUPINGS: readonly (readonly [Grouping, string])[] = [
@@ -65,6 +70,30 @@ function Choice<T extends string>(props: {
   );
 }
 
+/** Which columns the table shows. */
+function Columns(props: {
+  readonly columns: DisplayOptions["columns"];
+  readonly onChange: (columns: DisplayOptions["columns"]) => void;
+}): ReactElement {
+  return (
+    <fieldset className="columns">
+      <legend>Columns</legend>
+      {COLUMNS.map((column) => (
+        <label key={column} className="toggle">
+          <input
+            type="checkbox"
+            checked={props.columns.includes(column)}
+            onChange={() => {
+              props.onChange(toggleColumn(props.columns, column));
+            }}
+          />
+          {COLUMN_NAMES[column]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 /** The Display button and its options; every change applies and saves at once (P3). */
 export function DisplayMenu(props: DisplayMenuProps): ReactElement {
   const controller = useController();
@@ -97,6 +126,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
             choices={[
               ["list", "List"],
               ["board", "Board"],
+              ["table", "Table"],
               ["day", "Calendar Day"],
               ["week", "Calendar Week"],
               ["month", "Calendar Month"],
@@ -143,6 +173,14 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
             />
             Show Completed
           </label>
+          {options.layout === "table" ? (
+            <Columns
+              columns={options.columns}
+              onChange={(columns) => {
+                save({ columns });
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

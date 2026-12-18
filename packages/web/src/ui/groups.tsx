@@ -98,7 +98,7 @@ function GroupHeading(props: {
 }
 
 /** What an empty view says, so it never looks broken. */
-function emptyMessage(ref: ViewRef): string {
+export function emptyMessage(ref: ViewRef): string {
   switch (ref.kind) {
     case "builtin":
       return ref.id === "today"
