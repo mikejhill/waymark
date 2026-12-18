@@ -50,6 +50,7 @@ import {
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
+import { FeedSettings } from "./feed-settings.js";
 import { Check, DRAG_TYPE } from "./task-row.js";
 
 /** The hour a day opens at, so the morning is in view. */
@@ -479,6 +480,7 @@ function Tray(props: {
         Drag a task onto the calendar to plan it, or back here to clear its
         date.
       </p>
+      <FeedSettings />
     </section>
   );
 }

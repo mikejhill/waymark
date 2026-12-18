@@ -159,6 +159,14 @@ function SignedIn(
     }),
     [transport],
   );
+  const feed = useMemo(
+    () => ({
+      active: () => transport.feedActive(),
+      create: () => transport.feedCreate(),
+      remove: () => transport.feedRemove(),
+    }),
+    [transport],
+  );
 
   const signOut = (): void => {
     engine.stop();
@@ -177,6 +185,7 @@ function SignedIn(
         upload={upload}
         push={push}
         mail={mail}
+        feed={feed}
       />
     </EngineContext.Provider>
   );

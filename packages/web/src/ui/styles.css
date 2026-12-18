@@ -1861,3 +1861,14 @@ label.button:focus-within {
 .col-priority.prio-3 {
   color: var(--p3);
 }
+
+.feed {
+  margin-top: var(--space-4);
+  font-size: 13px;
+}
+
+.feed input {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

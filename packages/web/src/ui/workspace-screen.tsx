@@ -42,6 +42,7 @@ import { CommandPalette, type PaletteItem } from "./command-palette.js";
 import {
   ControllerContext,
   type Controller,
+  type FeedActions,
   type MailActions,
   type RunOptions,
 } from "./controller.js";
@@ -68,6 +69,8 @@ export interface WorkspaceScreenProps {
   readonly push: PushDevice;
   /** Email from the server. */
   readonly mail: MailActions;
+  /** The calendar feed link. */
+  readonly feed: FeedActions;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -237,8 +240,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       upload: props.upload,
       push: props.push,
       mail: props.mail,
+      feed: props.feed,
     }),
-    [engine, navigate, notify, props.upload, props.push, props.mail],
+    [
+      engine,
+      navigate,
+      notify,
+      props.upload,
+      props.push,
+      props.mail,
+      props.feed,
+    ],
   );
 
   const undo = useCallback(() => {

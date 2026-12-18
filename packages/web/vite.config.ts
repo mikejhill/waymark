@@ -8,7 +8,10 @@ export default defineConfig({
   resolve: { conditions: ["@waymark/source"] },
   server: {
     port: 5173,
-    proxy: { "/api": "http://localhost:8080" },
+    proxy: {
+      "/api": "http://localhost:8080",
+      "/feeds": "http://localhost:8080",
+    },
   },
   build: { sourcemap: true, target: "es2022" },
 });

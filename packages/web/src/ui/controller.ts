@@ -22,6 +22,16 @@ export interface MailActions {
   readonly test: () => Promise<void>;
 }
 
+/** What the app can do with the calendar feed link. */
+export interface FeedActions {
+  /** Whether a link works now. */
+  readonly active: () => Promise<boolean>;
+  /** Make a link, replacing any earlier one; returns its path. */
+  readonly create: () => Promise<string>;
+  /** Stop the link from working. */
+  readonly remove: () => Promise<void>;
+}
+
 /** Actions shared by every part of the workspace screen. */
 export interface Controller {
   /** A fresh action context for building commands. */
@@ -44,6 +54,8 @@ export interface Controller {
   readonly push: PushDevice;
   /** Email from the server. */
   readonly mail: MailActions;
+  /** The calendar feed link. */
+  readonly feed: FeedActions;
 }
 
 /** The controller from context. */

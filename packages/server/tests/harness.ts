@@ -5,6 +5,7 @@ import type { Notification } from "@waymark/core";
 import { AuthService } from "../src/auth/index.js";
 import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
+import { FeedService } from "../src/feed/index.js";
 import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
 import {
   PushService,
@@ -127,6 +128,7 @@ export function harness(webDir: string | null = null): Harness {
     files,
     push,
     mail,
+    feed: new FeedService(store, workspace, clock, null),
     logger,
     webDir,
     secureCookies: false,

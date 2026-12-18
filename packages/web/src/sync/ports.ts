@@ -90,6 +90,12 @@ export interface Transport {
   mailConfigured(): Promise<boolean>;
   /** Email a test message to the account's address. */
   mailTest(): Promise<void>;
+  /** Whether the account has a calendar feed link. */
+  feedActive(): Promise<boolean>;
+  /** Make a feed link, replacing any earlier one; returns its path. */
+  feedCreate(): Promise<string>;
+  /** Stop the feed link from working. */
+  feedRemove(): Promise<void>;
 }
 
 /** What is kept on the device between visits. */

@@ -668,6 +668,9 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await page.getByRole("textbox", { name: "+" }).fill("Planner");
   await page.getByRole("textbox", { name: "+" }).press("Enter");
   await projects.getByRole("link", { name: "Planner", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Planner" }),
+  ).toBeVisible();
   await capture(page, "Write report");
   const layout = async (name: string): Promise<void> => {
     await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -735,6 +738,9 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   await page.getByRole("textbox", { name: "+" }).fill("Ledger");
   await page.getByRole("textbox", { name: "+" }).press("Enter");
   await projects.getByRole("link", { name: "Ledger", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Ledger" }),
+  ).toBeVisible();
   await capture(page, "Beta p1 for 45m");
   await capture(page, "Alpha p3");
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -762,4 +768,30 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   await expect(
     page.getByRole("complementary").getByRole("textbox").first(),
   ).toHaveValue(/Beta/);
+});
+
+test("UX-28 another calendar app can read dated tasks through a secret link", async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+  await capture(page, "Feed the cat today 6pm");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const layout = page
+    .getByRole("group", { name: "Display Options" })
+    .getByLabel("Layout");
+  await layout.selectOption("Calendar Day");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await synced(page);
+  await page.getByText("Calendar Feed").click();
+  await page.getByRole("button", { name: "Make Link" }).click();
+  const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
+  expect(await (await request.get(link)).text()).toContain(
+    "SUMMARY:Feed the cat",
+  );
+  await page.getByRole("button", { name: "Turn Off" }).click();
+  await expect(page.getByRole("button", { name: "Make Link" })).toBeVisible();
+  expect((await request.get(link)).status()).toBe(404);
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await layout.selectOption("List");
 });
