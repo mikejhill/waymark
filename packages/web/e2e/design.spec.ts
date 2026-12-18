@@ -64,17 +64,33 @@ async function open(page: Page, place: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+/** Wait for motion to end, for at most a second: colors are read as they are drawn. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.allSettled(
+        document.getAnimations().map((animation) => animation.finished),
+      ),
+      new Promise((resolve) => {
+        setTimeout(resolve, 1_000);
+      }),
+    ]).then(() => undefined),
+  );
+}
+
 /** What an accessibility checker finds wrong, in a few words each. */
 async function problems(page: Page): Promise<readonly string[]> {
-  // Colors are read as they are drawn, so let transitions end first.
-  await page.evaluate(() =>
-    Promise.all(
-      document.getAnimations().map((animation) => animation.finished),
-    ),
+  await test.step("settle", () => settled(page), { timeout: 10_000 });
+  const { violations } = await test.step(
+    "check accessibility",
+    () =>
+      new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        // Checks in this tab; the app has no frames that would need a second one.
+        .setLegacyMode()
+        .analyze(),
+    { timeout: 20_000 },
   );
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
   return violations.flatMap(({ id, nodes }) =>
     nodes.map(
       ({ target, failureSummary }) =>
