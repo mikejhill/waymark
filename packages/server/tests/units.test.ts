@@ -23,6 +23,7 @@ describe("configuration", () => {
       secureCookies: false,
       publicUrl: null,
       smtp: null,
+      backups: { dir: path.resolve("/srv", "data", "backups"), keep: 7 },
     });
   });
 

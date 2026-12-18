@@ -7,7 +7,9 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { newsText, type Notification } from "@waymark/core";
 
+import { ArchiveService } from "./archive/index.js";
 import { AuthService } from "./auth/index.js";
+import { BackupService } from "./backups/index.js";
 import { FeedService } from "./feed/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
@@ -24,6 +26,7 @@ import { SqliteStore } from "./store/index.js";
 import { WorkspaceService, type Deliver } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
+const BACKUP_CHECK_MS = 60 * 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
 const PROJECT_URL = "https://github.com/mikejhill/waymark";
 
@@ -87,9 +90,11 @@ const reminders = new ReminderService(
   systemClock,
   deliverAll,
 );
-const files = new FileService(
+const filesDir = path.join(config.dataDir, "files");
+const files = new FileService(store, new DiskBlobs(filesDir), systemClock);
+const backups = new BackupService(
   store,
-  new DiskBlobs(path.join(config.dataDir, "files")),
+  { filesDir, ...config.backups },
   systemClock,
 );
 const auth = new AuthService(store, systemClock, (userId) => {
@@ -119,6 +124,23 @@ const housekeeping = (): void => {
 housekeeping();
 setInterval(housekeeping, HOUSEKEEPING_MS).unref();
 
+const checkBackups = (): void => {
+  backups
+    .check()
+    .then((backup) => {
+      if (backup !== null) {
+        logger.log("info", "Made a backup", { name: backup.name });
+      }
+    })
+    .catch((error: unknown) => {
+      logger.log("error", "Could not make a backup", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+};
+checkBackups();
+setInterval(checkBackups, BACKUP_CHECK_MS).unref();
+
 const checkReminders = (): void => {
   try {
     reminders.check();
@@ -132,8 +154,11 @@ checkReminders();
 setInterval(checkReminders, REMINDERS_MS).unref();
 
 const sharing = new SharingService(store, workspace, systemClock);
+const history = new HistoryService(store, workspace);
 const app = createApp({
-  history: new HistoryService(store, workspace),
+  history,
+  archive: new ArchiveService(store, workspace, files, history, systemClock),
+  backups,
   auth,
   workspace,
   files,

@@ -17,6 +17,8 @@ export interface ServerConfig {
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
   readonly smtp: { readonly url: string; readonly from: string } | null;
+  /** Where daily backups go, and how many to keep; 0 keeps none. */
+  readonly backups: { readonly dir: string; readonly keep: number };
 }
 
 /** A configuration value is missing or malformed. */
@@ -49,6 +51,17 @@ function readPort(value: string | undefined): number {
     );
   }
   return port;
+}
+
+/** Read how many backups to keep. */
+function readKeep(value: string | undefined): number {
+  const keep = value === undefined || value === "" ? 7 : Number(value);
+  if (!Number.isInteger(keep) || keep < 0 || keep > 365) {
+    throw new ConfigError(
+      `WAYMARK_BACKUP_KEEP must be a number from 0 to 365, not "${value ?? ""}"`,
+    );
+  }
+  return keep;
 }
 
 /** Read an optional https or http address, without a trailing slash. */
@@ -93,8 +106,10 @@ export function loadConfig(
   cwd: string,
 ): ServerConfig {
   const webDir = env["WAYMARK_WEB_DIR"];
+  const dataDir = path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data");
+  const backupDir = env["WAYMARK_BACKUP_DIR"] ?? "";
   return {
-    dataDir: path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data"),
+    dataDir,
     host: env["WAYMARK_HOST"] ?? "0.0.0.0",
     port: readPort(env["WAYMARK_PORT"]),
     webDir:
@@ -106,5 +121,12 @@ export function loadConfig(
     ),
     publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),
     smtp: readSmtp(env["WAYMARK_SMTP_URL"], env["WAYMARK_MAIL_FROM"]),
+    backups: {
+      dir:
+        backupDir === ""
+          ? path.join(dataDir, "backups")
+          : path.resolve(cwd, backupDir),
+      keep: readKeep(env["WAYMARK_BACKUP_KEEP"]),
+    },
   };
 }

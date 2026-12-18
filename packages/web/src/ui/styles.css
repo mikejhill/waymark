@@ -2309,6 +2309,14 @@ label.button:focus-within {
   border-bottom: 1px solid var(--rule);
 }
 
+.data h3 {
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.data code {
+  overflow-wrap: anywhere;
+}
+
 .person-confirm {
   display: flex;
   flex-wrap: wrap;

@@ -15,6 +15,8 @@ export {
   type SnapshotStorage,
   type Timers,
   type Transport,
+  type BackupReport,
+  type ImportSummary,
 } from "./ports.js";
 export {
   SyncEngine,

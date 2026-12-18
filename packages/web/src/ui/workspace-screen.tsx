@@ -57,6 +57,7 @@ import {
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
+import { DataDialog, type DataActions } from "./data-dialog.js";
 import { HistoryPane } from "./history-pane.js";
 import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
@@ -79,6 +80,8 @@ export interface WorkspaceScreenProps {
   readonly user: SessionUser;
   /** The people on this server. */
   readonly people: PeopleActions;
+  /** Taking everything out, and putting it back. */
+  readonly data: DataActions;
   /** Who shares each project. */
   readonly sharing: SharingActions;
   readonly onSignOut: () => void;
@@ -207,6 +210,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [help, setHelp] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [people, setPeople] = useState(false);
+  const [data, setData] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
   // Open the chosen home view when the app starts without a view in the address.
@@ -329,7 +333,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   });
   useReminderClock(controller);
 
-  const dialogOpen = [palette, help, notifications, people].some(Boolean);
+  const dialogOpen = [palette, help, notifications, people, data].some(Boolean);
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -380,6 +384,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       },
     },
     {
+      id: "data",
+      title: "Export, Import, and Backups",
+      hint: "Command",
+      run: () => {
+        setData(true);
+      },
+    },
+    {
       id: "team",
       title: "New Team",
       hint: "Command",
@@ -404,6 +416,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           userName={props.user.name}
           onPeople={() => {
             setPeople(true);
+          }}
+          onData={() => {
+            setData(true);
           }}
           onSearch={() => {
             setPalette(true);
@@ -468,6 +483,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           people={props.people}
           onClose={() => {
             setPeople(false);
+          }}
+        />
+      ) : null}
+      {data ? (
+        <DataDialog
+          owner={props.user.owner}
+          data={props.data}
+          onClose={() => {
+            setData(false);
           }}
         />
       ) : null}

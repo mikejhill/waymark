@@ -51,6 +51,27 @@ export class HistoryService {
     return this.#store.completionTallies(userId);
   }
 
+  /** Everything a user may see, newest first. */
+  all(userId: string): Activity[] {
+    const entries: Activity[] = [];
+    let before: number | null = null;
+    for (;;) {
+      const page = this.read(userId, {
+        projectId: null,
+        taskId: null,
+        actorId: null,
+        event: null,
+        before,
+      });
+      entries.push(...page.entries);
+      const last = page.entries.at(-1);
+      if (!page.more || last === undefined) {
+        return entries;
+      }
+      before = last.seq;
+    }
+  }
+
   /** One page of what a user may see: the history of every project and team they have now. */
   read(userId: string, filter: HistoryFilter): HistoryPage {
     const state = this.#workspace.state(userId);

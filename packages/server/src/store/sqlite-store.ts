@@ -207,6 +207,19 @@ function userOf(row: Record<string, SQLOutputValue>): UserRecord {
   };
 }
 
+/** The ids of the files a copy of the database names. */
+export function fileIdsIn(copy: string): string[] {
+  const db = new DatabaseSync(copy, { readOnly: true });
+  try {
+    return db
+      .prepare("SELECT id FROM files")
+      .all()
+      .map((row) => text(row, "id"));
+  } finally {
+    db.close();
+  }
+}
+
 /** All persistent state of one Waymark instance, in one SQLite file. */
 export class SqliteStore {
   readonly #db: DatabaseSync;
@@ -249,6 +262,11 @@ export class SqliteStore {
       this.#db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  /** Write a copy of the whole database, as it is now, to a file that does not exist yet. */
+  copyTo(file: string): void {
+    this.#db.prepare("VACUUM INTO ?").run(file);
   }
 
   /** Close the database. */
@@ -519,12 +537,12 @@ export class SqliteStore {
 
   // ------------------------------------------------------------ completions
 
-  /** Count a task someone completed. */
+  /** Count a task someone completed; null stands for one that is not known. */
   insertCompletion(
     userId: string,
     day: string,
-    taskId: string,
-    projectId: string,
+    taskId: string | null,
+    projectId: string | null,
   ): void {
     this.#db
       .prepare(

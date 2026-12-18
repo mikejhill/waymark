@@ -1219,3 +1219,56 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   await dialog.getByRole("button", { name: "Add Tasks" }).click();
   await expect(taskRow("Empty the inbox")).toBeVisible();
 });
+
+test("UX-37 everything goes out as one file and comes back in, and the server backs itself up", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await newProject(page, "Attic Clearout");
+  await capture(page, "Sort the old maps tomorrow p2");
+  await synced(page);
+
+  // Out as one file in an open format.
+  await page.getByRole("button", { name: "Your Data" }).click();
+  const dialog = page.getByRole("dialog", { name: "Your Data" });
+  const saved = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "Export Everything" }).click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toBe("waymark-export.zip");
+  const bytes = await readFile(await download.path());
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Another account starts empty, and has it all after an import.
+  const { context, guest } = await invite(page, browser, "Juniper");
+  await guest.getByRole("button", { name: "Your Data" }).click();
+  const theirs = guest.getByRole("dialog", { name: "Your Data" });
+  await expect(theirs.getByText("Server Backups")).toBeHidden();
+  const picker = theirs.getByLabel("Waymark Export");
+  await picker.setInputFiles({
+    name: "holiday.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("not a ZIP"),
+  });
+  await expect(theirs.getByRole("alert")).toContainText("not a Waymark export");
+  await picker.setInputFiles({
+    name: "waymark-export.zip",
+    mimeType: "application/zip",
+    buffer: bytes,
+  });
+  await expect(guest.getByText(/^Added \d+ tasks?/)).toBeVisible();
+  await theirs.getByRole("button", { name: "Close" }).click();
+  await guest.getByRole("link", { name: "Attic Clearout" }).click();
+  await expect(
+    guest.locator("li.task", { hasText: "Sort the old maps" }),
+  ).toContainText("Tomorrow");
+  await context.close();
+
+  // The owner sees the daily backups, and can make one.
+  await page.getByRole("button", { name: "Your Data" }).click();
+  const backups = dialog.getByRole("list", { name: "Backups" });
+  await expect(backups.getByRole("listitem").first()).toBeVisible();
+  const before = await backups.getByRole("listitem").count();
+  await dialog.getByRole("button", { name: "Back Up Now" }).click();
+  await expect(backups.getByRole("listitem")).toHaveCount(before + 1);
+});

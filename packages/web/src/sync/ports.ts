@@ -20,6 +20,28 @@ export interface SessionUser {
 /** Someone with an account on the server. */
 export type Person = SessionUser;
 
+/** How much an import added. */
+export interface ImportSummary {
+  readonly projects: number;
+  readonly tasks: number;
+  readonly comments: number;
+  readonly files: number;
+}
+
+/** The server's daily backups. */
+export interface BackupReport {
+  /** The folder on the server. */
+  readonly dir: string;
+  /** How many are kept; 0 when backups are off. */
+  readonly keep: number;
+  /** Newest first; the size is the database's, in bytes. */
+  readonly backups: readonly {
+    readonly name: string;
+    readonly at: string;
+    readonly size: number;
+  }[];
+}
+
 /** The server's view of the current session. */
 export interface SessionInfo {
   readonly setupRequired: boolean;
@@ -119,6 +141,12 @@ export interface Transport {
   invite(): Promise<string>;
   /** Remove a person and everything in their account. */
   removePerson(id: string): Promise<void>;
+  /** Add everything in an export to the account. */
+  importArchive(file: Blob): Promise<ImportSummary>;
+  /** The server's backups; only for the owner. */
+  backups(): Promise<BackupReport>;
+  /** Make a backup now; only for the owner. */
+  makeBackup(): Promise<BackupReport>;
   /** Share a project with someone. */
   addMember(projectId: string, userId: string, role: Role): Promise<void>;
   /** Change someone's role in a project. */
