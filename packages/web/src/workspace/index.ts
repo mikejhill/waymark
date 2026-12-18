@@ -9,6 +9,7 @@ export * from "./context.js";
 export * from "./display.js";
 export * from "./history.js";
 export * from "./moves.js";
+export * from "./progress.js";
 export * from "./notifications.js";
 export * from "./people.js";
 export * from "./places.js";

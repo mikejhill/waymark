@@ -223,6 +223,11 @@ export class FakeServer implements Transport {
     return Promise.resolve({ entries: [], more: false });
   }
 
+  /** Nothing completed. */
+  completions(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+
   /** No feed. */
   feedActive(): Promise<boolean> {
     return Promise.resolve(false);

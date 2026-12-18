@@ -58,6 +58,7 @@ const FEED_PATH = "/api/feed";
 const PEOPLE_PATH = "/api/people";
 const MEMBERS_PATH = "/api/members";
 const HISTORY_PATH = "/api/history";
+const PROGRESS_PATH = "/api/progress";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -322,6 +323,13 @@ function historyRoutes(app: App, history: HistoryService): void {
   });
 }
 
+/** Add the route that counts completed tasks. */
+function progressRoutes(app: App, history: HistoryService): void {
+  app.get(PROGRESS_PATH, (context) =>
+    context.json({ days: history.completions(context.get("user").id) }),
+  );
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -401,6 +409,8 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   sharingRoutes(app, deps.sharing);
   app.use(HISTORY_PATH, signedIn);
   historyRoutes(app, deps.history);
+  app.use(PROGRESS_PATH, signedIn);
+  progressRoutes(app, deps.history);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());

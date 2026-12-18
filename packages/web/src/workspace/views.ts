@@ -31,12 +31,30 @@ export type ViewRef =
   | { readonly kind: "query"; readonly query: string }
   | { readonly kind: "trash" }
   | { readonly kind: "completed" }
+  /** Goals and streaks, for people who turn them on. */
+  | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
   | {
       readonly kind: "history";
       readonly of: "all" | "project" | "task";
       readonly id: string;
     };
+
+/** A view of the record: what was deleted, finished, or done, rather than open tasks. */
+export type RecordRef = Extract<
+  ViewRef,
+  { kind: "trash" | "completed" | "progress" | "history" }
+>;
+
+/** True for views of the record. */
+export function isRecord(ref: ViewRef): ref is RecordRef {
+  return (
+    ref.kind === "trash" ||
+    ref.kind === "completed" ||
+    ref.kind === "progress" ||
+    ref.kind === "history"
+  );
+}
 
 /** Defaults for tasks added from a view. */
 export interface AddDefaults {
@@ -97,9 +115,9 @@ const NO_DEFAULTS: AddDefaults = {
   labels: [],
 };
 
-/** The history lists what happened rather than tasks, so as a view of tasks it is empty. */
-const HISTORY_VIEW: ResolvedView = {
-  title: "History",
+/** History and progress list no tasks, so as views of tasks they are empty. */
+const NO_TASKS: ResolvedView = {
+  title: "",
   query: "",
   error: null,
   groups: [],
@@ -502,12 +520,27 @@ function savedView(state: WorkspaceState, id: string, now: Date): ResolvedView {
   );
 }
 
+/** Resolve a view that shows one part of finished or deleted work, or no tasks at all. */
+function recordView(
+  state: WorkspaceState,
+  kind: RecordRef["kind"],
+  now: Date,
+): ResolvedView {
+  if (kind === "trash") {
+    return trashView(state);
+  }
+  return kind === "completed" ? completedView(state, now) : NO_TASKS;
+}
+
 /** Resolve any view. */
 export function resolveView(
   state: WorkspaceState,
   ref: ViewRef,
   now: Date,
 ): ResolvedView {
+  if (isRecord(ref)) {
+    return recordView(state, ref.kind, now);
+  }
   switch (ref.kind) {
     case "builtin":
       return builtin(state, ref.id, now);
@@ -524,12 +557,6 @@ export function resolveView(
       return savedView(state, ref.id, now);
     case "query":
       return queryView(state, "Search", ref.query, now, NO_DEFAULTS);
-    case "trash":
-      return trashView(state);
-    case "completed":
-      return completedView(state, now);
-    case "history":
-      return HISTORY_VIEW;
   }
 }
 

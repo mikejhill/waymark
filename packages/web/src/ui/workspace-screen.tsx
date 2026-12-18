@@ -10,7 +10,11 @@ import {
 } from "react";
 
 import type { Attachment, Priority, Task } from "@waymark/core";
-import { timeZoneNameOf, type Command } from "@waymark/sync";
+import {
+  timeZoneNameOf,
+  type Command,
+  type WorkspaceState,
+} from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
 import type { SessionUser } from "../sync/index.js";
@@ -45,6 +49,7 @@ import {
   ControllerContext,
   type Controller,
   type FeedActions,
+  type ReadCompletions,
   type ReadHistory,
   type MailActions,
   type PeopleActions,
@@ -53,6 +58,7 @@ import {
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
 import { HistoryPane } from "./history-pane.js";
+import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
 import { PeopleDialog } from "./people-dialog.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
@@ -85,6 +91,8 @@ export interface WorkspaceScreenProps {
   readonly feed: FeedActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
+  /** What the user completed, from the server. */
+  readonly completions: ReadCompletions;
 }
 
 /** True when a key press belongs to a text field rather than the shortcut map. */
@@ -160,6 +168,24 @@ function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
     next.add(id);
   }
   return next;
+}
+
+/** The middle of the workspace: history, progress, or the task view given as its child. */
+function Screen(props: {
+  readonly viewRef: ViewRef;
+  readonly state: WorkspaceState;
+  readonly now: Date;
+  readonly children: ReactElement;
+}): ReactElement {
+  const { viewRef, state, now, children } = props;
+  if (viewRef.kind === "history") {
+    return <HistoryPane viewRef={viewRef} state={state} now={now} />;
+  }
+  return viewRef.kind === "progress" ? (
+    <ProgressPane state={state} now={now} />
+  ) : (
+    children
+  );
 }
 
 /** The signed-in screen. */
@@ -257,6 +283,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       mail: props.mail,
       feed: props.feed,
       history: props.history,
+      completions: props.completions,
       user: props.user,
       people: props.people,
       sharing: props.sharing,
@@ -270,6 +297,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.mail,
       props.feed,
       props.history,
+      props.completions,
       props.user,
       props.people,
       props.sharing,
@@ -379,9 +407,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onNotifications={keyboard.notifications}
           onSignOut={props.onSignOut}
         />
-        {viewRef.kind === "history" ? (
-          <HistoryPane viewRef={viewRef} state={state} now={now} />
-        ) : (
+        <Screen viewRef={viewRef} state={state} now={now}>
           <ViewPane
             view={view}
             viewRef={viewRef}
@@ -393,7 +419,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             marked={marks}
             captureRef={captureRef}
           />
-        )}
+        </Screen>
         {openTask === undefined ? null : (
           <TaskPanel
             task={openTask}

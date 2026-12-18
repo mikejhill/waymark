@@ -4,6 +4,7 @@ import {
   isActivityEvent,
   type Activity,
   type ActivityKind,
+  type DayTally,
   type HistoryFilter,
   type HistoryPage,
 } from "@waymark/core";
@@ -43,6 +44,11 @@ export class HistoryService {
   constructor(store: SqliteStore, workspace: WorkspaceService) {
     this.#store = store;
     this.#workspace = workspace;
+  }
+
+  /** How many tasks a user completed, by day and project. */
+  completions(userId: string): readonly DayTally[] {
+    return this.#store.completionTallies(userId);
   }
 
   /** One page of what a user may see: the history of every project and team they have now. */

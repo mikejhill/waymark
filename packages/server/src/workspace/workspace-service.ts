@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { keyBetween, type Notification } from "@waymark/core";
+import { formatIsoDate, keyBetween, type Notification } from "@waymark/core";
 import {
   applyCommand,
   checkAccess,
@@ -23,6 +23,7 @@ import {
   taskSchema,
   teamSchema,
   viewSchema,
+  timeZoneOf,
   withChange,
   type Applied,
   type Change,
@@ -266,6 +267,30 @@ export class WorkspaceService {
     }
   }
 
+  /** Count the tasks someone completed on the day they saw, and take back the ones reopened. */
+  #tally(
+    userId: string,
+    state: WorkspaceState,
+    command: Command,
+    entries: readonly ActivityDraft[],
+  ): void {
+    for (const { event, entityId, projectId } of entries) {
+      if (event === "completed") {
+        const day =
+          command.type === "complete" ? command.today : this.#today(state);
+        this.#store.insertCompletion(userId, day, entityId, projectId);
+      } else if (event === "reopened") {
+        this.#store.deleteLastCompletion(entityId);
+      }
+    }
+  }
+
+  /** Today's date where the user is. */
+  #today(state: WorkspaceState): string {
+    const now = this.#clock.now().getTime();
+    return formatIsoDate(timeZoneOf(state).local(now).date);
+  }
+
   /** Keep a command's changes: in the user's workspace, the history, and everyone else's copies. */
   #accept(
     userId: string,
@@ -274,10 +299,13 @@ export class WorkspaceService {
     { state: after, changes }: Applied,
   ): number {
     const rev = this.#persist(userId, before, changes);
-    this.record(userId, activityFor(before, after, command, changes));
+    const entries = activityFor(before, after, command, changes);
+    this.record(userId, entries);
+    this.#tally(userId, after, command, entries);
     for (const { id, entity } of changes) {
       if (entity === null) {
         this.#store.deleteActivityOf(id);
+        this.#store.forgetCompletionsOf(id);
       }
     }
     for (const other of recipients(before, after, changes, userId)) {

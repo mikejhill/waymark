@@ -1,6 +1,7 @@
 /** @file Account settings with their defaults. */
 
-import { TimeZone } from "@waymark/core";
+import { TimeZone, type ProgressPlan, type Weekday } from "@waymark/core";
+import { z } from "zod";
 
 import type { WorkspaceState } from "./state.js";
 
@@ -13,7 +14,13 @@ export const NO_AUTO_REMINDER = "off";
 /** A setting's value, or undefined when it was never set. */
 function valueOf(
   state: WorkspaceState,
-  id: "timeZone" | "autoReminder" | "email" | "dailyPlan" | "mutedNews",
+  id:
+    | "timeZone"
+    | "autoReminder"
+    | "email"
+    | "dailyPlan"
+    | "mutedNews"
+    | "progress",
 ): string | undefined {
   const setting = state.setting.get(id);
   return setting?.deletedAt === null ? setting.value : undefined;
@@ -58,5 +65,42 @@ export function timeZoneOf(state: WorkspaceState): TimeZone {
     return new TimeZone(timeZoneNameOf(state) ?? "UTC");
   } catch {
     return new TimeZone("UTC");
+  }
+}
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const goalCount = z.number().int().min(0).max(999);
+
+/** What the `progress` setting holds, as JSON. */
+const progressSchema = z.object({
+  on: z.boolean(),
+  goals: z
+    .array(z.object({ from: day, daily: goalCount, weekly: goalCount }))
+    .min(1),
+  daysOff: z.array(
+    z
+      .number()
+      .int()
+      .min(0)
+      .max(6)
+      .transform((value) => value as Weekday),
+  ),
+  breaks: z.array(z.object({ from: day, to: day.nullable() })),
+});
+
+/** A person's plan, and whether they want to see progress at all. */
+export interface ProgressSetting extends ProgressPlan {
+  readonly on: boolean;
+}
+
+/** The stored plan, or null when progress was never turned on or the value is unreadable. */
+export function progressSettingOf(
+  state: WorkspaceState,
+): ProgressSetting | null {
+  try {
+    const value: unknown = JSON.parse(valueOf(state, "progress") ?? "null");
+    return progressSchema.safeParse(value).data ?? null;
+  } catch {
+    return null;
   }
 }

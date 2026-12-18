@@ -3,7 +3,7 @@
 import type { ReactElement } from "react";
 
 import { compareKeys, type Project, type Team } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { progressSettingOf, type WorkspaceState } from "@waymark/sync";
 
 import type { SyncStatus } from "../sync/index.js";
 import {
@@ -474,6 +474,13 @@ export function Sidebar(props: SidebarProps): ReactElement {
             current={props.current}
             label="History"
           />
+          {progressSettingOf(props.state)?.on === true ? (
+            <NavLink
+              to={{ kind: "progress" }}
+              current={props.current}
+              label="Progress"
+            />
+          ) : null}
           <NavLink
             to={{ kind: "trash" }}
             current={props.current}

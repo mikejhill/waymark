@@ -200,6 +200,8 @@ function SignedIn(
     [transport],
   );
 
+  const completions = useCallback(() => transport.completions(), [transport]);
+
   const people = useMemo(
     () => ({
       list: () => transport.people(),
@@ -247,6 +249,7 @@ function SignedIn(
         mail={mail}
         feed={feed}
         history={history}
+        completions={completions}
       />
     </EngineContext.Provider>
   );

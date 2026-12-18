@@ -587,7 +587,8 @@ export function setSetting(
     | "autoReminder"
     | "email"
     | "dailyPlan"
-    | "mutedNews",
+    | "mutedNews"
+    | "progress",
   value: string,
 ): Command[] {
   if (context.state.setting.has(id)) {

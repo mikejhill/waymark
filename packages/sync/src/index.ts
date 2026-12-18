@@ -63,4 +63,6 @@ export {
   NO_AUTO_REMINDER,
   timeZoneNameOf,
   timeZoneOf,
+  progressSettingOf,
+  type ProgressSetting,
 } from "./settings.js";
