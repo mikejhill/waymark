@@ -315,6 +315,12 @@ test("UX-17 favorites, the home view, and archiving keep the legend tidy", async
       .getByRole("link", { name: "Garden" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Set as Home" }).click();
+  await expect(page.getByRole("button", { name: "Set as Home" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/#\/project\//);
   await page.getByRole("button", { name: "Archive", exact: true }).click();
