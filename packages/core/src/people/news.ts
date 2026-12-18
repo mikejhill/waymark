@@ -15,8 +15,9 @@ const SENTENCES: Readonly<
 
 /** What a notification says someone did, or null for a reminder or the daily plan. */
 export function newsText(notification: Notification): string | null {
-  const { event, actor, text } = notification;
-  return event === undefined
-    ? null
-    : SENTENCES[event](actor ?? "Someone", text ?? "");
+  const { event, actor = "Someone", text = "", teamId = null } = notification;
+  if (event === "shared" && teamId !== null) {
+    return `${actor} added you to this team`;
+  }
+  return event === undefined ? null : SENTENCES[event](actor, text);
 }

@@ -9,7 +9,7 @@ import {
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import { quoteName, type ViewRef } from "../workspace/index.js";
+import { quoteName, teamsOf, type ViewRef } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
 import { Backdrop } from "./overlays.js";
 
@@ -51,6 +51,9 @@ function viewItems(
       .map((project) =>
         go(project.id, project.name, { kind: "project", id: project.id }),
       ),
+    ...teamsOf(state).map((team) =>
+      go(team.id, team.name, { kind: "team", id: team.id }),
+    ),
     ...[...state.label.values()]
       .filter((label) => label.deletedAt === null)
       .map((label) =>

@@ -13,6 +13,7 @@ import {
   settingSchema,
   ENTITY_KINDS,
   emptyState,
+  folderSchema,
   labelSchema,
   memberSchema,
   projectSchema,
@@ -20,6 +21,7 @@ import {
   mutedNewsOf,
   signCommand,
   taskSchema,
+  teamSchema,
   viewSchema,
   withChange,
   type Change,
@@ -53,6 +55,8 @@ export interface ChangeSet {
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const SCHEMAS = {
+  team: teamSchema,
+  folder: folderSchema,
   task: taskSchema,
   project: projectSchema,
   member: memberSchema,

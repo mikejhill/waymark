@@ -15,31 +15,60 @@ const RANK: Readonly<Record<Role, number>> = {
 };
 
 /** Fields each member keeps for themselves, whatever the others do. */
-export const PERSONAL_FIELDS = {
+const PERSONAL_FIELDS: Readonly<
+  Partial<Record<EntityKind, readonly string[]>>
+> = {
+  team: ["order", "collapsed"],
+  folder: ["collapsed"],
   project: ["parentId", "order", "favorite", "collapsed"],
+  label: ["favorite"],
+  view: ["favorite"],
   section: ["collapsed"],
   task: ["collapsed"],
-} as const;
+};
 
-/** Everyone a project is shared with, its owner first; empty when it is not shared. */
-export function membersOf(state: WorkspaceState, projectId: string): Member[] {
+/** The fields of an entity each member keeps for themselves. In a team, everyone sees projects in the same order. */
+export function personalFields(
+  kind: EntityKind,
+  entity: Entity | null | undefined,
+): readonly string[] {
+  const teamId =
+    kind === "project" && entity !== null && entity !== undefined
+      ? new Map<string, unknown>(Object.entries(entity)).get("teamId")
+      : null;
+  return (teamId ?? null) === null
+    ? (PERSONAL_FIELDS[kind] ?? [])
+    : ["favorite", "collapsed"];
+}
+
+/** Everyone a space is shared with, its owner first; empty when it is not shared. */
+export function membersOfSpace(state: WorkspaceState, space: string): Member[] {
   return [...state.member.values()]
-    .filter((member) => member.projectId === projectId)
+    .filter((member) => member.projectId === space)
     .sort(
       (a, b) => RANK[b.role] - RANK[a.role] || a.name.localeCompare(b.name),
     );
 }
 
-/** A user's role in a project, or null when the project is not shared. */
-export function roleOf(
-  state: WorkspaceState,
-  projectId: string,
-  userId: string,
-): Role | null {
-  const members = membersOf(state, projectId);
+/** Everyone who has a project or team; for a project in a team, the team's members. */
+export function membersOf(state: WorkspaceState, id: string): Member[] {
+  return membersOfSpace(state, state.project.get(id)?.teamId ?? id);
+}
+
+/** A user's role among members, or null when there are none. */
+function roleAmong(members: readonly Member[], userId: string): Role | null {
   return members.length === 0
     ? null
     : (members.find((member) => member.userId === userId)?.role ?? "viewer");
+}
+
+/** A user's role in a project or team, or null when it is not shared. */
+export function roleOf(
+  state: WorkspaceState,
+  id: string,
+  userId: string,
+): Role | null {
+  return roleAmong(membersOf(state, id), userId);
 }
 
 /** The project a comment belongs to, directly or through its task. */
@@ -66,6 +95,35 @@ export function projectOf(
   return kind === "comment" ? (projectOfComment(state, id) ?? null) : null;
 }
 
+/** The team a folder, label, or view is in; null for other kinds and personal ones. */
+function teamOf(
+  state: WorkspaceState,
+  kind: EntityKind,
+  id: string,
+): string | null {
+  return kind === "folder" || kind === "label" || kind === "view"
+    ? (state[kind].get(id)?.teamId ?? null)
+    : null;
+}
+
+/**
+ * What an entity is shared as part of: its team, or else its project. Null for a personal
+ * entity or one that does not exist.
+ */
+export function spaceOf(
+  state: WorkspaceState,
+  kind: EntityKind,
+  id: string,
+): string | null {
+  if (kind === "team") {
+    return state.team.has(id) ? id : null;
+  }
+  const projectId = projectOf(state, kind, id);
+  return projectId === null
+    ? teamOf(state, kind, id)
+    : (state.project.get(projectId)?.teamId ?? projectId);
+}
+
 /** True when two versions of an entity differ only in the named fields, or in when they changed. */
 export function sameExcept(
   a: Entity | undefined,
@@ -85,16 +143,25 @@ export function sameExcept(
   );
 }
 
-/** Whether a change to a project needs its owner: deleting, archiving, or removing it. */
+/** Fields an editor may change where the others need the owner. */
+function editorFields(change: Change, before: Entity): readonly string[] {
+  const own = personalFields(change.kind, before);
+  if (change.kind === "team") {
+    return [...own, "name", "color"];
+  }
+  const details = [...own, "name", "description", "color"];
+  // Only a project outside a team has a personal place; in a team, editors arrange the shelf.
+  return own.includes("parentId")
+    ? details
+    : [...details, "order", "folderId", "archivedAt", "deletedAt"];
+}
+
+/** Whether a change needs the owner: ending a team or shared project, or taking a project out of its team. */
 function needsOwner(before: Entity | undefined, change: Change): boolean {
   return (
-    change.kind === "project" &&
-    !sameExcept(before, change.entity, [
-      ...PERSONAL_FIELDS.project,
-      "name",
-      "description",
-      "color",
-    ])
+    before !== undefined &&
+    (change.kind === "project" || change.kind === "team") &&
+    !sameExcept(before, change.entity, editorFields(change, before))
   );
 }
 
@@ -129,18 +196,12 @@ function mayChangeComment(
   );
 }
 
-/** True for a change to a project or what it holds, other than comments. */
-function isContent(
-  change: Change,
-): change is Extract<Change, { kind: keyof typeof PERSONAL_FIELDS }> {
-  return Object.hasOwn(PERSONAL_FIELDS, change.kind);
-}
-
-/** Whether a role may make one change. */
+/** Whether a role may make one change; `entity` is what it changes in the space, if it was there. */
 function mayChange(
   role: Role,
   before: WorkspaceState,
   change: Change,
+  entity: Entity | undefined,
   userId: string,
   touched: ReadonlySet<string>,
 ): boolean {
@@ -149,11 +210,8 @@ function mayChange(
     const owner = comment?.taskId ?? comment?.projectId ?? "";
     return mayChangeComment(role, comment, change, userId, touched.has(owner));
   }
-  if (!isContent(change)) {
-    return true;
-  }
-  const entity = before[change.kind].get(change.id);
-  if (sameExcept(entity, change.entity, PERSONAL_FIELDS[change.kind])) {
+  const own = personalFields(change.kind, entity);
+  if (sameExcept(entity, change.entity, own)) {
     return true;
   }
   return RANK[role] >= RANK[needsOwner(entity, change) ? "owner" : "editor"];
@@ -161,15 +219,15 @@ function mayChange(
 
 /** Why a change was refused. */
 const REFUSALS: Readonly<Record<Role, string>> = {
-  viewer: "You can view this shared project, but not change it",
-  commenter: "You can comment in this shared project, but not change it",
-  editor: "Only the project's owner can do that",
+  viewer: "You can view what is shared here, but not change it",
+  commenter: "You can comment on what is shared here, but not change it",
+  editor: "Only the owner can do that",
   owner: "People can change only their own comments",
 };
 
 /**
- * Check that a user may make these changes in every shared project they touch.
- * A task that moves is checked against the project it leaves and the one it enters.
+ * Check that a user may make these changes in every shared project and team they touch.
+ * Something that moves is checked against the space it leaves and the one it enters.
  * @throws CommandError when a role does not allow one of them.
  */
 export function checkAccess(
@@ -187,11 +245,18 @@ export function checkAccess(
       .map(({ id }) => id),
   );
   for (const change of changes) {
-    for (const state of [before, after]) {
-      const projectId = projectOf(state, change.kind, change.id);
+    const { kind, id } = change;
+    const from = spaceOf(before, kind, id);
+    for (const space of new Set([from, spaceOf(after, kind, id)])) {
       const role =
-        projectId === null ? null : roleOf(before, projectId, userId);
-      if (role !== null && !mayChange(role, before, change, userId, touched)) {
+        space === null
+          ? null
+          : roleAmong(membersOfSpace(before, space), userId);
+      const entity = space === from ? before[kind].get(id) : undefined;
+      if (
+        role !== null &&
+        !mayChange(role, before, change, entity, userId, touched)
+      ) {
         throw new CommandError("forbidden", REFUSALS[role]);
       }
     }

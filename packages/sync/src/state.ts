@@ -3,6 +3,7 @@
 import type {
   Comment,
   DisplaySettings,
+  Folder,
   Label,
   Member,
   Notification,
@@ -11,11 +12,14 @@ import type {
   Section,
   Setting,
   Task,
+  Team,
 } from "@waymark/core";
 
 /** Entities by kind. */
 export interface EntityMap {
   readonly task: Task;
+  readonly team: Team;
+  readonly folder: Folder;
   readonly project: Project;
   readonly member: Member;
   readonly section: Section;
@@ -35,6 +39,8 @@ export type Entity = EntityMap[EntityKind];
 
 /** Every entity kind, in dependency order (parents before children). */
 export const ENTITY_KINDS: readonly EntityKind[] = [
+  "team",
+  "folder",
   "project",
   "member",
   "section",
@@ -63,6 +69,8 @@ export function emptyState(userId = ""): WorkspaceState {
   return {
     userId,
     task: new Map(),
+    team: new Map(),
+    folder: new Map(),
     project: new Map(),
     member: new Map(),
     section: new Map(),

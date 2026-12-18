@@ -2,13 +2,20 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
-import type { Member, Project, Role } from "@waymark/core";
+import type { Member, Role } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
 
 import type { Person } from "../sync/index.js";
 import { useController } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
 import { Backdrop } from "./overlays.js";
+
+/** What is shared: a project, or a team with everything in it. */
+export interface Shareable {
+  readonly kind: "project" | "team";
+  readonly id: string;
+  readonly name: string;
+}
 
 /** Roles an owner can give, and what each allows. */
 const ROLES: readonly (readonly [Role, string])[] = [
@@ -43,7 +50,7 @@ function RoleSelect(props: {
   );
 }
 
-/** One member, with their role to change when the reader owns the project. */
+/** One member, with their role to change when the reader owns what is shared. */
 function MemberRow(props: {
   readonly member: Member;
   readonly manage: boolean;
@@ -102,8 +109,8 @@ function AddMember(props: {
   if (person === undefined) {
     return (
       <p className="hint">
-        Everyone on this server already has this project. To invite more people,
-        press your name in the sidebar.
+        Everyone on this server is already here. To invite more people, press
+        your name in the sidebar.
       </p>
     );
   }
@@ -137,12 +144,12 @@ function AddMember(props: {
 
 /** The dialog. */
 function ShareDialog(props: {
-  readonly project: Project;
+  readonly space: Shareable;
   readonly members: readonly Member[];
   readonly onClose: () => void;
 }): ReactElement {
   const { sharing, user, navigate } = useController();
-  const { project, members, onClose } = props;
+  const { space, members, onClose } = props;
   const [error, setError] = useState<string | null>(null);
   const close = useFocusOnMount<HTMLButtonElement>();
   useEffect(() => {
@@ -171,9 +178,9 @@ function ShareDialog(props: {
         className="dialog share"
         role="dialog"
         aria-modal="true"
-        aria-label={`Share ${project.name}`}
+        aria-label={`Share ${space.name}`}
       >
-        <h2>Share {project.name}</h2>
+        <h2>Share {space.name}</h2>
         <ul>
           {members.map((member) => (
             <MemberRow
@@ -181,10 +188,10 @@ function ShareDialog(props: {
               member={member}
               manage={owned}
               onRole={(role) => {
-                run(sharing.setRole(project.id, member.userId, role));
+                run(sharing.setRole(space.id, member.userId, role));
               }}
               onRemove={() => {
-                run(sharing.remove(project.id, member.userId));
+                run(sharing.remove(space.id, member.userId));
               }}
             />
           ))}
@@ -193,7 +200,7 @@ function ShareDialog(props: {
           <AddMember
             members={members}
             onAdd={(userId, role) => {
-              run(sharing.add(project.id, userId, role));
+              run(sharing.add(space.id, userId, role));
             }}
           />
         ) : (
@@ -201,12 +208,12 @@ function ShareDialog(props: {
             type="button"
             className="danger"
             onClick={() => {
-              run(sharing.remove(project.id, user.id), () => {
+              run(sharing.remove(space.id, user.id), () => {
                 navigate({ kind: "builtin", id: "inbox" });
               });
             }}
           >
-            Leave Project
+            {space.kind === "team" ? "Leave Team" : "Leave Project"}
           </button>
         )}
         {error === null ? null : (
@@ -231,11 +238,11 @@ function ShareDialog(props: {
 
 /** The button that opens the dialog, which says how many people have the project. */
 export function ShareButton(props: {
-  readonly project: Project;
+  readonly space: Shareable;
   readonly state: WorkspaceState;
 }): ReactElement {
   const [open, setOpen] = useState(false);
-  const members = membersOf(props.state, props.project.id);
+  const members = membersOf(props.state, props.space.id);
   return (
     <>
       <button
@@ -249,7 +256,7 @@ export function ShareButton(props: {
       </button>
       {open ? (
         <ShareDialog
-          project={props.project}
+          space={props.space}
           members={members}
           onClose={() => {
             setOpen(false);

@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactElement, type Ref } from "react";
 
 import type { Project } from "@waymark/core";
-import { roleOf, type WorkspaceState } from "@waymark/sync";
+import type { WorkspaceState } from "@waymark/sync";
 
 import {
   addSection,
@@ -12,6 +12,7 @@ import {
   commentsOn,
   hashOf,
   homeView,
+  isOwner,
   setArchived,
   setHomeView,
   toggleFavorite,
@@ -35,6 +36,12 @@ import { ListText, type TextMode } from "./list-text.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { ShareButton } from "./share-dialog.js";
 import { TaskTable } from "./task-table.js";
+import {
+  OfferSelect,
+  PlaceSelect,
+  TeamActions,
+  TeamFolders,
+} from "./team-actions.js";
 
 /** View pane settings. */
 export interface ViewPaneProps {
@@ -159,6 +166,9 @@ function PlaceActions(props: {
           {target.favorite ? "Unfavorite" : "Favorite"}
         </button>
       )}
+      {target === null || target.kind === "project" ? null : (
+        <OfferSelect kind={target.kind} id={target.id} state={props.state} />
+      )}
       {canBeHome && homeView(props.state) !== hash ? (
         <button
           type="button"
@@ -177,8 +187,8 @@ function PlaceActions(props: {
   );
 }
 
-/** Archive or delete a project, which only its owner can do. */
-function OwnerActions(props: { readonly project: Project }): ReactElement {
+/** Archive or delete a project. */
+function EndingActions(props: { readonly project: Project }): ReactElement {
   const controller = useController();
   const { project } = props;
   return (
@@ -216,7 +226,37 @@ function OwnerActions(props: { readonly project: Project }): ReactElement {
   );
 }
 
-/** Rename, add a section, or delete the project a view shows. */
+/** Place, rename, or end a project other than the Inbox. */
+function ProjectChanges(props: {
+  readonly project: Project;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const controller = useController();
+  const { project, state } = props;
+  // A team's editors share the shelf; a project shared by itself is its owner's to end.
+  const mayEnd =
+    isOwner(state, project.id) || (project.teamId ?? null) !== null;
+  return (
+    <>
+      <PlaceSelect project={project} state={state} />
+      <InlineInput
+        label="Rename"
+        className="quiet small"
+        placeholder="Project name"
+        initial={project.name}
+        onSubmit={(name) => {
+          controller.run(
+            rename(controller.context(), "project", project.id, name),
+            "Renamed project",
+          );
+        }}
+      />
+      {mayEnd ? <EndingActions project={project} /> : null}
+    </>
+  );
+}
+
+/** Share, add a section to, or change the project a view shows. */
 function ProjectActions(props: {
   readonly projectId: string;
   readonly state: WorkspaceState;
@@ -226,44 +266,31 @@ function ProjectActions(props: {
   if (project === undefined) {
     return null;
   }
-  const owned =
-    (roleOf(props.state, project.id, controller.user.id) ?? "owner") ===
-    "owner";
-  const editable = mayEdit(props.state, project.id);
+  const { id, name, isInbox } = project;
+  const editable = mayEdit(props.state, id);
   return (
     <div className="project-actions">
-      {project.isInbox ? null : (
-        <ShareButton project={project} state={props.state} />
+      {isInbox || (project.teamId ?? null) !== null ? null : (
+        <ShareButton
+          space={{ kind: "project", id, name }}
+          state={props.state}
+        />
       )}
       {editable ? (
         <InlineInput
           label="Add Section"
           className="quiet small"
           placeholder="Section name"
-          onSubmit={(name) => {
+          onSubmit={(text) => {
             controller.run(
-              addSection(controller.context(), project.id, name),
+              addSection(controller.context(), id, text),
               "Added section",
             );
           }}
         />
       ) : null}
-      {project.isInbox || !editable ? null : (
-        <>
-          <InlineInput
-            label="Rename"
-            className="quiet small"
-            placeholder="Project name"
-            initial={project.name}
-            onSubmit={(name) => {
-              controller.run(
-                rename(controller.context(), "project", project.id, name),
-                "Renamed project",
-              );
-            }}
-          />
-          {owned ? <OwnerActions project={project} /> : null}
-        </>
+      {isInbox || !editable ? null : (
+        <ProjectChanges project={project} state={props.state} />
       )}
     </div>
   );
@@ -311,6 +338,9 @@ function ViewActions(
       ) : null}
       {viewRef.kind === "project" ? (
         <ProjectActions projectId={viewRef.id} state={state} />
+      ) : null}
+      {viewRef.kind === "team" ? (
+        <TeamActions teamId={viewRef.id} state={state} />
       ) : null}
     </div>
   );
@@ -387,12 +417,28 @@ function ProjectNotices(props: {
   );
 }
 
-/** Whether a view takes new tasks. */
+/** What a project or team shows above its tasks. */
+function AboveTasks(props: {
+  readonly viewRef: ViewRef;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const { viewRef, state } = props;
+  if (viewRef.kind === "team") {
+    return <TeamFolders teamId={viewRef.id} state={state} />;
+  }
+  return viewRef.kind === "project" ? (
+    <>
+      <ProjectNotices projectId={viewRef.id} state={state} />
+      <ProjectComments projectId={viewRef.id} state={state} />
+    </>
+  ) : null;
+}
+
+/** Whether a view takes new tasks; a team's view does not say which project they would go to. */
 function takesTasks(props: ViewPaneProps): boolean {
   const { view, viewRef, state } = props;
   return (
-    viewRef.kind !== "trash" &&
-    viewRef.kind !== "completed" &&
+    !["trash", "completed", "team"].includes(viewRef.kind) &&
     mayEdit(state, view.defaults.projectId)
   );
 }
@@ -422,12 +468,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         />
       </header>
       <QueryBar view={view} viewRef={viewRef} />
-      {viewRef.kind === "project" ? (
-        <ProjectNotices projectId={viewRef.id} state={state} />
-      ) : null}
-      {viewRef.kind === "project" ? (
-        <ProjectComments projectId={viewRef.id} state={state} />
-      ) : null}
+      <AboveTasks viewRef={viewRef} state={state} />
       {!takesTasks(props) ? null : (
         <CaptureLine
           context={context}

@@ -5,6 +5,7 @@ import {
   NEWS_EVENTS,
   REACTIONS,
   type DisplaySettings,
+  type Folder,
   type Label,
   type Member,
   type Notification,
@@ -14,6 +15,7 @@ import {
   type Section,
   type Setting,
   type Task,
+  type Team,
 } from "@waymark/core";
 import { z } from "zod";
 
@@ -101,6 +103,24 @@ export const taskSchema = z.object({
   collapsed: z.boolean(),
 }) satisfies z.ZodType<Task>;
 
+/** A team. */
+export const teamSchema = z.object({
+  ...base,
+  name: z.string().min(1).max(120),
+  color,
+  order: orderKey,
+  collapsed: z.boolean(),
+}) satisfies z.ZodType<Team>;
+
+/** A folder in a team. */
+export const folderSchema = z.object({
+  ...base,
+  teamId: id,
+  name: z.string().min(1).max(120),
+  order: orderKey,
+  collapsed: z.boolean(),
+}) satisfies z.ZodType<Folder>;
+
 /** A project. */
 export const projectSchema = z.object({
   ...base,
@@ -110,12 +130,14 @@ export const projectSchema = z.object({
   parentId: id.nullable(),
   order: orderKey,
   isInbox: z.boolean(),
+  teamId: id.nullable().optional(),
+  folderId: id.nullable().optional(),
   favorite: z.boolean(),
   archivedAt: timestamp.nullable(),
   collapsed: z.boolean(),
 }) satisfies z.ZodType<Project>;
 
-/** One person a project is shared with. */
+/** One person a project or team is shared with. */
 export const memberSchema = z.object({
   ...base,
   projectId: id,
@@ -138,6 +160,7 @@ export const sectionSchema = z.object({
 export const labelSchema = z.object({
   ...base,
   name: z.string().regex(/^[^\s@#{}]{1,60}$/),
+  teamId: id.nullable().optional(),
   color,
   order: orderKey,
   favorite: z.boolean(),
@@ -217,6 +240,7 @@ export const notificationSchema = z.object({
   actor: z.string().max(60).optional(),
   text: z.string().max(500).optional(),
   projectId: id.nullable().optional(),
+  teamId: id.nullable().optional(),
   taskId: id.nullable(),
   title: z.string().min(1).max(500),
   at: timestamp,
@@ -243,6 +267,7 @@ export const viewSchema = z.object({
   ...base,
   name: z.string().min(1).max(60),
   query: z.string().min(1).max(1024),
+  teamId: id.nullable().optional(),
   color,
   order: orderKey,
   favorite: z.boolean(),

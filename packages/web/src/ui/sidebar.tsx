@@ -2,7 +2,7 @@
 
 import type { ReactElement } from "react";
 
-import { compareKeys, type Project } from "@waymark/core";
+import { compareKeys, type Project, type Team } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { SyncStatus } from "../sync/index.js";
@@ -10,10 +10,14 @@ import {
   addLabel,
   addProject,
   archivedProjects,
+  contentsOfTeam,
   favoritesOf,
   hashOf,
+  mayEdit,
   resolveView,
+  teamsOf,
   todayCount,
+  toggleFold,
   unreadNotifications,
   type ViewRef,
 } from "../workspace/index.js";
@@ -63,7 +67,7 @@ function NavLink(props: {
   );
 }
 
-/** Live, unarchived, non-Inbox projects as a depth-first list. */
+/** Live, unarchived, non-Inbox projects outside teams, as a depth-first list. */
 function projectTree(
   state: WorkspaceState,
 ): { project: Project; depth: number }[] {
@@ -72,6 +76,7 @@ function projectTree(
       (project) =>
         project.deletedAt === null &&
         project.archivedAt === null &&
+        (project.teamId ?? null) === null &&
         !project.isInbox,
     )
     .sort((a, b) => compareKeys(a.order, b.order));
@@ -86,6 +91,13 @@ function projectTree(
         ...visit(project.id, depth + 1),
       ]);
   return visit(null, 0);
+}
+
+/** Whether a label or view is the user's own rather than a team's. */
+function isPersonal(entity: {
+  readonly teamId?: string | null | undefined;
+}): boolean {
+  return (entity.teamId ?? null) === null;
 }
 
 /** The status line at the bottom of the sidebar (P3: honest about sync). */
@@ -216,14 +228,137 @@ function Projects(props: SidebarProps): ReactElement {
   );
 }
 
-/** Labels and saved views. */
+/** A button that folds or unfolds a team or folder. */
+function Fold(props: {
+  readonly kind: "team" | "folder";
+  readonly id: string;
+  readonly name: string;
+  readonly collapsed: boolean;
+}): ReactElement {
+  const controller = useController();
+  const { kind, id, name, collapsed } = props;
+  return (
+    <button
+      type="button"
+      className="fold"
+      aria-expanded={!collapsed}
+      aria-label={kind === "team" ? `Show What Is in ${name}` : name}
+      onClick={() => {
+        controller.run(toggleFold(controller.context(), kind, id), null);
+      }}
+    >
+      <span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
+      {kind === "folder" ? <span>{name}</span> : null}
+    </button>
+  );
+}
+
+/** Everything in a team: loose projects, folders, then its views and labels. */
+function TeamPlaces(
+  props: SidebarProps & { readonly teamId: string },
+): ReactElement {
+  const { current } = props;
+  const { loose, shelves, labels, views } = contentsOfTeam(
+    props.state,
+    props.teamId,
+  );
+  const link = (project: Project, depth: number): ReactElement => (
+    <NavLink
+      key={project.id}
+      to={{ kind: "project", id: project.id }}
+      current={current}
+      label={project.name}
+      depth={depth}
+    />
+  );
+  return (
+    <ul>
+      {loose.map((project) => link(project, 0))}
+      {shelves.map(({ folder, projects }) => (
+        <li key={folder.id}>
+          <Fold
+            kind="folder"
+            id={folder.id}
+            name={folder.name}
+            collapsed={folder.collapsed}
+          />
+          {folder.collapsed || projects.length === 0 ? null : (
+            <ul>{projects.map((project) => link(project, 1))}</ul>
+          )}
+        </li>
+      ))}
+      {views.map((view) => (
+        <NavLink
+          key={view.id}
+          to={{ kind: "saved", id: view.id }}
+          current={current}
+          label={view.name}
+        />
+      ))}
+      {labels.map((label) => (
+        <NavLink
+          key={label.id}
+          to={{ kind: "label", name: label.name }}
+          current={current}
+          label={`@${label.name}`}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** One team, with a button to add a project to it. */
+function TeamSection(
+  props: SidebarProps & { readonly team: Team },
+): ReactElement {
+  const controller = useController();
+  const { team, state } = props;
+  const to: ViewRef = { kind: "team", id: team.id };
+  const active = hashOf(to) === hashOf(props.current);
+  return (
+    <nav aria-label={team.name}>
+      <h2 className="nav-heading team-heading">
+        <Fold
+          kind="team"
+          id={team.id}
+          name={team.name}
+          collapsed={team.collapsed}
+        />
+        <a
+          href={hashOf(to)}
+          className={active ? "active" : undefined}
+          aria-current={active ? "page" : undefined}
+        >
+          {team.name}
+        </a>
+        {mayEdit(state, team.id) ? (
+          <InlineInput
+            label="+"
+            className="quiet small"
+            placeholder="Project name"
+            onSubmit={(name) => {
+              controller.run(
+                addProject(controller.context(), name, null, team.id),
+                "Added project",
+                { silent: true },
+              );
+            }}
+          />
+        ) : null}
+      </h2>
+      {team.collapsed ? null : <TeamPlaces {...props} teamId={team.id} />}
+    </nav>
+  );
+}
+
+/** Labels and saved views outside teams. */
 function LabelsAndViews(props: SidebarProps): ReactElement {
   const controller = useController();
   const labels = [...props.state.label.values()]
-    .filter((label) => label.deletedAt === null)
+    .filter((label) => label.deletedAt === null && isPersonal(label))
     .sort((a, b) => compareKeys(a.order, b.order));
   const views = [...props.state.view.values()]
-    .filter((view) => view.deletedAt === null)
+    .filter((view) => view.deletedAt === null && isPersonal(view))
     .sort((a, b) => compareKeys(a.order, b.order));
   return (
     <>
@@ -323,6 +458,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
       </nav>
       <Favorites {...props} />
       <Projects {...props} />
+      {teamsOf(props.state).map((team) => (
+        <TeamSection key={team.id} {...props} team={team} />
+      ))}
       <LabelsAndViews {...props} />
       <div className="sidebar-footer">
         <ul>

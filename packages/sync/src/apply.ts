@@ -11,6 +11,7 @@ import {
 } from "@waymark/core";
 
 import type { Command, PutTarget, UpdateTarget } from "./commands.js";
+import { membersOf } from "./access.js";
 import { CommandError } from "./errors.js";
 import {
   ENTITY_KINDS,
@@ -123,58 +124,87 @@ function subProjects(state: WorkspaceState, projectId: string): string[] {
   return ids;
 }
 
+/** Every entity of a kind that passes a test, as changes that keep it as it is. */
+function those<K extends EntityKind>(
+  state: WorkspaceState,
+  kind: K,
+  test: (entity: EntityMap[K]) => boolean,
+): Change[] {
+  const entities: Entities = state;
+  const map: ReadonlyMap<string, EntityMap[K]> = entities[kind];
+  return [...map.values()]
+    .filter(test)
+    .map((entity) => changeOf(kind, entity.id, entity));
+}
+
+/** Projects with their sections and tasks. */
+function withContents(
+  state: WorkspaceState,
+  projectIds: readonly string[],
+): Change[] {
+  const ids = new Set(projectIds);
+  return [
+    ...those(state, "project", ({ id }) => ids.has(id)),
+    ...those(state, "section", ({ projectId }) => ids.has(projectId)),
+    ...those(state, "task", ({ projectId }) => ids.has(projectId)),
+  ];
+}
+
+/** Everything in a team. */
+function teamContents(state: WorkspaceState, teamId: string): Change[] {
+  const inTeam = (entity: {
+    readonly teamId?: string | null | undefined;
+  }): boolean => entity.teamId === teamId;
+  return [
+    ...those(state, "folder", inTeam),
+    ...those(state, "label", inTeam),
+    ...those(state, "view", inTeam),
+    ...withContents(
+      state,
+      [...state.project.values()].filter(inTeam).map(({ id }) => id),
+    ),
+  ];
+}
+
+/** What an entity holds, which goes to the trash and back with it. */
+function contentsOf(
+  state: WorkspaceState,
+  kind: EntityKind,
+  id: string,
+): Change[] {
+  if (kind === "team") {
+    return teamContents(state, id);
+  }
+  if (kind === "project") {
+    return withContents(state, [id, ...subProjects(state, id)]);
+  }
+  if (kind === "section") {
+    return those(state, "task", ({ sectionId }) => sectionId === id);
+  }
+  const ids = new Set(kind === "task" ? descendants(state, id) : []);
+  return those(state, "task", (task) => ids.has(task.id));
+}
+
 /** Every entity a delete, restore, or purge of `kind`/`id` also affects, the entity itself first. */
 function dependents(
   state: WorkspaceState,
   kind: EntityKind,
   id: string,
 ): Change[] {
-  const refs: Change[] = [];
-  const add = <K extends EntityKind>(
-    k: K,
-    entity: EntityMap[K] | undefined,
-  ): void => {
-    if (entity !== undefined) {
-      refs.push(changeOf(k, entity.id, entity));
-    }
-  };
-  if (kind === "task") {
-    for (const taskId of [id, ...descendants(state, id)]) {
-      add("task", state.task.get(taskId));
-    }
-  } else if (kind === "project") {
-    const projects = [id, ...subProjects(state, id)];
-    for (const projectId of projects) {
-      add("project", state.project.get(projectId));
-    }
-    for (const section of [...state.section.values()].filter((s) =>
-      projects.includes(s.projectId),
-    )) {
-      add("section", section);
-    }
-    for (const task of [...state.task.values()].filter((t) =>
-      projects.includes(t.projectId),
-    )) {
-      add("task", task);
-    }
-  } else if (kind === "section") {
-    add("section", state.section.get(id));
-    for (const task of [...state.task.values()].filter(
-      (t) => t.sectionId === id,
-    )) {
-      add("task", task);
-    }
-  } else {
-    add(kind, state[kind].get(id));
-  }
+  const refs = [
+    ...those(state, kind, (entity) => entity.id === id),
+    ...contentsOf(state, kind, id).filter(
+      (change) => change.kind !== kind || change.id !== id,
+    ),
+  ];
   return [...refs, ...attachedTo(state, refs)];
 }
 
-/** Comments and notifications of the tasks and projects among `refs`, which go with them to the trash and back. */
+/** Comments and notifications of the tasks, projects, and team among `refs`, which go with them to the trash and back. */
 function attachedTo(state: WorkspaceState, refs: readonly Change[]): Change[] {
   const owners = new Set(
     refs
-      .filter((ref) => ref.kind === "task" || ref.kind === "project")
+      .filter(({ kind }) => ["task", "project", "team"].includes(kind))
       .map((ref) => ref.id),
   );
   if (owners.size === 0) {
@@ -184,7 +214,9 @@ function attachedTo(state: WorkspaceState, refs: readonly Change[]): Change[] {
     .filter((comment) => owners.has(comment.taskId ?? comment.projectId ?? ""))
     .map((comment) => changeOf("comment", comment.id, comment));
   const notifications = [...state.notification.values()]
-    .filter(({ taskId, projectId }) => owners.has(taskId ?? projectId ?? ""))
+    .filter(({ taskId, projectId, teamId }) =>
+      owners.has(taskId ?? projectId ?? teamId ?? ""),
+    )
     .map((notification) =>
       changeOf("notification", notification.id, notification),
     );
@@ -269,6 +301,17 @@ function applyRestore(
   }
 }
 
+/** Leave the projects of a folder that is gone in their team. */
+function emptyFolder(draft: Draft, folderId: string): void {
+  for (const project of draft.state.project.values()) {
+    if (project.folderId === folderId) {
+      draft.set(
+        changeOf("project", project.id, { ...project, folderId: null }),
+      );
+    }
+  }
+}
+
 /** Apply `purge`: remove the entity and its dependents permanently. */
 function applyPurge(draft: Draft, kind: EntityKind, id: string): void {
   if (kind === "project" && draft.require("project", id).isInbox) {
@@ -284,6 +327,9 @@ function applyPurge(draft: Draft, kind: EntityKind, id: string): void {
   }
   for (const change of purged) {
     draft.set(changeOf(change.kind, change.id, null));
+  }
+  if (kind === "folder") {
+    emptyFolder(draft, id);
   }
 }
 
@@ -435,23 +481,30 @@ function applyReact(
   });
 }
 
-/** Clear the assignee of each changed task whose project that person does not have. */
+/** The tasks a draft touched: changed ones, and those in changed projects, which may have new members. */
+function touchedTasks(draft: Draft): Task[] {
+  const ids = new Set(
+    draft.changes
+      .filter(({ kind }) => kind === "task" || kind === "project")
+      .map(({ id }) => id),
+  );
+  return ids.size === 0
+    ? []
+    : [...draft.state.task.values()].filter(
+        (task) => ids.has(task.id) || ids.has(task.projectId),
+      );
+}
+
+/** Clear the assignee of each touched task whose project that person does not have. */
 function settleAssignees(draft: Draft): void {
-  for (const { kind, entity } of draft.changes) {
-    if (kind !== "task" || (entity?.assigneeId ?? null) === null) {
-      continue;
-    }
-    const known = [...draft.state.member.values()].some(
-      (member) =>
-        member.projectId === entity?.projectId &&
-        member.userId === entity.assigneeId,
-    );
-    if (entity !== null && !known) {
-      draft.set({
-        kind,
-        id: entity.id,
-        entity: { ...entity, assigneeId: null },
-      });
+  for (const task of touchedTasks(draft)) {
+    const known =
+      (task.assigneeId ?? null) === null ||
+      membersOf(draft.state, task.projectId).some(
+        (member) => member.userId === task.assigneeId,
+      );
+    if (!known) {
+      draft.set(changeOf("task", task.id, { ...task, assigneeId: null }));
     }
   }
 }

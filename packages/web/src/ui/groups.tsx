@@ -108,6 +108,8 @@ export function emptyMessage(ref: ViewRef): string {
       return "The trash is empty. Deleted items stay here for 30 days.";
     case "completed":
       return "Nothing completed yet. Finished tasks gather here.";
+    case "team":
+      return "No open tasks in this team.";
     case "project":
     case "label":
     case "saved":
@@ -181,7 +183,9 @@ function Group(
             today={props.today}
             selected={node.task.id === props.selectedId}
             marked={props.marked.has(node.task.id)}
-            showProject={props.viewRef.kind !== "project"}
+            showProject={
+              props.viewRef.kind !== "project" && group.drop?.kind !== "project"
+            }
             trashed={props.viewRef.kind === "trash"}
             dropBefore={
               hint?.groupKey === group.key && hint.beforeId === node.task.id

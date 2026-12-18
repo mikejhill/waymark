@@ -29,6 +29,7 @@ import {
   searchTerm,
   sectionTerm,
   subtaskTerm,
+  teamTerm,
   unassignedTerm,
   uncompletableTerm,
   type DateOp,
@@ -261,6 +262,9 @@ function parseTerm(raw: string, start: number, context: DateContext): Term {
   }
   if (lower.startsWith("search:")) {
     return searchTerm(raw.slice(raw.indexOf(":") + 1).trim());
+  }
+  if (lower.startsWith("team:")) {
+    return teamTerm(namePattern(raw.slice(raw.indexOf(":") + 1)));
   }
   const term =
     sigilTerm(raw) ??

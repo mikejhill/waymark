@@ -12,6 +12,7 @@ import {
   snoozeUntil,
   toggleComplete,
   unreadNotifications,
+  type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
@@ -50,18 +51,25 @@ function runRead(controller: Controller, notification: Notification): void {
   controller.run(markRead(controller.context(), [notification]), null);
 }
 
-/** Go to what a notification is about: its task, its project, or Today for the daily plan. */
+/** The view a notification without a task is about; Today for the daily plan. */
+function subjectView(notification: Notification): ViewRef {
+  const { projectId = null, teamId = null } = notification;
+  if (teamId !== null) {
+    return { kind: "team", id: teamId };
+  }
+  return projectId === null
+    ? { kind: "builtin", id: "today" }
+    : { kind: "project", id: projectId };
+}
+
+/** Go to what a notification is about: its task, or else its project, team, or Today. */
 function runOpen(controller: Controller, notification: Notification): void {
   runRead(controller, notification);
-  const { taskId, projectId = null } = notification;
+  const { taskId } = notification;
   if (taskId !== null) {
     controller.openTask(taskId);
   } else {
-    controller.navigate(
-      projectId === null
-        ? { kind: "builtin", id: "today" }
-        : { kind: "project", id: projectId },
-    );
+    controller.navigate(subjectView(notification));
   }
 }
 

@@ -3,10 +3,13 @@
 export {
   checkAccess,
   membersOf,
+  membersOfSpace,
   projectOf,
+  personalFields,
   roleOf,
   sameExcept,
   signCommand,
+  spaceOf,
 } from "./access.js";
 export { applyCommand, inverseOf, type Applied } from "./apply.js";
 export {
@@ -21,12 +24,14 @@ export { isActiveTask, isMine, planFor, type DailyPlan } from "./plan.js";
 export { CommandError, type CommandErrorCode } from "./errors.js";
 export {
   dueSchema,
+  folderSchema,
   labelSchema,
   memberSchema,
   projectSchema,
   recurrenceSchema,
   sectionSchema,
   taskSchema,
+  teamSchema,
   viewSchema,
   commentSchema,
   notificationSchema,

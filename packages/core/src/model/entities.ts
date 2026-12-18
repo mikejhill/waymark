@@ -66,16 +66,36 @@ export interface Project extends EntityBase {
   readonly parentId: string | null;
   readonly order: string;
   readonly isInbox: boolean;
+  /** The team it belongs to, with the folder it is in there. */
+  readonly teamId?: string | null | undefined;
+  readonly folderId?: string | null | undefined;
   readonly favorite: boolean;
   readonly archivedAt: string | null;
+  readonly collapsed: boolean;
+}
+
+/** A space that people share, holding projects, folders, labels, and saved views. */
+export interface Team extends EntityBase {
+  readonly name: string;
+  readonly color: string;
+  readonly order: string;
+  readonly collapsed: boolean;
+}
+
+/** A shelf for projects inside a team. */
+export interface Folder extends EntityBase {
+  readonly teamId: string;
+  readonly name: string;
+  readonly order: string;
   readonly collapsed: boolean;
 }
 
 /** What someone may do in a shared project: everything, edit, comment, or only look. */
 export type Role = "owner" | "editor" | "commenter" | "viewer";
 
-/** One person a project is shared with. An unshared project has no members. */
+/** One person a project or team is shared with. An unshared one has no members. */
 export interface Member extends EntityBase {
+  /** The project, or the team, which then stands for every project in it. */
   readonly projectId: string;
   readonly userId: string;
   readonly name: string;
@@ -93,6 +113,8 @@ export interface Section extends EntityBase {
 
 /** A label that tasks reference by name. */
 export interface Label extends EntityBase {
+  /** The team it is offered to; missing for a personal one. */
+  readonly teamId?: string | null | undefined;
   readonly name: string;
   readonly color: string;
   readonly order: string;
@@ -101,6 +123,8 @@ export interface Label extends EntityBase {
 
 /** A saved query shown as a view. */
 export interface SavedView extends EntityBase {
+  /** The team it is offered to; missing for a personal one. */
+  readonly teamId?: string | null | undefined;
   readonly name: string;
   readonly query: string;
   readonly color: string;
@@ -161,7 +185,9 @@ export interface Notification extends EntityBase {
   readonly text?: string | undefined;
   /** The project the news is about, when it is not about a task. */
   readonly projectId?: string | null | undefined;
-  /** The task to act on, or null for the daily plan and news about a project. */
+  /** The team the news is about. */
+  readonly teamId?: string | null | undefined;
+  /** The task to act on, or null for the daily plan and news about a project or team. */
   readonly taskId: string | null;
   /** The task's title when the reminder went off, or what the plan holds. */
   readonly title: string;
