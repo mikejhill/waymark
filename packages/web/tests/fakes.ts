@@ -24,6 +24,8 @@ import {
   type SnapshotStorage,
   type Timers,
   type Transport,
+  type BackupReport,
+  type ImportSummary,
 } from "../src/sync/index.js";
 
 export const NOW = new Date(2026, 11, 17, 9, 30);
@@ -48,6 +50,21 @@ export const INBOX: Project = {
 
 /** A server that applies commands like the real one, with switches for failures. */
 export class FakeServer implements Transport {
+  /** Nothing to import. */
+  importArchive(): Promise<ImportSummary> {
+    return Promise.resolve({ projects: 0, tasks: 0, comments: 0, files: 0 });
+  }
+
+  /** No backups. */
+  backups(): Promise<BackupReport> {
+    return Promise.resolve({ dir: "", keep: 0, backups: [] });
+  }
+
+  /** No backups. */
+  makeBackup(): Promise<BackupReport> {
+    return this.backups();
+  }
+
   state: WorkspaceState = withChange(emptyState(), {
     kind: "project",
     id: INBOX.id,

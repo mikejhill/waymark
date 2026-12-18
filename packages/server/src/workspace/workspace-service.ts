@@ -25,6 +25,7 @@ import {
   templateSchema,
   viewSchema,
   timeZoneOf,
+  validateChanges,
   withChange,
   type Applied,
   type Change,
@@ -235,6 +236,15 @@ export class WorkspaceService {
     if (changes.length > 0) {
       this.#persist(userId, this.state(userId), changes);
     }
+  }
+
+  /**
+   * Write changes that came from outside, such as an import. Call inside `atomically`.
+   * @throws CommandError when they break a rule of the workspace.
+   */
+  adopt(userId: string, changes: readonly Change[]): void {
+    this.write(userId, changes);
+    validateChanges(this.state(userId), changes);
   }
 
   /** Apply one command inside the batch transaction. */

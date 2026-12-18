@@ -19,6 +19,8 @@ import {
   type SessionInfo,
   type SessionUser,
   type Transport,
+  type BackupReport,
+  type ImportSummary,
 } from "./ports.js";
 
 /** A string value, or the fallback for anything else. */
@@ -254,6 +256,25 @@ export class HttpTransport implements Transport {
   /** Remove a person and everything in their account. */
   async removePerson(id: string): Promise<void> {
     await this.#request("POST", "/api/people/remove", { id });
+  }
+
+  /** Add everything in an export to the account. */
+  importArchive(file: Blob): Promise<ImportSummary> {
+    return this.#fetch("/api/import", {
+      method: "POST",
+      headers: { "content-type": "application/zip" },
+      body: file,
+    });
+  }
+
+  /** The server's backups; only for the owner. */
+  backups(): Promise<BackupReport> {
+    return this.#request("GET", "/api/backups");
+  }
+
+  /** Make a backup now; only for the owner. */
+  makeBackup(): Promise<BackupReport> {
+    return this.#request("POST", "/api/backups", {});
   }
 
   /** Share a project with someone. */

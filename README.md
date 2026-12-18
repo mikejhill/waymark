@@ -46,8 +46,10 @@ Another calendar app can show your dated tasks: choose a Calendar layout under D
 Calendar Feed, and make a link. The app must be able to reach your server. Repeating tasks
 appear 90 days ahead.
 
-The data directory holds `waymark.db` and a `files` folder with comment attachments;
-back up both together.
+The data directory holds `waymark.db` and a `files` folder with comment attachments.
+Waymark copies both to its `backups` folder every day and keeps a week of them; set
+`WAYMARK_BACKUP_DIR` to a folder on another disk to survive losing this one. See
+[backups and exports](docs/data.md) for how to restore.
 
 To run from source instead, see [contributing](CONTRIBUTING.md).
 
@@ -71,6 +73,7 @@ such as `today & @home | overdue`.
 - [Roadmap](docs/roadmap.md)
 - [UX contract](docs/design/ux-contract.md)
 - [Testing](docs/testing.md)
+- [Backups and exports](docs/data.md)
 - [Releasing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)
 - [Brand](docs/brand/README.md)

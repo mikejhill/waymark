@@ -12,6 +12,8 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 
 import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
+import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.js";
+import type { BackupService } from "../backups/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
 import type { FeedService } from "../feed/index.js";
 import type { HistoryService } from "../history/index.js";
@@ -25,6 +27,8 @@ import type { WorkspaceService } from "../workspace/index.js";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
+  readonly archive: ArchiveService;
+  readonly backups: BackupService;
   readonly auth: AuthService;
   readonly workspace: WorkspaceService;
   readonly files: FileService;
@@ -59,6 +63,9 @@ const PEOPLE_PATH = "/api/people";
 const MEMBERS_PATH = "/api/members";
 const HISTORY_PATH = "/api/history";
 const PROGRESS_PATH = "/api/progress";
+const EXPORT_PATH = "/api/export";
+const IMPORT_PATH = "/api/import";
+const BACKUPS_PATH = "/api/backups";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -330,6 +337,62 @@ function progressRoutes(app: App, history: HistoryService): void {
   );
 }
 
+/** A response body that asks for the next piece only when the last one is on its way. */
+function streamOf(pieces: AsyncGenerator<Uint8Array>): ReadableStream {
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await pieces.next();
+      if (next.done === true) {
+        controller.close();
+      } else {
+        controller.enqueue(next.value);
+      }
+    },
+    async cancel() {
+      await pieces.return(undefined);
+    },
+  });
+}
+
+/** Add the routes that take everything out of an account, and add it to one. */
+function archiveRoutes(app: App, archive: ArchiveService): void {
+  app.get(EXPORT_PATH, (context) =>
+    context.body(streamOf(archive.export(context.get("user").id)), 200, {
+      "content-type": "application/zip",
+      "content-disposition": 'attachment; filename="waymark-export.zip"',
+      "cache-control": "no-store",
+    }),
+  );
+
+  app.post(IMPORT_PATH, async (context) => {
+    const bytes = new Uint8Array(await context.req.arrayBuffer());
+    return context.json(await archive.import(context.get("user").id, bytes));
+  });
+}
+
+/** Add the routes that list backups and make one, which are for the owner. */
+function backupRoutes(app: App, backups: BackupService): void {
+  app.use(BACKUPS_PATH, async (context, next) => {
+    if (!context.get("user").owner) {
+      throw new HttpError(
+        403,
+        "forbidden",
+        "Only the owner can see and make backups",
+      );
+    }
+    await next();
+  });
+
+  app.get(BACKUPS_PATH, async (context) =>
+    context.json(await backups.report()),
+  );
+
+  app.post(BACKUPS_PATH, async (context) => {
+    await backups.make();
+    return context.json(await backups.report());
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -411,6 +474,11 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   historyRoutes(app, deps.history);
   app.use(PROGRESS_PATH, signedIn);
   progressRoutes(app, deps.history);
+  app.use(EXPORT_PATH, signedIn);
+  app.use(IMPORT_PATH, signedIn);
+  archiveRoutes(app, deps.archive);
+  app.use(BACKUPS_PATH, signedIn);
+  backupRoutes(app, deps.backups);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());
@@ -490,12 +558,21 @@ export function createApp(deps: AppDependencies): App {
   );
   const smallBodies = bodyLimit({ maxSize: 2 * 1024 * 1024 });
   const fileBodies = bodyLimit({ maxSize: MAX_FILE_BYTES });
+  const archiveBodies = bodyLimit({ maxSize: MAX_ARCHIVE_BYTES });
+  const limitFor = (path: string): typeof smallBodies => {
+    switch (path) {
+      case FILES_PATH:
+        return fileBodies;
+      case IMPORT_PATH:
+        return archiveBodies;
+      default:
+        return smallBodies;
+    }
+  };
   app.use(
     "/api/*",
     (context: Context<{ Variables: Variables }, string>, next) =>
-      context.req.path === FILES_PATH
-        ? fileBodies(context, next)
-        : smallBodies(context, next),
+      limitFor(context.req.path)(context, next),
   );
   app.use("/api/*", async (context, next) => {
     // Browsers cannot send this header cross-site without a CORS preflight, which this server never allows.

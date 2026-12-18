@@ -101,6 +101,17 @@ export class FileService {
     return { file, bytes };
   }
 
+  /** A file's bytes under the same rule as `open`, or null when the user has no such file. */
+  async bytes(
+    userId: string,
+    id: string,
+    visible: ReadonlySet<string>,
+  ): Promise<Uint8Array | null> {
+    const allowed =
+      this.#store.findFile(id)?.userId === userId || visible.has(id);
+    return allowed ? this.#blobs.read(id) : null;
+  }
+
   /**
    * Remove the files of a user who is being removed.
    * @param inUse - Files other people's comments still point at; these pass to `heirId`.

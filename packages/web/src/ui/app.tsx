@@ -228,6 +228,21 @@ function SignedIn(
     };
   }, [transport, engine]);
 
+  const data = useMemo(
+    () => ({
+      import: async (file: File) => {
+        const added = await transport.importArchive(file);
+        // As with sharing, one sync may already have read the server.
+        await engine.sync();
+        await engine.sync();
+        return added;
+      },
+      backups: () => transport.backups(),
+      makeBackup: () => transport.makeBackup(),
+    }),
+    [transport, engine],
+  );
+
   const signOut = (): void => {
     engine.stop();
     // Turn push off first: the server only accepts that while signed in.
@@ -242,6 +257,7 @@ function SignedIn(
       <WorkspaceScreen
         user={user}
         people={people}
+        data={data}
         sharing={sharing}
         onSignOut={signOut}
         upload={upload}

@@ -13,6 +13,14 @@ export {
 } from "./access.js";
 export { applyCommand, inverseOf, type Applied } from "./apply.js";
 export {
+  ARCHIVE_VERSION,
+  archiveEntities,
+  archiveSchema,
+  planImport,
+  type Archive,
+  type ImportPlan,
+} from "./archive.js";
+export {
   commandSchema,
   decodeCommand,
   type Command,

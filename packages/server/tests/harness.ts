@@ -1,8 +1,14 @@
 /** @file Test harness: an app over an in-memory store with a controllable clock. */
 
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 import type { Notification } from "@waymark/core";
 
+import { ArchiveService } from "../src/archive/index.js";
 import { AuthService } from "../src/auth/index.js";
+import { BackupService } from "../src/backups/index.js";
 import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
 import { FeedService } from "../src/feed/index.js";
@@ -129,8 +135,16 @@ export function harness(webDir: string | null = null): Harness {
   );
   const sharing = new SharingService(store, workspace, clock);
   const people = new PeopleService(store, workspace, files, sharing, clock);
+  const history = new HistoryService(store, workspace);
+  const dir = mkdtempSync(path.join(tmpdir(), "waymark-test-"));
   const app = createApp({
-    history: new HistoryService(store, workspace),
+    history,
+    archive: new ArchiveService(store, workspace, files, history, clock),
+    backups: new BackupService(
+      store,
+      { filesDir: path.join(dir, "files"), dir, keep: 2 },
+      clock,
+    ),
     auth,
     workspace,
     files,

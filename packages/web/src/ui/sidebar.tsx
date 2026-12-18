@@ -33,6 +33,7 @@ export interface SidebarProps {
   readonly now: Date;
   readonly userName: string;
   readonly onPeople: () => void;
+  readonly onData: () => void;
   readonly onSearch: () => void;
   readonly onNotifications: () => void;
   readonly onSignOut: () => void;
@@ -502,6 +503,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
             onClick={props.onPeople}
           >
             {props.userName}
+          </button>
+          <button
+            type="button"
+            className="quiet small"
+            title="Export, import, and backups"
+            onClick={props.onData}
+          >
+            Your Data
           </button>
           <button
             type="button"

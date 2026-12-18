@@ -3,6 +3,7 @@
 export {
   type ActivityQuery,
   type ActivityRow,
+  fileIdsIn,
   SqliteStore,
   type CommandRecord,
   type FileRecord,
