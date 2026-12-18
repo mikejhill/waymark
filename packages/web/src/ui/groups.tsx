@@ -103,6 +103,7 @@ const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
   trash: "The trash is empty. Deleted items stay here for 30 days.",
   completed: "Nothing completed yet. Finished tasks gather here.",
   history: "Nothing has happened here yet.",
+  progress: "Nothing completed yet.",
   team: "No open tasks in this team.",
   project: "No tasks match.",
   label: "No tasks match.",

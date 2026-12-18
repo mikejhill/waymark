@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 import type {
   Attachment,
+  DayTally,
   HistoryFilter,
   HistoryPage,
   Role,
@@ -69,6 +70,9 @@ export interface SharingActions {
 /** Read one page of the history from the server. */
 export type ReadHistory = (filter: HistoryFilter) => Promise<HistoryPage>;
 
+/** Read how many tasks the user completed, by day and project, from the server. */
+export type ReadCompletions = () => Promise<readonly DayTally[]>;
+
 /** Actions shared by every part of the workspace screen. */
 export interface Controller {
   /** A fresh action context for building commands. */
@@ -95,6 +99,8 @@ export interface Controller {
   readonly feed: FeedActions;
   /** What happened, from the server. */
   readonly history: ReadHistory;
+  /** What the user completed, from the server. */
+  readonly completions: ReadCompletions;
   /** Who is signed in. */
   readonly user: SessionUser;
   /** The people on this server. */

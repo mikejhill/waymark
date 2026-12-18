@@ -2,6 +2,7 @@
 
 import type {
   Attachment,
+  DayTally,
   HistoryFilter,
   HistoryPage,
   Role,
@@ -229,6 +230,12 @@ export class HttpTransport implements Transport {
     );
     const query = new URLSearchParams(given).toString();
     return this.#request("GET", `/api/history?${query}`);
+  }
+
+  /** How many tasks the user completed, by day and project. */
+  async completions(): Promise<readonly DayTally[]> {
+    return (await this.#request<{ days: DayTally[] }>("GET", "/api/progress"))
+      .days;
   }
 
   /** Everyone with an account. */

@@ -106,7 +106,9 @@ function finished(before: Task, after: Task): ActivityEvent | null {
   ) {
     return "completed";
   }
-  return before.completedAt !== null && after.completedAt === null
+  // Undoing the completion of a repeating task lowers its count.
+  return after.completionCount < before.completionCount ||
+    (before.completedAt !== null && after.completedAt === null)
     ? "reopened"
     : null;
 }

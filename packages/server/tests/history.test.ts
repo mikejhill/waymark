@@ -267,3 +267,85 @@ describe("when it goes away", () => {
     expect(told(group, "ana").at(-1)).toBe("bo left team");
   });
 });
+
+describe("the tally of completions", () => {
+  /** Complete a task as someone, on the day they see. */
+  function complete(
+    group: Group,
+    userId: string,
+    taskId: string,
+    today: string,
+  ): void {
+    group.run(userId, {
+      id: nextId(),
+      type: "complete",
+      at: AT,
+      taskId,
+      today,
+    });
+  }
+
+  it("counts by person, day, and project", () => {
+    const group = new Group();
+    group.share("bo");
+    group.put("ana", { kind: "task", value: task("t2", "team") });
+    group.put("ana", { kind: "task", value: task("t3", "team") });
+    complete(group, "ana", "t1", "2026-12-16");
+    complete(group, "ana", "t2", "2026-12-16");
+    complete(group, "bo", "t3", "2026-12-17");
+    expect(group.h.store.completionTallies("ana")).toEqual([
+      { day: "2026-12-16", projectId: "team", count: 2 },
+    ]);
+    expect(group.h.store.completionTallies("bo")).toEqual([
+      { day: "2026-12-17", projectId: "team", count: 1 },
+    ]);
+  });
+
+  it("takes back a task that is reopened", () => {
+    const group = new Group();
+    complete(group, "ana", "t1", "2026-12-16");
+    group.run("ana", {
+      id: nextId(),
+      type: "uncomplete",
+      at: AT,
+      taskId: "t1",
+    });
+    expect(group.h.store.completionTallies("ana")).toEqual([]);
+  });
+
+  it("takes back a repeating task when completing it is undone", () => {
+    const group = new Group();
+    const due = {
+      date: "2026-12-16",
+      time: null,
+      text: "every day",
+      recurrence: {
+        basis: "schedule",
+        frequency: "day",
+        interval: 1,
+        weekdays: [],
+        monthDays: [],
+        nthWeekday: null,
+        month: null,
+        anchor: "2026-12-16",
+        until: null,
+      },
+    } as const;
+    group.update("ana", "t1", { due });
+    complete(group, "ana", "t1", "2026-12-16");
+    complete(group, "ana", "t1", "2026-12-17");
+    group.update("ana", "t1", { due, completionCount: 1 });
+    expect(group.h.store.completionTallies("ana")).toEqual([
+      { day: "2026-12-16", projectId: "team", count: 1 },
+    ]);
+  });
+
+  it("keeps the day but not the project when that is deleted for good", () => {
+    const group = new Group();
+    complete(group, "ana", "t1", "2026-12-16");
+    group.remove("ana", "purge", "project", "team");
+    expect(group.h.store.completionTallies("ana")).toEqual([
+      { day: "2026-12-16", projectId: null, count: 1 },
+    ]);
+  });
+});

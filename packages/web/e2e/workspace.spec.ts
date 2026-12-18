@@ -1108,3 +1108,43 @@ test("UX-34 history shows who did what, where, and when", async ({
   await page.getByRole("button", { name: "Try Again" }).click();
   await expect(lines).toHaveText([/You completed Sharpen the axe/]);
 });
+
+test("UX-35 progress stays hidden until it is turned on, then counts what was finished", async ({
+  page,
+}) => {
+  await signIn(page);
+  const nav = page.getByRole("link", { name: "Progress", exact: true });
+  await expect(page.getByRole("link", { name: "History" })).toBeVisible();
+  await expect(nav).toHaveCount(0);
+
+  await page.goto("/#/progress");
+  await page.getByRole("button", { name: "Turn On Progress" }).click();
+  await expect(nav).toBeVisible();
+  const today = page.getByRole("region", { name: "Today" });
+  const before = Number(await today.locator("strong").textContent());
+
+  await newProject(page, "Hedgerow");
+  await capture(page, "Prune the apple tree");
+  await capture(page, "Order new stakes");
+  await page
+    .locator("li.task", { hasText: "Prune the apple tree" })
+    .getByRole("checkbox")
+    .click();
+  await synced(page);
+  await nav.click();
+  await expect(today.locator("strong")).toHaveText(String(before + 1));
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Hedgerow" }).last(),
+  ).toContainText("1 of 2 tasks done, 1 by you this week");
+
+  await page.getByText("Goals and Days Off").click();
+  await page.getByLabel("Tasks a Day").fill("1");
+  await page.getByLabel("Tasks a Day").press("Enter");
+  await expect(today).toContainText("1 day in a row");
+  await page.getByRole("button", { name: "Take a Break" }).click();
+  await expect(page.getByText("You are on a break.")).toBeVisible();
+  await page.getByRole("button", { name: "End the Break" }).click();
+
+  await page.getByRole("button", { name: "Turn Off Progress" }).click();
+  await expect(nav).toHaveCount(0);
+});

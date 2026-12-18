@@ -258,8 +258,9 @@ export const settingSchema = z.object({
     "email",
     "dailyPlan",
     "mutedNews",
+    "progress",
   ]),
-  value: z.string().max(1024),
+  value: z.string().max(8192),
 }) satisfies z.ZodType<Setting>;
 
 /** A saved view. */

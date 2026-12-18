@@ -19,6 +19,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { assigneeName } from "./people.js";
 import { dayHeading } from "./display.js";
 import {
+  isRecord,
   newestFirst,
   type DropTarget,
   type ResolvedView,
@@ -74,21 +75,20 @@ function labelKey(state: WorkspaceState, name: string): string | null {
  * @returns For example `today`, `project/<id>`, or `label/<id>`.
  */
 export function viewKey(state: WorkspaceState, ref: ViewRef): string | null {
+  if (isRecord(ref)) {
+    return null;
+  }
   switch (ref.kind) {
     case "builtin":
       return ref.id;
     case "project":
-      return `project/${ref.id}`;
     case "team":
-      return `team/${ref.id}`;
+      return `${ref.kind}/${ref.id}`;
     case "saved":
       return `view/${ref.id}`;
     case "label":
       return labelKey(state, ref.name);
     case "query":
-    case "trash":
-    case "completed":
-    case "history":
       return null;
   }
 }

@@ -1,35 +1,31 @@
 /** @file Map views to URL hashes so links, reloads, and the back button work. */
 
-import type { ViewRef } from "./views.js";
+import { isRecord, type RecordRef, type ViewRef } from "./views.js";
 
-/** The hash for the history of a project, a task, or everything. */
-function historyHash({
-  of,
-  id,
-}: Extract<ViewRef, { kind: "history" }>): string {
-  return of === "all" ? "#/history" : `#/history/${of}/${id}`;
+/** The hash for a view of the record. */
+function recordHash(ref: RecordRef): string {
+  return ref.kind === "history" && ref.of !== "all"
+    ? `#/history/${ref.of}/${ref.id}`
+    : `#/${ref.kind}`;
 }
 
 /** The hash for a view. */
 export function hashOf(ref: ViewRef): string {
+  if (isRecord(ref)) {
+    return recordHash(ref);
+  }
   switch (ref.kind) {
     case "builtin":
       return `#/${ref.id}`;
     case "project":
-      return `#/project/${ref.id}`;
     case "team":
-      return `#/team/${ref.id}`;
+      return `#/${ref.kind}/${ref.id}`;
     case "label":
       return `#/label/${encodeURIComponent(ref.name)}`;
     case "saved":
       return `#/view/${ref.id}`;
     case "query":
       return `#/query/${encodeURIComponent(ref.query)}`;
-    case "trash":
-    case "completed":
-      return `#/${ref.kind}`;
-    case "history":
-      return historyHash(ref);
   }
 }
 
@@ -70,6 +66,7 @@ export function viewOf(hash: string): ViewRef {
       return { kind: "builtin", id: kind };
     case "trash":
     case "completed":
+    case "progress":
       return { kind };
     default:
       return (

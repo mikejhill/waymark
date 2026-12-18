@@ -4,6 +4,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 
+import type { DayTally } from "@waymark/core";
+
 /** A stored user. */
 export interface UserRecord {
   readonly id: string;
@@ -160,6 +162,17 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX activity_by_project ON activity (project_id, seq);
    CREATE INDEX activity_by_task ON activity (task_id, seq);
    CREATE INDEX activity_by_entity ON activity (entity_id);`,
+  // The tally outlives what was completed: deleting that clears the ids and keeps the day.
+  `CREATE TABLE completions (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     day TEXT NOT NULL,
+     task_id TEXT,
+     project_id TEXT
+   );
+   CREATE INDEX completions_by_user ON completions (user_id, day);
+   CREATE INDEX completions_by_task ON completions (task_id);
+   CREATE INDEX completions_by_project ON completions (project_id);`,
 ];
 
 /** Read a string column. */
@@ -502,6 +515,57 @@ export class SqliteStore {
          SELECT id FROM entities WHERE kind IN ('project', 'team') AND data IS NOT NULL
        )`,
     );
+  }
+
+  // ------------------------------------------------------------ completions
+
+  /** Count a task someone completed. */
+  insertCompletion(
+    userId: string,
+    day: string,
+    taskId: string,
+    projectId: string,
+  ): void {
+    this.#db
+      .prepare(
+        "INSERT INTO completions (user_id, day, task_id, project_id) VALUES (?, ?, ?, ?)",
+      )
+      .run(userId, day, taskId, projectId);
+  }
+
+  /** Take back the last time a task was completed, whoever did it. */
+  deleteLastCompletion(taskId: string): void {
+    this.#db
+      .prepare(
+        `DELETE FROM completions WHERE seq =
+           (SELECT MAX(seq) FROM completions WHERE task_id = ?)`,
+      )
+      .run(taskId);
+  }
+
+  /** Keep the count of completions of something deleted for good, but not what it was. */
+  forgetCompletionsOf(id: string): void {
+    this.#db
+      .prepare("UPDATE completions SET task_id = NULL WHERE task_id = ?")
+      .run(id);
+    this.#db
+      .prepare("UPDATE completions SET project_id = NULL WHERE project_id = ?")
+      .run(id);
+  }
+
+  /** How many tasks someone completed, by day and project. */
+  completionTallies(userId: string): DayTally[] {
+    return this.#db
+      .prepare(
+        `SELECT day, project_id, COUNT(*) AS count FROM completions
+         WHERE user_id = ? GROUP BY day, project_id ORDER BY day`,
+      )
+      .all(userId)
+      .map((row) => ({
+        day: text(row, "day"),
+        projectId: nullableText(row, "project_id"),
+        count: integer(row, "count"),
+      }));
   }
 
   // ------------------------------------------------------------ files

@@ -2,6 +2,7 @@
 
 import type {
   Attachment,
+  DayTally,
   HistoryFilter,
   HistoryPage,
   Role,
@@ -110,6 +111,8 @@ export interface Transport {
   feedRemove(): Promise<void>;
   /** One page of the history. */
   history(filter: HistoryFilter): Promise<HistoryPage>;
+  /** How many tasks the user completed, by day and project. */
+  completions(): Promise<readonly DayTally[]>;
   /** Everyone with an account. */
   people(): Promise<readonly Person[]>;
   /** Make an invite; returns its secret. */
