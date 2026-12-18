@@ -1,11 +1,12 @@
 /** @file Tests for the rules of teams: what they hold, where projects may go, and who may change what. */
 
-import type { Folder, Member, Project, Role } from "@waymark/core";
+import type { Folder, Member, Project, Role, Template } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
   applyCommand,
   checkAccess,
+  decodeCommand,
   spaceOf,
   withChange,
   type Command,
@@ -33,6 +34,18 @@ const SHELF: Folder = {
   name: "Shelf",
   order: "V",
   collapsed: false,
+};
+
+const TRIP: Template = {
+  ...BASE,
+  id: "trip",
+  teamId: "team1",
+  name: "Trip",
+  order: "V",
+  rows: [
+    { kind: "section", name: "Before" },
+    { kind: "task", depth: 0, line: "Pack tomorrow", description: "" },
+  ],
 };
 
 /** Update a project. */
@@ -70,6 +83,7 @@ function workspace(role: Role | null = null): WorkspaceState {
       kind: "label",
       value: label({ id: "shared", name: "shared", teamId: "team1" }),
     }),
+    put({ kind: "template", value: TRIP }),
   ]) {
     state = applyCommand(state, command).state;
   }
@@ -109,12 +123,65 @@ function allowedFor(command: Command): Role[] {
   );
 }
 
+describe("templates", () => {
+  it("can be changed by those who may edit the team", () => {
+    expect(
+      allowedFor({
+        id: nextId(),
+        type: "update",
+        at: T1,
+        target: { kind: "template", id: "trip", changes: { name: "Journey" } },
+      }),
+    ).toEqual(["owner", "editor"]);
+  });
+
+  it("go to the trash with their team, and come back with it", () => {
+    const command = { at: T1, kind: "team", entityId: "team1" } as const;
+    const { state } = applyCommand(workspace(), {
+      ...command,
+      id: nextId(),
+      type: "delete",
+    });
+    expect(state.template.get("trip")?.deletedAt).toBe(T1);
+    const back = applyCommand(state, {
+      ...command,
+      id: nextId(),
+      type: "restore",
+    });
+    expect(back.state.template.get("trip")?.deletedAt).toBeNull();
+  });
+
+  it("cannot be offered to a team that does not exist", () => {
+    expect(() =>
+      applyCommand(
+        workspace(),
+        put({ kind: "template", value: { ...TRIP, id: "t2", teamId: "no" } }),
+      ),
+    ).toThrow("That team does not exist");
+  });
+
+  it("cannot be longer than a request may be", () => {
+    const line = "x".repeat(4000);
+    const rows = Array.from({ length: 101 }, () => ({
+      kind: "task" as const,
+      depth: 0,
+      line,
+      description: "",
+    }));
+    const decoded = decodeCommand(
+      put({ kind: "template", value: { ...TRIP, rows } }),
+    );
+    expect(decoded).toMatchObject({ ok: false });
+  });
+});
+
 describe("what belongs to a team", () => {
   it("is everything in its projects, and what names it", () => {
     const state = workspace();
     expect(spaceOf(state, "team", "team1")).toBe("team1");
     expect(spaceOf(state, "folder", "shelf")).toBe("team1");
     expect(spaceOf(state, "label", "shared")).toBe("team1");
+    expect(spaceOf(state, "template", "trip")).toBe("team1");
     expect(spaceOf(state, "project", "plan")).toBe("team1");
     expect(spaceOf(state, "task", "dig")).toBe("team1");
     expect(spaceOf(state, "project", "mine")).toBe("mine");

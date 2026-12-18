@@ -1,5 +1,7 @@
 /** @file End-to-end evidence for the UX contract (docs/design/ux-contract.md). */
 
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Locator } from "@playwright/test";
 
 import {
@@ -1147,4 +1149,73 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
 
   await page.getByRole("button", { name: "Turn Off Progress" }).click();
   await expect(nav).toHaveCount(0);
+});
+
+test("UX-36 a project can be kept as a template and started again, and goes in and out as CSV", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Canoe Week");
+  const taskRow = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await capture(page, "Rent a canoe tomorrow p1");
+  await capture(page, "Return the canoe in 8 days");
+
+  // Keep it as a template: dates count from its first day.
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Save as Template" }).click();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
+  await page.getByRole("link", { name: "Templates" }).click();
+  const card = page.getByRole("listitem", { name: "Canoe Week" });
+  await card.getByText("2 tasks").click();
+  await expect(card.locator("pre")).toHaveText(
+    "Rent a canoe today p1\nReturn the canoe in 7 days",
+  );
+
+  // Change it as text, then start a project from it on a day of its own.
+  await card.getByRole("button", { name: "Edit as Text" }).click();
+  const text = page.getByRole("textbox", { name: "List as Text" });
+  await text.fill(
+    "Before:\nRent a canoe today p1\n  Ask for paddles\nAfter:\nReturn the canoe in 7 days",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: "Use Template" }).click();
+  await card.getByLabel("Project Name").fill("Canoe Again");
+  await card.getByLabel("First Day").fill("2031-05-01");
+  await card.getByRole("button", { name: "Start Project" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Canoe Again" }),
+  ).toBeVisible();
+  await expect(taskRow("Return the canoe")).toContainText("May 8");
+  await expect(taskRow("Ask for paddles")).toBeVisible();
+
+  // Out as a file, and back in.
+  await page.getByRole("button", { name: "More" }).click();
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export Open Tasks as CSV" }).click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toBe("Canoe Again.csv");
+  const file = await readFile(await download.path(), "utf8");
+  expect(file).toContain("task,Return the canoe,,1,2031-05-08");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByLabel("Import CSV").setInputFiles({
+    name: "more.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Type,Title,Date\nsection,After,\ntask,Dry the tent on monday,2031-05-09\n",
+    ),
+  });
+  await expect(page.getByText("Imported 1 task")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "After" }).locator("li.task"),
+  ).toHaveCount(2);
+
+  // A starter adds its tasks to a project that is already under way.
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Add from Template" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add from Template" });
+  await dialog.getByLabel("Template").selectOption("Weekly Review");
+  await dialog.getByRole("button", { name: "Add Tasks" }).click();
+  await expect(taskRow("Empty the inbox")).toBeVisible();
 });

@@ -195,9 +195,9 @@ export function PlaceSelect(props: {
   );
 }
 
-/** Choose the team a label or saved view is offered to; absent when the user cannot change it. */
+/** Choose the team a label, saved view, or template is offered to; absent when the user cannot change it. */
 export function OfferSelect(props: {
-  readonly kind: "label" | "view";
+  readonly kind: "label" | "view" | "template";
   readonly id: string;
   readonly state: WorkspaceState;
 }): ReactElement | null {

@@ -16,6 +16,7 @@ import {
   type Setting,
   type Task,
   type Team,
+  type Template,
 } from "@waymark/core";
 import { z } from "zod";
 
@@ -273,3 +274,37 @@ export const viewSchema = z.object({
   order: orderKey,
   favorite: z.boolean(),
 }) satisfies z.ZodType<SavedView>;
+
+/** The most text a template's rows may hold, so that one always fits in a request. */
+const MAX_TEMPLATE_CHARS = 400_000;
+
+/** A template's rows. */
+const templateRowsSchema = z
+  .array(
+    z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("section"),
+        name: z.string().min(1).max(120),
+      }),
+      z.object({
+        kind: z.literal("task"),
+        depth: z.number().int().min(0).max(16),
+        line: z.string().min(1).max(4000),
+        description: z.string().max(16_000),
+      }),
+    ]),
+  )
+  .max(1000)
+  .readonly()
+  .refine((rows) => JSON.stringify(rows).length <= MAX_TEMPLATE_CHARS, {
+    error: "The template is too long",
+  });
+
+/** A template. */
+export const templateSchema = z.object({
+  ...base,
+  name: z.string().min(1).max(120),
+  teamId: id.nullable().optional(),
+  order: orderKey,
+  rows: templateRowsSchema,
+}) satisfies z.ZodType<Template>;

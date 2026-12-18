@@ -13,6 +13,7 @@ import type {
   Setting,
   Task,
   Team,
+  Template,
 } from "@waymark/core";
 
 /** Entities by kind. */
@@ -25,6 +26,7 @@ export interface EntityMap {
   readonly section: Section;
   readonly label: Label;
   readonly view: SavedView;
+  readonly template: Template;
   readonly display: DisplaySettings;
   readonly setting: Setting;
   readonly comment: Comment;
@@ -46,6 +48,7 @@ export const ENTITY_KINDS: readonly EntityKind[] = [
   "section",
   "label",
   "view",
+  "template",
   "task",
   "display",
   "setting",
@@ -76,6 +79,7 @@ export function emptyState(userId = ""): WorkspaceState {
     section: new Map(),
     label: new Map(),
     view: new Map(),
+    template: new Map(),
     display: new Map(),
     setting: new Map(),
     comment: new Map(),

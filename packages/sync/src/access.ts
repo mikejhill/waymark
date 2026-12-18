@@ -95,13 +95,16 @@ export function projectOf(
   return kind === "comment" ? (projectOfComment(state, id) ?? null) : null;
 }
 
-/** The team a folder, label, or view is in; null for other kinds and personal ones. */
+/** The team a folder, label, view, or template is in; null for other kinds and personal ones. */
 function teamOf(
   state: WorkspaceState,
   kind: EntityKind,
   id: string,
 ): string | null {
-  return kind === "folder" || kind === "label" || kind === "view"
+  return kind === "folder" ||
+    kind === "label" ||
+    kind === "view" ||
+    kind === "template"
     ? (state[kind].get(id)?.teamId ?? null)
     : null;
 }

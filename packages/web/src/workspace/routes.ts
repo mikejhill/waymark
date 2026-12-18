@@ -2,7 +2,7 @@
 
 import { isRecord, type RecordRef, type ViewRef } from "./views.js";
 
-/** The hash for a view of the record. */
+/** The hash for a view of something other than open tasks. */
 function recordHash(ref: RecordRef): string {
   return ref.kind === "history" && ref.of !== "all"
     ? `#/history/${ref.of}/${ref.id}`
@@ -67,6 +67,7 @@ export function viewOf(hash: string): ViewRef {
     case "trash":
     case "completed":
     case "progress":
+    case "templates":
       return { kind };
     default:
       return (

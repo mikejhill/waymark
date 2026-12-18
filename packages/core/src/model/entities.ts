@@ -132,6 +132,27 @@ export interface SavedView extends EntityBase {
   readonly favorite: boolean;
 }
 
+/** A section or task in a template. */
+export type TemplateRow =
+  | { readonly kind: "section"; readonly name: string }
+  | {
+      readonly kind: "task";
+      /** How many tasks it is inside. */
+      readonly depth: number;
+      /** The task as one line, with dates that count from the day the template is used. */
+      readonly line: string;
+      readonly description: string;
+    };
+
+/** A list kept to start projects from. */
+export interface Template extends EntityBase {
+  /** The team it is offered to; missing for a personal one. */
+  readonly teamId?: string | null | undefined;
+  readonly name: string;
+  readonly order: string;
+  readonly rows: readonly TemplateRow[];
+}
+
 /** A file attached to a comment; the bytes live on the server under the id. */
 export interface Attachment {
   readonly id: string;

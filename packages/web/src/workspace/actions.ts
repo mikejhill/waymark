@@ -39,6 +39,7 @@ export interface ActionContext {
 export interface Placement {
   readonly parentId?: string | null;
   readonly sectionId?: string | null;
+  readonly description?: string;
 }
 
 /** Fields every new entity starts with. */
@@ -195,7 +196,7 @@ export function addTask(
   const task: Task = {
     ...base(context),
     title: draft.title,
-    description: "",
+    description: placement.description ?? "",
     projectId: where.projectId,
     sectionId: where.sectionId,
     parentId,
@@ -467,7 +468,7 @@ export function addLabel(context: ActionContext, name: string): Command[] {
 /** Commands renaming a project, section, view, team, or folder. */
 export function rename(
   context: ActionContext,
-  kind: "project" | "section" | "view" | "team" | "folder",
+  kind: "project" | "section" | "view" | "team" | "folder" | "template",
   id: string,
   name: string,
 ): Command[] {

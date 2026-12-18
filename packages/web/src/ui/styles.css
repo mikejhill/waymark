@@ -1085,6 +1085,97 @@ code.query-chip {
   padding: var(--space-2) 0;
 }
 
+/* Templates: each a fold of its own lines, with its buttons beside the name. */
+.templates {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-4) 36px;
+}
+
+.template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.template details {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.template summary {
+  cursor: pointer;
+  line-height: 1.8;
+}
+
+.template-name {
+  font-weight: 600;
+  margin-inline-end: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.template pre {
+  margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.template-actions,
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.template-hint {
+  padding-inline-start: 36px;
+}
+
+.start-form {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.start-form .field {
+  margin: 0;
+}
+
+.start-form .start-actions {
+  min-height: 40px;
+}
+
+/* Items of a menu that does things, rather than one that sets options. */
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-within {
+  background: var(--paper);
+}
+
 /* History: the route of what happened, with the time where the checkbox would be. */
 .view-header + .group {
   margin-top: var(--space-4);

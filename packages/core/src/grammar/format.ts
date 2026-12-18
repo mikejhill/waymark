@@ -9,7 +9,11 @@ import {
 import type { Due, Priority, Reminder } from "../model/index.js";
 import type { RecurrenceRule } from "../recurrence/index.js";
 
-import { parseTaskLine, type LineContext } from "./task-line.js";
+import {
+  parseTaskLine,
+  type LineContext,
+  type TokenKind,
+} from "./task-line.js";
 
 const MONTHS = [
   "jan",
@@ -107,11 +111,16 @@ function pattern(rule: RecurrenceRule, anchor: PlainDate): string {
   }
 }
 
+/** Write when a due repeats, without its time, start, or end: `every mon, fri`. */
+export function recurrencePhrase(rule: RecurrenceRule, due: Due): string {
+  const lead = rule.basis === "completion" ? "every!" : "every";
+  return `${lead} ${pattern(rule, parseIsoDate(due.date))}`;
+}
+
 /** Write a recurring due as `every mon, fri at 9am starting jan 5 2027 until jun 1 2027`. */
 export function formatRecurrence(rule: RecurrenceRule, due: Due): string {
-  const lead = rule.basis === "completion" ? "every!" : "every";
   const date = parseIsoDate(due.date);
-  const parts = [lead, pattern(rule, date)];
+  const parts = [recurrencePhrase(rule, due)];
   if (due.time !== null) {
     parts.push(`at ${formatTimeShort(parseTime(due.time))}`);
   }
@@ -172,17 +181,31 @@ export function formatDuration(minutes: number): string {
 }
 
 /** Write a reminder as `!30m` or `!jan 5 2027 at 9am`. */
-export function formatReminder(reminder: Reminder): string {
+export function formatReminder(
+  reminder: Reminder,
+  writeDue: (due: Due) => string = formatDue,
+): string {
   return reminder.kind === "before"
     ? `!${formatMinutes(reminder.minutes)}`
-    : `!${formatDue(reminder.due)}`;
+    : `!${writeDue(reminder.due)}`;
 }
 
-/** Escape title words the parser would otherwise read as tokens, so the title survives a round trip. */
-export function escapeTitle(title: string, context: LineContext): string {
-  let escaped = title.startsWith("* ") ? `\\${title}` : title;
+/**
+ * Escape title words the parser would otherwise read as tokens, so the title survives a round
+ * trip. With `kinds`, words that make other tokens are left to be read.
+ */
+export function escapeTitle(
+  title: string,
+  context: LineContext,
+  kinds?: ReadonlySet<TokenKind>,
+): string {
+  // The parser drops one backslash from the start of a word, so one that belongs there is doubled.
+  const kept = title.replace(/(^|\s)\\(?=\S)/g, "$1\\\\");
+  let escaped = kept.startsWith("* ") ? `\\${kept}` : kept;
   for (let attempt = 0; attempt < 20; attempt++) {
-    const token = parseTaskLine(escaped, context).tokens[0];
+    const token = parseTaskLine(escaped, context).tokens.find(
+      ({ kind }) => kinds?.has(kind) ?? true,
+    );
     if (token === undefined) {
       return escaped;
     }
@@ -196,6 +219,23 @@ function named(sigil: string, name: string | null): string[] {
   return name === null ? [] : [`${sigil}${name}`];
 }
 
+/** How a line writes its dates. */
+export interface DateWording {
+  /** A due date, and the time of a reminder. */
+  readonly due: (due: Due) => string;
+  /** A day, such as a deadline. */
+  readonly date: (date: string) => string;
+}
+
+/** The usual wording: what the user typed while it still means the same, or the full date. */
+function usualWording(context: LineContext | undefined): DateWording {
+  return {
+    due: (due) =>
+      context === undefined ? formatDue(due) : dueText(due, context),
+    date: (date) => formatDateText(parseIsoDate(date)),
+  };
+}
+
 /**
  * Write a task as one line. With a context, title words that would parse as tokens are
  * escaped with a backslash so the line parses back to the same task.
@@ -203,7 +243,9 @@ function named(sigil: string, name: string | null): string[] {
 export function formatTaskLine(
   fields: LineFields,
   context?: LineContext,
+  wording?: DateWording,
 ): string {
+  const { due, date } = wording ?? usualWording(context);
   const parts: string[] = [];
   if (fields.uncompletable) {
     parts.push("*");
@@ -212,19 +254,20 @@ export function formatTaskLine(
     context === undefined ? fields.title : escapeTitle(fields.title, context),
   );
   if (fields.due !== null) {
-    parts.push(
-      context === undefined
-        ? formatDue(fields.due)
-        : dueText(fields.due, context),
-    );
+    parts.push(due(fields.due));
   }
   if (fields.deadline !== null) {
-    parts.push(`{${formatDateText(parseIsoDate(fields.deadline))}}`);
+    parts.push(`{${date(fields.deadline)}}`);
   }
   if (fields.durationMinutes !== null) {
     parts.push(formatDuration(fields.durationMinutes));
   }
-  parts.push(...fields.reminders.map(formatReminder));
+  parts.push(
+    ...fields.reminders.map((reminder) =>
+      // Reminders keep the full date unless the line has its own wording.
+      formatReminder(reminder, wording?.due),
+    ),
+  );
   if (fields.priority !== 4) {
     parts.push(`p${String(fields.priority)}`);
   }

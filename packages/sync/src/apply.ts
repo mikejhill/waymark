@@ -159,6 +159,7 @@ function teamContents(state: WorkspaceState, teamId: string): Change[] {
     ...those(state, "folder", inTeam),
     ...those(state, "label", inTeam),
     ...those(state, "view", inTeam),
+    ...those(state, "template", inTeam),
     ...withContents(
       state,
       [...state.project.values()].filter(inTeam).map(({ id }) => id),
