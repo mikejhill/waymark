@@ -2,9 +2,15 @@
 
 import { expect, test, type Locator } from "@playwright/test";
 
-import { blur, capture, signIn } from "./helpers.js";
+import { blur, capture, signIn, synced } from "./helpers.js";
 
 test.describe.configure({ mode: "serial" });
+
+// Tests share one account: closing the page before a change is sent would lose
+// the change and leave the next test with the state it meant to undo.
+test.afterEach(async ({ page }) => {
+  await synced(page);
+});
 
 test("UX-01 first run creates the owner account and opens the workspace", async ({
   page,

@@ -5,6 +5,13 @@ import { expect, type Page } from "@playwright/test";
 /** The test account; created by the first test that needs it on the fresh server. */
 export const ACCOUNT = { name: "e2e", password: "e2e-password-123" } as const;
 
+/** Wait until every change has reached the server. */
+export async function synced(page: Page): Promise<void> {
+  await expect(
+    page.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible();
+}
+
 /** Create the account on a fresh server, or sign in to it, and wait for the workspace. */
 export async function signIn(page: Page): Promise<void> {
   await page.goto("/#/inbox");
@@ -13,9 +20,7 @@ export async function signIn(page: Page): Promise<void> {
   await page
     .getByRole("button", { name: /^(Create Account|Sign In)$/ })
     .click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Synced" }),
-  ).toBeVisible();
+  await synced(page);
 }
 
 /** Add a task through the capture line. */
