@@ -1,0 +1,261 @@
+/** @file Tests for the task line parser: one line in, one task draft out (P1). */
+
+import { describe, expect, it } from "vitest";
+
+import { parseTaskLine, type TaskDraft } from "../../src/index.js";
+import { lineContext } from "../context.js";
+
+/** Parse with the shared fixed context. */
+function parse(
+  line: string,
+  overrides: Parameters<typeof lineContext>[0] = {},
+): TaskDraft {
+  return parseTaskLine(line, lineContext(overrides));
+}
+
+describe("dates and times", () => {
+  it.each([
+    ["Buy milk tomorrow", "2026-12-18"],
+    ["Buy milk tom", "2026-12-18"],
+    ["Buy milk today", "2026-12-17"],
+    ["Buy milk friday", "2026-12-18"],
+    ["Buy milk thursday", "2026-12-17"],
+    ["Buy milk on monday", "2026-12-21"],
+    ["Buy milk next week", "2026-12-21"],
+    ["Buy milk next friday", "2026-12-25"],
+    ["Buy milk next month", "2027-01-01"],
+    ["Buy milk next year", "2027-01-01"],
+    ["Buy milk this weekend", "2026-12-19"],
+    ["Buy milk next weekend", "2026-12-26"],
+    ["Buy milk in 3 days", "2026-12-20"],
+    ["Buy milk in a week", "2026-12-24"],
+    ["Buy milk in 2 months", "2027-02-17"],
+    ["Buy milk 2 weeks from now", "2026-12-31"],
+    ["Buy milk end of month", "2026-12-31"],
+    ["Buy milk eom", "2026-12-31"],
+    ["Buy milk mid january", "2027-01-15"],
+    ["Buy milk jan 27", "2027-01-27"],
+    ["Buy milk january 27th 2028", "2028-01-27"],
+    ["Buy milk 27 jan", "2027-01-27"],
+    ["Buy milk dec 1", "2027-12-01"],
+    ["Buy milk 2027-03-04", "2027-03-04"],
+    ["Buy milk 12/25", "2026-12-25"],
+    ["Buy milk 12/25/27", "2027-12-25"],
+    ["Buy milk the 5th", "2027-01-05"],
+    ["Buy milk the 20th", "2026-12-20"],
+  ])("reads %s as due %s", (line, date) => {
+    const draft = parse(line);
+    expect(draft.title).toBe("Buy milk");
+    expect(draft.due?.date).toBe(date);
+    expect(draft.due?.time).toBeNull();
+  });
+
+  it("reads numeric dates in day-month order when configured", () => {
+    expect(parse("Pay 25/12", { dateOrder: "dmy" }).due?.date).toBe(
+      "2026-12-25",
+    );
+  });
+
+  it.each([
+    ["Call mom at 5pm", "2026-12-17", "17:00"],
+    ["Call mom 5 pm", "2026-12-17", "17:00"],
+    ["Call mom at 17:30", "2026-12-17", "17:30"],
+    ["Call mom at 9", "2026-12-17", "09:00"],
+    ["Call mom tomorrow at noon", "2026-12-18", "12:00"],
+    ["Call mom 9:30am friday", "2026-12-18", "09:30"],
+    ["Call mom at midnight", "2026-12-17", "00:00"],
+  ])("reads %s as %s at %s", (line, date, time) => {
+    const draft = parse(line);
+    expect(draft.title).toBe("Call mom");
+    expect(draft.due).toMatchObject({ date, time, recurrence: null });
+  });
+
+  it("keeps the typed phrase for display", () => {
+    expect(parse("Call mom tomorrow at 5pm").due?.text).toBe("tomorrow at 5pm");
+  });
+
+  it("reads a time range as a start time and a duration", () => {
+    const draft = parse("Workshop tomorrow 2pm-4pm");
+    expect(draft.due?.time).toBe("14:00");
+    expect(draft.durationMinutes).toBe(120);
+  });
+
+  it.each(["Meet at home", "Read chapter 5", "Order 12 apples", "Twelve pm"])(
+    "leaves %s without a date",
+    (line) => {
+      const draft = parse(line);
+      expect(draft.due).toBeNull();
+      expect(draft.title).toBe(line);
+    },
+  );
+
+  it("rejects dates that do not exist", () => {
+    expect(parse("Pay feb 30").due).toBeNull();
+  });
+});
+
+describe("recurrence", () => {
+  it("reads a monthly rule with a time", () => {
+    const draft = parse("Pay rent every 1st at 9am #Home");
+    expect(draft.title).toBe("Pay rent");
+    expect(draft.projectName).toBe("Home");
+    expect(draft.due).toMatchObject({
+      date: "2027-01-01",
+      time: "09:00",
+      text: "every 1st at 9am",
+    });
+    expect(draft.due?.recurrence).toMatchObject({
+      basis: "schedule",
+      frequency: "month",
+      monthDays: [1],
+    });
+  });
+
+  it.each([
+    ["every day", "2026-12-17", "day", 1],
+    ["daily", "2026-12-17", "day", 1],
+    ["every weekday", "2026-12-17", "week", 1],
+    ["every mon, fri", "2026-12-18", "week", 1],
+    ["every monday and wednesday", "2026-12-21", "week", 1],
+    ["every other week", "2026-12-17", "week", 2],
+    ["every 3 days", "2026-12-17", "day", 3],
+    ["every 2nd tuesday", "2027-01-12", "month", 1],
+    ["every last friday", "2026-12-25", "month", 1],
+    ["every last day", "2026-12-31", "month", 1],
+    ["every 1st, 15th", "2027-01-01", "month", 1],
+    ["every jan 27", "2027-01-27", "year", 1],
+    ["every 27th january", "2027-01-27", "year", 1],
+    ["every year", "2026-12-17", "year", 1],
+    ["every 3 months starting jan", "2027-01-01", "month", 3],
+    ["every week starting jan 4", "2027-01-04", "week", 1],
+    ["every weekend", "2026-12-19", "week", 1],
+  ])("reads %s with first date %s", (phrase, date, frequency, interval) => {
+    const draft = parse(`Water plants ${phrase}`);
+    expect(draft.title).toBe("Water plants");
+    expect(draft.due?.date).toBe(date);
+    expect(draft.due?.recurrence).toMatchObject({ frequency, interval });
+  });
+
+  it("reads every! as repeating from completion", () => {
+    expect(parse("Haircut every! 3 weeks").due?.recurrence?.basis).toBe(
+      "completion",
+    );
+  });
+
+  it("reads until bounds", () => {
+    const draft = parse("Stretch every day until dec 20");
+    expect(draft.due?.recurrence?.until).toBe("2026-12-20");
+  });
+
+  it("drops a rule whose bounds leave no occurrence", () => {
+    const draft = parse("Stretch every day starting jan 5 until jan 1");
+    expect(draft.due?.recurrence).toBeNull();
+  });
+
+  it("gives day parts a time", () => {
+    expect(parse("Journal every evening").due?.time).toBe("19:00");
+    expect(parse("Journal every morning at 7am").due?.time).toBe("07:00");
+  });
+
+  it("starts hourly rules at the next whole hour", () => {
+    const draft = parse("Stand up every 2 hours");
+    expect(draft.due).toMatchObject({ date: "2026-12-17", time: "11:00" });
+    expect(draft.due?.recurrence?.frequency).toBe("hour");
+  });
+
+  it.each(["Read every page", "every", "every 0 days"])(
+    "leaves %s as text",
+    (line) => {
+      expect(parse(line).due).toBeNull();
+    },
+  );
+});
+
+describe("other tokens", () => {
+  it("reads priority, labels, deadline, and duration", () => {
+    const draft = parse("Draft report p2 @deep @work {jan 30} for 1h30m");
+    expect(draft).toMatchObject({
+      title: "Draft report",
+      priority: 2,
+      labels: ["deep", "work"],
+      deadline: "2027-01-30",
+      durationMinutes: 90,
+    });
+  });
+
+  it.each([
+    ["for 45 min", 45],
+    ["for 2h", 120],
+    ["for 1.5 hours", 90],
+    ["for 30m", 30],
+  ])("reads %s as %i minutes", (phrase, minutes) => {
+    expect(parse(`Run ${phrase}`).durationMinutes).toBe(minutes);
+  });
+
+  it("keeps 'for' text that is not a duration", () => {
+    expect(parse("Shop for gifts").title).toBe("Shop for gifts");
+  });
+
+  it("matches multi-word project names, longest first", () => {
+    const draft = parse("Fix sink #Home Improvement");
+    expect(draft.projectName).toBe("Home Improvement");
+    expect(draft.title).toBe("Fix sink");
+  });
+
+  it("leaves unknown projects as text", () => {
+    const draft = parse("Clean #Garage");
+    expect(draft.projectName).toBeNull();
+    expect(draft.title).toBe("Clean #Garage");
+  });
+
+  it("matches sections in the chosen project", () => {
+    const draft = parse("Buy stamps /Errands #Home");
+    expect(draft).toMatchObject({
+      projectName: "Home",
+      sectionName: "Errands",
+      title: "Buy stamps",
+    });
+    expect(parse("Buy stamps /Errands").sectionName).toBeNull();
+  });
+
+  it("reads the uncompletable prefix", () => {
+    expect(parse("* Groceries")).toMatchObject({
+      uncompletable: true,
+      title: "Groceries",
+    });
+  });
+
+  it("ignores an unclosed or invalid deadline", () => {
+    expect(parse("Plan {jan 30").deadline).toBeNull();
+    expect(parse("Plan {soon}").deadline).toBeNull();
+  });
+
+  it("returns tokens in line order with their offsets", () => {
+    const line = "Pay p1 tomorrow @bills";
+    const kinds = parse(line).tokens.map((token) => [
+      token.kind,
+      line.slice(token.start, token.end),
+    ]);
+    expect(kinds).toEqual([
+      ["priority", "p1"],
+      ["due", "tomorrow"],
+      ["label", "@bills"],
+    ]);
+  });
+});
+
+describe("reverting and escaping", () => {
+  it("keeps a reverted token as text", () => {
+    const line = "Call tom about it";
+    const draft = parse(line, { disabled: [line.indexOf("tom")] });
+    expect(draft.due).toBeNull();
+    expect(draft.title).toBe(line);
+  });
+
+  it("treats backslash-prefixed words as text and drops the backslash", () => {
+    const draft = parse("Call \\tom about \\p1");
+    expect(draft.due).toBeNull();
+    expect(draft.priority).toBeNull();
+    expect(draft.title).toBe("Call tom about p1");
+  });
+});

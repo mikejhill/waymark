@@ -1,0 +1,105 @@
+/** @file Entity types shared by every package: tasks, projects, sections, labels, and saved views. */
+
+import type { RecurrenceRule } from "../recurrence/index.js";
+
+/** Task priority: 1 is the most urgent, 4 is the default "no priority". */
+export type Priority = 1 | 2 | 3 | 4;
+
+/** When a task is due. Dates are `YYYY-MM-DD` and times `HH:MM`, both in the owner's time zone. */
+export interface Due {
+  readonly date: string;
+  readonly time: string | null;
+  readonly recurrence: RecurrenceRule | null;
+  /** The phrase the user typed, kept so the task line round-trips (P8). */
+  readonly text: string;
+}
+
+/** Fields every stored entity carries. */
+export interface EntityBase {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  /** Set when the entity is in the trash; purged 30 days later. */
+  readonly deletedAt: string | null;
+}
+
+/** A task, possibly a sub-task of another task in the same project. */
+export interface Task extends EntityBase {
+  readonly title: string;
+  readonly description: string;
+  readonly projectId: string;
+  readonly sectionId: string | null;
+  readonly parentId: string | null;
+  /** Fractional ordering key among siblings. */
+  readonly order: string;
+  readonly priority: Priority;
+  /** Label names, without the `@`. */
+  readonly labels: readonly string[];
+  readonly due: Due | null;
+  /** Hard end date `YYYY-MM-DD`, separate from the due date. */
+  readonly deadline: string | null;
+  readonly durationMinutes: number | null;
+  /** A heading-like task with no checkbox. */
+  readonly uncompletable: boolean;
+  readonly completedAt: string | null;
+  readonly completionCount: number;
+  readonly collapsed: boolean;
+}
+
+/** A project; the Inbox is the one project with `isInbox` set. */
+export interface Project extends EntityBase {
+  readonly name: string;
+  readonly description: string;
+  readonly color: string;
+  readonly parentId: string | null;
+  readonly order: string;
+  readonly isInbox: boolean;
+  readonly favorite: boolean;
+  readonly archivedAt: string | null;
+  readonly collapsed: boolean;
+}
+
+/** A named group of tasks inside a project. */
+export interface Section extends EntityBase {
+  readonly projectId: string;
+  readonly name: string;
+  readonly order: string;
+  readonly archivedAt: string | null;
+  readonly collapsed: boolean;
+}
+
+/** A label that tasks reference by name. */
+export interface Label extends EntityBase {
+  readonly name: string;
+  readonly color: string;
+  readonly order: string;
+  readonly favorite: boolean;
+}
+
+/** A saved query shown as a view. */
+export interface SavedView extends EntityBase {
+  readonly name: string;
+  readonly query: string;
+  readonly color: string;
+  readonly order: string;
+  readonly favorite: boolean;
+}
+
+/** The named colors projects, labels, and views can use. */
+export const COLORS = [
+  "slate",
+  "red",
+  "orange",
+  "amber",
+  "lime",
+  "green",
+  "teal",
+  "cyan",
+  "blue",
+  "indigo",
+  "violet",
+  "pink",
+] as const;
+
+/** One of the named colors. */
+export type ColorName = (typeof COLORS)[number];

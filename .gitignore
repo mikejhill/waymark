@@ -51,3 +51,5 @@ playwright-report/
 ### Project-Specific
 # Local server data directory (SQLite database, attachments, backups)
 data/
+# Test reports (JUnit XML) written by CI runs
+reports/

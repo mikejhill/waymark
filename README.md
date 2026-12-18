@@ -3,10 +3,15 @@
   <img alt="Waymark" src="docs/brand/wordmark-light.svg" height="72">
 </picture>
 
+[![CI](https://github.com/mikejhill/waymark/actions/workflows/ci.yml/badge.svg)](https://github.com/mikejhill/waymark/actions/workflows/ci.yml)
+[![Release](https://github.com/mikejhill/waymark/actions/workflows/release.yml/badge.svg)](https://github.com/mikejhill/waymark/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0E7C66.svg)](LICENSE)
+
 A self-hosted task manager: capture anything in one line, find it with one query,
 and keep it all on your own server.
 
-> Waymark is in early development. Nothing is released yet.
+> Waymark is in early development: capture, projects, sections, labels, views, and sync
+> work today. See the [roadmap](docs/roadmap.md) for what comes next.
 
 ## What It Does
 
@@ -17,10 +22,40 @@ and keep it all on your own server.
 - **Instant and offline.** Changes apply locally first and sync in the background.
 - **Your data.** One container, one data directory, open export format, no telemetry.
 
+## Quick Start
+
+Run the container with a volume for your data:
+
+```powershell
+docker run -d --name waymark -p 8080:8080 -v waymark-data:/data ghcr.io/mikejhill/waymark:latest
+```
+
+Open <http://localhost:8080> and create the owner account. Put Waymark behind an HTTPS
+reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true`. Every setting
+is listed in [`.env.example`](.env.example).
+
+To run from source instead, see [contributing](CONTRIBUTING.md).
+
+### Try These Lines
+
+| Type                                        | You get                                     |
+| ------------------------------------------- | ------------------------------------------- |
+| `Call mom tomorrow 6pm`                     | Due tomorrow at 6 PM                        |
+| `Pay rent every 1st at 9am p1 #Home @bills` | Monthly, priority 1, in Home, labeled bills |
+| `Write report friday for 2h {jan 15}`       | Due Friday, 2 hours, deadline January 15    |
+| `Water plants every other day`              | Repeats every two days                      |
+
+Press `?` in the app for every keyboard shortcut, and `Ctrl K` to search or run a query
+such as `today & @home | overdue`.
+
 ## Documentation
 
 - [Product philosophy](docs/design/philosophy.md)
 - [Roadmap](docs/roadmap.md)
+- [UX contract](docs/design/ux-contract.md)
+- [Testing](docs/testing.md)
+- [Releasing](docs/releasing.md)
+- [Contributing](CONTRIBUTING.md)
 - [Brand](docs/brand/README.md)
 - [Decisions](docs/decisions/)
 

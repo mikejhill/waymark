@@ -1,0 +1,97 @@
+/** @file What the sync engine needs from the network and from local storage. */
+
+import type { Change, Command } from "@waymark/sync";
+
+/** The signed-in user. */
+export interface SessionUser {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** The server's view of the current session. */
+export interface SessionInfo {
+  readonly setupRequired: boolean;
+  readonly user: SessionUser | null;
+}
+
+/** Changes after a revision, as the server returns them. */
+export interface ChangeSet {
+  readonly rev: number;
+  readonly reset: boolean;
+  readonly changes: readonly Change[];
+}
+
+/** The outcome of one sent command. */
+export interface CommandResult {
+  readonly id: string;
+  readonly status: "applied" | "rejected";
+  readonly error: string | null;
+}
+
+/** The server's answer to a command batch. */
+export interface SendResult extends ChangeSet {
+  readonly results: readonly CommandResult[];
+}
+
+/** The network could not be reached; the engine retries later. */
+export class OfflineError extends Error {}
+
+/** The server answered with an error status. */
+export class ServerError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  /**
+   * Create a server error.
+   * @param status - HTTP status.
+   * @param code - The API's error code.
+   * @param message - The API's message, shown to the user.
+   */
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Talks to the Waymark API. */
+export interface Transport {
+  /** Who is signed in, and whether the server needs setup. */
+  session(): Promise<SessionInfo>;
+  /** Create the owner account. */
+  setup(name: string, password: string): Promise<SessionUser>;
+  /** Sign in. */
+  signIn(name: string, password: string): Promise<SessionUser>;
+  /** Sign out. */
+  signOut(): Promise<void>;
+  /** Fetch changes after `since`. */
+  changes(since: number): Promise<ChangeSet>;
+  /** Send commands and fetch changes after `since`. */
+  send(commands: readonly Command[], since: number): Promise<SendResult>;
+}
+
+/** What is kept on the device between visits. */
+export interface Snapshot {
+  readonly userId: string;
+  readonly rev: number;
+  readonly changes: readonly Change[];
+  readonly pending: readonly Command[];
+}
+
+/** Keeps the snapshot on the device. */
+export interface SnapshotStorage {
+  /** Read the saved snapshot. */
+  load(): Promise<Snapshot | null>;
+  /** Replace the saved snapshot. */
+  save(snapshot: Snapshot): Promise<void>;
+  /** Remove the saved snapshot. */
+  clear(): Promise<void>;
+}
+
+/** Timer functions, injected so tests control time. */
+export interface Timers {
+  /** Schedule a call. */
+  setTimeout(callback: () => void, ms: number): unknown;
+  /** Cancel a scheduled call. */
+  clearTimeout(handle: unknown): void;
+}

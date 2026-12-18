@@ -1,0 +1,370 @@
+/** @file Resolve what a view shows: its title, its query, and its grouped tasks (P2). */
+
+import {
+  BUILTIN_VIEWS,
+  compareKeys,
+  formatIsoDate,
+  matches,
+  parseIsoDate,
+  parseQuery,
+  QueryError,
+  sortTasks,
+  type BuiltinViewId,
+  type PlainDate,
+  type QueryNode,
+  type Task,
+} from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import { lineContextFor, localDate, queryContextFor } from "./context.js";
+import { dayHeading } from "./display.js";
+
+/** Identifies what the main pane shows. */
+export type ViewRef =
+  | { readonly kind: "builtin"; readonly id: BuiltinViewId }
+  | { readonly kind: "project"; readonly id: string }
+  | { readonly kind: "label"; readonly name: string }
+  | { readonly kind: "saved"; readonly id: string }
+  | { readonly kind: "query"; readonly query: string }
+  | { readonly kind: "trash" };
+
+/** Defaults for tasks added from a view. */
+export interface AddDefaults {
+  readonly projectId: string | null;
+  readonly sectionId: string | null;
+  readonly due: "today" | null;
+  readonly labels: readonly string[];
+}
+
+/** A task with the sub-tasks shown under it. */
+export interface TaskNode {
+  readonly task: Task;
+  readonly depth: number;
+}
+
+/** A titled group of tasks. */
+export interface TaskGroup {
+  readonly key: string;
+  readonly title: string | null;
+  /** The section a group stands for, so tasks can be added to it. */
+  readonly sectionId: string | null;
+  readonly nodes: readonly TaskNode[];
+}
+
+/** Everything the main pane renders. */
+export interface ResolvedView {
+  readonly title: string;
+  readonly query: string;
+  readonly error: {
+    readonly message: string;
+    readonly position: number;
+  } | null;
+  readonly groups: readonly TaskGroup[];
+  readonly count: number;
+  readonly defaults: AddDefaults;
+  readonly editableQuery: boolean;
+}
+
+const NO_DEFAULTS: AddDefaults = {
+  projectId: null,
+  sectionId: null,
+  due: null,
+  labels: [],
+};
+
+/** Quote a name for a query when it contains anything but letters, digits, and dashes. */
+export function quoteName(name: string): string {
+  return /^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name}"`;
+}
+
+/** Open, live tasks in live projects. */
+function openTasks(state: WorkspaceState): Task[] {
+  return [...state.task.values()].filter((task) => {
+    const project = state.project.get(task.projectId);
+    return (
+      task.completedAt === null &&
+      task.deletedAt === null &&
+      project?.deletedAt === null &&
+      project.archivedAt === null
+    );
+  });
+}
+
+/** Order tasks as a tree: each parent followed by its sub-tasks, by manual order. */
+function asTree(tasks: readonly Task[]): TaskNode[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const children = new Map<string | null, Task[]>();
+  for (const task of tasks) {
+    const parent =
+      task.parentId !== null && ids.has(task.parentId) ? task.parentId : null;
+    children.set(parent, [...(children.get(parent) ?? []), task]);
+  }
+  const nodes: TaskNode[] = [];
+  const visit = (parent: string | null, depth: number): void => {
+    for (const task of sortTasks(children.get(parent) ?? [], "manual")) {
+      nodes.push({ task, depth });
+      if (!task.collapsed) {
+        visit(task.id, depth + 1);
+      }
+    }
+  };
+  visit(null, 0);
+  return nodes;
+}
+
+/** Flat nodes in smart order. */
+function flat(tasks: readonly Task[]): TaskNode[] {
+  return sortTasks(tasks, "smart").map((task) => ({ task, depth: 0 }));
+}
+
+/** Group a project's tasks by section, the unsectioned ones first. */
+function bySection(
+  state: WorkspaceState,
+  projectId: string,
+  tasks: readonly Task[],
+): TaskGroup[] {
+  const sections = [...state.section.values()]
+    .filter(
+      (section) =>
+        section.projectId === projectId &&
+        section.deletedAt === null &&
+        section.archivedAt === null,
+    )
+    .sort((a, b) => compareKeys(a.order, b.order));
+  const loose = tasks.filter((task) => task.sectionId === null);
+  return [
+    { key: "none", title: null, sectionId: null, nodes: asTree(loose) },
+    ...sections.map((section) => ({
+      key: section.id,
+      title: section.name,
+      sectionId: section.id,
+      nodes: asTree(tasks.filter((task) => task.sectionId === section.id)),
+    })),
+  ];
+}
+
+/** Group dated tasks by day, overdue first. */
+function byDay(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
+  const todayIso = formatIsoDate(today);
+  const groups = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const date = task.due?.date ?? "";
+    const key = date < todayIso ? "overdue" : date;
+    groups.set(key, [...(groups.get(key) ?? []), task]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) =>
+      a === "overdue" ? -1 : b === "overdue" ? 1 : compareKeys(a, b),
+    )
+    .map(([key, list]) => ({
+      key,
+      title:
+        key === "overdue" ? "Overdue" : dayHeading(parseIsoDate(key), today),
+      sectionId: null,
+      nodes: flat(list),
+    }));
+}
+
+/** Split Today's tasks into Overdue and Today. */
+function overdueAndToday(
+  tasks: readonly Task[],
+  today: PlainDate,
+): TaskGroup[] {
+  const todayIso = formatIsoDate(today);
+  const overdue = tasks.filter(
+    (task) => (task.due?.date ?? todayIso) < todayIso,
+  );
+  const rest = tasks.filter((task) => !overdue.includes(task));
+  const groups: TaskGroup[] = [];
+  if (overdue.length > 0) {
+    groups.push({
+      key: "overdue",
+      title: "Overdue",
+      sectionId: null,
+      nodes: flat(overdue),
+    });
+  }
+  groups.push({
+    key: "today",
+    title: overdue.length > 0 ? dayHeading(today, today) : null,
+    sectionId: null,
+    nodes: flat(rest),
+  });
+  return groups;
+}
+
+/** Parse a query and keep the tasks matching any of its lists. */
+function runQuery(
+  state: WorkspaceState,
+  query: string,
+  now: Date,
+): { tasks: Task[]; lists: QueryNode[]; error: ResolvedView["error"] } {
+  try {
+    const lists = parseQuery(query, lineContextFor(state, now));
+    const context = queryContextFor(state, now);
+    const tasks = openTasks(state).filter((task) =>
+      lists.some((node) => matches(task, node, context)),
+    );
+    return { tasks, lists, error: null };
+  } catch (error: unknown) {
+    if (error instanceof QueryError) {
+      return {
+        tasks: [],
+        lists: [],
+        error: { message: error.message, position: error.position },
+      };
+    }
+    throw error;
+  }
+}
+
+/** Count nodes in groups. */
+function countOf(groups: readonly TaskGroup[]): number {
+  return groups.reduce((sum, group) => sum + group.nodes.length, 0);
+}
+
+/** Resolve a built-in view. */
+function builtin(
+  state: WorkspaceState,
+  id: BuiltinViewId,
+  now: Date,
+): ResolvedView {
+  const view =
+    BUILTIN_VIEWS.find((candidate) => candidate.id === id) ?? BUILTIN_VIEWS[0];
+  if (view === undefined || id === "inbox") {
+    const inbox = [...state.project.values()].find(
+      (project) => project.isInbox,
+    );
+    return projectView(state, inbox?.id ?? "");
+  }
+  const today = localDate(now);
+  const { tasks, error } = runQuery(state, view.query, now);
+  const groups =
+    view.grouping === "day"
+      ? byDay(tasks, today)
+      : overdueAndToday(tasks, today);
+  const defaults =
+    id === "today" ? { ...NO_DEFAULTS, due: "today" as const } : NO_DEFAULTS;
+  return {
+    title: view.name,
+    query: view.query,
+    error,
+    groups,
+    count: countOf(groups),
+    defaults,
+    editableQuery: false,
+  };
+}
+
+/** Resolve a project view: the project's tasks as a tree, grouped by section. */
+function projectView(state: WorkspaceState, projectId: string): ResolvedView {
+  const project = state.project.get(projectId);
+  const tasks = openTasks(state).filter((task) => task.projectId === projectId);
+  const groups =
+    project === undefined ? [] : bySection(state, projectId, tasks);
+  return {
+    title: project?.name ?? "Missing Project",
+    query: `#${quoteName(project?.name ?? "")}`,
+    error: null,
+    groups,
+    count: tasks.length,
+    defaults: { ...NO_DEFAULTS, projectId },
+    editableQuery: false,
+  };
+}
+
+/** Resolve a query-backed view (label, saved view, or ad hoc query). */
+function queryView(
+  state: WorkspaceState,
+  title: string,
+  query: string,
+  now: Date,
+  defaults: AddDefaults,
+): ResolvedView {
+  const { tasks, lists, error } = runQuery(state, query, now);
+  const context = queryContextFor(state, now);
+  const groups: TaskGroup[] =
+    lists.length > 1
+      ? lists.map((node, index) => ({
+          key: `list-${String(index)}`,
+          title: query.split(",")[index]?.trim() ?? null,
+          sectionId: null,
+          nodes: flat(tasks.filter((task) => matches(task, node, context))),
+        }))
+      : [{ key: "all", title: null, sectionId: null, nodes: flat(tasks) }];
+  return {
+    title,
+    query,
+    error,
+    groups,
+    count: countOf(groups),
+    defaults,
+    editableQuery: true,
+  };
+}
+
+/** Trashed tasks, newest first. */
+function trashView(state: WorkspaceState): ResolvedView {
+  const trashed = [...state.task.values()]
+    .filter((task) => task.deletedAt !== null)
+    .sort((a, b) => compareKeys(b.deletedAt ?? "", a.deletedAt ?? ""));
+  const groups = [
+    {
+      key: "trash",
+      title: null,
+      sectionId: null,
+      nodes: trashed.map((task) => ({ task, depth: 0 })),
+    },
+  ];
+  return {
+    title: "Trash",
+    query: "",
+    error: null,
+    groups,
+    count: trashed.length,
+    defaults: NO_DEFAULTS,
+    editableQuery: false,
+  };
+}
+
+/** Resolve a saved view. */
+function savedView(state: WorkspaceState, id: string, now: Date): ResolvedView {
+  const view = state.view.get(id);
+  return queryView(
+    state,
+    view?.name ?? "Missing View",
+    view?.query ?? "",
+    now,
+    NO_DEFAULTS,
+  );
+}
+
+/** Resolve any view. */
+export function resolveView(
+  state: WorkspaceState,
+  ref: ViewRef,
+  now: Date,
+): ResolvedView {
+  switch (ref.kind) {
+    case "builtin":
+      return builtin(state, ref.id, now);
+    case "project":
+      return projectView(state, ref.id);
+    case "label":
+      return queryView(state, `@${ref.name}`, `@${quoteName(ref.name)}`, now, {
+        ...NO_DEFAULTS,
+        labels: [ref.name],
+      });
+    case "saved":
+      return savedView(state, ref.id, now);
+    case "query":
+      return queryView(state, "Search", ref.query, now, NO_DEFAULTS);
+    case "trash":
+      return trashView(state);
+  }
+}
+
+/** The number of open tasks due today or overdue, for the sidebar. */
+export function todayCount(state: WorkspaceState, now: Date): number {
+  return builtin(state, "today", now).count;
+}

@@ -1,0 +1,258 @@
+/** @file End-to-end evidence for the UX contract (docs/design/ux-contract.md). */
+
+import { expect, test } from "@playwright/test";
+
+import { blur, capture, signIn } from "./helpers.js";
+
+test.describe.configure({ mode: "serial" });
+
+test("UX-01 first run creates the owner account and opens the workspace", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Create Your Account" }),
+  ).toBeVisible();
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+});
+
+test("UX-14 an empty view says what to do next", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/#/upcoming");
+  await expect(
+    page.getByText("Nothing here yet. Type a task above to add one."),
+  ).toBeVisible();
+});
+
+test("UX-02 one typed line becomes a task with its date, project, label, and priority", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("button", { name: "+" })
+    .click();
+  await page.getByRole("textbox", { name: "+" }).fill("Home");
+  await page.getByRole("textbox", { name: "+" }).press("Enter");
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  const input = page.getByRole("textbox", { name: "Add Task" });
+  await input.fill("Pay rent tomorrow 9am #Home p1 @bills");
+  const chips = page.getByRole("list", { name: "Recognized Details" });
+  await expect(chips).toContainText("Due: tomorrow 9am");
+  await expect(chips).toContainText("Project: #Home");
+  await input.press("Enter");
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  const row = page.locator("li.task", { hasText: "Pay rent" });
+  await expect(row).toContainText("Tomorrow 9am");
+  await expect(row).toContainText("@bills");
+  await expect(row.getByRole("checkbox")).toHaveClass(/p1/);
+});
+
+test("UX-03 pressing a recognized part keeps it as plain text", async ({
+  page,
+}) => {
+  await signIn(page);
+  const input = page.getByRole("textbox", { name: "Add Task" });
+  await input.fill("Read Monday Morning Memo");
+  await page.getByRole("button", { name: /Due: Monday/ }).click();
+  await input.press("Enter");
+  await expect(
+    page.locator("li.task", { hasText: "Read Monday Morning Memo" }),
+  ).not.toContainText("Monday 9");
+});
+
+test("UX-04 Today lists today's tasks and dates new ones today", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/today");
+  await capture(page, "Water plants");
+  const row = page.locator("li.task", { hasText: "Water plants" });
+  await expect(row).toContainText("Today");
+  await expect(
+    page.getByRole("heading", { name: "Today", level: 1 }),
+  ).toBeVisible();
+});
+
+test("UX-05 completing a task offers Undo, which brings it back", async ({
+  page,
+}) => {
+  await signIn(page);
+  await capture(page, "Sort mail");
+  await page.getByRole("checkbox", { name: "Complete Sort mail" }).click();
+  await expect(page.locator("li.task", { hasText: "Sort mail" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("li.task", { hasText: "Sort mail" })).toHaveCount(
+    1,
+  );
+});
+
+test("UX-06 deleted tasks go to the Trash and can be restored", async ({
+  page,
+}) => {
+  await signIn(page);
+  await capture(page, "Old errand");
+  await page
+    .locator("li.task", { hasText: "Old errand" })
+    .getByRole("button", { name: /Old errand/ })
+    .click();
+  await page
+    .getByRole("complementary", { name: "Task Details" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page.getByRole("link", { name: "Trash" }).click();
+  await page
+    .locator("li.task", { hasText: "Old errand" })
+    .getByRole("button", { name: "Restore" })
+    .click();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await expect(page.locator("li.task", { hasText: "Old errand" })).toHaveCount(
+    1,
+  );
+});
+
+test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/query/search%3A%20Keyboard");
+  await page.goto("/#/inbox");
+  await capture(page, "Keyboard task");
+  await blur(page);
+  await page.keyboard.press("k");
+  const row = page.locator("li.task", { hasText: "Keyboard task" });
+  await expect(row).toHaveClass(/selected/);
+  await page.keyboard.press("2");
+  await expect(row.getByRole("checkbox")).toHaveClass(/p2/);
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("complementary", { name: "Task Details" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("complementary", { name: "Task Details" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("c");
+  await expect(row).toHaveCount(0);
+  await page.keyboard.press("?");
+  await expect(
+    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("g");
+  await page.keyboard.press("t");
+  await expect(page).toHaveURL(/#\/today$/);
+});
+
+test("UX-08 the palette runs a query that can be saved as a view", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("textbox", { name: "Search or Run a Command" });
+  await search.fill("#Home & p1");
+  await page.getByRole("button", { name: /Run as Query/ }).click();
+  await expect(page.locator("li.task", { hasText: "Pay rent" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Save as View" }).click();
+  await page
+    .getByRole("textbox", { name: "Save as View" })
+    .fill("Urgent at Home");
+  await page.getByRole("textbox", { name: "Save as View" }).press("Enter");
+  await page
+    .getByRole("navigation", { name: "Views" })
+    .getByRole("link", { name: "Urgent at Home" })
+    .click();
+  await expect(page.locator("li.task", { hasText: "Pay rent" })).toHaveCount(1);
+});
+
+test("UX-12 a broken query explains itself without breaking the view", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/query/today%20%26%20(");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Add Task" })).toBeVisible();
+});
+
+test("UX-09 a task is edited as one line in its panel", async ({ page }) => {
+  await signIn(page);
+  await capture(page, "Draft letter");
+  await page
+    .locator("li.task", { hasText: "Draft letter" })
+    .getByRole("button", { name: /Draft letter/ })
+    .click();
+  const line = page.getByRole("textbox", { name: "Task Line" });
+  await expect(line).toHaveValue("Draft letter");
+  await line.fill("Draft cover letter p3 @writing");
+  await line.press("Enter");
+  const row = page.locator("li.task", { hasText: "Draft cover letter" });
+  await expect(row).toContainText("@writing");
+  await expect(row.getByRole("checkbox")).toHaveClass(/p3/);
+});
+
+test("UX-13 projects hold sections, and sub-tasks sit under their parent", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await page.getByRole("button", { name: "Add Section" }).click();
+  await page.getByRole("textbox", { name: "Add Section" }).fill("Garden");
+  await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
+  await capture(page, "Weed beds /Garden");
+  await expect(
+    page
+      .getByRole("region", { name: "Garden" })
+      .locator("li.task", { hasText: "Weed beds" }),
+  ).toBeVisible();
+  await page
+    .locator("li.task", { hasText: "Weed beds" })
+    .getByRole("button", { name: /Weed beds/ })
+    .click();
+  const subtask = page.getByRole("textbox", { name: "Add Sub-task" });
+  await subtask.fill("Buy gloves");
+  await subtask.press("Enter");
+  await expect(
+    page
+      .getByRole("region", { name: "Garden" })
+      .locator("li.task", { hasText: "Buy gloves" }),
+  ).toBeVisible();
+});
+
+test("UX-10 changes made offline show at once and sync when the connection returns", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await context.setOffline(true);
+  await capture(page, "Offline idea");
+  await expect(
+    page.locator("li.task", { hasText: "Offline idea" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Offline" }),
+  ).toBeVisible({ timeout: 10_000 });
+  await context.setOffline(false);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible({ timeout: 15_000 });
+});
+
+test("UX-11 changes reach another signed-in browser", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await capture(page, "Shared thought");
+  const other = await browser.newPage();
+  await signIn(other);
+  await expect(
+    other.locator("li.task", { hasText: "Shared thought" }),
+  ).toHaveCount(1);
+  await other.close();
+});

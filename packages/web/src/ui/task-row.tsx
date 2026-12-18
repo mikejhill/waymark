@@ -1,0 +1,139 @@
+/** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
+
+import type { ReactElement } from "react";
+
+import type { PlainDate, Task } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import { dueLabel, restore, toggleComplete } from "../workspace/index.js";
+import { useController } from "./controller.js";
+
+/** Task row settings. */
+export interface TaskRowProps {
+  readonly task: Task;
+  readonly depth: number;
+  readonly state: WorkspaceState;
+  readonly today: PlainDate;
+  readonly selected: boolean;
+  readonly showProject: boolean;
+  readonly trashed: boolean;
+}
+
+/** The round checkbox, ringed in the priority color. */
+function Check(props: { readonly task: Task }): ReactElement | null {
+  const controller = useController();
+  const { task } = props;
+  if (task.uncompletable) {
+    return <span className="check-spacer" aria-hidden="true" />;
+  }
+  const done = task.completedAt !== null;
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={done}
+      aria-label={`Complete ${task.title}`}
+      className={`check p${String(task.priority)}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        controller.run(
+          toggleComplete(controller.context(), task),
+          done ? "Reopened task" : "Completed task",
+        );
+      }}
+    />
+  );
+}
+
+/** The small details line under the title. */
+function Meta(props: TaskRowProps): ReactElement | null {
+  const { task, state, today } = props;
+  const children = [...state.task.values()].filter(
+    (child) => child.parentId === task.id && child.deletedAt === null,
+  );
+  const open = children.filter((child) => child.completedAt === null).length;
+  const project = props.showProject
+    ? state.project.get(task.projectId)
+    : undefined;
+  const due = task.due === null ? null : dueLabel(task.due, today);
+  const parts = [
+    due === null ? null : (
+      <span key="due" className={`due tone-${due.tone}`}>
+        {due.text}
+        {due.recurring ? " ↻" : ""}
+      </span>
+    ),
+    task.deadline === null ? null : (
+      <span key="deadline" className="deadline">
+        Deadline {task.deadline}
+      </span>
+    ),
+    children.length === 0 ? null : (
+      <span key="subtasks">
+        {String(children.length - open)}/{String(children.length)}
+      </span>
+    ),
+    ...task.labels.map((label) => (
+      <span key={`@${label}`} className="label">
+        @{label}
+      </span>
+    )),
+    project === undefined ? null : (
+      <span key="project" className="project-name">
+        #{project.name}
+      </span>
+    ),
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : <span className="task-meta">{parts}</span>;
+}
+
+/** A task row; clicking selects it and opens its details. */
+export function TaskRow(props: TaskRowProps): ReactElement {
+  const controller = useController();
+  const { task } = props;
+  return (
+    <li
+      className={`task${props.selected ? " selected" : ""}${task.uncompletable ? " note" : ""}`}
+      style={{ paddingInlineStart: `${String(props.depth * 28 + 8)}px` }}
+      data-task-id={task.id}
+    >
+      {props.trashed ? (
+        <span className="check-spacer" aria-hidden="true" />
+      ) : (
+        <Check task={task} />
+      )}
+      <button
+        type="button"
+        className="task-body"
+        aria-current={props.selected}
+        onClick={() => {
+          controller.selectTask(task.id);
+          controller.openTask(task.id);
+        }}
+      >
+        <span className="task-title">{task.title}</span>
+        {task.description === "" ? null : (
+          <span className="task-description">
+            {task.description.split("\n")[0]}
+          </span>
+        )}
+        <Meta {...props} />
+      </button>
+      {props.trashed ? (
+        <button
+          type="button"
+          className="quiet"
+          onClick={(event) => {
+            event.stopPropagation();
+            controller.run(
+              restore(controller.context(), "task", task.id),
+              "Restored task",
+            );
+          }}
+        >
+          Restore
+        </button>
+      ) : null}
+    </li>
+  );
+}

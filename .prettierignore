@@ -1,0 +1,9 @@
+dist/
+coverage/
+reports/
+pnpm-lock.yaml
+CHANGELOG.md
+docs/brand/*.svg
+test-results/
+playwright-report/
+.release-please-manifest.json

@@ -1,0 +1,138 @@
+name: Release
+
+# Every push to main updates one release pull request (version bump and
+# CHANGELOG from Conventional Commits). Merging it makes Release Please tag
+# vX.Y.Z as the release App and create a draft release. The App's tag push
+# starts a run on the tag, which builds the container image once from exactly
+# the tagged commit, starts it and checks it serves, pushes it to GitHub
+# Container Registry with a provenance attestation, and publishes the release.
+# Main runs never build or publish.
+
+on:
+  push:
+    branches: [main] # Release Please
+    tags: ["v*"] # a release tag: build and publish that release
+  # Recovery only: run from an existing release tag
+  # (`gh workflow run release.yml --ref vX.Y.Z`) to rebuild and publish its image.
+  # It never creates a tag or a release.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Version and changelog
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: mikejhill/workflows/.github/workflows/release-please.yml@2eb5e5935544c5edb62bd22b323f20a9c6da3bbc # v1.0.0
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+      auto-merge: ${{ vars.RELEASE_AUTO_MERGE == 'true' }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  target:
+    name: Check the release tag
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # drafts are visible only with write access
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Check the release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::not a release tag: $tag"; exit 1; }
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .status)
+          [ "$status" = ahead ] || [ "$status" = identical ] || {
+            echo "::error::tag $tag ($GITHUB_SHA) is not on main"; exit 1; }
+          for _ in $(seq 1 18); do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null || {
+            echo "::error::no GitHub release for $tag"; exit 1; }
+          { echo "tag=$tag"; echo "version=${tag#v}"; } >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build, check, and push the container image
+    needs: target
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ needs.target.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Version matches the tag
+        run: |
+          got=$(jq -r .version packages/server/package.json)
+          [ "$got" = "$VERSION" ] || { echo "::error::server version $got != $VERSION"; exit 1; }
+      - name: Build the image (no cache from other runs)
+        run: docker build --no-cache --tag "$IMAGE:$VERSION" .
+      - name: Start it and check it reports the release version
+        run: |
+          docker run --detach --name waymark --publish 8080:8080 "$IMAGE:$VERSION"
+          for _ in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:8080/api/health > health.json && break
+            sleep 1
+          done
+          cat health.json
+          [ "$(jq -r .version health.json)" = "$VERSION" ]
+          curl --fail --silent http://127.0.0.1:8080/ | grep -q '<div id="root">'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push the version and latest tags
+        id: push
+        run: |
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  github-release:
+    name: Publish the release
+    needs: [target, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # publish the draft release
+    steps:
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.target.outputs.tag }}
+        run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          fi

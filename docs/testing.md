@@ -1,0 +1,40 @@
+# Testing
+
+Every suite runs the same way locally and in CI. Run all non-browser gates with one
+command; it never changes files:
+
+```powershell
+pnpm check
+```
+
+`pnpm fix` formats and applies lint fixes.
+
+## Suites
+
+| Suite                | What it covers                                                                                                                                                                                   | Command                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| Unit and integration | `core` grammar, dates, recurrence, queries, ordering; `sync` commands, cascades, validation, undo; `server` store, auth, HTTP API over a real SQLite file; `web` sync engine, views, and actions | `pnpm test`                                |
+| End to end           | The [UX contract](design/ux-contract.md), in Chromium, against the real server serving the built web app on a fresh data folder                                                                  | `pnpm build`, then `pnpm e2e`              |
+| Container            | The image builds, starts, and serves the API and the web app                                                                                                                                     | CI job `Container image builds and serves` |
+| Static               | Prettier, ESLint (strict type-checked, JSDoc, React hooks, accessibility), `tsc`, dependency-cruiser boundaries                                                                                  | `pnpm check`                               |
+| Security             | CodeQL, dependency review, `pnpm audit`, zizmor and actionlint on workflows                                                                                                                      | CI                                         |
+
+Coverage floors are enforced per package by Vitest (`vitest.config.ts` in each package).
+
+## End-to-End Tests Locally
+
+The tests start the server themselves from `packages/web/e2e/serve.ts` on port 8787
+with a new temporary data folder. They use Playwright's Chromium. To use an installed
+browser instead of downloading one, name its channel:
+
+```powershell
+$env:WAYMARK_E2E_CHANNEL = 'msedge'; pnpm e2e
+```
+
+## Writing Tests
+
+- One behavior per test, named as the behavior.
+- Build state through the same actions the app uses (`tests/workspace-fixtures.ts` in
+  `web`, `tests/fixtures.ts` in `sync`) rather than hand-written entities.
+- Fix the clock: tests use Thursday, 17 December 2026 as today.
+- A user-visible promise gets a row in the UX contract and an end-to-end test.
