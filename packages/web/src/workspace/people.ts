@@ -13,6 +13,11 @@ export function mayEdit(
   return role === null || role === "owner" || role === "editor";
 }
 
+/** Whether the user owns a project or team; true for one that is not shared. */
+export function isOwner(state: WorkspaceState, id: string): boolean {
+  return (roleOf(state, id, state.userId) ?? "owner") === "owner";
+}
+
 /** Whether the user may comment in a project. */
 export function mayComment(state: WorkspaceState, projectId: string): boolean {
   return roleOf(state, projectId, state.userId) !== "viewer";

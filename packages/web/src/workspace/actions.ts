@@ -24,6 +24,7 @@ import {
 
 import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
 import { localDate } from "./context.js";
+import { keyAfterLast, live } from "./entities.js";
 import { assigneeIn } from "./people.js";
 import type { AddDefaults } from "./views.js";
 
@@ -41,7 +42,7 @@ export interface Placement {
 }
 
 /** Fields every new entity starts with. */
-function base(context: ActionContext): {
+export function base(context: ActionContext): {
   id: string;
   createdAt: string;
   updatedAt: string;
@@ -49,24 +50,6 @@ function base(context: ActionContext): {
 } {
   const at = context.now.toISOString();
   return { id: context.newId(), createdAt: at, updatedAt: at, deletedAt: null };
-}
-
-/** A key after the last of some ordered siblings. */
-function keyAfterLast(siblings: Iterable<{ readonly order: string }>): string {
-  let last: string | null = null;
-  for (const sibling of siblings) {
-    if (last === null || compareKeys(sibling.order, last) > 0) {
-      last = sibling.order;
-    }
-  }
-  return keyBetween(last, null);
-}
-
-/** Live entities of a map. */
-function live<T extends { readonly deletedAt: string | null }>(
-  map: ReadonlyMap<string, T>,
-): T[] {
-  return [...map.values()].filter((entity) => entity.deletedAt === null);
 }
 
 /** Find a live project by name, ignoring case. */
@@ -396,14 +379,18 @@ export function restore(
   ];
 }
 
-/** Commands creating a project at the end of its siblings. */
+/** Commands creating a project at the end of its siblings, or of a team's projects. */
 export function addProject(
   context: ActionContext,
   name: string,
   parentId: string | null,
+  teamId: string | null = null,
 ): Command[] {
   const siblings = live(context.state.project).filter(
-    (project) => project.parentId === parentId && !project.isInbox,
+    (project) =>
+      project.parentId === parentId &&
+      (project.teamId ?? null) === teamId &&
+      !project.isInbox,
   );
   const project: Project = {
     ...base(context),
@@ -416,6 +403,7 @@ export function addProject(
     favorite: false,
     archivedAt: null,
     collapsed: false,
+    ...(teamId === null ? {} : { teamId }),
   };
   return [
     {
@@ -476,10 +464,10 @@ export function addLabel(context: ActionContext, name: string): Command[] {
   return ensureLabels(context, [name]).commands;
 }
 
-/** Commands renaming a project, section, label, or view. */
+/** Commands renaming a project, section, view, team, or folder. */
 export function rename(
   context: ActionContext,
-  kind: "project" | "section" | "view",
+  kind: "project" | "section" | "view" | "team" | "folder",
   id: string,
   name: string,
 ): Command[] {

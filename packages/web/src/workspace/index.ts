@@ -12,6 +12,8 @@ export * from "./notifications.js";
 export * from "./people.js";
 export * from "./places.js";
 export * from "./table.js";
+export * from "./team-changes.js";
+export * from "./teams.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";

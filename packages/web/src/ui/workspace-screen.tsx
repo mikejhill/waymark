@@ -15,6 +15,7 @@ import { timeZoneNameOf, type Command } from "@waymark/sync";
 import type { PushDevice } from "../push/index.js";
 import type { SessionUser } from "../sync/index.js";
 import {
+  addTeam,
   actionFor,
   arrange,
   bulkComplete,
@@ -50,6 +51,7 @@ import {
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
+import { openTeam } from "./team-actions.js";
 import { PeopleDialog } from "./people-dialog.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
 import { deviceTimeZone } from "./reminder-settings.js";
@@ -337,6 +339,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       hint: "Command",
       run: () => {
         setPeople(true);
+      },
+    },
+    {
+      id: "team",
+      title: "New Team",
+      hint: "Command",
+      run: () => {
+        const commands = addTeam(controller.context(), "New Team");
+        if (controller.run(commands, "Added a team; rename it above")) {
+          openTeam(controller, commands);
+        }
       },
     },
     { id: "signout", title: "Sign Out", hint: "Command", run: props.onSignOut },

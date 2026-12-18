@@ -9,6 +9,8 @@ export function hashOf(ref: ViewRef): string {
       return `#/${ref.id}`;
     case "project":
       return `#/project/${ref.id}`;
+    case "team":
+      return `#/team/${ref.id}`;
     case "label":
       return `#/label/${encodeURIComponent(ref.name)}`;
     case "saved":
@@ -22,27 +24,25 @@ export function hashOf(ref: ViewRef): string {
   }
 }
 
+/** Views by the first part of their hash, given the rest of it. */
+const VIEWS: ReadonlyMap<string, (value: string) => ViewRef> = new Map<
+  string,
+  (value: string) => ViewRef
+>([
+  ["inbox", () => ({ kind: "builtin", id: "inbox" })],
+  ["upcoming", () => ({ kind: "builtin", id: "upcoming" })],
+  ["project", (id) => ({ kind: "project", id })],
+  ["team", (id) => ({ kind: "team", id })],
+  ["label", (name) => ({ kind: "label", name })],
+  ["view", (id) => ({ kind: "saved", id })],
+  ["query", (query) => ({ kind: "query", query })],
+  ["trash", () => ({ kind: "trash" })],
+  ["completed", () => ({ kind: "completed" })],
+]);
+
 /** The view a hash names; unknown hashes show Today. */
 export function viewOf(hash: string): ViewRef {
   const [, kind = "", ...rest] = hash.replace(/^#/, "").split("/");
   const value = decodeURIComponent(rest.join("/"));
-  switch (kind) {
-    case "inbox":
-    case "upcoming":
-      return { kind: "builtin", id: kind };
-    case "project":
-      return { kind: "project", id: value };
-    case "label":
-      return { kind: "label", name: value };
-    case "view":
-      return { kind: "saved", id: value };
-    case "query":
-      return { kind: "query", query: value };
-    case "trash":
-      return { kind: "trash" };
-    case "completed":
-      return { kind: "completed" };
-    default:
-      return { kind: "builtin", id: "today" };
-  }
+  return VIEWS.get(kind)?.(value) ?? { kind: "builtin", id: "today" };
 }

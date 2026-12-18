@@ -51,12 +51,11 @@ function peopleNames(
   defaultProjectId: string | null,
 ): ReadonlyMap<string, readonly string[]> {
   const people = new Map<string, readonly string[]>();
-  for (const { projectId } of state.member.values()) {
-    const project = state.project.get(projectId);
-    if (project?.deletedAt === null) {
-      const names = membersOf(state, projectId).map(({ name }) => name);
+  for (const project of state.project.values()) {
+    const names = membersOf(state, project.id).map(({ name }) => name);
+    if (project.deletedAt === null && names.length > 0) {
       people.set(project.name.toLowerCase(), [...names, "me"]);
-      if (projectId === defaultProjectId) {
+      if (project.id === defaultProjectId) {
         people.set("", [...names, "me"]);
       }
     }
@@ -91,6 +90,7 @@ export function queryContextFor(
     today: localDate(now),
     projects: state.project,
     sections: state.section,
+    teams: new Map([...state.team.values()].map((t) => [t.id, t.name])),
     comments: commentTextByTask(state),
     userId: state.userId,
     people: new Map(

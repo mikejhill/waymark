@@ -71,6 +71,8 @@ export function viewKey(state: WorkspaceState, ref: ViewRef): string | null {
       return ref.id;
     case "project":
       return `project/${ref.id}`;
+    case "team":
+      return `team/${ref.id}`;
     case "saved":
       return `view/${ref.id}`;
     case "label": {

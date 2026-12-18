@@ -1,6 +1,6 @@
 /** @file Builders for sync tests: entities with defaults and a seeded workspace. */
 
-import type { Label, Project, Section, Task } from "@waymark/core";
+import type { Label, Project, Section, Task, Team } from "@waymark/core";
 
 import {
   applyCommand,
@@ -33,6 +33,21 @@ export function project(overrides: Partial<Project> = {}): Project {
     isInbox: false,
     favorite: false,
     archivedAt: null,
+    collapsed: false,
+    createdAt: T0,
+    updatedAt: T0,
+    deletedAt: null,
+    ...overrides,
+  };
+}
+
+/** A team with defaults. */
+export function team(overrides: Partial<Team> = {}): Team {
+  return {
+    id: "team1",
+    name: "Crew",
+    color: "slate",
+    order: "V",
     collapsed: false,
     createdAt: T0,
     updatedAt: T0,

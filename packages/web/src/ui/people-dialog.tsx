@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person, SessionUser } from "../sync/index.js";
-import type { PeopleActions } from "./controller.js";
+import { addTeam } from "../workspace/index.js";
+import { useController, type PeopleActions } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
+import { InlineInput } from "./inline-input.js";
 import { Backdrop } from "./overlays.js";
+import { openTeam } from "./team-actions.js";
 
 /** Dialog settings. */
 export interface PeopleDialogProps {
@@ -107,6 +110,30 @@ function Invite(props: {
   );
 }
 
+/** Start a team and go to it. */
+function NewTeam(props: { readonly onDone: () => void }): ReactElement {
+  const controller = useController();
+  return (
+    <>
+      <p className="hint">
+        A team shares projects, labels, and views with everyone in it.
+      </p>
+      <InlineInput
+        label="New Team"
+        className=""
+        placeholder="Team name"
+        onSubmit={(name) => {
+          const commands = addTeam(controller.context(), name);
+          if (controller.run(commands, `Added ${name}`)) {
+            openTeam(controller, commands);
+            props.onDone();
+          }
+        }}
+      />
+    </>
+  );
+}
+
 /** The dialog. */
 export function PeopleDialog(props: PeopleDialogProps): ReactElement {
   const { user, people, onClose } = props;
@@ -158,6 +185,7 @@ export function PeopleDialog(props: PeopleDialogProps): ReactElement {
         ) : (
           <p className="hint">The owner can invite more people.</p>
         )}
+        <NewTeam onDone={onClose} />
         {error === null ? null : (
           <p className="error" role="alert">
             {error}

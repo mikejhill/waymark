@@ -1,11 +1,12 @@
-/** @file Sharing projects: adding people, changing their roles, and leaving. */
+/** @file Sharing projects and teams: adding people, changing their roles, and leaving. */
 
 import { randomUUID } from "node:crypto";
 
-import type { Member, Role } from "@waymark/core";
+import type { Member, Project, Role } from "@waymark/core";
 import {
   membersOf,
   roleOf,
+  spaceOf,
   type Change,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -13,7 +14,12 @@ import {
 import type { Clock } from "../shared/clock.js";
 import { HttpError } from "../shared/errors.js";
 import type { SqliteStore } from "../store/index.js";
-import { attach, detach, type WorkspaceService } from "../workspace/index.js";
+import {
+  attach,
+  detach,
+  type News,
+  type WorkspaceService,
+} from "../workspace/index.js";
 
 /** Roles that can be given; a project has one owner. */
 const GIVEN: ReadonlySet<string> = new Set(["editor", "commenter", "viewer"]);
@@ -40,7 +46,32 @@ function drop(member: Member): Change {
   return { kind: "member", id: member.id, entity: null };
 }
 
-/** Manages who shares each project. */
+/** What a notification says was shared. */
+function named(
+  state: WorkspaceState,
+  id: string,
+): Omit<News, "event" | "taskId" | "text"> {
+  const team = state.team.get(id);
+  return team === undefined
+    ? { projectId: id, title: state.project.get(id)?.name ?? "" }
+    : { projectId: null, teamId: id, title: team.name };
+}
+
+/** Refuse projects that cannot have members of their own. */
+function checkShareable(project: Project | undefined): void {
+  if (project?.isInbox === true) {
+    throw new HttpError(400, "badRequest", "The Inbox cannot be shared");
+  }
+  if ((project?.teamId ?? null) !== null) {
+    throw new HttpError(
+      400,
+      "badRequest",
+      "Everyone in the team has this project; add people to the team instead",
+    );
+  }
+}
+
+/** Manages who shares each project and team. A `projectId` here names either. */
 export class SharingService {
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
@@ -97,9 +128,8 @@ export class SharingService {
         {
           event: "shared",
           taskId: null,
-          projectId,
-          title: state.project.get(projectId)?.name ?? "",
           text: "",
+          ...named(state, projectId),
         },
       ]);
     });
@@ -176,7 +206,8 @@ export class SharingService {
     return [...state.task.values()]
       .filter(
         (task) =>
-          task.projectId === projectId && gone.has(task.assigneeId ?? ""),
+          spaceOf(state, "task", task.id) === projectId &&
+          gone.has(task.assigneeId ?? ""),
       )
       .map((task) => ({
         kind: "task",
@@ -204,22 +235,16 @@ export class SharingService {
     }
   }
 
-  /** The owner's workspace, checking that the user may manage the project. */
-  #owned(actorId: string, projectId: string): WorkspaceState {
+  /** The owner's workspace, checking that the user may manage the project or team. */
+  #owned(actorId: string, id: string): WorkspaceState {
     const state = this.#workspace.state(actorId);
-    const project = state.project.get(projectId);
-    if (project?.deletedAt !== null) {
-      throw new HttpError(404, "notFound", "No such project");
+    const project = state.project.get(id);
+    if ((project ?? state.team.get(id))?.deletedAt !== null) {
+      throw new HttpError(404, "notFound", "No such project or team");
     }
-    if (project.isInbox) {
-      throw new HttpError(400, "badRequest", "The Inbox cannot be shared");
-    }
-    if ((roleOf(state, projectId, actorId) ?? "owner") !== "owner") {
-      throw new HttpError(
-        403,
-        "forbidden",
-        "Only the project's owner can share it",
-      );
+    checkShareable(project);
+    if ((roleOf(state, id, actorId) ?? "owner") !== "owner") {
+      throw new HttpError(403, "forbidden", "Only the owner can share this");
     }
     return state;
   }
@@ -234,7 +259,7 @@ export class SharingService {
       throw new HttpError(
         400,
         "badRequest",
-        "The owner cannot leave or change role; delete the project instead",
+        "The owner cannot leave or change role; delete it instead",
       );
     }
     return member;

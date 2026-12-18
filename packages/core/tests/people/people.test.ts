@@ -55,6 +55,16 @@ describe("news in words", () => {
     );
   });
 
+  it("tells a team from a project", () => {
+    const joined = {
+      ...base,
+      event: "shared",
+      teamId: "x",
+      actor: "Bo",
+    } as const;
+    expect(newsText(joined)).toBe("Bo added you to this team");
+  });
+
   it("works without a name", () => {
     expect(newsText({ ...base, event: "assigned" })).toBe(
       "Someone gave you this task",

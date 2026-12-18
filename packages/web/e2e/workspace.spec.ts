@@ -877,7 +877,7 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   await expect(guest.getByRole("textbox", { name: "Add Task" })).toHaveCount(0);
   await ferry.getByRole("checkbox").click();
   await expect(
-    guest.getByText("You can view this shared project, but not change it"),
+    guest.getByText("You can view what is shared here, but not change it"),
   ).toBeVisible();
 
   await share.getByLabel("Role of Sky").selectOption("Can Edit");
@@ -991,5 +991,71 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   await expect(
     page.getByRole("button", { name: "Thumbs Up: Linden" }),
   ).toHaveText("👍 1");
+  await context.close();
+});
+
+test("UX-33 a team shares its projects, folders, and labels with everyone in it", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Juniper");
+  await page.getByRole("button", { name: "e2e", exact: true }).click();
+  const people = page.getByRole("dialog", { name: "People" });
+  await people.getByRole("button", { name: "New Team" }).click();
+  await people.getByRole("textbox", { name: "New Team" }).fill("Crew");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Crew" }),
+  ).toBeVisible();
+
+  const add = async (button: string, text: string): Promise<void> => {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await page.getByRole("textbox", { name: button }).fill(text);
+    await page.keyboard.press("Enter");
+  };
+  await add("Add Folder", "Signposts");
+  await add("Add Project", "North Trail");
+  const crew = page.getByRole("navigation", { name: "Crew" });
+  await crew.getByRole("link", { name: "North Trail" }).click();
+  await page.getByLabel("Place").selectOption("Crew / Signposts");
+  await capture(page, "Paint the arrows @weatherproof");
+  await page.getByRole("link", { name: "@weatherproof" }).first().click();
+  await page.getByLabel("Team", { exact: true }).selectOption("Crew");
+  await expect(crew.getByRole("link", { name: "@weatherproof" })).toBeVisible();
+
+  await crew.getByRole("link", { name: "Crew", exact: true }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("dialog", { name: "Share Crew" });
+  await share.getByLabel("Person").selectOption("Juniper");
+  await share.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+  await share.getByRole("button", { name: "Close" }).click();
+
+  await guest.reload();
+  const theirs = guest.getByRole("navigation", { name: "Crew" });
+  await expect(
+    theirs.getByRole("link", { name: "@weatherproof" }),
+  ).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Signposts" })).toBeVisible();
+  await theirs.getByRole("link", { name: "North Trail" }).click();
+  await expect(
+    guest.locator("li.task", { hasText: "Paint the arrows" }),
+  ).toBeVisible();
+  await expect(guest.getByLabel("Place").getByRole("option")).toHaveText([
+    "Crew",
+    "Crew / Signposts",
+  ]);
+  await capture(guest, "Buy varnish");
+  await synced(guest);
+  await page.reload();
+  await expect(
+    page.locator("li.task", { hasText: "Buy varnish" }),
+  ).toBeVisible();
+
+  await theirs.getByRole("link", { name: "Crew", exact: true }).click();
+  await guest.getByRole("button", { name: "Shared by 2" }).click();
+  await guest.getByRole("button", { name: "Leave Team" }).click();
+  await expect(theirs).toHaveCount(0);
   await context.close();
 });

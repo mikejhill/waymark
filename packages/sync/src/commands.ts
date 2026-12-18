@@ -6,6 +6,7 @@ import {
   commentSchema,
   displaySchema,
   emojiSchema,
+  folderSchema,
   notificationSchema,
   labelSchema,
   projectSchema,
@@ -13,6 +14,7 @@ import {
   commentBodySchema,
   settingSchema,
   taskSchema,
+  teamSchema,
   viewSchema,
 } from "./schemas.js";
 
@@ -20,6 +22,8 @@ const commandId = z.string().min(1).max(64);
 const at = z.iso.datetime();
 const entityId = z.string().min(1).max(64);
 const kind = z.enum([
+  "team",
+  "folder",
   "task",
   "project",
   "section",
@@ -40,6 +44,8 @@ const editable = {
 
 const putValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("task"), value: taskSchema }),
+  z.object({ kind: z.literal("team"), value: teamSchema }),
+  z.object({ kind: z.literal("folder"), value: folderSchema }),
   z.object({ kind: z.literal("project"), value: projectSchema }),
   z.object({ kind: z.literal("section"), value: sectionSchema }),
   z.object({ kind: z.literal("label"), value: labelSchema }),
@@ -55,6 +61,16 @@ const updateValue = z.discriminatedUnion("kind", [
     kind: z.literal("task"),
     id: entityId,
     changes: taskSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("team"),
+    id: entityId,
+    changes: teamSchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("folder"),
+    id: entityId,
+    changes: folderSchema.omit({ ...editable, teamId: true }).partial(),
   }),
   z.object({
     kind: z.literal("project"),

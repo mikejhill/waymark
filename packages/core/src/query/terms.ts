@@ -14,6 +14,8 @@ export interface QueryContext {
   readonly today: PlainDate;
   readonly projects: ReadonlyMap<string, Project>;
   readonly sections: ReadonlyMap<string, Section>;
+  /** The names of teams, by id. */
+  readonly teams?: ReadonlyMap<string, string> | undefined;
   /** Whose tasks these are, for `+me` and `mine`. */
   readonly userId?: string | undefined;
   /** The names of people who share projects, by user id. */
@@ -168,6 +170,14 @@ export const mineTerm: Term = term(
   ({ assigneeId }, { userId }) =>
     (assigneeId ?? null) === null || assigneeId === userId,
 );
+
+/** In any project of a team whose name matches the pattern. */
+export function teamTerm(pattern: RegExp): Term {
+  return term("team", (task, { projects, teams }) => {
+    const name = teams?.get(projects.get(task.projectId)?.teamId ?? "");
+    return name !== undefined && pattern.test(name);
+  });
+}
 
 /** In a project matching the pattern, or with `withChildren`, in any of its sub-projects. */
 export function projectTerm(pattern: RegExp, withChildren: boolean): Term {

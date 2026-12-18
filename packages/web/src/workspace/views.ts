@@ -19,11 +19,13 @@ import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
 import { lineContextFor, localDate, queryContextFor } from "./context.js";
 import { dayHeading } from "./display.js";
+import { projectsOfTeam } from "./teams.js";
 
 /** Identifies what the main pane shows. */
 export type ViewRef =
   | { readonly kind: "builtin"; readonly id: BuiltinViewId }
   | { readonly kind: "project"; readonly id: string }
+  | { readonly kind: "team"; readonly id: string }
   | { readonly kind: "label"; readonly name: string }
   | { readonly kind: "saved"; readonly id: string }
   | { readonly kind: "query"; readonly query: string }
@@ -307,6 +309,28 @@ function projectView(state: WorkspaceState, projectId: string): ResolvedView {
   };
 }
 
+/** Resolve a team's view: the tasks of its projects, one group for each. */
+function teamView(state: WorkspaceState, teamId: string): ResolvedView {
+  const name = state.team.get(teamId)?.name;
+  const tasks = openTasks(state);
+  const groups = projectsOfTeam(state, teamId).map((project): TaskGroup => ({
+    key: project.id,
+    title: project.name,
+    sectionId: null,
+    nodes: asTree(tasks.filter((task) => task.projectId === project.id)),
+    drop: { kind: "project", projectId: project.id },
+  }));
+  return {
+    title: name ?? "Missing Team",
+    query: name === undefined ? "" : `team: ${quoteName(name)}`,
+    error: null,
+    groups,
+    count: countOf(groups),
+    defaults: NO_DEFAULTS,
+    editableQuery: true,
+  };
+}
+
 /** Resolve a query-backed view (label, saved view, or ad hoc query). */
 function queryView(
   state: WorkspaceState,
@@ -411,19 +435,13 @@ function projectOfView(state: WorkspaceState, ref: ViewRef): string | null {
 
 /** The query behind a query-backed view, or null for other views. */
 function queryOfView(state: WorkspaceState, ref: ViewRef): string | null {
-  switch (ref.kind) {
-    case "builtin":
-      return builtinQuery(ref.id);
-    case "label":
-      return `@${quoteName(ref.name)}`;
-    case "saved":
-      return state.view.get(ref.id)?.query ?? null;
-    case "project":
-    case "query":
-    case "trash":
-    case "completed":
-      return null;
+  if (ref.kind === "builtin") {
+    return builtinQuery(ref.id);
   }
+  if (ref.kind === "label") {
+    return `@${quoteName(ref.name)}`;
+  }
+  return ref.kind === "saved" ? (state.view.get(ref.id)?.query ?? null) : null;
 }
 
 /** The completed tasks that belong to a view, for its Show Completed option. */
@@ -432,6 +450,11 @@ export function completedFor(
   ref: ViewRef,
   now: Date,
 ): Task[] {
+  if (ref.kind === "team") {
+    return liveTasks(state, true).filter(
+      (task) => state.project.get(task.projectId)?.teamId === ref.id,
+    );
+  }
   const projectId = projectOfView(state, ref);
   if (projectId !== null) {
     return completedInProject(state, projectId);
@@ -473,6 +496,8 @@ export function resolveView(
       return builtin(state, ref.id, now);
     case "project":
       return projectView(state, ref.id);
+    case "team":
+      return teamView(state, ref.id);
     case "label":
       return queryView(state, `@${ref.name}`, `@${quoteName(ref.name)}`, now, {
         ...NO_DEFAULTS,

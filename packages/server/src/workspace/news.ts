@@ -16,7 +16,9 @@ export interface News {
   readonly event: NewsEvent;
   readonly taskId: string | null;
   readonly projectId: string | null;
-  /** The task's title or the project's name. */
+  /** The team, when someone was added to one. */
+  readonly teamId?: string | undefined;
+  /** The task's title, or the project's or team's name. */
   readonly title: string;
   readonly text: string;
 }

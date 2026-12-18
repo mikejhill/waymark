@@ -1,63 +1,69 @@
-/** @file What one member's change to a shared project means for another member's copy of it. */
+/** @file What one member's change to a shared project or team means for another member's copy of it. */
 
-import { keyBetween, type Project } from "@waymark/core";
+import { keyBetween } from "@waymark/core";
 import {
-  membersOf,
+  membersOfSpace,
+  personalFields,
   projectOf,
   sameExcept,
+  spaceOf,
   type Change,
   type EntityKind,
   type WorkspaceState,
 } from "@waymark/sync";
 
-/** An order key after every project a user has. */
-function lastOrder(state: WorkspaceState): string {
-  const orders = [...state.project.values()].map(({ order }) => order).sort();
+/** An order key after every team or project a user has. */
+function lastOrder(own: WorkspaceState, kind: "team" | "project"): string {
+  const orders = [...own[kind].values()].map(({ order }) => order).sort();
   return keyBetween(orders.at(-1) ?? null, null);
 }
 
-/** A shared project as one member sees it: their own place for it, and everything else shared. */
-function projectFor(own: WorkspaceState, shared: Project): Project {
-  const mine = own.project.get(shared.id);
-  return {
-    ...shared,
-    parentId: mine?.parentId ?? null,
-    order: mine?.order ?? lastOrder(own),
-    favorite: mine?.favorite ?? false,
-    collapsed: mine?.collapsed ?? false,
-  };
+/** What a member's own field starts as when something new reaches them. */
+function startOf(
+  own: WorkspaceState,
+  kind: EntityKind,
+  field: string,
+): unknown {
+  if (field === "order") {
+    return lastOrder(own, kind === "team" ? "team" : "project");
+  }
+  return field === "parentId" ? null : false;
 }
 
-/** An entity of a shared project as one member's copy holds it; null when there is nothing to copy. */
+/** An entity of a shared space as one member's copy holds it; null when there is nothing to copy. */
 export function copyFor(
   own: WorkspaceState,
   source: WorkspaceState,
   kind: EntityKind,
   id: string,
 ): Change | null {
-  if (kind === "project") {
-    const entity = source.project.get(id);
-    return entity === undefined
-      ? null
-      : { kind, id, entity: projectFor(own, entity) };
+  const entity = source[kind].get(id);
+  if (entity === undefined) {
+    return null;
   }
-  if (kind === "section" || kind === "task") {
-    const entity = source[kind].get(id);
-    const collapsed = own[kind].get(id)?.collapsed ?? false;
-    return entity === undefined
-      ? null
-      : ({ kind, id, entity: { ...entity, collapsed } } as Change);
-  }
-  const comment = kind === "comment" ? source.comment.get(id) : undefined;
-  return comment === undefined
-    ? null
-    : { kind: "comment", id, entity: comment };
+  const mine = new Map<string, unknown>(
+    Object.entries(own[kind].get(id) ?? {}),
+  );
+  const personal = new Map(
+    personalFields(kind, entity).map((field) => [
+      field,
+      mine.has(field) ? mine.get(field) : startOf(own, kind, field),
+    ]),
+  );
+  return {
+    kind,
+    id,
+    entity: { ...entity, ...Object.fromEntries<unknown>(personal) },
+  } as Change;
 }
 
-/** A member's own notifications about a task or project that left their copy. */
+/** A member's own notifications about a task, project, or team that left their copy. */
 function notificationsOf(own: WorkspaceState, ownerId: string): Change[] {
   return [...own.notification.values()]
-    .filter(({ taskId, projectId }) => (taskId ?? projectId) === ownerId)
+    .filter(
+      ({ taskId, projectId, teamId }) =>
+        (taskId ?? projectId ?? teamId) === ownerId,
+    )
     .map(({ id }) => ({ kind: "notification", id, entity: null }));
 }
 
@@ -77,7 +83,7 @@ function aftermath(own: WorkspaceState, change: Change): Change[] {
   if (change.entity?.deletedAt === null) {
     return [];
   }
-  if (change.kind === "task") {
+  if (change.kind === "task" || change.kind === "team") {
     return notificationsOf(own, change.id);
   }
   return change.kind === "project"
@@ -85,51 +91,73 @@ function aftermath(own: WorkspaceState, change: Change): Change[] {
     : [];
 }
 
-/** The changes plus the comments of every task that moved to another project. */
-function withMovedComments(
+/** The tasks and projects among the changes that moved to another space. */
+function movedAmong(
+  before: WorkspaceState,
+  after: WorkspaceState,
+  changes: readonly Change[],
+): Set<string> {
+  return new Set(
+    changes
+      .filter(
+        ({ kind, id }) =>
+          (kind === "task" || kind === "project") &&
+          spaceOf(before, kind, id) !== spaceOf(after, kind, id),
+      )
+      .map(({ id }) => id),
+  );
+}
+
+/** The changes plus everything that came along when a task or project moved to another space. */
+function withMoved(
   before: WorkspaceState,
   after: WorkspaceState,
   changes: readonly Change[],
 ): { kind: EntityKind; id: string }[] {
-  const moved = new Set(
-    changes
-      .filter(
-        ({ kind, id }) =>
-          kind === "task" &&
-          projectOf(before, kind, id) !== projectOf(after, kind, id),
-      )
-      .map(({ id }) => id),
-  );
-  const comments = [...after.comment.values()]
-    .filter((comment) => moved.has(comment.taskId ?? ""))
-    .map(({ id }) => ({ kind: "comment" as const, id }));
-  return [...changes.map(({ kind, id }) => ({ kind, id })), ...comments];
+  const moved = movedAmong(before, after, changes);
+  const known = new Set(changes.map(({ kind, id }) => `${kind}:${id}`));
+  const came = (kind: "section" | "task" | "comment"): string[] =>
+    moved.size === 0
+      ? []
+      : [...after[kind].keys()].filter(
+          (id) =>
+            !known.has(`${kind}:${id}`) &&
+            (moved.has(projectOf(after, kind, id) ?? "") ||
+              (kind === "comment" &&
+                moved.has(after.comment.get(id)?.taskId ?? ""))),
+        );
+  return [
+    ...changes.map(({ kind, id }) => ({ kind, id })),
+    ...(["section", "task", "comment"] as const).flatMap((kind) =>
+      came(kind).map((id) => ({ kind, id })),
+    ),
+  ];
 }
 
-/** The other members of every shared project the changes touch. */
+/** The other members of every shared project and team the changes touch. */
 export function recipients(
   before: WorkspaceState,
   after: WorkspaceState,
   changes: readonly Change[],
   actorId: string,
 ): Set<string> {
-  const projects = new Set(
+  const spaces = new Set(
     changes.flatMap(({ kind, id }) => [
-      projectOf(before, kind, id),
-      projectOf(after, kind, id),
+      spaceOf(before, kind, id),
+      spaceOf(after, kind, id),
     ]),
   );
-  const users = [...projects].flatMap((projectId) =>
-    projectId === null
+  const users = [...spaces].flatMap((space) =>
+    space === null
       ? []
-      : membersOf(before, projectId).map(({ userId }) => userId),
+      : membersOfSpace(before, space).map(({ userId }) => userId),
   );
   return new Set(users.filter((userId) => userId !== actorId));
 }
 
 /**
  * The changes that bring one member's copy in line with another's after a command.
- * An entity that left every project the two share is removed from the copy.
+ * An entity that left every space the two share is removed from the copy.
  */
 export function changesFor(
   userId: string,
@@ -138,24 +166,23 @@ export function changesFor(
   after: WorkspaceState,
   changes: readonly Change[],
 ): Change[] {
-  const shares = (projectId: string | null): boolean =>
-    projectId !== null &&
-    membersOf(before, projectId).some((member) => member.userId === userId);
-  const result = withMovedComments(before, after, changes).flatMap(
+  const shares = (space: string | null): boolean =>
+    space !== null &&
+    membersOfSpace(before, space).some((member) => member.userId === userId);
+  const result = withMoved(before, after, changes).flatMap(
     ({ kind, id }): Change[] => {
-      const held = projectOf(own, kind, id);
-      if (held !== null && !shares(held)) {
+      if (own[kind].has(id) && !shares(spaceOf(own, kind, id))) {
         // The member keeps something of their own under this id; leave it alone.
         return [];
       }
-      const copy = shares(projectOf(after, kind, id))
+      const copy = shares(spaceOf(after, kind, id))
         ? copyFor(own, after, kind, id)
         : null;
       if (copy !== null) {
         return sameExcept(own[kind].get(id), copy.entity, []) ? [] : [copy];
       }
-      // Only what came from a shared project is removed, never the member's own.
-      return shares(projectOf(before, kind, id)) && own[kind].has(id)
+      // Only what came from a shared space is removed, never the member's own.
+      return shares(spaceOf(before, kind, id)) && own[kind].has(id)
         ? [{ kind, id, entity: null }]
         : [];
     },
@@ -170,31 +197,43 @@ export function changesFor(
   ];
 }
 
-/** Everything in a project, as changes that put it in a new member's workspace. */
+/** The kinds a shared space holds, parents before children. */
+const SHARED_KINDS = [
+  "team",
+  "folder",
+  "label",
+  "view",
+  "project",
+  "section",
+  "task",
+  "comment",
+] as const;
+
+/** Everything in a project or team, as changes that put it in a new member's workspace. */
 export function attach(
   own: WorkspaceState,
   source: WorkspaceState,
-  projectId: string,
+  space: string,
 ): Change[] {
-  const kinds = ["project", "section", "task", "comment"] as const;
-  return kinds.flatMap((kind) =>
+  return SHARED_KINDS.flatMap((kind) =>
     [...source[kind].keys()]
-      .filter((id) => projectOf(source, kind, id) === projectId)
+      .filter((id) => spaceOf(source, kind, id) === space)
       .flatMap((id) => copyFor(own, source, kind, id) ?? []),
   );
 }
 
-/** Changes that remove a project, and everything in it, from a member's workspace. */
-export function detach(own: WorkspaceState, projectId: string): Change[] {
-  const kinds = ["comment", "task", "section", "project"] as const;
-  const removed = kinds.flatMap((kind) =>
-    [...own[kind].keys()]
-      .filter((id) => projectOf(own, kind, id) === projectId)
-      .map((id): Change => ({ kind, id, entity: null })),
-  );
+/** Changes that remove a project or team, and everything in it, from a member's workspace. */
+export function detach(own: WorkspaceState, space: string): Change[] {
+  const removed = [...SHARED_KINDS]
+    .reverse()
+    .flatMap((kind) =>
+      [...own[kind].keys()]
+        .filter((id) => spaceOf(own, kind, id) === space)
+        .map((id): Change => ({ kind, id, entity: null })),
+    );
   return [
     ...removed,
-    ...membersOf(own, projectId).map(({ id }): Change => ({
+    ...membersOfSpace(own, space).map(({ id }): Change => ({
       kind: "member",
       id,
       entity: null,

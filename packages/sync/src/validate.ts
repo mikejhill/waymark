@@ -78,6 +78,63 @@ function validateTask(state: WorkspaceState, task: Task): void {
   );
 }
 
+/** Check that a team exists, when there is one. */
+function requireTeam(
+  state: WorkspaceState,
+  { teamId = null }: { readonly teamId?: string | null | undefined },
+): void {
+  if (teamId !== null && !state.team.has(teamId)) {
+    fail("That team does not exist");
+  }
+}
+
+/** Check that a project's folder is in its team. */
+function validateFolderOf(state: WorkspaceState, project: Project): void {
+  const { folderId = null, teamId = null } = project;
+  if (
+    folderId !== null &&
+    (teamId === null || state.folder.get(folderId)?.teamId !== teamId)
+  ) {
+    fail(`Project "${project.name}" is in a folder of another team`);
+  }
+}
+
+/** Whether a project is in a team. */
+function inTeam(project: Project | undefined): boolean {
+  return (project?.teamId ?? null) !== null;
+}
+
+/** Check the rules for a project in a team: shared as part of it, and in a folder at most. */
+function validateTeamProject(state: WorkspaceState, project: Project): void {
+  requireTeam(state, project);
+  validateFolderOf(state, project);
+  if (!inTeam(project)) {
+    return;
+  }
+  if (project.isInbox) {
+    fail("The Inbox cannot be in a team");
+  }
+  if ([...state.member.values()].some((m) => m.projectId === project.id)) {
+    fail("Stop sharing this project with people before moving it to a team");
+  }
+  if (
+    project.parentId !== null ||
+    [...state.project.values()].some((p) => p.parentId === project.id)
+  ) {
+    fail("Projects in a team go in folders, not inside each other");
+  }
+}
+
+/** Check that a project's parent exists and is not in a team. */
+function validateParent(state: WorkspaceState, project: Project): void {
+  if (project.parentId !== null && !state.project.has(project.parentId)) {
+    fail(`Project "${project.name}" is inside a project that does not exist`);
+  }
+  if (inTeam(state.project.get(project.parentId ?? ""))) {
+    fail("Projects in a team go in folders, not inside each other");
+  }
+}
+
 /** Check a project's parent and the Inbox rules. */
 function validateProject(state: WorkspaceState, project: Project): void {
   if (project.isInbox) {
@@ -96,9 +153,8 @@ function validateProject(state: WorkspaceState, project: Project): void {
       fail("The Inbox cannot be renamed");
     }
   }
-  if (project.parentId !== null && !state.project.has(project.parentId)) {
-    fail(`Project "${project.name}" is inside a project that does not exist`);
-  }
+  validateParent(state, project);
+  validateTeamProject(state, project);
   depth(
     project.id,
     (id) => state.project.get(id)?.parentId,
@@ -125,11 +181,13 @@ function validateComment(state: WorkspaceState, comment: Comment): void {
   }
 }
 
-/** Check that a label name is unique, ignoring case and trashed labels. */
+/** Check that a label name is unique among personal labels or in its team, ignoring case and trashed labels. */
 function validateLabel(state: WorkspaceState, label: Label): void {
+  requireTeam(state, label);
   const clash = [...state.label.values()].some(
     (other) =>
       other.id !== label.id &&
+      (other.teamId ?? null) === (label.teamId ?? null) &&
       other.deletedAt === null &&
       label.deletedAt === null &&
       other.name.toLowerCase() === label.name.toLowerCase(),
@@ -159,6 +217,8 @@ const CHECKS: {
   task: validateTask,
   project: validateProject,
   section: validateSection,
+  folder: requireTeam,
+  view: requireTeam,
   label: validateLabel,
   comment: validateComment,
   notification: validateNotification,
