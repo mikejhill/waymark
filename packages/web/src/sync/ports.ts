@@ -64,6 +64,8 @@ export interface ImportSummary {
   readonly tasks: number;
   readonly comments: number;
   readonly files: number;
+  /** Lines of a file from another app that could not be read. */
+  readonly skipped: number;
 }
 
 /** The server's daily backups. */
@@ -200,7 +202,7 @@ export interface Transport {
   /** Remove a person and everything in their account. */
   removePerson(id: string): Promise<void>;
   /** Add everything in an export to the account. */
-  importArchive(file: Blob): Promise<ImportSummary>;
+  importArchive(file: File): Promise<ImportSummary>;
   /** The server's backups; only for the owner. */
   backups(): Promise<BackupReport>;
   /** Make a backup now; only for the owner. */

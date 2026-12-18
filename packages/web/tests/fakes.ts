@@ -52,7 +52,13 @@ export const INBOX: Project = {
 export class FakeServer implements Transport {
   /** Nothing to import. */
   importArchive(): Promise<ImportSummary> {
-    return Promise.resolve({ projects: 0, tasks: 0, comments: 0, files: 0 });
+    return Promise.resolve({
+      projects: 0,
+      tasks: 0,
+      comments: 0,
+      files: 0,
+      skipped: 0,
+    });
   }
 
   /** No backups. */

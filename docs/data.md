@@ -68,4 +68,6 @@ changes it, so importing a file twice makes two copies.
 - Trash, history, notifications, and who shares what stay behind. You own what you import.
 - Comments by other people start with their name.
 
+To bring lists from another app, see [moving to Waymark](moving.md).
+
 An export can be up to 512 MB. An export from a newer version of Waymark is turned down.

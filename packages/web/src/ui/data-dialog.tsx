@@ -40,7 +40,11 @@ export function summaryText(added: ImportSummary): string {
     ...(added.files === 0 ? [] : [counted(added.files, "file")]),
   ];
   const last = parts.pop() ?? "";
-  return `Added ${parts.join(", ")}${parts.length > 1 ? "," : ""} and ${last}`;
+  const unread =
+    added.skipped === 0
+      ? ""
+      : `. ${counted(added.skipped, "line")} could not be read`;
+  return `Added ${parts.join(", ")}${parts.length > 1 ? "," : ""} and ${last}${unread}`;
 }
 
 /** A size in the largest unit that keeps it above 1. */
@@ -95,14 +99,16 @@ function Transfer(props: {
       </a>
       <h3>Import</h3>
       <p className="hint">
-        Adds what a Waymark export holds next to what you have. Nothing here is
-        changed or removed, and trash, history, and who shares what stay behind.
+        Adds what a file holds next to what you have, and changes nothing that
+        is here. It can be a Waymark export or come from another task manager: a
+        CSV file or a ZIP of them, an iCalendar file with to-dos, a Trello board
+        as JSON, or Google Tasks from Google Takeout.
       </p>
       <label className="field">
-        <span>Waymark Export</span>
+        <span>File to Import</span>
         <input
           type="file"
-          accept=".zip,application/zip"
+          accept=".zip,.csv,.tsv,.json,.ics"
           disabled={busy}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];

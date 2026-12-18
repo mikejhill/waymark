@@ -79,6 +79,7 @@ such as `today & @home | overdue`.
 - [Roadmap](docs/roadmap.md)
 - [UX contract](docs/design/ux-contract.md)
 - [Testing](docs/testing.md)
+- [Moving to Waymark](docs/moving.md)
 - [API](docs/api.md)
 - [Webhooks](docs/webhooks.md)
 - [Email to tasks](docs/email.md)

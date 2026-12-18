@@ -326,11 +326,14 @@ export class HttpTransport implements Transport {
     await this.#request("POST", "/api/people/remove", { id });
   }
 
-  /** Add everything in an export to the account. */
-  importArchive(file: Blob): Promise<ImportSummary> {
+  /** Add everything in an export, or a file from another app, to the account. */
+  importArchive(file: File): Promise<ImportSummary> {
     return this.#fetch("/api/import", {
       method: "POST",
-      headers: { "content-type": "application/zip" },
+      headers: {
+        "content-type": "application/octet-stream",
+        "x-file-name": encodeURIComponent(file.name),
+      },
       body: file,
     });
   }

@@ -170,11 +170,16 @@ function upload(
   h: Harness,
   cookie: string,
   bytes: Uint8Array,
+  name = "",
 ): Promise<Response> {
   return Promise.resolve(
     h.app.request("/api/import", {
       method: "POST",
-      headers: { "x-waymark-client": "test", cookie },
+      headers: {
+        "x-waymark-client": "test",
+        "x-file-name": encodeURIComponent(name),
+        cookie,
+      },
       body: new Uint8Array(bytes),
     }),
   );
@@ -261,6 +266,7 @@ describe("importing", () => {
       tasks: 3,
       comments: 1,
       files: 1,
+      skipped: 0,
     });
     const state = h.workspace.state(me(h));
     const trip = named(state, "project", "Trip");
@@ -405,5 +411,52 @@ describe("ZIP files", () => {
     bytes[38] = (bytes[38] ?? 0) ^ 0xff;
     expect(() => readZip(bytes).get("a.txt")?.(MB)).toThrow("damaged");
     expect(() => readZip(bytes.subarray(0, 60))).toThrow("damaged");
+  });
+});
+
+describe("files from other task managers", () => {
+  const csv = (title: string): Uint8Array => Buffer.from(`Title\n${title}\n`);
+
+  it("come in alone or several to a ZIP, next to files that are something else", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    const alone = await upload(h, cookie, csv("Knit"), "Winter plans.csv");
+    expect(await alone.json()).toEqual({
+      projects: 1,
+      tasks: 1,
+      comments: 0,
+      files: 0,
+      skipped: 0,
+    });
+    const several = await upload(
+      h,
+      cookie,
+      await zip([
+        { name: "Inbox.csv", bytes: csv("Mend") },
+        { name: "Summer.csv", bytes: csv("Swim") },
+        { name: "settings.json", bytes: Buffer.from("{}") },
+        { name: "read me.html", bytes: Buffer.from("Hello") },
+      ]),
+      "backup.zip",
+    );
+    expect(await several.json()).toMatchObject({ projects: 1, tasks: 2 });
+    const state = h.workspace.state(me(h));
+    expect([...state.project.values()].map(({ name }) => name).sort()).toEqual([
+      "Inbox",
+      "Summer",
+      "Winter plans",
+    ]);
+    const mend = [...state.task.values()].find(({ title }) => title === "Mend");
+    expect(mend?.projectId).toBe(inbox(h));
+  });
+
+  it("say why when there is nothing to read", async () => {
+    const h = harness();
+    const cookie = await signedIn(h);
+    const answer = await upload(h, cookie, Buffer.from("{}"), "x.json");
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toMatchObject({
+      error: { message: expect.stringContaining("JSON file") as string },
+    });
   });
 });
