@@ -1,6 +1,6 @@
 {
   "name": "@waymark/server",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Waymark server: HTTP API, sign-in, SQLite storage, and the sync change log.",
   "type": "module",
