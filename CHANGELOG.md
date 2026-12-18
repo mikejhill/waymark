@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/mikejhill/waymark/compare/v0.3.0...v0.4.0) (2026-12-18)
+
+
+### Features
+
+* add a read-only calendar feed ([#21](https://github.com/mikejhill/waymark/issues/21)) ([d01604f](https://github.com/mikejhill/waymark/commit/d01604f192cb985f16c72d4397a24e5a2b1d765b))
+* show any view as a calendar ([#18](https://github.com/mikejhill/waymark/issues/18)) ([385f72b](https://github.com/mikejhill/waymark/commit/385f72b83bf7aa5fd8442c758961494b72bd69fb))
+* show any view as a table ([#20](https://github.com/mikejhill/waymark/issues/20)) ([3fd91d8](https://github.com/mikejhill/waymark/commit/3fd91d8b859c8614b4a5616bff4899bfaf567449))
+
 ## [0.3.0](https://github.com/mikejhill/waymark/compare/v0.2.0...v0.3.0) (2026-12-18)
 
 
