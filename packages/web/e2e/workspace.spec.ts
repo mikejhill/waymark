@@ -521,3 +521,38 @@ test("UX-22 comments carry notes and files, and search finds them", async ({
     "Fix the gate",
   ]);
 });
+
+test("UX-23 a reminder written in the task line alerts, snoozes, and waits in the list", async ({
+  page,
+}) => {
+  // The reminder goes off on the next whole minute, checked by the real server.
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.goto("/#/inbox");
+  const next = new Date(Date.now() + 70_000);
+  const time = `${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`;
+  const input = page.getByRole("textbox", { name: "Add Task" });
+  await input.fill(`Check the oven !${time}`);
+  await expect(
+    page.getByRole("list", { name: "Recognized Details" }),
+  ).toContainText(`Reminder: !${time}`);
+  await input.press("Enter");
+  await expect(
+    page.locator("li.task", { hasText: "Check the oven" }),
+  ).toContainText("1 Reminder");
+  const alert = page.getByRole("alert").filter({ hasText: "Reminder" });
+  await expect(alert).toContainText("Check the oven", { timeout: 100_000 });
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await expect(bell).toContainText("1");
+  await alert.getByRole("button", { name: "Snooze 10 Minutes" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByText(/^Snoozed until/)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await bell.click();
+  const list = page.getByRole("dialog", { name: "Notifications" });
+  await list.getByRole("button", { name: "Complete", exact: true }).click();
+  await expect(list).toContainText("Completed");
+  await expect(
+    list.getByRole("button", { name: "Mark All as Read" }),
+  ).toHaveCount(0);
+});

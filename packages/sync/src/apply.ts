@@ -165,11 +165,11 @@ function dependents(
   } else {
     add(kind, state[kind].get(id));
   }
-  return [...refs, ...commentsOn(state, refs)];
+  return [...refs, ...attachedTo(state, refs)];
 }
 
-/** Comments on the tasks and projects among `refs`, which go with them to the trash and back. */
-function commentsOn(state: WorkspaceState, refs: readonly Change[]): Change[] {
+/** Comments and notifications of the tasks and projects among `refs`, which go with them to the trash and back. */
+function attachedTo(state: WorkspaceState, refs: readonly Change[]): Change[] {
   const owners = new Set(
     refs
       .filter((ref) => ref.kind === "task" || ref.kind === "project")
@@ -178,9 +178,15 @@ function commentsOn(state: WorkspaceState, refs: readonly Change[]): Change[] {
   if (owners.size === 0) {
     return [];
   }
-  return [...state.comment.values()]
+  const comments = [...state.comment.values()]
     .filter((comment) => owners.has(comment.taskId ?? comment.projectId ?? ""))
     .map((comment) => changeOf("comment", comment.id, comment));
+  const notifications = [...state.notification.values()]
+    .filter((notification) => owners.has(notification.taskId))
+    .map((notification) =>
+      changeOf("notification", notification.id, notification),
+    );
+  return [...comments, ...notifications];
 }
 
 /** Set `deletedAt` on an entity, keeping its kind. */

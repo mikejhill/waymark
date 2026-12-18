@@ -32,6 +32,7 @@ evidence column live in each package's `tests/` folder.
 | UX-20 | A list can be written as plain text: pasting several lines adds one task per line, and Edit as Text changes a project or the Inbox line by line, with indentation for sub-tasks and a colon for sections.       | `UX-20 a list can be written and edited as plain text`                                                                   |
 | UX-21 | Tasks can be dragged to reorder them or into another section, day, priority, project, or label group, in a list or a board of columns, and Alt with the arrow keys moves, nests, and lifts the selected task.   | `UX-21 tasks move by dragging, on a list or a board, and by keyboard`                                                    |
 | UX-22 | Tasks and projects take comments with text, pasted or attached files, and pictures shown in place; comments can be edited and deleted, rows show how many a task has, and search finds tasks by their comments. | `UX-22 comments carry notes and files, and search finds them`                                                            |
+| UX-23 | A reminder written as `!30m` or `!tomorrow 9am`, or the automatic one for a task with a time, alerts once at that moment, can be snoozed or undone, and stays in Notifications until it is read.                | `UX-23 a reminder written in the task line alerts…`; `server/tests/reminders.test.ts`; `core/tests/reminders/`           |
 
 ## Visual Design
 

@@ -14,6 +14,7 @@ export {
   formatDue,
   formatDuration,
   formatRecurrence,
+  formatReminder,
   formatTaskLine,
   type LineFields,
 } from "./format.js";

@@ -221,6 +221,7 @@ export function addTask(
     due: dueFor(context, draft, withoutDateForSubtask(defaults, parent)),
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
+    reminders: draft.reminders,
     uncompletable: draft.uncompletable,
     completedAt: null,
     completionCount: 0,
@@ -299,6 +300,7 @@ export function editTaskLine(
       due: draft.due,
       deadline: draft.deadline,
       durationMinutes: draft.durationMinutes,
+      reminders: draft.reminders,
       uncompletable: draft.uncompletable,
     },
   };
@@ -582,23 +584,25 @@ export function homeView(state: WorkspaceState): string {
 
 /** Commands making a view the one the app opens to. */
 export function setHomeView(context: ActionContext, hash: string): Command[] {
-  if (context.state.setting.has("homeView")) {
+  return setSetting(context, "homeView", hash);
+}
+
+/** Commands giving an account setting a value. */
+export function setSetting(
+  context: ActionContext,
+  id: "homeView" | "timeZone" | "autoReminder",
+  value: string,
+): Command[] {
+  if (context.state.setting.has(id)) {
     return [
-      updateCommand(context, {
-        kind: "setting",
-        id: "homeView",
-        changes: { value: hash },
-      }),
+      updateCommand(context, { kind: "setting", id, changes: { value } }),
     ];
   }
   return [
     {
       id: context.newId(),
       type: "put",
-      target: {
-        kind: "setting",
-        value: { ...base(context), id: "homeView", value: hash },
-      },
+      target: { kind: "setting", value: { ...base(context), id, value } },
     },
   ];
 }

@@ -14,6 +14,7 @@ import {
   hashOf,
   resolveView,
   todayCount,
+  unreadNotifications,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
@@ -28,6 +29,7 @@ export interface SidebarProps {
   readonly now: Date;
   readonly userName: string;
   readonly onSearch: () => void;
+  readonly onNotifications: () => void;
   readonly onSignOut: () => void;
 }
 
@@ -275,6 +277,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
     { kind: "builtin", id: "inbox" },
     props.now,
   );
+  const unread = unreadNotifications(props.state).length;
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -303,6 +306,18 @@ export function Sidebar(props: SidebarProps): ReactElement {
             current={props.current}
             label="Upcoming"
           />
+          <li>
+            <button
+              type="button"
+              className="nav-link"
+              onClick={props.onNotifications}
+            >
+              <span>Notifications</span>
+              {unread === 0 ? null : (
+                <span className="count unread-count">{String(unread)}</span>
+              )}
+            </button>
+          </li>
         </ul>
       </nav>
       <Favorites {...props} />

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   commentSchema,
   displaySchema,
+  notificationSchema,
   labelSchema,
   projectSchema,
   sectionSchema,
@@ -26,6 +27,7 @@ const kind = z.enum([
   "display",
   "setting",
   "comment",
+  "notification",
 ]);
 
 const editable = {
@@ -44,6 +46,7 @@ const putValue = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("display"), value: displaySchema }),
   z.object({ kind: z.literal("setting"), value: settingSchema }),
   z.object({ kind: z.literal("comment"), value: commentSchema }),
+  z.object({ kind: z.literal("notification"), value: notificationSchema }),
 ]);
 
 const updateValue = z.discriminatedUnion("kind", [
@@ -86,6 +89,11 @@ const updateValue = z.discriminatedUnion("kind", [
     kind: z.literal("comment"),
     id: entityId,
     changes: commentBodySchema.omit(editable).partial(),
+  }),
+  z.object({
+    kind: z.literal("notification"),
+    id: entityId,
+    changes: notificationSchema.omit(editable).partial(),
   }),
 ]);
 

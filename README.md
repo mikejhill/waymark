@@ -47,6 +47,8 @@ To run from source instead, see [contributing](CONTRIBUTING.md).
 | `Pay rent every 1st at 9am p1 #Home @bills` | Monthly, priority 1, in Home, labeled bills |
 | `Write report friday for 2h {jan 15}`       | Due Friday, 2 hours, deadline January 15    |
 | `Water plants every other day`              | Repeats every two days                      |
+| `Call mom tomorrow 6pm !1h`                 | Reminds you an hour before                  |
+| `Pack bags friday !thu 8pm`                 | Reminds you Thursday at 8 PM                |
 
 Press `?` in the app for every keyboard shortcut, and `Ctrl K` to search or run a query
 such as `today & @home | overdue`.

@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import type { Attachment, Priority, Task } from "@waymark/core";
-import type { Command } from "@waymark/sync";
+import { timeZoneNameOf, type Command } from "@waymark/sync";
 
 import {
   actionFor,
@@ -24,9 +24,11 @@ import {
   homeView,
   indent,
   moveByOne,
+  nextReminder,
   outdent,
   localDate,
   resolveView,
+  setTimeZone,
   viewKey,
   viewOf,
   type ActionContext,
@@ -41,7 +43,9 @@ import {
   type Controller,
   type RunOptions,
 } from "./controller.js";
+import { NotificationLayer } from "./notifications.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
+import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
 import { ViewPane } from "./view-pane.js";
@@ -109,6 +113,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [openId, setOpenId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  const [notifications, setNotifications] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
   // Open the chosen home view when the app starts without a view in the address.
@@ -205,9 +210,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     undo,
     setPalette,
     setHelp,
+    setNotifications,
     setOpenId,
   });
+  useReminderClock(controller);
 
+  const dialogOpen = palette || help || notifications;
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -217,7 +225,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         ctrl: event.ctrlKey || event.metaKey,
         alt: event.altKey,
       };
-      if ((isTyping(event.target) && !press.ctrl) || palette || help) {
+      if ((isTyping(event.target) && !press.ctrl) || dialogOpen) {
         return;
       }
       const action = actionFor(press, afterG.current);
@@ -231,12 +239,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [keyboard, palette, help]);
+  }, [keyboard, dialogOpen]);
 
   const openTask = openId === null ? undefined : state.task.get(openId);
   const commands: PaletteItem[] = [
     { id: "add", title: "Add a Task", hint: "Command", run: keyboard.addTask },
     { id: "undo", title: "Undo", hint: "Command", run: undo },
+    {
+      id: "notifications",
+      title: "Show Notifications",
+      hint: "Command",
+      run: keyboard.notifications,
+    },
     {
       id: "help",
       title: "Show Keyboard Shortcuts",
@@ -258,6 +272,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onSearch={() => {
             setPalette(true);
           }}
+          onNotifications={keyboard.notifications}
           onSignOut={props.onSignOut}
         />
         <ViewPane
@@ -309,6 +324,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           }}
         />
       ) : null}
+      <NotificationLayer
+        state={state}
+        open={notifications}
+        onOpen={keyboard.notifications}
+        onClose={() => {
+          setNotifications(false);
+        }}
+      />
       {toast === null ? null : (
         <Toast
           toast={toast}
@@ -325,6 +348,41 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   );
 }
 
+/** The server looks for reminders every few seconds; ask it just after that. */
+const REMINDER_GRACE_MS = 6_000;
+
+/** Keep the account's time zone set, and sync right after each reminder comes due. */
+function useReminderClock(controller: Controller): void {
+  const engine = useEngine();
+  const state = useWorkspaceState();
+  const synced = useSyncStatus().state === "synced";
+  const now = useNow();
+  const zoneMissing =
+    synced && state.project.size > 0 && timeZoneNameOf(state) === null;
+  useEffect(() => {
+    if (zoneMissing) {
+      controller.run(setTimeZone(controller.context(), deviceTimeZone()), null);
+    }
+  }, [zoneMissing, controller]);
+  useEffect(() => {
+    const current = new Date();
+    // `now` ticks every minute, so looking a little further than that misses nothing.
+    const next = nextReminder(state, current, 70_000);
+    if (next === null) {
+      return;
+    }
+    const handle = setTimeout(
+      () => {
+        void engine.sync();
+      },
+      next.getTime() - current.getTime() + REMINDER_GRACE_MS,
+    );
+    return () => {
+      clearTimeout(handle);
+    };
+  }, [engine, state, now]);
+}
+
 /** What the keyboard handlers need. */
 interface KeyboardDeps {
   readonly visible: readonly Task[];
@@ -336,6 +394,7 @@ interface KeyboardDeps {
   readonly undo: () => void;
   readonly setPalette: (open: boolean) => void;
   readonly setHelp: (open: boolean) => void;
+  readonly setNotifications: (open: boolean) => void;
   readonly setOpenId: (id: string | null) => void;
 }
 
@@ -351,6 +410,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     undo,
     setPalette,
     setHelp,
+    setNotifications,
     setOpenId,
   } = deps;
   return useMemo(() => {
@@ -441,6 +501,9 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       help: () => {
         setHelp(true);
       },
+      notifications: () => {
+        setNotifications(true);
+      },
       close: () => {
         setOpenId(null);
         clearMarks();
@@ -465,6 +528,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     undo,
     setPalette,
     setHelp,
+    setNotifications,
     setOpenId,
   ]);
 }

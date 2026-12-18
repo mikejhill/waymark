@@ -23,7 +23,8 @@ export type ShortcutAction =
   | "close"
   | "goInbox"
   | "goToday"
-  | "goUpcoming";
+  | "goUpcoming"
+  | "notifications";
 
 /** One row of the shortcuts dialog. */
 export interface Shortcut {
@@ -45,6 +46,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "Alt → / ←", description: "Make a Sub-Task, or Lift It Out" },
   { keys: "Z or Ctrl Z", description: "Undo" },
   { keys: "G then I / T / U", description: "Go to Inbox, Today, or Upcoming" },
+  { keys: "G then N", description: "Show Notifications" },
   { keys: "?", description: "Show Shortcuts" },
   { keys: "Esc", description: "Close, or Clear Marks" },
 ];
@@ -76,6 +78,7 @@ const AFTER_G: ReadonlyMap<string, ShortcutAction> = new Map([
   ["i", "goInbox"],
   ["t", "goToday"],
   ["u", "goUpcoming"],
+  ["n", "notifications"],
 ]);
 
 const WITH_ALT: ReadonlyMap<string, ShortcutAction> = new Map([

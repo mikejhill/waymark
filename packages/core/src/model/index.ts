@@ -7,6 +7,8 @@ export {
   type Due,
   type Attachment,
   type Comment,
+  type Notification,
+  type Reminder,
   type Grouping,
   type Layout,
   type EntityBase,

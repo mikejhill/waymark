@@ -68,6 +68,19 @@ function commentCount(
   );
 }
 
+/** How many reminders of its own an open task has, as a meta part, or null for none. */
+function reminderCount(task: Task): ReactElement | null {
+  const count = task.reminders?.length ?? 0;
+  if (count === 0 || task.completedAt !== null) {
+    return null;
+  }
+  return (
+    <span key="reminders">
+      {count === 1 ? "1 Reminder" : `${String(count)} Reminders`}
+    </span>
+  );
+}
+
 /** The small details line under the title. */
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
@@ -96,6 +109,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
         {String(children.length - open)}/{String(children.length)}
       </span>
     ),
+    reminderCount(task),
     commentCount(state, task.id),
     ...task.labels.map((label) => (
       <span key={`@${label}`} className="label">

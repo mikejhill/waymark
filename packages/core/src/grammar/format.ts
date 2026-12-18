@@ -6,7 +6,7 @@ import {
   parseTime,
   type PlainDate,
 } from "../dates/index.js";
-import type { Due, Priority } from "../model/index.js";
+import type { Due, Priority, Reminder } from "../model/index.js";
 import type { RecurrenceRule } from "../recurrence/index.js";
 
 import { parseTaskLine, type LineContext } from "./task-line.js";
@@ -37,6 +37,7 @@ export interface LineFields {
   readonly due: Due | null;
   readonly deadline: string | null;
   readonly durationMinutes: number | null;
+  readonly reminders: readonly Reminder[];
   readonly uncompletable: boolean;
 }
 
@@ -153,16 +154,26 @@ export function dueText(due: Due, context: LineContext): string {
   return same ? due.text : formatDue(due);
 }
 
-/** Write a duration as `for 45m`, `for 2h`, or `for 1h30m`. */
-export function formatDuration(minutes: number): string {
+/** Write minutes as `45m`, `2h`, or `1h30m`. */
+function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) {
-    return `for ${String(rest)}m`;
+    return `${String(rest)}m`;
   }
-  return rest === 0
-    ? `for ${String(hours)}h`
-    : `for ${String(hours)}h${String(rest)}m`;
+  return rest === 0 ? `${String(hours)}h` : `${String(hours)}h${String(rest)}m`;
+}
+
+/** Write a duration as `for 45m`, `for 2h`, or `for 1h30m`. */
+export function formatDuration(minutes: number): string {
+  return `for ${formatMinutes(minutes)}`;
+}
+
+/** Write a reminder as `!30m` or `!jan 5 2027 at 9am`. */
+export function formatReminder(reminder: Reminder): string {
+  return reminder.kind === "before"
+    ? `!${formatMinutes(reminder.minutes)}`
+    : `!${formatDue(reminder.due)}`;
 }
 
 /** Escape title words the parser would otherwise read as tokens, so the title survives a round trip. */
@@ -206,6 +217,7 @@ export function formatTaskLine(
   if (fields.durationMinutes !== null) {
     parts.push(formatDuration(fields.durationMinutes));
   }
+  parts.push(...fields.reminders.map(formatReminder));
   if (fields.priority !== 4) {
     parts.push(`p${String(fields.priority)}`);
   }

@@ -109,6 +109,7 @@ export function taskLineOf(
       due: task.due,
       deadline: task.deadline,
       durationMinutes: task.durationMinutes,
+      reminders: task.reminders ?? [],
       uncompletable: task.uncompletable,
     },
     context,

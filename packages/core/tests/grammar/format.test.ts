@@ -9,6 +9,7 @@ import {
   formatTaskLine,
   parseTaskLine,
   plainDate,
+  type Due,
   type LineFields,
   type TaskDraft,
 } from "../../src/index.js";
@@ -25,26 +26,29 @@ function fieldsOf(draft: TaskDraft): LineFields {
     due: draft.due,
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
+    reminders: draft.reminders,
     uncompletable: draft.uncompletable,
+  };
+}
+
+/** A due date without its typed phrase and recurrence anchor. */
+function comparableDue(due: Due): Record<string, unknown> {
+  return {
+    date: due.date,
+    time: due.time,
+    recurrence:
+      due.recurrence === null ? null : { ...due.recurrence, anchor: "" },
   };
 }
 
 /** Compare everything except the typed phrase and the recurrence anchor, which may differ. */
 function comparable(draft: TaskDraft): Record<string, unknown> {
-  const rule = draft.due?.recurrence;
   return {
     ...fieldsOf(draft),
-    due:
-      draft.due === null
-        ? null
-        : {
-            date: draft.due.date,
-            time: draft.due.time,
-            recurrence:
-              rule === null || rule === undefined
-                ? null
-                : { ...rule, anchor: "" },
-          },
+    due: draft.due === null ? null : comparableDue(draft.due),
+    reminders: draft.reminders.map((reminder) =>
+      reminder.kind === "at" ? comparableDue(reminder.due) : reminder,
+    ),
   };
 }
 
@@ -65,6 +69,10 @@ const LINES = [
   "Read next week's notes",
   "Plan 2027-03-04 at 08:15",
   "Ask about p1 tickets",
+  "Call mom tomorrow at 5pm !1h !10m p1 #Work",
+  "Pack bags friday !tomorrow 9am",
+  "Drink water !every mon, fri at 9am",
+  "Fix the \\!30m typo",
 ];
 
 describe("round trips", () => {
@@ -112,6 +120,7 @@ describe("formatting", () => {
       due: null,
       deadline: null,
       durationMinutes: null,
+      reminders: [],
       uncompletable: false,
     });
     expect(line).toBe("Call tom");

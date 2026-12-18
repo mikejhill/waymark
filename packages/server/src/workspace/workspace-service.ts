@@ -8,6 +8,7 @@ import {
   CommandError,
   displaySchema,
   commentSchema,
+  notificationSchema,
   settingSchema,
   ENTITY_KINDS,
   emptyState,
@@ -53,6 +54,7 @@ const SCHEMAS = {
   display: displaySchema,
   setting: settingSchema,
   comment: commentSchema,
+  notification: notificationSchema,
 } as const;
 
 /** True when the text names an entity kind. */

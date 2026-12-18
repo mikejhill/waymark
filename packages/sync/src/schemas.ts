@@ -3,6 +3,7 @@
 import type {
   DisplaySettings,
   Label,
+  Notification,
   Project,
   SavedView,
   Comment,
@@ -52,6 +53,20 @@ export const dueSchema = z.object({
   text: z.string().max(200),
 });
 
+/** A reminder; one with its own date always has a time. */
+export const reminderSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("before"),
+    minutes: z.number().int().min(0).max(525_600),
+  }),
+  z.object({
+    kind: z.literal("at"),
+    due: dueSchema.refine((due) => due.time !== null, {
+      error: "A reminder needs a time",
+    }),
+  }),
+]);
+
 const base = {
   id,
   createdAt: timestamp,
@@ -73,6 +88,7 @@ export const taskSchema = z.object({
   due: dueSchema.nullable(),
   deadline: isoDate.nullable(),
   durationMinutes: z.number().int().min(1).max(1440).nullable(),
+  reminders: z.array(reminderSchema).max(20).readonly().optional(),
   uncompletable: z.boolean(),
   completedAt: timestamp.nullable(),
   completionCount: z.number().int().min(0),
@@ -162,10 +178,20 @@ export const commentSchema = commentBodySchema
     { error: "A comment needs text or a file" },
   ) satisfies z.ZodType<Comment>;
 
+/** A reminder that went off. */
+export const notificationSchema = z.object({
+  ...base,
+  taskId: id,
+  title: z.string().min(1).max(500),
+  at: timestamp,
+  readAt: timestamp.nullable(),
+  snoozedUntil: timestamp.nullable(),
+}) satisfies z.ZodType<Notification>;
+
 /** One account setting. */
 export const settingSchema = z.object({
   ...base,
-  id: z.enum(["homeView"]),
+  id: z.enum(["homeView", "timeZone", "autoReminder"]),
   value: z.string().max(1024),
 }) satisfies z.ZodType<Setting>;
 

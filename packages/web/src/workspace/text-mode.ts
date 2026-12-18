@@ -104,6 +104,7 @@ function taskRow(
       due: task.due,
       deadline: task.deadline,
       durationMinutes: task.durationMinutes,
+      reminders: task.reminders ?? [],
       uncompletable: task.uncompletable,
     },
     context,
@@ -453,6 +454,7 @@ function lineFields(
   | "due"
   | "deadline"
   | "durationMinutes"
+  | "reminders"
   | "uncompletable"
 > {
   const { context, target } = build;
@@ -476,6 +478,7 @@ function lineFields(
     due: today,
     deadline: draft.deadline,
     durationMinutes: draft.durationMinutes,
+    reminders: draft.reminders,
     uncompletable: draft.uncompletable,
   };
 }
