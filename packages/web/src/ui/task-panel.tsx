@@ -6,6 +6,7 @@ import type { Task } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
 
 import {
+  hashOf,
   addTask,
   assign,
   editTaskLine,
@@ -75,6 +76,12 @@ function PanelActions(props: TaskPanelProps): ReactElement {
           Duplicate
         </button>
       ) : null}
+      <a
+        className="button"
+        href={hashOf({ kind: "history", of: "task", id: task.id })}
+      >
+        History
+      </a>
       {editable ? (
         <button
           type="button"

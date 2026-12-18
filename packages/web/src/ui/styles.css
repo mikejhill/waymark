@@ -76,7 +76,8 @@ textarea {
 
 /* Buttons */
 
-button {
+button,
+a.button {
   cursor: pointer;
   border: 1px solid var(--rule);
   background: var(--card);
@@ -84,7 +85,8 @@ button {
   padding: var(--space-1) var(--space-3);
 }
 
-button:hover {
+button:hover,
+a.button:hover {
   background: var(--hover);
 }
 
@@ -99,13 +101,15 @@ button.primary:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 
-button.quiet {
+button.quiet,
+a.button.quiet {
   border-color: transparent;
   background: transparent;
   color: var(--ink-2);
 }
 
-button.quiet:hover {
+button.quiet:hover,
+a.button.quiet:hover {
   background: var(--hover);
   color: var(--ink);
 }
@@ -114,9 +118,21 @@ button.danger {
   color: var(--overdue);
 }
 
-button.small {
+button.small,
+a.button.small {
   padding: 0 var(--space-2);
   font-size: 13px;
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.button.quiet {
+  color: var(--ink-2);
 }
 
 :focus-visible {
@@ -893,6 +909,61 @@ code.query-chip {
   width: 15px;
 }
 
+/* History: the route of what happened, with the time where the checkbox would be. */
+.view-header + .group {
+  margin-top: var(--space-4);
+}
+
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--space-4);
+}
+
+.history li {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-2) 36px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.history time {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.history-title {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.history-title:hover {
+  text-decoration: underline;
+}
+
+.history-completed time {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.history-more {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .empty {
   color: var(--ink-2);
   text-align: center;
@@ -963,6 +1034,7 @@ code.query-chip {
 
 .panel-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-6);
 }

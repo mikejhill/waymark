@@ -10,3 +10,4 @@ export * from "./recurrence/index.js";
 export * from "./reminders/index.js";
 export * from "./views/index.js";
 export { AppError, QueryError, ValidationError } from "./shared/errors.js";
+export * from "./history/index.js";

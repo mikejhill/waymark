@@ -1,6 +1,7 @@
 /** @file Public surface of the workspace feature. */
 
 export { attach, detach } from "./fan-out.js";
+export type { ActivityDraft } from "./activity.js";
 export type { News } from "./news.js";
 export {
   WorkspaceService,

@@ -24,7 +24,7 @@ export interface News {
 }
 
 /** What a comment says, shortened, or the names of its files. */
-function excerpt(comment: Comment): string {
+export function excerpt(comment: Comment): string {
   const text =
     comment.body.trim() === ""
       ? comment.attachments.map(({ name }) => name).join(", ")

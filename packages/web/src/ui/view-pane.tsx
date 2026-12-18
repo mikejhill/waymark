@@ -336,6 +336,14 @@ function ViewActions(
           Edit as Text
         </button>
       ) : null}
+      {viewRef.kind === "project" || viewRef.kind === "team" ? (
+        <a
+          className="button quiet small"
+          href={hashOf({ kind: "history", of: "project", id: viewRef.id })}
+        >
+          History
+        </a>
+      ) : null}
       {viewRef.kind === "project" ? (
         <ProjectActions projectId={viewRef.id} state={state} />
       ) : null}

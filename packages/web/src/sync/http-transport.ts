@@ -1,6 +1,11 @@
 /** @file The Transport over fetch, against the same origin's /api. */
 
-import type { Attachment, Role } from "@waymark/core";
+import type {
+  Attachment,
+  HistoryFilter,
+  HistoryPage,
+  Role,
+} from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import {
@@ -208,6 +213,22 @@ export class HttpTransport implements Transport {
   /** Stop the feed link from working. */
   async feedRemove(): Promise<void> {
     await this.#request("POST", "/api/feed/remove", {});
+  }
+
+  /** One page of the history. */
+  history(filter: HistoryFilter): Promise<HistoryPage> {
+    const { projectId, taskId, actorId, event, before } = filter;
+    const given = Object.entries({
+      project: projectId,
+      task: taskId,
+      actor: actorId,
+      event,
+      before,
+    }).flatMap(([name, value]) =>
+      value === null ? [] : [[name, String(value)]],
+    );
+    const query = new URLSearchParams(given).toString();
+    return this.#request("GET", `/api/history?${query}`);
   }
 
   /** Everyone with an account. */

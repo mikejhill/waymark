@@ -97,25 +97,24 @@ function GroupHeading(props: {
   );
 }
 
+/** What each kind of view says when it is empty. */
+const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
+  builtin: "Nothing here yet. Type a task above to add one.",
+  trash: "The trash is empty. Deleted items stay here for 30 days.",
+  completed: "Nothing completed yet. Finished tasks gather here.",
+  history: "Nothing has happened here yet.",
+  team: "No open tasks in this team.",
+  project: "No tasks match.",
+  label: "No tasks match.",
+  saved: "No tasks match.",
+  query: "No tasks match.",
+};
+
 /** What an empty view says, so it never looks broken. */
 export function emptyMessage(ref: ViewRef): string {
-  switch (ref.kind) {
-    case "builtin":
-      return ref.id === "today"
-        ? "Nothing due today. The trail is clear."
-        : "Nothing here yet. Type a task above to add one.";
-    case "trash":
-      return "The trash is empty. Deleted items stay here for 30 days.";
-    case "completed":
-      return "Nothing completed yet. Finished tasks gather here.";
-    case "team":
-      return "No open tasks in this team.";
-    case "project":
-    case "label":
-    case "saved":
-    case "query":
-      return "No tasks match.";
-  }
+  return ref.kind === "builtin" && ref.id === "today"
+    ? "Nothing due today. The trail is clear."
+    : EMPTY[ref.kind];
 }
 
 /** Whether a view lets tasks be dropped into its groups. */

@@ -43,6 +43,7 @@ evidence column live in each package's `tests/` folder.
 | UX-31 | In a shared project, `+name` gives a task to one person. Today, Upcoming, and reminders leave out tasks given to someone else.                                                                                  | `UX-31 a task can be given to someone, and shows in their Today`; `web/tests/assign.test.ts`; `sync/tests/access.test.ts` |
 | UX-32 | In a shared project, people are told when they are mentioned, given a task, or when one they follow gets a comment or is completed; each kind can be turned off. Comments can have reactions.                   | `UX-32 people hear when they are mentioned or given a task, and can react`; `server/tests/sharing.test.ts`                |
 | UX-33 | A team shares its projects, folders, labels, and views with everyone in it. Projects can move into a team or between its folders, and leaving the team takes all of it away.                                    | `UX-33 a team shares its projects, folders, and labels with everyone in it`                                               |
+| UX-34 | History shows who did what, where, and when, for everything, a project, or a task. It narrows by person and kind, copies as Markdown, and says so when the server is out of reach.                              | `UX-34 history shows who did what, where, and when`                                                                       |
 
 ## Visual Design
 

@@ -7,6 +7,7 @@ import { FileService, MemoryBlobs } from "../src/files/index.js";
 import { createApp } from "../src/http/index.js";
 import { FeedService } from "../src/feed/index.js";
 import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
+import { HistoryService } from "../src/history/index.js";
 import { PeopleService } from "../src/people/index.js";
 import {
   PushService,
@@ -129,6 +130,7 @@ export function harness(webDir: string | null = null): Harness {
   const sharing = new SharingService(store, workspace, clock);
   const people = new PeopleService(store, workspace, files, sharing, clock);
   const app = createApp({
+    history: new HistoryService(store, workspace),
     auth,
     workspace,
     files,

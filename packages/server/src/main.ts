@@ -12,6 +12,7 @@ import { FeedService } from "./feed/index.js";
 import { DiskBlobs, FileService } from "./files/index.js";
 import { createApp } from "./http/index.js";
 import { MailService, SmtpSender } from "./mail/index.js";
+import { HistoryService } from "./history/index.js";
 import { PeopleService } from "./people/index.js";
 import { PushService, WebPushSender } from "./push/index.js";
 import { ReminderService } from "./reminders/index.js";
@@ -132,6 +133,7 @@ setInterval(checkReminders, REMINDERS_MS).unref();
 
 const sharing = new SharingService(store, workspace, systemClock);
 const app = createApp({
+  history: new HistoryService(store, workspace),
   auth,
   workspace,
   files,

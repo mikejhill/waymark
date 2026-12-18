@@ -1,6 +1,8 @@
 /** @file Public surface of the store feature. */
 
 export {
+  type ActivityQuery,
+  type ActivityRow,
   SqliteStore,
   type CommandRecord,
   type FileRecord,

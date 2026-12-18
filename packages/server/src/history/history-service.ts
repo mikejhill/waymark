@@ -1,0 +1,64 @@
+/** @file Reads the history of the projects and teams a person has. */
+
+import {
+  isActivityEvent,
+  type Activity,
+  type ActivityKind,
+  type HistoryFilter,
+  type HistoryPage,
+} from "@waymark/core";
+
+import type { ActivityRow, SqliteStore } from "../store/index.js";
+import type { WorkspaceService } from "../workspace/index.js";
+
+/** Entries in one page. */
+const PAGE_SIZE = 50;
+
+const KINDS: ReadonlySet<string> = new Set<ActivityKind>([
+  "task",
+  "section",
+  "project",
+  "comment",
+  "member",
+]);
+
+/** True when a stored kind is one the history writes. */
+function isKind(text: string): text is ActivityKind {
+  return KINDS.has(text);
+}
+
+/** Decode a stored entry, or nothing when a newer version wrote it. */
+function decode(row: ActivityRow): Activity[] {
+  const { event, kind } = row;
+  return isActivityEvent(event) && isKind(kind)
+    ? [{ ...row, event, kind }]
+    : [];
+}
+
+/** Serves the history. */
+export class HistoryService {
+  readonly #store: SqliteStore;
+  readonly #workspace: WorkspaceService;
+
+  constructor(store: SqliteStore, workspace: WorkspaceService) {
+    this.#store = store;
+    this.#workspace = workspace;
+  }
+
+  /** One page of what a user may see: the history of every project and team they have now. */
+  read(userId: string, filter: HistoryFilter): HistoryPage {
+    const state = this.#workspace.state(userId);
+    const visible = [...state.project.keys(), ...state.team.keys()];
+    const { projectId, ...rest } = filter;
+    const rows = this.#store.activity({
+      ...rest,
+      projectIds:
+        projectId === null ? visible : visible.filter((id) => id === projectId),
+      limit: PAGE_SIZE + 1,
+    });
+    return {
+      entries: rows.slice(0, PAGE_SIZE).flatMap(decode),
+      more: rows.length > PAGE_SIZE,
+    };
+  }
+}

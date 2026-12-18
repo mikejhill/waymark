@@ -8,7 +8,7 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Attachment, Role } from "@waymark/core";
+import type { Attachment, HistoryFilter, Role } from "@waymark/core";
 
 import { PushDevice } from "../push/index.js";
 import {
@@ -195,6 +195,11 @@ function SignedIn(
     [transport],
   );
 
+  const history = useCallback(
+    (filter: HistoryFilter) => transport.history(filter),
+    [transport],
+  );
+
   const people = useMemo(
     () => ({
       list: () => transport.people(),
@@ -241,6 +246,7 @@ function SignedIn(
         push={push}
         mail={mail}
         feed={feed}
+        history={history}
       />
     </EngineContext.Provider>
   );

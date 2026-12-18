@@ -81,6 +81,7 @@ export class PeopleService {
     const inUse = this.#workspace.filesInUse(personId);
     await this.#files.removeAll(personId, inUse, userId);
     this.#store.deleteUser(personId);
+    this.#store.deleteOrphanedActivity();
     this.#workspace.forget(personId);
   }
 

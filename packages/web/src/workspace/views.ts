@@ -30,7 +30,13 @@ export type ViewRef =
   | { readonly kind: "saved"; readonly id: string }
   | { readonly kind: "query"; readonly query: string }
   | { readonly kind: "trash" }
-  | { readonly kind: "completed" };
+  | { readonly kind: "completed" }
+  /** What happened, everywhere or in one project, team, or task. */
+  | {
+      readonly kind: "history";
+      readonly of: "all" | "project" | "task";
+      readonly id: string;
+    };
 
 /** Defaults for tasks added from a view. */
 export interface AddDefaults {
@@ -89,6 +95,17 @@ const NO_DEFAULTS: AddDefaults = {
   sectionId: null,
   due: null,
   labels: [],
+};
+
+/** The history lists what happened rather than tasks, so as a view of tasks it is empty. */
+const HISTORY_VIEW: ResolvedView = {
+  title: "History",
+  query: "",
+  error: null,
+  groups: [],
+  count: 0,
+  defaults: NO_DEFAULTS,
+  editableQuery: false,
 };
 
 /** Quote a name for a query when it contains anything but letters, digits, and dashes. */
@@ -511,6 +528,8 @@ export function resolveView(
       return trashView(state);
     case "completed":
       return completedView(state, now);
+    case "history":
+      return HISTORY_VIEW;
   }
 }
 
