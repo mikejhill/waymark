@@ -4,6 +4,7 @@ import type { FileService } from "../files/index.js";
 import type { Clock } from "../shared/clock.js";
 import { HttpError } from "../shared/errors.js";
 import { hashSecret, newSecret } from "../shared/secret.js";
+import type { SharingService } from "../sharing/index.js";
 import type { SqliteStore } from "../store/index.js";
 import type { WorkspaceService } from "../workspace/index.js";
 
@@ -23,17 +24,20 @@ export class PeopleService {
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
   readonly #files: FileService;
+  readonly #sharing: SharingService;
   readonly #clock: Clock;
 
   constructor(
     store: SqliteStore,
     workspace: WorkspaceService,
     files: FileService,
+    sharing: SharingService,
     clock: Clock,
   ) {
     this.#store = store;
     this.#workspace = workspace;
     this.#files = files;
+    this.#sharing = sharing;
     this.#clock = clock;
   }
 
@@ -62,7 +66,7 @@ export class PeopleService {
   }
 
   /**
-   * Remove a person with everything in their account.
+   * Remove a person with everything in their account. Shared projects stay with the others.
    * @throws HttpError when the user is not the owner, or names themselves or nobody.
    */
   async remove(userId: string, personId: string): Promise<void> {
@@ -73,7 +77,9 @@ export class PeopleService {
     if (this.#store.findUser({ id: personId }) === null) {
       throw new HttpError(404, "notFound", "No such person");
     }
-    await this.#files.removeAll(personId);
+    this.#sharing.removeUser(personId);
+    const inUse = this.#workspace.filesInUse(personId);
+    await this.#files.removeAll(personId, inUse, userId);
     this.#store.deleteUser(personId);
     this.#workspace.forget(personId);
   }

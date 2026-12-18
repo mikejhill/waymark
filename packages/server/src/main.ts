@@ -18,6 +18,7 @@ import { ReminderService } from "./reminders/index.js";
 import { systemClock } from "./shared/clock.js";
 import { loadConfig } from "./shared/config.js";
 import { Logger } from "./shared/logger.js";
+import { SharingService } from "./sharing/index.js";
 import { SqliteStore } from "./store/index.js";
 import { WorkspaceService } from "./workspace/index.js";
 
@@ -99,7 +100,7 @@ const housekeeping = (): void => {
     logger.log("info", "Purged expired trash", { purged });
   }
   files
-    .removeUnused((userId) => workspace.attachmentIds(userId))
+    .removeUnused(workspace.filesInUse())
     .then((removed) => {
       if (removed > 0) {
         logger.log("info", "Removed unused files", { removed });
@@ -126,6 +127,7 @@ const checkReminders = (): void => {
 checkReminders();
 setInterval(checkReminders, REMINDERS_MS).unref();
 
+const sharing = new SharingService(store, workspace, systemClock);
 const app = createApp({
   auth,
   workspace,
@@ -133,7 +135,8 @@ const app = createApp({
   push,
   mail,
   feed: new FeedService(store, workspace, systemClock, config.publicUrl),
-  people: new PeopleService(store, workspace, files, systemClock),
+  people: new PeopleService(store, workspace, files, sharing, systemClock),
+  sharing,
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,

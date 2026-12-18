@@ -1,9 +1,22 @@
 /** @file Cross-entity rules checked after every command: references, nesting depth, and the Inbox. */
 
-import type { Comment, Label, Project, Section, Task } from "@waymark/core";
+import type {
+  Comment,
+  Label,
+  Notification,
+  Project,
+  Section,
+  Task,
+} from "@waymark/core";
 
 import { CommandError } from "./errors.js";
-import type { Change, WorkspaceState } from "./state.js";
+import type {
+  Change,
+  Entity,
+  EntityKind,
+  EntityMap,
+  WorkspaceState,
+} from "./state.js";
 
 /** Tasks nest at most this many levels below a top-level task. */
 export const MAX_TASK_DEPTH = 4;
@@ -126,64 +139,42 @@ function validateLabel(state: WorkspaceState, label: Label): void {
   }
 }
 
-/** Check every changed entity, and the tasks that point at changed containers. */
+/** Check that a notification's task exists. */
+function validateNotification(
+  state: WorkspaceState,
+  notification: Notification,
+): void {
+  if (notification.taskId !== null && !state.task.has(notification.taskId)) {
+    fail("A notification must be about a task that exists");
+  }
+}
+
+/** The check for each kind that has one. */
+const CHECKS: {
+  readonly [K in EntityKind]?: (
+    state: WorkspaceState,
+    entity: EntityMap[K],
+  ) => void;
+} = {
+  task: validateTask,
+  project: validateProject,
+  section: validateSection,
+  label: validateLabel,
+  comment: validateComment,
+  notification: validateNotification,
+};
+
+/** Check every changed entity; purges need no check. */
 export function validateChanges(
   state: WorkspaceState,
   changes: readonly Change[],
 ): void {
-  for (const change of changes) {
-    validateChange(state, change);
-  }
-}
-
-/** Run a check on an entity unless it was purged. */
-function present<T>(entity: T | null, check: (value: T) => void): void {
-  if (entity !== null) {
-    check(entity);
-  }
-}
-
-/** Check one changed entity; purges need no check. */
-function validateChange(state: WorkspaceState, change: Change): void {
-  switch (change.kind) {
-    case "task":
-      present(change.entity, (task) => {
-        validateTask(state, task);
-      });
-      return;
-    case "project":
-      present(change.entity, (project) => {
-        validateProject(state, project);
-      });
-      return;
-    case "section":
-      present(change.entity, (section) => {
-        validateSection(state, section);
-      });
-      return;
-    case "label":
-      present(change.entity, (label) => {
-        validateLabel(state, label);
-      });
-      return;
-    case "comment":
-      present(change.entity, (comment) => {
-        validateComment(state, comment);
-      });
-      return;
-    case "notification":
-      present(change.entity, (notification) => {
-        if (
-          notification.taskId !== null &&
-          !state.task.has(notification.taskId)
-        ) {
-          fail("A notification must be about a task that exists");
-        }
-      });
-      return;
-    case "view":
-    case "display":
-    case "setting":
-      return;
+  for (const { kind, entity } of changes) {
+    // A change pairs a kind with an entity of that kind, which the union cannot express.
+    const check = CHECKS[kind] as
+      ((state: WorkspaceState, entity: Entity) => void) | undefined;
+    if (entity !== null) {
+      check?.(state, entity);
+    }
   }
 }

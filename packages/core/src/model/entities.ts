@@ -67,6 +67,17 @@ export interface Project extends EntityBase {
   readonly collapsed: boolean;
 }
 
+/** What someone may do in a shared project: everything, edit, comment, or only look. */
+export type Role = "owner" | "editor" | "commenter" | "viewer";
+
+/** One person a project is shared with. An unshared project has no members. */
+export interface Member extends EntityBase {
+  readonly projectId: string;
+  readonly userId: string;
+  readonly name: string;
+  readonly role: Role;
+}
+
 /** A named group of tasks inside a project. */
 export interface Section extends EntityBase {
   readonly projectId: string;
@@ -109,6 +120,8 @@ export interface Comment extends EntityBase {
   /** The project commented on, or null for a task comment. */
   readonly projectId: string | null;
   readonly body: string;
+  /** Who wrote it; missing on comments from before accounts could share. */
+  readonly authorId?: string | undefined;
   readonly attachments: readonly Attachment[];
 }
 

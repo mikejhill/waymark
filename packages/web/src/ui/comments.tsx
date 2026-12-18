@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import type { Attachment, Comment } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { membersOf, projectOf, type WorkspaceState } from "@waymark/sync";
 
 import {
   addComment,
@@ -125,9 +125,27 @@ function CommentBody(props: {
   );
 }
 
+/** Who wrote a comment, when it was someone else. */
+function authorName(
+  state: WorkspaceState,
+  comment: Comment,
+  userId: string,
+): string | null {
+  if (comment.authorId === undefined || comment.authorId === userId) {
+    return null;
+  }
+  const projectId = projectOf(state, "comment", comment.id) ?? "";
+  const author = membersOf(state, projectId).find(
+    (member) => member.userId === comment.authorId,
+  );
+  return author?.name ?? "Former member";
+}
+
 /** One comment with its files and actions. */
 function CommentItem(props: {
   readonly comment: Comment;
+  /** Who wrote it, or null for the reader. */
+  readonly author: string | null;
   readonly editable: boolean;
 }): ReactElement {
   const controller = useController();
@@ -136,6 +154,7 @@ function CommentItem(props: {
   return (
     <li className="comment">
       <div className="comment-head">
+        {props.author === null ? null : <strong>{props.author}</strong>}
         <time dateTime={comment.createdAt}>
           {WHEN.format(new Date(comment.createdAt))}
         </time>
@@ -144,15 +163,17 @@ function CommentItem(props: {
         )}
         {props.editable && !editing ? (
           <span className="comment-actions">
-            <button
-              type="button"
-              className="quiet small"
-              onClick={() => {
-                setEditing(true);
-              }}
-            >
-              Edit
-            </button>
+            {props.author === null ? (
+              <button
+                type="button"
+                className="quiet small"
+                onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                Edit
+              </button>
+            ) : null}
             <button
               type="button"
               className="quiet small danger"
@@ -303,6 +324,7 @@ function Composer(props: { readonly owner: CommentOwner }): ReactElement {
 
 /** The comments on a task or project, and a box to add one. */
 export function Comments(props: CommentsProps): ReactElement {
+  const { user } = useController();
   const comments = commentsOn(props.state, props.owner);
   return (
     <section className="comments" aria-label="Comments">
@@ -318,6 +340,7 @@ export function Comments(props: CommentsProps): ReactElement {
             <CommentItem
               key={comment.id}
               comment={comment}
+              author={authorName(props.state, comment, user.id)}
               editable={props.editable}
             />
           ))}

@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type ReactElement, type Ref } from "react";
 
-import type { WorkspaceState } from "@waymark/sync";
+import type { Project } from "@waymark/core";
+import { roleOf, type WorkspaceState } from "@waymark/sync";
 
 import {
   addSection,
@@ -30,6 +31,7 @@ import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { ListText, type TextMode } from "./list-text.js";
 import { emptyMessage, Groups } from "./groups.js";
+import { ShareButton } from "./share-dialog.js";
 import { TaskTable } from "./task-table.js";
 
 /** View pane settings. */
@@ -173,6 +175,45 @@ function PlaceActions(props: {
   );
 }
 
+/** Archive or delete a project, which only its owner can do. */
+function OwnerActions(props: { readonly project: Project }): ReactElement {
+  const controller = useController();
+  const { project } = props;
+  return (
+    <>
+      <button
+        type="button"
+        className="quiet small"
+        onClick={() => {
+          const archived = project.archivedAt === null;
+          controller.run(
+            setArchived(controller.context(), project.id, archived),
+            archived ? `Archived ${project.name}` : `Restored ${project.name}`,
+          );
+        }}
+      >
+        {project.archivedAt === null ? "Archive" : "Unarchive"}
+      </button>
+      <button
+        type="button"
+        className="quiet small danger"
+        onClick={() => {
+          if (
+            controller.run(
+              trash(controller.context(), "project", project.id),
+              `Deleted ${project.name}`,
+            )
+          ) {
+            controller.navigate({ kind: "builtin", id: "inbox" });
+          }
+        }}
+      >
+        Delete Project
+      </button>
+    </>
+  );
+}
+
 /** Rename, add a section, or delete the project a view shows. */
 function ProjectActions(props: {
   readonly projectId: string;
@@ -183,8 +224,14 @@ function ProjectActions(props: {
   if (project === undefined) {
     return null;
   }
+  const owned =
+    (roleOf(props.state, project.id, controller.user.id) ?? "owner") ===
+    "owner";
   return (
     <div className="project-actions">
+      {project.isInbox ? null : (
+        <ShareButton project={project} state={props.state} />
+      )}
       <InlineInput
         label="Add Section"
         className="quiet small"
@@ -210,37 +257,7 @@ function ProjectActions(props: {
               );
             }}
           />
-          <button
-            type="button"
-            className="quiet small"
-            onClick={() => {
-              const archived = project.archivedAt === null;
-              controller.run(
-                setArchived(controller.context(), project.id, archived),
-                archived
-                  ? `Archived ${project.name}`
-                  : `Restored ${project.name}`,
-              );
-            }}
-          >
-            {project.archivedAt === null ? "Archive" : "Unarchive"}
-          </button>
-          <button
-            type="button"
-            className="quiet small danger"
-            onClick={() => {
-              if (
-                controller.run(
-                  trash(controller.context(), "project", project.id),
-                  `Deleted ${project.name}`,
-                )
-              ) {
-                controller.navigate({ kind: "builtin", id: "inbox" });
-              }
-            }}
-          >
-            Delete Project
-          </button>
+          {owned ? <OwnerActions project={project} /> : null}
         </>
       )}
     </div>

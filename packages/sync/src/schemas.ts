@@ -4,6 +4,7 @@ import {
   COLUMNS,
   type DisplaySettings,
   type Label,
+  type Member,
   type Notification,
   type Project,
   type SavedView,
@@ -110,6 +111,15 @@ export const projectSchema = z.object({
   collapsed: z.boolean(),
 }) satisfies z.ZodType<Project>;
 
+/** One person a project is shared with. */
+export const memberSchema = z.object({
+  ...base,
+  projectId: id,
+  userId: id,
+  name: z.string().max(60),
+  role: z.enum(["owner", "editor", "commenter", "viewer"]),
+}) satisfies z.ZodType<Member>;
+
 /** A section. */
 export const sectionSchema = z.object({
   ...base,
@@ -154,6 +164,7 @@ export const commentBodySchema = z.object({
   taskId: id.nullable(),
   projectId: id.nullable(),
   body: z.string().max(15_000),
+  authorId: id.optional(),
   attachments: z
     .array(
       z.object({

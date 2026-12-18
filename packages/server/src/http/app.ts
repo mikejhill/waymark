@@ -17,6 +17,7 @@ import type { MailService } from "../mail/index.js";
 import type { PeopleService } from "../people/index.js";
 import type { PushService } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
+import type { SharingService } from "../sharing/index.js";
 import type { Logger } from "../shared/logger.js";
 import type { WorkspaceService } from "../workspace/index.js";
 
@@ -29,6 +30,7 @@ export interface AppDependencies {
   readonly mail: MailService;
   readonly feed: FeedService;
   readonly people: PeopleService;
+  readonly sharing: SharingService;
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
@@ -51,6 +53,7 @@ const PUSH_PATH = "/api/push";
 const MAIL_PATH = "/api/mail";
 const FEED_PATH = "/api/feed";
 const PEOPLE_PATH = "/api/people";
+const MEMBERS_PATH = "/api/members";
 
 /** Media types a browser may show in the page; every other file downloads. */
 const INLINE_TYPES: ReadonlySet<string> = new Set([
@@ -252,6 +255,41 @@ function peopleRoutes(app: App, people: PeopleService): void {
   });
 }
 
+/** Add the routes that manage who shares a project. */
+function sharingRoutes(app: App, sharing: SharingService): void {
+  app.post(`${MEMBERS_PATH}/add`, async (context) => {
+    const body = await jsonBody(context);
+    sharing.add(
+      context.get("user").id,
+      stringField(body, "projectId"),
+      stringField(body, "userId"),
+      stringField(body, "role"),
+    );
+    return context.json({ shared: true });
+  });
+
+  app.post(`${MEMBERS_PATH}/role`, async (context) => {
+    const body = await jsonBody(context);
+    sharing.setRole(
+      context.get("user").id,
+      stringField(body, "projectId"),
+      stringField(body, "userId"),
+      stringField(body, "role"),
+    );
+    return context.json({ changed: true });
+  });
+
+  app.post(`${MEMBERS_PATH}/remove`, async (context) => {
+    const body = await jsonBody(context);
+    sharing.remove(
+      context.get("user").id,
+      stringField(body, "projectId"),
+      stringField(body, "userId"),
+    );
+    return context.json({ removed: true });
+  });
+}
+
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
@@ -327,6 +365,8 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(PEOPLE_PATH, signedIn);
   app.use(`${PEOPLE_PATH}/*`, signedIn);
   peopleRoutes(app, deps.people);
+  app.use(`${MEMBERS_PATH}/*`, signedIn);
+  sharingRoutes(app, deps.sharing);
 
   app.post(FILES_PATH, async (context) => {
     const bytes = new Uint8Array(await context.req.arrayBuffer());
@@ -343,6 +383,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     const { file, bytes } = await deps.files.open(
       context.get("user").id,
       context.req.param("id"),
+      deps.workspace.attachmentIds(context.get("user").id),
     );
     return context.body(
       new Uint8Array(bytes),

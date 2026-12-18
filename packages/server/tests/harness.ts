@@ -18,6 +18,7 @@ import {
 import { ReminderService } from "../src/reminders/index.js";
 import type { Clock } from "../src/shared/clock.js";
 import { Logger } from "../src/shared/logger.js";
+import { SharingService } from "../src/sharing/index.js";
 import { SqliteStore } from "../src/store/index.js";
 import { WorkspaceService } from "../src/workspace/index.js";
 
@@ -83,6 +84,8 @@ export interface Harness {
   readonly workspace: WorkspaceService;
   readonly files: FileService;
   readonly reminders: ReminderService;
+  readonly sharing: SharingService;
+  readonly people: PeopleService;
   /** Notifications handed over for delivery. */
   readonly delivered: Notification[];
   readonly pushSender: FakePushSender;
@@ -123,6 +126,8 @@ export function harness(webDir: string | null = null): Harness {
   const logger = new Logger({ write: (text: string) => logs.push(text) }, () =>
     clock.now(),
   );
+  const sharing = new SharingService(store, workspace, clock);
+  const people = new PeopleService(store, workspace, files, sharing, clock);
   const app = createApp({
     auth,
     workspace,
@@ -130,7 +135,8 @@ export function harness(webDir: string | null = null): Harness {
     push,
     mail,
     feed: new FeedService(store, workspace, clock, null),
-    people: new PeopleService(store, workspace, files, clock),
+    people,
+    sharing,
     logger,
     webDir,
     secureCookies: false,
@@ -142,6 +148,8 @@ export function harness(webDir: string | null = null): Harness {
     workspace,
     files,
     reminders,
+    sharing,
+    people,
     delivered,
     pushSender,
     mailSender,

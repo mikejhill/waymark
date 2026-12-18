@@ -203,6 +203,21 @@ export class FakeServer implements Transport {
     return Promise.resolve();
   }
 
+  /** Do nothing. */
+  addMember(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Do nothing. */
+  setRole(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Do nothing. */
+  removeMember(): Promise<void> {
+    return Promise.resolve();
+  }
+
   /** No feed. */
   feedActive(): Promise<boolean> {
     return Promise.resolve(false);

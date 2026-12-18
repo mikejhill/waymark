@@ -409,11 +409,9 @@ export class SqliteStore {
       );
   }
 
-  /** Find a user's file. */
-  findFile(userId: string, id: string): FileRecord | null {
-    const row = this.#db
-      .prepare("SELECT * FROM files WHERE user_id = ? AND id = ?")
-      .get(userId, id);
+  /** Find a file by id. */
+  findFile(id: string): FileRecord | null {
+    const row = this.#db.prepare("SELECT * FROM files WHERE id = ?").get(id);
     return row === undefined ? null : this.#fileRecord(row);
   }
 
@@ -423,6 +421,13 @@ export class SqliteStore {
       .prepare("SELECT * FROM files WHERE created_at < ?")
       .all(before)
       .map((row) => this.#fileRecord(row));
+  }
+
+  /** Hand a file to another user. */
+  setFileUser(id: string, userId: string): void {
+    this.#db
+      .prepare("UPDATE files SET user_id = ? WHERE id = ?")
+      .run(userId, id);
   }
 
   /** Forget a stored file. */

@@ -45,10 +45,12 @@ import {
   type Controller,
   type FeedActions,
   type MailActions,
+  type PeopleActions,
+  type SharingActions,
   type RunOptions,
 } from "./controller.js";
 import { NotificationLayer } from "./notifications.js";
-import { PeopleDialog, type PeopleActions } from "./people-dialog.js";
+import { PeopleDialog } from "./people-dialog.js";
 import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
 import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
@@ -66,6 +68,8 @@ export interface WorkspaceScreenProps {
   readonly user: SessionUser;
   /** The people on this server. */
   readonly people: PeopleActions;
+  /** Who shares each project. */
+  readonly sharing: SharingActions;
   readonly onSignOut: () => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;
@@ -246,6 +250,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       push: props.push,
       mail: props.mail,
       feed: props.feed,
+      user: props.user,
+      people: props.people,
+      sharing: props.sharing,
     }),
     [
       engine,
@@ -255,6 +262,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.push,
       props.mail,
       props.feed,
+      props.user,
+      props.people,
+      props.sharing,
     ],
   );
 

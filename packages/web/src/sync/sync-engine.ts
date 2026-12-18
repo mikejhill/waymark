@@ -2,10 +2,12 @@
 
 import {
   applyCommand,
+  checkAccess,
   CommandError,
   emptyState,
   ENTITY_KINDS,
   inverseOf,
+  withAuthor,
   withChange,
   type Change,
   type Command,
@@ -154,12 +156,17 @@ export class SyncEngine {
    * @returns An error when a command is invalid; nothing is applied or queued then.
    */
   dispatch(commands: readonly Command[], label: string | null): DispatchResult {
+    const { userId } = this.#options;
     const before = this.#view;
     let state = before;
     const changes: Change[] = [];
+    const authored: Command[] = [];
     try {
-      for (const command of commands) {
+      for (const unsigned of commands) {
+        const command = withAuthor(state, unsigned, userId);
         const result = applyCommand(state, command);
+        checkAccess(state, result.state, result.changes, userId);
+        authored.push(command);
         state = result.state;
         changes.push(...result.changes);
       }
@@ -176,7 +183,7 @@ export class SyncEngine {
       ].slice(-MAX_UNDO);
     }
     this.#view = state;
-    this.#pending = [...this.#pending, ...commands];
+    this.#pending = [...this.#pending, ...authored];
     this.#setStatus("queued", null);
     void this.#save();
     this.#schedule(0);

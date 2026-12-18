@@ -39,6 +39,7 @@ evidence column live in each package's `tests/` folder.
 | UX-27 | Any view can be a table; its columns are chosen per view, and pressing a heading sorts by it, up, then down, then back.                                                                                         | `UX-27 a view can be a table with chosen columns that sort it`; `web/tests/table.test.ts`                                |
 | UX-28 | Dated tasks can be read by another calendar app through one secret, read-only link, which can be replaced or turned off at any time.                                                                            | `UX-28 another calendar app can read dated tasks through a secret link`; `server/tests/feed.test.ts`                     |
 | UX-29 | The owner invites each person with a link that works once; everyone gets a private account, and removing one says what is deleted and asks first.                                                               | `UX-29 the owner invites people by link and can remove them`; `server/tests/people.test.ts`                              |
+| UX-30 | A project can be shared with people on the server to edit, comment, or view; everyone sees the same tasks, keeps their own place for the project, and can leave.                                                | `UX-30 a project can be shared with a role, and left again`; `server/tests/sharing.test.ts`; `sync/tests/access.test.ts` |
 
 ## Visual Design
 

@@ -88,7 +88,7 @@ const updateValue = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("comment"),
     id: entityId,
-    changes: commentBodySchema.omit(editable).partial(),
+    changes: commentBodySchema.omit({ ...editable, authorId: true }).partial(),
   }),
   z.object({
     kind: z.literal("notification"),

@@ -1,6 +1,6 @@
 /** @file The Transport over fetch, against the same origin's /api. */
 
-import type { Attachment } from "@waymark/core";
+import type { Attachment, Role } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import {
@@ -226,5 +226,32 @@ export class HttpTransport implements Transport {
   /** Remove a person and everything in their account. */
   async removePerson(id: string): Promise<void> {
     await this.#request("POST", "/api/people/remove", { id });
+  }
+
+  /** Share a project with someone. */
+  async addMember(
+    projectId: string,
+    userId: string,
+    role: Role,
+  ): Promise<void> {
+    await this.#request("POST", "/api/members/add", {
+      projectId,
+      userId,
+      role,
+    });
+  }
+
+  /** Change someone's role in a project. */
+  async setRole(projectId: string, userId: string, role: Role): Promise<void> {
+    await this.#request("POST", "/api/members/role", {
+      projectId,
+      userId,
+      role,
+    });
+  }
+
+  /** Take a project away from someone, or leave it. */
+  async removeMember(projectId: string, userId: string): Promise<void> {
+    await this.#request("POST", "/api/members/remove", { projectId, userId });
   }
 }

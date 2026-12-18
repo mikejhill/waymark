@@ -13,6 +13,8 @@ export {
   type Grouping,
   type Column,
   type Layout,
+  type Member,
+  type Role,
   type EntityBase,
   type Label,
   type Priority,
