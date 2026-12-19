@@ -1,6 +1,6 @@
 # 0002. Adopt the Trail Map Visual Language
 
-Status: Accepted, 2026-12-18
+Status: Replaced by [decision 0015](0015-quiet-interface.md), 2026-12-18.
 
 ## Context
 
@@ -13,7 +13,7 @@ derived from its user flows, principles, and philosophy.
 ## Decision
 
 Adopt the trail map visual language described in
-[visual-language.md](../design/visual-language.md): lists drawn as routes with waymarks,
+its own document: lists drawn as routes with waymarks,
 blaze-shaped markers, paper and ink surfaces with a dark legend sidebar, an owned palette
 (forest, paper, ember, ochre, slate), serif view titles, and priority shown by both paint
 and bar length. Replace the icon's check mark with two blazes, the one reached and the

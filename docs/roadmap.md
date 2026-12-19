@@ -31,7 +31,7 @@ The smallest Waymark worth using every day.
 
 ## Phase 2: Organize and Display
 
-- Waymark's own [visual language](design/visual-language.md): routes and blazes,
+- Waymark's own visual language: routes and blazes,
   paper and ink, an owned palette, and a new icon, applied to every screen first.
 - Display options per view: grouping, sorting, completed tasks, saved per view.
 - Board layout with sections or groups as columns; drag and drop everywhere,
@@ -76,7 +76,17 @@ The smallest Waymark worth using every day.
 - Email to Inbox or to a project, with inline task line syntax.
 - Importers from other task managers.
 
-## Phase 8: Solid Ground
+## Phase 8: A Quiet Interface
+
+From the [UX review](design/ux-review.md):
+
+- A neutral, flat look with new color schemes, and dates in the reader's own format.
+- A shorter sidebar, a Settings page, and pages instead of dialogs.
+- A control for every field of a task, an exact date picker, and adding from any page.
+- Selecting, dragging, and keys that act on what the person is looking at.
+- Search that finds tasks, and archived projects that say what they are.
+
+## Phase 9: Solid Ground
 
 The points a review of the whole project left open, and the first use of every
 integration outside the tests.
@@ -96,7 +106,7 @@ integration outside the tests.
 - Push, email, calendar feeds, and imports tried against real services.
 - Mutation testing, as a regular report.
 
-## Phase 9: Assisted Capture (Future)
+## Phase 10: Assisted Capture (Future)
 
 - Voice capture of several tasks at once.
 - Capturing tasks from pasted text, images, and documents.

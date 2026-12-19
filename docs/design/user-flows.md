@@ -1,0 +1,101 @@
+# User Flows
+
+Status: Accepted, 2026-12-18. The paths people take most, the fewest steps each may need, and
+where each may go wrong. A change to the interface is checked against these first. The promises
+they rest on are in the [UX contract](ux-contract.md).
+
+## How Often Each Flow Happens
+
+| Flow               | How often        | Budget                                      |
+| ------------------ | ---------------- | ------------------------------------------- |
+| Capture a thought  | Many times a day | One key, the text, Enter                    |
+| Work through Today | Many times a day | One press per task                          |
+| Change one task    | Several a day    | Two presses per field                       |
+| Find a task        | Several a day    | One key, a few letters, Enter               |
+| Triage the Inbox   | Daily            | Hands stay on the keyboard, or on the mouse |
+| Plan the week      | Weekly           | One drag per task, or per group of tasks    |
+| Tidy up a project  | Monthly          | Reachable from the project's own menu       |
+| Change a setting   | Rarely           | One page, no hunting                        |
+
+What happens often is always visible. What happens monthly is in a menu. What happens rarely is
+in Settings.
+
+## 1. Capture a Thought
+
+```mermaid
+flowchart LR
+  A[Any page] -->|n, or Add Task| B[Quick add over the page]
+  B --> C[Type one line]
+  C -->|Enter| D[Saved, back where you were]
+  C -->|Ctrl Enter| B
+```
+
+- The panel says where the task will go before Enter is pressed.
+- Inside a list, the line at its end adds in place, and stays open for the next one.
+- An unfinished line is kept when the panel is closed.
+
+## 2. Work Through Today
+
+```mermaid
+flowchart LR
+  A[Today] --> B[Overdue, then today in order]
+  B -->|Check, or c| C[Struck through, then fades]
+  C --> B
+  C -->|Undo, or z| B
+  B -->|Not today| D[Date picker] --> B
+```
+
+- Keys act on the task under the pointer, or else on the selected one.
+
+## 3. Triage the Inbox
+
+```mermaid
+flowchart LR
+  A[Inbox] --> B{One task or several?}
+  B -->|One| C[Open it: set date, project, priority]
+  B -->|Several| D[Select with x, Ctrl, or Shift]
+  D --> E[Bar: Schedule, Move, Priority, Label]
+  D --> F[Drag them all to a project]
+  C --> A
+  E --> A
+  F --> A
+```
+
+- A selection ends when its action is done, or with Escape.
+
+## 4. Change One Task
+
+```mermaid
+flowchart LR
+  A[Press a task] --> B[Details beside the list]
+  B --> C[Press a field] --> D[Pick, or type a phrase] --> B
+  B -->|Edit as text| E[The whole task as one line] --> B
+```
+
+- Each field shows its value, or says what can be added. Nothing needs syntax.
+- The list stays visible, and pressing another task switches to it.
+
+## 5. Find Something
+
+```mermaid
+flowchart LR
+  A[Any page] -->|Ctrl K| B[Type a few letters]
+  B --> C[Tasks, places, then commands]
+  C -->|Enter on a task| D[Its details open]
+  C -->|Run as query| E[Every match as a view] --> F[Save as View]
+```
+
+## 6. Plan the Week
+
+Upcoming, as a list, a board, or a calendar. Drag one task or the selected ones to a day, or
+pick an exact date. Day headings use the reader's own date format.
+
+## 7. Finish a Project
+
+Archive from the project's menu. Its page stays readable and says that its tasks are hidden from
+every other view. New tasks cannot be added until it is unarchived, which takes one press.
+
+## 8. Set Up
+
+Settings holds everything that is set once: appearance, dates, notifications, people, data, and
+integrations. Each section has its own address, so help and messages can link to it.
