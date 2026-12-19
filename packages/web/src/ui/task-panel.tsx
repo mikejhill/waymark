@@ -148,7 +148,10 @@ function TaskLine(props: {
 }): ReactElement {
   const controller = useController();
   const { task, state, now } = props;
-  const context = useMemo(() => lineContextFor(state, now), [state, now]);
+  const context = useMemo(
+    () => lineContextFor(state, now, [], null, undefined, task.projectId),
+    [state, now, task.projectId],
+  );
   const line = taskLineOf(task, state, context);
   if (!mayEdit(state, task.projectId)) {
     return <p className="panel-line">{line}</p>;
@@ -156,7 +159,7 @@ function TaskLine(props: {
   return (
     <>
       <CaptureLine
-        key={`${task.id}:${line}`}
+        key={task.id}
         context={context}
         label="Task Line"
         placeholder="Task title and details"
@@ -184,7 +187,15 @@ function TaskLine(props: {
 export function TaskPanel(props: TaskPanelProps): ReactElement {
   const controller = useController();
   const { task, state, now } = props;
-  const context = useMemo(() => lineContextFor(state, now), [state, now]);
+  const context = useMemo(
+    () => ({
+      ...lineContextFor(state, now, [], task.projectId),
+      // A sub-task goes where its task is, so a place named in its line is only text.
+      projects: [],
+      sections: new Map<string, readonly string[]>(),
+    }),
+    [state, now, task.projectId],
+  );
   const editable = mayEdit(state, task.projectId);
   const children = [...state.task.values()].filter(
     (child) => child.parentId === task.id && child.deletedAt === null,
@@ -241,6 +252,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
         {editable && task.deletedAt === null ? (
           <CaptureLine
             context={context}
+            fixedPlace
             label="Add Sub-task"
             placeholder="Add a sub-task"
             onSubmit={(draft) =>

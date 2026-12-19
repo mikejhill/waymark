@@ -57,19 +57,27 @@ function placeView(kind: string, value: string): ViewRef | null {
   }
 }
 
+/** The records whose hash is only their name. */
+const RECORD_KINDS = [
+  "trash",
+  "completed",
+  "progress",
+  "templates",
+  "integrations",
+  "help",
+] as const;
+
 /** The view a hash names; unknown hashes show Today. */
 export function viewOf(hash: string): ViewRef {
   const [, kind = "", ...rest] = hash.replace(/^#/, "").split("/");
+  const record = RECORD_KINDS.find((name) => name === kind);
+  if (record !== undefined) {
+    return { kind: record };
+  }
   switch (kind) {
     case "inbox":
     case "upcoming":
       return { kind: "builtin", id: kind };
-    case "trash":
-    case "completed":
-    case "progress":
-    case "templates":
-    case "integrations":
-      return { kind };
     default:
       return (
         placeView(kind, decodeURIComponent(rest.join("/"))) ?? {

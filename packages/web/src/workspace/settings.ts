@@ -52,7 +52,9 @@ export function setSetting(
     | "email"
     | "dailyPlan"
     | "mutedNews"
-    | "progress",
+    | "progress"
+    | "theme"
+    | "palette",
   value: string,
 ): Command[] {
   if (context.state.setting.has(id)) {

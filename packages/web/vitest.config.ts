@@ -9,6 +9,8 @@ export default defineConfig({
   ssr: { resolve: { conditions } },
   test: {
     include: ["tests/**/*.test.ts"],
+    // Read the real stylesheet, so tests can compare palettes with it.
+    css: { include: [/styles\.css/] },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

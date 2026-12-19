@@ -1,0 +1,197 @@
+/** @file What Help says: the task line, filters, and what each part of Waymark does. Tests read every example with the real parsers. */
+
+import type { TokenKind } from "@waymark/core";
+
+/** One thing a task line understands. */
+export interface SyntaxRow {
+  readonly kind: TokenKind;
+  /** What to type, as short as the legend needs it. */
+  readonly type: string;
+  /** A word for it, when what is typed does not say. */
+  readonly word?: string;
+  readonly meaning: string;
+  /** Whole task lines that use it. */
+  readonly examples: readonly string[];
+}
+
+/** Everything the task line understands, most used first. */
+export const TASK_SYNTAX: readonly SyntaxRow[] = [
+  {
+    kind: "project",
+    type: "#project",
+    meaning: "Put it in a project",
+    examples: ["Paint the fence #Home"],
+  },
+  {
+    kind: "label",
+    type: "@label",
+    meaning: "Add a label; a new word makes a new label",
+    examples: ["Pay rent @bills @monthly"],
+  },
+  {
+    kind: "due",
+    type: "tomorrow 9am",
+    word: "due",
+    meaning: "Set when it is due: a day, a time, or both",
+    examples: [
+      "Call Sam friday",
+      "Water plants in 3 days",
+      "File taxes Apr 15 at 10:30",
+    ],
+  },
+  {
+    kind: "due",
+    type: "every monday",
+    word: "repeat",
+    meaning: "Repeat it; with every! it counts from the day you finish",
+    examples: [
+      "Take out bins every monday 7pm",
+      "Pay rent every month",
+      "Change the filter every! 3 months",
+    ],
+  },
+  {
+    kind: "priority",
+    type: "p1",
+    word: "priority",
+    meaning: "Set its priority, from p1 (highest) to p4",
+    examples: ["Renew passport p1"],
+  },
+  {
+    kind: "section",
+    type: "/section",
+    meaning: "Put it in a section of its project, or of the one you are in",
+    examples: ["Buy primer #Home /Supplies"],
+  },
+  {
+    kind: "reminder",
+    type: "!30m",
+    word: "reminder",
+    meaning: "Remind you before it is due, or at a set time",
+    examples: ["Dentist tomorrow 3pm !1h", "Book flights !friday 6pm"],
+  },
+  {
+    kind: "deadline",
+    type: "{friday}",
+    word: "deadline",
+    meaning: "Set a deadline, separate from the day you plan to do it",
+    examples: ["Write the report tomorrow {friday}"],
+  },
+  {
+    kind: "duration",
+    type: "for 1h",
+    word: "duration",
+    meaning: "Say how long it takes, for the calendar",
+    examples: ["Review the draft today 2pm for 45m"],
+  },
+  {
+    kind: "assignee",
+    type: "+person",
+    meaning: "Give it to someone, in a shared project",
+    examples: ["Order the paint #Home +Ana"],
+  },
+  {
+    kind: "uncompletable",
+    type: "* at the start",
+    meaning: "Make it a heading or note without a checkbox",
+    examples: ["* Things to ask the landlord"],
+  },
+];
+
+/** A filter and what it finds. */
+export interface FilterRow {
+  readonly query: string;
+  readonly meaning: string;
+}
+
+/** Filters worth knowing, simplest first. */
+export const FILTER_EXAMPLES: readonly FilterRow[] = [
+  { query: "today | overdue", meaning: "Due today or earlier" },
+  { query: "next 7 days", meaning: "Due in the next week, or overdue" },
+  { query: "#Home & p1", meaning: "Top priority in Home" },
+  { query: "##Home", meaning: "In Home or any project inside it" },
+  { query: "@bills & !recurring", meaning: "Labeled bills and not repeating" },
+  { query: "no date & !subtask", meaning: "Tasks nobody has planned yet" },
+  { query: "date before: aug 1", meaning: "Due before a day" },
+  { query: "deadline: friday", meaning: "With a deadline on a day" },
+  { query: "search: plumber", meaning: "With a word in the title or comments" },
+  { query: "(p1 | p2) & /Supplies", meaning: "Parentheses group conditions" },
+  { query: "overdue, today, p1", meaning: "Commas show separate lists" },
+];
+
+/** A part of Help about one feature. */
+export interface HelpTopic {
+  readonly id: string;
+  readonly title: string;
+  readonly points: readonly string[];
+}
+
+/** What Waymark does, besides the task line, filters, and keys. */
+export const HELP_TOPICS: readonly HelpTopic[] = [
+  {
+    id: "tasks",
+    title: "Working with Tasks",
+    points: [
+      "Press a task to open its details: the line it was typed as, a description, sub-tasks, and comments with files.",
+      "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
+      "Shift and click marks several tasks, to finish, move, label, or plan them together.",
+      "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
+    ],
+  },
+  {
+    id: "organizing",
+    title: "Projects, Sections, and Labels",
+    points: [
+      "A project holds tasks and can have sections. A task that names no project goes to the project you are in, or to your Inbox.",
+      "Labels cut across projects. Press one in the sidebar to see every task that has it.",
+      "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files.",
+      "Edit as text, also under More, changes a whole list line by line. Pasting several lines into the Add Task field adds them all.",
+    ],
+  },
+  {
+    id: "views",
+    title: "Views and Layouts",
+    points: [
+      "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
+      "Drag a task to reorder it, or into another section, day, or column.",
+      "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
+      "The Inbox, Today, Upcoming, a project, a label, or a saved view can be the one Waymark opens to: choose Set as home under More.",
+    ],
+  },
+  {
+    id: "reminders",
+    title: "Reminders and Notifications",
+    points: [
+      "A task with a time reminds you 30 minutes before. Change that or turn it off under Notifications.",
+      "Notifications is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
+      "A reminder can be snoozed, and stays in the list until you dismiss it.",
+    ],
+  },
+  {
+    id: "sharing",
+    title: "Sharing and Teams",
+    points: [
+      "The owner of this server invites people: press your name in the sidebar.",
+      "Share, at the top of a project, lets someone edit, comment, or only look.",
+      "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
+    ],
+  },
+  {
+    id: "more",
+    title: "Templates, History, and Progress",
+    points: [
+      "Templates start a project from a list you use often. Their dates count from the first day you choose.",
+      "History shows who did what and when, for everything or for one project or task.",
+      "Progress counts what you finish against goals, if you want it. It stays hidden until you turn it on: press Search and choose Progress.",
+    ],
+  },
+  {
+    id: "data",
+    title: "Your Data and Other Programs",
+    points: [
+      "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
+      "Your Data has an export of everything, imports from other task managers, and the server's daily backups.",
+      "Integrations has a calendar link, API tokens, webhooks, and addresses that turn email into tasks.",
+    ],
+  },
+];

@@ -66,6 +66,7 @@ function viewItems(
     go("progress", "Progress", { kind: "progress" }),
     go("templates", "Templates", { kind: "templates" }),
     go("integrations", "Integrations", { kind: "integrations" }),
+    go("help", "Help", { kind: "help" }),
     go("trash", "Trash", { kind: "trash" }),
   ];
 }

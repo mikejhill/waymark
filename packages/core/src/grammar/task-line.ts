@@ -41,6 +41,8 @@ export interface NameContext {
   readonly sections: ReadonlyMap<string, readonly string[]>;
   /** Names a task can be assigned to after `+`, by project name in the same way. */
   readonly people?: ReadonlyMap<string, readonly string[]> | undefined;
+  /** Labels to suggest after `@`; any other word after it is a new label. */
+  readonly labels?: readonly string[] | undefined;
 }
 
 /** Everything the parser needs besides the line. */

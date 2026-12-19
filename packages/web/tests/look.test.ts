@@ -1,0 +1,110 @@
+/** @file Tests for themes and palettes: what is stored, and that every palette can be read. */
+
+import { describe, expect, it } from "vitest";
+
+import {
+  hasLook,
+  lookOf,
+  lookText,
+  markSvg,
+  PALETTES,
+  paletteOf,
+  parseLook,
+  setLook,
+  type Palette,
+  type PaletteToken,
+} from "../src/workspace/index.js";
+import css from "../src/ui/styles.css?raw";
+import { Workspace } from "./workspace-fixtures.js";
+
+/** Relative luminance, as WCAG defines it. */
+function luminance(hex: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+    const part = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** The contrast between two colors, from 1 to 21. */
+function contrast(a: string, b: string): number {
+  const [low = 0, high = 0] = [luminance(a), luminance(b)].sort(
+    (x, y) => x - y,
+  );
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** The priority paints, which no palette changes. */
+const PRIORITIES = [
+  ["#b63c23", "#f07a5a"],
+  ["#8a5c0c", "#e3b04b"],
+  ["#526b7b", "#8fa9b8"],
+] as const;
+
+/** Text and the surface it sits on, where contrast is below WCAG AA. */
+function tooFaint({ colors }: Palette, side: 0 | 1): string[] {
+  const of = (token: PaletteToken): string => colors[token][side];
+  const inks = (["--ink", "--ink-2", "--ink-3", "--accent"] as const).map(of);
+  const paints = [...inks, ...PRIORITIES.map((paint) => paint[side])];
+  const pairs = [
+    ...(["--paper", "--card", "--hover"] as const).flatMap((surface) =>
+      paints.map((ink) => [ink, of(surface)] as const),
+    ),
+    [of("--legend-ink"), of("--legend")] as const,
+    [of("--legend-muted"), of("--legend")] as const,
+    [of("--accent-ink"), of("--accent")] as const,
+  ];
+  return pairs
+    .filter(([ink, surface]) => contrast(ink, surface) < 4.5)
+    .map(([ink, surface]) => `${ink} on ${surface}`);
+}
+
+describe("palettes", () => {
+  it.each(PALETTES)("can be read in both themes: $name", (palette) => {
+    expect(tooFaint(palette, 0)).toEqual([]);
+    expect(tooFaint(palette, 1)).toEqual([]);
+  });
+
+  it("starts with the colors in the stylesheet", () => {
+    for (const [token, [light, dark]] of Object.entries(PALETTES[0].colors)) {
+      expect(css).toContain(`${token}: light-dark(${light}, ${dark});`);
+    }
+  });
+
+  it("draws the icon in the palette's colors", () => {
+    const lake = paletteOf("lake");
+    expect(markSvg(lake)).toContain(lake.colors["--legend"][0]);
+    expect(markSvg(lake)).toContain(lake.colors["--accent"][1]);
+  });
+
+  it("falls back to the usual one", () => {
+    expect(paletteOf("no such palette").id).toBe("forest");
+  });
+});
+
+describe("look", () => {
+  it("is the usual one until something is chosen", () => {
+    const ws = new Workspace();
+    expect(hasLook(ws.state)).toBe(false);
+    expect(lookOf(ws.state)).toEqual({ theme: "system", palette: "forest" });
+  });
+
+  it("is kept in the account, one part at a time", () => {
+    const ws = new Workspace();
+    ws.run(setLook(ws.context(), { palette: "dawn" }));
+    ws.run(setLook(ws.context(), { theme: "dark" }));
+    ws.run(setLook(ws.context(), { palette: "lake" }));
+    expect(hasLook(ws.state)).toBe(true);
+    expect(lookOf(ws.state)).toEqual({ theme: "dark", palette: "lake" });
+  });
+
+  it("survives as a line of text, whatever the line says", () => {
+    const look = { theme: "light", palette: "canyon" } as const;
+    expect(parseLook(lookText(look))).toEqual(look);
+    expect(parseLook("blinding neon")).toEqual({
+      theme: "system",
+      palette: "forest",
+    });
+    expect(parseLook("")).toEqual({ theme: "system", palette: "forest" });
+  });
+});

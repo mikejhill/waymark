@@ -105,6 +105,7 @@ const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
   history: "Nothing has happened here yet.",
   progress: "Nothing completed yet.",
   integrations: "",
+  help: "",
   templates: "No templates yet.",
   team: "No open tasks in this team.",
   project: "No tasks match.",

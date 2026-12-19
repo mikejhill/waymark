@@ -219,9 +219,9 @@ test("UX-13 projects hold sections, and sub-tasks sit under their parent", async
 }) => {
   await signIn(page);
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await more(page, "Add Section");
-  await page.getByRole("textbox", { name: "Add Section" }).fill("Garden");
-  await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Garden");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
   await capture(page, "Weed beds /Garden");
   await expect(
     page
@@ -332,10 +332,10 @@ test("UX-17 favorites, the home view, and archiving keep the legend tidy", async
       .getByRole("navigation", { name: "Favorites" })
       .getByRole("link", { name: "Garden" }),
   ).toBeVisible();
-  await more(page, "Set as Home");
+  await more(page, "Set as home");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Set as Home" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Set as home" })).toHaveCount(
     0,
   );
   await page.keyboard.press("Escape");
@@ -355,22 +355,158 @@ test("UX-17 favorites, the home view, and archiving keep the legend tidy", async
   ).toBeVisible();
   await page.goto("/#/inbox");
   await page.getByRole("link", { name: /^Today/ }).click();
-  await more(page, "Set as Home");
+  await more(page, "Set as home");
 });
 
-test("UX-18 the theme can follow the system or stay light or dark", async ({
+test("UX-18 the theme and its colors are the account's, on every device", async ({
   page,
+  browser,
 }) => {
   await signIn(page);
   const root = page.locator("html");
-  await page.getByRole("button", { name: "Theme System" }).click();
-  await expect(root).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Theme Light" }).click();
-  await expect(root).toHaveAttribute("data-theme", "dark");
-  await page.reload();
-  await expect(root).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Theme Dark" }).click();
+  const icon = page.locator("link[rel='icon']");
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
+  await expect(icon).toHaveAttribute("href", /5fdc7a/i);
+
+  const other = await (await browser.newContext()).newPage();
+  await signIn(other);
+  await page.getByRole("button", { name: /^Theme/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Theme" });
+  await dialog.getByRole("radio", { name: "Dark" }).check();
+  await dialog.getByText("Clear water and slate").click();
+  await expect(dialog.getByRole("radio", { name: /Lake/ })).toBeChecked();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(root).toHaveAttribute("data-palette", "lake");
+  // The page, the logo, and the icon in the browser tab change together.
+  await expect(page.locator(".brand rect").last()).toHaveAttribute(
+    "fill",
+    "#68cbfb",
+  );
+  await expect(icon).toHaveAttribute("href", /68cbfb/i);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(236, 240, 243)");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await synced(page);
+
+  await other.reload();
+  const there = other.locator("html");
+  await expect(there).toHaveAttribute("data-palette", "lake");
+  await expect(there).toHaveAttribute("data-theme", "dark");
+  await other.context().close();
+
+  // The sign-in screen keeps it too, until someone else signs in.
+  await page.reload();
+  await expect(root).toHaveAttribute("data-palette", "lake");
+  await page.getByRole("button", { name: /^Theme/ }).click();
+  await dialog.getByText("Paper and pine").click();
+  await dialog.getByRole("radio", { name: "System" }).check();
+  await expect(root).not.toHaveAttribute("data-theme", /.+/);
+  await synced(page);
+});
+
+test("UX-48 names are offered while a task is typed, and a new project can be made there", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Orchard Walls");
+  await page.goto("/#/inbox");
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  const projects = page.getByRole("listbox", { name: "Projects" });
+
+  await line.pressSequentially("Mend the gate #orch");
+  await expect(
+    projects.getByRole("option", { name: "Orchard Walls" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await line.press("Enter");
+  await expect(line).toHaveValue("Mend the gate #Orchard Walls ");
+  await expect(projects).toHaveCount(0);
+  await line.pressSequentially("tomorrow");
+  await line.press("Enter");
+  await expect(line).toHaveValue("");
+  await page.getByRole("link", { name: "Orchard Walls" }).click();
+  const task = page.locator("li.task", { hasText: "Mend the gate" });
+  await expect(task).toContainText("Tomorrow");
+
+  // A sub-task goes with its task, so it is not offered another place.
+  await task.getByText("Mend the gate").click();
+  const sub = page.getByRole("textbox", { name: "Add Sub-task" });
+  await sub.pressSequentially("Oil it #in");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await sub.clear();
+
+  // Making a project while a task's line is edited leaves the edit alone.
+  const whole = page.getByRole("textbox", { name: "Task Line" });
+  await whole.fill("Mend the green gate #Ironwork");
+  await page.getByRole("option", { name: "Create project “Ironwork”" }).click();
+  await expect(whole).toHaveValue("Mend the green gate #Ironwork ");
+  await whole.press("Enter");
+  await expect(whole).toHaveValue("Mend the green gate #Ironwork");
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.goto("/#/inbox");
+
+  // A name that is not there yet becomes a project without leaving the line.
+  await line.pressSequentially("Order seeds #Greenhouse");
+  await projects
+    .getByRole("option", { name: "Create project “Greenhouse”" })
+    .click();
+  await expect(line).toHaveValue("Order seeds #Greenhouse ");
+  await expect(line).toBeFocused();
+  await line.pressSequentially("@garden");
+  await line.press("Enter");
+  await page.getByRole("link", { name: "Greenhouse" }).click();
+  await expect(
+    page.locator("li.task", { hasText: "Order seeds" }),
+  ).toContainText("@garden");
+
+  // A label made once is offered from then on; Escape leaves the text alone.
+  await line.pressSequentially("Sharpen shears @gar");
+  const labels = page.getByRole("listbox", { name: "Labels" });
+  await expect(labels.getByRole("option", { name: "garden" })).toBeVisible();
+  await line.press("Escape");
+  await expect(labels).toHaveCount(0);
+  await expect(line).toHaveValue("Sharpen shears @gar");
+  await line.press("Backspace");
+  await line.press("Tab");
+  await expect(line).toHaveValue("Sharpen shears @garden ");
+  await line.press("Enter");
+  await synced(page);
+});
+
+test("UX-49 what can be typed is shown by the line, and Help explains the rest", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.fill("Half a thought tomorrow");
+  await page
+    .getByRole("list", { name: "Recognized Details" })
+    .getByRole("button")
+    .click();
+  const legend = page.getByRole("note", { name: "What You Can Type" });
+  for (const sign of ["#project", "@label", "/section", "p1", "!30m"]) {
+    await expect(legend).toContainText(sign);
+  }
+  await legend.getByRole("link").click();
+  const help = page.getByRole("main", { name: "Help" });
+  for (const part of ["Typing a Task", "Finding Tasks", "Keyboard Shortcuts"]) {
+    await expect(help.getByRole("region", { name: part })).toBeVisible();
+  }
+  await help.getByRole("button", { name: "Keyboard Shortcuts" }).click();
+  await expect(help.getByText("Complete the Selected")).toBeInViewport();
+  await expect(page.getByRole("link", { name: /^Help/ })).toContainText(
+    /v\d+\.\d+\.\d+/,
+  );
+  await expect(help).toContainText(/Waymark \d+\.\d+\.\d+/);
+  // What was being typed is still there afterwards.
+  await page.getByRole("link", { name: "Inbox" }).first().click();
+  await expect(line).toHaveValue("Half a thought tomorrow");
+  await expect(
+    page.getByRole("list", { name: "Recognized Details" }),
+  ).toHaveCount(0);
+  await line.clear();
+  await page.goBack();
+  await help.getByRole("link", { name: "today | overdue" }).click();
+  await expect(page.getByRole("main")).toContainText("today | overdue");
 });
 
 test("UX-19 marked tasks change together and undo together", async ({
@@ -432,7 +568,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
     page.locator("li.task", { hasText: title });
   await expect(row("Text trip")).toHaveClass(/prio-2/);
   await expect(row("Text socks")).toHaveClass(/branch/);
-  await more(page, "Edit as Text");
+  await more(page, "Edit as text");
   const editor = page
     .getByRole("dialog", { name: "Edit Inbox as Text" })
     .getByRole("textbox", { name: "List as Text" });
@@ -457,9 +593,9 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
   await page.getByRole("textbox", { name: "New Project" }).fill("Moves");
   await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Moves", exact: true }).click();
-  await more(page, "Add Section");
-  await page.getByRole("textbox", { name: "Add Section" }).fill("Later");
-  await page.getByRole("textbox", { name: "Add Section" }).press("Enter");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Later");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
   await capture(page, "Move one");
   await capture(page, "Move two");
   const titles = page.locator("li.task .task-title");
@@ -1022,8 +1158,8 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
     await page.getByRole("textbox", { name: button }).fill(text);
     await page.keyboard.press("Enter");
   };
-  await add("Add Folder", "Signposts");
-  await add("Add Project", "North Trail");
+  await add("Add folder", "Signposts");
+  await add("Add project", "North Trail");
   const crew = page.getByRole("navigation", { name: "Crew" });
   await crew.getByRole("link", { name: "North Trail" }).click();
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -1173,7 +1309,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
 
   // Keep it as a template: dates count from its first day.
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "Save as Template" }).click();
+  await page.getByRole("button", { name: "Save as template" }).click();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
   await page.getByRole("link", { name: "Templates" }).click();
@@ -1203,7 +1339,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   // Out as a file, and back in.
   await page.getByRole("button", { name: "More", exact: true }).click();
   const saved = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export Open Tasks as CSV" }).click();
+  await page.getByRole("button", { name: "Export open tasks as CSV" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toBe("Canoe Again.csv");
   const file = await readFile(await download.path(), "utf8");
@@ -1223,7 +1359,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
 
   // A starter adds its tasks to a project that is already under way.
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "Add from Template" }).click();
+  await page.getByRole("button", { name: "Add from template" }).click();
   const dialog = page.getByRole("dialog", { name: "Add from Template" });
   await dialog.getByLabel("Template").selectOption("Weekly Review");
   await dialog.getByRole("button", { name: "Add Tasks" }).click();

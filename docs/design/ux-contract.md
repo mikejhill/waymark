@@ -27,7 +27,7 @@ evidence column live in each package's `tests/` folder.
 | UX-15 | Each view's grouping, sorting, and completed tasks can be changed from its Display menu; the change shows at once and is kept for that view.                                                                    | `UX-15 a view's display options change it at once and are kept`                                                                                           |
 | UX-16 | Completed tasks are listed by the day they were finished, and any of them can be reopened from there.                                                                                                           | `UX-16 completed tasks are listed by day and can be reopened`                                                                                             |
 | UX-17 | Projects, labels, and views can be marked as favorites and listed first; any view can be the one the app opens to; archiving a project hides it and its tasks until it is unarchived.                           | `UX-17 favorites, the home view, and archiving keep the legend tidy`                                                                                      |
-| UX-18 | The theme follows the system by default and can be set to light or dark on each device.                                                                                                                         | `UX-18 the theme can follow the system or stay light or dark`                                                                                             |
+| UX-18 | The theme is light, dark, or the system's, in one of six palettes that color the page, the logo, and the browser tab's icon. It follows the account to every device.                                            | `UX-18 the theme and its colors are the account's, on every device`; `web/tests/look`                                                                     |
 | UX-19 | Several tasks can be marked (Shift click or X) and completed, prioritized, scheduled, moved, labeled, or deleted together, and one Undo reverts the whole change.                                               | `UX-19 marked tasks change together and undo together`                                                                                                    |
 | UX-20 | A list can be written as plain text: pasting several lines adds one task per line, and Edit as Text changes a project or the Inbox line by line, with indentation for sub-tasks and a colon for sections.       | `UX-20 a list can be written and edited as plain text`                                                                                                    |
 | UX-21 | Tasks can be dragged to reorder them or into another section, day, priority, project, or label group, in a list or a board of columns, and Alt with the arrow keys moves, nests, and lifts the selected task.   | `UX-21 tasks move by dragging, on a list or a board, and by keyboard`                                                                                     |
@@ -57,6 +57,8 @@ evidence column live in each package's `tests/` folder.
 | UX-45 | On a phone the list comes first, every place is under Menu, and nothing is wider than the screen.                                                                                                               | `UX-45 a phone shows the list first, with every place one press away`                                                                                     |
 | UX-46 | The app stays light to load.                                                                                                                                                                                    | `UX-46 the app stays light to load`                                                                                                                       |
 | UX-47 | With thousands of tasks, typing, completing, searching, and changing views still feel immediate, and a list never becomes too long to add to.                                                                   | `UX-47 thousands of tasks do not slow it down`; `core/tests/ordering`                                                                                     |
+| UX-48 | After `#`, `@`, `/`, or `+`, the names that fit are offered, and a project that does not exist can be made there.                                                                                               | `UX-48 names are offered while a task is typed, and a new project can be made there`; `core/tests/grammar/suggest`                                        |
+| UX-49 | What can be typed is listed under the capture line, and Help explains the rest, with examples that work. The version is shown beside Help.                                                                      | `UX-49 what can be typed is shown by the line, and Help explains the rest`; `web/tests/help`                                                              |
 
 ## Visual Design
 
@@ -64,7 +66,7 @@ The full rules, tokens, and their reasons are in the [visual language](visual-la
 
 - **Theme.** Paper and ink in light mode, the same trail at night in dark mode, following
   the operating system live. Both themes share the layout; the legend sidebar is dark in
-  both.
+  both. Five more palettes change the colors, never the layout or the priority paints.
 - **Color.** Ink first, paint rarely. Trail Green (`#14773C` light, `#5FDC7A` dark) marks
   focus, the active place, and primary actions. Priority uses ember, ochre, and slate with
   a bar whose length also shows the priority. Overdue uses ember and its own leg. Dates are
@@ -78,6 +80,6 @@ The full rules, tokens, and their reasons are in the [visual language](visual-la
 - **Layout.** Legend sidebar, route, and an optional field card on the right. Below 760 px
   the legend folds into a bar with a Menu button and the field card covers the screen.
 - **Interface text.** Title Case for titles, buttons, labels, and status values
-  (`Synced`, `Sign Out`, `Save as View`); sentence case for hints, errors, and empty
-  states. Product names keep their casing. One term per concept: a task is a _task_,
+  (`Synced`, `Sign Out`, `Save as View`); sentence case for menu items (`Add section`), hints, errors, and
+  empty states. Product names keep their casing. One term per concept: a task is a _task_,
   a saved query is a _view_, deleted items go to the _Trash_.

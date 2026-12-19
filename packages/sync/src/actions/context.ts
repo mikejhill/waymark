@@ -9,6 +9,7 @@ import type {
 
 import { membersOf } from "../access.js";
 import type { WorkspaceState } from "../state.js";
+import { live, projectNamed } from "./entities.js";
 
 /** The calendar date of an instant in a time zone; the device's when none is given. */
 export function localDate(now: Date, zone?: TimeZone): PlainDate {
@@ -32,6 +33,7 @@ export function localMinutes(now: Date, zone?: TimeZone): number {
 function names(
   state: WorkspaceState,
   defaultProjectId: string | null,
+  meant: ReadonlySet<string>,
 ): Pick<LineContext, "projects" | "sections"> {
   const projects = [...state.project.values()].filter(
     (p) => p.deletedAt === null && p.archivedAt === null,
@@ -39,7 +41,8 @@ function names(
   const sections = new Map<string, string[]>();
   for (const section of state.section.values()) {
     const project = state.project.get(section.projectId);
-    if (project !== undefined && section.deletedAt === null) {
+    const isMeant = meant.has(section.projectId);
+    if (project !== undefined && isMeant && section.deletedAt === null) {
       const key = project.name.toLowerCase();
       sections.set(key, [...(sections.get(key) ?? []), section.name]);
     }
@@ -49,9 +52,9 @@ function names(
     projects.find((p) => p.isInbox);
   sections.set(
     "",
-    fallback === undefined
-      ? []
-      : (sections.get(fallback.name.toLowerCase()) ?? []),
+    live(state.section)
+      .filter((section) => section.projectId === fallback?.id)
+      .map((section) => section.name),
   );
   return { projects: projects.map((p) => p.name), sections };
 }
@@ -60,18 +63,34 @@ function names(
 function peopleNames(
   state: WorkspaceState,
   defaultProjectId: string | null,
+  meant: ReadonlySet<string>,
 ): ReadonlyMap<string, readonly string[]> {
   const people = new Map<string, readonly string[]>();
   for (const project of state.project.values()) {
     const names = membersOf(state, project.id).map(({ name }) => name);
     if (project.deletedAt === null && names.length > 0) {
-      people.set(project.name.toLowerCase(), [...names, "me"]);
+      if (meant.has(project.id)) {
+        people.set(project.name.toLowerCase(), [...names, "me"]);
+      }
       if (project.id === defaultProjectId) {
         people.set("", [...names, "me"]);
       }
     }
   }
   return people;
+}
+
+/** The project each name stands for, where several have the same one. */
+function meantProjects(
+  state: WorkspaceState,
+  atHand: string | null,
+): ReadonlySet<string> {
+  const names = new Set(
+    live(state.project).map(({ name }) => name.toLowerCase()),
+  );
+  return new Set(
+    [...names].flatMap((name) => projectNamed(state, name, atHand)?.id ?? []),
+  );
 }
 
 /** The context the task line parser needs; `/section` alone looks in the default project, else the Inbox. */
@@ -81,15 +100,20 @@ export function lineContextFor(
   disabled: readonly number[] = [],
   defaultProjectId: string | null = null,
   zone?: TimeZone,
+  atHand: string | null = defaultProjectId,
 ): LineContext {
+  const meant = meantProjects(state, atHand);
   return {
     today: localDate(now, zone),
     nowMinutes: localMinutes(now, zone),
     dateOrder: "mdy",
     weekStart: 1,
     disabled,
-    ...names(state, defaultProjectId),
-    people: peopleNames(state, defaultProjectId),
+    ...names(state, defaultProjectId, meant),
+    people: peopleNames(state, defaultProjectId, meant),
+    labels: [...state.label.values()].flatMap(({ name, deletedAt }) =>
+      deletedAt === null ? [name] : [],
+    ),
   };
 }
 

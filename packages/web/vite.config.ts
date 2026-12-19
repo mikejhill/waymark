@@ -3,8 +3,11 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import metadata from "./package.json" with { type: "json" };
+
 export default defineConfig({
   plugins: [react()],
+  define: { "import.meta.env.APP_VERSION": JSON.stringify(metadata.version) },
   resolve: { conditions: ["@waymark/source"] },
   server: {
     port: 5173,

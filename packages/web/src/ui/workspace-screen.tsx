@@ -63,6 +63,7 @@ import {
 import { IntegrationsPane } from "./integrations-pane.js";
 import { NotificationLayer } from "./notifications.js";
 import { DataDialog, type DataActions } from "./data-dialog.js";
+import { HelpPane } from "./help-pane.js";
 import { HistoryPane } from "./history-pane.js";
 import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
@@ -72,6 +73,9 @@ import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
 import { TemplatesPane } from "./templates-pane.js";
+import type { UnfinishedLine } from "./capture-line.js";
+import { ThemeLayer } from "./theme-dialog.js";
+import { useAccountLook } from "./theme.js";
 import { ViewPane } from "./view-pane.js";
 import {
   useEngine,
@@ -203,6 +207,8 @@ function Screen(props: {
       return <TemplatesPane state={state} />;
     case "integrations":
       return <IntegrationsPane state={state} />;
+    case "help":
+      return <HelpPane />;
     case "progress":
       return <ProgressPane state={state} now={now} />;
     case "trash":
@@ -220,6 +226,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [viewRef, navigate] = useViewRef();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [marks, setMarks] = useState<ReadonlySet<string>>(() => new Set());
+  const [unfinished, setUnfinished] = useState<UnfinishedLine>({
+    text: "",
+    disabled: [],
+  });
   const [openId, setOpenId] = useState(taskFromAddress);
   useOpenFromNotification(setOpenId);
   const [palette, setPalette] = useState(false);
@@ -227,6 +237,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [notifications, setNotifications] = useState(false);
   const [people, setPeople] = useState(false);
   const [data, setData] = useState(false);
+  const [theme, setTheme] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const captureRef = useRef<HTMLInputElement>(null);
   // Open the chosen home view when the app starts without a view in the address.
@@ -358,8 +369,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     setOpenId,
   });
   useReminderClock(controller);
+  useAccountLook(state, controller, status.state === "synced");
 
-  const dialogOpen = [palette, help, notifications, people, data].some(Boolean);
+  const dialogOpen = [palette, help, notifications, people, data, theme].some(
+    Boolean,
+  );
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -418,6 +432,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       },
     },
     {
+      id: "theme",
+      title: "Change Theme",
+      hint: "Command",
+      run: () => {
+        setTheme(true);
+      },
+    },
+    {
       id: "team",
       title: "New Team",
       hint: "Command",
@@ -446,6 +468,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onData={() => {
             setData(true);
           }}
+          onTheme={() => {
+            setTheme(true);
+          }}
           onSearch={() => {
             setPalette(true);
           }}
@@ -463,6 +488,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             selectedId={selectedId}
             marked={marks}
             captureRef={captureRef}
+            unfinished={unfinished}
+            onUnfinished={setUnfinished}
           />
         </Screen>
         {openTask === undefined ? null : (
@@ -521,6 +548,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           }}
         />
       ) : null}
+      <ThemeLayer
+        state={state}
+        open={theme}
+        onClose={() => {
+          setTheme(false);
+        }}
+      />
       <NotificationLayer
         state={state}
         open={notifications}
