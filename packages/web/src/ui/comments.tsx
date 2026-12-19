@@ -427,7 +427,11 @@ export function Comments(props: CommentsProps): ReactElement {
         </ol>
       )}
       {editable ? (
-        <Composer owner={owner} names={others.map(([, name]) => name)} />
+        <Composer
+          key={`${owner.kind}:${owner.id}`}
+          owner={owner}
+          names={others.map(([, name]) => name)}
+        />
       ) : null}
     </section>
   );

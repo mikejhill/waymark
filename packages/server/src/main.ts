@@ -240,6 +240,7 @@ const app = createApp({
   logger,
   webDir: config.webDir,
   secureCookies: config.secureCookies,
+  behindProxy: config.behindProxy,
   version,
 });
 const server = serve(

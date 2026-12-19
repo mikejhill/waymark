@@ -4,20 +4,29 @@ import {
   applyCommand,
   checkAccess,
   CommandError,
+  decodeCommand,
+  doneOf,
   emptyState,
   ENTITY_KINDS,
-  inverseOf,
   signCommand,
+  undoCommands,
   withChange,
   type Change,
   type Command,
+  type Done,
   type WorkspaceState,
 } from "@waymark/sync";
 
 import {
+  lostChange,
+  unreadableChange,
+  type LostChange,
+} from "./lost-change.js";
+import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type Seen,
   type SnapshotStorage,
   type Timers,
   type Transport,
@@ -33,7 +42,19 @@ export interface SyncStatus {
   readonly queued: number;
   /** The reason for `offline` or `error`. */
   readonly message: string | null;
+  /** Changes that could not be kept, until the user has seen them. */
+  readonly lost: readonly LostChange[];
 }
+
+/** What became of an undo. */
+export type UndoResult =
+  | { readonly kind: "nothing" }
+  | { readonly kind: "undone"; readonly label: string }
+  | {
+      readonly kind: "failed";
+      readonly label: string;
+      readonly reason: string;
+    };
 
 /** The most commands the server takes at once. */
 const MAX_BATCH = 500;
@@ -53,7 +74,7 @@ function firstBatch(queue: readonly Command[]): readonly Command[] {
 /** One undoable action. */
 interface UndoEntry {
   readonly label: string;
-  readonly inverse: readonly Command[];
+  readonly done: Done;
 }
 
 /** The result of dispatching commands locally. */
@@ -67,10 +88,11 @@ export interface EngineOptions {
   readonly storage: SnapshotStorage;
   readonly newId: () => string;
   readonly timers?: Timers;
-  /** Called with the reason when the server rejects a queued command. */
-  readonly onRejected?: (message: string) => void;
+  readonly now?: () => Date;
 }
 
+/** No lost changes. */
+const NONE: readonly LostChange[] = [];
 const MAX_UNDO = 50;
 const RETRY_MS = [1_000, 2_000, 5_000, 15_000, 30_000];
 
@@ -98,10 +120,29 @@ export class SyncEngine {
   readonly #listeners = new Set<() => void>();
   #base: WorkspaceState;
   #view: WorkspaceState;
-  #rev = 0;
+  #seen: Seen = { rev: 0, epoch: undefined };
   #pending: Command[] = [];
   #undo: UndoEntry[] = [];
-  #status: SyncStatus = { state: "syncing", queued: 0, message: null };
+  #status: SyncStatus = {
+    state: "syncing",
+    queued: 0,
+    message: null,
+    lost: [],
+  };
+  /** Commands that no longer wait, but are still on the device. */
+  #settled: string[] = [];
+  #lost: readonly LostChange[] = NONE;
+  /** Queued commands that are not on the device yet, and whether they are on their way there. */
+  #unkept: readonly Command[] = [];
+  #keeping = false;
+  /** False while the device does not keep queued commands. */
+  #kept = true;
+  /** True once the server has said what it has; until then a command that does not fit may yet. */
+  #confirmed = false;
+  /** The revision the device has, so that an unchanged one is not written again. */
+  #savedAs = "";
+  #stopped = false;
+  #loading: Promise<void> | null = null;
   #inFlight: Promise<void> | null = null;
   #retryHandle: unknown = null;
   #failures = 0;
@@ -154,21 +195,31 @@ export class SyncEngine {
     });
   }
 
-  /** Load the saved snapshot for this user, then sync with the server. */
+  /** Load what this device has for the user, then sync with the server. */
   async start(): Promise<void> {
-    const snapshot = await this.#options.storage.load();
-    if (snapshot?.userId === this.#options.userId) {
-      this.#base = applyChanges(
-        emptyState(this.#options.userId),
-        snapshot.changes,
-      );
-      this.#rev = snapshot.rev;
-      this.#pending = [...snapshot.pending];
+    this.#stopped = false;
+    this.#loading ??= this.#load();
+    await this.#loading;
+    await this.sync();
+  }
+
+  /** Show what this device has: the server's data as it was, and the changes still waiting. */
+  async #load(): Promise<void> {
+    const { storage, userId } = this.#options;
+    const saved = await storage.load(userId);
+    if (saved === null) {
+      return;
+    }
+    this.#lost = saved.lost;
+    // Changes made while this was read come after the ones that were waiting.
+    this.#pending = [...this.#readable(saved.pending), ...this.#pending];
+    if (saved.rev > 0) {
+      this.#base = applyChanges(emptyState(userId), saved.changes);
+      this.#seen = { rev: saved.rev, epoch: saved.epoch };
       this.#rebuild();
       this.#loaded = true;
-      this.#emit();
     }
-    await this.sync();
+    this.#setStatus(this.#status.state, this.#status.message);
   }
 
   /**
@@ -177,13 +228,20 @@ export class SyncEngine {
    */
   dispatch(commands: readonly Command[], label: string | null): DispatchResult {
     const { userId } = this.#options;
+    if (this.#stopped) {
+      return { ok: false, error: "Not saved: you are signing out" };
+    }
     const before = this.#view;
     let state = before;
     const changes: Change[] = [];
     const authored: Command[] = [];
     try {
       for (const unsigned of commands) {
-        const command = signCommand(state, unsigned, userId);
+        const decoded = decodeCommand(signCommand(state, unsigned, userId));
+        if (!decoded.ok) {
+          return { ok: false, error: `Not saved: ${decoded.error}` };
+        }
+        const { command } = decoded;
         const result = applyCommand(state, command);
         checkAccess(state, result.state, result.changes, userId);
         authored.push(command);
@@ -199,38 +257,81 @@ export class SyncEngine {
     if (label !== null) {
       this.#undo = [
         ...this.#undo,
-        { label, inverse: inverseOf(before, changes, this.#options.newId) },
+        { label, done: doneOf(before, changes) },
       ].slice(-MAX_UNDO);
     }
     this.#view = state;
     this.#pending = [...this.#pending, ...authored];
     this.#setStatus("queued", null);
-    void this.#save();
+    this.#unkept = [...this.#unkept, ...authored];
+    void this.#keep();
     this.#schedule(0);
     return { ok: true };
   }
 
-  /** Reverse the most recent undoable action; returns its label, or null when there is nothing to undo. */
-  undo(): string | null {
+  /** Take back the most recent undoable action, except for what changed again since. */
+  undo(): UndoResult {
     const entry = this.#undo.at(-1);
     if (entry === undefined) {
-      return null;
+      return { kind: "nothing" };
     }
+    const { label } = entry;
     this.#undo = this.#undo.slice(0, -1);
-    const result = this.dispatch(entry.inverse, null);
-    return result.ok ? entry.label : null;
+    const reason = this.#takeBack(entry.done);
+    return reason === null
+      ? { kind: "undone", label }
+      : { kind: "failed", label, reason };
+  }
+
+  /** Undo what was done; returns why not, or null when it is undone. */
+  #takeBack(done: Done): string | null {
+    const { now, newId } = this.#options;
+    try {
+      const commands = undoCommands(this.#view, done, {
+        now: now?.() ?? new Date(),
+        newId,
+      });
+      if (commands.length === 0) {
+        return "it has changed since";
+      }
+      const result = this.dispatch(commands, null);
+      return result.ok ? null : result.error;
+    } catch (error: unknown) {
+      if (error instanceof CommandError) {
+        return error.message;
+      }
+      throw error;
+    }
+  }
+
+  /** Forget the changes that could not be kept, once the user has seen them. */
+  dismissLost(): void {
+    const { storage, userId } = this.#options;
+    const seen = this.#lost.map(({ id }) => id);
+    this.#lost = NONE;
+    // At worst they are shown once more.
+    storage.forget(userId, seen).catch(() => undefined);
+    this.#setStatus(this.#status.state, this.#status.message);
   }
 
   /** Push queued commands and pull new changes. Concurrent calls share one run. */
   sync(): Promise<void> {
+    if (this.#stopped) {
+      return Promise.resolve();
+    }
     this.#inFlight ??= this.#run().finally(() => {
       this.#inFlight = null;
+      if (this.#status.state === "queued" && this.#retryHandle === null) {
+        // A change made during the last steps asked for a sync while this one was still running.
+        this.#schedule(0);
+      }
     });
     return this.#inFlight;
   }
 
-  /** Stop retrying; used when the user signs out. */
+  /** Stop until `start`: an answer still on its way changes nothing any more. */
   stop(): void {
+    this.#stopped = true;
     if (this.#retryHandle !== null) {
       this.#timers.clearTimeout(this.#retryHandle);
       this.#retryHandle = null;
@@ -242,10 +343,17 @@ export class SyncEngine {
   async #run(): Promise<void> {
     this.#setStatus("syncing", null);
     try {
-      while (this.#pending.length > 0) {
+      if (this.#seen.epoch === undefined && this.#pending.length > 0) {
+        // What this device has may be older than the server's data; look before changing it.
+        this.#receive(await this.#options.transport.changes(this.#seen));
+      }
+      while (this.#pending.length > 0 && !this.#stopped) {
         await this.#push();
       }
-      this.#receive(await this.#options.transport.changes(this.#rev));
+      this.#receive(await this.#options.transport.changes(this.#seen));
+      if (this.#stopped) {
+        return;
+      }
       this.#failures = 0;
       this.#loaded = true;
       this.#setStatus(this.#pending.length > 0 ? "queued" : "synced", null);
@@ -255,63 +363,110 @@ export class SyncEngine {
     } catch (error: unknown) {
       this.#handleFailure(error);
     }
-    void this.#save();
+    await this.#save();
   }
 
   /** Send the oldest queued commands, as many as one request may hold. */
   async #push(): Promise<void> {
     const sent = firstBatch(this.#pending);
-    const result = await this.#options.transport.send(sent, this.#rev);
-    const sentIds = new Set(sent.map((command) => command.id));
-    this.#pending = this.#pending.filter((command) => !sentIds.has(command.id));
-    for (const outcome of result.results) {
-      if (outcome.status === "rejected") {
-        this.#options.onRejected?.(
-          outcome.error ?? "The server rejected a change",
-        );
+    const result = await this.#options.transport.send(sent, this.#seen);
+    if (this.#stopped) {
+      return;
+    }
+    // After a backup was restored there are no results: the queue goes again, on top of it.
+    const reasons = new Map(
+      result.results
+        .filter(({ status }) => status === "rejected")
+        .map(({ id, error }) => [id, error ?? "The server refused it"]),
+    );
+    for (const command of sent) {
+      const reason = reasons.get(command.id);
+      if (reason !== undefined) {
+        this.#lose(command, reason);
       }
     }
+    this.#settle(result.results.map(({ id }) => id));
     this.#receive(result);
+  }
+
+  /** The queued commands that can still be sent; this version may refuse what an older one made. */
+  #readable(commands: readonly Command[]): Command[] {
+    return commands.filter((command) => {
+      const decoded = decodeCommand(command);
+      if (!decoded.ok) {
+        this.#lost = [...this.#lost, unreadableChange(command, decoded.error)];
+        this.#settle([command.id]);
+      }
+      return decoded.ok;
+    });
+  }
+
+  /** Take commands off the queue, here and on the device. */
+  #settle(ids: readonly string[]): void {
+    const gone = new Set(ids);
+    this.#settled.push(...ids);
+    const stays = (command: Command): boolean => !gone.has(command.id);
+    this.#pending = this.#pending.filter(stays);
+    this.#unkept = this.#unkept.filter(stays);
+  }
+
+  /** Remember a change that could not be kept, so that the user hears of it. */
+  #lose(command: Command, reason: string): void {
+    this.#lost = [...this.#lost, lostChange(this.#view, command, reason)];
   }
 
   /** Apply a change set from the server and rebuild the view. */
   #receive(changeSet: ChangeSet): void {
+    if (this.#stopped) {
+      return;
+    }
     const base = changeSet.reset
       ? emptyState(this.#options.userId)
       : this.#base;
+    if (
+      this.#seen.epoch !== undefined &&
+      this.#seen.epoch !== changeSet.epoch
+    ) {
+      // Undo would bring back what was there before the backup was restored.
+      this.#undo = [];
+    }
+    this.#confirmed = true;
     this.#base = applyChanges(base, changeSet.changes);
-    this.#rev = changeSet.rev;
+    this.#seen = { rev: changeSet.rev, epoch: changeSet.epoch };
     this.#rebuild();
   }
 
   /** Recompute the view by replaying queued commands on the server state, dropping ones that no longer apply. */
   #rebuild(): void {
     let state = this.#base;
-    const kept: Command[] = [];
     for (const command of this.#pending) {
       try {
         state = applyCommand(state, command).state;
-        kept.push(command);
       } catch (error: unknown) {
         if (!(error instanceof CommandError)) {
           throw error;
         }
-        this.#options.onRejected?.(error.message);
+        if (this.#confirmed) {
+          this.#lose(command, error.message);
+          this.#settle([command.id]);
+        }
       }
     }
-    this.#pending = kept;
     this.#view = state;
   }
 
   /** Record a failed cycle and schedule a retry. */
   #handleFailure(error: unknown): void {
+    if (this.#stopped) {
+      return;
+    }
     if (error instanceof ServerError && error.status === 401) {
       this.#setStatus("signedOut", "Sign in again to keep syncing");
       return;
     }
     const message =
       error instanceof OfflineError
-        ? "Can't reach the server; changes are saved on this device"
+        ? this.#offlineMessage()
         : error instanceof Error
           ? error.message
           : String(error);
@@ -325,8 +480,18 @@ export class SyncEngine {
     this.#schedule(delay);
   }
 
+  /** What being offline means for the changes made here. */
+  #offlineMessage(): string {
+    return this.#kept
+      ? "Can't reach the server; changes are saved on this device"
+      : "Can't reach the server, and this browser did not save your changes; keep this page open";
+  }
+
   /** Schedule a sync after `ms`, replacing any scheduled one. */
   #schedule(ms: number): void {
+    if (this.#stopped) {
+      return;
+    }
     if (this.#retryHandle !== null) {
       this.#timers.clearTimeout(this.#retryHandle);
     }
@@ -338,17 +503,72 @@ export class SyncEngine {
 
   /** Update the status and notify. */
   #setStatus(state: SyncState, message: string | null): void {
-    this.#status = { state, queued: this.#pending.length, message };
+    this.#status = {
+      state,
+      queued: this.#pending.length,
+      message,
+      lost: this.#lost,
+    };
     this.#emit();
   }
 
-  /** Save the snapshot on the device. */
+  /**
+   * Keep the changes that are not on the device yet, in the order they were made. Ones that
+   * could not be kept are tried again with every later change and every sync.
+   */
+  async #keep(): Promise<void> {
+    if (this.#keeping) {
+      return;
+    }
+    this.#keeping = true;
+    const { storage, userId } = this.#options;
+    try {
+      while (this.#unkept.length > 0) {
+        const batch = this.#unkept;
+        await storage.enqueue(userId, batch);
+        this.#unkept = this.#unkept.filter(
+          (command) => !batch.includes(command),
+        );
+      }
+      this.#kept = true;
+    } catch {
+      this.#kept = false;
+      if (this.#status.state === "offline") {
+        this.#setStatus("offline", this.#offlineMessage());
+      }
+    } finally {
+      this.#keeping = false;
+    }
+  }
+
+  /**
+   * Save the server's data on the device, if it changed. The commands it includes leave the
+   * queue, and the ones that were lost are kept as such, all at once.
+   */
   async #save(): Promise<void> {
-    await this.#options.storage.save({
-      userId: this.#options.userId,
-      rev: this.#rev,
-      changes: toChanges(this.#base),
-      pending: this.#pending,
-    });
+    if (this.#stopped) {
+      return;
+    }
+    await this.#keep();
+    const { rev, epoch } = this.#seen;
+    const stamp = `${String(rev)} ${epoch ?? ""}`;
+    const settled = this.#settled;
+    if (stamp === this.#savedAs && settled.length === 0) {
+      return;
+    }
+    const lost = this.#lost.filter(({ id }) => settled.includes(id));
+    this.#settled = [];
+    const { storage, userId } = this.#options;
+    try {
+      await storage.save(
+        { userId, rev, epoch, changes: toChanges(this.#base) },
+        settled,
+        lost,
+      );
+      this.#savedAs = stamp;
+    } catch {
+      // Sending a command twice does no harm, so these only wait for the next save.
+      this.#settled.push(...settled);
+    }
   }
 }

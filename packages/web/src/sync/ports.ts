@@ -9,6 +9,8 @@ import type {
 } from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
+import type { LostChange } from "./lost-change.js";
+
 /** The signed-in user. */
 export interface SessionUser {
   readonly id: string;
@@ -88,9 +90,17 @@ export interface SessionInfo {
   readonly user: SessionUser | null;
 }
 
+/** What a device has seen of the server's revisions. */
+export interface Seen {
+  readonly rev: number;
+  /** The run of revisions `rev` belongs to; undefined until the server named one. */
+  readonly epoch: string | undefined;
+}
+
 /** Changes after a revision, as the server returns them. */
 export interface ChangeSet {
   readonly rev: number;
+  readonly epoch: string;
   readonly reset: boolean;
   readonly changes: readonly Change[];
 }
@@ -147,10 +157,10 @@ export interface Transport {
   signIn(name: string, password: string): Promise<SessionUser>;
   /** Sign out. */
   signOut(): Promise<void>;
-  /** Fetch changes after `since`. */
-  changes(since: number): Promise<ChangeSet>;
-  /** Send commands and fetch changes after `since`. */
-  send(commands: readonly Command[], since: number): Promise<SendResult>;
+  /** Fetch changes this device has not seen. */
+  changes(seen: Seen): Promise<ChangeSet>;
+  /** Send commands and fetch changes this device has not seen. */
+  send(commands: readonly Command[], seen: Seen): Promise<SendResult>;
   /** Store a file for a comment. */
   upload(file: Blob, name: string): Promise<Attachment>;
   /** The server's public key for push subscriptions. */
@@ -219,18 +229,40 @@ export interface Transport {
 export interface Snapshot {
   readonly userId: string;
   readonly rev: number;
+  /** Missing in snapshots from before the server named its epoch. */
+  readonly epoch?: string | undefined;
   readonly changes: readonly Change[];
-  readonly pending: readonly Command[];
 }
 
-/** Keeps the snapshot on the device. */
+/** A snapshot with the commands that wait for the server. */
+export interface Saved extends Snapshot {
+  readonly pending: readonly Command[];
+  /** Changes that could not be kept and that the user has not dismissed. */
+  readonly lost: readonly LostChange[];
+}
+
+/** Keeps accounts' snapshots and queued commands on the device. Writes fail when they are not kept. */
 export interface SnapshotStorage {
-  /** Read the saved snapshot. */
-  load(): Promise<Snapshot | null>;
-  /** Replace the saved snapshot. */
-  save(snapshot: Snapshot): Promise<void>;
-  /** Remove the saved snapshot. */
-  clear(): Promise<void>;
+  /** Read what an account has here. */
+  load(userId: string): Promise<Saved | null>;
+  /** Keep commands until they are settled. */
+  enqueue(userId: string, commands: readonly Command[]): Promise<void>;
+  /**
+   * Replace the account's snapshot unless a newer one is here, drop the commands with these
+   * ids, and keep the ones among them that were lost until they are forgotten: all or nothing.
+   */
+  save(
+    snapshot: Snapshot,
+    settled: readonly string[],
+    lost: readonly LostChange[],
+  ): Promise<void>;
+  /** Forget lost changes that the user has seen. */
+  forget(userId: string, ids: readonly string[]): Promise<void>;
+  /**
+   * Remove what the account has here, unless changes still wait, such as ones made in another
+   * tab: then it stays until the account signs in again.
+   */
+  clear(userId: string): Promise<void>;
 }
 
 /** Timer functions, injected so tests control time. */

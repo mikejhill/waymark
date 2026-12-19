@@ -12,6 +12,7 @@ import {
   matchLines,
   parseListText,
   resolveView,
+  updateTask,
   type ListTarget,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
@@ -111,6 +112,24 @@ describe("matchLines", () => {
     expect(matchLines(["a", "S:"], ["T:", "b"]).removed).toEqual([]);
     expect(matchLines(["a", "b"], ["a"]).removed).toEqual([1]);
   });
+
+  it("finds a row that moved past others, rather than taking it for another", () => {
+    const before = ["a", "b", "c", "d", "e"];
+    const after = ["b", "c", "x", "e", "a"];
+    const { matches, removed } = matchLines(before, after);
+    expect(matches[4]).toEqual({ kind: "edited", from: 0 });
+    expect(matches[2]).toEqual({ kind: "edited", from: 3 });
+    expect(removed).toEqual([]);
+  });
+
+  it("compares a long list with one change at once", () => {
+    const before = Array.from({ length: 20_000 }, (_, i) => `row ${String(i)}`);
+    const after = before.with(10_000, "changed");
+    const { matches, removed } = matchLines(before, after);
+    expect(matches[10_000]).toEqual({ kind: "edited", from: 10_000 });
+    expect(matches[19_999]).toEqual({ kind: "kept", from: 19_999 });
+    expect(removed).toEqual([]);
+  });
 });
 
 describe("text mode", () => {
@@ -170,6 +189,48 @@ describe("text mode", () => {
       "Paint shed",
     ]);
     expect(ws.task("Fix gate").priority).toBe(1);
+  });
+
+  it("leaves alone what someone else changed while the text was open", () => {
+    const { ws, target } = seeded();
+    const entries = listEntries(
+      resolveView(ws.state, { kind: "project", id: target.projectId }, ws.now),
+      ws.context(),
+    );
+    const change = { title: "Mend gate", priority: 3 } as const;
+    ws.run(updateTask(ws.context(), ws.task("Fix gate"), change));
+    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { priority: 1 }));
+    const text = [
+      "Buy steel hinges",
+      "Garden:",
+      "Water roses",
+      "Fix gate p2",
+      "  Measure post",
+    ].join("\n");
+    ws.run(applyListText(ws.context(), target, entries, text).commands);
+    expect(shown(ws, target.projectId)).toEqual([
+      "Buy steel hinges p1",
+      "Garden:",
+      "Water roses",
+      "Mend gate p3",
+      "  Measure post",
+    ]);
+  });
+
+  it("leaves a task where someone else put it while the text was open", () => {
+    const { ws, target } = seeded();
+    const entries = listEntries(
+      resolveView(ws.state, { kind: "project", id: target.projectId }, ws.now),
+      ws.context(),
+    );
+    const parentId = ws.task("Fix gate").id;
+    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { parentId }));
+    const text = entries
+      .map(({ line }) => line.replace("Water", "Feed"))
+      .join("\n");
+    ws.run(applyListText(ws.context(), target, entries, text).commands);
+    expect(ws.task("Feed roses").deletedAt).toBeNull();
+    expect(ws.task("Buy hinges").parentId).toBe(parentId);
   });
 
   it("removes deleted rows to the trash and lifts a sub-task out by unindenting", () => {

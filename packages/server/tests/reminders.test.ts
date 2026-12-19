@@ -1,6 +1,6 @@
 /** @file Tests for the reminder service: what notifies, when, and how often. */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { parseTaskLine, type Notification, type Task } from "@waymark/core";
 import { inboxOf, type Command } from "@waymark/sync";
@@ -230,5 +230,29 @@ describe("snooze and cleanup", () => {
     desk.h.clock.advance(31 * DAY);
     expect(desk.h.reminders.removeOld()).toBe(1);
     expect(desk.notes()).toEqual([]);
+  });
+
+  it("still notifies everyone else when one account cannot be read", async () => {
+    const desk = await Desk.open();
+    desk.add("Call mom today at 9am");
+    desk.h.store.insertUser({
+      id: "000",
+      name: "Robin",
+      passwordHash: "x",
+      createdAt: desk.h.clock.now().toISOString(),
+      rev: 0,
+      owner: false,
+    });
+    desk.h.reminders.check();
+    const read = desk.h.workspace.state.bind(desk.h.workspace);
+    vi.spyOn(desk.h.workspace, "state").mockImplementation((userId) => {
+      if (userId === "000") {
+        throw new Error("Broken");
+      }
+      return read(userId);
+    });
+    desk.h.clock.advance(5 * HOUR);
+    expect(() => desk.h.reminders.check()).toThrow("Could not check reminders");
+    expect(desk.notes()).toHaveLength(1);
   });
 });

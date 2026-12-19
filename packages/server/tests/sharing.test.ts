@@ -31,9 +31,9 @@ describe("sharing a project", () => {
   it("sends each change to the others at their next revision", () => {
     const team = new Group();
     team.share("bo");
-    const rev = team.h.workspace.changesSince("bo", 0).rev;
+    const { rev, epoch } = team.h.workspace.changesSince("bo", 0);
     team.update("ana", "t1", { title: "Renamed" });
-    const { changes } = team.h.workspace.changesSince("bo", rev);
+    const { changes } = team.h.workspace.changesSince("bo", rev, epoch);
     expect(changes).toMatchObject([
       { kind: "task", id: "t1", entity: { title: "Renamed" } },
     ]);
@@ -440,5 +440,54 @@ describe("every member's copy", () => {
     const before = sharedPart(team.state("bo"));
     team.h.workspace.invalidate();
     expect(sharedPart(team.state("bo"))).toBe(before);
+  });
+});
+
+describe("what belongs to someone else", () => {
+  it("cannot be reached by using its id", () => {
+    const team = new Group();
+    expect(team.put("bo", { kind: "project", value: project("team") })).toBe(
+      "That id is already used",
+    );
+    const own = [...team.state("bo").project.keys()][0] ?? "";
+    expect(team.put("bo", { kind: "task", value: task("t1", own) })).toBe(
+      "That id is already used",
+    );
+    expect(team.put("bo", { kind: "task", value: task("bo-1", own) })).toBe(
+      null,
+    );
+  });
+
+  it("stays out of reach when a comment names its file", async () => {
+    const team = new Group();
+    const { files } = team.h;
+    const file = await files.save(
+      "ana",
+      "plan.txt",
+      "text/plain",
+      new Uint8Array([1]),
+    );
+    const attach = (
+      userId: string,
+      id: string,
+      taskId: string,
+    ): string | null =>
+      team.put(userId, {
+        kind: "comment",
+        value: { ...comment(id, taskId), attachments: [file] },
+      });
+    const own = [...team.state("bo").project.keys()][0] ?? "";
+    team.put("bo", { kind: "task", value: task("bo-1", own) });
+    expect(attach("bo", "c-bo", "bo-1")).toBe(
+      "An attached file is not on the server; attach it again",
+    );
+    const open = (userId: string): ReturnType<typeof files.open> =>
+      files.open(userId, file.id, team.h.workspace.attachmentIds(userId));
+    await expect(open("bo")).rejects.toThrow("No such file");
+
+    expect(attach("ana", "c-ana", "t1")).toBeNull();
+    team.share("bo");
+    expect((await open("bo")).bytes).toHaveLength(1);
+    expect(attach("bo", "c-bo2", "bo-1")).toBeNull();
   });
 });

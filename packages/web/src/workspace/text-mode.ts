@@ -40,6 +40,15 @@ export interface ListEntry {
   readonly line: string;
   readonly taskId: string | null;
   readonly sectionId: string | null;
+  /** Where the task was when it was shown; null for a section. */
+  readonly place: Place | null;
+}
+
+/** A placement: parent, project, and section. */
+interface Place {
+  readonly parentId: string | null;
+  readonly projectId: string;
+  readonly sectionId: string | null;
 }
 
 /** Where new rows go and what they start with. */
@@ -118,6 +127,11 @@ function taskRow(
   return `${"  ".repeat(depth)}${line}`;
 }
 
+/** Where a task is. */
+function placeOf({ parentId, projectId, sectionId }: Task): Place {
+  return { parentId, projectId, sectionId };
+}
+
 /** The rows of a project view, in the order shown. */
 export function listEntries(
   view: ResolvedView,
@@ -137,12 +151,14 @@ export function listEntries(
             line: `${group.title ?? ""}:`,
             taskId: null,
             sectionId: group.sectionId,
+            place: null,
           },
         ]),
     ...group.nodes.map((node) => ({
       line: taskRow(node.task, node.depth, context.state, lineContext),
       taskId: node.task.id,
       sectionId: null,
+      place: placeOf(node.task),
     })),
   ]);
 }
@@ -196,29 +212,49 @@ function pairWhere(
   return unpaired;
 }
 
+/** One changed stretch: rows gone and rows new, by position. */
+interface Hunk {
+  readonly removed: number[];
+  readonly added: number[];
+}
+
 /**
- * Pair the removed and added rows of one changed stretch as edits: first rows that only
- * moved in or out a level, then the rest in order.
+ * Pair the removed and added rows as edits: first rows that only moved, anywhere in the list
+ * or in or out a level, then the rest of each stretch in order.
+ * @returns The rows that are gone.
  */
-function pairHunk(
-  removed: number[],
-  added: number[],
+function pairHunks(
+  hunks: readonly Hunk[],
   before: readonly string[],
   after: readonly string[],
   matches: Match[],
 ): number[] {
-  const reindented = pairWhere(
-    removed,
-    added,
-    matches,
-    (from, to) => before[from]?.trim() === after[to]?.trim(),
-  );
-  const unpaired = pairWhere(reindented, added, matches, (from, to) =>
-    sameKind(before[from] ?? "", after[to] ?? ""),
-  );
-  removed.length = 0;
-  added.length = 0;
-  return unpaired;
+  const moving = new Map<string, number[]>();
+  for (const to of hunks.flatMap((hunk) => hunk.added)) {
+    const text = after[to]?.trim() ?? "";
+    moving.set(text, [...(moving.get(text) ?? []), to]);
+  }
+  const taken = new Set<number>();
+  return hunks
+    .map(({ removed, added }) => ({
+      added,
+      removed: removed.filter((from) => {
+        const to = moving.get(before[from]?.trim() ?? "")?.shift();
+        if (to !== undefined) {
+          matches[to] = { kind: "edited", from };
+          taken.add(to);
+        }
+        return to === undefined;
+      }),
+    }))
+    .flatMap(({ removed, added }) =>
+      pairWhere(
+        removed,
+        added.filter((to) => !taken.has(to)),
+        matches,
+        (from, to) => sameKind(before[from] ?? "", after[to] ?? ""),
+      ),
+    );
 }
 
 /** Whether the diff walk should drop the row shown before rather than take the new row. */
@@ -236,35 +272,64 @@ function dropsBefore(
   );
 }
 
+/** How many rows two lists share from the start, or from the end. */
+function shared(
+  a: readonly string[],
+  b: readonly string[],
+  fromEnd: boolean,
+): number {
+  const most = Math.min(a.length, b.length);
+  let count = 0;
+  while (
+    count < most &&
+    a.at(fromEnd ? -1 - count : count) === b.at(fromEnd ? -1 - count : count)
+  ) {
+    count++;
+  }
+  return count;
+}
+
 /** Match each new row to a row shown before, and list the rows that are gone. */
 export function matchLines(
   before: readonly string[],
   after: readonly string[],
 ): { matches: Match[]; removed: number[] } {
-  const table = lcsTable(before, after);
-  const sizes = { before: before.length, after: after.length };
-  const matches: Match[] = after.map(() => ({ kind: "added" }));
-  const removed: number[] = [];
-  const hunk = { removed: [] as number[], added: [] as number[] };
-  const flush = (): void => {
-    removed.push(...pairHunk(hunk.removed, hunk.added, before, after, matches));
-  };
-  let i = 0;
-  let j = 0;
+  // Most rows stay as they are, so only what lies between the first and last change is compared.
+  const start = shared(before, after, false);
+  const end = shared(before.slice(start), after.slice(start), true);
+  const sizes = { before: before.length - end, after: after.length - end };
+  const table = lcsTable(
+    before.slice(start, sizes.before),
+    after.slice(start, sizes.after),
+  );
+  const matches: Match[] = after.map((_, to) =>
+    to < start
+      ? { kind: "kept", from: to }
+      : { kind: "kept", from: to - after.length + before.length },
+  );
+  const hunks: Hunk[] = [{ removed: [], added: [] }];
+  let i = start;
+  let j = start;
   while (i < sizes.before || j < sizes.after) {
+    const hunk = hunks.at(-1);
     if (i < sizes.before && j < sizes.after && before[i] === after[j]) {
-      flush();
       matches[j] = { kind: "kept", from: i };
+      hunks.push({ removed: [], added: [] });
       i++;
       j++;
-    } else if (dropsBefore(table, i, j, sizes)) {
-      hunk.removed.push(i++);
+    } else if (
+      dropsBefore(table, i - start, j - start, {
+        before: sizes.before - start,
+        after: sizes.after - start,
+      })
+    ) {
+      hunk?.removed.push(i++);
     } else {
-      hunk.added.push(j++);
+      matches[j] = { kind: "added" };
+      hunk?.added.push(j++);
     }
   }
-  flush();
-  return { matches, removed };
+  return { matches, removed: pairHunks(hunks, before, after, matches) };
 }
 
 /** Working state while turning rows into commands. */
@@ -274,8 +339,8 @@ interface Build {
   readonly commands: Command[];
   /** The task id at each depth above the current row. */
   readonly parents: string[];
-  /** The project each placed task ends up in. */
-  readonly projectOf: Map<string, string>;
+  /** Where each placed task ends up. */
+  readonly placeOf: Map<string, Place>;
   /** The last order key used under each parent and section. */
   readonly lastKey: Map<string, string>;
   /** Tasks the text was shown with; other open tasks keep their place before new rows. */
@@ -351,13 +416,6 @@ function lastSectionKey(build: Build): string | null {
   return keys.at(-1) ?? null;
 }
 
-/** A placement: parent, project, and section. */
-interface Place {
-  readonly parentId: string | null;
-  readonly projectId: string;
-  readonly sectionId: string | null;
-}
-
 /** The live project a line names with `#`, if any. */
 function namedProject(
   build: Build,
@@ -382,8 +440,9 @@ function placementOf(
 ): Place {
   const parentId = depth === 0 ? null : (build.parents[depth - 1] ?? null);
   if (parentId !== null) {
-    const projectId = build.projectOf.get(parentId) ?? build.target.projectId;
-    return { parentId, projectId, sectionId: build.sectionId };
+    const { projectId, sectionId } =
+      build.placeOf.get(parentId) ?? build.target;
+    return { parentId, projectId, sectionId };
   }
   const projectId =
     namedProject(build, draft) ?? current?.projectId ?? build.target.projectId;
@@ -525,19 +584,44 @@ function shownTask(
     : build.context.state.task.get(taskId);
 }
 
+/** The fields whose value in an edited row differs from the row as it was shown. */
+function editedFields(
+  build: Build,
+  row: Row,
+  projectId: string,
+): Partial<ReturnType<typeof lineFields>> {
+  const { draft, shown } = row;
+  if (draft === null) {
+    return {};
+  }
+  const fields = lineFields(build, draft, projectId, false);
+  if (shown === null) {
+    return fields;
+  }
+  const before = new Map<string, unknown>(
+    Object.entries(lineFields(build, shown, projectId, false)),
+  );
+  return Object.fromEntries(
+    Object.entries(fields).filter(
+      ([name, value]) =>
+        JSON.stringify(value) !== JSON.stringify(before.get(name)),
+    ),
+  );
+}
+
 /** Commands for an existing task: its edited fields, its new place, or nothing. */
 function changeTask(
   build: Build,
   current: Task,
-  draft: TaskDraft | null,
+  row: Row,
   place: Place,
   order: string,
 ): void {
+  const { draft } = row;
   if (draft === null && !moved(current, place, order)) {
     return;
   }
-  const fields =
-    draft === null ? {} : lineFields(build, draft, place.projectId, false);
+  const fields = editedFields(build, row, place.projectId);
   build.commands.push(
     updateCommand(build.context, {
       kind: "task",
@@ -547,6 +631,65 @@ function changeTask(
   );
 }
 
+/** The entry a matched row stood for, when its task still exists. */
+function entryOf(
+  match: Match,
+  entries: readonly ListEntry[],
+  current: Task | undefined,
+): ListEntry | undefined {
+  return match.kind === "added" || current === undefined
+    ? undefined
+    : entries[match.from];
+}
+
+/** A task row read as a task line, next to the same row as it was shown. */
+interface Row {
+  /** Null when the row says what it said before, though maybe somewhere else. */
+  readonly draft: TaskDraft | null;
+  readonly shown: TaskDraft | null;
+}
+
+/** Read a row, and the entry it stood for, if any. */
+function readRow(
+  build: Build,
+  text: string,
+  entry: ListEntry | undefined,
+): Row {
+  const { context, target } = build;
+  const parse = (line: string): TaskDraft =>
+    parseTaskLine(
+      line,
+      lineContextFor(context.state, context.now, [], target.projectId),
+    );
+  if (entry === undefined) {
+    return { draft: parse(text), shown: null };
+  }
+  const before = entry.line.trim();
+  return {
+    draft: before === text ? null : parse(text),
+    shown: parse(before),
+  };
+}
+
+/** The place and order key for a row; a task someone else moved stays there unless its row moved too. */
+function spotFor(
+  build: Build,
+  depth: number,
+  draft: TaskDraft | null,
+  current: Task | undefined,
+  entry: ListEntry | undefined,
+): { readonly place: Place; readonly order: string } {
+  const was = entry?.place ?? null;
+  if (current !== undefined && was !== null && !samePlace(current, was)) {
+    const meant = placementOf(build, depth, draft, { ...current, ...was });
+    if (samePlace({ ...current, ...was }, meant)) {
+      return { place: placeOf(current), order: current.order };
+    }
+  }
+  const place = placementOf(build, depth, draft, current);
+  return { place, order: orderFor(build, place, current?.order) };
+}
+
 /** A task row: keep it in place, edit it, or create it. */
 function placeTask(
   build: Build,
@@ -554,28 +697,17 @@ function placeTask(
   match: Match,
   entries: readonly ListEntry[],
 ): void {
-  const { context } = build;
   const current = shownTask(build, match, entries);
-  const draft =
-    match.kind === "kept" && current !== undefined
-      ? null
-      : parseTaskLine(
-          line.text,
-          lineContextFor(
-            context.state,
-            context.now,
-            [],
-            build.target.projectId,
-          ),
-        );
-  const place = placementOf(build, line.depth, draft, current);
-  const order = orderFor(build, place, current?.order);
-  const id = current?.id ?? context.newId();
+  const entry = entryOf(match, entries, current);
+  const row = readRow(build, line.text, entry);
+  const { draft } = row;
+  const { place, order } = spotFor(build, line.depth, draft, current, entry);
+  const id = current?.id ?? build.context.newId();
   build.parents.length = line.depth;
   build.parents.push(id);
-  build.projectOf.set(id, place.projectId);
+  build.placeOf.set(id, place);
   if (current !== undefined) {
-    changeTask(build, current, draft, place, order);
+    changeTask(build, current, row, place, order);
   } else if (draft !== null) {
     build.commands.push(newTask(build, id, place, order, draft));
   }
@@ -642,7 +774,7 @@ export function applyListText(
     target,
     commands: [],
     parents: [],
-    projectOf: new Map(),
+    placeOf: new Map(),
     lastKey: new Map(),
     labels: new Map(),
     shown: new Set(entries.flatMap((entry) => entry.taskId ?? [])),

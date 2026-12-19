@@ -160,18 +160,20 @@ export function parseTime(
 
 // ---------------------------------------------------------------- relative dates
 
+/** Days from today, by word. */
+const DAY_OFFSETS: ReadonlyMap<string, number> = new Map([
+  ["today", 0],
+  ["tod", 0],
+  ["tonight", 0],
+  ["tomorrow", 1],
+  ["tom", 1],
+  ["tmr", 1],
+  ["yesterday", -1],
+]);
+
 /** `today`, `tod`, `tomorrow`, `tom`, `tmr`, `yesterday`. */
 const relativeDay: Rule<PlainDate> = (words, index, { today }) => {
-  const offsets: Readonly<Record<string, number>> = {
-    today: 0,
-    tod: 0,
-    tonight: 0,
-    tomorrow: 1,
-    tom: 1,
-    tmr: 1,
-    yesterday: -1,
-  };
-  const offset = offsets[wordAt(words, index)];
+  const offset = DAY_OFFSETS.get(wordAt(words, index));
   return offset === undefined
     ? null
     : { value: addDays(today, offset), end: index + 1 };
@@ -194,15 +196,15 @@ const nextPeriod: Rule<PlainDate> = (words, index, context) => {
   const word = wordAt(words, index + 1);
   const thisWeek = startOfWeek(today, weekStart);
   const day = WEEKDAY_NAMES.get(word);
-  const candidates: Readonly<Record<string, PlainDate>> = {
-    week: addDays(thisWeek, 7),
-    weekend: addDays(nextWeekdayOnOrAfter(today, 6), 7),
-    month: plainDate(today.year, today.month + 1, 1),
-    year: plainDate(today.year + 1, 1, 1),
-  };
+  const candidates = new Map([
+    ["week", addDays(thisWeek, 7)],
+    ["weekend", addDays(nextWeekdayOnOrAfter(today, 6), 7)],
+    ["month", plainDate(today.year, today.month + 1, 1)],
+    ["year", plainDate(today.year + 1, 1, 1)],
+  ]);
   const value =
     day === undefined
-      ? candidates[word]
+      ? candidates.get(word)
       : nextWeekdayOnOrAfter(addDays(thisWeek, 7), day);
   return value === undefined ? null : { value, end: index + 2 };
 };

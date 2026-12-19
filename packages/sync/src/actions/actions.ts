@@ -236,24 +236,6 @@ function descendantsOf(state: WorkspaceState, taskId: string): Task[] {
   ]);
 }
 
-/** Commands moving a task's sub-tasks along with it to another project. */
-export function moveDescendants(
-  context: ActionContext,
-  task: Task,
-  projectId: string,
-): Command[] {
-  if (projectId === task.projectId) {
-    return [];
-  }
-  return descendantsOf(context.state, task.id).map((child) =>
-    updateCommand(context, {
-      kind: "task",
-      id: child.id,
-      changes: { projectId, sectionId: null },
-    }),
-  );
-}
-
 /** Commands applying an edited task line to a task (P8). */
 export function editTaskLine(
   context: ActionContext,
@@ -266,15 +248,15 @@ export function editTaskLine(
       ? inboxOf(context.state)
       : projectNamed(context.state, draft.projectName, task.projectId);
   const projectId = named?.id ?? task.projectId;
-  const section =
+  const sectionId =
     draft.sectionName === null
-      ? undefined
-      : sectionNamed(
+      ? null
+      : (sectionNamed(
           context.state,
           projectId,
           draft.sectionName,
           task.sectionId,
-        );
+        )?.id ?? null);
   const moved = projectId !== task.projectId;
   const changes: UpdateTarget = {
     kind: "task",
@@ -283,7 +265,7 @@ export function editTaskLine(
       title: draft.title,
       priority: draft.priority ?? 4,
       projectId,
-      sectionId: section?.id ?? null,
+      sectionId,
       parentId: moved ? null : task.parentId,
       labels: labels.names,
       assigneeId: assigneeIn(context.state, projectId, draft.assigneeName),
@@ -294,11 +276,7 @@ export function editTaskLine(
       uncompletable: draft.uncompletable,
     },
   };
-  return [
-    ...labels.commands,
-    updateCommand(context, changes),
-    ...moveDescendants(context, task, projectId),
-  ];
+  return [...labels.commands, updateCommand(context, changes)];
 }
 
 /** An `update` command. */

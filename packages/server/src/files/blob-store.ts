@@ -52,8 +52,14 @@ export class DiskBlobs implements BlobStore {
     await rm(this.#path(id), { force: true });
   }
 
-  /** The path for an id; ids are server-made UUIDs, so they are safe file names. */
+  /**
+   * The path for an id.
+   * @throws Error when it is not an id the server makes, which could name a file elsewhere.
+   */
   #path(id: string): string {
+    if (!/^[\w-]{1,64}$/.test(id)) {
+      throw new Error("Not a file id");
+    }
     return path.join(this.#dir, id);
   }
 }

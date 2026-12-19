@@ -13,6 +13,8 @@ export interface ServerConfig {
   readonly webDir: string | null;
   /** Mark session cookies `Secure`; set when the server is reached over HTTPS. */
   readonly secureCookies: boolean;
+  /** Believe the proxy in front of the server about where requests come from. */
+  readonly behindProxy: boolean;
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
@@ -141,6 +143,11 @@ export function loadConfig(
     secureCookies: readBoolean(
       "WAYMARK_SECURE_COOKIES",
       env["WAYMARK_SECURE_COOKIES"],
+      false,
+    ),
+    behindProxy: readBoolean(
+      "WAYMARK_BEHIND_PROXY",
+      env["WAYMARK_BEHIND_PROXY"],
       false,
     ),
     publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),

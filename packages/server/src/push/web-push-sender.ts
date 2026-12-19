@@ -1,7 +1,14 @@
 /** @file Sends pushes through the browser makers' push services, encrypted end to end. */
 
+import { Agent } from "node:https";
+
 import { generateVAPIDKeys, sendNotification } from "web-push";
 
+import {
+  namesPrivateAddress,
+  outOfBounds,
+  publicLookup,
+} from "../shared/public-address.js";
 import type {
   PushSender,
   PushSubscription,
@@ -13,6 +20,9 @@ import type {
 const TTL_SECONDS = 4 * 60 * 60;
 
 const TIMEOUT_MS = 10_000;
+
+/** Any name can be registered as a push service, so it may not lead into the server's network. */
+const PUBLIC_ONLY = new Agent({ lookup: publicLookup });
 
 /** The HTTP status a push service answered with, or null when it did not answer. */
 function statusOf(error: unknown): number | null {
@@ -49,10 +59,14 @@ export class WebPushSender implements PushSender {
   ): Promise<SendOutcome> {
     const { endpoint, p256dh, auth } = subscription;
     try {
+      if (namesPrivateAddress(new URL(endpoint))) {
+        throw outOfBounds();
+      }
       await sendNotification({ endpoint, keys: { p256dh, auth } }, message, {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- the library names it after the HTTP header
         TTL: TTL_SECONDS,
         timeout: TIMEOUT_MS,
+        agent: PUBLIC_ONLY,
         urgency: "high",
         contentEncoding: "aes128gcm",
         vapidDetails: { subject: this.#contact, ...keys },

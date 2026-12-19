@@ -1,5 +1,6 @@
 /** @file SQLite storage for users, sessions, entities, and the command log. */
 
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
@@ -123,6 +124,9 @@ export interface CommandRecord {
   readonly rev: number;
   readonly error: string | null;
 }
+
+/** Where the epoch is kept. */
+const EPOCH = "sync.epoch";
 
 const MIGRATIONS: readonly string[] = [
   `CREATE TABLE users (
@@ -253,6 +257,7 @@ const MIGRATIONS: readonly string[] = [
      project_id TEXT
    );
    CREATE INDEX mail_addresses_by_user ON mail_addresses (user_id);`,
+  `CREATE INDEX entities_by_id ON entities (id);`,
 ];
 
 /** Read a string column. */
@@ -375,6 +380,27 @@ export class SqliteStore {
   /** Write a copy of the whole database, as it is now, to a file that does not exist yet. */
   copyTo(file: string): void {
     this.#db.prepare("VACUUM INTO ?").run(file);
+    const copy = new DatabaseSync(file);
+    try {
+      // A server started from the copy makes an epoch of its own.
+      copy.prepare("DELETE FROM instance WHERE key = ?").run(EPOCH);
+    } finally {
+      copy.close();
+    }
+  }
+
+  /**
+   * Names this run of revisions. A restored backup counts on from an older revision, so the
+   * same number can mean something else; its different epoch tells devices to start over.
+   */
+  epoch(): string {
+    const known = this.instanceValue(EPOCH);
+    if (known !== null) {
+      return known;
+    }
+    const made = randomUUID();
+    this.setInstanceValue(EPOCH, made);
+    return made;
   }
 
   /** Close the database. */
@@ -536,6 +562,19 @@ export class SqliteStore {
       .map((row) => this.#entityRow(row));
   }
 
+  /** Whether an id of a shared kind already means something else, for anyone on the server. */
+  idTaken(userId: string, kind: string, id: string): boolean {
+    const row = this.#db
+      .prepare(
+        `SELECT 1 FROM entities
+         WHERE id = :id AND data IS NOT NULL AND NOT (user_id = :userId AND kind = :kind)
+           AND kind NOT IN ('member', 'display', 'setting', 'notification')
+         LIMIT 1`,
+      )
+      .get({ id, userId, kind });
+    return row !== undefined;
+  }
+
   /** Entity rows (including tombstones) changed after `rev`, oldest first. */
   entitiesSince(userId: string, rev: number): EntityRow[] {
     return this.#db
@@ -629,7 +668,8 @@ export class SqliteStore {
   deleteActivityOf(id: string): void {
     this.#db
       .prepare(
-        "DELETE FROM activity WHERE entity_id = :id OR task_id = :id OR project_id = :id",
+        `DELETE FROM activity
+         WHERE (entity_id = :id AND kind <> 'member') OR task_id = :id OR project_id = :id`,
       )
       .run({ id });
   }

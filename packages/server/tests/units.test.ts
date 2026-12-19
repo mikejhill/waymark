@@ -21,6 +21,7 @@ describe("configuration", () => {
       port: 8080,
       webDir: null,
       secureCookies: false,
+      behindProxy: false,
       publicUrl: null,
       smtp: null,
       inbound: null,

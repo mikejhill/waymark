@@ -4,9 +4,9 @@ import { parseTaskLine, type Priority, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
+  type WorkspaceState,
   ensureLabels,
   lineContextFor,
-  moveDescendants,
   setPriority,
   toggleComplete,
   trash,
@@ -28,12 +28,14 @@ function done(commands: Command[], verb: string, count: number): BulkResult {
   return { ok: true, commands, label: `${verb} ${countOf(count)}` };
 }
 
-/** Tasks whose parent is not also among the tasks: the ones a move or delete acts on directly. */
-export function topmost(tasks: readonly Task[]): Task[] {
+/** Tasks that are not under another of the tasks: the ones a move or delete acts on directly. */
+export function topmost(state: WorkspaceState, tasks: readonly Task[]): Task[] {
   const ids = new Set(tasks.map((task) => task.id));
-  return tasks.filter(
-    (task) => task.parentId === null || !ids.has(task.parentId),
-  );
+  const isUnder = ({ parentId }: Task): boolean => {
+    const parent = parentId === null ? undefined : state.task.get(parentId);
+    return parent !== undefined && (ids.has(parent.id) || isUnder(parent));
+  };
+  return tasks.filter((task) => !isUnder(task));
 }
 
 /** Complete every open task among them. */
@@ -99,16 +101,17 @@ export function bulkMove(
   tasks: readonly Task[],
   projectId: string,
 ): BulkResult {
-  const moving = topmost(tasks).filter((task) => task.projectId !== projectId);
+  const moving = topmost(context.state, tasks).filter(
+    (task) => task.projectId !== projectId,
+  );
   return done(
-    moving.flatMap((task) => [
-      ...updateTask(context, task, {
+    moving.flatMap((task) =>
+      updateTask(context, task, {
         projectId,
         sectionId: null,
         parentId: null,
       }),
-      ...moveDescendants(context, task, projectId),
-    ]),
+    ),
     "Moved",
     moving.length,
   );
@@ -144,7 +147,7 @@ export function bulkDelete(
   context: ActionContext,
   tasks: readonly Task[],
 ): BulkResult {
-  const roots = topmost(tasks);
+  const roots = topmost(context.state, tasks);
   return done(
     roots.flatMap((task) => trash(context, "task", task.id)),
     "Deleted",

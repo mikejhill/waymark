@@ -7,6 +7,7 @@ import {
   displaySchema,
   emojiSchema,
   folderSchema,
+  isoDate,
   notificationSchema,
   labelSchema,
   projectSchema,
@@ -147,7 +148,7 @@ export const commandSchema = z.discriminatedUnion("type", [
     type: z.literal("complete"),
     at,
     taskId: entityId,
-    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    today: isoDate,
   }),
   /** Complete a recurring task without scheduling another occurrence. */
   z.object({

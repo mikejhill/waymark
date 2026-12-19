@@ -1,6 +1,6 @@
 /** @file The task panel: edit a task as one line, add notes and sub-tasks, complete or delete it (P4, P8). */
 
-import { useMemo, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 
 import type { Task } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
@@ -183,6 +183,42 @@ function TaskLine(props: {
   );
 }
 
+/** The description, saved on leaving the field. Until it is edited it follows other devices. */
+function Description(props: {
+  readonly task: Task;
+  readonly editable: boolean;
+}): ReactElement {
+  const controller = useController();
+  const { task } = props;
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="field">
+      <span>Description</span>
+      <textarea
+        value={draft ?? task.description}
+        rows={4}
+        readOnly={!props.editable}
+        placeholder="Notes, links, and context"
+        onChange={(event) => {
+          setDraft(event.target.value);
+        }}
+        onBlur={() => {
+          const saved =
+            draft === null ||
+            draft === task.description ||
+            controller.run(
+              updateTask(controller.context(), task, { description: draft }),
+              "Edited description",
+            );
+          if (saved) {
+            setDraft(null);
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 /** The panel for one task. */
 export function TaskPanel(props: TaskPanelProps): ReactElement {
   const controller = useController();
@@ -210,25 +246,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
       </div>
       <TaskLine task={task} state={state} now={now} />
       <Assignee task={task} state={state} />
-      <label className="field">
-        <span>Description</span>
-        <textarea
-          key={task.id}
-          defaultValue={task.description}
-          rows={4}
-          readOnly={!editable}
-          placeholder="Notes, links, and context"
-          onBlur={(event) => {
-            const description = event.target.value;
-            if (description !== task.description) {
-              controller.run(
-                updateTask(controller.context(), task, { description }),
-                "Edited description",
-              );
-            }
-          }}
-        />
-      </label>
+      <Description key={task.id} task={task} editable={editable} />
       <section aria-label="Sub-tasks">
         <h2 className="group-heading">
           <span>Sub-tasks</span>

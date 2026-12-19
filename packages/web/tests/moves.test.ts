@@ -15,6 +15,8 @@ import {
   localDate,
   moveByOne,
   outdent,
+  placeAt,
+  updateTask,
   resolveView,
   type ResolvedView,
   type TaskGroup,
@@ -208,6 +210,29 @@ describe("keyboard moves", () => {
     ws.run(moveByOne(ws.context(), ws.task("B"), 1));
     expect(outline(home(ws, projectId))[0]).toEqual(["A", "C", "B"]);
     expect(moveByOne(ws.context(), ws.task("B"), 1)).toEqual([]);
+    ws.run(moveByOne(ws.context(), ws.task("A"), 1));
+    expect(outline(home(ws, projectId))[0]).toEqual(["C", "A", "B"]);
+  });
+
+  it("lands between tasks that two devices gave the same order", () => {
+    const { ws, projectId } = seeded();
+    const { order } = ws.task("A");
+    ws.run(updateTask(ws.context(), ws.task("B"), { order }));
+    const spot = { projectId, sectionId: null, parentId: null };
+    ws.run(placeAt(ws.context(), ws.task("C"), spot, ws.task("B").id));
+    expect(outline(home(ws, projectId))[0]).toEqual(["A", "C", "B"]);
+  });
+
+  it("takes sub-tasks along to another section", () => {
+    const { ws, projectId } = seeded();
+    ws.run(indent(ws.context(), ws.task("B")));
+    const sectionId = [...ws.state.section.keys()][0] ?? null;
+    const spot = { projectId, sectionId, parentId: null };
+    ws.run(placeAt(ws.context(), ws.task("A"), spot, null));
+    expect(ws.task("B")).toMatchObject({
+      sectionId,
+      parentId: ws.task("A").id,
+    });
   });
 
   it("indents under the task above and outdents to just after the parent", () => {

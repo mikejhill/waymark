@@ -130,7 +130,7 @@ function ViewTasks(props: ViewPaneProps): ReactElement {
     );
   }
   if (layout === "table") {
-    return view.count === 0 ? (
+    return view.groups.every((group) => group.nodes.length === 0) ? (
       <p className="empty">{emptyMessage(viewRef)}</p>
     ) : (
       <TaskTable

@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactElement, type ReactNode } from "react";
 
+import type { LostChange } from "../sync/index.js";
 import { SHORTCUTS } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
 
@@ -34,6 +35,33 @@ export function Toast(props: {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Changes the server did not take, in their own words, until the user has seen them (P3). */
+export function LostNotice(props: {
+  readonly lost: readonly LostChange[];
+  readonly onDismiss: () => void;
+}): ReactElement | null {
+  const { lost } = props;
+  if (lost.length === 0) {
+    return null;
+  }
+  return (
+    <section className="lost" role="alert" aria-label="Changes Not Kept">
+      <h2>Changes Not Kept</h2>
+      <ul>
+        {lost.map((change) => (
+          <li key={change.id}>
+            {change.text === "" ? null : <strong>{change.text}</strong>}
+            <span>{change.reason}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="plain" onClick={props.onDismiss}>
+        Dismiss
+      </button>
+    </section>
   );
 }
 

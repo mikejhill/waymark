@@ -1,10 +1,17 @@
 /** @file SnapshotStorage in IndexedDB, so the app opens instantly and works offline. */
 
-import type { Snapshot, SnapshotStorage } from "./ports.js";
+import type { Command } from "@waymark/sync";
+
+import type { LostChange } from "./lost-change.js";
+import type { Saved, Snapshot, SnapshotStorage } from "./ports.js";
 
 const DB_NAME = "waymark";
 const STORE = "kv";
-const KEY = "snapshot";
+/** Where versions up to 0.8 kept one account's snapshot and queue together. */
+const OLD_KEY = "snapshot";
+
+/** Where an account's queued command is: by the order they were made in. */
+type QueueKey = [prefix: "queue", userId: string, order: number, id: string];
 
 /** Wrap an IndexedDB request in a promise. */
 function done<T>(request: IDBRequest<T>): Promise<T> {
@@ -18,9 +25,19 @@ function done<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** Stores one snapshot per browser profile. */
+/** The keys of everything of one sort that an account has here. */
+function allOf(sort: "queue" | "lost", userId: string): IDBKeyRange {
+  return IDBKeyRange.bound([sort, userId], [sort, userId, []]);
+}
+
+/**
+ * Keeps each account's copy of the server's data, and its queued commands one by one. Every
+ * tab adds and removes only its own commands, so tabs do not overwrite each other's work.
+ */
 export class IdbStorage implements SnapshotStorage {
   #db: Promise<IDBDatabase> | null = null;
+  readonly #keys = new Map<string, QueueKey>();
+  #order = 0;
 
   /** Open the database once. */
   #open(): Promise<IDBDatabase> {
@@ -39,33 +56,145 @@ export class IdbStorage implements SnapshotStorage {
     return this.#db;
   }
 
-  /** Run one request in a transaction. */
-  async #run<T>(
-    mode: IDBTransactionMode,
-    work: (store: IDBObjectStore) => IDBRequest<T>,
-  ): Promise<T> {
+  /** Make changes in one transaction; resolves once they are on the disk. */
+  async #write(work: (store: IDBObjectStore) => void): Promise<void> {
     const db = await this.#open();
-    return done(work(db.transaction(STORE, mode).objectStore(STORE)));
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      const fail = (): void => {
+        reject(transaction.error ?? new Error("IndexedDB did not save"));
+      };
+      transaction.oncomplete = () => {
+        resolve();
+      };
+      transaction.onerror = fail;
+      transaction.onabort = fail;
+      work(transaction.objectStore(STORE));
+    });
   }
 
-  /** Read the snapshot; the app wrote it, so its shape is trusted. */
-  async load(): Promise<Snapshot | null> {
+  /** Read what an account has here; the app wrote it, so its shape is trusted. */
+  async load(userId: string): Promise<Saved | null> {
     try {
-      const value = (await this.#run("readonly", (store) => store.get(KEY))) as
-        Snapshot | undefined;
-      return value ?? null;
+      await this.#moveOld(userId);
+      const db = await this.#open();
+      const store = db.transaction(STORE, "readonly").objectStore(STORE);
+      const range = allOf("queue", userId);
+      const [snapshot, keys, commands, lost] = await Promise.all([
+        done(
+          store.get(["snapshot", userId]) as IDBRequest<Snapshot | undefined>,
+        ),
+        done(store.getAllKeys(range)),
+        done(store.getAll(range) as IDBRequest<Command[]>),
+        done(store.getAll(allOf("lost", userId)) as IDBRequest<LostChange[]>),
+      ]);
+      for (const key of keys as QueueKey[]) {
+        this.#keys.set(key[3], key);
+        // New ones come after these, also when the clock was set back.
+        this.#order = Math.max(this.#order, key[2]);
+      }
+      return snapshot === undefined &&
+        commands.length === 0 &&
+        lost.length === 0
+        ? null
+        : {
+            ...(snapshot ?? { userId, rev: 0, changes: [] }),
+            pending: commands,
+            lost,
+          };
     } catch {
       return null;
     }
   }
 
-  /** Replace the snapshot. */
-  async save(snapshot: Snapshot): Promise<void> {
-    await this.#run("readwrite", (store) => store.put(snapshot, KEY));
+  /** Move what an earlier version kept, if it is this account's. */
+  async #moveOld(userId: string): Promise<void> {
+    const db = await this.#open();
+    const store = db.transaction(STORE, "readonly").objectStore(STORE);
+    const old = (await done(store.get(OLD_KEY))) as Saved | undefined;
+    if (old?.userId !== userId) {
+      return;
+    }
+    const { pending, ...snapshot } = old;
+    await this.#write((kept) => {
+      kept.put(snapshot, ["snapshot", userId]);
+      this.#queue(kept, userId, pending);
+      kept.delete(OLD_KEY);
+    });
   }
 
-  /** Remove the snapshot. */
-  async clear(): Promise<void> {
-    await this.#run("readwrite", (store) => store.delete(KEY));
+  /** Add commands after every one made before. */
+  #queue(
+    store: IDBObjectStore,
+    userId: string,
+    commands: readonly Command[],
+  ): void {
+    for (const command of commands) {
+      this.#order = Math.max(this.#order + 1, Date.now() * 1000);
+      const key: QueueKey = ["queue", userId, this.#order, command.id];
+      this.#keys.set(command.id, key);
+      store.put(command, key);
+    }
+  }
+
+  /** Keep commands until `save` says they are settled. */
+  async enqueue(userId: string, commands: readonly Command[]): Promise<void> {
+    await this.#write((store) => {
+      this.#queue(store, userId, commands);
+    });
+  }
+
+  /** Replace an older snapshot, drop the settled commands, and keep the lost ones' words. */
+  async save(
+    snapshot: Snapshot,
+    settled: readonly string[],
+    lost: readonly LostChange[],
+  ): Promise<void> {
+    const { userId, rev, epoch } = snapshot;
+    await this.#write((store) => {
+      const key = ["snapshot", userId];
+      const kept = store.get(key) as IDBRequest<Snapshot | undefined>;
+      kept.onsuccess = () => {
+        // Another tab may have heard from the server since.
+        const isNewer =
+          kept.result?.epoch === epoch && (kept.result?.rev ?? 0) > rev;
+        if (!isNewer) {
+          store.put(snapshot, key);
+        }
+      };
+      for (const change of lost) {
+        store.put(change, ["lost", userId, change.id]);
+      }
+      for (const id of settled) {
+        const queued = this.#keys.get(id);
+        if (queued !== undefined) {
+          store.delete(queued);
+        }
+      }
+    });
+    for (const id of settled) {
+      this.#keys.delete(id);
+    }
+  }
+
+  /** Forget lost changes. */
+  async forget(userId: string, ids: readonly string[]): Promise<void> {
+    await this.#write((store) => {
+      for (const id of ids) {
+        store.delete(["lost", userId, id]);
+      }
+    });
+  }
+
+  /** Remove an account's data, unless changes from any tab still wait here. */
+  async clear(userId: string): Promise<void> {
+    await this.#write((store) => {
+      const waiting = store.count(allOf("queue", userId));
+      waiting.onsuccess = () => {
+        if (waiting.result === 0) {
+          store.delete(["snapshot", userId]);
+        }
+      };
+    });
   }
 }

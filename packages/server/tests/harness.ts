@@ -206,6 +206,7 @@ export function harness(
     logger,
     webDir,
     secureCookies: false,
+    behindProxy: true,
     version: "test",
   });
   return {

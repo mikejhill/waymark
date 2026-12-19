@@ -1616,3 +1616,47 @@ test("UX-41 lists from another task manager come over in one file", async ({
   await expect(section).toContainText("Level the ground");
   await context.close();
 });
+
+test("UX-50 a refused change is shown until it is dismissed", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route("**/api/sync/commands?*", async (route) => {
+    // The server refuses a date that does not exist.
+    const body = (route.request().postData() ?? "").replaceAll(
+      '"deadline":null',
+      '"deadline":"2026-02-30"',
+    );
+    await route.continue({ postData: body });
+  });
+  await capture(page, "Paint the porch");
+  const notice = page.getByRole("alert", { name: "Changes Not Kept" });
+  await expect(notice).toContainText("Paint the porch");
+  await expect(notice).toContainText("Not a real calendar date");
+  await expect(
+    page.locator("li.task", { hasText: "Paint the porch" }),
+  ).toHaveCount(0);
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("UX-51 signing out waits for the server and leaves nothing behind", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await page.goto("/#/query/private%20matter");
+  await context.setOffline(true);
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Search or Run a Command").fill("Sign Out");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Can't sign out while")).toBeVisible();
+  await context.setOffline(false);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await signIn(page);
+});

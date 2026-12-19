@@ -20,13 +20,41 @@ import {
 } from "@waymark/core";
 import { z } from "zod";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/**
+ * True for a date that exists: February 30 has the right shape but breaks whatever reads it.
+ * Years before 100 do too, because dates are counted with those taken as 19xx.
+ */
+function isRealDate(text: string): boolean {
+  const date = new Date(`${text}T00:00:00Z`);
+  return (
+    text >= "0100" &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().startsWith(text)
+  );
+}
+
+/** A `YYYY-MM-DD` date that exists. */
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isRealDate, { error: "Not a real calendar date" });
 const isoTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const timestamp = z.iso.datetime();
 const id = z.string().min(1).max(64);
 // Keys are short, but lists that older versions filled at one end may be at 64 already.
 const orderKey = z.string().regex(/^[0-9A-Za-z]{1,200}$/);
 const color = z.string().min(1).max(32);
+
+/** Names a stored file, so it can hold nothing a path could use. */
+const fileId = z.string().regex(/^[\w-]{1,64}$/);
+
+/** A file attached to a comment. */
+export const attachmentSchema = z.object({
+  id: fileId,
+  name: z.string().min(1).max(255),
+  type: z.string().max(255),
+  size: z.number().int().nonnegative(),
+});
 
 const weekday = z.union([
   z.literal(0),
@@ -209,17 +237,7 @@ export const commentBodySchema = z.object({
     .array(z.object({ emoji: emojiSchema, userIds: z.array(id).readonly() }))
     .readonly()
     .optional(),
-  attachments: z
-    .array(
-      z.object({
-        id,
-        name: z.string().min(1).max(255),
-        type: z.string().max(255),
-        size: z.number().int().nonnegative(),
-      }),
-    )
-    .max(10)
-    .readonly(),
+  attachments: z.array(attachmentSchema).max(10).readonly(),
 });
 
 /** A comment on a task or project, with its attached files. */

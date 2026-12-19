@@ -154,9 +154,9 @@ describe("SyncEngine", () => {
     await engine.start();
     engine.dispatch(add(engine, "Buy milk"), "Added task");
     expect(engine.undoLabel).toBe("Added task");
-    expect(engine.undo()).toBe("Added task");
+    expect(engine.undo()).toEqual({ kind: "undone", label: "Added task" });
     expect(titles(engine)).toEqual([]);
-    expect(engine.undo()).toBeNull();
+    expect(engine.undo()).toEqual({ kind: "nothing" });
   });
 
   it("does not record unlabeled actions for undo", async () => {
@@ -179,8 +179,7 @@ describe("SyncEngine", () => {
   });
 
   it("drops a queued command the server state no longer allows, and says why", async () => {
-    const onRejected = vi.fn<(message: string) => void>();
-    const { engine, server } = setup({ onRejected });
+    const { engine, server, storage } = setup();
     await engine.start();
     const project = addProject(
       { state: engine.state, now: NOW, newId: idSource("p") },
@@ -208,7 +207,16 @@ describe("SyncEngine", () => {
     });
     server.offline = false;
     await engine.sync();
-    expect(onRejected).toHaveBeenCalled();
+    expect(engine.status.lost).toMatchObject([{ text: "Plant tulips" }]);
+    expect(engine.status.lost[0]?.reason).not.toBe("");
+    const reopened = setup({ storage, transport: server });
+    await reopened.engine.start();
+    expect(reopened.engine.status.lost).toMatchObject([
+      { text: "Plant tulips" },
+    ]);
+    engine.dismissLost();
+    expect(engine.status.lost).toEqual([]);
+    expect(storage.lost.get("u1")).toEqual([]);
     expect(titles(engine)).toEqual([]);
     expect(engine.status.queued).toBe(0);
   });
@@ -233,16 +241,252 @@ describe("SyncEngine", () => {
     ).toEqual(["Offline task"]);
   });
 
-  it("ignores a snapshot saved for another user", async () => {
-    const { engine, storage } = setup();
-    storage.snapshot = {
-      userId: "someone-else",
-      rev: 9,
-      changes: [],
-      pending: [],
-    };
+  it("starts over on a restored server, and sends what was waiting on top of it", async () => {
+    const { engine, server } = setup();
     await engine.start();
-    expect(engine.state.project.has("inbox")).toBe(true);
+    engine.dispatch(add(engine, "Made after the backup"), "Added task");
+    await engine.sync();
+    server.offline = true;
+    engine.dispatch(add(engine, "Made offline"), "Added task");
+    await engine.sync();
+    server.restoreFirst();
+    server.offline = false;
+    await engine.sync();
+    expect(titles(engine)).toEqual(["Made offline"]);
+    expect(server.state.task.size).toBe(1);
+    expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
+    expect(engine.undoLabel).toBeNull();
+  });
+
+  it("keeps each account's data and queue apart", async () => {
+    const first = setup();
+    await first.engine.start();
+    first.server.offline = true;
+    first.engine.dispatch(add(first.engine, "Private"), null);
+    await first.engine.sync();
+    const other = setup({ storage: first.storage, userId: "u2" });
+    await other.engine.start();
+    expect(titles(other.engine)).toEqual([]);
+    expect(other.server.received).toEqual([]);
+    expect(first.storage.queues.get("u1")).toHaveLength(1);
+  });
+
+  it("sends the changes of two tabs that were closed offline", async () => {
+    const first = setup();
+    await first.engine.start();
+    const second = setup({ storage: first.storage, transport: first.server });
+    await second.engine.start();
+    first.server.offline = true;
+    first.engine.dispatch(add(first.engine, "From one tab"), null);
+    second.engine.dispatch(add(second.engine, "From the other"), null);
+    await Promise.all([first.engine.sync(), second.engine.sync()]);
+    const later = setup({ storage: first.storage, transport: first.server });
+    first.server.offline = false;
+    await later.engine.start();
+    expect(titles(later.engine).sort()).toEqual([
+      "From one tab",
+      "From the other",
+    ]);
+    expect(first.storage.queues.get("u1")).toEqual([]);
+  });
+
+  it("changes nothing more once it is stopped, until it starts again", async () => {
+    const { engine, server, storage, timers } = setup();
+    await engine.start();
+    engine.dispatch(add(engine, "Still on its way"), null);
+    const saved = storage.snapshots.get("u1");
+    const running = engine.sync();
+    engine.stop();
+    await running;
+    expect(storage.snapshots.get("u1")).toBe(saved);
+    expect(timers.scheduled.size).toBe(0);
+    expect(storage.queues.get("u1")).toHaveLength(1);
+    await engine.start();
+    expect(server.state.task.size).toBe(1);
+    expect(storage.queues.get("u1")).toEqual([]);
+  });
+
+  it("sends a change made while the last sync is being saved", async () => {
+    const { engine, server, storage, timers } = setup();
+    await engine.start();
+    engine.dispatch(add(engine, "First"), null);
+    const save = storage.save.bind(storage);
+    vi.spyOn(storage, "save").mockImplementationOnce((...args) => {
+      engine.dispatch(add(engine, "Second"), null);
+      timers.runAll();
+      return save(...args);
+    });
+    await engine.sync();
+    expect(timers.delays()).toEqual([0]);
+    timers.runAll();
+    await engine.sync();
+    expect(server.state.task.size).toBe(2);
+  });
+
+  it("does not retry after a failure that comes once it is stopped", async () => {
+    const { engine, server, timers } = setup();
+    await engine.start();
+    server.offline = true;
+    const running = engine.sync();
+    engine.stop();
+    await running;
+    expect(timers.scheduled.size).toBe(0);
+  });
+
+  it("says so when the browser does not keep changes", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    storage.full = true;
+    server.offline = true;
+    engine.dispatch(add(engine, "Fragile"), null);
+    await engine.sync();
+    expect(engine.status.message).toContain("did not save your changes");
+  });
+
+  it("says so as soon as a slow browser fails to keep a change", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    server.offline = true;
+    const failing = Promise.withResolvers<undefined>();
+    vi.spyOn(storage, "enqueue").mockReturnValueOnce(failing.promise);
+    engine.dispatch(add(engine, "Fragile"), null);
+    await engine.sync();
+    expect(engine.status.message).toContain("saved on this device");
+    failing.reject(new Error("QuotaExceededError"));
+    await vi.waitFor(() => {
+      expect(engine.status.message).toContain("did not save your changes");
+    });
+  });
+
+  it("keeps waiting changes when the device has nothing else of the account", async () => {
+    const first = setup();
+    await first.engine.start();
+    await first.storage.enqueue("u1", add(first.engine, "Only this"));
+    first.storage.snapshots.clear();
+    const second = setup({ storage: first.storage, transport: first.server });
+    await second.engine.start();
+    expect(titles(second.engine)).toEqual(["Only this"]);
+    expect(second.engine.status.lost).toEqual([]);
+    expect(first.server.state.task.size).toBe(1);
+  });
+
+  it("takes no changes while it is stopped", async () => {
+    const { engine } = setup();
+    await engine.start();
+    engine.stop();
+    expect(engine.dispatch(add(engine, "Too late"), null).ok).toBe(false);
+    expect(titles(engine)).toEqual([]);
+  });
+
+  it("keeps a change on the device once there is room again, in order", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    server.offline = true;
+    storage.full = true;
+    engine.dispatch(add(engine, "First"), null);
+    await engine.sync();
+    storage.full = false;
+    engine.dispatch(add(engine, "Second"), null);
+    await engine.sync();
+    expect(storage.queues.get("u1")?.map(({ type }) => type)).toEqual([
+      "put",
+      "put",
+    ]);
+    const later = setup({ storage, transport: server });
+    server.offline = false;
+    await later.engine.start();
+    expect(titles(later.engine)).toEqual(["First", "Second"]);
+  });
+
+  it("keeps a refused change in the queue until its words are saved", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    const broken = add(engine, "Doomed").map((command) => ({
+      ...command,
+      type: "unknown",
+    })) as unknown as Command[];
+    await storage.enqueue("u1", broken);
+    storage.full = true;
+    const second = setup({ storage, transport: server });
+    await second.engine.start();
+    expect(storage.queues.get("u1")).toHaveLength(1);
+    storage.full = false;
+    await second.engine.sync();
+    expect(storage.queues.get("u1")).toEqual([]);
+    expect(storage.lost.get("u1")).toMatchObject([{ text: "Doomed" }]);
+  });
+
+  it("waits for the server before it gives up a change that does not fit", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    const old = storage.snapshots.get("u1");
+    engine.dispatch(add(engine, "Known elsewhere"), null);
+    await engine.sync();
+    const [task] = [...engine.state.task.values()];
+    server.offline = true;
+    engine.dispatch(
+      [
+        {
+          id: "late",
+          type: "update",
+          at: AT,
+          target: {
+            kind: "task",
+            id: task?.id ?? "",
+            changes: { priority: 1 },
+          },
+        },
+      ],
+      null,
+    );
+    await engine.sync();
+    if (old !== undefined) {
+      storage.snapshots.set("u1", old);
+    }
+    const later = setup({ storage, transport: server });
+    server.offline = false;
+    await later.engine.start();
+    expect(later.engine.status.lost).toEqual([]);
+    expect(later.engine.state.task.get(task?.id ?? "")?.priority).toBe(1);
+  });
+
+  it("refuses an invalid change before it reaches the queue", async () => {
+    const { engine } = setup();
+    await engine.start();
+    const [command] = add(engine, "Too long");
+    const broken = { ...command, id: "" } as Command;
+    expect(engine.dispatch([broken], null)).toMatchObject({ ok: false });
+    expect(engine.status.queued).toBe(0);
+  });
+
+  it("sets aside a queued change this version cannot read, and sends the rest", async () => {
+    const first = setup();
+    await first.engine.start();
+    const good = add(first.engine, "Good");
+    const bad = { id: "bad", type: "unknown", taskId: "t" } as unknown;
+    await first.storage.enqueue("u1", [bad as Command, ...good]);
+    const second = setup({ storage: first.storage, transport: first.server });
+    await second.engine.start();
+    expect(titles(second.engine)).toEqual(["Good"]);
+    expect(second.engine.status).toMatchObject({
+      state: "synced",
+      lost: [{ id: "bad" }],
+    });
+    expect(first.storage.queues.get("u1")).toEqual([]);
+  });
+
+  it("says why when an undo is no longer possible", async () => {
+    const { engine, server } = setup();
+    await engine.start();
+    engine.dispatch(add(engine, "Gone soon"), "Added task");
+    await engine.sync();
+    const id = [...engine.state.task.keys()][0] ?? "";
+    server.apply({ id: "purge", type: "purge", kind: "task", entityId: id });
+    await engine.sync();
+    expect(engine.undo()).toMatchObject({
+      kind: "failed",
+      label: "Added task",
+    });
   });
 
   it("notifies subscribers until they unsubscribe or the engine stops", async () => {

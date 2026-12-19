@@ -117,6 +117,24 @@ describe("sending pushes", () => {
 });
 
 describe("the web push sender", () => {
+  it.each(["https://localhost/x", "https://10.0.0.8/x"])(
+    "does not reach into the server's network at %s",
+    async (endpoint) => {
+      const sender = new WebPushSender("https://example.com");
+      const device = {
+        endpoint,
+        p256dh: sender.generateKeys().publicKey,
+        auth: Buffer.alloc(16, 1).toString("base64url"),
+      };
+      const error: unknown = await sender
+        .send(device, "{}", sender.generateKeys())
+        .catch((reason: unknown) => reason);
+      expect(error).toMatchObject({
+        cause: { message: expect.stringContaining("own network") as string },
+      });
+    },
+  );
+
   it("makes usable keys and reports a service it cannot reach", async () => {
     // A port that was just closed refuses connections at once.
     const server = createServer();

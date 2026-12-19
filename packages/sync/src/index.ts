@@ -13,7 +13,8 @@ export {
 } from "./access.js";
 export * from "./actions/index.js";
 export * from "./foreign/index.js";
-export { applyCommand, inverseOf, type Applied } from "./apply.js";
+export { applyCommand, holdsLive, type Applied } from "./apply.js";
+export { doneOf, undoCommands, type Done, type UndoContext } from "./undo.js";
 export {
   ARCHIVE_VERSION,
   archiveEntities,
@@ -44,6 +45,7 @@ export {
   teamSchema,
   templateSchema,
   viewSchema,
+  attachmentSchema,
   commentSchema,
   notificationSchema,
   displaySchema,

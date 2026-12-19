@@ -3,6 +3,7 @@
 import { TimeZone, type ProgressPlan, type Weekday } from "@waymark/core";
 import { z } from "zod";
 
+import { isoDate } from "./schemas.js";
 import type { WorkspaceState } from "./state.js";
 
 /** Minutes before the due time when the automatic reminder goes off, unless changed. */
@@ -68,14 +69,13 @@ export function timeZoneOf(state: WorkspaceState): TimeZone {
   }
 }
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const goalCount = z.number().int().min(0).max(999);
 
 /** What the `progress` setting holds, as JSON. */
 const progressSchema = z.object({
   on: z.boolean(),
   goals: z
-    .array(z.object({ from: day, daily: goalCount, weekly: goalCount }))
+    .array(z.object({ from: isoDate, daily: goalCount, weekly: goalCount }))
     .min(1),
   daysOff: z.array(
     z
@@ -85,7 +85,7 @@ const progressSchema = z.object({
       .max(6)
       .transform((value) => value as Weekday),
   ),
-  breaks: z.array(z.object({ from: day, to: day.nullable() })),
+  breaks: z.array(z.object({ from: isoDate, to: isoDate.nullable() })),
 });
 
 /** A person's plan, and whether they want to see progress at all. */

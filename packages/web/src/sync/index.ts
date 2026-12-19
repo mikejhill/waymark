@@ -6,11 +6,13 @@ export {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type Seen,
   type Person,
   type PushRegistration,
   type SendResult,
   type SessionInfo,
   type SessionUser,
+  type Saved,
   type Snapshot,
   type SnapshotStorage,
   type Timers,
@@ -23,10 +25,12 @@ export {
   type Webhook,
   type WebhookAction,
 } from "./ports.js";
+export type { LostChange } from "./lost-change.js";
 export {
   SyncEngine,
   type DispatchResult,
   type EngineOptions,
   type SyncState,
   type SyncStatus,
+  type UndoResult,
 } from "./sync-engine.js";

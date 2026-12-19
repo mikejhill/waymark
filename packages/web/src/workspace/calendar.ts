@@ -16,6 +16,7 @@ import {
   type ActionContext,
   type Command,
   isActiveTask,
+  isMine,
   updateTask,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -187,7 +188,9 @@ export function calendarTray(
   const everywhere =
     ref.kind === "builtin" && (ref.id === "today" || ref.id === "upcoming");
   const pool = everywhere
-    ? [...state.task.values()].filter((task) => isActiveTask(state, task))
+    ? [...state.task.values()].filter(
+        (task) => isActiveTask(state, task) && isMine(state, task),
+      )
     : open;
   return {
     overdue: sortTasks(

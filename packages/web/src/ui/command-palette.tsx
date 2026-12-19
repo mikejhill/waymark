@@ -121,6 +121,9 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     const move = MOVES.get(event.key);
     if (move !== undefined) {
       event.preventDefault();

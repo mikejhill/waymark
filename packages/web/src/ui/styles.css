@@ -1787,6 +1787,53 @@ code.query-chip {
   font-weight: 650;
 }
 
+/* Changes that were not kept stay on screen until they are dismissed */
+.lost {
+  position: fixed;
+  top: var(--space-4);
+  inset-inline-end: var(--space-4);
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  max-height: 60vh;
+  overflow: auto;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-inline-start: 4px solid var(--danger);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+
+.lost h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lost ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lost li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.lost li strong {
+  white-space: pre-line;
+}
+
+.lost li span {
+  color: var(--ink-2);
+}
+
 /* Sign in and first run */
 
 .auth,
