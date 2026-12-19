@@ -3,7 +3,7 @@
 **Waymark** is a marker along a trail that shows the way forward. Each task is a
 waymark: a small, visible step on the path you are taking. The mark is two trail
 blazes on a forest field: the cream blaze you have reached and the green one ahead.
-The interface uses the same language; see the [visual language](../design/visual-language.md).
+The interface around it is neutral; see the [design guide](../design/design-guide.md).
 
 ## Assets
 

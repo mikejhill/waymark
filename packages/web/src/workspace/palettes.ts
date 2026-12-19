@@ -1,4 +1,4 @@
-/** @file The color schemes a person can choose, each with a light and a dark side (docs/design/visual-language.md). */
+/** @file The color schemes a person can choose, each with a light and a dark side (docs/design/design-guide.md). */
 
 /** The custom properties a palette sets; priorities and spacing stay the same in all of them. */
 export const PALETTE_TOKENS = [

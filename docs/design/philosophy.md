@@ -77,6 +77,25 @@ Every task attribute has a text form, and the text form parses back to the same
 task. A list can be opened as plain text, edited in bulk, and saved. This rules out
 attributes that can only be set through the interface.
 
+## Experience Principles
+
+The principles above say what Waymark does. These say how using it feels. The
+[design guide](design-guide.md) turns them into rules, and the [user flows](user-flows.md)
+show them at work.
+
+- **E1. The list is the page.** Tasks get the space and the contrast. Everything
+  around them is quieter than they are. This rules out decoration.
+- **E2. Frequency decides the place.** What is used daily is visible, what is used
+  monthly is in a menu, and what is used once is in Settings. This rules out adding a
+  link to the sidebar because a feature is new.
+- **E3. Show it and say it.** Every field has a control that can be found by looking,
+  as well as a way to type it. This rules out features that need the manual.
+- **E4. Never take the page away.** Adding, finding, and changing happen beside the
+  work, not on top of it. This rules out modal dialogs.
+- **E5. Act on what the person is looking at.** Keys follow the pointer, a drag moves
+  everything that is selected, and a change shows where it happened. This rules out
+  actions whose target has to be guessed.
+
 ## Architecture
 
 A TypeScript workspace. The domain core is pure and shared by the server and the

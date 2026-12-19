@@ -65,24 +65,6 @@ evidence column live in each package's `tests/` folder.
 
 ## Visual Design
 
-The full rules, tokens, and their reasons are in the [visual language](visual-language.md).
-
-- **Theme.** Paper and ink in light mode, the same trail at night in dark mode, following
-  the operating system live. Both themes share the layout; the legend sidebar is dark in
-  both. Five more palettes change the colors, never the layout or the priority paints.
-- **Color.** Ink first, paint rarely. Trail Green (`#14773C` light, `#5FDC7A` dark) marks
-  focus, the active place, and primary actions. Priority uses ember, ochre, and slate with
-  a bar whose length also shows the priority. Overdue uses ember and its own leg. Dates are
-  words in ink, never colored by how soon they are.
-- **Shape.** Tasks are waymarks on a dashed trail line; each has a square
-  checkbox with a faint check, filled green when done. No dividers between rows.
-- **Type.** View titles in Fraunces at 28 px; body in the system UI font at 15 px; details
-  at 13 px; queries, typed dates, and keys in the system monospace font.
-- **Spacing.** A 4, 8, 12, 16, 24, 32 px scale. Controls are 36 or 28 px tall, so rows of
-  them line up.
-- **Layout.** Legend sidebar, route, and an optional field card on the right. Below 760 px
-  the legend folds into a bar with a Menu button and the field card covers the screen.
-- **Interface text.** Title Case for titles, buttons, labels, and status values
-  (`Synced`, `Sign Out`, `Save as View`); sentence case for menu items (`Add section`), hints, errors, and
-  empty states. Product names keep their casing. One term per concept: a task is a _task_,
-  a saved query is a _view_, deleted items go to the _Trash_.
+The [design guide](design-guide.md) holds every rule for color, type, shape, movement, words, and
+dates. In short: neutral surfaces, one accent, one sans-serif, flat controls, and no modal dialogs.
+The [user flows](user-flows.md) say which paths must stay short.
