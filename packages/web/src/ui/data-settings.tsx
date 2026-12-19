@@ -1,11 +1,12 @@
-/** @file The Your Data dialog: take everything out, add an export, and see the server's backups. */
+/** @file Your Data settings: take everything out, add an export, and see the server's backups. */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
+import type { WorkspaceState } from "@waymark/sync";
+
 import type { BackupReport, ImportSummary } from "../sync/index.js";
+import { dateTextOf } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { Backdrop } from "./overlays.js";
 import { useSyncStatus } from "./workspace-store.js";
 
 /** What the app can do with everything at once. */
@@ -16,15 +17,6 @@ export interface DataActions {
   readonly backups: () => Promise<BackupReport>;
   /** Make a backup now. */
   readonly makeBackup: () => Promise<BackupReport>;
-}
-
-/** Dialog settings. */
-export interface DataDialogProps {
-  readonly userId: string;
-  /** True for the server's owner, who also sees backups. */
-  readonly owner: boolean;
-  readonly data: DataActions;
-  readonly onClose: () => void;
 }
 
 /** A count with its noun. */
@@ -136,6 +128,7 @@ function Transfer(props: {
 
 /** The server's backups, and a button to make one. */
 function Backups(props: {
+  readonly state: WorkspaceState;
   readonly data: DataActions;
   readonly onError: (message: string | null) => void;
 }): ReactElement | null {
@@ -176,10 +169,7 @@ function Backups(props: {
               {report.backups.map(({ name, at, size }) => (
                 <li key={name}>
                   <time dateTime={at}>
-                    {new Date(at).toLocaleString(undefined, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+                    {dateTextOf(props.state).moment(new Date(at))}
                   </time>
                   <span className="hint">{sizeText(size)}</span>
                 </li>
@@ -205,44 +195,25 @@ function Backups(props: {
   );
 }
 
-/** The dialog. */
-export function DataDialog(props: DataDialogProps): ReactElement {
-  const { onClose } = props;
+/** Everything out, in, and kept safe. */
+export function DataSettings(props: {
+  readonly data: DataActions;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const { user } = useController();
   const [error, setError] = useState<string | null>(null);
-  const close = useFocusOnMount<HTMLButtonElement>();
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
   return (
-    <Backdrop onClose={onClose}>
-      <div
-        className="dialog people data"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your Data"
-      >
-        <h2>Your Data</h2>
-        <Transfer userId={props.userId} data={props.data} onError={setError} />
-        {props.owner ? <Backups data={props.data} onError={setError} /> : null}
-        {error === null ? null : (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button ref={close} type="button" className="plain" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </Backdrop>
+    <div className="people data">
+      <Transfer userId={user.id} data={props.data} onError={setError} />
+      {/* The owner also sees the server's backups. */}
+      {user.owner ? (
+        <Backups data={props.data} state={props.state} onError={setError} />
+      ) : null}
+      {error === null ? null : (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

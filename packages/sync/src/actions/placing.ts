@@ -1,6 +1,6 @@
 /** @file Putting a task somewhere: in a project, a section, or under another task, at a place among its siblings. */
 
-import { compareKeys, keyBetween, type Task } from "@waymark/core";
+import { compareKeys, keysBetween, type Task } from "@waymark/core";
 
 import type { Command } from "../commands.js";
 import { updateTask, type ActionContext } from "./actions.js";
@@ -49,12 +49,11 @@ export function keyBefore(
     .slice(at)
     .filter((task) => lower !== null && task.order <= lower);
   const upper = siblings[at + tied.length]?.order ?? null;
-  const order = keyBetween(lower, upper);
-  let last = order;
-  const moved = tied.map((task) => {
-    last = keyBetween(last, upper);
-    return { task, order: last };
-  });
+  const [order = "", ...rest] = keysBetween(lower, upper, tied.length + 1);
+  const moved = tied.map((task, place) => ({
+    task,
+    order: rest[place] ?? order,
+  }));
   return { order, moved };
 }
 

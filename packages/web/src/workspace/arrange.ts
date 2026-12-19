@@ -17,7 +17,7 @@ import {
 import type { WorkspaceState } from "@waymark/sync";
 
 import { assigneeName } from "./people.js";
-import { dayHeading } from "./display.js";
+import { dateTextOf } from "./date-text.js";
 import {
   isRecord,
   newestFirst,
@@ -130,7 +130,7 @@ function dateSlot(task: Task, context: GroupContext): Slot {
   }
   return {
     key: date,
-    title: dayHeading(parseIsoDate(date), context.today),
+    title: dateTextOf(context.state).heading(parseIsoDate(date), context.today),
     rank: `1${date}`,
     drop: { kind: "date", date },
   };

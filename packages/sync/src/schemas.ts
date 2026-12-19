@@ -281,6 +281,8 @@ export const settingSchema = z.object({
     "progress",
     "theme",
     "palette",
+    "dateFormat",
+    "motion",
   ]),
   value: z.string().max(8192),
 }) satisfies z.ZodType<Setting>;

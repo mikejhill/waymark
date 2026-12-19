@@ -1,6 +1,6 @@
 /** @file Moving tasks by hand: drag and drop between groups, and keyboard moves (P5). */
 
-import { type Task } from "@waymark/core";
+import { keysBetween, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
@@ -11,9 +11,20 @@ import {
   siblingsAt,
   type Spot,
   updateTask,
+  type WorkspaceState,
 } from "@waymark/sync";
 
 import type { DropTarget, TaskGroup } from "./views.js";
+
+/** Tasks that are not under another of the tasks: the ones a move or delete acts on directly. */
+export function topmost(state: WorkspaceState, tasks: readonly Task[]): Task[] {
+  const ids = new Set(tasks.map((task) => task.id));
+  const isUnder = ({ parentId }: Task): boolean => {
+    const parent = parentId === null ? undefined : state.task.get(parentId);
+    return parent !== undefined && (ids.has(parent.id) || isUnder(parent));
+  };
+  return tasks.filter((task) => !isUnder(task));
+}
 
 /** The spot a drop lands in: beside the task dropped on, else at the group's top level. */
 function spotFor(
@@ -48,32 +59,78 @@ function relabel(
   return [...kept, to];
 }
 
-/** Commands for a drop into a project section, beside the task dropped on. */
-function dropInSection(
+/**
+ * Commands putting tasks in a spot one after another, before a sibling or last. Their keys
+ * are worked out together, so that many tasks in one place still get short ones.
+ */
+function placeAll(
   context: ActionContext,
-  task: Task,
-  target: Extract<DropTarget, { kind: "section" }>,
+  tasks: readonly Task[],
+  spot: Spot,
   beforeId: string | null,
 ): Command[] {
-  const before =
-    beforeId === null ? undefined : context.state.task.get(beforeId);
-  return placeAt(context, task, spotFor(target, before), beforeId);
+  const moving = new Set(tasks.map((task) => task.id));
+  if (isWithin(context, spot.parentId, moving)) {
+    return [];
+  }
+  const all = siblingsAt(context, spot, "");
+  const at =
+    beforeId === null
+      ? all.length
+      : all.findIndex((task) => task.id === beforeId);
+  // Dropped on one of their own, they land before the next one that stays.
+  const anchor =
+    all.slice(at === -1 ? all.length : at).find((task) => !moving.has(task.id))
+      ?.id ?? null;
+  const staying = all.filter((task) => !moving.has(task.id));
+  const { order, moved } = keyBefore(staying, anchor);
+  const next =
+    moved.find(({ task }) => task.id === anchor)?.order ??
+    staying.find((task) => task.id === anchor)?.order ??
+    null;
+  const orders = [order, ...keysBetween(order, next, tasks.length - 1)];
+  return [
+    ...makeRoom(context, moved),
+    ...tasks.flatMap((task, index) =>
+      updateTask(context, task, { ...spot, order: orders[index] ?? order }),
+    ),
+  ];
 }
 
-/** Commands for a drop into another project's group: the task goes last at its top level. */
-export function dropInProject(
+/** Whether a task is one of some tasks, or under one of them. */
+function isWithin(
+  context: ActionContext,
+  taskId: string | null,
+  ids: ReadonlySet<string>,
+): boolean {
+  if (taskId === null) {
+    return false;
+  }
+  const parentId = context.state.task.get(taskId)?.parentId ?? null;
+  return ids.has(taskId) || isWithin(context, parentId, ids);
+}
+
+/** Commands for a drop into another project's group: the tasks go last at its top level. */
+function dropInProject(
+  context: ActionContext,
+  tasks: readonly Task[],
+  projectId: string,
+): Command[] {
+  return placeAll(
+    context,
+    tasks.filter((task) => task.projectId !== projectId),
+    { projectId, sectionId: null, parentId: null },
+    null,
+  );
+}
+
+/** Commands putting a task last in another project. */
+export function moveToProject(
   context: ActionContext,
   task: Task,
   projectId: string,
 ): Command[] {
-  return task.projectId === projectId
-    ? []
-    : placeAt(
-        context,
-        task,
-        { projectId, sectionId: null, parentId: null },
-        null,
-      );
+  return dropInProject(context, [task], projectId);
 }
 
 /** Commands giving a task to a member of its project, or to anyone. */
@@ -90,6 +147,12 @@ export function assign(
     : updateTask(context, task, { assigneeId: userId });
 }
 
+/** A dragged task and the group it was dragged out of. */
+export interface Dragged {
+  readonly task: Task;
+  readonly from: TaskGroup | undefined;
+}
+
 /** Commands for dropping a task into a group, before another task or at the end. */
 export function dropTask(
   context: ActionContext,
@@ -98,19 +161,57 @@ export function dropTask(
   to: TaskGroup,
   beforeId: string | null,
 ): Command[] {
+  return beforeId === task.id
+    ? []
+    : dropTasks(context, [{ task, from }], to, beforeId);
+}
+
+/** Commands for dropping several tasks into a group, keeping their order. Sub-tasks follow their parents. */
+export function dropTasks(
+  context: ActionContext,
+  dragged: readonly Dragged[],
+  to: TaskGroup,
+  beforeId: string | null,
+): Command[] {
   const target = to.drop;
-  if (target === undefined || beforeId === task.id) {
+  if (target === undefined) {
     return [];
   }
+  const tasks = dragged.map(({ task }) => task);
+  if (target.kind === "section") {
+    const before =
+      beforeId === null ? undefined : context.state.task.get(beforeId);
+    return placeAll(
+      context,
+      topmost(context.state, tasks),
+      spotFor(target, before),
+      beforeId,
+    );
+  }
+  if (target.kind === "project") {
+    return dropInProject(
+      context,
+      topmost(context.state, tasks),
+      target.projectId,
+    );
+  }
+  return dragged.flatMap(({ task, from }) =>
+    becoming(context, task, from, target),
+  );
+}
+
+/** Commands giving a task what a group stands for, wherever the task itself stays. */
+function becoming(
+  context: ActionContext,
+  task: Task,
+  from: TaskGroup | undefined,
+  target: Exclude<DropTarget, { kind: "section" | "project" }>,
+): Command[] {
   switch (target.kind) {
-    case "section":
-      return dropInSection(context, task, target, beforeId);
     case "date":
       return dueOn(context, task, target.date);
     case "priority":
       return updateTask(context, task, { priority: target.priority });
-    case "project":
-      return dropInProject(context, task, target.projectId);
     case "assignee":
       return assign(context, task, target.userId);
     case "label":

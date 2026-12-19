@@ -21,7 +21,8 @@ function valueOf(
     | "email"
     | "dailyPlan"
     | "mutedNews"
-    | "progress",
+    | "progress"
+    | "dateFormat",
 ): string | undefined {
   const setting = state.setting.get(id);
   return setting?.deletedAt === null ? setting.value : undefined;
@@ -53,6 +54,11 @@ export function dailyPlanOf(state: WorkspaceState): string | null {
 /** The kinds of news the user does not want to be told. */
 export function mutedNewsOf(state: WorkspaceState): ReadonlySet<string> {
   return new Set((valueOf(state, "mutedNews") ?? "").split(","));
+}
+
+/** How a typed `3/4` is read: 3 April once the account writes the day first. */
+export function dateOrderOf(state: WorkspaceState): "mdy" | "dmy" {
+  return valueOf(state, "dateFormat") === "day-first" ? "dmy" : "mdy";
 }
 
 /** The account's time zone name, or null when it was never set. */

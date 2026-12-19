@@ -5,7 +5,7 @@ import type { TokenKind } from "@waymark/core";
 /** One thing a task line understands. */
 export interface SyntaxRow {
   readonly kind: TokenKind;
-  /** What to type, as short as the legend needs it. */
+  /** What to type, as short as the list of signs needs it. */
   readonly type: string;
   /** A word for it, when what is typed does not say. */
   readonly word?: string;
@@ -114,7 +114,14 @@ export const FILTER_EXAMPLES: readonly FilterRow[] = [
   { query: "no date & !subtask", meaning: "Tasks nobody has planned yet" },
   { query: "date before: aug 1", meaning: "Due before a day" },
   { query: "deadline: friday", meaning: "With a deadline on a day" },
-  { query: "search: plumber", meaning: "With a word in the title or comments" },
+  {
+    query: "search: plumber",
+    meaning: "With a word in the title, notes, or comments",
+  },
+  {
+    query: 'search: "call the plumber"',
+    meaning: "With these words in this order",
+  },
   { query: "(p1 | p2) & /Supplies", meaning: "Parentheses group conditions" },
   { query: "overdue, today, p1", meaning: "Commas show separate lists" },
 ];
@@ -132,9 +139,10 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: "tasks",
     title: "Working with Tasks",
     points: [
-      "Press a task to open its details: the line it was typed as, a description, sub-tasks, and comments with files.",
+      "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
       "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
-      "Shift and click marks several tasks, to finish, move, label, or plan them together.",
+      "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
+      "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
       "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
     ],
   },
@@ -144,8 +152,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     points: [
       "A project holds tasks and can have sections. A task that names no project goes to the project you are in, or to your Inbox.",
       "Labels cut across projects. Press one in the sidebar to see every task that has it.",
-      "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files.",
-      "Edit as text, also under More, changes a whole list line by line. Pasting several lines into the Add Task field adds them all.",
+      "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
+      "Edit as text, also under More, changes a whole list line by line. Pasting several lines where you add a task adds them all.",
     ],
   },
   {
@@ -155,15 +163,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
       "Drag a task to reorder it, or into another section, day, or column.",
       "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
-      "The Inbox, Today, Upcoming, a project, a label, or a saved view can be the one Waymark opens to: choose Set as home under More.",
+      "The Inbox, Today, Upcoming, a project, a label, or a saved view can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
     ],
   },
   {
     id: "reminders",
     title: "Reminders and Notifications",
     points: [
-      "A task with a time reminds you 30 minutes before. Change that or turn it off under Notifications.",
-      "Notifications is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
+      "A task with a time reminds you 30 minutes before. Change that or turn it off in Settings, under Notifications.",
+      "That is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
       "A reminder can be snoozed, and stays in the list until you dismiss it.",
     ],
   },
@@ -171,7 +179,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: "sharing",
     title: "Sharing and Teams",
     points: [
-      "The owner of this server invites people: press your name in the sidebar.",
+      "The owner of this server invites people in Settings, under People.",
       "Share, at the top of a project, lets someone edit, comment, or only look.",
       "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
     ],
@@ -190,8 +198,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     title: "Your Data and Other Programs",
     points: [
       "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
-      "Your Data has an export of everything, imports from other task managers, and the server's daily backups.",
-      "Integrations has a calendar link, API tokens, webhooks, and addresses that turn email into tasks.",
+      "Your Data, in Settings, has an export of everything, imports from other task managers, and the server's daily backups.",
+      "Integrations, in Settings, has API tokens, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
     ],
   },
 ];

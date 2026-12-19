@@ -4,8 +4,8 @@ import { useState, type ReactElement, type SubmitEvent } from "react";
 
 import type { TokenAccess } from "../sync/index.js";
 import { useController } from "./controller.js";
+import { useDates } from "./dates.js";
 import {
-  dayText,
   EndButton,
   IntegrationSection,
   SecretField,
@@ -65,6 +65,7 @@ function NewToken(props: {
 /** Make, list, and revoke tokens. */
 export function TokenSettings(): ReactElement {
   const { tokens, notify } = useController();
+  const dates = useDates();
   const { items, error, run } = useServerList(tokens.list);
   const [secret, setSecret] = useState<string | null>(null);
   const create = async (name: string, access: TokenAccess): Promise<void> => {
@@ -90,8 +91,8 @@ export function TokenSettings(): ReactElement {
                 {access === "write" ? "Read and Change" : "Read Only"}
                 {" · "}
                 {lastUsedAt === null
-                  ? `Made ${dayText(createdAt)}, never used`
-                  : `Last used ${dayText(lastUsedAt)}`}
+                  ? `Made ${dates.day(new Date(createdAt))}, never used`
+                  : `Last used ${dates.day(new Date(lastUsedAt))}`}
               </span>
             </div>
             <div className="template-actions">

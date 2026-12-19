@@ -236,12 +236,15 @@ function descendantsOf(state: WorkspaceState, taskId: string): Task[] {
   ]);
 }
 
-/** Commands applying an edited task line to a task (P8). */
-export function editTaskLine(
+/** Fields of a task to change. */
+type TaskChanges = Extract<UpdateTarget, { kind: "task" }>["changes"];
+
+/** What a whole task line says about a task, and commands for labels that are new. */
+function lineChanges(
   context: ActionContext,
   task: Task,
   draft: TaskDraft,
-): Command[] {
+): { readonly changes: TaskChanges; readonly commands: readonly Command[] } {
   const labels = ensureLabels(context, draft.labels);
   const named =
     draft.projectName === null
@@ -257,16 +260,14 @@ export function editTaskLine(
           draft.sectionName,
           task.sectionId,
         )?.id ?? null);
-  const moved = projectId !== task.projectId;
-  const changes: UpdateTarget = {
-    kind: "task",
-    id: task.id,
+  return {
+    commands: labels.commands,
     changes: {
       title: draft.title,
       priority: draft.priority ?? 4,
       projectId,
       sectionId,
-      parentId: moved ? null : task.parentId,
+      parentId: projectId === task.projectId ? task.parentId : null,
       labels: labels.names,
       assigneeId: assigneeIn(context.state, projectId, draft.assigneeName),
       due: draft.due,
@@ -276,7 +277,45 @@ export function editTaskLine(
       uncompletable: draft.uncompletable,
     },
   };
-  return [...labels.commands, updateCommand(context, changes)];
+}
+
+/** What only makes sense together: a section, a parent, and a person belong to a project. */
+const PLACE: readonly (keyof TaskChanges)[] = [
+  "projectId",
+  "sectionId",
+  "parentId",
+  "assigneeId",
+];
+
+/**
+ * Commands applying an edited task line to a task (P8). Given the line as it was shown, only
+ * what was edited is written, so what changed elsewhere meanwhile stays.
+ */
+export function editTaskLine(
+  context: ActionContext,
+  task: Task,
+  draft: TaskDraft,
+  shown: TaskDraft | null = null,
+): Command[] {
+  const edited = lineChanges(context, task, draft);
+  const before =
+    shown === null ? null : lineChanges(context, task, shown).changes;
+  const differs = (name: keyof TaskChanges): boolean =>
+    before === null ||
+    JSON.stringify(edited.changes[name]) !== JSON.stringify(before[name]);
+  const moved = differs("projectId") || differs("sectionId");
+  const changes = Object.fromEntries(
+    Object.entries(edited.changes).filter(([name]) => {
+      const field = name as keyof TaskChanges;
+      return differs(field) || (moved && PLACE.includes(field));
+    }),
+  );
+  return Object.keys(changes).length === 0
+    ? []
+    : [
+        ...edited.commands,
+        updateCommand(context, { kind: "task", id: task.id, changes }),
+      ];
 }
 
 /** An `update` command. */

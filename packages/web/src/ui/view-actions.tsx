@@ -1,6 +1,6 @@
 /** @file The buttons in a view's header: Share and Display, with everything used less often under More. */
 
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import type { Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -22,9 +22,9 @@ import {
 import { useController } from "./controller.js";
 import { DisplayMenu } from "./display-menu.js";
 import { InlineInput } from "./inline-input.js";
-import { FromTemplateDialog, ListItems } from "./list-menu.js";
+import { ListItems } from "./list-menu.js";
 import { Menu } from "./menu.js";
-import { ShareButton } from "./share-dialog.js";
+import { ShareMenu } from "./share-menu.js";
 import {
   DeleteTeam,
   OfferSelect,
@@ -42,6 +42,7 @@ export interface ViewActionsProps {
   /** The project the view lists: a project of its own, or the Inbox. */
   readonly project: Project | null;
   readonly onEditText: () => void;
+  readonly onTemplate: () => void;
 }
 
 /** What every group of menu items needs. */
@@ -146,20 +147,23 @@ function ProjectItems(
   const controller = useController();
   const { project, state, close } = props;
   const { id, name, isInbox } = project;
+  const open = project.archivedAt === null;
   return (
     <>
-      <InlineInput
-        label="Add section"
-        className="menu-item"
-        placeholder="Section name"
-        onSubmit={(text) => {
-          controller.run(
-            addSection(controller.context(), id, text),
-            "Added section",
-          );
-          close();
-        }}
-      />
+      {open ? (
+        <InlineInput
+          label="Add section"
+          className="menu-item"
+          placeholder="Section name"
+          onSubmit={(text) => {
+            controller.run(
+              addSection(controller.context(), id, text),
+              "Added section",
+            );
+            close();
+          }}
+        />
+      ) : null}
       {isInbox ? null : (
         <InlineInput
           label="Rename"
@@ -175,16 +179,18 @@ function ProjectItems(
           }}
         />
       )}
-      <button
-        type="button"
-        className="menu-item"
-        onClick={() => {
-          close();
-          props.onEditText();
-        }}
-      >
-        Edit as text
-      </button>
+      {open ? (
+        <button
+          type="button"
+          className="menu-item"
+          onClick={() => {
+            close();
+            props.onEditText();
+          }}
+        >
+          Edit as text
+        </button>
+      ) : null}
       {isInbox ? null : <PlaceSelect project={project} state={state} />}
     </>
   );
@@ -206,7 +212,9 @@ function EndingItems(props: {
           const archived = project.archivedAt === null;
           controller.run(
             setArchived(controller.context(), project.id, archived),
-            archived ? `Archived ${project.name}` : `Restored ${project.name}`,
+            archived
+              ? `Archived ${project.name}`
+              : `Unarchived ${project.name}`,
           );
           close();
         }}
@@ -246,7 +254,7 @@ function HistoryItem(props: { readonly id: string }): ReactElement {
 }
 
 /** Whether the reader may archive or delete a project. */
-function mayEnd(state: WorkspaceState, project: Project): boolean {
+export function mayEnd(state: WorkspaceState, project: Project): boolean {
   // A team's editors share the shelf; a project shared by itself is its owner's to end.
   return (
     !project.isInbox &&
@@ -257,10 +265,7 @@ function mayEnd(state: WorkspaceState, project: Project): boolean {
 
 /** Everything under More for a project or the Inbox. */
 function ProjectParts(
-  props: ItemsProps & {
-    readonly project: Project;
-    readonly onTemplate: () => void;
-  },
+  props: ItemsProps & { readonly project: Project },
 ): ReactElement {
   const { project, state, close } = props;
   return (
@@ -301,9 +306,7 @@ function TeamParts(
 }
 
 /** The More button, absent when there is nothing under it. */
-function MoreMenu(
-  props: ViewActionsProps & { readonly onTemplate: () => void },
-): ReactElement | null {
+function MoreMenu(props: ViewActionsProps): ReactElement | null {
   const { viewRef, state, project } = props;
   const hasPlace =
     favoriteTarget(state, viewRef) !== null || canBeHome(state, viewRef);
@@ -337,7 +340,7 @@ function Sharing(props: ViewActionsProps): ReactElement | null {
   if (viewRef.kind === "team") {
     const team = state.team.get(viewRef.id);
     return team === undefined ? null : (
-      <ShareButton
+      <ShareMenu
         space={{ kind: "team", id: team.id, name: team.name }}
         state={state}
       />
@@ -346,7 +349,7 @@ function Sharing(props: ViewActionsProps): ReactElement | null {
   return project === null ||
     project.isInbox ||
     (project.teamId ?? null) !== null ? null : (
-    <ShareButton
+    <ShareMenu
       space={{ kind: "project", id: project.id, name: project.name }}
       state={state}
     />
@@ -355,31 +358,14 @@ function Sharing(props: ViewActionsProps): ReactElement | null {
 
 /** The buttons in a view's header. */
 export function ViewActions(props: ViewActionsProps): ReactElement {
-  const { project, state } = props;
-  const [choosing, setChoosing] = useState(false);
   return (
     <div className="view-actions">
       <Sharing {...props} />
       {props.viewKey === null ? null : (
         <DisplayMenu viewKey={props.viewKey} options={props.display} />
       )}
-      <MoreMenu
-        // A menu left open does not follow the reader to another view.
-        key={hashOf(props.viewRef)}
-        {...props}
-        onTemplate={() => {
-          setChoosing(true);
-        }}
-      />
-      {choosing && project !== null ? (
-        <FromTemplateDialog
-          project={project}
-          state={state}
-          onClose={() => {
-            setChoosing(false);
-          }}
-        />
-      ) : null}
+      {/* A menu left open does not follow the reader to another view. */}
+      <MoreMenu key={hashOf(props.viewRef)} {...props} />
     </div>
   );
 }

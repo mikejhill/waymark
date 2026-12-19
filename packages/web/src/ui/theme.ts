@@ -8,6 +8,7 @@ import {
   hasLook,
   lookOf,
   lookText,
+  motionOf,
   markSvg,
   PALETTE_TOKENS,
   paletteOf,
@@ -77,10 +78,9 @@ export function applyLook(look: Look): void {
     const [light, dark] = palette.colors[token];
     root.style.setProperty(token, `light-dark(${light}, ${dark})`);
   }
-  root.style.setProperty("--accent-bright", palette.colors["--accent"][1]);
   document
     .querySelector("meta[name='theme-color']")
-    ?.setAttribute("content", palette.colors["--legend"][0]);
+    ?.setAttribute("content", palette.mark[0]);
   showIcon(markSvg(palette));
 }
 
@@ -94,6 +94,10 @@ export function useAccountLook(
   const chosen = hasLook(state);
   const text = lookText(lookOf(state));
   const followed = useRef(false);
+  const moving = motionOf(state);
+  useEffect(() => {
+    document.documentElement.dataset["motion"] = moving ? "on" : "off";
+  }, [moving]);
   useEffect(() => {
     // Until the account has arrived there is nothing to follow. After that, having nothing
     // chosen means the usual look, as when the first choice is undone.

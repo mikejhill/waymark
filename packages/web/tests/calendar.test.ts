@@ -11,6 +11,7 @@ import {
   calendarTray,
   lineContextFor,
   localDate,
+  dateTextIn,
   pageTitle,
   resize,
   resolveView,
@@ -74,14 +75,22 @@ describe("calendar pages", () => {
     ["week", 7, "2026-12-14", "2026-12-20"],
     ["month", 35, "2026-11-30", "2027-01-03"],
   ] as const)("a %s shows %i days", (span, length, first, last) => {
-    const dates = calendarDates(span, THURSDAY).map(formatIsoDate);
+    const dates = calendarDates(span, THURSDAY, 1).map(formatIsoDate);
     expect(dates).toHaveLength(length);
     expect([dates[0], dates.at(-1)]).toEqual([first, last]);
   });
 
+  it("starts weeks on Sunday where the month is written first", () => {
+    const { weekStart } = dateTextIn("month-first");
+    expect(
+      calendarDates("week", THURSDAY, weekStart).map(formatIsoDate)[0],
+    ).toBe("2026-12-13");
+    expect(dateTextIn("day-first").weekStart).toBe(1);
+  });
+
   it("shows six weeks when a month needs them", () => {
     expect(
-      calendarDates("month", { year: 2026, month: 8, day: 31 }),
+      calendarDates("month", { year: 2026, month: 8, day: 31 }, 1),
     ).toHaveLength(42);
   });
 
@@ -94,11 +103,11 @@ describe("calendar pages", () => {
   });
 
   it.each([
-    ["day", "17 Dec 2026"],
-    ["week", "14 Dec – 20 Dec 2026"],
+    ["day", "Dec 17, 2026"],
+    ["week", "Dec 13 – Dec 19, 2026"],
     ["month", "Dec 2026"],
   ] as const)("names a %s", (span, title) => {
-    expect(pageTitle(span, THURSDAY)).toBe(title);
+    expect(pageTitle(span, THURSDAY, dateTextIn("month-first"))).toBe(title);
   });
 });
 

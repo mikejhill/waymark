@@ -1,3 +1,3 @@
 /** @file Public surface of the ordering feature. */
 
-export { compareKeys, keyBetween } from "./order-key.js";
+export { compareKeys, keyBetween, keysBetween } from "./order-key.js";

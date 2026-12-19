@@ -9,7 +9,13 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Attachment, Priority, Task } from "@waymark/core";
+import {
+  sameDate,
+  type Attachment,
+  type PlainDate,
+  type Priority,
+  type Task,
+} from "@waymark/core";
 import {
   timeZoneNameOf,
   type Command,
@@ -25,7 +31,9 @@ import {
   bulkComplete,
   bulkDelete,
   bulkPriority,
+  chosenFormat,
   completedFor,
+  dateTextOf,
   displayOf,
   hashOf,
   homeView,
@@ -35,13 +43,20 @@ import {
   nextReminder,
   outdent,
   localDate,
+  REGIONAL_FORMAT,
   resolveView,
+  setSetting,
   setTimeZone,
   viewKey,
   viewOf,
   type ActionContext,
   type BulkResult,
+  type DisplayOptions,
+  type ResolvedView,
   type ShortcutAction,
+  calendarDates,
+  calendarDays,
+  calendarTray,
   type ViewRef,
 } from "../workspace/index.js";
 import { BulkBar } from "./bulk-bar.js";
@@ -60,26 +75,22 @@ import {
   type MailInActions,
   type WebhookActions,
 } from "./controller.js";
-import { IntegrationsPane } from "./integrations-pane.js";
-import { NotificationLayer } from "./notifications.js";
-import { DataDialog, type DataActions } from "./data-dialog.js";
+import type { DataActions } from "./data-settings.js";
+import { Drafts } from "./drafts.js";
+import { NotificationsPane, ReminderAlert } from "./notifications.js";
+import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
+import { usePointing, type Pointing } from "./pointing.js";
+import { QuickAdd } from "./quick-add.js";
+import { SettingsPane } from "./settings-pane.js";
+import { deviceTimeZone } from "./time-zone.js";
 import { HelpPane } from "./help-pane.js";
 import { HistoryPane } from "./history-pane.js";
 import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
-import { PeopleDialog } from "./people-dialog.js";
-import {
-  LostNotice,
-  ShortcutsDialog,
-  Toast,
-  type ToastMessage,
-} from "./overlays.js";
-import { deviceTimeZone } from "./reminder-settings.js";
+import { LostNotice, Toast, type ToastMessage } from "./overlays.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
 import { TemplatesPane } from "./templates-pane.js";
-import type { UnfinishedLine } from "./capture-line.js";
-import { ThemeLayer } from "./theme-dialog.js";
 import { useAccountLook } from "./theme.js";
 import { ViewPane } from "./view-pane.js";
 import {
@@ -126,6 +137,18 @@ function isTyping(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     (target.isContentEditable ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+/** True when Enter is for the control that has the focus, which it presses. A task under the pointer comes before one pressed earlier. */
+function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
+  if (event.key !== "Enter" || !(event.target instanceof Element)) {
+    return false;
+  }
+  const inList = event.target.closest("[data-task-id]") !== null;
+  return (
+    event.target.closest("a, button, summary") !== null &&
+    !(inList && pointing.taskId !== null)
   );
 }
 
@@ -195,11 +218,13 @@ function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return next;
 }
 
-/** The middle of the workspace: history, templates, integrations, progress, or the task view given as its child. */
+/** The middle of the workspace: a screen of its own kind, or the task view given as its child. */
 function Screen(props: {
   readonly viewRef: ViewRef;
   readonly state: WorkspaceState;
   readonly now: Date;
+  readonly data: DataActions;
+  readonly onSignOut: () => void;
   readonly children: ReactElement;
 }): ReactElement {
   const { viewRef, state, now, children } = props;
@@ -211,16 +236,80 @@ function Screen(props: {
       return <HistoryPane viewRef={viewRef} state={state} now={now} />;
     case "templates":
       return <TemplatesPane state={state} />;
-    case "integrations":
-      return <IntegrationsPane state={state} />;
+    case "notifications":
+      return <NotificationsPane state={state} />;
+    case "settings":
+      return (
+        <SettingsPane
+          section={viewRef.section}
+          state={state}
+          data={props.data}
+          onSignOut={props.onSignOut}
+        />
+      );
     case "help":
-      return <HelpPane />;
+      return <HelpPane part={viewRef.part} />;
     case "progress":
       return <ProgressPane state={state} now={now} />;
     case "trash":
     case "completed":
       return children;
   }
+}
+
+/** The tasks a view shows, each once though it can be in several groups, such as one per label. */
+function tasksOnScreen(
+  view: ResolvedView,
+  viewRef: ViewRef,
+  display: DisplayOptions,
+  state: WorkspaceState,
+  now: Date,
+  anchor: PlainDate,
+): Task[] {
+  const { layout } = display;
+  if (layout === "list" || layout === "board" || layout === "table") {
+    return [
+      ...new Set(
+        view.groups.flatMap((group) => group.nodes.map(({ task }) => task)),
+      ),
+    ];
+  }
+  const { weekStart } = dateTextOf(state);
+  const days = calendarDays(view, calendarDates(layout, anchor, weekStart));
+  const { overdue, undated } = calendarTray(
+    view,
+    viewRef,
+    state,
+    localDate(now),
+  );
+  const planned = days.flatMap(({ allDay, blocks }) => [
+    ...allDay,
+    ...blocks.map(({ task }) => task),
+  ]);
+  return [...new Set([...overdue, ...undated, ...planned])];
+}
+
+/** The day whose page a calendar shows: today, until it is turned to another for this view. */
+function useCalendarPage(
+  viewRef: ViewRef,
+  now: Date,
+): { readonly anchor: PlainDate; readonly turn: (to: PlainDate) => void } {
+  const [turned, setTurned] = useState<{
+    readonly view: string;
+    readonly date: PlainDate;
+  } | null>(null);
+  const here = hashOf(viewRef);
+  const today = useMemo(() => localDate(now), [now]);
+  const turn = (to: PlainDate): void => {
+    // Following today again keeps the page right past midnight.
+    setTurned(sameDate(to, today) ? null : { view: here, date: to });
+  };
+  return { anchor: turned?.view === here ? turned.date : today, turn };
+}
+
+/** Which list is shown, to start afresh with another; a query edited in place is still the same one. */
+function listKey(ref: ViewRef): string {
+  return ref.kind === "query" ? "query" : hashOf(ref);
 }
 
 /** The signed-in screen. */
@@ -233,20 +322,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [viewRef, navigate] = useViewRef();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [marks, setMarks] = useState<ReadonlySet<string>>(() => new Set());
-  const [unfinished, setUnfinished] = useState<UnfinishedLine>({
-    text: "",
-    disabled: [],
-  });
+  const [drafts] = useState(() => new Drafts());
   const [openId, setOpenId] = useState(taskFromAddress);
   useOpenFromNotification(setOpenId);
   const [palette, setPalette] = useState(false);
-  const [help, setHelp] = useState(false);
-  const [notifications, setNotifications] = useState(false);
-  const [people, setPeople] = useState(false);
-  const [data, setData] = useState(false);
-  const [theme, setTheme] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const captureRef = useRef<HTMLInputElement>(null);
   // Open the chosen home view when the app starts without a view in the address.
   const homeApplied = useRef(false);
   useEffect(() => {
@@ -259,30 +340,35 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     }
   }, [state]);
 
+  const { leaving, leave, stop } = useLeaving();
+  const shown = useMemo(() => withLeaving(state, leaving), [state, leaving]);
   const key = viewKey(state, viewRef);
   const display = displayOf(state, key);
   const view = useMemo(
     () =>
       arrange(
-        resolveView(state, viewRef, now),
+        resolveView(shown, viewRef, now),
         display,
-        display.showCompleted ? completedFor(state, viewRef, now) : [],
-        { state, today: localDate(now) },
+        display.showCompleted ? completedFor(shown, viewRef, now) : [],
+        { state: shown, today: localDate(now) },
       ),
-    [state, viewRef, now, display],
+    [shown, viewRef, now, display],
   );
+  const { anchor, turn } = useCalendarPage(viewRef, now);
   const visible = useMemo(
-    // A task can be in more than one group, such as one for each of its labels.
-    () => [
-      ...new Set(
-        view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
+    () =>
+      tasksOnScreen(view, viewRef, display, state, now, anchor).filter(
+        (task) => !leaving.has(task.id),
       ),
-    ],
-    [view],
+    [view, viewRef, display, state, now, anchor, leaving],
   );
   const marked = useMemo(
     () => visible.filter((task) => marks.has(task.id)),
     [visible, marks],
+  );
+  const markedIds = useMemo(
+    () => new Set(marked.map((task) => task.id)),
+    [marked],
   );
   const clearMarks = useCallback(() => {
     setMarks(new Set());
@@ -308,11 +394,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         label: string | null,
         options?: RunOptions,
       ) => {
+        // Nothing to do is not something to undo.
+        if (commands.length === 0) {
+          return true;
+        }
+        const before = engine.state;
         const result = engine.dispatch(commands, label);
         if (!result.ok) {
           notify(result.error);
           return false;
         }
+        leave(commands, before, engine.state);
         if (label !== null && options?.silent !== true) {
           notify(label, true);
         } else {
@@ -344,11 +436,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       user: props.user,
       people: props.people,
       sharing: props.sharing,
+      drafts,
     }),
     [
       engine,
       navigate,
       notify,
+      leave,
       props.upload,
       props.push,
       props.mail,
@@ -361,11 +455,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.user,
       props.people,
       props.sharing,
+      drafts,
     ],
   );
 
   const undo = useCallback(() => {
     const result = engine.undo();
+    stop();
     switch (result.kind) {
       case "nothing":
         notify("Nothing to undo.");
@@ -376,7 +472,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       case "failed":
         notify(`Couldn't undo "${result.label}": ${result.reason}`);
     }
-  }, [engine, notify]);
+  }, [engine, notify, stop]);
 
   const signOut = useCallback(() => {
     void onSignOut().then((problem) => {
@@ -387,25 +483,23 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   }, [onSignOut, notify]);
 
   const selected = visible.find((task) => task.id === selectedId);
+  const pointing = usePointing();
   const keyboard = useKeyboard({
+    pointing,
     visible,
     selected,
     marked,
     clearMarks,
     controller,
-    captureRef,
     undo,
     setPalette,
-    setHelp,
-    setNotifications,
+    setAdding,
     setOpenId,
   });
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
 
-  const dialogOpen = [palette, help, notifications, people, data, theme].some(
-    Boolean,
-  );
+  const panelOpen = palette || adding;
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -415,7 +509,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         ctrl: event.ctrlKey || event.metaKey,
         alt: event.altKey,
       };
-      if ((isTyping(event.target) && !press.ctrl) || dialogOpen) {
+      if (
+        // What has the focus took the key, as a month does with the arrows.
+        event.defaultPrevented ||
+        panelOpen ||
+        (isTyping(event.target) && !press.ctrl) ||
+        pressesControl(event, pointing)
+      ) {
         return;
       }
       const action = actionFor(press, afterG.current);
@@ -429,48 +529,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [keyboard, dialogOpen]);
+  }, [keyboard, panelOpen, pointing]);
 
   const openTask = openId === null ? undefined : state.task.get(openId);
   const commands: PaletteItem[] = [
     { id: "add", title: "Add a Task", hint: "Command", run: keyboard.addTask },
     { id: "undo", title: "Undo", hint: "Command", run: undo },
-    {
-      id: "notifications",
-      title: "Show Notifications",
-      hint: "Command",
-      run: keyboard.notifications,
-    },
-    {
-      id: "help",
-      title: "Show Keyboard Shortcuts",
-      hint: "Command",
-      run: keyboard.help,
-    },
-    {
-      id: "people",
-      title: "Show People",
-      hint: "Command",
-      run: () => {
-        setPeople(true);
-      },
-    },
-    {
-      id: "data",
-      title: "Export, Import, and Backups",
-      hint: "Command",
-      run: () => {
-        setData(true);
-      },
-    },
-    {
-      id: "theme",
-      title: "Change Theme",
-      hint: "Command",
-      run: () => {
-        setTheme(true);
-      },
-    },
     {
       id: "team",
       title: "New Team",
@@ -487,45 +551,47 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
 
   return (
     <ControllerContext.Provider value={controller}>
-      <div className={`shell${openTask === undefined ? "" : " with-panel"}`}>
+      <div
+        className={`shell${openTask === undefined ? "" : " with-panel"}`}
+        inert={panelOpen}
+      >
         <Sidebar
           state={state}
           status={status}
           current={viewRef}
           now={now}
           userName={props.user.name}
-          onPeople={() => {
-            setPeople(true);
-          }}
-          onData={() => {
-            setData(true);
-          }}
-          onTheme={() => {
-            setTheme(true);
-          }}
+          onAdd={keyboard.addTask}
           onSearch={() => {
             setPalette(true);
           }}
-          onNotifications={keyboard.notifications}
-          onSignOut={signOut}
         />
-        <Screen viewRef={viewRef} state={state} now={now}>
-          <ViewPane
-            view={view}
-            viewRef={viewRef}
-            viewKey={key}
-            display={display}
-            state={state}
-            now={now}
-            selectedId={selectedId}
-            marked={marks}
-            captureRef={captureRef}
-            unfinished={unfinished}
-            onUnfinished={setUnfinished}
-          />
+        <Screen
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          data={props.data}
+          onSignOut={signOut}
+        >
+          <LeavingContext.Provider value={leaving}>
+            <ViewPane
+              key={listKey(viewRef)}
+              view={view}
+              viewRef={viewRef}
+              viewKey={key}
+              display={display}
+              state={state}
+              now={now}
+              selectedId={selectedId}
+              marked={markedIds}
+              anchor={anchor}
+              onTurn={turn}
+            />
+          </LeavingContext.Provider>
         </Screen>
         {openTask === undefined ? null : (
           <TaskPanel
+            key={openTask.id}
             task={openTask}
             state={state}
             now={now}
@@ -550,52 +616,31 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           state={state}
           commands={commands}
           navigate={controller.navigate}
+          openTask={(id) => {
+            // The keys act on the task just found, not on one chosen before.
+            setOpenId(id);
+            setSelectedId(id);
+            clearMarks();
+          }}
           onClose={() => {
             setPalette(false);
           }}
         />
       ) : null}
-      {help ? (
-        <ShortcutsDialog
+      {adding ? (
+        <QuickAdd
+          view={view}
+          viewRef={viewRef}
+          state={state}
+          now={now}
           onClose={() => {
-            setHelp(false);
+            setAdding(false);
           }}
         />
       ) : null}
-      {people ? (
-        <PeopleDialog
-          user={props.user}
-          people={props.people}
-          onClose={() => {
-            setPeople(false);
-          }}
-        />
-      ) : null}
-      {data ? (
-        <DataDialog
-          userId={props.user.id}
-          owner={props.user.owner}
-          data={props.data}
-          onClose={() => {
-            setData(false);
-          }}
-        />
-      ) : null}
-      <ThemeLayer
-        state={state}
-        open={theme}
-        onClose={() => {
-          setTheme(false);
-        }}
-      />
-      <NotificationLayer
-        state={state}
-        open={notifications}
-        onOpen={keyboard.notifications}
-        onClose={() => {
-          setNotifications(false);
-        }}
-      />
+      {viewRef.kind === "notifications" ? null : (
+        <ReminderAlert state={state} />
+      )}
       {toast === null ? null : (
         <Toast
           toast={toast}
@@ -619,7 +664,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
 /** The server looks for reminders every few seconds; ask it just after that. */
 const REMINDER_GRACE_MS = 6_000;
 
-/** Keep the account's time zone set, and sync right after each reminder comes due. */
+/** Keep the account's time zone and date format set, and sync right after each reminder comes due. */
 function useReminderClock(controller: Controller): void {
   const engine = useEngine();
   const state = useWorkspaceState();
@@ -632,6 +677,17 @@ function useReminderClock(controller: Controller): void {
       controller.run(setTimeZone(controller.context(), deviceTimeZone()), null);
     }
   }, [zoneMissing, controller]);
+  // Set from the first device, so the server reads typed dates the way they are shown here.
+  const formatMissing =
+    synced && state.project.size > 0 && chosenFormat(state) === null;
+  useEffect(() => {
+    if (formatMissing) {
+      controller.run(
+        setSetting(controller.context(), "dateFormat", REGIONAL_FORMAT),
+        null,
+      );
+    }
+  }, [formatMissing, controller]);
   useEffect(() => {
     const current = new Date();
     // `now` ticks every minute, so looking a little further than that misses nothing.
@@ -653,42 +709,80 @@ function useReminderClock(controller: Controller): void {
 
 /** What the keyboard handlers need. */
 interface KeyboardDeps {
+  readonly pointing: Pointing;
   readonly visible: readonly Task[];
   readonly selected: Task | undefined;
   readonly marked: readonly Task[];
   readonly clearMarks: () => void;
   readonly controller: Controller;
-  readonly captureRef: { readonly current: HTMLInputElement | null };
   readonly undo: () => void;
   readonly setPalette: (open: boolean) => void;
-  readonly setHelp: (open: boolean) => void;
-  readonly setNotifications: (open: boolean) => void;
+  readonly setAdding: (open: boolean) => void;
   readonly setOpenId: (id: string | null) => void;
 }
 
 /** One handler per shortcut action. */
 function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
   const {
+    pointing,
     visible,
     selected,
     marked,
     clearMarks,
     controller,
-    captureRef,
     undo,
     setPalette,
-    setHelp,
-    setNotifications,
+    setAdding,
     setOpenId,
   } = deps;
   return useMemo(() => {
+    // The task under the pointer, or else the selected one. Using a key on it selects it. A task
+    // that is pointed at but cannot be changed, such as a deleted one, takes the key for nothing:
+    // it was not meant for another.
+    const take = (): Task | undefined => {
+      const id = pointing.taskId;
+      pointing.clear();
+      if (id === null) {
+        return selected;
+      }
+      const task = controller.context().state.task.get(id);
+      const pointed =
+        visible.find((each) => each.id === id) ??
+        (task?.deletedAt === null && task.completedAt === null
+          ? task
+          : undefined);
+      if (pointed !== undefined) {
+        controller.selectTask(pointed.id);
+      }
+      return pointed;
+    };
+    // Once tasks leave the list, the keys go on from the one after them.
+    const goOnAfter = (gone: readonly Task[]): void => {
+      const last = visible.findLastIndex((task) => gone.includes(task));
+      if (last === -1) {
+        controller.selectTask(selected?.id ?? null);
+        return;
+      }
+      const stays = (task: Task): boolean => !gone.includes(task);
+      const next =
+        visible.slice(last + 1).find(stays) ??
+        visible.slice(0, last).findLast(stays);
+      controller.selectTask(next?.id ?? null);
+    };
     const move = (step: number): void => {
+      const taken = take();
+      const from =
+        taken !== undefined && visible.includes(taken) ? taken : selected;
+      // The keys belong to the list from here on, not to the button pressed last.
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       const index =
-        selected === undefined
+        from === undefined
           ? step > 0
             ? -1
             : visible.length
-          : visible.indexOf(selected);
+          : visible.indexOf(from);
       const next =
         visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
       controller.selectTask(next?.id ?? null);
@@ -699,28 +793,37 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       }
     };
     const withSelected = (work: (task: Task) => void) => (): void => {
-      if (selected !== undefined) {
-        work(selected);
+      const task = take();
+      if (task !== undefined) {
+        work(task);
       }
     };
-    // With tasks marked, a shortcut acts on all of them; otherwise on the selected task.
+    // With several tasks selected, a shortcut acts on all of them; otherwise on one.
     const onTargets =
-      (build: (context: ActionContext, tasks: readonly Task[]) => BulkResult) =>
+      (
+        build: (context: ActionContext, tasks: readonly Task[]) => BulkResult,
+        removes = false,
+      ) =>
       (): void => {
-        const targets =
-          marked.length > 0 ? marked : selected === undefined ? [] : [selected];
+        const one = marked.length > 0 ? undefined : take();
+        const targets = one === undefined ? marked : [one];
         const result = build(controller.context(), targets);
         if (targets.length === 0 || !result.ok) {
           return;
         }
         if (controller.run(result.commands, result.label)) {
           clearMarks();
+          if (removes) {
+            goOnAfter(targets);
+          }
         }
       };
     const priority = (value: Priority): (() => void) =>
       onTargets((context, tasks) => bulkPriority(context, tasks, value));
     return {
-      addTask: () => captureRef.current?.focus(),
+      addTask: () => {
+        setAdding(true);
+      },
       palette: () => {
         setPalette(true);
       },
@@ -733,7 +836,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       open: withSelected((task) => {
         setOpenId(task.id);
       }),
-      complete: onTargets(bulkComplete),
+      complete: onTargets(bulkComplete, true),
       moveUp: withSelected((task) =>
         controller.run(
           moveByOne(controller.context(), task, -1),
@@ -760,17 +863,17 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       mark: withSelected((task) => {
         controller.toggleMark(task.id);
       }),
-      delete: onTargets(bulkDelete),
+      delete: onTargets(bulkDelete, true),
       priority1: priority(1),
       priority2: priority(2),
       priority3: priority(3),
       priority4: priority(4),
       undo,
       help: () => {
-        setHelp(true);
+        controller.navigate({ kind: "help", part: "keys" });
       },
       notifications: () => {
-        setNotifications(true);
+        controller.navigate({ kind: "notifications" });
       },
       close: () => {
         setOpenId(null);
@@ -787,16 +890,15 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       },
     };
   }, [
+    pointing,
     visible,
     selected,
     marked,
     clearMarks,
     controller,
-    captureRef,
     undo,
     setPalette,
-    setHelp,
-    setNotifications,
+    setAdding,
     setOpenId,
   ]);
 }

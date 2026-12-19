@@ -33,7 +33,7 @@ log says why.
 
 ## Make an Address
 
-Open Integrations, choose a project under Email to Tasks, and choose Make Address. Save the
+In Settings, open Integrations, choose a project under Email to Tasks, and choose Make Address. Save the
 address as a contact.
 
 Anyone who knows the address can add tasks with it, so treat it like a password. If it gets

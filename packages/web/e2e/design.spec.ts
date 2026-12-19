@@ -21,7 +21,13 @@ const PLACES = [
   "completed",
   "history/all",
   "templates",
-  "integrations",
+  "notifications",
+  "settings/general",
+  "settings/appearance",
+  "settings/notifications",
+  "settings/people",
+  "settings/data",
+  "settings/integrations",
   "progress",
   "trash",
   "help",
@@ -121,13 +127,13 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
     ),
   ).toBeLessThan(1);
 
-  // The sidebar is one column of text, from the first place to Sign Out.
+  // The sidebar is one column of text, from the first place to the account at its end.
   const sidebar = page.getByRole("complementary").first();
   expect(
     spread(
       await textStarts(
         sidebar.locator(
-          "nav > ul > li > .nav-link > span:first-child, .sidebar-footer .nav-link > span:first-child, .nav-heading > span",
+          "nav > ul > li > .nav-link > span:first-child, .sidebar-footer .account, .nav-heading > span",
         ),
       ),
     ),
@@ -140,12 +146,12 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
     ),
   ).toBeLessThan(1);
 
-  // Each task's checkbox sits on the trail line, under the capture line's plus.
+  // Each task's checkbox is in the same place.
   const checks = await boxesOf(page.locator(".view li.task .check"));
   expect(spread(checks.map(({ x }) => x))).toBe(0);
 
   // A form's fields and its button share one baseline and one height.
-  await open(page, "integrations");
+  await open(page, "settings/integrations");
   const form = page.getByRole("region", { name: "API Tokens" });
   const controls = await boxesOf(
     form.locator("input[type=text], input:not([type]), select, button.primary"),
@@ -208,19 +214,23 @@ for (const colorScheme of ["light", "dark"] as const) {
       page.getByRole("complementary", { name: "Task Details" }),
     ).toBeVisible();
     expect.soft(await problems(page), "the task panel").toEqual([]);
+    await page.getByRole("button", { name: /^Due Date/ }).click();
+    expect.soft(await problems(page), "the date picker").toEqual([]);
+    await page.keyboard.press("Escape");
     await page
       .getByRole("complementary", { name: "Task Details" })
       .getByRole("button", { name: "Close" })
       .click();
 
-    for (const name of [/^Your Data/, /^e2e/, /^Theme/]) {
-      await page.getByRole("button", { name }).click();
-      expect.soft(await problems(page), name.source).toEqual([]);
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Close" })
-        .click();
-    }
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    expect.soft(await problems(page), "sharing").toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "New Task" }).click();
+    expect.soft(await problems(page), "quick add").toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    expect.soft(await problems(page), "search").toEqual([]);
+    await page.keyboard.press("Escape");
     for (const place of PLACES) {
       await open(page, place);
       expect.soft(await problems(page), place).toEqual([]);
@@ -288,18 +298,20 @@ test("UX-45 a phone shows the list first, with every place one press away", asyn
   }
 });
 
-test("every dialog can be closed on a short window", async ({ page }) => {
+test("a panel over the page closes on a short window, and gives the focus back", async ({
+  page,
+}) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 320 });
-  const dialog = page.getByRole("dialog");
-  for (const name of ["Your Data", "e2e", "Notifications"]) {
-    await page.getByRole("button", { name, exact: name === "e2e" }).click();
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toHaveCount(0);
+  const panel = page.getByRole("dialog");
+  for (const name of ["New Task", "Search"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(panel.getByRole("textbox")).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(button).toBeFocused();
   }
-  await page.keyboard.press("?");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toHaveCount(0);
 });
 
 test("a menu closes with Escape, a press elsewhere, or a choice", async ({

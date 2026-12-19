@@ -1,15 +1,15 @@
 /** @file Menu items for a project's list: keep it as a template, add one to it, and CSV files in and out. */
 
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 import { ValidationError } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
+  acceptsTasks,
   addFromTemplate,
   countOf,
   importCsv,
-  mayEdit,
   problemWith,
   projectCsv,
   saveAsTemplate,
@@ -21,7 +21,6 @@ import { useController, type Controller } from "./controller.js";
 import { downloadText } from "./download.js";
 import { useFocusOnMount } from "./focus.js";
 import { InlineInput } from "./inline-input.js";
-import { Backdrop } from "./overlays.js";
 
 /** The project a menu is for. */
 interface ListMenuProps {
@@ -70,7 +69,7 @@ async function importFile(
 }
 
 /** Choose a template and its first day, and add its tasks to the project. */
-export function FromTemplateDialog(
+export function FromTemplate(
   props: ListMenuProps & { readonly onClose: () => void },
 ): ReactElement {
   const controller = useController();
@@ -86,94 +85,73 @@ export function FromTemplateDialog(
     usualStart(controller.context().now),
   );
   const chosen = choices.find((choice) => choice.key === key);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
   return (
-    <Backdrop onClose={onClose}>
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add from Template"
-      >
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (
-              chosen !== undefined &&
-              controller.run(
-                addFromTemplate(
-                  controller.context(),
-                  project.id,
-                  chosen.rows,
-                  start,
-                ),
-                `Added ${chosen.name} to ${project.name}`,
-              )
-            ) {
-              onClose();
-            }
+    <form
+      className="inline-form start-form"
+      aria-label="Add from Template"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (
+          chosen !== undefined &&
+          controller.run(
+            addFromTemplate(
+              controller.context(),
+              project.id,
+              chosen.rows,
+              start,
+            ),
+            `Added ${chosen.name} to ${project.name}`,
+          )
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <label className="field">
+        <span>Template</span>
+        <select
+          ref={first}
+          value={key}
+          onChange={(event) => {
+            setKey(event.target.value);
           }}
         >
-          <h2>Add from Template</h2>
-          <label className="field">
-            <span>Template</span>
-            <select
-              ref={first}
-              value={key}
-              onChange={(event) => {
-                setKey(event.target.value);
-              }}
-            >
-              {own.length === 0 ? null : (
-                <optgroup label="Your Templates">
-                  {own.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label="Starters">
-                {STARTERS.map(({ name }) => (
-                  <option key={name} value={`+${name}`}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-          <label className="field">
-            <span>First Day</span>
-            <input
-              type="date"
-              required
-              value={start}
-              onChange={(event) => {
-                setStart(event.target.value);
-              }}
-            />
-          </label>
-          <div className="dialog-actions">
-            <button type="button" className="quiet" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="primary">
-              Add Tasks
-            </button>
-          </div>
-        </form>
-      </div>
-    </Backdrop>
+          {own.length === 0 ? null : (
+            <optgroup label="Your Templates">
+              {own.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Starters">
+            {STARTERS.map(({ name }) => (
+              <option key={name} value={`+${name}`}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+      </label>
+      <label className="field">
+        <span>First Day</span>
+        <input
+          type="date"
+          required
+          value={start}
+          onChange={(event) => {
+            setStart(event.target.value);
+          }}
+        />
+      </label>
+      <button type="submit" className="primary">
+        Add Tasks
+      </button>
+      <button type="button" className="quiet" onClick={onClose}>
+        Cancel
+      </button>
+    </form>
   );
 }
 
@@ -239,7 +217,7 @@ export function ListItems(
           close();
         }}
       />
-      {mayEdit(state, project.id) ? (
+      {acceptsTasks(state, project.id) ? (
         <Additions
           projectId={project.id}
           onTemplate={() => {

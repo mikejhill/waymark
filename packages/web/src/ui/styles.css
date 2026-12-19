@@ -1,34 +1,31 @@
 /*
- * Waymark's trail map visual language (docs/design/design-guide.md).
- * Paper and ink, a dark legend, routes of blazes. Ink first, paint rarely (V1).
+ * How Waymark looks; docs/design/design-guide.md has the rules (G1 to G8).
  * Colors use light-dark(): the theme setting or the OS picks the side.
  */
 
 :root {
   color-scheme: light dark;
 
-  /* Surfaces and ink */
-  --paper: light-dark(#f6f2e7, #101917);
-  --card: light-dark(#fffcf4, #182421);
-  --ink: light-dark(#1e2a24, #eef1ea);
-  --ink-2: light-dark(#56635b, #adbab4);
-  --ink-3: light-dark(#5f6b65, #8b9a93);
-  --rule: light-dark(#ddd6c4, #293a35);
-  --edge: light-dark(#c9c0aa, #3b504a);
-  --hover: light-dark(#eee8d9, #1f2e2a);
-  --legend: light-dark(#17342c, #0b1311);
-  --legend-ink: light-dark(#e9e4d4, #dde4de);
-  --legend-muted: light-dark(#a9b8ae, #8fa098);
-  --legend-hover: rgb(255 255 255 / 7%);
+  /* Surfaces, ink, and the accent: the first palette */
+  --paper: light-dark(#ffffff, #131614);
+  --card: light-dark(#ffffff, #1c1f1d);
+  --ink: light-dark(#1a1e1b, #e9ecea);
+  --ink-2: light-dark(#525753, #abafac);
+  --ink-3: light-dark(#686d6a, #8f9390);
+  --rule: light-dark(#e6e9e7, #272b28);
+  --edge: light-dark(#cfd2cf, #3f4440);
+  --hover: light-dark(#f1f4f2, #202421);
+  --accent: light-dark(#12773d, #66d98f);
+  --accent-ink: light-dark(#ffffff, #111512);
 
-  /* Paint */
-  --accent: light-dark(#14773c, #5fdc7a);
-  --accent-bright: #5fdc7a;
-  --accent-ink: light-dark(#ffffff, #07210f);
+  /* Paint: the same in every palette */
   --p1: light-dark(#b63c23, #f07a5a);
   --p2: light-dark(#8a5c0c, #e3b04b);
   --p3: light-dark(#526b7b, #8fa9b8);
   --overdue: light-dark(#b63c23, #f07a5a);
+  --soft: color-mix(in srgb, var(--ink) 7%, transparent);
+  --softer: color-mix(in srgb, var(--ink) 4%, transparent);
+  --selected: color-mix(in srgb, var(--accent) 10%, transparent);
 
   /* Scale */
   --space-1: 4px;
@@ -38,26 +35,25 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* One axis for every route: markers center on it, and text starts at the lane. */
+  /* One axis for every list: checkboxes center on it, and text starts at the lane. */
   --route: 17px;
   --lane: 38px;
   --check: 18px;
 
   /* Every control is one of two heights, so a row of them lines up. */
-  --control: 36px;
+  --control: 32px;
   --control-small: 28px;
-  --radius: 8px;
+  --radius: 6px;
   --radius-card: 10px;
-  --shadow: 0 10px 30px light-dark(rgb(30 42 36 / 16%), rgb(0 0 0 / 55%));
+  --shadow: 0 8px 28px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 55%));
   --font-body:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   accent-color: var(--accent);
 
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--ink);
   background: var(--paper);
@@ -86,13 +82,13 @@ textarea {
   color: inherit;
 }
 
-/* Buttons: bordered by default; quiet ones are for actions that repeat in every row. */
+/* Buttons are flat: a soft fill, the accent for the main action, and nothing for quiet ones. */
 
 button,
 .button {
   cursor: pointer;
-  border: 1px solid var(--edge);
-  background: var(--card);
+  border: 1px solid transparent;
+  background: var(--soft);
   border-radius: var(--radius);
   padding: var(--space-1) var(--space-3);
 }
@@ -129,7 +125,7 @@ button.small.danger,
 
 button:hover,
 .button:hover {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 button:disabled {
@@ -149,13 +145,12 @@ button.primary:hover {
 }
 
 button.quiet {
-  border-color: transparent;
   background: transparent;
   color: var(--ink-2);
 }
 
 button.quiet:hover {
-  background: var(--hover);
+  background: var(--soft);
   color: var(--ink);
 }
 
@@ -172,9 +167,9 @@ button.danger:hover {
 ::file-selector-button {
   margin-inline-end: var(--space-3);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--card);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--soft);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -193,6 +188,37 @@ select {
   border: solid currentcolor;
   border-width: 0 1.5px 1.5px 0;
   rotate: 45deg;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button.icon-button,
+.icon-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-small);
+  min-height: var(--control-small);
+  padding: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.icon-button:hover {
+  background: var(--soft);
+  color: var(--ink);
 }
 
 :focus-visible {
@@ -249,11 +275,11 @@ kbd {
   grid-template-columns: 248px minmax(0, 1fr) minmax(320px, 420px);
 }
 
-/* Legend (sidebar): the map's key, dark in both themes. */
+/* The sidebar shares the page's surface; a hairline sets it apart. */
 
 .sidebar {
-  background: var(--legend);
-  color: var(--legend-ink);
+  border-inline-end: 1px solid var(--rule);
+  background: var(--paper);
   padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
@@ -268,67 +294,54 @@ kbd {
 }
 
 .sidebar button.quiet {
-  color: var(--legend-muted);
+  color: var(--ink-2);
 }
 
 .sidebar button.quiet:hover {
-  background: var(--legend-hover);
-  color: var(--legend-ink);
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .sidebar .count {
-  color: var(--legend-muted);
+  color: var(--ink-2);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 2px;
   min-height: 32px;
-  padding: 0 var(--space-3) var(--space-1);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 20px;
+  padding: 0 2px var(--space-1) var(--space-3);
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.01em;
 }
 
 .brand img {
   border-radius: 6px;
 }
 
-.search {
-  font-size: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: start;
-  border: 1px solid rgb(255 255 255 / 12%);
-  background: rgb(255 255 255 / 6%);
-  color: var(--legend-muted);
-  padding: var(--space-2) var(--space-3);
+.brand > svg:first-child {
+  flex: none;
+  margin-inline-end: 6px;
+}
+
+.brand [role="status"] {
+  flex: 1;
+  margin-inline-start: 6px;
 }
 
 .sidebar button.menu-toggle {
   display: none;
 }
 
-.search kbd {
-  white-space: nowrap;
-}
-
-.search:hover {
-  background: var(--legend-hover);
-  color: var(--legend-ink);
-}
-
 .nav-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--legend-muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
   min-height: 24px;
   margin: var(--space-3) var(--space-3) 2px;
 }
@@ -369,13 +382,12 @@ kbd {
 }
 
 .nav-link:hover {
-  background: var(--legend-hover);
+  background: var(--hover);
 }
 
 .nav-link.active {
   font-weight: 650;
-  color: #ffffff;
-  background: rgb(255 255 255 / 9%);
+  background: var(--soft);
 }
 
 button.nav-link {
@@ -385,24 +397,15 @@ button.nav-link {
   text-align: start;
 }
 
-.nav-link .unread-count {
-  color: var(--legend);
-  background: var(--accent-bright);
-  border-radius: 4px;
-  padding: 0 6px;
-  font-weight: 650;
-}
-
-/* The active place carries a Trail Green blaze (V5). */
+/* The active place has an edge in the accent. */
 .nav-link.active::before {
   content: "";
   position: absolute;
-  inset-inline-start: -6px;
-  top: 7px;
-  width: 4px;
-  height: calc(100% - 14px);
-  border-radius: 2px;
-  background: var(--accent-bright);
+  inset-inline-start: 0;
+  top: 8px;
+  width: 3px;
+  height: calc(100% - 16px);
+  background: var(--accent);
 }
 
 /* A team's heading links to the team; its fold mark sits before the name. */
@@ -415,7 +418,7 @@ button.nav-link {
 
 .team-heading a:hover,
 .team-heading a.active {
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .fold {
@@ -425,12 +428,12 @@ button.nav-link {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--legend-muted);
+  color: var(--ink-2);
   text-align: start;
 }
 
 .fold:hover {
-  background: var(--legend-hover);
+  background: var(--hover);
 }
 
 .team-heading .fold {
@@ -442,7 +445,7 @@ button.nav-link {
   cursor: pointer;
   list-style: none;
   font-size: 13px;
-  color: var(--legend-muted);
+  color: var(--ink-2);
   padding: var(--space-1) var(--space-3);
 }
 
@@ -454,10 +457,139 @@ button.nav-link {
   content: "▾ ";
 }
 
+/* Always at hand, however long the sidebar gets. */
 .sidebar-footer {
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid rgb(255 255 255 / 10%);
+  position: sticky;
+  bottom: calc(var(--space-4) * -1);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: auto calc(var(--space-3) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.account {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account:hover {
+  text-decoration: underline;
+}
+
+.icon-button.active {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+button.icon-button.add {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.icon-button.add:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+
+.unread-dot {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 6px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--paper);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.more-places .fold {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+/* Parts of a page, side by side */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs a {
+  margin-bottom: -1px;
+  padding: var(--space-2) 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.settings .field {
+  max-width: 420px;
+}
+
+/* Settings have no checkboxes to leave room for. */
+.settings .integration-body,
+.quick-add .syntax {
+  padding-inline-start: 0;
+}
+
+.settings .group-heading {
+  padding-inline: 0;
+}
+
+.menu-card p a {
+  color: var(--accent);
+}
+
+.settings .field + .hint {
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.sign-out {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.menu-card.wide {
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+}
+
+.menu-card.wide ul {
+  margin-bottom: var(--space-3);
+}
+
+.notice button {
+  margin-inline-start: var(--space-3);
+}
+
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 .sync {
@@ -468,28 +600,28 @@ button.nav-link {
   font-family: var(--font-body);
   font-size: 12px;
   font-weight: 400;
-  color: var(--legend-muted);
+  color: var(--ink-2);
 }
 
 .sync .dot {
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: var(--accent-bright);
+  background: var(--accent);
 }
 
 .sync-queued .dot,
 .sync-syncing .dot {
-  background: #e3b04b;
+  background: var(--p2);
 }
 
 .sync-offline .dot,
 .sync-error .dot,
 .sync-signedOut .dot {
-  background: #f07a5a;
+  background: var(--overdue);
 }
 
-/* View pane: the route. */
+/* View pane */
 
 .view {
   overflow-y: auto;
@@ -497,7 +629,7 @@ button.nav-link {
 }
 
 .view > * {
-  max-width: 780px;
+  max-width: 760px;
   margin-inline: auto;
 }
 
@@ -522,10 +654,9 @@ button.nav-link {
 .view-header h1 {
   align-self: baseline;
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   margin: 0;
 }
 
@@ -568,15 +699,14 @@ select.place option {
   gap: var(--space-2);
 }
 
-/* Menus: a field card under its button. */
+/* Menus: a card under its button. */
 .menu {
   position: relative;
   display: flex;
 }
 
 .menu > button[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: var(--hover);
+  background: var(--soft);
 }
 
 .menu-card {
@@ -637,11 +767,10 @@ code.query-chip {
   line-height: 18px;
   font-family: var(--font-mono);
   font-size: 12px;
-  background: var(--card);
-  border: 1px solid var(--rule);
-  border-inline-start: 3px solid var(--accent);
+  background: var(--softer);
+  border: 0;
   border-radius: 4px;
-  padding: 2px var(--space-2);
+  padding: 3px var(--space-2);
   color: var(--ink-2);
 }
 
@@ -656,18 +785,41 @@ code.query-chip {
 }
 
 .notice {
-  border-inline-start: 3px solid var(--p2);
-  background: var(--card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block: 0 var(--space-4);
   padding: var(--space-2) var(--space-3);
-  border-radius: 4px;
-  color: var(--ink-2);
-  font-size: 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--p2) 12%, var(--paper));
+  color: var(--ink);
 }
 
-/* Trailhead: the capture line is a ruled notebook line (P1). */
+/* The add line: a plus on the checkbox axis, and one line of text (P1). */
 
-.capture {
-  margin: var(--space-2) auto var(--space-6);
+.add-line {
+  margin-bottom: var(--space-6);
+}
+
+.group + .add-line {
+  margin-top: calc(var(--space-6) * -1);
+}
+
+/* A button where a line will be, so its words start where a task's would. */
+button.quiet.add-button {
+  justify-content: flex-start;
+  width: 100%;
+  position: relative;
+  padding-inline-start: calc(var(--lane) - 1px);
+  color: var(--ink-3);
+}
+
+/* The plus sits where the new task's checkbox will. */
+.add-button .icon {
+  position: absolute;
+  inset-inline-start: calc(var(--route) - 9px);
+  color: var(--accent);
 }
 
 .capture-field {
@@ -678,26 +830,24 @@ code.query-chip {
   content: "";
   position: absolute;
   inset-inline-start: calc(var(--route) - 10px);
-  top: 11px;
+  top: 9px;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
   /* Two strokes rather than a letter, which no font centers. */
   background:
-    linear-gradient(var(--accent-ink) 0 0) center / 10px 2px no-repeat,
-    linear-gradient(var(--accent-ink) 0 0) center / 2px 10px no-repeat,
-    var(--accent);
+    linear-gradient(var(--accent) 0 0) center / 12px 1.5px no-repeat,
+    linear-gradient(var(--accent) 0 0) center / 1.5px 12px no-repeat;
   pointer-events: none;
 }
 
 .capture-layer,
 .capture-input {
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: normal;
   padding: 8px var(--space-2) 8px var(--lane);
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
   white-space: pre;
 }
 
@@ -727,7 +877,6 @@ code.query-chip {
 
 /* Recognized parts get a painted underline, not a highlight. */
 .tok,
-.sign,
 .chip {
   --paint: var(--accent);
 }
@@ -735,7 +884,7 @@ code.query-chip {
 .tok {
   color: transparent;
   background: none;
-  border-bottom: 3px solid var(--paint);
+  border-bottom: 2px solid var(--paint);
 }
 
 .tok-project,
@@ -761,29 +910,38 @@ code.query-chip {
   --paint: var(--p1);
 }
 
-/* What can be typed, each sign underlined in the paint it gets in the line. */
-
-.sign {
-  padding-bottom: 1px;
-  border-bottom: 2px solid var(--paint);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  white-space: nowrap;
-}
+/* What can be typed: each sign, then what it means. Shown while the line is in use. */
 
 .syntax {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: calc(var(--space-3) * -1) auto var(--space-6);
+  gap: 2px var(--space-3);
+  margin: var(--space-2) 0 0;
   padding-inline-start: var(--lane);
-  color: var(--ink-2);
+  color: var(--ink-3);
   font-size: 12px;
 }
 
+.syntax > span {
+  white-space: nowrap;
+}
+
+.sign {
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 600;
+}
+
 .syntax a {
-  color: inherit;
+  color: var(--ink-2);
+}
+
+.add-line .syntax {
+  visibility: hidden;
+}
+
+.add-line:focus-within .syntax {
+  visibility: visible;
 }
 
 /* Names to pick, under the line they go in. */
@@ -817,11 +975,6 @@ code.query-chip {
   text-align: start;
 }
 
-.suggestion[aria-selected="true"] {
-  background: var(--hover);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
 .suggestion .sigil {
   width: 12px;
   color: var(--ink-2);
@@ -841,7 +994,6 @@ code.query-chip {
 .chip {
   font-size: 12px;
   border: none;
-  border-inline-start: 3px solid var(--paint);
   border-radius: 4px;
   padding: 1px var(--space-2);
   background: color-mix(in srgb, var(--paint) 12%, var(--card));
@@ -852,60 +1004,29 @@ code.query-chip {
   background: color-mix(in srgb, var(--paint) 22%, var(--card));
 }
 
-/* Legs and waymarks (V3): a dashed trail line runs through each group. */
+/* Groups: a heading over a hairline, then rows without lines between them. */
 
 .group {
-  position: relative;
   margin-bottom: var(--space-6);
 }
 
-.group::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: calc(var(--route) - 1px);
-  top: 4px;
-  bottom: 8px;
-  border-inline-start: 2px dashed var(--rule);
-}
-
-.group[data-leg="overdue"]::before {
-  border-inline-start-color: color-mix(
-    in srgb,
-    var(--overdue) 45%,
-    transparent
-  );
-}
-
 .group-heading {
-  position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
+  min-height: 32px;
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-2);
+  border-bottom: 1px solid var(--rule);
   font-size: 14px;
   font-weight: 650;
-  margin: 0 0 var(--space-1);
-  padding-inline-start: var(--lane);
 }
 
 .group-heading button {
   margin-inline-start: auto;
 }
 
-.waypoint {
-  position: absolute;
-  inset-inline-start: calc(var(--route) - 6px);
-  top: 5px;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: var(--ink);
-}
-
-.group[data-leg="overdue"] .waypoint {
-  background: var(--overdue);
-}
-
-.group[data-leg="overdue"] .group-heading > span:nth-child(2) {
+.group[data-leg="overdue"] .group-heading > span:first-child {
   color: var(--overdue);
 }
 
@@ -920,36 +1041,24 @@ code.query-chip {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: 7px var(--space-6) 7px var(--space-2);
-  border-radius: var(--radius);
+  padding: 6px var(--space-6) 6px var(--space-2);
   cursor: default;
 }
 
 .task:hover {
-  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  background: var(--softer);
 }
 
 .task.selected {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  background: var(--soft);
 }
 
-/* A sub-task branches off its parent's trail. */
-.task.branch::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: calc(var(--route) - 28px);
-  top: 17px;
-  width: 19px;
-  border-top: 2px dashed var(--rule);
-}
-
-/* Priority bar (V2): paint and length both show priority. */
+/* Priority bar (G3): paint and length both show priority. */
 .bar {
   position: absolute;
   inset-inline-end: var(--space-2);
   top: 10px;
-  width: 4px;
-  border-radius: 2px;
+  width: 3px;
 }
 
 .prio-1 .bar {
@@ -986,8 +1095,7 @@ code.query-chip {
 }
 
 .task.note .task-title {
-  font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .task-description {
@@ -1009,7 +1117,7 @@ code.query-chip {
   font-variant-numeric: tabular-nums;
 }
 
-/* Dates are words in ink (V1); only overdue is painted. */
+/* Dates are words in ink; only overdue is painted. */
 .tone-overdue {
   color: var(--overdue);
   font-weight: 600;
@@ -1027,7 +1135,7 @@ code.query-chip {
 
 /*
  * The checkbox completes; it does not select. Its check is always there, faint until the
- * pointer is on it, and completing fills the square with Trail Green.
+ * pointer is on it, and completing fills the square with the accent.
  */
 .check {
   --paint: var(--ink-3);
@@ -1041,8 +1149,8 @@ code.query-chip {
   padding: 0;
   margin: 2px 0 0;
   border: 1.5px solid var(--paint);
-  border-radius: 5px;
-  background: var(--paper);
+  border-radius: 4px;
+  background: transparent;
   color: var(--paint);
 }
 
@@ -1157,7 +1265,6 @@ code.query-chip {
 
 .progress-count {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 18px;
   color: var(--ink-2);
 }
@@ -1311,7 +1418,7 @@ code.query-chip {
   padding: var(--space-2) 0;
 }
 
-/* Integrations: text lines up with the templates list, past the route line. */
+/* Integrations: text lines up with the templates list. */
 .integration-body {
   padding-inline-start: var(--lane);
 }
@@ -1348,8 +1455,6 @@ code.query-chip {
   margin-bottom: var(--space-1);
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -1455,7 +1560,7 @@ code.query-chip {
   background: var(--hover);
 }
 
-/* History: the route of what happened, with the time where the checkbox would be. */
+/* History: what happened, with the time where the checkbox would be. */
 .view-header + .group,
 .view-header + .groups {
   margin-top: var(--space-4);
@@ -1517,38 +1622,36 @@ code.query-chip {
 }
 
 .empty {
+  margin-block: var(--space-8);
+  padding-inline-start: var(--lane);
   color: var(--ink-2);
-  text-align: center;
-  margin-top: 64px;
-  font-family: var(--font-display);
-  font-size: 18px;
 }
 
-/* Field card (task panel). */
+/* Task panel */
 
 .panel {
   border-inline-start: 1px solid var(--rule);
   padding: var(--space-4) var(--space-6) var(--space-6);
   overflow-y: auto;
-  background: var(--card);
+  background: var(--paper);
 }
 
 .panel-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-1);
   margin-bottom: var(--space-2);
 }
 
 .panel-head h2 {
   margin: 0;
+  margin-inline-end: auto;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
 }
 
 /* A quiet button at an edge lines its text up with that edge. */
-.panel-head .quiet,
 .comment-head .comment-actions {
   margin-inline-end: -10px;
 }
@@ -1572,10 +1675,6 @@ code.query-chip {
   margin-top: var(--space-6);
 }
 
-.panel .task.branch::before {
-  display: none;
-}
-
 .field {
   display: flex;
   flex-direction: column;
@@ -1587,8 +1686,6 @@ code.query-chip {
 .news-choices legend {
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -1606,6 +1703,13 @@ code.query-chip {
   resize: vertical;
 }
 
+/* One height for every one-line control, whatever its text needs. */
+.field input:not([type="checkbox"], [type="file"]),
+.field select {
+  height: var(--control);
+  padding-block: 0;
+}
+
 .toggle input {
   margin: 0;
 }
@@ -1615,16 +1719,251 @@ code.query-chip {
 }
 
 .panel-line {
-  margin: 0 0 var(--space-4);
-  font-size: 16px;
+  margin-bottom: var(--space-4);
+}
+
+.panel-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.panel-top .check {
+  margin-top: 9px;
+}
+
+/* Text edited where it stands: it looks like text until it is pointed at. */
+.panel-title,
+.panel-notes {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+
+.panel-title {
+  margin-inline-start: calc(var(--space-2) * -1);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.panel-notes {
+  width: calc(100% + 2 * var(--space-2));
+  min-height: 52px;
+  margin: var(--space-1) calc(var(--space-2) * -1) var(--space-3);
+}
+
+textarea.panel-title:hover,
+textarea.panel-notes:hover {
+  border-color: var(--rule);
+}
+
+textarea.panel-title:focus,
+textarea.panel-notes:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* A task's fields: the name on the left, what it is set to on the right. */
+.props {
+  border-block: 1px solid var(--rule);
+  padding-block: var(--space-2);
+}
+
+.prop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.prop-name {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 32px;
+}
+
+/* Cards open under the field, as wide as the panel. */
+.prop .menu {
+  position: static;
+}
+
+.prop .menu-card {
+  inset-inline: 0;
+  width: auto;
+}
+
+.prop .value,
+.prop select,
+.prop-text {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
-.panel-actions {
+.prop-text {
+  display: block;
+}
+
+.prop .value.tone-overdue {
+  color: var(--overdue);
+  font-weight: 600;
+}
+
+.prop .value.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+
+.prop .value:hover,
+.prop select:hover,
+.prop .menu > .value[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.prop select {
+  height: 32px;
+  padding-block: 0;
+  padding-inline-start: 4px;
+}
+
+.prop option {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.prop .chips {
+  margin: 4px var(--space-2) 2px;
+}
+
+.prop .chip {
+  min-height: 24px;
+}
+
+/* Picking a date */
+.date-picker,
+.label-picker {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.phrase input,
+.label-picker input,
+.date-picker .time input {
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.phrase .hint {
+  margin: var(--space-1) 0 0;
+}
+
+.near-days,
+.before {
   display: flex;
   flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.before {
+  margin-bottom: var(--space-3);
+}
+
+.month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: center;
+}
+
+button.day {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+button.day.outside {
+  color: var(--ink-2);
+}
+
+button.day.today {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+button.day:hover {
+  background: var(--hover);
+}
+
+button.day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.date-picker .time {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-6);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.date-picker .time input {
+  width: auto;
+  flex: 1;
+}
+
+.menu-card .primary {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.menu-item[aria-pressed="true"]::after {
+  content: "✓";
+  margin-inline-start: auto;
+  color: var(--accent);
 }
 
 /* Overlays */
@@ -1632,7 +1971,6 @@ code.query-chip {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(12 20 17 / 40%);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -1641,7 +1979,7 @@ code.query-chip {
 }
 
 .palette,
-.dialog {
+.quick-add {
   width: min(580px, 92vw);
   background: var(--card);
   border: 1px solid var(--rule);
@@ -1681,54 +2019,64 @@ code.query-chip {
   text-align: start;
 }
 
-.palette li button.active {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.palette li button.active::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--accent);
+.palette li button.active,
+.suggestion[aria-selected="true"] {
+  background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .palette .hint {
   margin: 0;
 }
 
-.dialog {
-  /* On a short window the dialog scrolls, so its buttons can always be reached. */
-  max-height: calc(88dvh - var(--space-4));
-  overflow-y: auto;
-  padding: var(--space-6);
+/* Quick add: the page stays in view, and the list of names may hang out of the panel. */
+.quick-add {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow: visible;
 }
 
-.dialog h2 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  margin-top: 0;
+.quick-add {
+  position: relative;
 }
 
-.dialog table {
-  width: 100%;
-  margin-bottom: var(--space-4);
-  border-collapse: collapse;
+.quick-add .capture {
+  margin-inline-end: 36px;
 }
 
-.dialog td {
-  padding: var(--space-1) 0;
-  border-bottom: 1px dashed var(--rule);
+button.icon-button.quick-close {
+  position: absolute;
+  top: var(--space-3);
+  inset-inline-end: var(--space-3);
 }
 
-/* Text mode: the list as lines, in the mono face like a route card */
-.dialog.text-mode {
-  width: min(720px, 94vw);
+.quick-add .capture-field::before {
+  display: none;
 }
 
+.quick-add .capture-layer,
+.quick-add .capture-input {
+  padding-inline: 0;
+}
+
+.quick-add .hint {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+/* What takes the place of a list, or sits above it, while it is filled in. */
+.inline-form {
+  margin-block: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+}
+
+.inline-form h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+/* Text mode: the list as lines */
 .text-mode textarea {
   width: 100%;
   font-family: var(--font-mono);
@@ -1769,17 +2117,16 @@ code.query-chip {
   align-items: center;
   background: var(--card);
   color: var(--ink);
-  border: 1px solid var(--rule);
-  border-inline-start: 4px solid var(--accent);
-  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   box-shadow: var(--shadow);
   z-index: 20;
 }
 
-/* With tasks marked, the bar takes the bottom edge. */
+/* With tasks selected, the bar takes the bottom edge. */
 .bulk-bar ~ .toast {
-  bottom: calc(var(--space-6) + 64px);
+  bottom: calc(var(--space-6) + 104px);
 }
 
 .toast button {
@@ -1801,8 +2148,8 @@ code.query-chip {
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--rule);
-  border-inline-start: 4px solid var(--danger);
-  border-radius: var(--radius);
+  border-color: var(--overdue);
+  border-radius: var(--radius-card);
   padding: var(--space-4);
   box-shadow: var(--shadow);
   z-index: 20;
@@ -1853,7 +2200,6 @@ code.query-chip {
   gap: var(--space-2);
   padding: var(--space-8) var(--space-6);
   border: 1px solid var(--rule);
-  border-top: 4px solid var(--accent);
   border-radius: var(--radius-card);
   background: var(--card);
   color: var(--ink);
@@ -1861,13 +2207,12 @@ code.query-chip {
 }
 
 .auth-card h1 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 24px;
+  font-weight: 650;
+  font-size: 20px;
   margin: var(--space-2) 0;
 }
 
-/* Narrow screens: the legend folds into a bar above the route; the field card covers it. */
+/* Narrow screens: the sidebar folds into a bar above the view; the panel covers it. */
 
 @media (width < 760px) {
   .shell,
@@ -1901,8 +2246,7 @@ code.query-chip {
     display: inline-flex;
     font-family: var(--font-body);
     font-weight: 500;
-    border-color: rgb(255 255 255 / 18%);
-    color: var(--legend-ink);
+    color: var(--ink);
   }
 
   .view {
@@ -1918,103 +2262,180 @@ code.query-chip {
   .toast {
     inset-inline-start: var(--space-4);
   }
+
+  .bulk-bar ~ .toast {
+    bottom: calc(var(--space-6) + 160px);
+  }
 }
 
-/* Bulk actions: marked rows carry a trail-green edge; the bar floats over the route */
+/* Selected rows join into one block (G4). */
 .task.marked {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.cal-task.marked {
+  background: var(--selected);
+  outline: 1px solid var(--accent);
+}
+
+/* What can be done with the selected tasks: the count on top, the actions under it. */
 .bulk-bar {
   position: fixed;
   inset-block-end: var(--space-6);
-  /* Centered over the main pane, right of the 248px legend */
+
+  /* Centered over the main pane, right of the 248px sidebar */
   inset-inline-start: calc(50% + 124px);
   translate: -50% 0;
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  /* Its cards open over the message beside it */
+  z-index: 21;
   inline-size: max-content;
   max-inline-size: calc(100vw - 248px - 2 * var(--space-6));
-  padding: var(--space-2) var(--space-3);
-  background: var(--legend);
-  color: var(--legend-ink);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
 }
 
-.bulk-bar .bulk-count {
-  font-weight: 600;
-  margin-inline-end: var(--space-2);
-}
-
-.bulk-bar .bulk-spacer {
-  flex: 1;
-}
-
-.bulk-bar .field.inline {
-  flex-direction: row;
+.bulk-head {
+  display: flex;
   align-items: center;
   gap: var(--space-1);
-  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--rule);
 }
 
-.bulk-bar .field.inline span {
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--legend-muted);
+.bulk-count {
+  margin-inline-end: auto;
+  padding-inline-end: var(--space-6);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
-.bulk-bar button:not(.primary) {
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--space-1);
+}
+
+/* The cards open over the whole bar, so none runs off a small screen. */
+.bulk-actions .menu {
+  position: static;
+}
+
+button.bulk-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 76px;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
   background: transparent;
-  border-color: rgb(255 255 255 / 18%);
-  color: var(--legend-ink);
-}
-
-.bulk-bar button:not(.primary):hover {
-  background: var(--legend-hover);
-}
-
-.bulk-bar button.danger,
-.bulk-bar button.danger:hover {
-  color: light-dark(#f0a08a, var(--p1));
-}
-
-.bulk-bar button.quiet {
-  border-color: transparent;
-}
-
-.bulk-bar select,
-.bulk-bar input {
-  min-height: var(--control-small);
-  font: inherit;
-  font-size: 13px;
-  padding: 2px var(--space-2);
-  border-radius: 6px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  background: rgb(255 255 255 / 8%);
-  color: var(--legend-ink);
-}
-
-.bulk-bar select option {
   color: var(--ink);
-  background: var(--card);
+  font-size: 12px;
+}
+
+button.bulk-action:hover,
+.menu > button.bulk-action[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.menu-card.up {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  max-height: calc(100dvh - 180px);
+}
+
+.bulk-actions .menu-card {
+  inset-inline: 0;
+  margin-inline: auto;
 }
 
 @media (width < 760px) {
   .bulk-bar {
     inset-inline-start: 50%;
-    max-inline-size: calc(100vw - 2 * var(--space-4));
+    inline-size: calc(100vw - 2 * var(--space-4));
+    max-inline-size: none;
+  }
+
+  .bulk-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  button.bulk-action {
+    inline-size: 100%;
+    min-width: 0;
   }
 }
 
-/* Drag and drop: a trail-green line marks where a dragged task will land */
+/* On a phone, a header's cards are as wide as the page, wherever their button is. */
+@media (width < 760px) {
+  .view-header {
+    position: relative;
+  }
+
+  .view-actions .menu {
+    position: static;
+  }
+
+  .view-actions .menu-card {
+    inset-inline: 0;
+    width: auto;
+    max-width: 380px;
+    margin-inline-start: auto;
+  }
+}
+
+/* A task on its way out: crossed out, then gone. As long as LEAVE_MS in leaving.ts. */
+.leaving {
+  pointer-events: none;
+  animation: leave 0.5s ease-in forwards;
+}
+
+@keyframes leave {
+  0%,
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* While the keyboard is in charge, the row under a resting pointer is not highlighted; while
+   the pointer is, the selected row steps back. */
+:root:not([data-pointing]) .task:not(.selected, .marked):hover {
+  background: transparent;
+}
+
+:root[data-pointing]
+  .groups:has(.task:hover)
+  .task.selected:not(:hover, .marked) {
+  background: var(--softer);
+}
+
+/* What a drag of several tasks shows */
+.drag-count {
+  position: fixed;
+  top: -100px;
+  inset-inline-start: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Drag and drop: an accent line marks where a dragged task will land */
 .task.drop-before {
   box-shadow: inset 0 2px 0 var(--accent);
 }
@@ -2040,21 +2461,13 @@ code.query-chip {
   flex: 0 0 280px;
   margin-bottom: 0;
   padding: var(--space-3) var(--space-2);
-  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  background: var(--softer);
   border-radius: var(--radius-card);
   min-height: 120px;
 }
 
-.board .column::before {
-  display: none;
-}
-
 .board .group-heading {
-  padding-inline-start: 28px;
-}
-
-.board .waypoint {
-  inset-inline-start: 6px;
+  padding-inline: var(--space-2);
 }
 
 .board .task {
@@ -2068,7 +2481,7 @@ code.query-chip {
   display: none;
 }
 
-/* Comments: a log of notes left along the trail, oldest first */
+/* Comments: oldest first */
 .comments {
   margin-top: var(--space-6);
 }
@@ -2194,13 +2607,7 @@ code.query-chip {
   color: var(--ink-3);
 }
 
-/* Notifications: unread ones carry a blaze on the trail line */
-
-.dialog.notifications {
-  width: min(620px, 94vw);
-  max-height: 76vh;
-  overflow-y: auto;
-}
+/* Notifications: unread ones carry a dot */
 
 .notification-list {
   list-style: none;
@@ -2215,16 +2622,16 @@ code.query-chip {
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   padding: var(--space-2) 0 var(--space-3) var(--space-4);
-  border-inline-start: 2px dashed var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .notification.unread::before {
   content: "";
   position: absolute;
-  inset-inline-start: -5px;
-  top: 12px;
-  width: 8px;
-  height: 14px;
+  inset-inline-start: 0;
+  top: 14px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   background: var(--accent);
 }
@@ -2288,12 +2695,6 @@ code.query-chip {
   margin-bottom: var(--space-4);
 }
 
-.reminder-settings summary {
-  cursor: pointer;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 .reminder-settings p {
   margin: 0;
 }
@@ -2306,7 +2707,6 @@ code.query-chip {
   padding: var(--space-3) var(--space-4);
   background: var(--card);
   border: 1px solid var(--rule);
-  border-inline-start: 4px solid var(--accent);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
   z-index: 9;
@@ -2319,7 +2719,7 @@ code.query-chip {
   overflow-wrap: anywhere;
 }
 
-/* Calendar: the route laid over time. Tasks are cards on paper; only priority is painted */
+/* Calendar: only priority is painted */
 .cal-pages {
   display: flex;
   align-items: center;
@@ -2584,7 +2984,7 @@ code.query-chip {
   }
 }
 
-/* Table: the same route, ruled for comparing details */
+/* Table: ruled for comparing details */
 /* Theme: a palette is chosen by seeing it. */
 
 .modes,
@@ -2606,7 +3006,8 @@ code.query-chip {
   margin-bottom: var(--space-1);
   padding: 0;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .palette-choice {
@@ -2665,7 +3066,7 @@ code.query-chip {
 }
 
 .sample > span:first-child {
-  width: 16px;
+  width: 12px;
   height: 100%;
   border-radius: 0;
 }
@@ -2679,9 +3080,8 @@ code.query-chip {
 
 .help h2 {
   margin: 0 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
 }
 
 .help p,
@@ -2949,10 +3349,6 @@ button.reaction[aria-pressed="true"] {
   :root {
     --control: 40px;
     --control-small: 36px;
-  }
-
-  .search kbd {
-    display: none;
   }
 
   .nav-link,

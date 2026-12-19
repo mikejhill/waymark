@@ -1,7 +1,9 @@
 /** @file The command palette: jump to any view, search tasks, run a query, or run a command (P5). */
 
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactElement,
@@ -9,9 +11,15 @@ import {
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import { quoteName, teamsOf, type ViewRef } from "../workspace/index.js";
+import {
+  findTasks,
+  searchQuery,
+  SETTINGS_SECTIONS,
+  teamsOf,
+  type ViewRef,
+} from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
-import { Backdrop } from "./overlays.js";
+import { Overlay } from "./overlays.js";
 
 /** One palette entry. */
 export interface PaletteItem {
@@ -26,6 +34,7 @@ export interface CommandPaletteProps {
   readonly state: WorkspaceState;
   readonly commands: readonly PaletteItem[];
   readonly navigate: (ref: ViewRef) => void;
+  readonly openTask: (taskId: string) => void;
   readonly onClose: () => void;
 }
 
@@ -62,16 +71,39 @@ function viewItems(
     ...[...state.view.values()]
       .filter((view) => view.deletedAt === null)
       .map((view) => go(view.id, view.name, { kind: "saved", id: view.id })),
+    go("completed", "Completed", { kind: "completed" }),
     go("history", "History", { kind: "history", of: "all", id: "" }),
     go("progress", "Progress", { kind: "progress" }),
     go("templates", "Templates", { kind: "templates" }),
-    go("integrations", "Integrations", { kind: "integrations" }),
+    go("notifications", "Notifications", { kind: "notifications" }),
+    ...SETTINGS_SECTIONS.map(([section, name]) =>
+      go(`settings-${section}`, `Settings: ${name}`, {
+        kind: "settings",
+        section,
+      }),
+    ),
     go("help", "Help", { kind: "help" }),
+    go("shortcuts", "Keyboard Shortcuts", { kind: "help", part: "keys" }),
     go("trash", "Trash", { kind: "trash" }),
   ];
 }
 
-/** Items for what the user typed: matches first, then search and query entries. */
+/** How many tasks to offer; the rest are behind Search. */
+const TASKS_SHOWN = 8;
+
+/** Open tasks that fit what was typed, each opening where the reader is. */
+function taskItems(typed: string, props: CommandPaletteProps): PaletteItem[] {
+  return findTasks(props.state, typed, TASKS_SHOWN).map((task) => ({
+    id: task.id,
+    title: task.title,
+    hint: props.state.project.get(task.projectId)?.name ?? "",
+    run: () => {
+      props.openTask(task.id);
+    },
+  }));
+}
+
+/** Items for what the user typed: what matches, then a search of everything and a query. */
 function itemsFor(text: string, props: CommandPaletteProps): PaletteItem[] {
   const needle = text.trim().toLowerCase();
   const all = [...viewItems(props.state, props.navigate), ...props.commands];
@@ -81,15 +113,19 @@ function itemsFor(text: string, props: CommandPaletteProps): PaletteItem[] {
   const matching = all.filter((item) =>
     item.title.toLowerCase().includes(needle),
   );
+  // A place typed in full is meant; otherwise tasks come first, as there are most of them.
+  const exact = matching.filter((item) => item.title.toLowerCase() === needle);
   const typed = text.trim();
   return [
-    ...matching,
+    ...exact,
+    ...taskItems(typed, props),
+    ...matching.filter((item) => !exact.includes(item)),
     {
       id: "search",
-      title: `Search for "${typed}"`,
-      hint: "Search",
+      title: `Search everything for "${typed}"`,
+      hint: "Titles, Notes, and Comments",
       run: () => {
-        props.navigate({ kind: "query", query: `search: ${quoteName(typed)}` });
+        props.navigate({ kind: "query", query: searchQuery(typed) });
       },
     },
     {
@@ -108,12 +144,18 @@ const MOVES = new Map([
   ["ArrowUp", -1],
 ]);
 
-/** The palette dialog. */
+/** The palette. */
 export function CommandPalette(props: CommandPaletteProps): ReactElement {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const input = useFocusOnMount<HTMLInputElement>();
   const items = useMemo(() => itemsFor(text, props), [text, props]);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current
+      ?.querySelector("[aria-current=true]")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, items]);
   const choose = (item: PaletteItem | undefined): void => {
     if (item !== undefined) {
       props.onClose();
@@ -139,17 +181,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     }
   };
   return (
-    <Backdrop onClose={props.onClose}>
-      <div
-        className="palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command Palette"
-      >
+    <Overlay onClose={props.onClose}>
+      <div className="palette" role="dialog" aria-label="Search">
         <input
           ref={input}
           aria-label="Search or Run a Command"
-          placeholder="Go to a view, search tasks, or type a query"
+          placeholder="Find a task or place, or run a command"
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -157,7 +194,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
           }}
           onKeyDown={onKeyDown}
         />
-        <ul aria-label="Results">
+        <ul aria-label="Results" ref={list}>
           {items.map((item, index) => (
             <li key={`${item.hint}:${item.id}`}>
               <button
@@ -179,6 +216,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
           ))}
         </ul>
       </div>
-    </Backdrop>
+    </Overlay>
   );
 }

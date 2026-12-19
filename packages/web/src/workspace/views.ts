@@ -14,6 +14,7 @@ import {
   type Priority,
   type QueryNode,
   type Task,
+  searchParts,
 } from "@waymark/core";
 import {
   type AddDefaults,
@@ -24,8 +25,22 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { dayHeading } from "./display.js";
+import { dateTextOf, type DateText } from "./date-text.js";
+import { mayEdit } from "./people.js";
 import { projectsOfTeam } from "./teams.js";
+
+/** The parts of Settings, in the order they are listed. */
+export const SETTINGS_SECTIONS = [
+  ["general", "General"],
+  ["appearance", "Appearance"],
+  ["notifications", "Notifications"],
+  ["people", "People"],
+  ["data", "Your Data"],
+  ["integrations", "Integrations"],
+] as const;
+
+/** A part of Settings. */
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number][0];
 
 /** Identifies what the main pane shows. */
 export type ViewRef =
@@ -39,10 +54,12 @@ export type ViewRef =
   | { readonly kind: "completed" }
   /** Lists kept to start projects from. */
   | { readonly kind: "templates" }
-  /** How other programs reach the account. */
-  | { readonly kind: "integrations" }
-  /** How to use Waymark. */
-  | { readonly kind: "help" }
+  /** Reminders that went off, and what others did. */
+  | { readonly kind: "notifications" }
+  /** What the account is set to, one part at a time. */
+  | { readonly kind: "settings"; readonly section: SettingsSection }
+  /** How to use Waymark; a part of it is shown first, if one is named. */
+  | { readonly kind: "help"; readonly part?: string }
   /** Goals and streaks, for people who turn them on. */
   | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
@@ -62,22 +79,26 @@ export type RecordRef = Extract<
       | "progress"
       | "history"
       | "templates"
-      | "integrations"
+      | "notifications"
+      | "settings"
       | "help";
   }
 >;
 
+const RECORD_KINDS: readonly RecordRef["kind"][] = [
+  "trash",
+  "completed",
+  "progress",
+  "history",
+  "templates",
+  "notifications",
+  "settings",
+  "help",
+];
+
 /** True for views of something other than open tasks. */
 export function isRecord(ref: ViewRef): ref is RecordRef {
-  return (
-    ref.kind === "trash" ||
-    ref.kind === "completed" ||
-    ref.kind === "progress" ||
-    ref.kind === "templates" ||
-    ref.kind === "integrations" ||
-    ref.kind === "help" ||
-    ref.kind === "history"
-  );
+  return RECORD_KINDS.some((kind) => kind === ref.kind);
 }
 
 /** A task with the sub-tasks shown under it. */
@@ -124,7 +145,8 @@ export interface ResolvedView {
   readonly editableQuery: boolean;
 }
 
-const NO_DEFAULTS: AddDefaults = {
+/** What a task gets from a view that says nothing about new ones. */
+export const NO_DEFAULTS: AddDefaults = {
   projectId: null,
   sectionId: null,
   due: null,
@@ -147,6 +169,11 @@ export function quoteName(name: string): string {
   return /^[\p{L}\p{N}_-]+$/u.test(name) ? name : `"${name}"`;
 }
 
+/** The query that finds every word typed, in any order, wherever text is kept. */
+export function searchQuery(typed: string): string {
+  return `search: ${typed.trim().replaceAll(/[&|!(),"\\]/g, String.raw`\$&`)}`;
+}
+
 /** Open, live tasks in live projects. */
 function openTasks(state: WorkspaceState): Task[] {
   return liveTasks(state, false);
@@ -163,6 +190,81 @@ function liveTasks(state: WorkspaceState, completed: boolean): Task[] {
       project.archivedAt === null
     );
   });
+}
+
+/** A project's own tasks, which are there to see even when it is archived. */
+function tasksIn(
+  state: WorkspaceState,
+  projectId: string,
+  completed: boolean,
+): Task[] {
+  return state.project.get(projectId)?.deletedAt === null
+    ? [...state.task.values()].filter(
+        (task) =>
+          task.projectId === projectId &&
+          (task.completedAt !== null) === completed &&
+          task.deletedAt === null,
+      )
+    : [];
+}
+
+/** Whether a view takes new tasks; a team's view does not say which project they would go to. */
+export function takesTasks(
+  state: WorkspaceState,
+  ref: ViewRef,
+  view: ResolvedView,
+): boolean {
+  const { projectId } = view.defaults;
+  return (
+    !isRecord(ref) &&
+    ref.kind !== "team" &&
+    (projectId === null || acceptsTasks(state, projectId))
+  );
+}
+
+/** Whether tasks can be added to a project: not to one that is put away or only to be read. */
+export function acceptsTasks(
+  state: WorkspaceState,
+  projectId: string,
+): boolean {
+  const project = state.project.get(projectId);
+  return (
+    project?.deletedAt === null &&
+    project.archivedAt === null &&
+    mayEdit(state, projectId)
+  );
+}
+
+/** How well a title fits what was typed: at its start, at starts of words, or anywhere; null for no fit. */
+function fitOf(title: string, words: readonly string[]): number | null {
+  const text = title.toLowerCase();
+  if (!words.every((word) => text.includes(word))) {
+    return null;
+  }
+  if (text.startsWith(words.join(" "))) {
+    return 0;
+  }
+  return words.every((word) => ` ${text}`.includes(` ${word}`)) ? 1 : 2;
+}
+
+/** Open tasks whose titles hold every word typed, the closest first. */
+export function findTasks(
+  state: WorkspaceState,
+  typed: string,
+  limit: number,
+): Task[] {
+  if (typed.trim() === "") {
+    return [];
+  }
+  const words = searchParts(typed);
+  return openTasks(state)
+    .flatMap((task) => {
+      const fit = fitOf(task.title, words);
+      return fit === null ? [] : [{ task, fit }];
+    })
+    .sort((a, b) => a.fit - b.fit || compareKeys(a.task.title, b.task.title))
+    .slice(0, limit)
+    .map(({ task }) => task);
 }
 
 /** Order tasks as a tree: each parent followed by its sub-tasks, by manual order. */
@@ -226,7 +328,11 @@ function bySection(
 }
 
 /** Group dated tasks by day, overdue first. */
-function byDay(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
+function byDay(
+  tasks: readonly Task[],
+  today: PlainDate,
+  dates: DateText,
+): TaskGroup[] {
   const todayIso = formatIsoDate(today);
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
@@ -241,7 +347,7 @@ function byDay(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
     .map(([key, list]) => ({
       key,
       title:
-        key === "overdue" ? "Overdue" : dayHeading(parseIsoDate(key), today),
+        key === "overdue" ? "Overdue" : dates.heading(parseIsoDate(key), today),
       sectionId: null,
       nodes: flat(list),
       ...(key === "overdue"
@@ -254,6 +360,7 @@ function byDay(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
 function overdueAndToday(
   tasks: readonly Task[],
   today: PlainDate,
+  dates: DateText,
 ): TaskGroup[] {
   const todayIso = formatIsoDate(today);
   const overdue = tasks.filter(
@@ -271,7 +378,7 @@ function overdueAndToday(
   }
   groups.push({
     key: "today",
-    title: overdue.length > 0 ? dayHeading(today, today) : null,
+    title: overdue.length > 0 ? dates.heading(today, today) : null,
     sectionId: null,
     nodes: flat(rest),
     drop: { kind: "date", date: todayIso },
@@ -328,8 +435,8 @@ function builtin(
   const { tasks, error } = runQuery(state, view.query, now);
   const groups =
     view.grouping === "day"
-      ? byDay(tasks, today)
-      : overdueAndToday(tasks, today);
+      ? byDay(tasks, today, dateTextOf(state))
+      : overdueAndToday(tasks, today, dateTextOf(state));
   const defaults =
     id === "today" ? { ...NO_DEFAULTS, due: "today" as const } : NO_DEFAULTS;
   return {
@@ -346,7 +453,7 @@ function builtin(
 /** Resolve a project view: the project's tasks as a tree, grouped by section. */
 function projectView(state: WorkspaceState, projectId: string): ResolvedView {
   const project = state.project.get(projectId);
-  const tasks = openTasks(state).filter((task) => task.projectId === projectId);
+  const tasks = tasksIn(state, projectId, false);
   const groups =
     project === undefined ? [] : bySection(state, projectId, tasks);
   return {
@@ -452,7 +559,7 @@ function completedView(state: WorkspaceState, now: Date): ResolvedView {
   }
   const groups = [...days.entries()].map(([day, list]) => ({
     key: day,
-    title: dayHeading(parseIsoDate(day), today),
+    title: dateTextOf(state).heading(parseIsoDate(day), today),
     sectionId: null,
     nodes: list.map((task) => ({ task, depth: 0 })),
   }));
@@ -508,15 +615,10 @@ export function completedFor(
   }
   const projectId = projectOfView(state, ref);
   if (projectId !== null) {
-    return completedInProject(state, projectId);
+    return tasksIn(state, projectId, true);
   }
   const query = queryOfView(state, ref);
   return query === null ? [] : runQuery(state, query, now, true).tasks;
-}
-
-/** Completed tasks in one project. */
-function completedInProject(state: WorkspaceState, projectId: string): Task[] {
-  return liveTasks(state, true).filter((task) => task.projectId === projectId);
 }
 
 /** The query behind a built-in view. */

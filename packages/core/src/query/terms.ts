@@ -205,14 +205,23 @@ export function sectionTerm(pattern: RegExp): Term {
   });
 }
 
-/** Title, description, or a comment contains the text, ignoring case. */
+/** What a search looks for, in lower case: each word, and each phrase in quotes as a whole. */
+export function searchParts(text: string): string[] {
+  const lower = text.toLowerCase();
+  const parts = [...lower.matchAll(/"([^"]*)"?|[^\s"]+/g)]
+    .map(([whole, phrase]) => (phrase ?? whole).trim())
+    .filter((part) => part !== "");
+  return parts.length === 0 ? [lower.trim()] : parts;
+}
+
+/** Title, description, or a comment contains each part of the text, ignoring case. */
 export function searchTerm(text: string): Term {
-  const needle = text.toLowerCase();
-  return term("search", (task, { comments }) =>
-    `${task.title}\n${task.description}\n${comments?.get(task.id) ?? ""}`
-      .toLowerCase()
-      .includes(needle),
-  );
+  const needles = searchParts(text);
+  return term("search", (task, { comments }) => {
+    const content =
+      `${task.title}\n${task.description}\n${comments?.get(task.id) ?? ""}`.toLowerCase();
+    return needles.every((needle) => content.includes(needle));
+  });
 }
 
 /** Has a recurring due date. */

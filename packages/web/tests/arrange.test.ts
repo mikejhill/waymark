@@ -74,8 +74,8 @@ describe("arrange", () => {
   it("groups by date with overdue first and undated tasks last", () => {
     expect(outline(shown(seeded(), ALL, { grouping: "date" }))).toEqual([
       ["Overdue", ["Pay bill"]],
-      ["Today · Thursday 17 Dec", ["Call bank"]],
-      ["Tomorrow · Friday 18 Dec", ["Buy paint"]],
+      ["Today · Thurs, Dec 17", ["Call bank"]],
+      ["Tomorrow · Fri, Dec 18", ["Buy paint"]],
       ["No Date", ["Someday idea"]],
     ]);
   });
@@ -164,7 +164,7 @@ describe("Completed view", () => {
     ws.run(toggleComplete(ws.context(), ws.task("Call bank")));
     const view = resolveView(ws.state, { kind: "completed" }, ws.now);
     expect(view.title).toBe("Completed");
-    expect(outline(view)).toEqual([["Today · Thursday 17 Dec", ["Call bank"]]]);
+    expect(outline(view)).toEqual([["Today · Thurs, Dec 17", ["Call bank"]]]);
   });
 });
 

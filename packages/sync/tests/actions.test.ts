@@ -179,6 +179,36 @@ describe("editTaskLine", () => {
     });
   });
 
+  it("writes only what was edited in the line as it was shown", () => {
+    const ws = new Workspace();
+    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(addTask(ws.context(), ws.draft("Pay rent p2"), NO_DEFAULTS));
+    const shown = ws.draft("Pay rent p2");
+    // Meanwhile another device changes its priority and its date.
+    ws.run(
+      updateTask(ws.context(), ws.task("Pay rent"), {
+        priority: 1,
+        deadline: "2027-01-05",
+      }),
+    );
+    const edit = (from: string, line: string): number =>
+      ws.run(editTaskLine(ws.context(), ws.task(from), ws.draft(line), shown))
+        .length;
+    edit("Pay rent", "Pay the rent p2");
+    expect(ws.task("Pay the rent")).toMatchObject({
+      priority: 1,
+      deadline: "2027-01-05",
+    });
+    edit("Pay the rent", "Pay rent p2 #Home");
+    expect(ws.task("Pay the rent")).toMatchObject({
+      priority: 1,
+      projectId: ws.projectId("Home"),
+    });
+    expect(
+      editTaskLine(ws.context(), ws.task("Pay the rent"), shown, shown),
+    ).toEqual([]);
+  });
+
   it("moves sub-tasks along when the project changes", () => {
     const ws = new Workspace();
     ws.run(addProject(ws.context(), "Home", null));

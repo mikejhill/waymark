@@ -42,6 +42,12 @@ export function setHomeView(context: ActionContext, hash: string): Command[] {
   return setSetting(context, "homeView", hash);
 }
 
+/** Whether the account wants animations; it does until they are turned off. */
+export function motionOf(state: WorkspaceState): boolean {
+  const saved = state.setting.get("motion");
+  return saved?.deletedAt !== null || saved.value !== "off";
+}
+
 /** Commands giving an account setting a value. */
 export function setSetting(
   context: ActionContext,
@@ -54,7 +60,9 @@ export function setSetting(
     | "mutedNews"
     | "progress"
     | "theme"
-    | "palette",
+    | "palette"
+    | "dateFormat"
+    | "motion",
   value: string,
 ): Command[] {
   if (context.state.setting.has(id)) {

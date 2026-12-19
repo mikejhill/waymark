@@ -1,17 +1,18 @@
 /** @file Bulk actions: one change applied to many tasks at once, undone as one step. */
 
-import { parseTaskLine, type Priority, type Task } from "@waymark/core";
+import type { Priority, Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
-  type WorkspaceState,
   ensureLabels,
-  lineContextFor,
   setPriority,
   toggleComplete,
   trash,
   updateTask,
 } from "@waymark/sync";
+
+import { topmost } from "./moves.js";
+import { changeDue, labelName, type DateChange } from "./fields.js";
 
 /** A bulk action's commands and the label its undo toast shows, or why it cannot run. */
 export type BulkResult =
@@ -26,16 +27,6 @@ export function countOf(count: number): string {
 /** Wrap commands for a bulk action with its label. */
 function done(commands: Command[], verb: string, count: number): BulkResult {
   return { ok: true, commands, label: `${verb} ${countOf(count)}` };
-}
-
-/** Tasks that are not under another of the tasks: the ones a move or delete acts on directly. */
-export function topmost(state: WorkspaceState, tasks: readonly Task[]): Task[] {
-  const ids = new Set(tasks.map((task) => task.id));
-  const isUnder = ({ parentId }: Task): boolean => {
-    const parent = parentId === null ? undefined : state.task.get(parentId);
-    return parent !== undefined && (ids.has(parent.id) || isUnder(parent));
-  };
-  return tasks.filter((task) => !isUnder(task));
 }
 
 /** Complete every open task among them. */
@@ -66,31 +57,15 @@ export function bulkPriority(
   );
 }
 
-/** Give every task the due date a phrase names, or clear it with "no date". */
-export function bulkSchedule(
+/** Change when every task is due. A new day keeps each one's time and repeat. */
+export function bulkDue(
   context: ActionContext,
   tasks: readonly Task[],
-  phrase: string,
+  change: DateChange,
 ): BulkResult {
-  const text = phrase.trim();
-  if (/^no (date|due)$/i.test(text)) {
-    return done(
-      tasks.flatMap((task) => updateTask(context, task, { due: null })),
-      "Cleared the date of",
-      tasks.length,
-    );
-  }
-  const draft = parseTaskLine(
-    `task ${text}`,
-    lineContextFor(context.state, context.now),
-  );
-  if (draft.due === null || draft.title !== "task") {
-    return { ok: false, error: `Couldn't read "${text}" as a date.` };
-  }
-  const due = draft.due;
   return done(
-    tasks.flatMap((task) => updateTask(context, task, { due })),
-    "Scheduled",
+    tasks.flatMap((task) => changeDue(context, task, change)),
+    change.kind === "none" ? "Cleared the date of" : "Scheduled",
     tasks.length,
   );
 }
@@ -123,8 +98,8 @@ export function bulkLabel(
   tasks: readonly Task[],
   name: string,
 ): BulkResult {
-  const clean = name.trim().replace(/^@/, "");
-  if (!/^[^\s@#]+$/.test(clean)) {
+  const clean = labelName(name);
+  if (clean === null) {
     return { ok: false, error: "A label is one word without spaces." };
   }
   const labels = ensureLabels(context, [clean]);

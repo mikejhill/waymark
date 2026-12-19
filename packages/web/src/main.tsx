@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import { HttpTransport, IdbStorage } from "./sync/index.js";
 import { App } from "./ui/app.js";
 import { applyLook, readLook } from "./ui/theme.js";
-import "@fontsource-variable/fraunces/wght.css";
 import "./ui/styles.css";
 
 applyLook(readLook());

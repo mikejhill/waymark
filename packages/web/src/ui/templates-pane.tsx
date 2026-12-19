@@ -23,7 +23,7 @@ import {
 import { useController, type Controller } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { OfferSelect } from "./team-actions.js";
-import { TextModeDialog } from "./text-mode-dialog.js";
+import { TextEditor } from "./text-editor.js";
 
 /** Run commands unless the server would turn them down; then say why. */
 function runIfValid(
@@ -176,7 +176,7 @@ function Changes(props: {
         Delete
       </button>
       {editing ? (
-        <TextModeDialog
+        <TextEditor
           title={`Edit ${template.name}`}
           initial={templateText(template.rows)}
           hint="Dates count from the first day: today is the day you start, and in 3 days is three days later."
@@ -278,7 +278,6 @@ export function TemplatesPane(props: {
       </header>
       <section className="group" aria-label="Your Templates">
         <h2 className="group-heading">
-          <span className="waypoint" aria-hidden="true" />
           <span>Your Templates</span>
         </h2>
         {templates.length === 0 ? (
@@ -302,7 +301,6 @@ export function TemplatesPane(props: {
       </section>
       <section className="group" aria-label="Starters">
         <h2 className="group-heading">
-          <span className="waypoint" aria-hidden="true" />
           <span>Starters</span>
         </h2>
         <ul className="templates">

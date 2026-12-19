@@ -7,11 +7,17 @@ import {
   addSection,
   addTask,
   addView,
+  findTasks,
+  hashOf,
   resolveView,
+  setArchived,
+  takesTasks,
   todayCount,
   toggleComplete,
   trash,
+  viewOf,
   type ResolvedView,
+  type ViewRef,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
 
@@ -51,7 +57,7 @@ describe("resolveView", () => {
     );
     expect(outline(view)).toEqual([
       ["Overdue", ["Pay bill"]],
-      ["Today · Thursday 17 Dec", ["Call bank", "Email boss"]],
+      ["Today · Thurs, Dec 17", ["Call bank", "Email boss"]],
     ]);
     expect(view.defaults.due).toBe("today");
     expect(todayCount(ws.state, ws.now)).toBe(3);
@@ -74,8 +80,8 @@ describe("resolveView", () => {
     );
     expect(outline(view).map(([title]) => title)).toEqual([
       "Overdue",
-      "Today · Thursday 17 Dec",
-      "Tomorrow · Friday 18 Dec",
+      "Today · Thurs, Dec 17",
+      "Tomorrow · Fri, Dec 18",
     ]);
   });
 
@@ -197,5 +203,71 @@ describe("resolveView", () => {
     expect(today.count).toBe(1);
     const trashView = resolveView(ws.state, { kind: "trash" }, ws.now);
     expect(outline(trashView)).toEqual([[null, ["Email boss"]]]);
+  });
+});
+
+describe("an archived project", () => {
+  it("keeps its tasks on its own page, out of the others, and takes no new ones", () => {
+    const ws = seeded();
+    const id = ws.projectId("Home");
+    const ref: ViewRef = { kind: "project", id };
+    const before = resolveView(ws.state, ref, ws.now);
+    expect(takesTasks(ws.state, ref, before)).toBe(true);
+    ws.run(setArchived(ws.context(), id, true));
+    const after = resolveView(ws.state, ref, ws.now);
+    expect(outline(after)).toEqual(outline(before));
+    expect(takesTasks(ws.state, ref, after)).toBe(false);
+    const everywhere = resolveView(
+      ws.state,
+      { kind: "query", query: "#Home" },
+      ws.now,
+    );
+    expect(everywhere.count).toBe(0);
+  });
+});
+
+describe("findTasks", () => {
+  it("finds every word in any order, titles that start with them first", () => {
+    const ws = new Workspace();
+    for (const title of [
+      "Unpaint the door",
+      "Buy paint for the door",
+      "Paint the door",
+      "Paint the fence",
+    ]) {
+      ws.run(addTask(ws.context(), ws.draft(title), NO_DEFAULTS));
+    }
+    const titles = (typed: string, limit = 8): string[] =>
+      findTasks(ws.state, typed, limit).map((task) => task.title);
+    expect(titles("paint the door")).toEqual([
+      "Paint the door",
+      "Buy paint for the door",
+      "Unpaint the door",
+    ]);
+    expect(titles("DOOR buy")).toEqual(["Buy paint for the door"]);
+    expect(titles("paint", 1)).toHaveLength(1);
+    expect(titles("  ")).toEqual([]);
+  });
+});
+
+describe("addresses", () => {
+  it("lead back to the screen they name, also from before Settings was a page", () => {
+    const refs: readonly ViewRef[] = [
+      { kind: "settings", section: "data" },
+      { kind: "notifications" },
+      { kind: "help" },
+      { kind: "help", part: "keys" },
+    ];
+    for (const ref of refs) {
+      expect(viewOf(hashOf(ref))).toEqual(ref);
+    }
+    expect(viewOf("#/integrations")).toEqual({
+      kind: "settings",
+      section: "integrations",
+    });
+    expect(viewOf("#/settings/nothing")).toEqual({
+      kind: "settings",
+      section: "general",
+    });
   });
 });

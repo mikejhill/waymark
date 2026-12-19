@@ -14,7 +14,7 @@ Every day the server writes a copy to `backups` in the data directory, and keeps
 
 The folder holds one database per backup, such as `waymark-2027-03-01T09-00-00Z.db` (the
 time is UTC), and a `files` folder with every attached file those databases name. The owner
-can see the list, and make a backup at once, under Your Data in the app.
+can see the list, and make a backup at once, in Settings under Your Data.
 
 ### Restore a Backup
 
@@ -29,7 +29,7 @@ A backup holds password hashes and everyone's tasks, so keep it as private as th
 
 ## Exports
 
-Choose Your Data, then Export Everything. The result is a ZIP file:
+Open Settings, choose Your Data, then Export Everything. The result is a ZIP file:
 
 | Entry               | Contents                                                  |
 | ------------------- | --------------------------------------------------------- |
@@ -60,7 +60,7 @@ of each are defined in [`schemas.ts`](../packages/sync/src/schemas.ts). These ho
 
 ### Import an Export
 
-Choose Your Data, then pick the file under Import. Importing adds to what is there and never
+Open Settings, choose Your Data, then pick the file under Import. Importing adds to what is there and never
 changes it, so importing a file twice makes two copies.
 
 - Labels with the same name become one, and settings you already chose stay.

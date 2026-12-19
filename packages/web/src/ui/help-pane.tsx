@@ -1,6 +1,6 @@
 /** @file The Help screen: how to type a task, find tasks, use the keyboard, and what each part does. */
 
-import type { ReactElement, ReactNode } from "react";
+import { useEffect, type ReactElement, type ReactNode } from "react";
 
 import {
   FILTER_EXAMPLES,
@@ -117,7 +117,7 @@ function Finding(): ReactElement {
   );
 }
 
-/** Every key, as in the shortcuts dialog. */
+/** Every key. */
 function Keys(): ReactElement {
   return (
     <Part id="keys">
@@ -144,7 +144,16 @@ function Keys(): ReactElement {
 }
 
 /** The Help screen. */
-export function HelpPane(): ReactElement {
+export function HelpPane(props: {
+  /** The part to show first, if one was asked for. */
+  readonly part: string | undefined;
+}): ReactElement {
+  const { part } = props;
+  useEffect(() => {
+    if (part !== undefined) {
+      document.getElementById(`help-${part}`)?.scrollIntoView();
+    }
+  }, [part]);
   return (
     <main className="view help" aria-label="Help">
       <header className="view-header">

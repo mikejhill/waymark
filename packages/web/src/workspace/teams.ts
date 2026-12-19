@@ -70,7 +70,7 @@ export function contentsOfTeam(
   };
 }
 
-/** A team's unarchived projects in the order the legend shows them. */
+/** A team's unarchived projects in the order the sidebar shows them. */
 export function projectsOfTeam(
   state: WorkspaceState,
   teamId: string,

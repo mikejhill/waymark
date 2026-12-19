@@ -1,11 +1,13 @@
-/** @file Reminders that went off and news of what others did: the reminder alert, and the list with snooze and settings (P6). */
+/** @file Reminders that went off and news of what others did: the reminder alert, and the screen that lists them (P6). */
 
-import { useEffect, useState, type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 import { newsText, type Notification, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
+  dateTextOf,
+  hashOf,
   markRead,
   shownNotifications,
   snooze,
@@ -15,18 +17,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
 import { InlineInput } from "./inline-input.js";
-import { Backdrop } from "./overlays.js";
-import { ReminderSettings } from "./reminder-settings.js";
-
-const WHEN = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 /** Snooze a notification for a phrase such as `10m` or `tomorrow 9am`. */
 function runSnooze(
@@ -42,7 +33,7 @@ function runSnooze(
   }
   controller.run(
     snooze(context, notification, until),
-    `Snoozed until ${WHEN.format(until)}`,
+    `Snoozed until ${dateTextOf(context.state).moment(until)}`,
   );
 }
 
@@ -153,7 +144,6 @@ function NotificationActions(props: {
 function NotificationItem(props: {
   readonly notification: Notification;
   readonly state: WorkspaceState;
-  readonly onClose: () => void;
 }): ReactElement {
   const controller = useController();
   const { notification } = props;
@@ -167,14 +157,13 @@ function NotificationItem(props: {
         className="notification-title"
         onClick={() => {
           runOpen(controller, notification);
-          props.onClose();
         }}
       >
         {task?.title ?? notification.title}
         {unread ? <span className="visually-hidden">, unread</span> : null}
       </button>
       <time dateTime={notification.at}>
-        {WHEN.format(new Date(notification.at))}
+        {dateTextOf(props.state).moment(new Date(notification.at))}
       </time>
       {news === null ? null : <p className="notification-news">{news}</p>}
       <NotificationActions notification={notification} task={task} />
@@ -182,59 +171,23 @@ function NotificationItem(props: {
   );
 }
 
-/** The notifications dialog: newest first, with reminder settings at the end. */
-function NotificationsDialog(props: {
+/** The Notifications screen: newest first. */
+export function NotificationsPane(props: {
   readonly state: WorkspaceState;
-  readonly onClose: () => void;
 }): ReactElement {
   const controller = useController();
-  const close = useFocusOnMount<HTMLButtonElement>();
-  const { state, onClose } = props;
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
+  const { state } = props;
   const shown = shownNotifications(state);
   const unread = unreadNotifications(state);
   return (
-    <Backdrop onClose={onClose}>
-      <div
-        className="dialog notifications"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Notifications"
-      >
-        <h2>Notifications</h2>
-        {shown.length === 0 ? (
-          <p className="hint">
-            Nothing yet. Tasks with a time remind you here; write{" "}
-            <code>!30m</code> or <code>!tomorrow 9am</code> in a task to choose
-            when.
-          </p>
-        ) : (
-          <ul className="notification-list">
-            {shown.map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-                state={state}
-                onClose={onClose}
-              />
-            ))}
-          </ul>
-        )}
-        <ReminderSettings state={state} />
-        <div className="dialog-actions">
+    <main className="view" aria-label="Notifications">
+      <header className="view-header">
+        <h1>Notifications</h1>
+        <div className="view-actions">
           {unread.length === 0 ? null : (
             <button
               type="button"
+              className="small"
               onClick={() => {
                 controller.run(
                   markRead(controller.context(), unread),
@@ -245,12 +198,32 @@ function NotificationsDialog(props: {
               Mark All as Read
             </button>
           )}
-          <button ref={close} type="button" className="plain" onClick={onClose}>
-            Close
-          </button>
+          <a
+            className="button small"
+            href={hashOf({ kind: "settings", section: "notifications" })}
+          >
+            Notification Settings
+          </a>
         </div>
-      </div>
-    </Backdrop>
+      </header>
+      {shown.length === 0 ? (
+        <p className="empty">
+          Nothing yet. Tasks with a time remind you here; write{" "}
+          <code>!30m</code> or <code>!tomorrow 9am</code> in a task to choose
+          when.
+        </p>
+      ) : (
+        <ul className="notification-list">
+          {shown.map((notification) => (
+            <NotificationItem
+              key={notification.id}
+              notification={notification}
+              state={state}
+            />
+          ))}
+        </ul>
+      )}
+    </main>
   );
 }
 
@@ -260,9 +233,8 @@ function arrivalKey(notification: Notification): string {
 }
 
 /** The alert for reminders that arrive while the app is open; it stays until answered. */
-function ReminderAlert(props: {
+export function ReminderAlert(props: {
   readonly state: WorkspaceState;
-  readonly onShowAll: () => void;
 }): ReactElement | null {
   const controller = useController();
   const unread = unreadNotifications(props.state);
@@ -318,26 +290,14 @@ function ReminderAlert(props: {
           <button
             type="button"
             className="quiet small"
-            onClick={props.onShowAll}
+            onClick={() => {
+              controller.navigate({ kind: "notifications" });
+            }}
           >
             {String(arrived.length - 1)} More
           </button>
         ) : null}
       </div>
     </div>
-  );
-}
-
-/** The notifications dialog while it is open, and reminder alerts otherwise. */
-export function NotificationLayer(props: {
-  readonly state: WorkspaceState;
-  readonly open: boolean;
-  readonly onOpen: () => void;
-  readonly onClose: () => void;
-}): ReactElement {
-  return props.open ? (
-    <NotificationsDialog state={props.state} onClose={props.onClose} />
-  ) : (
-    <ReminderAlert state={props.state} onShowAll={props.onOpen} />
   );
 }
