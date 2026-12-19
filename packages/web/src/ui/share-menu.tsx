@@ -1,4 +1,4 @@
-/** @file The Share dialog: who has a project, what each may do, adding someone, and leaving. */
+/** @file The Share menu: who has a project, what each may do, adding someone, and leaving. */
 
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -6,9 +6,9 @@ import type { Member, Role } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
 
 import type { Person } from "../sync/index.js";
+import { hashOf } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { Backdrop } from "./overlays.js";
+import { Menu } from "./menu.js";
 
 /** What is shared: a project, or a team with everything in it. */
 export interface Shareable {
@@ -109,8 +109,8 @@ function AddMember(props: {
   if (person === undefined) {
     return (
       <p className="hint">
-        Everyone on this server is already here. To invite more people, press
-        your name in the sidebar.
+        Everyone on this server is already here. Invite more people in{" "}
+        <a href={hashOf({ kind: "settings", section: "people" })}>Settings</a>.
       </p>
     );
   }
@@ -142,27 +142,14 @@ function AddMember(props: {
   );
 }
 
-/** The dialog. */
-function ShareDialog(props: {
+/** Who has it, and what the reader can do about that. */
+function Sharing(props: {
   readonly space: Shareable;
   readonly members: readonly Member[];
-  readonly onClose: () => void;
 }): ReactElement {
   const { sharing, user, navigate } = useController();
-  const { space, members, onClose } = props;
+  const { space, members } = props;
   const [error, setError] = useState<string | null>(null);
-  const close = useFocusOnMount<HTMLButtonElement>();
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
   const run = (change: Promise<void>, done?: () => void): void => {
     setError(null);
     change.then(done, (problem: unknown) => {
@@ -173,91 +160,67 @@ function ShareDialog(props: {
     members.length === 0 ||
     members.some(({ userId, role }) => userId === user.id && role === "owner");
   return (
-    <Backdrop onClose={onClose}>
-      <div
-        className="dialog share"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Share ${space.name}`}
-      >
-        <h2>Share {space.name}</h2>
-        <ul>
-          {members.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              manage={owned}
-              onRole={(role) => {
-                run(sharing.setRole(space.id, member.userId, role));
-              }}
-              onRemove={() => {
-                run(sharing.remove(space.id, member.userId));
-              }}
-            />
-          ))}
-        </ul>
-        {owned ? (
-          <AddMember
-            members={members}
-            onAdd={(userId, role) => {
-              run(sharing.add(space.id, userId, role));
+    <div className="share">
+      <ul>
+        {members.map((member) => (
+          <MemberRow
+            key={member.id}
+            member={member}
+            manage={owned}
+            onRole={(role) => {
+              run(sharing.setRole(space.id, member.userId, role));
+            }}
+            onRemove={() => {
+              run(sharing.remove(space.id, member.userId));
             }}
           />
-        ) : (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              run(sharing.remove(space.id, user.id), () => {
-                navigate({ kind: "builtin", id: "inbox" });
-              });
-            }}
-          >
-            {space.kind === "team" ? "Leave Team" : "Leave Project"}
-          </button>
-        )}
-        {error === null ? null : (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button ref={close} type="button" className="plain" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </Backdrop>
+        ))}
+      </ul>
+      {owned ? (
+        <AddMember
+          members={members}
+          onAdd={(userId, role) => {
+            run(sharing.add(space.id, userId, role));
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="danger"
+          onClick={() => {
+            run(sharing.remove(space.id, user.id), () => {
+              navigate({ kind: "builtin", id: "inbox" });
+            });
+          }}
+        >
+          {space.kind === "team" ? "Leave Team" : "Leave Project"}
+        </button>
+      )}
+      {error === null ? null : (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
-/** The button that opens the dialog, which says how many people have the project. */
-export function ShareButton(props: {
+/** The button that opens the panel, which says how many people have the project. */
+export function ShareMenu(props: {
   readonly space: Shareable;
   readonly state: WorkspaceState;
 }): ReactElement {
-  const [open, setOpen] = useState(false);
-  const members = membersOf(props.state, props.space.id);
+  const { space } = props;
+  const members = membersOf(props.state, space.id);
   return (
-    <>
-      <button
-        type="button"
-        className="small"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {members.length === 0 ? "Share" : `Shared by ${String(members.length)}`}
-      </button>
-      {open ? (
-        <ShareDialog
-          space={props.space}
-          members={members}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      ) : null}
-    </>
+    <Menu
+      label={
+        members.length === 0 ? "Share" : `Shared by ${String(members.length)}`
+      }
+      title={`Share ${space.name}`}
+      wide
+    >
+      {() => <Sharing space={space} members={members} />}
+    </Menu>
   );
 }

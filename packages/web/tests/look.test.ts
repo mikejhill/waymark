@@ -50,8 +50,6 @@ function tooFaint({ colors }: Palette, side: 0 | 1): string[] {
     ...(["--paper", "--card", "--hover"] as const).flatMap((surface) =>
       paints.map((ink) => [ink, of(surface)] as const),
     ),
-    [of("--legend-ink"), of("--legend")] as const,
-    [of("--legend-muted"), of("--legend")] as const,
     [of("--accent-ink"), of("--accent")] as const,
   ];
   return pairs
@@ -73,8 +71,8 @@ describe("palettes", () => {
 
   it("draws the icon in the palette's colors", () => {
     const lake = paletteOf("lake");
-    expect(markSvg(lake)).toContain(lake.colors["--legend"][0]);
-    expect(markSvg(lake)).toContain(lake.colors["--accent"][1]);
+    expect(markSvg(lake)).toContain(lake.mark[0]);
+    expect(markSvg(lake)).toContain(lake.mark[1]);
   });
 
   it("falls back to the usual one", () => {

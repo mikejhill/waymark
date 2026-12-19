@@ -22,6 +22,7 @@ import type {
   WebhookAction,
 } from "../sync/index.js";
 import type { ActionContext, ViewRef } from "../workspace/index.js";
+import type { Drafts } from "./drafts.js";
 
 /** How a command run is announced. */
 export interface RunOptions {
@@ -151,6 +152,8 @@ export interface Controller {
   readonly user: SessionUser;
   /** The people on this server. */
   readonly people: PeopleActions;
+  /** Lines left unfinished. */
+  readonly drafts: Drafts;
   /** Who shares each project. */
   readonly sharing: SharingActions;
 }

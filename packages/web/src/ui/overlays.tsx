@@ -1,10 +1,8 @@
-/** @file Small overlays: the undo toast and the shortcuts dialog. */
+/** @file What lies over the page for a moment: the undo toast, lost changes, and what holds Search and quick add. */
 
-import { useEffect, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import type { LostChange } from "../sync/index.js";
-import { SHORTCUTS } from "../workspace/index.js";
-import { useFocusOnMount } from "./focus.js";
 
 /** A message with an optional Undo button. */
 export interface ToastMessage {
@@ -65,15 +63,16 @@ export function LostNotice(props: {
   );
 }
 
-/** The keyboard shortcuts dialog. */
-export function ShortcutsDialog(props: {
+/** Holds a panel over the page, which stays in view; pressing outside the panel closes it. */
+export function Overlay(props: {
   readonly onClose: () => void;
+  readonly children: ReactNode;
 }): ReactElement {
-  const close = useFocusOnMount<HTMLButtonElement>();
   const { onClose } = props;
+  // Wherever the focus is; a list of names offered in the panel takes the key first.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         onClose();
       }
     };
@@ -82,54 +81,23 @@ export function ShortcutsDialog(props: {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose]);
-  return (
-    <Backdrop onClose={props.onClose}>
-      <div
-        className="dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Keyboard Shortcuts"
-      >
-        <h2>Keyboard Shortcuts</h2>
-        <table>
-          <tbody>
-            {SHORTCUTS.map((shortcut) => (
-              <tr key={shortcut.keys}>
-                <td>
-                  <kbd>{shortcut.keys}</kbd>
-                </td>
-                <td>{shortcut.description}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="dialog-actions">
-          <button
-            ref={close}
-            type="button"
-            className="plain"
-            onClick={props.onClose}
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </Backdrop>
+  // Read before the panel takes the focus, to give it back afterwards.
+  const [before] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      if (before instanceof HTMLElement) {
+        before.focus({ preventScroll: true });
+      }
+    },
+    [before],
   );
-}
-
-/** A dimmed backdrop; pressing on it, outside its content, closes the overlay. */
-export function Backdrop(props: {
-  readonly onClose: () => void;
-  readonly children: ReactNode;
-}): ReactElement {
   return (
     <div
       className="overlay"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
-          props.onClose();
+          onClose();
         }
       }}
     >

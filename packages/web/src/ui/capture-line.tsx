@@ -18,6 +18,7 @@ import {
   type TaskDraft,
 } from "@waymark/core";
 
+import type { UnfinishedLine } from "./drafts.js";
 import { useSuggesting } from "./suggest.js";
 import { tokenLabel } from "./token-label.js";
 
@@ -30,45 +31,21 @@ export interface CaptureLineProps {
   /** A line left unfinished earlier, to go on with. */
   readonly unfinished?: UnfinishedLine;
   readonly label: string;
-  /** Called with the parsed line on Enter; return true to clear the line. */
-  readonly onSubmit: (draft: TaskDraft, text: string) => boolean;
+  /** Called with the parsed line on Enter, and whether Ctrl asked for more to follow; return true to clear the line. */
+  readonly onSubmit: (draft: TaskDraft, text: string, more: boolean) => boolean;
   readonly onCancel?: () => void;
   /** Called instead of pasting when the pasted text has several lines. */
   readonly onPasteLines?: (text: string) => void;
   readonly inputRef?: Ref<HTMLInputElement>;
   /** Whether the task can only go in one place, as a sub-task does. */
   readonly fixedPlace?: boolean;
-  /** Called with what is left in the line when it goes away, to show it again later. */
-  readonly onLeave?: (line: UnfinishedLine) => void;
-}
-
-/** A line as it was left: its text, and the offsets of words kept as text. */
-export interface UnfinishedLine {
-  readonly text: string;
-  readonly disabled: readonly number[];
+  /** Called with the line as it changes, to show it again later. */
+  readonly onKeep?: (line: UnfinishedLine) => void;
 }
 
 /** The offsets of the words in a token. */
 function wordOffsets({ start, text }: LineToken): number[] {
   return [...text.matchAll(/[^\s,]+/g)].map((word) => start + word.index);
-}
-
-/** Hand over the line when it goes away. */
-function useLeaving(
-  text: string,
-  disabled: readonly number[],
-  onLeave: CaptureLineProps["onLeave"],
-): void {
-  const latest = useRef<UnfinishedLine>({ text, disabled });
-  useEffect(() => {
-    latest.current = { text, disabled };
-  }, [text, disabled]);
-  useEffect(
-    () => () => {
-      onLeave?.(latest.current);
-    },
-    [onLeave],
-  );
 }
 
 /** The line split into plain text and recognized tokens, for the highlight layer. */
@@ -125,14 +102,18 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       setDisabled(edit.disabled);
     },
   });
-  useLeaving(text, disabled, props.onLeave);
+  const { onKeep } = props;
+  // At every change, as a line that takes this one's place reads it before this one goes.
+  useEffect(() => {
+    onKeep?.({ text, disabled });
+  }, [text, disabled, onKeep]);
 
-  const submit = (): void => {
+  const submit = (more: boolean): void => {
     if (draft.title.trim() === "") {
       setHint("Add a title before the details.");
       return;
     }
-    if (onSubmit(draft, text)) {
+    if (onSubmit(draft, text, more)) {
       setText("");
       setDisabled([]);
     } else {
@@ -153,7 +134,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     } else if (event.key === "Enter") {
       event.preventDefault();
       suggesting.offerAt(null);
-      submit();
+      submit(event.ctrlKey || event.metaKey);
     } else if (event.key === "Escape") {
       event.preventDefault();
       onCancel?.();

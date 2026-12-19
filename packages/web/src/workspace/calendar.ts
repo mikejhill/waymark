@@ -11,6 +11,7 @@ import {
   startOfWeek,
   type PlainDate,
   type Task,
+  type Weekday,
 } from "@waymark/core";
 import {
   type ActionContext,
@@ -22,7 +23,7 @@ import {
 } from "@waymark/sync";
 
 import { tasksOf } from "./arrange.js";
-import { monthName, shortDate } from "./display.js";
+import { monthName, type DateText } from "./date-text.js";
 import type { ResolvedView, ViewRef } from "./views.js";
 
 /** How much time one calendar page covers. */
@@ -66,14 +67,15 @@ export interface CalendarTray {
 export function calendarDates(
   span: CalendarSpan,
   anchor: PlainDate,
+  weekStart: Weekday,
 ): PlainDate[] {
   if (span === "day") {
     return [anchor];
   }
   const first =
     span === "week"
-      ? startOfWeek(anchor, 1)
-      : startOfWeek({ ...anchor, day: 1 }, 1);
+      ? startOfWeek(anchor, weekStart)
+      : startOfWeek({ ...anchor, day: 1 }, weekStart);
   const nextMonth = addMonths({ ...anchor, day: 1 }, 1);
   const dates = Array.from({ length: span === "week" ? 7 : 42 }, (_, index) =>
     addDays(first, index),
@@ -102,15 +104,19 @@ export function turnPage(
   }
 }
 
-/** What a page is called: "17 Dec 2026", "14 Dec – 20 Dec 2026", or "Dec 2026". */
-export function pageTitle(span: CalendarSpan, anchor: PlainDate): string {
+/** What a page is called: "Dec 17, 2026", "Dec 13 – Dec 19, 2026", or "Dec 2026". */
+export function pageTitle(
+  span: CalendarSpan,
+  anchor: PlainDate,
+  text: DateText,
+): string {
   if (span === "month") {
     return `${monthName(anchor)} ${String(anchor.year)}`;
   }
-  const dates = calendarDates(span, anchor);
+  const dates = calendarDates(span, anchor, text.weekStart);
   const last = dates.at(-1) ?? anchor;
-  const end = `${shortDate(last)} ${String(last.year)}`;
-  return span === "day" ? end : `${shortDate(dates[0] ?? anchor)} – ${end}`;
+  const end = text.full(last);
+  return span === "day" ? end : `${text.short(dates[0] ?? anchor)} – ${end}`;
 }
 
 /** Place timed tasks in lanes, so ones that overlap sit side by side. */

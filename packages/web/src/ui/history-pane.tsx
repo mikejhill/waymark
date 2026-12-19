@@ -11,6 +11,7 @@ import {
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
+  dateTextOf,
   EVENT_NAMES,
   hashOf,
   historyDays,
@@ -181,7 +182,12 @@ function Entries(
   const { state, title } = props;
   const { loaded, failed, next } = useHistory(props.filter);
   const today = localDate(props.now);
-  const days = historyDays(loaded?.entries ?? [], user.id, today);
+  const days = historyDays(
+    loaded?.entries ?? [],
+    user.id,
+    today,
+    dateTextOf(props.state),
+  );
   const copy = (): void => {
     navigator.clipboard.writeText(historyMarkdown(title, days, state)).then(
       () => {
@@ -197,7 +203,6 @@ function Entries(
       {days.map((day) => (
         <section key={day.key} className="group" aria-label={day.title}>
           <h2 className="group-heading">
-            <span className="waypoint" aria-hidden="true" />
             <span>{day.title}</span>
           </h2>
           <ul className="history">
@@ -223,7 +228,7 @@ function Entries(
         </p>
       ) : null}
       {loaded !== null && days.length === 0 ? (
-        <p className="empty">{emptyMessage(props.viewRef)}</p>
+        <p className="empty">{emptyMessage(props.viewRef, false)}</p>
       ) : null}
       <div className="history-more">
         {loaded?.more === true && !failed ? (

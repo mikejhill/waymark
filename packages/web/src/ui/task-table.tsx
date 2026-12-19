@@ -16,6 +16,7 @@ import {
   type TaskNode,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { useIsLeaving } from "./leaving.js";
 import { Check } from "./task-row.js";
 
 /** Table settings. */
@@ -77,9 +78,10 @@ function Row(
   const { task, depth } = props.node;
   const selected = task.id === props.selectedId;
   const marked = props.marked.has(task.id);
+  const leaving = useIsLeaving(task.id);
   return (
     <tr
-      className={`${selected ? "selected" : ""}${marked ? " marked" : ""}${task.completedAt === null ? "" : " done"}`}
+      className={`${selected ? "selected" : ""}${marked ? " marked" : ""}${leaving ? " done leaving" : task.completedAt === null ? "" : " done"}`}
       data-task-id={task.id}
     >
       <th scope="row">
@@ -102,7 +104,9 @@ function Row(
             }}
           >
             {task.title}
-            {marked ? <span className="visually-hidden">, marked</span> : null}
+            {marked ? (
+              <span className="visually-hidden">, selected</span>
+            ) : null}
           </button>
         </div>
       </th>

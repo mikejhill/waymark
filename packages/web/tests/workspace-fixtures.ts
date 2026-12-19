@@ -13,6 +13,7 @@ import {
   addProject,
   addTask,
   lineContextFor,
+  setSetting,
   type ActionContext,
   type AddDefaults,
 } from "../src/workspace/index.js";
@@ -37,6 +38,8 @@ export class Workspace {
 
   constructor(now: Date = NOW) {
     this.now = now;
+    // Tests read the same wherever they run.
+    this.run(setSetting(this.context(), "dateFormat", "month-first"));
   }
 
   /** A context for building commands. */

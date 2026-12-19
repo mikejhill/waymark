@@ -26,29 +26,29 @@ export type ShortcutAction =
   | "goUpcoming"
   | "notifications";
 
-/** One row of the shortcuts dialog. */
+/** One row of the shortcuts in Help. */
 export interface Shortcut {
   readonly keys: string;
   readonly description: string;
 }
 
-/** Every shortcut, as the help dialog lists them. */
+/** Every shortcut, as Help lists them. */
 export const SHORTCUTS: readonly Shortcut[] = [
-  { keys: "N", description: "Add a Task" },
+  { keys: "N or Q", description: "Add a Task from Anywhere" },
   { keys: "Ctrl K or /", description: "Search or Run a Command" },
   { keys: "J / K or ↓ / ↑", description: "Next or Previous Task" },
   { keys: "Enter or E", description: "Open the Selected Task" },
-  { keys: "X or Shift Click", description: "Mark a Task for Bulk Actions" },
-  { keys: "C", description: "Complete the Selected or Marked Tasks" },
-  { keys: "Delete", description: "Delete the Selected or Marked Tasks" },
+  { keys: "X or Shift Click", description: "Select a Task, or Several" },
+  { keys: "C", description: "Complete the Selected Tasks" },
+  { keys: "Delete", description: "Delete the Selected Tasks" },
   { keys: "1 – 4", description: "Set Priority" },
   { keys: "Alt ↑ / ↓", description: "Move the Selected Task Up or Down" },
   { keys: "Alt → / ←", description: "Make a Sub-Task, or Lift It Out" },
   { keys: "Z or Ctrl Z", description: "Undo" },
   { keys: "G then I / T / U", description: "Go to Inbox, Today, or Upcoming" },
   { keys: "G then N", description: "Show Notifications" },
-  { keys: "?", description: "Show Shortcuts" },
-  { keys: "Esc", description: "Close, or Clear Marks" },
+  { keys: "?", description: "Show These Shortcuts" },
+  { keys: "Esc", description: "Close, or Clear the Selection" },
 ];
 
 const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([

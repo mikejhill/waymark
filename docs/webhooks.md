@@ -5,7 +5,7 @@ message to an address you give. To act in the other direction, use the [API](api
 
 ## Make a Webhook
 
-1. Open Integrations. Under Webhooks, enter the program's address and choose what to send.
+1. In Settings, open Integrations. Under Webhooks, enter the program's address and choose what to send.
 2. Copy the signing secret, if the program will check signatures. It is shown once.
 3. Choose Send Test to see that messages arrive.
 

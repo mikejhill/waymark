@@ -1,11 +1,11 @@
-/** @file The places the legend lists beyond the built-in views: favorites and archived projects. */
+/** @file The places a person can go to or open the app in, and those the sidebar lists apart: favorites and archived projects. */
 
 import { compareKeys, type Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { ViewRef } from "./views.js";
 
-/** A place in the legend: where it goes and what it is called. */
+/** A place in the sidebar: where it goes and what it is called. */
 export interface Place {
   readonly key: string;
   readonly ref: ViewRef;
@@ -23,6 +23,47 @@ function ordered<
   return [...map.values()]
     .filter((entity) => entity.deletedAt === null && entity.favorite)
     .sort((a, b) => compareKeys(a.order, b.order));
+}
+
+/** Everywhere the app can open: the built-in views, then projects, labels, and saved views. */
+export function placesOf(state: WorkspaceState): Place[] {
+  const live = <
+    T extends { readonly deletedAt: string | null; readonly order: string },
+  >(
+    map: ReadonlyMap<string, T>,
+  ): T[] =>
+    [...map.values()]
+      .filter((entity) => entity.deletedAt === null)
+      .sort((a, b) => compareKeys(a.order, b.order));
+  const builtins = [
+    ["inbox", "Inbox"],
+    ["today", "Today"],
+    ["upcoming", "Upcoming"],
+  ] as const;
+  return [
+    ...builtins.map(([id, label]): Place => ({
+      key: id,
+      ref: { kind: "builtin", id },
+      label,
+    })),
+    ...live(state.project)
+      .filter((project) => !project.isInbox && project.archivedAt === null)
+      .map(({ id, name }): Place => ({
+        key: id,
+        ref: { kind: "project", id },
+        label: name,
+      })),
+    ...live(state.label).map(({ id, name }): Place => ({
+      key: id,
+      ref: { kind: "label", name },
+      label: `@${name}`,
+    })),
+    ...live(state.view).map(({ id, name }): Place => ({
+      key: id,
+      ref: { kind: "saved", id },
+      label: name,
+    })),
+  ];
 }
 
 /** Favorite projects, labels, and saved views, in that order. */

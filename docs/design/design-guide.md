@@ -89,19 +89,19 @@ tokens, and addresses.
 
 ## Components
 
-| Component     | Rules                                                                                                                                   |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Button        | Plain: no border, a tint under the pointer. Main: filled with the accent, one per surface. Destructive: danger text, last in its group. |
-| Field         | A 1 px edge, the accent when focused.                                                                                                   |
-| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it.                    |
-| Task row      | Checkbox, title, then one quiet line of details. Hover tints it; selected rows have the accent tint and a straight edge.                |
-| Checkbox      | An 18 px square with a faint check; its outline carries the priority.                                                                   |
-| Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                     |
-| Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                        |
-| Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.    |
-| Sidebar       | Brand, search, bell; Add Task; places; projects, labels, views; More; then Settings and Help.                                           |
-| Notice        | One line of text in place, with its action beside it.                                                                                   |
-| Toast         | At the bottom left: what happened, and Undo.                                                                                            |
+| Component     | Rules                                                                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button        | Plain: a soft fill, no border. Quiet: no fill until the pointer is over it. Main: filled with the accent, one per surface. Destructive: danger text, last in its group. |
+| Field         | A 1 px edge, the accent when focused.                                                                                                                                   |
+| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it.                                                    |
+| Task row      | Checkbox, title, then one quiet line of details. Hover tints it; selected rows have the accent tint and a straight edge.                                                |
+| Checkbox      | An 18 px square with a faint check; its outline carries the priority.                                                                                                   |
+| Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                                                     |
+| Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                                                        |
+| Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                    |
+| Sidebar       | Brand, search, bell; Add Task; places; projects, labels, views; More; then Settings and Help.                                                                           |
+| Notice        | One line of text in place, with its action beside it.                                                                                                                   |
+| Toast         | At the bottom left: what happened, and Undo.                                                                                                                            |
 
 ## Words
 

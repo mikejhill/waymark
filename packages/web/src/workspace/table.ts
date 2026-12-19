@@ -13,7 +13,7 @@ import { localDate, type WorkspaceState } from "@waymark/sync";
 
 import type { DisplayOptions } from "./arrange.js";
 import { assigneeName } from "./people.js";
-import { dateLabel, dueLabel } from "./display.js";
+import { dateTextOf } from "./date-text.js";
 
 /** What each column is called. */
 export const COLUMN_NAMES: Readonly<Record<Column, string>> = {
@@ -43,10 +43,12 @@ const CELLS: Readonly<
     (task: Task, state: WorkspaceState, today: PlainDate) => string
   >
 > = {
-  due: (task, _state, today) =>
-    task.due === null ? "" : dueLabel(task.due, today).text,
-  deadline: (task, _state, today) =>
-    task.deadline === null ? "" : dateLabel(parseIsoDate(task.deadline), today),
+  due: (task, state, today) =>
+    task.due === null ? "" : dateTextOf(state).due(task.due, today).text,
+  deadline: (task, state, today) =>
+    task.deadline === null
+      ? ""
+      : dateTextOf(state).label(parseIsoDate(task.deadline), today),
   priority: (task) => (task.priority === 4 ? "" : `P${String(task.priority)}`),
   assignee: (task, state) => assigneeName(state, task) ?? "",
   duration: (task) =>
@@ -58,8 +60,8 @@ const CELLS: Readonly<
   section: (task, state) => state.section.get(task.sectionId ?? "")?.name ?? "",
   labels: (task) => task.labels.map((label) => `@${label}`).join(" "),
   // The instant is in UTC; people read the day it was for them.
-  created: (task, _state, today) =>
-    dateLabel(localDate(new Date(task.createdAt)), today),
+  created: (task, state, today) =>
+    dateTextOf(state).label(localDate(new Date(task.createdAt)), today),
 };
 
 /** What a task's cell says, or an empty string for nothing. */

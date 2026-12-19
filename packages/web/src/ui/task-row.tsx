@@ -2,16 +2,17 @@
 
 import type { ComponentProps, ReactElement } from "react";
 
-import type { PlainDate, Task } from "@waymark/core";
+import { parseIsoDate, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
   assigneeName,
-  dueLabel,
+  dateTextOf,
   restore,
   toggleComplete,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { useIsLeaving } from "./leaving.js";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
 export const DRAG_TYPE = "application/x-waymark-task";
@@ -30,16 +31,19 @@ export interface TaskRowProps {
   readonly dropBefore?: boolean;
   /** The drag payload (`taskId|groupKey`), or null when the row cannot be dragged. */
   readonly dragKey?: string | null;
+  /** How many tasks a drag of this row takes along. */
+  readonly dragCount?: number;
 }
 
 /** The checkbox that completes a task: a square with a faint check, outlined in the priority paint. */
 export function Check(props: { readonly task: Task }): ReactElement | null {
   const controller = useController();
   const { task } = props;
+  const leaving = useIsLeaving(task.id);
   if (task.uncompletable) {
     return <span className="check-spacer" aria-hidden="true" />;
   }
-  const done = task.completedAt !== null;
+  const done = leaving || task.completedAt !== null;
   return (
     <button
       type="button"
@@ -49,6 +53,9 @@ export function Check(props: { readonly task: Task }): ReactElement | null {
       className={`check p${String(task.priority)}`}
       onClick={(event) => {
         event.stopPropagation();
+        if (leaving) {
+          return;
+        }
         controller.run(
           toggleComplete(controller.context(), task),
           done ? "Reopened task" : "Completed task",
@@ -109,6 +116,7 @@ function assignee(
 /** The small details line under the title. */
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
+  const dates = dateTextOf(state);
   const children = [...state.task.values()].filter(
     (child) => child.parentId === task.id && child.deletedAt === null,
   );
@@ -116,7 +124,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
   const project = props.showProject
     ? state.project.get(task.projectId)
     : undefined;
-  const due = task.due === null ? null : dueLabel(task.due, today);
+  const due = task.due === null ? null : dates.due(task.due, today);
   const parts = [
     due === null ? null : (
       <span key="due" className={`due tone-${due.tone}`}>
@@ -126,7 +134,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
     ),
     task.deadline === null ? null : (
       <span key="deadline" className="deadline">
-        Deadline {task.deadline}
+        Deadline {dates.label(parseIsoDate(task.deadline), today)}
       </span>
     ),
     children.length === 0 ? null : (
@@ -152,14 +160,31 @@ function Meta(props: TaskRowProps): ReactElement | null {
 }
 
 /** The row's classes: priority, selection, marks, nesting, and the drop marker. */
-function rowClass(props: TaskRowProps): string {
+function rowClass(props: TaskRowProps, leaving: boolean): string {
   const { task } = props;
-  return `task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${task.completedAt === null ? "" : " done"}${props.depth > 0 ? " branch" : ""}${props.dropBefore === true ? " drop-before" : ""}`;
+  return `task prio-${String(task.priority)}${props.selected ? " selected" : ""}${props.marked ? " marked" : ""}${task.uncompletable ? " note" : ""}${leaving ? " done leaving" : task.completedAt === null ? "" : " done"}${props.depth > 0 ? " branch" : ""}${props.dropBefore === true ? " drop-before" : ""}`;
+}
+
+/** Show how many tasks a drag takes along, where the browser would show only one. */
+export function showDragCount(transfer: DataTransfer, count: number): void {
+  if (count < 2) {
+    return;
+  }
+  const badge = document.createElement("div");
+  badge.className = "drag-count";
+  badge.textContent = `${String(count)} Tasks`;
+  document.body.append(badge);
+  transfer.setDragImage(badge, -8, -8);
+  // The browser has taken its picture of it by the next task.
+  setTimeout(() => {
+    badge.remove();
+  });
 }
 
 /** Props that make a row's body draggable, carrying its payload. */
 function dragProps(
   dragKey: string | null,
+  count: number,
 ): Pick<ComponentProps<"button">, "draggable" | "onDragStart"> {
   if (dragKey === null) {
     return {};
@@ -169,6 +194,7 @@ function dragProps(
     onDragStart: (event) => {
       event.dataTransfer.setData(DRAG_TYPE, dragKey);
       event.dataTransfer.effectAllowed = "move";
+      showDragCount(event.dataTransfer, count);
     },
   };
 }
@@ -177,9 +203,10 @@ function dragProps(
 export function TaskRow(props: TaskRowProps): ReactElement {
   const controller = useController();
   const { task } = props;
+  const leaving = useIsLeaving(task.id);
   return (
     <li
-      className={rowClass(props)}
+      className={rowClass(props, leaving)}
       style={{ marginInlineStart: `${String(props.depth * 28)}px` }}
       data-task-id={task.id}
     >
@@ -193,7 +220,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         type="button"
         className="task-body"
         aria-current={props.selected}
-        {...dragProps(props.dragKey ?? null)}
+        {...dragProps(props.dragKey ?? null, props.dragCount ?? 1)}
         onClick={(event) => {
           controller.selectTask(task.id);
           if (event.shiftKey || event.ctrlKey || event.metaKey) {
@@ -211,7 +238,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         )}
         <Meta {...props} />
         {props.marked ? (
-          <span className="visually-hidden">, marked</span>
+          <span className="visually-hidden">, selected</span>
         ) : null}
         {task.priority < 4 ? (
           <span className="visually-hidden">

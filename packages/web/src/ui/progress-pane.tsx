@@ -17,13 +17,14 @@ import {
 } from "@waymark/sync";
 
 import {
+  dateTextOf,
+  type DateText,
   endBreak,
   hashOf,
   localDate,
   projectProgress,
   setDayOff,
   setGoals,
-  shortDate,
   startBreak,
   turnOffProgress,
   turnOnProgress,
@@ -99,6 +100,7 @@ function describe({ count, goal, rest }: Period): string {
 function Bars(props: {
   readonly title: string;
   readonly periods: readonly Period[];
+  readonly dates: DateText;
 }): ReactElement {
   const { periods, title } = props;
   const goal = periods.at(-1)?.goal ?? 0;
@@ -113,7 +115,7 @@ function Bars(props: {
       </figcaption>
       <ol>
         {periods.map((period, index) => {
-          const name = shortDate(parseIsoDate(period.from));
+          const name = props.dates.short(parseIsoDate(period.from));
           const text = `${name}: ${describe(period)}`;
           const met = period.goal > 0 && period.count >= period.goal;
           // Every other label, counted back from the current one, so they never collide.
@@ -326,6 +328,7 @@ function Report(props: {
   readonly now: Date;
 }): ReactElement {
   const { setting, state, now } = props;
+  const dates = dateTextOf(state);
   const { tallies, failed } = useTallies(state);
   const { days, weeks, dayStreak, weekStreak } = progressFor(
     setting,
@@ -366,11 +369,19 @@ function Report(props: {
           </div>
           {days.length > WEEK_DAYS ? (
             <div className="progress-charts">
-              <Bars title="Tasks by Day" periods={days.slice(-DAYS_SHOWN)} />
-              <Bars title="Tasks by Week" periods={weeks.slice(-WEEKS_SHOWN)} />
+              <Bars
+                title="Tasks by Day"
+                dates={dates}
+                periods={days.slice(-DAYS_SHOWN)}
+              />
+              <Bars
+                title="Tasks by Week"
+                dates={dates}
+                periods={weeks.slice(-WEEKS_SHOWN)}
+              />
             </div>
           ) : (
-            <Bars title="Tasks by Day" periods={days} />
+            <Bars title="Tasks by Day" dates={dates} periods={days} />
           )}
         </>
       )}
@@ -378,7 +389,6 @@ function Report(props: {
       {projects.length === 0 ? null : (
         <section className="group" aria-label="Projects">
           <h2 className="group-heading">
-            <span className="waypoint" aria-hidden="true" />
             <span>Projects</span>
           </h2>
           <ul className="project-progress">

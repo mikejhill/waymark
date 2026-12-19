@@ -94,6 +94,32 @@ export function keyBetween(
   return midpoint(before ?? "", after);
 }
 
+/** Keys for several things in a row between two neighbors, as short as halving the room allows. */
+export function keysBetween(
+  before: string | null,
+  after: string | null,
+  count: number,
+): string[] {
+  if (count <= 0) {
+    return [];
+  }
+  if (after === null) {
+    const key = keyBetween(before, after);
+    const keys = [key];
+    while (keys.length < count) {
+      keys.push(keyBetween(keys.at(-1) ?? key, null));
+    }
+    return keys;
+  }
+  const left = Math.floor((count - 1) / 2);
+  const middle = keyBetween(before, after);
+  return [
+    ...keysBetween(before, middle, left),
+    middle,
+    ...keysBetween(middle, after, count - 1 - left),
+  ];
+}
+
 /** Compare ordering keys by code point, the order the keys are designed for. */
 export function compareKeys(a: string, b: string): number {
   if (a === b) {

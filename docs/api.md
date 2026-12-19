@@ -5,7 +5,7 @@ server, and does what the app does, with the same task lines and queries.
 
 ## Quick Start
 
-1. In Waymark, open Integrations and make a token. Choose Read Only unless the program
+1. In Settings, open Integrations and make a token. Choose Read Only unless the program
    changes things. Copy the token; it is shown once.
 2. Send it with every request:
 

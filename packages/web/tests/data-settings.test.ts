@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { sizeText, summaryText } from "../src/ui/data-dialog.js";
+import { sizeText, summaryText } from "../src/ui/data-settings.js";
 
 describe("what an import added", () => {
   it("always names tasks and projects", () => {

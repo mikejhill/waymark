@@ -12,7 +12,9 @@ import {
   bulkLabel,
   bulkMove,
   bulkPriority,
-  bulkSchedule,
+  bulkDue,
+  changeDue,
+  dueFromPhrase,
   countOf,
   toggleComplete,
   topmost,
@@ -77,30 +79,36 @@ describe("bulk actions", () => {
     );
   });
 
-  it("schedules tasks with a typed date and clears it with no date", () => {
+  it("schedules tasks on a day, keeping each one's time, and clears them", () => {
     const ws = seeded();
     const both = (): Task[] => tasks(ws, "Call taxi", "Book hotel");
-    expect(apply(ws, bulkSchedule(ws.context(), both(), "tomorrow 9am"))).toBe(
+    const due = dueFromPhrase(ws.context(), "tomorrow 9am");
+    if (due === null) {
+      throw new Error("Not read as a date");
+    }
+    expect(apply(ws, bulkDue(ws.context(), both(), { kind: "due", due }))).toBe(
       "Scheduled 2 tasks",
     );
-    expect(both().map((task) => task.due?.time)).toEqual(["09:00", "09:00"]);
-    expect(apply(ws, bulkSchedule(ws.context(), both(), "no date"))).toBe(
+    ws.run(
+      changeDue(ws.context(), ws.task("Book hotel"), {
+        kind: "time",
+        time: "14:30",
+      }),
+    );
+    expect(
+      apply(
+        ws,
+        bulkDue(ws.context(), both(), { kind: "day", date: "2026-12-24" }),
+      ),
+    ).toBe("Scheduled 2 tasks");
+    expect(both().map((task) => [task.due?.date, task.due?.time])).toEqual([
+      ["2026-12-24", "09:00"],
+      ["2026-12-24", "14:30"],
+    ]);
+    expect(apply(ws, bulkDue(ws.context(), both(), { kind: "none" }))).toBe(
       "Cleared the date of 2 tasks",
     );
     expect(both().map((task) => task.due)).toEqual([null, null]);
-  });
-
-  it("refuses a phrase that is not a date", () => {
-    const ws = seeded();
-    const result = bulkSchedule(
-      ws.context(),
-      tasks(ws, "Call taxi"),
-      "soonish",
-    );
-    expect(result).toEqual({
-      ok: false,
-      error: 'Couldn\'t read "soonish" as a date.',
-    });
   });
 
   it("moves tasks to a project, taking sub-tasks along", () => {

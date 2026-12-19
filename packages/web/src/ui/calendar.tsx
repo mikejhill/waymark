@@ -5,6 +5,8 @@
  */
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -31,7 +33,8 @@ import {
   calendarDays,
   calendarTray,
   DAY_MINUTES,
-  dayHeading,
+  dateTextOf,
+  type DateText,
   dueOn,
   lineContextFor,
   localDate,
@@ -40,8 +43,8 @@ import {
   resize,
   schedule,
   snapMinutes,
+  takesTasks,
   turnPage,
-  weekdayDate,
   type CalendarBlock,
   type CalendarDay,
   type CalendarSpan,
@@ -51,7 +54,8 @@ import {
 import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
 import { FeedSettings } from "./feed-settings.js";
-import { Check, DRAG_TYPE } from "./task-row.js";
+import { useIsLeaving } from "./leaving.js";
+import { Check, DRAG_TYPE, showDragCount } from "./task-row.js";
 
 /** The hour a day opens at, so the morning is in view. */
 const FIRST_HOUR = 7;
@@ -66,6 +70,10 @@ export interface CalendarProps {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly selectedId: string | null;
+  readonly marked: ReadonlySet<string>;
+  /** The day whose page is shown. */
+  readonly anchor: PlainDate;
+  readonly onTurn: (anchor: PlainDate) => void;
 }
 
 /** A day, and a time on it or null for the whole day. */
@@ -74,18 +82,17 @@ interface Slot {
   readonly minutes: number | null;
 }
 
+/** The selected tasks, for the tasks in every part of the calendar. */
+const MarkedContext = createContext<ReadonlySet<string>>(new Set());
+
 /** What the parts of the calendar share. */
 interface CalendarParts {
   readonly selectedId: string | null;
   readonly today: PlainDate;
   readonly now: Date;
-  /** Start adding a task at a slot. */
-  readonly onAdd: (slot: Slot) => void;
-}
-
-/** "Fri 18": the page's title already names the month. */
-function dayName(date: PlainDate): string {
-  return weekdayDate(date).split(" ").slice(0, 2).join(" ");
+  readonly dates: DateText;
+  /** Start adding a task at a slot, or null where none can be added. */
+  readonly onAdd: ((slot: Slot) => void) | null;
 }
 
 /** A percentage of a day, for placing things down a day column. */
@@ -117,24 +124,29 @@ function dropProps(
   };
 }
 
-/** Moves a dropped task to a slot, or off the calendar for null. */
+/** Moves a dropped task, and any selected with it, to a slot, or off the calendar for null. */
 function usePlan(
   state: WorkspaceState,
+  marked: ReadonlySet<string>,
 ): (taskId: string, slot: Slot | null, keepTime?: boolean) => void {
   const controller = useController();
   return (taskId, slot, keepTime = false) => {
-    const task = state.task.get(taskId);
-    if (task === undefined) {
-      return;
-    }
+    const ids = marked.has(taskId) ? [...marked] : [taskId];
+    const tasks = ids.flatMap((id) => state.task.get(id) ?? []);
     const context = controller.context();
     const date = slot === null ? null : formatIsoDate(slot.date);
-    const commands =
+    const commands = tasks.flatMap((task) =>
       date === null || keepTime
         ? dueOn(context, task, date)
-        : schedule(context, task, date, slot?.minutes ?? null);
+        : schedule(context, task, date, slot?.minutes ?? null),
+    );
     if (commands.length > 0) {
-      controller.run(commands, "Moved task");
+      controller.run(
+        commands,
+        tasks.length === 1
+          ? "Moved task"
+          : `Moved ${String(tasks.length)} tasks`,
+      );
     }
   };
 }
@@ -148,9 +160,16 @@ function CalendarTask(props: {
 }): ReactElement {
   const controller = useController();
   const { task, time = null } = props;
+  const marked = useContext(MarkedContext);
+  const isMarked = marked.has(task.id);
+  const done = useIsLeaving(task.id)
+    ? " done leaving"
+    : task.completedAt === null
+      ? ""
+      : " done";
   return (
     <div
-      className={`cal-task prio-${String(task.priority)}${props.selected ? " selected" : ""}${task.completedAt === null ? "" : " done"}`}
+      className={`cal-task prio-${String(task.priority)}${props.selected ? " selected" : ""}${isMarked ? " marked" : ""}${done}`}
       data-task-id={task.id}
     >
       <Check task={task} />
@@ -168,16 +187,22 @@ function CalendarTask(props: {
             `${task.id}|calendar|${String(Math.round(held))}`,
           );
           event.dataTransfer.effectAllowed = "move";
+          showDragCount(event.dataTransfer, isMarked ? marked.size : 1);
         }}
-        onClick={() => {
+        onClick={(event) => {
           controller.selectTask(task.id);
-          controller.openTask(task.id);
+          if (event.shiftKey || event.ctrlKey || event.metaKey) {
+            controller.toggleMark(task.id);
+          } else {
+            controller.openTask(task.id);
+          }
         }}
       >
         <span className="cal-task-text">
           {time === null ? null : <span className="cal-time">{time} </span>}
           {task.title}
         </span>
+        {isMarked ? <span className="visually-hidden">, selected</span> : null}
       </button>
     </div>
   );
@@ -272,7 +297,7 @@ function AllDay(
   return (
     <section
       className={`cal-head${isToday ? " today" : ""}`}
-      aria-label={`${weekdayDate(date)}, All Day`}
+      aria-label={`${props.dates.weekday(date)}, All Day`}
       {...dropProps((taskId) => {
         props.plan(taskId, { date, minutes: null });
       })}
@@ -280,12 +305,13 @@ function AllDay(
       <button
         type="button"
         className="quiet small cal-day-name"
-        aria-label={`Add Task on ${weekdayDate(date)}`}
+        disabled={props.onAdd === null}
+        aria-label={`Add Task on ${props.dates.column(date)}`}
         onClick={() => {
-          props.onAdd({ date, minutes: null });
+          props.onAdd?.({ date, minutes: null });
         }}
       >
-        {dayName(date)}
+        {props.dates.column(date)}
       </button>
       {allDay.map((task) => (
         <CalendarTask
@@ -309,7 +335,7 @@ function DayColumn(
   return (
     <section
       className="cal-column"
-      aria-label={weekdayDate(date)}
+      aria-label={props.dates.weekday(date)}
       {...dropProps((taskId, held, event) => {
         const box = event.currentTarget.getBoundingClientRect();
         const at = (event.clientY - held - box.top) / box.height;
@@ -323,9 +349,10 @@ function DayColumn(
           // The capture line does the same by keyboard, without 24 stops a day.
           tabIndex={-1}
           className="cal-hour"
-          aria-label={`Add Task on ${weekdayDate(date)} at ${formatTimeShort(hour * 60)}`}
+          disabled={props.onAdd === null}
+          aria-label={`Add Task on ${props.dates.weekday(date)} at ${formatTimeShort(hour * 60)}`}
           onClick={() => {
-            props.onAdd({ date, minutes: hour * 60 });
+            props.onAdd?.({ date, minutes: hour * 60 });
           }}
         />
       ))}
@@ -408,7 +435,7 @@ function Month(
         <section
           key={formatIsoDate(date)}
           className={`cal-cell${sameDate(date, props.today) ? " today" : ""}${date.month === props.month ? "" : " outside"}`}
-          aria-label={weekdayDate(date)}
+          aria-label={props.dates.weekday(date)}
           {...dropProps((taskId) => {
             props.plan(taskId, { date, minutes: null }, true);
           })}
@@ -416,12 +443,13 @@ function Month(
           <button
             type="button"
             className="quiet small cal-day-name"
-            aria-label={`Add Task on ${weekdayDate(date)}`}
+            disabled={props.onAdd === null}
+            aria-label={`Add Task on ${props.dates.weekday(date)}`}
             onClick={() => {
-              props.onAdd({ date, minutes: null });
+              props.onAdd?.({ date, minutes: null });
             }}
           >
-            {dayName(date)}
+            {props.dates.column(date)}
           </button>
           {blocks.map(({ task, start }) => (
             <CalendarTask
@@ -510,7 +538,7 @@ function AddAt(props: {
     recurrence: null,
     text: "",
   };
-  const when = `${weekdayDate(slot.date)}${slot.minutes === null ? "" : ` at ${formatTimeShort(slot.minutes)}`}`;
+  const when = `${dateTextOf(state).weekday(slot.date)}${slot.minutes === null ? "" : ` at ${formatTimeShort(slot.minutes)}`}`;
   return (
     <div className="cal-add">
       <CaptureLine
@@ -544,9 +572,10 @@ function Pages(props: {
   readonly span: CalendarSpan;
   readonly anchor: PlainDate;
   readonly today: PlainDate;
+  readonly dates: DateText;
   readonly onTurn: (anchor: PlainDate) => void;
 }): ReactElement {
-  const { span, anchor, today, onTurn } = props;
+  const { span, anchor, today, dates, onTurn } = props;
   const step = (label: string, to: PlainDate): ReactElement => (
     <button
       type="button"
@@ -561,7 +590,9 @@ function Pages(props: {
   return (
     <div className="cal-pages">
       <h2 aria-live="polite">
-        {span === "day" ? dayHeading(anchor, today) : pageTitle(span, anchor)}
+        {span === "day"
+          ? dates.heading(anchor, today)
+          : pageTitle(span, anchor, dates)}
       </h2>
       {step("Earlier", turnPage(span, anchor, -1))}
       {step("Today", today)}
@@ -574,43 +605,51 @@ function Pages(props: {
 export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
   const today = localDate(now);
-  const [anchor, setAnchor] = useState<PlainDate | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
-  const plan = usePlan(state);
-  const shown = anchor ?? today;
-  const days = calendarDays(view, calendarDates(span, shown));
+  const plan = usePlan(state, props.marked);
+  const shown = props.anchor;
   const tray = calendarTray(view, viewRef, state, today);
-  const parts = { selectedId, today, now, plan, onAdd: setSlot };
+  const dates = dateTextOf(state);
+  const days = calendarDays(view, calendarDates(span, shown, dates.weekStart));
+  const takes = takesTasks(state, viewRef, view);
+  const parts = {
+    selectedId,
+    today,
+    now,
+    dates,
+    plan,
+    onAdd: takes ? setSlot : null,
+  };
   return (
-    <div className="calendar">
-      <Pages
-        span={span}
-        anchor={shown}
-        today={today}
-        onTurn={(to) => {
-          // Following today again keeps the page right past midnight.
-          setAnchor(sameDate(to, today) ? null : to);
-        }}
-      />
-      {slot === null ? null : (
-        <AddAt
-          slot={slot}
-          view={view}
-          state={state}
-          now={now}
-          onClose={() => {
-            setSlot(null);
-          }}
+    <MarkedContext.Provider value={props.marked}>
+      <div className="calendar">
+        <Pages
+          dates={dates}
+          span={span}
+          anchor={shown}
+          today={today}
+          onTurn={props.onTurn}
         />
-      )}
-      <div className="cal-main">
-        {span === "month" ? (
-          <Month {...parts} days={days} month={shown.month} />
-        ) : (
-          <Hours key={span} {...parts} days={days} />
+        {slot === null || !takes ? null : (
+          <AddAt
+            slot={slot}
+            view={view}
+            state={state}
+            now={now}
+            onClose={() => {
+              setSlot(null);
+            }}
+          />
         )}
-        <Tray {...tray} selectedId={selectedId} plan={plan} />
+        <div className="cal-main">
+          {span === "month" ? (
+            <Month {...parts} days={days} month={shown.month} />
+          ) : (
+            <Hours key={span} {...parts} days={days} />
+          )}
+          <Tray {...tray} selectedId={selectedId} plan={plan} />
+        </div>
       </div>
-    </div>
+    </MarkedContext.Provider>
   );
 }

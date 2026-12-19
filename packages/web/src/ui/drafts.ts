@@ -1,0 +1,61 @@
+/** @file Lines left unfinished, so going somewhere else and back loses nothing that was typed. */
+
+import type { WorkspaceState } from "@waymark/sync";
+
+import type { ListEntry, ListTarget } from "../workspace/index.js";
+
+/** A line as it was left: its text, and the offsets of words kept as text. */
+export interface UnfinishedLine {
+  readonly text: string;
+  readonly disabled: readonly number[];
+}
+
+const NOTHING: UnfinishedLine = { text: "", disabled: [] };
+
+/** A list being written as text: where it goes is settled when it is opened, not when it is saved. */
+export interface UnfinishedText {
+  /** Whether the text stands for tasks already there, or only adds some. */
+  readonly kind: "edit" | "add";
+  /** The name of the list. */
+  readonly list: string;
+  readonly text: string;
+  /** The tasks as they were when the text was opened: what others change meanwhile is not an edit. */
+  readonly entries: readonly ListEntry[];
+  readonly target: ListTarget;
+  /** Everything as it was then, as a line's `#Project` means the one it named when it was written. */
+  readonly opened: WorkspaceState;
+}
+
+/** Keeps what was left in each add line until the app is closed. */
+export class Drafts {
+  readonly #lines = new Map<string, UnfinishedLine>();
+  readonly #texts = new Map<string, UnfinishedText>();
+
+  /** What was left in a line; empty when nothing was. */
+  of(key: string): UnfinishedLine {
+    return this.#lines.get(key) ?? NOTHING;
+  }
+
+  /** Remember a line as it is left. */
+  keep(key: string, line: UnfinishedLine): void {
+    if (line.text === "") {
+      this.#lines.delete(key);
+    } else {
+      this.#lines.set(key, line);
+    }
+  }
+
+  /** The text left unfinished in a view, if any. */
+  textOf(view: string): UnfinishedText | null {
+    return this.#texts.get(view) ?? null;
+  }
+
+  /** Remember a view's text as it is written, or forget it for null. */
+  keepText(view: string, text: UnfinishedText | null): void {
+    if (text === null) {
+      this.#texts.delete(view);
+    } else {
+      this.#texts.set(view, text);
+    }
+  }
+}

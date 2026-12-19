@@ -1,12 +1,24 @@
 /** @file Map views to URL hashes so links, reloads, and the back button work. */
 
-import { isRecord, type RecordRef, type ViewRef } from "./views.js";
+import {
+  isRecord,
+  SETTINGS_SECTIONS,
+  type RecordRef,
+  type ViewRef,
+} from "./views.js";
 
 /** The hash for a view of something other than open tasks. */
 function recordHash(ref: RecordRef): string {
-  return ref.kind === "history" && ref.of !== "all"
-    ? `#/history/${ref.of}/${ref.id}`
-    : `#/${ref.kind}`;
+  if (ref.kind === "history" && ref.of !== "all") {
+    return `#/history/${ref.of}/${ref.id}`;
+  }
+  if (ref.kind === "settings") {
+    return `#/settings/${ref.section}`;
+  }
+  if (ref.kind === "help" && ref.part !== undefined) {
+    return `#/help/${ref.part}`;
+  }
+  return `#/${ref.kind}`;
 }
 
 /** The hash for a view. */
@@ -37,6 +49,13 @@ function historyView(value: string): ViewRef {
     : { kind: "history", of: "all", id: "" };
 }
 
+/** The part of Settings a hash names; the first one when it names none. */
+function settingsView(value: string): ViewRef {
+  const [section] =
+    SETTINGS_SECTIONS.find(([id]) => id === value) ?? SETTINGS_SECTIONS[0];
+  return { kind: "settings", section };
+}
+
 /** The view of one thing, such as a project, or null when the hash names no such kind. */
 function placeView(kind: string, value: string): ViewRef | null {
   switch (kind) {
@@ -50,8 +69,23 @@ function placeView(kind: string, value: string): ViewRef | null {
       return { kind: "saved", id: value };
     case "query":
       return { kind: "query", query: value };
+    default:
+      return aboutView(kind, value);
+  }
+}
+
+/** A part of a screen about the account or the app, or null when the hash names no such screen. */
+function aboutView(kind: string, value: string): ViewRef | null {
+  switch (kind) {
     case "history":
       return historyView(value);
+    case "settings":
+      return settingsView(value);
+    case "help":
+      return value === "" ? { kind: "help" } : { kind: "help", part: value };
+    // Where Integrations was before it became a part of Settings.
+    case "integrations":
+      return settingsView("integrations");
     default:
       return null;
   }
@@ -63,8 +97,7 @@ const RECORD_KINDS = [
   "completed",
   "progress",
   "templates",
-  "integrations",
-  "help",
+  "notifications",
 ] as const;
 
 /** The text an address part stands for; one that is cut short is taken as it is. */

@@ -1,34 +1,37 @@
 /** @file The main pane: a view's title, its query, the capture line, and its grouped tasks (P1, P2). */
 
-import { useMemo, useState, type ReactElement, type Ref } from "react";
+import { useState, type ReactElement } from "react";
 
-import type { Project } from "@waymark/core";
+import type { PlainDate, Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  addTask,
+  acceptsTasks,
   addView,
   commentsOn,
   hashOf,
-  lineContextFor,
   localDate,
   mayComment,
   mayEdit,
+  setArchived,
+  takesTasks,
+  type CalendarSpan,
   type DisplayOptions,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
+import { AddLine, AddToSection, type AddPlace } from "./add-line.js";
 import { Calendar } from "./calendar.js";
-import { CaptureLine, type UnfinishedLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { ListText, type TextMode } from "./list-text.js";
+import type { UnfinishedText } from "./drafts.js";
+import { ListText, textOfList, textToAdd } from "./list-text.js";
+import { FromTemplate } from "./list-menu.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { TaskTable } from "./task-table.js";
 import { TeamFolders } from "./team-actions.js";
-import { SyntaxLegend } from "./syntax.js";
-import { ViewActions } from "./view-actions.js";
+import { mayEnd, ViewActions } from "./view-actions.js";
 
 /** View pane settings. */
 export interface ViewPaneProps {
@@ -41,10 +44,9 @@ export interface ViewPaneProps {
   readonly now: Date;
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
-  readonly captureRef: Ref<HTMLInputElement>;
-  /** What was left in the capture line when a view without one was opened. */
-  readonly unfinished: UnfinishedLine;
-  readonly onUnfinished: (line: UnfinishedLine) => void;
+  /** The day whose page a calendar shows. */
+  readonly anchor: PlainDate;
+  readonly onTurn: (anchor: PlainDate) => void;
 }
 
 /** The query behind the view, editable for query-backed views. */
@@ -112,10 +114,15 @@ function ProjectComments(props: {
   );
 }
 
-/** The view's tasks in its chosen layout. */
-function ViewTasks(props: ViewPaneProps): ReactElement {
-  const { view, viewRef, state, now, selectedId } = props;
+/** The view's tasks in its chosen layout, ending in a line that adds to them. */
+function ViewTasks(
+  props: ViewPaneProps & { readonly onPasteLines: AddPlace["onPasteLines"] },
+): ReactElement {
+  const { view, viewRef, state, now, onPasteLines } = props;
   const { layout } = props.display;
+  const takes = takesTasks(state, viewRef, view);
+  const place = { view, viewRef, state, now, onPasteLines };
+  const addLine = takes ? <AddLine {...place} label="Add Task" /> : null;
   if (layout === "list" || layout === "board") {
     return (
       <Groups
@@ -123,36 +130,63 @@ function ViewTasks(props: ViewPaneProps): ReactElement {
         viewRef={viewRef}
         state={state}
         today={localDate(now)}
-        selectedId={selectedId}
+        selectedId={props.selectedId}
         marked={props.marked}
         layout={layout}
-      />
-    );
-  }
-  if (layout === "table") {
-    return view.groups.every((group) => group.nodes.length === 0) ? (
-      <p className="empty">{emptyMessage(viewRef)}</p>
-    ) : (
-      <TaskTable
-        view={view}
-        viewKey={props.viewKey}
-        display={props.display}
-        state={state}
-        today={localDate(now)}
-        selectedId={selectedId}
-        marked={props.marked}
+        addLine={addLine}
+        sectionEnd={(id) => {
+          const section = state.section.get(id);
+          return takes && section !== undefined ? (
+            <AddToSection {...place} section={section} />
+          ) : null;
+        }}
       />
     );
   }
   return (
-    <Calendar
-      key={hashOf(viewRef)}
-      span={layout}
+    <>
+      <WideLayout {...props} layout={layout} />
+      {addLine}
+    </>
+  );
+}
+
+/** The layouts that are not made of groups: a table, or a calendar. */
+function WideLayout(
+  props: ViewPaneProps & {
+    readonly layout: "table" | CalendarSpan;
+  },
+): ReactElement {
+  const { view, viewRef, state, now, selectedId, layout } = props;
+  if (layout !== "table") {
+    return (
+      <Calendar
+        key={hashOf(viewRef)}
+        span={layout}
+        view={view}
+        viewRef={viewRef}
+        state={state}
+        now={now}
+        selectedId={selectedId}
+        marked={props.marked}
+        anchor={props.anchor}
+        onTurn={props.onTurn}
+      />
+    );
+  }
+  return view.groups.every((group) => group.nodes.length === 0) ? (
+    <p className="empty">
+      {emptyMessage(viewRef, takesTasks(state, viewRef, view))}
+    </p>
+  ) : (
+    <TaskTable
       view={view}
-      viewRef={viewRef}
+      viewKey={props.viewKey}
+      display={props.display}
       state={state}
-      now={now}
+      today={localDate(now)}
       selectedId={selectedId}
+      marked={props.marked}
     />
   );
 }
@@ -162,14 +196,29 @@ function ProjectNotices(props: {
   readonly projectId: string;
   readonly state: WorkspaceState;
 }): ReactElement {
+  const controller = useController();
   const { projectId, state } = props;
-  const archived = state.project.get(projectId)?.archivedAt ?? null;
+  const project = state.project.get(projectId);
   return (
     <>
-      {archived === null ? null : (
+      {project === undefined || project.archivedAt === null ? null : (
         <p className="notice">
-          This project is archived. Its tasks are hidden from every view until
-          you unarchive it.
+          This project is archived. Its tasks show only here, and none can be
+          added until you unarchive it.
+          {mayEnd(state, project) ? (
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                controller.run(
+                  setArchived(controller.context(), projectId, false),
+                  `Unarchived ${project.name}`,
+                );
+              }}
+            >
+              Unarchive
+            </button>
+          ) : null}
         </p>
       )}
       {mayEdit(state, projectId) ? null : (
@@ -200,15 +249,6 @@ function AboveTasks(props: {
   ) : null;
 }
 
-/** Whether a view takes new tasks; a team's view does not say which project they would go to. */
-function takesTasks(props: ViewPaneProps): boolean {
-  const { view, viewRef, state } = props;
-  return (
-    !["trash", "completed", "team"].includes(viewRef.kind) &&
-    mayEdit(state, view.defaults.projectId)
-  );
-}
-
 /** The project a view lists: one of its own, or the Inbox. */
 function listedProject(props: ViewPaneProps): Project | null {
   const { viewRef, view, state } = props;
@@ -220,16 +260,34 @@ function listedProject(props: ViewPaneProps): Project | null {
     : null;
 }
 
+/** Said when text is begun while other text is waiting. */
+const UNFINISHED = "Finish or cancel the text below first.";
+
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
+  const { view, viewRef, state } = props;
   const controller = useController();
-  const { view, viewRef, state, now } = props;
-  const projectId = view.defaults.projectId;
-  const context = useMemo(
-    () => lineContextFor(state, now, [], projectId),
-    [state, now, projectId],
-  );
-  const [textMode, setTextMode] = useState<TextMode | null>(null);
+  const { drafts } = controller;
+  const here = hashOf(viewRef);
+  const [unfinished, setUnfinished] = useState(() => drafts.textOf(here));
+  const open = (text: UnfinishedText | null): void => {
+    drafts.keepText(here, text);
+    setUnfinished(text);
+  };
+  const [choosing, setChoosing] = useState(false);
+  const project = listedProject(props);
+  // An archived project takes no changes, whatever was begun before it was put away.
+  const archived = project !== null && !acceptsTasks(state, project.id);
+  const text =
+    unfinished === null || archived ? null : (
+      <ListText
+        unfinished={unfinished}
+        onKeep={open}
+        onClose={() => {
+          open(null);
+        }}
+      />
+    );
   return (
     <main
       className={props.display.layout === "list" ? "view" : "view wide"}
@@ -245,50 +303,44 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           viewKey={props.viewKey}
           display={props.display}
           state={state}
-          project={listedProject(props)}
+          project={project}
           onEditText={() => {
-            setTextMode({ kind: "edit" });
+            if (unfinished === null) {
+              open(textOfList(controller.context(), viewRef));
+            } else {
+              controller.notify(UNFINISHED);
+            }
+          }}
+          onTemplate={() => {
+            setChoosing(true);
           }}
         />
       </header>
       <QueryBar view={view} viewRef={viewRef} />
       <AboveTasks viewRef={viewRef} state={state} />
-      {!takesTasks(props) ? null : (
-        <CaptureLine
-          context={context}
-          label="Add Task"
-          placeholder="Add a task: Pay rent tomorrow 9am #Home p1 @bills"
-          inputRef={props.captureRef}
-          unfinished={props.unfinished}
-          onLeave={props.onUnfinished}
-          onPasteLines={(text) => {
-            setTextMode({ kind: "add", text });
-          }}
-          onSubmit={(draft) =>
-            controller.run(
-              addTask(controller.context(), draft, view.defaults),
-              "Added task",
-              { silent: true },
-            )
-          }
-        />
-      )}
-      {takesTasks(props) ? (
-        <SyntaxLegend shared={state.member.size > 0} />
-      ) : null}
-      <ViewTasks {...props} />
-      {textMode === null ? null : (
-        <ListText
-          mode={textMode}
-          view={view}
-          viewRef={viewRef}
+      {choosing && project !== null ? (
+        <FromTemplate
+          project={project}
           state={state}
-          now={now}
           onClose={() => {
-            setTextMode(null);
+            setChoosing(false);
+          }}
+        />
+      ) : null}
+      {/* Text takes the list's place while the list is written as text, and follows it to add to it. */}
+      {text !== null && unfinished?.kind === "edit" ? null : (
+        <ViewTasks
+          {...props}
+          onPasteLines={(pasted, sectionId) => {
+            if (unfinished === null) {
+              open(textToAdd(state, view, pasted, sectionId));
+            } else {
+              controller.notify(UNFINISHED);
+            }
           }}
         />
       )}
+      {text}
     </main>
   );
 }

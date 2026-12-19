@@ -1,21 +1,12 @@
-/** @file The People dialog: who has an account here, inviting more, and removing one. */
+/** @file People settings: who has an account here, inviting more, and removing one. */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
-import type { Person, SessionUser } from "../sync/index.js";
+import type { Person } from "../sync/index.js";
 import { addTeam } from "../workspace/index.js";
-import { useController, type PeopleActions } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
+import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { Backdrop } from "./overlays.js";
 import { openTeam } from "./team-actions.js";
-
-/** Dialog settings. */
-export interface PeopleDialogProps {
-  readonly user: SessionUser;
-  readonly people: PeopleActions;
-  readonly onClose: () => void;
-}
 
 /** One person, whom the owner can remove after a second press. */
 function PersonRow(props: {
@@ -111,7 +102,7 @@ function Invite(props: {
 }
 
 /** Start a team and go to it. */
-function NewTeam(props: { readonly onDone: () => void }): ReactElement {
+function NewTeam(): ReactElement {
   const controller = useController();
   return (
     <>
@@ -126,7 +117,6 @@ function NewTeam(props: { readonly onDone: () => void }): ReactElement {
           const commands = addTeam(controller.context(), name);
           if (controller.run(commands, `Added ${name}`)) {
             openTeam(controller, commands);
-            props.onDone();
           }
         }}
       />
@@ -134,12 +124,11 @@ function NewTeam(props: { readonly onDone: () => void }): ReactElement {
   );
 }
 
-/** The dialog. */
-export function PeopleDialog(props: PeopleDialogProps): ReactElement {
-  const { user, people, onClose } = props;
+/** Everyone with an account on this server. */
+export function PeopleSettings(): ReactElement {
+  const { user, people } = useController();
   const [list, setList] = useState<readonly Person[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const close = useFocusOnMount<HTMLButtonElement>();
   const fail = useCallback((problem: unknown) => {
     setError(problem instanceof Error ? problem.message : "Try again.");
   }, []);
@@ -147,56 +136,32 @@ export function PeopleDialog(props: PeopleDialogProps): ReactElement {
     people.list().then(setList, fail);
   }, [people, fail]);
   useEffect(load, [load]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
   return (
-    <Backdrop onClose={onClose}>
-      <div
-        className="dialog people"
-        role="dialog"
-        aria-modal="true"
-        aria-label="People"
-      >
-        <h2>People</h2>
-        <ul>
-          {list.map((person) => (
-            <PersonRow
-              key={person.id}
-              person={person}
-              self={person.id === user.id}
-              removable={user.owner && !person.owner}
-              onRemove={() => {
-                people.remove(person.id).then(load, fail);
-              }}
-            />
-          ))}
-        </ul>
-        {user.owner ? (
-          <Invite invite={people.invite} onError={fail} />
-        ) : (
-          <p className="hint">The owner can invite more people.</p>
-        )}
-        <NewTeam onDone={onClose} />
-        {error === null ? null : (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button ref={close} type="button" className="plain" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </Backdrop>
+    <div className="people">
+      <ul>
+        {list.map((person) => (
+          <PersonRow
+            key={person.id}
+            person={person}
+            self={person.id === user.id}
+            removable={user.owner && !person.owner}
+            onRemove={() => {
+              people.remove(person.id).then(load, fail);
+            }}
+          />
+        ))}
+      </ul>
+      {user.owner ? (
+        <Invite invite={people.invite} onError={fail} />
+      ) : (
+        <p className="hint">The owner can invite more people.</p>
+      )}
+      <NewTeam />
+      {error === null ? null : (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

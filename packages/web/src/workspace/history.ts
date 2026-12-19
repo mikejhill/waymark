@@ -12,7 +12,7 @@ import {
 } from "@waymark/core";
 import { localDate, localMinutes, type WorkspaceState } from "@waymark/sync";
 
-import { dayHeading } from "./display.js";
+import type { DateText } from "./date-text.js";
 
 /** What people can narrow the history to, and what each is called. */
 export const EVENT_NAMES: readonly (readonly [ActivityEvent, string])[] = [
@@ -51,6 +51,7 @@ export function historyDays(
   entries: readonly Activity[],
   userId: string | null,
   today: PlainDate,
+  dates: DateText,
 ): HistoryDay[] {
   const days = new Map<string, HistoryLine[]>();
   for (const entry of entries) {
@@ -66,7 +67,7 @@ export function historyDays(
   }
   return [...days].map(([key, lines]) => ({
     key,
-    title: dayHeading(parseIsoDate(key), today),
+    title: dates.heading(parseIsoDate(key), today),
     lines,
   }));
 }

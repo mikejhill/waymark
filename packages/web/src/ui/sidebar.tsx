@@ -1,4 +1,4 @@
-/** @file The sidebar: built-in views, projects, labels, saved views, trash, and sync status. */
+/** @file The sidebar: what is used all day, then projects, labels, and views, with the rest folded away. */
 
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -24,6 +24,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { Icon, type IconName } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { Logo } from "./logo.js";
 import { VERSION } from "./version.js";
@@ -35,12 +36,8 @@ export interface SidebarProps {
   readonly current: ViewRef;
   readonly now: Date;
   readonly userName: string;
-  readonly onPeople: () => void;
-  readonly onData: () => void;
-  readonly onTheme: () => void;
+  readonly onAdd: () => void;
   readonly onSearch: () => void;
-  readonly onNotifications: () => void;
-  readonly onSignOut: () => void;
 }
 
 /** A navigation link to a view. */
@@ -49,8 +46,6 @@ function NavLink(props: {
   readonly current: ViewRef;
   readonly label: string;
   readonly count?: number;
-  /** A short text at the end, for a link without a count. */
-  readonly note?: string;
   readonly depth?: number;
 }): ReactElement {
   const href = hashOf(props.to);
@@ -68,9 +63,6 @@ function NavLink(props: {
         <span>{props.label}</span>
         {props.count === undefined || props.count === 0 ? null : (
           <span className="count">{String(props.count)}</span>
-        )}
-        {props.note === undefined ? null : (
-          <span className="count">{props.note}</span>
         )}
       </a>
     </li>
@@ -110,7 +102,7 @@ function isPersonal(entity: {
   return (entity.teamId ?? null) === null;
 }
 
-/** The sync state, beside the name (P3: honest about sync). */
+/** The sync state, beside the name: a dot while all is well, and words when not (P3: honest about sync). */
 function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
   const { status } = props;
   const text: Record<SyncStatus["state"], string> = {
@@ -128,7 +120,9 @@ function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
       role="status"
     >
       <span className="dot" aria-hidden="true" />
-      {text[status.state]}
+      <span className={status.state === "synced" ? "visually-hidden" : ""}>
+        {text[status.state]}
+      </span>
     </p>
   );
 }
@@ -351,19 +345,6 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
     .sort((a, b) => compareKeys(a.order, b.order));
   return (
     <>
-      <nav aria-label="Views" hidden={views.length === 0}>
-        <h2 className="nav-heading">Views</h2>
-        <ul>
-          {views.map((view) => (
-            <NavLink
-              key={view.id}
-              to={{ kind: "saved", id: view.id }}
-              current={props.current}
-              label={view.name}
-            />
-          ))}
-        </ul>
-      </nav>
       <nav aria-label="Labels">
         <h2 className="nav-heading">
           Labels
@@ -392,50 +373,26 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
           ))}
         </ul>
       </nav>
+      <nav aria-label="Views" hidden={views.length === 0}>
+        <h2 className="nav-heading">Views</h2>
+        <ul>
+          {views.map((view) => (
+            <NavLink
+              key={view.id}
+              to={{ kind: "saved", id: view.id }}
+              current={props.current}
+              label={view.name}
+            />
+          ))}
+        </ul>
+      </nav>
     </>
   );
 }
 
-/** Who is signed in, their data, the theme, and signing out. */
-function Account(props: SidebarProps): ReactElement {
-  const palette = paletteOf(lookOf(props.state).palette);
-  return (
-    <section aria-label="Account">
-      <h2 className="nav-heading">Account</h2>
-      <button
-        type="button"
-        className="nav-link"
-        title="People on this server"
-        onClick={props.onPeople}
-      >
-        <span>{props.userName}</span>
-      </button>
-      <button
-        type="button"
-        className="nav-link"
-        title="Export, import, and backups"
-        onClick={props.onData}
-      >
-        <span>Your Data</span>
-      </button>
-      <button
-        type="button"
-        className="nav-link"
-        title="Light or dark, and colors"
-        onClick={props.onTheme}
-      >
-        <span>Theme</span>
-        <span className="count">{palette.name}</span>
-      </button>
-      <button type="button" className="nav-link" onClick={props.onSignOut}>
-        <span>Sign Out</span>
-      </button>
-    </section>
-  );
-}
-
-/** The links under everything else. */
-function Records(props: SidebarProps): ReactElement {
+/** Places to look back or start over, folded away until opened. */
+function More(props: SidebarProps): ReactElement {
+  const { current } = props;
   const places: readonly (readonly [ViewRef, string])[] = [
     [{ kind: "completed" }, "Completed"],
     [{ kind: "history", of: "all", id: "" }, "History"],
@@ -443,21 +400,31 @@ function Records(props: SidebarProps): ReactElement {
       ? ([[{ kind: "progress" }, "Progress"]] as const)
       : []),
     [{ kind: "templates" }, "Templates"],
-    [{ kind: "integrations" }, "Integrations"],
     [{ kind: "trash" }, "Trash"],
   ];
+  const inside = places.some(([to]) => hashOf(to) === hashOf(current));
+  const [open, setOpen] = useState(false);
   return (
-    <ul>
-      {places.map(([to, label]) => (
-        <NavLink key={label} to={to} current={props.current} label={label} />
-      ))}
-      <NavLink
-        to={{ kind: "help" }}
-        current={props.current}
-        label="Help"
-        note={`v${VERSION}`}
-      />
-    </ul>
+    <nav aria-label="More Places" className="more-places">
+      <button
+        type="button"
+        className="fold"
+        aria-expanded={open || inside}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <span aria-hidden="true">{open || inside ? "▾" : "▸"}</span>
+        <span>More Places</span>
+      </button>
+      {open || inside ? (
+        <ul>
+          {places.map(([to, label]) => (
+            <NavLink key={label} to={to} current={current} label={label} />
+          ))}
+        </ul>
+      ) : null}
+    </nav>
   );
 }
 
@@ -465,7 +432,6 @@ function Records(props: SidebarProps): ReactElement {
 function MainPlaces(props: SidebarProps): ReactElement {
   const { state, now, current } = props;
   const inbox = resolveView(state, { kind: "builtin", id: "inbox" }, now);
-  const unread = unreadNotifications(state).length;
   return (
     <nav aria-label="Main">
       <ul>
@@ -486,20 +452,81 @@ function MainPlaces(props: SidebarProps): ReactElement {
           current={current}
           label="Upcoming"
         />
-        <li>
-          <button
-            type="button"
-            className="nav-link"
-            onClick={props.onNotifications}
-          >
-            <span>Notifications</span>
-            {unread === 0 ? null : (
-              <span className="count unread-count">{String(unread)}</span>
-            )}
-          </button>
-        </li>
       </ul>
     </nav>
+  );
+}
+
+/** A link shown as an icon, with its name for those who do not see it. */
+function IconLink(props: {
+  readonly to: ViewRef;
+  readonly current: ViewRef;
+  readonly icon: IconName;
+  readonly label: string;
+  /** Whether something new waits there. */
+  readonly dot?: boolean;
+}): ReactElement {
+  const active = props.to.kind === props.current.kind;
+  return (
+    <a
+      href={hashOf(props.to)}
+      className={`icon-button${active ? " active" : ""}`}
+      aria-label={props.label}
+      aria-current={active ? "page" : undefined}
+      title={props.label}
+    >
+      <Icon name={props.icon} />
+      {props.dot === true ? (
+        <span className="unread-dot" aria-hidden="true" />
+      ) : null}
+    </a>
+  );
+}
+
+/** The bell, with a dot while something is unread. */
+function Bell(props: SidebarProps): ReactElement {
+  const unread = unreadNotifications(props.state).length;
+  return (
+    <IconLink
+      to={{ kind: "notifications" }}
+      current={props.current}
+      icon="bell"
+      label={
+        unread === 0
+          ? "Notifications"
+          : `Notifications, ${String(unread)} unread`
+      }
+      dot={unread > 0}
+    />
+  );
+}
+
+/** Who is signed in, the version, Help, and Settings. */
+function Footer(props: SidebarProps): ReactElement {
+  const { current } = props;
+  return (
+    <div className="sidebar-footer">
+      <a
+        className="account"
+        href={hashOf({ kind: "settings", section: "general" })}
+        title="Account and settings"
+      >
+        {props.userName}
+      </a>
+      <span className="count">v{VERSION}</span>
+      <IconLink
+        to={{ kind: "help" }}
+        current={current}
+        icon="help"
+        label="Help"
+      />
+      <IconLink
+        to={{ kind: "settings", section: "general" }}
+        current={current}
+        icon="gear"
+        label="Settings"
+      />
+    </div>
   );
 }
 
@@ -527,20 +554,33 @@ export function Sidebar(props: SidebarProps): ReactElement {
       setOpen(false);
       action();
     };
-  const inner: SidebarProps = {
-    ...props,
-    onPeople: folding(props.onPeople),
-    onData: folding(props.onData),
-    onTheme: folding(props.onTheme),
-    onSearch: folding(props.onSearch),
-    onNotifications: folding(props.onNotifications),
-  };
   return (
     <aside className={open ? "sidebar" : "sidebar folded"}>
       <div className="brand">
         <Logo palette={paletteOf(lookOf(props.state).palette)} size={24} />
         <span>Waymark</span>
         <SyncLine status={props.status} />
+        <Bell {...props} />
+        <button
+          type="button"
+          className="icon-button search"
+          aria-label="Search"
+          title="Search (Ctrl K)"
+          aria-keyshortcuts="Control+K"
+          onClick={folding(props.onSearch)}
+        >
+          <Icon name="search" />
+        </button>
+        <button
+          type="button"
+          className="icon-button add"
+          aria-label="New Task"
+          title="New Task (N)"
+          aria-keyshortcuts="N"
+          onClick={folding(props.onAdd)}
+        >
+          <Icon name="plus" />
+        </button>
         <button
           type="button"
           className="quiet small menu-toggle"
@@ -552,26 +592,15 @@ export function Sidebar(props: SidebarProps): ReactElement {
           Menu
         </button>
       </div>
-      <button
-        type="button"
-        className="search"
-        title="Search or run a command"
-        aria-keyshortcuts="Control+K"
-        onClick={inner.onSearch}
-      >
-        Search <kbd aria-hidden="true">Ctrl K</kbd>
-      </button>
-      <MainPlaces {...inner} />
-      <Favorites {...inner} />
-      <Projects {...inner} />
+      <MainPlaces {...props} />
+      <Favorites {...props} />
+      <Projects {...props} />
       {teamsOf(props.state).map((team) => (
-        <TeamSection key={team.id} {...inner} team={team} />
+        <TeamSection key={team.id} {...props} team={team} />
       ))}
-      <LabelsAndViews {...inner} />
-      <div className="sidebar-footer">
-        <Records {...inner} />
-        <Account {...inner} />
-      </div>
+      <LabelsAndViews {...props} />
+      <More {...props} />
+      <Footer {...props} />
     </aside>
   );
 }

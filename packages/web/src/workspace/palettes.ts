@@ -10,9 +10,6 @@ export const PALETTE_TOKENS = [
   "--rule",
   "--edge",
   "--hover",
-  "--legend",
-  "--legend-ink",
-  "--legend-muted",
   "--accent",
   "--accent-ink",
 ] as const;
@@ -20,145 +17,132 @@ export const PALETTE_TOKENS = [
 /** One color of a palette. */
 export type PaletteToken = (typeof PALETTE_TOKENS)[number];
 
-/** A color scheme. */
+/** A color scheme: grays with a trace of one hue, and an accent. */
 export interface Palette {
   readonly id: string;
   readonly name: string;
   readonly note: string;
+  /** The logo's ground and its blaze. */
+  readonly mark: readonly [string, string];
   /** Each color in the light and in the dark theme. */
   readonly colors: Readonly<Record<PaletteToken, readonly [string, string]>>;
 }
 
-/** The palette of styles.css, for anyone who has not chosen. */
-const FOREST: Palette = {
-  id: "forest",
-  name: "Forest",
-  note: "Paper and pine",
-  colors: {
-    "--paper": ["#f6f2e7", "#101917"],
-    "--card": ["#fffcf4", "#182421"],
-    "--ink": ["#1e2a24", "#eef1ea"],
-    "--ink-2": ["#56635b", "#adbab4"],
-    "--ink-3": ["#5f6b65", "#8b9a93"],
-    "--rule": ["#ddd6c4", "#293a35"],
-    "--edge": ["#c9c0aa", "#3b504a"],
-    "--hover": ["#eee8d9", "#1f2e2a"],
-    "--legend": ["#17342c", "#0b1311"],
-    "--legend-ink": ["#e9e4d4", "#dde4de"],
-    "--legend-muted": ["#a9b8ae", "#8fa098"],
-    "--accent": ["#14773c", "#5fdc7a"],
-    "--accent-ink": ["#ffffff", "#07210f"],
-  },
-};
-
-/** Every palette, the usual one first. */
+/** Every palette. The first one is for anyone who has not chosen, and is also in styles.css. */
 export const PALETTES: readonly [Palette, ...Palette[]] = [
-  FOREST,
+  {
+    id: "forest",
+    name: "Forest",
+    note: "Pine green",
+    mark: ["#17342c", "#5fdc7a"],
+    colors: {
+      "--paper": ["#ffffff", "#131614"],
+      "--card": ["#ffffff", "#1c1f1d"],
+      "--ink": ["#1a1e1b", "#e9ecea"],
+      "--ink-2": ["#525753", "#abafac"],
+      "--ink-3": ["#686d6a", "#8f9390"],
+      "--rule": ["#e6e9e7", "#272b28"],
+      "--edge": ["#cfd2cf", "#3f4440"],
+      "--hover": ["#f1f4f2", "#202421"],
+      "--accent": ["#12773d", "#66d98f"],
+      "--accent-ink": ["#ffffff", "#111512"],
+    },
+  },
   {
     id: "lake",
     name: "Lake",
-    note: "Clear water and slate",
+    note: "Clear blue",
+    mark: ["#1c3249", "#76b6f7"],
     colors: {
-      "--paper": ["#ecf3f8", "#0e181f"],
-      "--card": ["#f9fcfe", "#18232a"],
-      "--ink": ["#22282b", "#ecf0f3"],
-      "--ink-2": ["#5a6064", "#abb8c2"],
-      "--ink-3": ["#62696d", "#8b98a1"],
-      "--rule": ["#cdd8e0", "#2a3842"],
-      "--edge": ["#b5c3cc", "#3c4d5a"],
-      "--hover": ["#e1eaf0", "#212c33"],
-      "--legend": ["#133047", "#091219"],
-      "--legend-ink": ["#dee5ea", "#d7e4ee"],
-      "--legend-muted": ["#aeb5b9", "#919da7"],
-      "--accent": ["#006094", "#68cbfb"],
-      "--accent-ink": ["#ffffff", "#061821"],
+      "--paper": ["#ffffff", "#131518"],
+      "--card": ["#ffffff", "#1c1e21"],
+      "--ink": ["#1a1d21", "#e9ebee"],
+      "--ink-2": ["#52565a", "#abaeb2"],
+      "--ink-3": ["#686c70", "#8f9296"],
+      "--rule": ["#e6e8ea", "#272a2e"],
+      "--edge": ["#cfd1d4", "#3f4347"],
+      "--hover": ["#f1f4f6", "#202326"],
+      "--accent": ["#0961bb", "#76b6f7"],
+      "--accent-ink": ["#ffffff", "#111417"],
     },
   },
   {
     id: "heather",
     name: "Heather",
-    note: "Moorland in bloom",
+    note: "Soft violet",
+    mark: ["#322b47", "#bfa8f8"],
     colors: {
-      "--paper": ["#f5f0f8", "#181520"],
-      "--card": ["#fdfbfe", "#231f2a"],
-      "--ink": ["#29252b", "#f0eff4"],
-      "--ink-2": ["#615d64", "#b8b4c3"],
-      "--ink-3": ["#6a666d", "#9893a2"],
-      "--rule": ["#dad3e0", "#383343"],
-      "--edge": ["#c5bdcd", "#4d475a"],
-      "--hover": ["#ece6f0", "#2c2834"],
-      "--legend": ["#312347", "#130f19"],
-      "--legend-ink": ["#e6e2ea", "#e4dfef"],
-      "--legend-muted": ["#b6b2b9", "#9d99a7"],
-      "--accent": ["#6b3ca8", "#cdabfb"],
-      "--accent-ink": ["#ffffff", "#191321"],
+      "--paper": ["#ffffff", "#151418"],
+      "--card": ["#ffffff", "#1e1d21"],
+      "--ink": ["#1d1c20", "#ebebee"],
+      "--ink-2": ["#555459", "#aeadb1"],
+      "--ink-3": ["#6c6b70", "#929195"],
+      "--rule": ["#e8e7ea", "#2a292d"],
+      "--edge": ["#d1d0d4", "#424246"],
+      "--hover": ["#f3f3f6", "#232226"],
+      "--accent": ["#6949ba", "#bfa8f8"],
+      "--accent-ink": ["#ffffff", "#141317"],
     },
   },
   {
     id: "dawn",
     name: "Dawn",
-    note: "First light on the ridge",
+    note: "Warm pink",
+    mark: ["#432534", "#f29bc5"],
     colors: {
-      "--paper": ["#fbefee", "#1e1417"],
-      "--card": ["#fefbfb", "#281e21"],
-      "--ink": ["#2d2424", "#f3eef0"],
-      "--ink-2": ["#675d5c", "#c1b2b7"],
-      "--ink-3": ["#6f6565", "#a09296"],
-      "--rule": ["#e4d1d1", "#403136"],
-      "--edge": ["#d1baba", "#57454b"],
-      "--hover": ["#f4e4e4", "#32272b"],
-      "--legend": ["#411e2f", "#180e11"],
-      "--legend-ink": ["#ede1e0", "#ecdde2"],
-      "--legend-muted": ["#bcb0b0", "#a5979c"],
-      "--accent": ["#a0255d", "#fe9bbd"],
-      "--accent-ink": ["#ffffff", "#211016"],
+      "--paper": ["#ffffff", "#171415"],
+      "--card": ["#ffffff", "#211d1e"],
+      "--ink": ["#201b1d", "#edeaeb"],
+      "--ink-2": ["#595356", "#b1acae"],
+      "--ink-3": ["#706a6c", "#959193"],
+      "--rule": ["#eae7e8", "#2d292b"],
+      "--edge": ["#d4d0d1", "#464143"],
+      "--hover": ["#f6f2f4", "#262123"],
+      "--accent": ["#a13170", "#f29bc5"],
+      "--accent-ink": ["#ffffff", "#171214"],
     },
   },
   {
     id: "canyon",
     name: "Canyon",
-    note: "Sandstone and turquoise",
+    note: "Copper",
+    mark: ["#432a15", "#f1ae6b"],
     colors: {
-      "--paper": ["#feefe2", "#1d1511"],
-      "--card": ["#fffbf7", "#281f1b"],
-      "--ink": ["#2f251a", "#f3efed"],
-      "--ink-2": ["#695d51", "#c0b3ae"],
-      "--ink-3": ["#72655a", "#9f938e"],
-      "--rule": ["#e9d2bd", "#3f332d"],
-      "--edge": ["#d7bba1", "#564740"],
-      "--hover": ["#f8e5d3", "#312824"],
-      "--legend": ["#43291d", "#170f0b"],
-      "--legend-ink": ["#f0e1d4", "#ecdfd9"],
-      "--legend-muted": ["#bfb1a4", "#a49893"],
-      "--accent": ["#006666", "#60dbd4"],
-      "--accent-ink": ["#ffffff", "#031a19"],
+      "--paper": ["#ffffff", "#171412"],
+      "--card": ["#ffffff", "#211d1b"],
+      "--ink": ["#201c19", "#edeae8"],
+      "--ink-2": ["#595451", "#b1adaa"],
+      "--ink-3": ["#6f6b67", "#95918f"],
+      "--rule": ["#eae7e5", "#2d2927"],
+      "--edge": ["#d3d0ce", "#46413e"],
+      "--hover": ["#f5f3f1", "#26221f"],
+      "--accent": ["#944e12", "#f1ae6b"],
+      "--accent-ink": ["#ffffff", "#171310"],
     },
   },
   {
     id: "granite",
     name: "Granite",
-    note: "Quiet grays",
+    note: "No color at all",
+    mark: ["#2f3032", "#dcdee1"],
     colors: {
-      "--paper": ["#f1f2f4", "#15171a"],
-      "--card": ["#fbfcfd", "#1f2124"],
-      "--ink": ["#262728", "#eff0f1"],
-      "--ink-2": ["#5e5f61", "#b4b7ba"],
-      "--ink-3": ["#666869", "#93969a"],
-      "--rule": ["#d4d7d9", "#33363a"],
-      "--edge": ["#bec1c4", "#484b50"],
-      "--hover": ["#e6e9eb", "#282b2d"],
-      "--legend": ["#23272c", "#0f1114"],
-      "--legend-ink": ["#e2e4e6", "#dfe2e6"],
-      "--legend-muted": ["#b2b4b5", "#999b9f"],
-      "--accent": ["#394049", "#d2d8df"],
-      "--accent-ink": ["#ffffff", "#13161a"],
+      "--paper": ["#ffffff", "#151515"],
+      "--card": ["#ffffff", "#1e1e1e"],
+      "--ink": ["#1d1d1d", "#ebebeb"],
+      "--ink-2": ["#555555", "#aeaeae"],
+      "--ink-3": ["#6c6c6c", "#929292"],
+      "--rule": ["#e8e8e8", "#2a2a2a"],
+      "--edge": ["#d1d1d1", "#424242"],
+      "--hover": ["#f3f3f3", "#232323"],
+      "--accent": ["#33353a", "#dcdee1"],
+      "--accent-ink": ["#ffffff", "#141414"],
     },
   },
 ];
 
 /** The palette with an id, or the usual one when there is none. */
 export function paletteOf(id: string): Palette {
-  return PALETTES.find((palette) => palette.id === id) ?? FOREST;
+  return PALETTES.find((palette) => palette.id === id) ?? PALETTES[0];
 }
 
 /** The icon's colors: its ground, the post, and the blaze. */
@@ -169,12 +153,8 @@ export interface MarkColors {
 }
 
 /** The icon in a palette's colors; the same in both themes, as it sits on either. */
-export function markOf({ colors }: Palette): MarkColors {
-  return {
-    ground: colors["--legend"][0],
-    post: "#f2ead3",
-    blaze: colors["--accent"][1],
-  };
+export function markOf({ mark: [ground, blaze] }: Palette): MarkColors {
+  return { ground, post: "#f2ead3", blaze };
 }
 
 /** The icon as an SVG file, for the browser tab. */

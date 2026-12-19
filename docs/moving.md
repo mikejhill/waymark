@@ -1,6 +1,6 @@
 # Moving to Waymark
 
-Choose Your Data, then pick the file under Import. Waymark works out what kind it is. Importing
+Open Settings, choose Your Data, then pick the file under Import. Waymark works out what kind it is. Importing
 adds to what is there and never changes it, so importing a file twice makes two copies.
 
 | File                                        | Where to get it                                  | What comes over                                                                                  |

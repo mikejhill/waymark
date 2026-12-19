@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import {
   blur,
@@ -12,9 +12,16 @@ import {
   invite,
   more,
   newProject,
+  settings,
   signIn,
   synced,
 } from "./helpers.js";
+
+/** Change the task whose details are open as one line. */
+async function editAsText(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "More for This Task" }).click();
+  await page.getByRole("button", { name: "Edit as text" }).click();
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -39,7 +46,7 @@ test("UX-14 an empty view says what to do next", async ({ page }) => {
   await signIn(page);
   await page.goto("/#/upcoming");
   await expect(
-    page.getByText("Nothing here yet. Type a task above to add one."),
+    page.getByText("Nothing here yet. Add a task below."),
   ).toBeVisible();
 });
 
@@ -117,10 +124,9 @@ test("UX-06 deleted tasks go to the Trash and can be restored", async ({
     .locator("li.task", { hasText: "Old errand" })
     .getByRole("button", { name: /Old errand/ })
     .click();
-  await page
-    .getByRole("complementary", { name: "Task Details" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await page.getByRole("button", { name: "More for This Task" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "More Places" }).click();
   await page.getByRole("link", { name: "Trash" }).click();
   await page
     .locator("li.task", { hasText: "Old errand" })
@@ -157,12 +163,10 @@ test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help"
   await expect(row).toHaveCount(0);
   await page.keyboard.press("?");
   await expect(
-    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
-  ).toHaveCount(0);
+    page
+      .getByRole("main", { name: "Help" })
+      .getByText("Complete the Selected Tasks"),
+  ).toBeInViewport();
   await page.keyboard.press("g");
   await page.keyboard.press("t");
   await expect(page).toHaveURL(/#\/today$/);
@@ -205,6 +209,7 @@ test("UX-09 a task is edited as one line in its panel", async ({ page }) => {
     .locator("li.task", { hasText: "Draft letter" })
     .getByRole("button", { name: /Draft letter/ })
     .click();
+  await editAsText(page);
   const line = page.getByRole("textbox", { name: "Task Line" });
   await expect(line).toHaveValue("Draft letter");
   await line.fill("Draft cover letter p3 @writing");
@@ -232,7 +237,8 @@ test("UX-13 projects hold sections, and sub-tasks sit under their parent", async
     .locator("li.task", { hasText: "Weed beds" })
     .getByRole("button", { name: /Weed beds/ })
     .click();
-  const subtask = page.getByRole("textbox", { name: "Add Sub-task" });
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  const subtask = page.getByRole("textbox", { name: "New Sub-Task" });
   await subtask.fill("Buy gloves");
   await subtask.press("Enter");
   await expect(
@@ -303,7 +309,8 @@ test("UX-16 completed tasks are listed by day and can be reopened", async ({
   await page
     .getByRole("checkbox", { name: "Complete Finish the fence" })
     .click();
-  await page.getByRole("link", { name: /^Completed/ }).click();
+  await page.getByRole("button", { name: "More Places" }).click();
+  await page.getByRole("link", { name: "Completed" }).click();
   const row = page.locator("li.task", { hasText: "Finish the fence" });
   await expect(row.getByRole("checkbox")).toHaveAttribute(
     "aria-checked",
@@ -317,7 +324,7 @@ test("UX-16 completed tasks are listed by day and can be reopened", async ({
   ).toHaveCount(1);
 });
 
-test("UX-17 favorites, the home view, and archiving keep the legend tidy", async ({
+test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", async ({
   page,
 }) => {
   await signIn(page);
@@ -349,7 +356,7 @@ test("UX-17 favorites, the home view, and archiving keep the legend tidy", async
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toHaveCount(0);
-  await more(page, "Unarchive");
+  await page.getByRole("button", { name: "Unarchive" }).click();
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toBeVisible();
@@ -370,21 +377,19 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
 
   const other = await (await browser.newContext()).newPage();
   await signIn(other);
-  await page.getByRole("button", { name: /^Theme/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Theme" });
-  await dialog.getByRole("radio", { name: "Dark" }).check();
-  await dialog.getByText("Clear water and slate").click();
-  await expect(dialog.getByRole("radio", { name: /Lake/ })).toBeChecked();
+  const look = await settings(page, "Appearance");
+  await look.getByRole("radio", { name: "Dark" }).check();
+  await look.getByText("Clear blue").click();
+  await expect(look.getByRole("radio", { name: /Lake/ })).toBeChecked();
   await expect(root).toHaveAttribute("data-theme", "dark");
   await expect(root).toHaveAttribute("data-palette", "lake");
   // The page, the logo, and the icon in the browser tab change together.
   await expect(page.locator(".brand rect").last()).toHaveAttribute(
     "fill",
-    "#68cbfb",
+    "#76b6f7",
   );
-  await expect(icon).toHaveAttribute("href", /68cbfb/i);
-  await expect(page.locator("body")).toHaveCSS("color", "rgb(236, 240, 243)");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(icon).toHaveAttribute("href", /76b6f7/i);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(233, 235, 238)");
   await synced(page);
 
   await other.reload();
@@ -396,9 +401,8 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   // The sign-in screen keeps it too, until someone else signs in.
   await page.reload();
   await expect(root).toHaveAttribute("data-palette", "lake");
-  await page.getByRole("button", { name: /^Theme/ }).click();
-  await dialog.getByText("Paper and pine").click();
-  await dialog.getByRole("radio", { name: "System" }).check();
+  await look.getByText("Pine green").click();
+  await look.getByRole("radio", { name: "System" }).check();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
   await synced(page);
 });
@@ -428,18 +432,23 @@ test("UX-48 names are offered while a task is typed, and a new project can be ma
 
   // A sub-task goes with its task, so it is not offered another place.
   await task.getByText("Mend the gate").click();
-  const sub = page.getByRole("textbox", { name: "Add Sub-task" });
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  const sub = page.getByRole("textbox", { name: "New Sub-Task" });
   await sub.pressSequentially("Oil it #in");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await sub.clear();
 
   // Making a project while a task's line is edited leaves the edit alone.
+  await editAsText(page);
   const whole = page.getByRole("textbox", { name: "Task Line" });
   await whole.fill("Mend the green gate #Ironwork");
   await page.getByRole("option", { name: "Create project “Ironwork”" }).click();
   await expect(whole).toHaveValue("Mend the green gate #Ironwork ");
   await whole.press("Enter");
-  await expect(whole).toHaveValue("Mend the green gate #Ironwork");
+  await expect(whole).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Project" })).toHaveValue(
+    /./,
+  );
   await page.getByRole("button", { name: "Close" }).click();
   await page.goto("/#/inbox");
 
@@ -483,6 +492,7 @@ test("UX-49 what can be typed is shown by the line, and Help explains the rest",
     .getByRole("button")
     .click();
   const legend = page.getByRole("note", { name: "What You Can Type" });
+  await line.focus();
   for (const sign of ["#project", "@label", "/section", "p1", "!30m"]) {
     await expect(legend).toContainText(sign);
   }
@@ -493,9 +503,9 @@ test("UX-49 what can be typed is shown by the line, and Help explains the rest",
   }
   await help.getByRole("button", { name: "Keyboard Shortcuts" }).click();
   await expect(help.getByText("Complete the Selected")).toBeInViewport();
-  await expect(page.getByRole("link", { name: /^Help/ })).toContainText(
-    /v\d+\.\d+\.\d+/,
-  );
+  await expect(
+    page.getByRole("complementary").getByText(/^v\d+\.\d+\.\d+$/),
+  ).toBeVisible();
   await expect(help).toContainText(/Waymark \d+\.\d+\.\d+/);
   // What was being typed is still there afterwards.
   await page.getByRole("link", { name: "Inbox" }).first().click();
@@ -509,7 +519,209 @@ test("UX-49 what can be typed is shown by the line, and Help explains the rest",
   await expect(page.getByRole("main")).toContainText("today | overdue");
 });
 
-test("UX-19 marked tasks change together and undo together", async ({
+test("UX-54 tasks are added at the end of the list or section", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page);
+  await newProject(page, "Tail End");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Later On");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
+  await capture(page, "First in line");
+  await capture(page, "Second in line");
+  const line = page.getByRole("textbox", { name: "Add Task", exact: true });
+  const second = page.locator("li.task", { hasText: "Second in line" });
+  const edge = (await second.boundingBox())?.y ?? 0;
+  expect((await line.boundingBox())?.y).toBeGreaterThan(edge);
+
+  await page.getByRole("button", { name: "Add Task to Later On" }).click();
+  const inSection = page.getByRole("textbox", { name: "New Task in Later On" });
+  await expect(inSection).toBeFocused();
+  await inSection.fill("Not yet");
+  await inSection.press("Enter");
+  await expect(inSection).toHaveValue("");
+  const section = page.getByRole("region", { name: "Later On" });
+  await expect(section.getByText("Not yet")).toBeVisible();
+  // A line left for Help is still there, in its section.
+  await inSection.fill("Half a plan");
+  await section.getByRole("link", { name: "More ways to type" }).click();
+  await page.goBack();
+  await expect(inSection).toHaveValue("Half a plan");
+  await inSection.clear();
+  // Several lines pasted into a section stay in it.
+  await inSection.focus();
+  await page.evaluate(() =>
+    navigator.clipboard.writeText("Pasted one\nPasted two"),
+  );
+  await page.keyboard.press("ControlOrMeta+v");
+  await page.getByRole("button", { name: "Add 2 tasks" }).click();
+  await expect(section.getByText("Pasted two")).toBeVisible();
+  await inSection.press("Escape");
+  await expect(inSection).toHaveCount(0);
+
+  // The button answers to Enter, like any button.
+  await page.getByRole("button", { name: "Add Task to Later On" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(inSection).toBeFocused();
+  await inSection.press("Escape");
+
+  // The first task of a list does not take the cursor away.
+  await newProject(page, "Fresh Start");
+  await line.focus();
+  await page.keyboard.type("Opening move");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Next move");
+  await expect(line).toHaveValue("Next move");
+  await line.clear();
+});
+
+test("UX-55 a task can be added from any page without leaving it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/settings/appearance");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.keyboard.press("n");
+  const panel = page.getByRole("dialog", { name: "New Task" });
+  const line = panel.getByRole("textbox", { name: "New Task" });
+  await expect(line).toBeFocused();
+  await expect(panel).toContainText("Goes to Inbox");
+  await line.fill("From settings p2");
+  await line.press("ControlOrMeta+Enter");
+  await expect(line).toHaveValue("");
+  await line.fill("Half a wish");
+  await line.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/settings\/appearance$/);
+  await page.getByRole("button", { name: "New Task" }).click();
+  await expect(line).toHaveValue("Half a wish");
+  await line.press("Enter");
+  await expect(panel).toHaveCount(0);
+
+  // On a project's page, the project is what is meant.
+  await newProject(page, "Near at Hand");
+  await page.getByRole("button", { name: "New Task" }).click();
+  await expect(panel).toContainText("Goes to Near at Hand");
+  await line.fill("Right here");
+  await line.press("Enter");
+  await expect(
+    page.locator("li.task", { hasText: "Right here" }),
+  ).toBeVisible();
+  await page.goto("/#/inbox");
+  for (const title of ["From settings", "Half a wish"]) {
+    await expect(page.locator("li.task", { hasText: title })).toBeVisible();
+  }
+});
+
+test("UX-56 search finds tasks and opens them in place", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, "Lantern Works");
+  await capture(page, "Trim the copper wick");
+  await page.goto("/#/settings/general");
+  await page.getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("textbox").fill("wick copper");
+  const found = search.getByRole("button", { name: /Trim the copper wick/ });
+  await expect(found).toContainText("Lantern Works");
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveCount(0);
+  await expect(
+    page.getByRole("complementary", { name: "Task Details" }),
+  ).toContainText("Trim the copper wick");
+  await expect(page).toHaveURL(/settings\/general$/);
+});
+
+test("UX-57 an archived project shows its tasks, says where they are, and takes no new ones", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Old Orchard");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("North Rows");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
+  await capture(page, "Graft the last tree");
+  await more(page, "Archive");
+  const task = page.locator("li.task", { hasText: "Graft the last tree" });
+  await expect(task).toBeVisible();
+  await expect(
+    page.getByText("Its tasks show only here, and none can be added"),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Add Task" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add Task to North Rows" }),
+  ).toHaveCount(0);
+  await blur(page);
+  await page.keyboard.press("n");
+  const panel = page.getByRole("dialog", { name: "New Task" });
+  await expect(panel).toContainText("Goes to Inbox");
+  await page.keyboard.press("Escape");
+
+  // Nor can one be made from a task that is there, or on a calendar.
+  await task.getByText("Graft the last tree").click();
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  await expect(details.getByText("Sub-Tasks")).toBeVisible();
+  await expect(
+    details.getByRole("button", { name: "Add a sub-task" }),
+  ).toHaveCount(0);
+  await details.getByRole("button", { name: "More for This Task" }).click();
+  await expect(details.getByRole("link", { name: "History" })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Duplicate" })).toHaveCount(
+    0,
+  );
+  await expect(
+    details.getByRole("button", { name: "Edit as text" }),
+  ).toHaveCount(0);
+  await details.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Calendar Month" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cal-day-name").first()).toBeDisabled();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "List" });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Unarchive" }).click();
+  await expect(page.getByRole("textbox", { name: "Add Task" })).toBeVisible();
+});
+
+test("UX-58 settings are one page, where dates and motion are the account's choice", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const parts = page.getByRole("navigation", { name: "Settings" });
+  for (const name of [
+    "General",
+    "Appearance",
+    "Notifications",
+    "People",
+    "Your Data",
+    "Integrations",
+  ]) {
+    await parts.getByRole("link", { name }).click();
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  const general = await settings(page, "General");
+  const format = general.getByLabel("Date Format");
+  await format.selectOption("iso");
+  await page.goto("/#/upcoming");
+  await capture(page, "Write it the long way in 9 days");
+  await expect(
+    page.getByRole("heading", { name: /\d{4}-\d{2}-\d{2}/ }).first(),
+  ).toBeVisible();
+  await settings(page, "General");
+  await format.selectOption("month-first");
+
+  const appearance = await settings(page, "Appearance");
+  await appearance.getByLabel("Animations").uncheck();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+  await appearance.getByLabel("Animations").check();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+});
+
+test("UX-19 selected tasks change together and undo together", async ({
   page,
 }) => {
   await signIn(page);
@@ -526,8 +738,9 @@ test("UX-19 marked tasks change together and undo together", async ({
     .locator(".task-body")
     .click({ modifiers: ["Shift"] });
   const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
-  await expect(bar.getByRole("status")).toHaveText("2 tasks marked");
-  await bar.getByLabel("Priority").selectOption("1");
+  await expect(bar.getByRole("status")).toHaveText("2 Selected");
+  await bar.getByRole("button", { name: "Priority" }).click();
+  await bar.getByRole("button", { name: "Priority 1" }).click();
   await expect(bar).toHaveCount(0);
   await expect(row("Bulk one")).toHaveClass(/prio-1/);
   await expect(row("Bulk two")).toHaveClass(/prio-1/);
@@ -542,11 +755,22 @@ test("UX-19 marked tasks change together and undo together", async ({
   await blur(page);
   await page.keyboard.press("k");
   await page.keyboard.press("x");
-  await expect(bar.getByRole("status")).toHaveText("2 tasks marked");
+  await expect(bar.getByRole("status")).toHaveText("2 Selected");
   await page.keyboard.press("c");
   await expect(row("Bulk two")).toHaveCount(0);
   await expect(row("Bulk three")).toHaveCount(0);
   await expect(row("Bulk one")).toHaveCount(1);
+
+  // Everything in the list, then nothing.
+  await row("Bulk one")
+    .locator(".task-body")
+    .click({ modifiers: ["Shift"] });
+  await bar.getByRole("button", { name: "Select All" }).click();
+  const all = await page.locator(".view li.task").count();
+  await expect(bar.getByRole("status")).toHaveText(`${String(all)} Selected`);
+  await bar.getByRole("button", { name: "Clear Selection" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator("li.task.marked")).toHaveCount(0);
 });
 
 test("UX-20 a list can be written and edited as plain text", async ({
@@ -562,7 +786,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
     navigator.clipboard.writeText("Text trip p2\n  Text socks\nText taxi"),
   );
   await page.keyboard.press("ControlOrMeta+v");
-  const dialog = page.getByRole("dialog", { name: "Add Tasks from Text" });
+  const dialog = page.getByRole("region", { name: "Add Tasks from Text" });
   await dialog.getByRole("button", { name: "Add 3 tasks" }).click();
   const row = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
@@ -570,7 +794,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
   await expect(row("Text socks")).toHaveClass(/branch/);
   await more(page, "Edit as text");
   const editor = page
-    .getByRole("dialog", { name: "Edit Inbox as Text" })
+    .getByRole("region", { name: "Edit Inbox as Text" })
     .getByRole("textbox", { name: "List as Text" });
   const text = await editor.inputValue();
   expect(text).toContain("Text trip p2\n  Text socks\nText taxi");
@@ -693,14 +917,14 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
   ).toContainText("1 Reminder");
   const alert = page.getByRole("alert").filter({ hasText: "Reminder" });
   await expect(alert).toContainText("Check the oven", { timeout: 100_000 });
-  const bell = page.getByRole("button", { name: /^Notifications/ });
-  await expect(bell).toContainText("1");
+  const bell = page.getByRole("link", { name: "Notifications, 1 unread" });
+  await expect(bell).toBeVisible();
   await alert.getByRole("button", { name: "Snooze 10 Minutes" }).click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByText(/^Snoozed until/)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await bell.click();
-  const list = page.getByRole("dialog", { name: "Notifications" });
+  const list = page.getByRole("main", { name: "Notifications" });
   await list.getByRole("button", { name: "Complete", exact: true }).click();
   await expect(list).toContainText("Completed");
   await expect(
@@ -751,8 +975,7 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
     const { active } = await navigator.serviceWorker.ready;
     return active?.state === "activated";
   });
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Notification Settings").click();
+  await settings(page, "Notifications");
   const device = page.getByRole("group", { name: "This Device" });
   await device.getByRole("button", { name: "Turn On Notifications" }).click();
   await expect(device).toContainText("even when Waymark is closed");
@@ -788,8 +1011,7 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
   page,
 }) => {
   await signIn(page);
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Notification Settings").click();
+  await settings(page, "Notifications");
   await page.getByLabel("Daily Plan").selectOption("8am");
   const email = page.getByRole("group", { name: "Email" });
   await email.getByRole("button", { name: "Set Address" }).click();
@@ -807,8 +1029,7 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
   await expect(page.getByText("Sent a test to sam@example.com.")).toBeVisible();
   await page.reload();
   await synced(page);
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  await page.getByText("Notification Settings").click();
+  await settings(page, "Notifications");
   await expect(page.getByLabel("Daily Plan")).toHaveValue("08:00");
   await email.getByRole("button", { name: "Turn Off" }).click();
   await expect(
@@ -860,9 +1081,10 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await page.mouse.move(edge.x + 20, edge.y + 3 + 48, { steps: 4 });
   await page.mouse.up();
   await block.getByRole("button", { name: /Write report/ }).click();
-  await expect(
-    page.getByRole("complementary").getByRole("textbox").first(),
-  ).toHaveValue(/10am.*1h30m|1h30m.*10am/);
+  await editAsText(page);
+  await expect(page.getByRole("textbox", { name: "Task Line" })).toHaveValue(
+    /10am.*1h30m|1h30m.*10am/,
+  );
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: /^Add Task on .* at 1pm$/ }).click();
@@ -958,8 +1180,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   browser,
 }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "e2e", exact: true }).click();
-  const people = page.getByRole("dialog", { name: "People" });
+  const people = await settings(page, "People");
   await people.getByRole("button", { name: "Make Invite Link" }).click();
   const link = await people
     .getByRole("textbox", { name: "Invite Link" })
@@ -975,21 +1196,19 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await guest.getByLabel("Password").fill("robin-password-123");
   await guest.getByRole("button", { name: "Create Account" }).click();
   await synced(guest);
-  await expect(
-    guest.getByText("Nothing due today. The trail is clear."),
-  ).toBeVisible();
+  await expect(guest.getByText("Nothing due today.")).toBeVisible();
   await capture(guest, "Robin only");
   await synced(guest);
 
-  await people.getByRole("button", { name: "Close" }).click();
+  await page.goto("/#/inbox");
   await expect(page.getByText("Robin only")).toHaveCount(0);
-  await page.getByRole("button", { name: "e2e", exact: true }).click();
+  await settings(page, "People");
+  await page.reload();
   await people.getByRole("button", { name: "Remove Robin…" }).click();
   await people
     .getByRole("button", { name: "Remove Robin", exact: true })
     .click();
   await expect(people.getByRole("listitem")).toHaveCount(1);
-  await people.getByRole("button", { name: "Close" }).click();
   await guest.reload();
   await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
   await context.close();
@@ -1006,7 +1225,7 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   await capture(page, "Book the ferry");
   await synced(page);
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  const share = page.getByRole("dialog", { name: "Share Trip" });
+  const share = page.getByRole("group", { name: "Share Trip" });
   await share.getByLabel("Role", { exact: true }).selectOption("Can View");
   await share.getByRole("button", { name: "Add", exact: true }).click();
   await expect(share.getByRole("listitem")).toHaveCount(2);
@@ -1026,7 +1245,7 @@ test("UX-30 a project can be shared with a role, and left again", async ({
 
   await share.getByLabel("Role of Sky").selectOption("Can Edit");
   await expect(share.getByLabel("Role of Sky")).toHaveValue("editor");
-  await share.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
   await guest.reload();
   await expect(ferry).toBeVisible();
   await capture(guest, "Pack light");
@@ -1056,11 +1275,11 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   const { context, guest } = await invite(page, browser, "Rowan");
   await newProject(page, "Harvest");
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  const share = page.getByRole("dialog", { name: "Share Harvest" });
+  const share = page.getByRole("group", { name: "Share Harvest" });
   await share.getByLabel("Person").selectOption("Rowan");
   await share.getByRole("button", { name: "Add", exact: true }).click();
   await expect(share.getByRole("listitem")).toHaveCount(2);
-  await share.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
 
   await capture(page, "Pick the pears today +Rowan");
   const pears = page.locator("li.task", { hasText: "Pick the pears" });
@@ -1093,11 +1312,11 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   const { context, guest } = await invite(page, browser, "Linden");
   await newProject(page, "Orchard");
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  const share = page.getByRole("dialog", { name: "Share Orchard" });
+  const share = page.getByRole("group", { name: "Share Orchard" });
   await share.getByLabel("Person").selectOption("Linden");
   await share.getByRole("button", { name: "Add", exact: true }).click();
   await expect(share.getByRole("listitem")).toHaveCount(2);
-  await share.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
   await capture(page, "Prune the apple tree +Linden");
   await page
     .locator("li.task", { hasText: "Prune the apple tree" })
@@ -1111,8 +1330,8 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   await synced(page);
 
   await guest.reload();
-  await guest.getByRole("button", { name: /^Notifications/ }).click();
-  const list = guest.getByRole("dialog", { name: "Notifications" });
+  await guest.getByRole("link", { name: /^Notifications/ }).click();
+  const list = guest.getByRole("main", { name: "Notifications" });
   await expect(list).toContainText("gave you this task");
   await expect(list).toContainText("shared this project with you");
   await list
@@ -1144,8 +1363,7 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
 }) => {
   await signIn(page);
   const { context, guest } = await invite(page, browser, "Juniper");
-  await page.getByRole("button", { name: "e2e", exact: true }).click();
-  const people = page.getByRole("dialog", { name: "People" });
+  const people = await settings(page, "People");
   await people.getByRole("button", { name: "New Team" }).click();
   await people.getByRole("textbox", { name: "New Team" }).fill("Crew");
   await page.keyboard.press("Enter");
@@ -1163,7 +1381,9 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   const crew = page.getByRole("navigation", { name: "Crew" });
   await crew.getByRole("link", { name: "North Trail" }).click();
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByLabel("Place").selectOption("Crew / Signposts");
+  await page
+    .getByLabel("Place", { exact: true })
+    .selectOption("Crew / Signposts");
   await capture(page, "Paint the arrows @weatherproof");
   await page.getByRole("link", { name: "@weatherproof" }).first().click();
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -1172,11 +1392,11 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
 
   await crew.getByRole("link", { name: "Crew", exact: true }).click();
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  const share = page.getByRole("dialog", { name: "Share Crew" });
+  const share = page.getByRole("group", { name: "Share Crew" });
   await share.getByLabel("Person").selectOption("Juniper");
   await share.getByRole("button", { name: "Add", exact: true }).click();
   await expect(share.getByRole("listitem")).toHaveCount(2);
-  await share.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
 
   await guest.reload();
   const theirs = guest.getByRole("navigation", { name: "Crew" });
@@ -1239,8 +1459,9 @@ test("UX-34 history shows who did what, where, and when", async ({
   await page.getByLabel("Kind", { exact: true }).selectOption("Completed");
   await expect(lines).toHaveCount(1);
   await lines.getByRole("button", { name: "Sharpen the axe" }).click();
+  await page.getByRole("button", { name: "More for This Task" }).click();
   await page
-    .getByRole("complementary", { name: "Task Details" })
+    .getByRole("group", { name: "More", exact: true })
     .getByRole("link", { name: "History" })
     .click();
   await expect(
@@ -1248,7 +1469,10 @@ test("UX-34 history shows who did what, where, and when", async ({
   ).toBeVisible();
 
   await context.setOffline(true);
-  await page.getByLabel("Project", { exact: true }).selectOption("Logbook");
+  await page
+    .getByRole("main")
+    .getByLabel("Project", { exact: true })
+    .selectOption("Logbook");
   await expect(page.getByRole("alert")).toContainText(
     "History comes from the server",
   );
@@ -1261,6 +1485,7 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   page,
 }) => {
   await signIn(page);
+  await page.getByRole("button", { name: "More Places" }).click();
   const nav = page.getByRole("link", { name: "Progress", exact: true });
   await expect(page.getByRole("link", { name: "History" })).toBeVisible();
   await expect(nav).toHaveCount(0);
@@ -1312,6 +1537,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   await page.getByRole("button", { name: "Save as template" }).click();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
+  await page.getByRole("button", { name: "More Places" }).click();
   await page.getByRole("link", { name: "Templates" }).click();
   const card = page.getByRole("listitem", { name: "Canoe Week" });
   await card.getByText("2 tasks").click();
@@ -1360,7 +1586,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   // A starter adds its tasks to a project that is already under way.
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Add from template" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add from Template" });
+  const dialog = page.getByRole("form", { name: "Add from Template" });
   await dialog.getByLabel("Template").selectOption("Weekly Review");
   await dialog.getByRole("button", { name: "Add Tasks" }).click();
   await expect(taskRow("Empty the inbox")).toBeVisible();
@@ -1376,19 +1602,16 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await synced(page);
 
   // Out as one file in an open format.
-  await page.getByRole("button", { name: "Your Data" }).click();
-  const dialog = page.getByRole("dialog", { name: "Your Data" });
+  const data = await settings(page, "Your Data");
   const saved = page.waitForEvent("download");
-  await dialog.getByRole("link", { name: "Export Everything" }).click();
+  await data.getByRole("link", { name: "Export Everything" }).click();
   const download = await saved;
   expect(download.suggestedFilename()).toBe("waymark-export.zip");
   const bytes = await readFile(await download.path());
-  await dialog.getByRole("button", { name: "Close" }).click();
 
   // Another account starts empty, and has it all after an import.
   const { context, guest } = await invite(page, browser, "Marlow");
-  await guest.getByRole("button", { name: "Your Data" }).click();
-  const theirs = guest.getByRole("dialog", { name: "Your Data" });
+  const theirs = await settings(guest, "Your Data");
   await expect(theirs.getByText("Server Backups")).toBeHidden();
   const picker = theirs.getByLabel("File to Import");
   await picker.setInputFiles({
@@ -1403,7 +1626,6 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
     buffer: bytes,
   });
   await expect(guest.getByText(/^Added \d+ tasks?/)).toBeVisible();
-  await theirs.getByRole("button", { name: "Close" }).click();
   await guest.getByRole("link", { name: "Attic Clearout" }).click();
   await expect(
     guest.locator("li.task", { hasText: "Sort the old maps" }),
@@ -1411,11 +1633,11 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await context.close();
 
   // The owner sees the daily backups, and can make one.
-  await page.getByRole("button", { name: "Your Data" }).click();
-  const backups = dialog.getByRole("list", { name: "Backups" });
+  await settings(page, "Your Data");
+  const backups = data.getByRole("list", { name: "Backups" });
   await expect(backups.getByRole("listitem").first()).toBeVisible();
   const before = await backups.getByRole("listitem").count();
-  await dialog.getByRole("button", { name: "Back Up Now" }).click();
+  await data.getByRole("button", { name: "Back Up Now" }).click();
   await expect(backups.getByRole("listitem")).toHaveCount(before + 1);
 });
 
@@ -1426,7 +1648,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   await signIn(page);
   await newProject(page, "Weather Station");
   await synced(page);
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
 
   // The secret is shown once, when the token is made.
   const form = page.getByRole("form", { name: "New Token" });
@@ -1453,7 +1675,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   ).toContainText("Tomorrow");
 
   // Revoking asks first, then the token stops working.
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
   await expect(secret).toBeHidden();
   await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
   await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
@@ -1483,7 +1705,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   const address = `http://127.0.0.1:${String(port)}/hook`;
 
   await signIn(page);
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Webhook" });
   await form.getByLabel("Address").fill(address);
   await form.getByRole("button", { name: "Make Webhook" }).click();
@@ -1504,7 +1726,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
     .toEqual(["test", "task.added", "task.completed"]);
 
   // Once the program is gone, a test says so.
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
   await expect(list).toContainText("Last sent");
   program.closeAllConnections();
   await new Promise((resolve) => program.close(resolve));
@@ -1549,7 +1771,7 @@ test("UX-40 email becomes a task in the project its address is for", async ({
 }) => {
   await signIn(page);
   await newProject(page, "Quince Grove");
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Address" });
   await form.getByLabel("Add Tasks To").selectOption("Quince Grove");
   await form.getByRole("button", { name: "Make Address" }).click();
@@ -1565,7 +1787,7 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   await expect(row).toContainText("Before the frost.");
 
   // A removed address adds nothing more.
-  await page.getByRole("link", { name: "Integrations" }).click();
+  await settings(page, "Integrations");
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await expect(page.getByText("Address removed")).toBeVisible();
@@ -1578,15 +1800,14 @@ test("UX-41 lists from another task manager come over in one file", async ({
 }) => {
   await signIn(page);
   const { context, guest } = await invite(page, browser, "Hazel");
-  await guest.getByRole("button", { name: "Your Data" }).click();
-  const dialog = guest.getByRole("dialog", { name: "Your Data" });
-  const picker = dialog.getByLabel("File to Import");
+  const data = await settings(guest, "Your Data");
+  const picker = data.getByLabel("File to Import");
   await picker.setInputFiles({
     name: "settings.json",
     mimeType: "application/json",
     buffer: Buffer.from("{}"),
   });
-  await expect(dialog.getByRole("alert")).toContainText("JSON file");
+  await expect(data.getByRole("alert")).toContainText("JSON file");
   await picker.setInputFiles({
     name: "board.json",
     mimeType: "application/json",
@@ -1609,7 +1830,6 @@ test("UX-41 lists from another task manager come over in one file", async ({
     ),
   });
   await expect(guest.getByText("Added 3 tasks and 1 project")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
   await guest.getByRole("link", { name: "Greenhouse" }).click();
   const section = guest.getByRole("region", { name: "To Build" });
   await expect(section.locator("li.task")).toHaveCount(3);
@@ -1655,8 +1875,448 @@ test("UX-51 signing out waits for the server and leaves nothing behind", async (
   await expect(
     page.getByRole("status").filter({ hasText: "Synced" }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  const general = await settings(page, "General");
+  await general.getByRole("button", { name: "Sign Out" }).click();
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");
   await signIn(page);
+});
+
+test("UX-59 every detail of a task has a control of its own", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Boathouse");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Slipway");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
+  await capture(page, "Varnish the skiff");
+  const row = page.locator(".view li.task", { hasText: "the skiff" });
+  await row.getByText("Varnish the skiff").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+
+  // A name that reads like a date is still only a name here.
+  const title = panel.getByRole("textbox", { name: "Title" });
+  await title.fill("Oil the skiff tomorrow");
+  await title.press("Enter");
+  await expect(row.locator(".task-title")).toHaveText("Oil the skiff tomorrow");
+  await expect(row.locator(".due")).toHaveCount(0);
+  await title.fill("x".repeat(501));
+  await title.press("Enter");
+  await expect(page.getByText(/^Not saved/)).toBeVisible();
+  await expect(title).toHaveValue("x".repeat(501));
+  await panel.getByRole("button", { name: "Close" }).click();
+  await row.getByText("Oil the skiff tomorrow").click();
+  await expect(title).toHaveValue("x".repeat(501));
+  await title.fill("Not this");
+  await title.press("Escape");
+  await expect(title).toHaveValue("Oil the skiff tomorrow");
+
+  await panel.getByRole("button", { name: /^Due Date/ }).click();
+  const due = panel.getByRole("group", { name: "Pick a Due Date" });
+  await due
+    .getByRole("textbox", { name: "Type a Due Date" })
+    .fill("1/27/2031 4pm");
+  await expect(due.getByRole("status")).toContainText("Mon, Jan 27, 4pm");
+  await page.keyboard.press("Enter");
+  await expect(due).toHaveCount(0);
+  await expect(row.locator(".due")).toHaveText("Jan 27, 2031 4pm");
+  await panel.getByRole("button", { name: /^Due Date/ }).click();
+  await due.getByRole("button", { name: "27, Jan 27, 2031" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  const next = due.getByRole("button", { name: "28, Jan 28, 2031" });
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".due")).toHaveText("Jan 28, 2031 4pm");
+  await panel.getByRole("button", { name: /^Due Date/ }).click();
+  await due.getByLabel("Time").fill("09:30");
+  await expect(row.locator(".due")).toHaveText("Jan 28, 2031 9:30am");
+  await page.keyboard.press("Escape");
+  await expect(due).toHaveCount(0);
+  await expect(panel).toBeVisible();
+
+  await panel.getByRole("button", { name: /^Deadline/ }).click();
+  await panel.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await expect(row.locator(".deadline")).toHaveText("Deadline Tomorrow");
+
+  await panel.getByLabel("Priority").selectOption("Priority 2");
+  await expect(row).toHaveClass(/prio-2/);
+  await panel.getByLabel("Duration").selectOption("1 hour 30 minutes");
+  await panel.getByLabel("Section").selectOption("Slipway");
+  await expect(
+    page
+      .getByRole("region", { name: "Slipway" })
+      .locator("li.task", { hasText: "Oil the skiff" }),
+  ).toBeVisible();
+
+  await panel.getByRole("button", { name: "Add Label" }).click();
+  await panel
+    .getByRole("textbox", { name: "Find or Make a Label" })
+    .fill("boats");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(row).toContainText("@boats");
+
+  await panel.getByRole("button", { name: "Add Reminder" }).click();
+  const remind = panel.getByRole("group", { name: "Pick a Reminder" });
+  await remind.getByRole("button", { name: "1 hour before" }).click();
+  await panel.getByRole("button", { name: "Add Reminder" }).click();
+  await remind
+    .getByRole("textbox", { name: "Type a Reminder" })
+    .fill("jan 5 2031");
+  await page.keyboard.press("Enter");
+  await remind.getByRole("button", { name: /^Remind Me .*Jan 5, 9am/ }).click();
+  await expect(row).toContainText("2 Reminders");
+  await panel.getByRole("button", { name: "Remove 1 hour before" }).click();
+  await expect(row).toContainText("1 Reminder");
+
+  // All of it is in the line too, for those who would rather type.
+  await editAsText(page);
+  await expect(panel.getByRole("textbox", { name: "Task Line" })).toHaveValue(
+    /Oil the skiff .*tomorrow .*jan 28 2031 at 9:30am/i,
+  );
+  // One way to change a thing at a time, so neither writes over the other.
+  await expect(panel.getByLabel("Priority")).toHaveCount(0);
+  await panel.getByRole("textbox", { name: "Task Line" }).press("End");
+  await page.keyboard.type(" @oiled");
+  await panel.getByRole("button", { name: "More for This Task" }).click();
+  await panel.getByRole("button", { name: "Remove the checkbox" }).click();
+  await panel.getByRole("textbox", { name: "Task Line" }).press("Enter");
+  await expect(row).toContainText("@oiled");
+  await expect(row.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("UX-60 a completed task is crossed out, then fades away", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Finish Line");
+  await capture(page, "Cross me out");
+  await capture(page, "Vanish at once");
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await row("Cross me out").getByRole("checkbox").click();
+  await expect(row("Cross me out")).toHaveClass(/leaving/);
+  await expect(row("Cross me out").getByRole("checkbox")).toBeChecked();
+  await expect(row("Cross me out").locator(".task-title")).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+  await expect(row("Cross me out")).toHaveCount(0, { timeout: 2_000 });
+
+  // A task that repeats leaves and comes back; what is under it was not done.
+  await capture(page, "Sweep the line every day");
+  await row("Sweep the line").getByText("Sweep the line").click();
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  await page
+    .getByRole("textbox", { name: "New Sub-Task" })
+    .fill("Find a broom");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Close" }).click();
+  const broom = page.locator(".view li.task", { hasText: "Find a broom" });
+  const sweep = page.locator(".view li.task", { hasText: "Sweep the line" });
+  await sweep.getByRole("checkbox").click();
+  await expect(sweep).toHaveClass(/leaving/);
+  await expect(broom).not.toHaveClass(/leaving/);
+  await expect(sweep.locator(".due")).toContainText("Tomorrow");
+
+  const appearance = await settings(page, "Appearance");
+  await appearance.getByLabel("Animations").uncheck();
+  await page.getByRole("link", { name: "Finish Line" }).click();
+  // Watched from inside the page, as it would be gone before a test could look.
+  const seen = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const watcher = new MutationObserver(() => {
+          if (document.querySelector(".leaving") !== null) {
+            resolve(true);
+          }
+        });
+        watcher.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+        });
+        setTimeout(() => {
+          resolve(false);
+        }, 700);
+      }),
+  );
+  await row("Vanish at once").getByRole("checkbox").click();
+  expect(await seen).toBe(false);
+  await expect(row("Vanish at once")).toHaveCount(0);
+  await (await settings(page, "Appearance")).getByLabel("Animations").check();
+});
+
+test("UX-61 keys act on the task under the pointer, and the selected one waits", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Pointer Post");
+  for (const title of ["Point one", "Point two", "Point three", "Point four"]) {
+    await capture(page, title);
+  }
+  await blur(page);
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await page.keyboard.press("j");
+  await expect(row("Point one")).toHaveClass(/selected/);
+
+  // Only passing over a task leaves the selection where it was.
+  await row("Point four").hover();
+  await page.getByRole("heading", { level: 1 }).hover();
+  await page.keyboard.press("j");
+  await expect(row("Point two")).toHaveClass(/selected/);
+
+  // The arrows go on from the task under the pointer.
+  await row("Point three").hover();
+  await page.keyboard.press("ArrowDown");
+  await expect(row("Point four")).toHaveClass(/selected/);
+
+  await row("Point one").hover();
+  await page.keyboard.press("1");
+  await expect(row("Point one")).toHaveClass(/prio-1/);
+  await expect(row("Point four")).toHaveClass(/prio-4/);
+
+  // With the last task done, the keys go on from the one after it.
+  await row("Point two").hover();
+  await page.keyboard.press("c");
+  await expect(row("Point two")).toHaveCount(0);
+  await expect(row("Point three")).toHaveClass(/selected/);
+});
+
+test("UX-61 keys on a calendar act on the task under the pointer, or on none", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Tide Table");
+  await capture(page, "High water today 10am");
+  await capture(page, "Low water");
+  await capture(page, "Slack water today 2pm");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Calendar Day" });
+  await page.keyboard.press("Escape");
+  await blur(page);
+  const item = (title: string): Locator =>
+    page.locator(".cal-task", { hasText: title });
+  const body = (title: string): Locator =>
+    item(title).locator(".cal-task-body");
+
+  // Something not planned yet, beside the calendar, is what Delete means here.
+  await body("High water").hover();
+  await page.keyboard.press("1");
+  await expect(item("High water")).toHaveClass(/prio-1/);
+  await body("Low water").hover();
+  await page.keyboard.press("Delete");
+  await expect(item("Low water")).toHaveCount(0);
+  await expect(item("High water")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+
+  // A selected task that was finished is not dragged along with the rest.
+  await body("High water").click({ modifiers: ["Shift"] });
+  await body("Slack water").click({ modifiers: ["Shift"] });
+  await item("High water").getByRole("checkbox").click();
+  await expect(item("High water")).toHaveCount(0);
+  await expect(
+    page.getByRole("toolbar", { name: "Bulk Actions" }).getByRole("status"),
+  ).toHaveText("1 Selected");
+  await body("Slack water").dragTo(body("Low water"));
+  await expect(page.getByText("Moved task")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Another day's task is not on this page, so selecting all leaves it out.
+  await capture(page, "Spring tide tomorrow 9am");
+  await blur(page);
+  await body("Low water").click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await bar.getByRole("button", { name: "Select All" }).click();
+  await expect(bar.getByRole("status")).toHaveText("2 Selected");
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(item("Spring tide")).toBeVisible();
+  await expect(item("Spring tide")).not.toHaveClass(/marked/);
+  await bar.getByRole("button", { name: "Clear Selection" }).click();
+
+  // A task pointed at before going elsewhere is not there to be deleted.
+  await body("Low water").hover();
+  await page.keyboard.press("g");
+  await page.keyboard.press("t");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Today" }),
+  ).toBeVisible();
+  await page.keyboard.press("Delete");
+  await page.getByRole("link", { name: "Tide Table" }).click();
+  await expect(item("Low water")).toBeVisible();
+});
+
+test("UX-62 dragging one of several selected tasks moves them all", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Caravan");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Over Here");
+  await page.getByRole("textbox", { name: "Add section" }).press("Enter");
+  for (const title of ["Camel one", "Camel two", "Camel three"]) {
+    await capture(page, title);
+  }
+  const body = (title: string): Locator =>
+    page.locator("li.task", { hasText: title }).locator(".task-body");
+  await body("Camel one").click({ modifiers: ["Shift"] });
+  await body("Camel three").click({ modifiers: ["Shift"] });
+  const there = page.getByRole("region", { name: "Over Here" });
+  await body("Camel three").dragTo(there);
+  await expect(there.locator(".task-title")).toHaveText([
+    "Camel one",
+    "Camel three",
+  ]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(there.locator(".task-title")).toHaveCount(0);
+  await expect(page.locator(".view .task-title")).toHaveText([
+    "Camel one",
+    "Camel two",
+    "Camel three",
+  ]);
+
+  // Only the label dragged from is taken off, from each of them.
+  await capture(page, "Load water @amber @desert|sand");
+  await capture(page, "Load dates @desert|sand");
+  await capture(page, "Load tents @oasis");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Group By").selectOption({ label: "Label" });
+  await page.keyboard.press("Escape");
+  const under = (label: string, title: string): Locator =>
+    page
+      .getByRole("region", { name: label })
+      .locator("li.task", { hasText: title })
+      .locator(".task-body");
+  await page.keyboard.press("Escape");
+  await under("@desert|sand", "Load water").click({ modifiers: ["Shift"] });
+  await under("@desert|sand", "Load dates").click({ modifiers: ["Shift"] });
+  await under("@desert|sand", "Load dates").dragTo(
+    page.getByRole("region", { name: "@oasis" }),
+  );
+  await expect(under("@oasis", "Load water")).toBeVisible();
+  await expect(under("@oasis", "Load dates")).toBeVisible();
+  await expect(under("@amber", "Load water")).toBeVisible();
+  await expect(page.getByRole("region", { name: "@desert|sand" })).toHaveCount(
+    0,
+  );
+});
+
+test("UX-63 a list being written as text stays with its list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "First Scroll");
+  await capture(page, "Keep this safe");
+  await newProject(page, "Second Scroll");
+  await page.getByRole("link", { name: "First Scroll" }).click();
+  await more(page, "Edit as text");
+  const area = page.getByRole("textbox", { name: "List as Text" });
+  await area.fill("Keep this safe\nAnd this new one");
+  await page.getByRole("link", { name: "Second Scroll" }).click();
+  await expect(area).toHaveCount(0);
+  await page.getByRole("link", { name: "First Scroll" }).click();
+  await expect(area).toHaveValue("Keep this safe\nAnd this new one");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".view .task-title")).toHaveText([
+    "Keep this safe",
+    "And this new one",
+  ]);
+
+  // What is typed survives a change of layout too.
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.fill("Half a thou");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Board" });
+  await page.keyboard.press("Escape");
+  await expect(line).toHaveValue("Half a thou");
+
+  // But it is not offered to another list, where it would go somewhere else.
+  await page.getByRole("link", { name: "Second Scroll" }).click();
+  await expect(line).toHaveValue("");
+  await page.getByRole("link", { name: "First Scroll" }).click();
+  await expect(line).toHaveValue("Half a thou");
+  await line.fill("");
+
+  // Pasted lines stay an addition, whatever else is asked for while they wait.
+  await line.focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Pasted one\nPasted two");
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+    );
+  });
+  await expect(area).toHaveValue("Pasted one\nPasted two");
+  await more(page, "Edit as text");
+  await expect(
+    page.getByText("Finish or cancel the text below first."),
+  ).toBeVisible();
+  await area.fill("Pasted one\nPasted two\nPasted three");
+  await page.getByRole("button", { name: "Add 3 tasks" }).click();
+  await expect(page.locator(".view .task-title")).toHaveCount(5);
+
+  // Putting the project away and back keeps what was written last.
+  await more(page, "Edit as text");
+  await area.fill("Only this is left");
+  await more(page, "Archive");
+  await expect(area).toHaveCount(0);
+  await page.getByRole("button", { name: "Unarchive" }).click();
+  await expect(area).toHaveValue("Only this is left");
+  await page.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("UX-57 text begun earlier cannot put a task into a project archived since", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Old Mill");
+  await newProject(page, "New Mill");
+  await capture(page, "Grind the flour");
+  await more(page, "Edit as text");
+  const area = page.getByRole("textbox", { name: "List as Text" });
+  await area.fill("Grind the flour\n  Sift it twice");
+
+  // Meanwhile its parent moves to another project, which is then archived.
+  await page.goto("/#/today");
+  await page.getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.getByRole("textbox").fill("Grind the flour");
+  await expect(
+    search.getByRole("button", { name: "Grind the flour New Mill" }),
+  ).toBeVisible();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  await panel
+    .getByLabel("Project", { exact: true })
+    .selectOption({ label: "Old Mill" });
+  await panel.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "Old Mill" }).click();
+  await more(page, "Archive");
+
+  await page.getByRole("link", { name: "New Mill" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText("Not saved: a task would go to Old Mill"),
+  ).toBeVisible();
+  await expect(area).toHaveValue("Grind the flour\n  Sift it twice");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // Nor does a line that named a project land in this one once that is put away.
+  await page.getByRole("link", { name: "New Mill" }).click();
+  await newProject(page, "Payroll");
+  await page.getByRole("link", { name: "New Mill" }).click();
+  await more(page, "Edit as text");
+  await area.fill("Bonus for the miller #Payroll");
+  await page.getByRole("link", { name: "Payroll" }).click();
+  await more(page, "Archive");
+  await page.getByRole("link", { name: "New Mill" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText("Not saved: a task would go to Payroll"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
 });

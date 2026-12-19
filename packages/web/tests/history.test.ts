@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { emptyState } from "@waymark/sync";
 
 import {
+  dateTextIn,
   hashOf,
   historyDays,
   historyMarkdown,
@@ -46,9 +47,11 @@ const ENTRIES = [
   }),
 ];
 
+const DATES = dateTextIn("month-first");
+
 describe("historyDays", () => {
   it("groups by the local day, newest first, and calls the reader You", () => {
-    const days = historyDays(ENTRIES, "ana", TODAY);
+    const days = historyDays(ENTRIES, "ana", TODAY, DATES);
     expect(days.map(({ key }) => key)).toEqual(["2026-12-18", "2026-12-16"]);
     expect(days[0]?.title).toContain("Today");
     expect(days[0]?.lines.map(({ who }) => who)).toEqual(["You", "Bo"]);
@@ -59,7 +62,7 @@ describe("historyMarkdown", () => {
   it("lists each day and keeps text from turning into formatting", () => {
     const text = historyMarkdown(
       "History",
-      historyDays(ENTRIES, "ana", TODAY),
+      historyDays(ENTRIES, "ana", TODAY, DATES),
       emptyState(),
     );
     expect(text.startsWith("# History\n\n## Today")).toBe(true);

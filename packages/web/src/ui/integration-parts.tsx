@@ -13,11 +13,6 @@ function problemText(problem: unknown): string {
   return problem instanceof Error ? problem.message : "Try again.";
 }
 
-/** A day as the device writes it. */
-export function dayText(at: string): string {
-  return new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
-
 /** A list kept on the server. */
 export interface ServerList<T> {
   /** The items, or null until they arrive. */
@@ -68,7 +63,6 @@ export function IntegrationSection(props: {
   return (
     <section className="group" aria-label={props.title}>
       <h2 className="group-heading">
-        <span className="waypoint" aria-hidden="true" />
         <span>{props.title}</span>
       </h2>
       <div className="integration-body">

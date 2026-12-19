@@ -3,9 +3,10 @@
 import { useState, type ReactElement, type SubmitEvent } from "react";
 
 import type { Webhook, WebhookAction } from "../sync/index.js";
+import type { DateText } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { useDates } from "./dates.js";
 import {
-  dayText,
   EndButton,
   IntegrationSection,
   SecretField,
@@ -33,7 +34,10 @@ function topicsText(topics: readonly string[]): string {
 }
 
 /** How a webhook is doing, in words. */
-function healthText({ active, lastSentAt, lastError }: Webhook): string {
+function healthText(
+  { active, lastSentAt, lastError }: Webhook,
+  dates: DateText,
+): string {
   if (lastError !== null) {
     return active
       ? `Trying again. ${lastError}.`
@@ -41,7 +45,7 @@ function healthText({ active, lastSentAt, lastError }: Webhook): string {
   }
   return lastSentAt === null
     ? "Nothing sent yet"
-    : `Last sent ${dayText(lastSentAt)}`;
+    : `Last sent ${dates.day(new Date(lastSentAt))}`;
 }
 
 /** The form that makes a webhook; resolves to whether it was made. */
@@ -115,6 +119,7 @@ function NewWebhook(props: {
 /** Make, list, test, and remove webhooks. */
 export function WebhookSettings(): ReactElement {
   const { webhooks, notify } = useController();
+  const dates = useDates();
   const { items, error, run } = useServerList(webhooks.list);
   const [secret, setSecret] = useState<string | null>(null);
   const create = (url: string, topics: readonly string[]): Promise<boolean> =>
@@ -138,7 +143,7 @@ export function WebhookSettings(): ReactElement {
             <div className="integration">
               <span className="template-name">{webhook.url}</span>
               <p className="hint">
-                {topicsText(webhook.topics)} · {healthText(webhook)}
+                {topicsText(webhook.topics)} · {healthText(webhook, dates)}
               </p>
             </div>
             <div className="template-actions">

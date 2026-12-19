@@ -10,6 +10,7 @@ import {
   arrange,
   DEFAULT_DISPLAY,
   dropTask,
+  dropTasks,
   dueOn,
   indent,
   localDate,
@@ -257,5 +258,114 @@ describe("keyboard moves", () => {
     expect(
       actionFor({ key: "ArrowUp", ctrl: true, alt: true }, false),
     ).toBeNull();
+  });
+});
+
+describe("dropTasks", () => {
+  /** Drop tasks of Home's loose group, by title, before another or last. */
+  function drop(
+    titles: readonly string[],
+    key: "loose" | "later",
+    before: string | null,
+  ): string[][] {
+    const { ws, projectId } = seeded();
+    ws.run(addTask(ws.context(), ws.draft("D"), { ...NO_DEFAULTS, projectId }));
+    const { groups } = home(ws, projectId);
+    const [from, later] = groups;
+    const to = key === "loose" ? from : later;
+    if (to === undefined) {
+      throw new Error("No such group");
+    }
+    ws.run(
+      dropTasks(
+        ws.context(),
+        titles.map((title) => ({ task: ws.task(title), from })),
+        to,
+        before === null ? null : ws.task(before).id,
+      ),
+    );
+    return outline(home(ws, projectId));
+  }
+
+  it.each([
+    [["C", "D"], "loose", "A", [["C", "D", "A", "B"], []]],
+    [["A", "C"], "loose", "D", [["B", "A", "C", "D"], []]],
+    [["A", "B"], "loose", "B", [["A", "B", "C", "D"], []]],
+    [["A", "D"], "loose", null, [["B", "C", "A", "D"], []]],
+    [
+      ["B", "D"],
+      "later",
+      null,
+      [
+        ["A", "C"],
+        ["B", "D"],
+      ],
+    ],
+  ] as const)("moves %j to %s before %s", (titles, key, before, expected) => {
+    expect(drop(titles, key, before)).toEqual(expected);
+  });
+
+  it("takes sub-tasks along with their parents, and never into themselves", () => {
+    const { ws, projectId } = seeded();
+    ws.run(indent(ws.context(), ws.task("B")));
+    const [from, later] = home(ws, projectId).groups;
+    if (from === undefined || later === undefined) {
+      throw new Error("No such group");
+    }
+    const dragged = ["A", "B"].map((title) => ({ task: ws.task(title), from }));
+    expect(dropTasks(ws.context(), dragged, from, ws.task("B").id)).toEqual([]);
+    ws.run(dropTasks(ws.context(), dragged, later, null));
+    expect(outline(home(ws, projectId))).toEqual([["C"], ["A", "  B"]]);
+  });
+
+  it("gives many tasks dropped in one narrow place keys that can be saved", () => {
+    const { ws, projectId } = seeded();
+    const titles = Array.from({ length: 300 }, (_, n) => `T${String(n)}`);
+    for (const title of titles) {
+      ws.run(
+        addTask(ws.context(), ws.draft(title), { ...NO_DEFAULTS, projectId }),
+      );
+    }
+    const [from] = home(ws, projectId).groups;
+    if (from === undefined) {
+      throw new Error("No such group");
+    }
+    ws.run(
+      dropTasks(
+        ws.context(),
+        titles.map((title) => ({ task: ws.task(title), from })),
+        from,
+        ws.task("B").id,
+      ),
+    );
+    expect(outline(home(ws, projectId))[0]).toEqual(["A", ...titles, "B", "C"]);
+    expect(
+      Math.max(...titles.map((title) => ws.task(title).order.length)),
+    ).toBeLessThan(20);
+  });
+
+  it("gives many tasks with the same key new ones that can be saved", () => {
+    const { ws, projectId } = seeded();
+    const titles = Array.from({ length: 300 }, (_, n) => `T${String(n)}`);
+    for (const title of titles) {
+      ws.run(
+        addTask(ws.context(), ws.draft(title), { ...NO_DEFAULTS, projectId }),
+      );
+      ws.run(updateTask(ws.context(), ws.task(title), { order: "V" }));
+    }
+    ws.run(updateTask(ws.context(), ws.task("A"), { order: "V" }));
+    ws.run(updateTask(ws.context(), ws.task("C"), { order: "V1" }));
+    const [from] = home(ws, projectId).groups;
+    const tied = from?.nodes.filter(({ task }) => task.order === "V") ?? [];
+    const second = tied[1]?.task.id;
+    if (from === undefined || second === undefined) {
+      throw new Error("No tied tasks");
+    }
+    ws.run(
+      dropTasks(ws.context(), [{ task: ws.task("B"), from }], from, second),
+    );
+    const orders = [...ws.state.task.values()].map((task) => task.order);
+    expect(Math.max(...orders.map((order) => order.length))).toBeLessThan(20);
+    expect(outline(home(ws, projectId))[0]?.[1]).toBe("B");
   });
 });

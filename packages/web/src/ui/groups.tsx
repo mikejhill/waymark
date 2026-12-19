@@ -4,13 +4,19 @@
  * day, a priority, a project, or a label.
  */
 
-import { useEffect, useState, type DragEvent, type ReactElement } from "react";
+import {
+  Fragment,
+  useEffect,
+  useState,
+  type DragEvent,
+  type ReactElement,
+} from "react";
 
-import type { PlainDate } from "@waymark/core";
+import type { PlainDate, Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  dropTask,
+  dropTasks,
   trash,
   type ResolvedView,
   type TaskGroup,
@@ -28,6 +34,10 @@ export interface GroupsProps {
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
   readonly layout: "list" | "board";
+  /** The line that adds to the view, or null where tasks cannot be added. */
+  readonly addLine: ReactElement | null;
+  /** What goes at the end of a section, when tasks can be added to it. */
+  readonly sectionEnd: (sectionId: string) => ReactElement | null;
 }
 
 /** Where a dragged task would land: a group, before a task or at the end. */
@@ -76,7 +86,6 @@ function GroupHeading(props: {
   const sectionId = group.sectionId;
   return (
     <h2 className="group-heading">
-      <span className="waypoint" aria-hidden="true" />
       <span>{group.title ?? "No Section"}</span>
       <span className="count">{String(group.nodes.length)}</span>
       {sectionId === null ? null : (
@@ -99,26 +108,36 @@ function GroupHeading(props: {
 
 /** What each kind of view says when it is empty. */
 const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
-  builtin: "Nothing here yet. Type a task above to add one.",
+  builtin: "Nothing here yet.",
   trash: "The trash is empty. Deleted items stay here for 30 days.",
   completed: "Nothing completed yet. Finished tasks gather here.",
   history: "Nothing has happened here yet.",
   progress: "Nothing completed yet.",
-  integrations: "",
+  notifications: "",
+  settings: "",
   help: "",
   templates: "No templates yet.",
   team: "No open tasks in this team.",
-  project: "No tasks match.",
+  project: "No tasks here yet.",
   label: "No tasks match.",
   saved: "No tasks match.",
   query: "No tasks match.",
 };
 
-/** What an empty view says, so it never looks broken. */
-export function emptyMessage(ref: ViewRef): string {
-  return ref.kind === "builtin" && ref.id === "today"
-    ? "Nothing due today. The trail is clear."
-    : EMPTY[ref.kind];
+/** What an empty view says, so it never looks broken, and what to do about it where something can be added. */
+export function emptyMessage(ref: ViewRef, takes: boolean): string {
+  const text =
+    ref.kind === "builtin" && ref.id === "today"
+      ? "Nothing due today."
+      : EMPTY[ref.kind];
+  return takes ? `${text} Add a task below.` : text;
+}
+
+/** Whether everything in a view is in the project it is named after. */
+function isOneProject(ref: ViewRef): boolean {
+  return (
+    ref.kind === "project" || (ref.kind === "builtin" && ref.id === "inbox")
+  );
 }
 
 /** Whether a view lets tasks be dropped into its groups. */
@@ -162,8 +181,13 @@ function Group(
           const payload = event.dataTransfer.getData(DRAG_TYPE);
           event.preventDefault();
           props.setHint(null);
-          const [taskId = "", fromKey = ""] = payload.split("|");
-          props.onDrop(taskId, fromKey, beforeIdOf(event, group));
+          // A group's key can hold any sign that a label's name can.
+          const at = payload.indexOf("|");
+          props.onDrop(
+            payload.slice(0, at),
+            payload.slice(at + 1),
+            beforeIdOf(event, group),
+          );
         },
       }
     : {};
@@ -187,7 +211,7 @@ function Group(
             selected={node.task.id === props.selectedId}
             marked={props.marked.has(node.task.id)}
             showProject={
-              props.viewRef.kind !== "project" && group.drop?.kind !== "project"
+              !isOneProject(props.viewRef) && group.drop?.kind !== "project"
             }
             trashed={props.viewRef.kind === "trash"}
             dropBefore={
@@ -196,11 +220,22 @@ function Group(
             dragKey={
               droppable(props.view) ? `${node.task.id}|${group.key}` : null
             }
+            dragCount={props.marked.has(node.task.id) ? props.marked.size : 1}
           />
         ))}
       </ul>
+      {group.sectionId === null ? null : props.sectionEnd(group.sectionId)}
     </section>
   );
+}
+
+/** The selected tasks of a view, in the order it shows them. */
+function selectedIn(view: ResolvedView, marked: ReadonlySet<string>): Task[] {
+  return [
+    ...new Set(
+      view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
+    ),
+  ].filter((task) => marked.has(task.id));
 }
 
 /** The task groups of a view. */
@@ -219,9 +254,6 @@ export function Groups(props: GroupsProps): ReactElement {
   const { view } = props;
   // Completed tasks are not counted, but they are still something to show.
   const nothing = view.groups.every((group) => group.nodes.length === 0);
-  if (nothing && props.layout === "list") {
-    return <p className="empty">{emptyMessage(props.viewRef)}</p>;
-  }
   const onDrop =
     (to: TaskGroup) =>
     (taskId: string, fromKey: string, beforeId: string | null): void => {
@@ -229,10 +261,24 @@ export function Groups(props: GroupsProps): ReactElement {
       if (task === undefined) {
         return;
       }
-      const from = view.groups.find((group) => group.key === fromKey);
+      const tasks = props.marked.has(taskId)
+        ? selectedIn(view, props.marked)
+        : [task];
+      // A task can be in several groups, such as one per label: they leave the one dragged from.
+      const origin = view.groups.find((group) => group.key === fromKey);
+      const holds = (group: TaskGroup | undefined, id: string): boolean =>
+        group?.nodes.some((node) => node.task.id === id) ?? false;
+      const dragged = tasks.map((each) => ({
+        task: each,
+        from: holds(origin, each.id)
+          ? origin
+          : view.groups.find((group) => holds(group, each.id)),
+      }));
       controller.run(
-        dropTask(controller.context(), task, from, to, beforeId),
-        "Moved task",
+        dropTasks(controller.context(), dragged, to, beforeId),
+        tasks.length === 1
+          ? "Moved task"
+          : `Moved ${String(tasks.length)} tasks`,
       );
     };
   const groups = view.groups.filter(
@@ -241,18 +287,43 @@ export function Groups(props: GroupsProps): ReactElement {
       group.sectionId !== null ||
       props.layout === "board",
   );
+  const shown = groups.map((group) => (
+    <Group
+      key={group.key}
+      {...props}
+      group={group}
+      hint={hint}
+      setHint={setHint}
+      onDrop={onDrop(group)}
+    />
+  ));
+  // One element, wherever it goes, so typing goes on while tasks arrive around it.
+  const line = <Fragment key="add-line">{props.addLine}</Fragment>;
+  if (props.layout === "board") {
+    return (
+      <>
+        <div className="board">{shown}</div>
+        {line}
+      </>
+    );
+  }
+  const end = endOfLoose(groups);
   return (
-    <div className={props.layout === "board" ? "board" : "groups"}>
-      {groups.map((group) => (
-        <Group
-          key={group.key}
-          {...props}
-          group={group}
-          hint={hint}
-          setHint={setHint}
-          onDrop={onDrop(group)}
-        />
-      ))}
+    <div className="groups">
+      {nothing && groups.length === 0 ? (
+        <p key="empty" className="empty">
+          {emptyMessage(props.viewRef, props.addLine !== null)}
+        </p>
+      ) : null}
+      {[...shown.slice(0, end), line, ...shown.slice(end)]}
     </div>
   );
+}
+
+/** How many groups come before the line: new tasks go to no section, and are not completed. */
+function endOfLoose(groups: readonly TaskGroup[]): number {
+  const at = groups.findIndex(
+    (group) => group.sectionId !== null || group.key === "completed",
+  );
+  return at === -1 ? groups.length : at;
 }

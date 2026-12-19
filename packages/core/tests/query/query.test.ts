@@ -133,6 +133,7 @@ describe("evaluation", () => {
     ["#inbox & no date", ["heading"]],
     ["/Errands", ["today"]],
     ["search: pumps", ["undated"]],
+
     ["subtask", ["later"]],
     ["uncompletable", ["heading"]],
     ["(today | tomorrow) & !#Home", ["tomorrow"]],
@@ -165,6 +166,25 @@ describe("evaluation", () => {
       },
     });
     expect(node !== undefined && matches(recurring, node, context)).toBe(true);
+  });
+});
+
+describe("search", () => {
+  it.each([
+    ["search: copper wick", true],
+    ["search: wick copper", true],
+    ['search: "copper wick"', true],
+    ['search: "wick copper"', false],
+    ["search: copper lamp", false],
+    ['search: trim "copper wick"', true],
+    ['search: "copper wick" trim', true],
+    ['search: "trim the" "copper wick"', true],
+    ['search: trim "wick copper"', false],
+    [String.raw`search: \"copper wi`, true],
+  ])("%s finds Trim the copper wick: %s", (query, found) => {
+    const [node] = parseQuery(query, lineContext());
+    const task = makeTask({ title: "Trim the copper wick" });
+    expect(node !== undefined && matches(task, node, context)).toBe(found);
   });
 });
 

@@ -29,6 +29,7 @@ import {
   type CommentOwner,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { useDates } from "./dates.js";
 import { Reactions } from "./reactions.js";
 
 /** Comment list settings. */
@@ -40,13 +41,6 @@ export interface CommentsProps {
   /** Whether to show a heading; false where something above already says it. */
   readonly headed?: boolean;
 }
-
-const WHEN = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 /** True for Ctrl or Cmd with Enter, which saves. */
 function isSave(event: KeyboardEvent): boolean {
@@ -185,6 +179,7 @@ function CommentItem(props: {
   readonly moderates: boolean;
 }): ReactElement {
   const controller = useController();
+  const dates = useDates();
   const { comment } = props;
   const [editing, setEditing] = useState(false);
   return (
@@ -192,7 +187,7 @@ function CommentItem(props: {
       <div className="comment-head">
         {props.author === null ? null : <strong>{props.author}</strong>}
         <time dateTime={comment.createdAt}>
-          {WHEN.format(new Date(comment.createdAt))}
+          {dates.moment(new Date(comment.createdAt))}
         </time>
         {comment.updatedAt === comment.createdAt ? null : (
           <span className="count">Edited</span>

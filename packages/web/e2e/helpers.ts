@@ -4,6 +4,7 @@ import {
   expect,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -42,8 +43,7 @@ export async function invite(
   browser: Browser,
   name: string,
 ): Promise<{ context: BrowserContext; guest: Page }> {
-  await page.getByRole("button", { name: ACCOUNT.name, exact: true }).click();
-  const people = page.getByRole("dialog", { name: "People" });
+  const people = await settings(page, "People");
   await people.getByRole("button", { name: "Make Invite Link" }).click();
   const link = await people
     .getByRole("textbox", { name: "Invite Link" })
@@ -55,8 +55,27 @@ export async function invite(
   await guest.getByLabel("Password").fill("guest-password-123");
   await guest.getByRole("button", { name: "Create Account" }).click();
   await synced(guest);
-  await people.getByRole("button", { name: "Close" }).click();
   return { context, guest };
+}
+
+/** Open a part of Settings, and give what it holds. */
+export async function settings(
+  page: Page,
+  name:
+    | "General"
+    | "Appearance"
+    | "Notifications"
+    | "People"
+    | "Your Data"
+    | "Integrations",
+): Promise<Locator> {
+  const part = name === "Your Data" ? "data" : name.toLowerCase();
+  await page.goto(`/#/settings/${part}`);
+  const region = page
+    .getByRole("main", { name: "Settings" })
+    .getByRole("region", { name, exact: true });
+  await expect(region).toBeVisible();
+  return region;
 }
 
 /** Press something in the More menu of the view. */

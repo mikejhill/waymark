@@ -7,7 +7,6 @@ import {
   dailyPlanOf,
   mutedNewsOf,
   NO_AUTO_REMINDER,
-  timeZoneOf,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -17,7 +16,6 @@ import {
   setAutoReminder,
   setDailyPlan,
   setNewsWanted,
-  setTimeZone,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { MailSettings } from "./mail-settings.js";
@@ -122,23 +120,15 @@ function NewsChoices(props: {
   );
 }
 
-/** This device's time zone name. */
-export function deviceTimeZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-/** The notification settings, folded away until opened. */
+/** The notification settings. */
 export function ReminderSettings(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const controller = useController();
   const automatic = autoReminderOf(props.state);
   const value = automatic === null ? NO_AUTO_REMINDER : String(automatic);
-  const zone = timeZoneOf(props.state).name;
-  const device = deviceTimeZone();
   return (
-    <details className="reminder-settings">
-      <summary>Notification Settings</summary>
+    <div className="reminder-settings">
       <label className="field">
         <span>Tasks with a Time</span>
         <select
@@ -162,28 +152,8 @@ export function ReminderSettings(props: {
       </p>
       <DailyPlanChoice state={props.state} />
       <NewsChoices state={props.state} />
-      <div className="field">
-        <span>Time Zone</span>
-        <p>
-          {zone}{" "}
-          {zone === device ? null : (
-            <button
-              type="button"
-              className="small"
-              onClick={() => {
-                controller.run(
-                  setTimeZone(controller.context(), device),
-                  "Changed the time zone",
-                );
-              }}
-            >
-              Use {device}
-            </button>
-          )}
-        </p>
-      </div>
       <PushSettings />
       <MailSettings state={props.state} />
-    </details>
+    </div>
   );
 }

@@ -1,17 +1,11 @@
-/** @file Tests for date labels, task lines, routes, and the keyboard map. */
+/** @file Tests for task lines, routes, and the keyboard map. */
 
 import { describe, expect, it } from "vitest";
-
-import { plainDate } from "@waymark/core";
 
 import {
   actionFor,
   addProject,
   addTask,
-  dateLabel,
-  dateTone,
-  dayHeading,
-  dueLabel,
   hashOf,
   lineContextFor,
   quoteName,
@@ -20,41 +14,6 @@ import {
   type ViewRef,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
-
-const TODAY = plainDate(2026, 12, 17);
-
-describe("date labels", () => {
-  it.each([
-    [plainDate(2026, 12, 17), "Today", "today"],
-    [plainDate(2026, 12, 18), "Tomorrow", "soon"],
-    [plainDate(2026, 12, 16), "Yesterday", "overdue"],
-    [plainDate(2026, 12, 21), "Monday", "soon"],
-    [plainDate(2027, 1, 2), "Jan 2 2027", "later"],
-    [plainDate(2026, 12, 30), "Dec 30", "later"],
-  ])("labels %j as %s with tone %s", (date, label, tone) => {
-    expect(dateLabel(date, TODAY)).toBe(label);
-    expect(dateTone(date, TODAY)).toBe(tone);
-  });
-
-  it("adds the time and a repeat marker to due labels", () => {
-    const due = {
-      date: "2026-12-18",
-      time: "09:00",
-      recurrence: null,
-      text: "tomorrow 9am",
-    };
-    expect(dueLabel(due, TODAY)).toEqual({
-      text: "Tomorrow 9am",
-      tone: "soon",
-      recurring: false,
-    });
-  });
-
-  it("titles days in Upcoming", () => {
-    expect(dayHeading(TODAY, TODAY)).toBe("Today · Thursday 17 Dec");
-    expect(dayHeading(plainDate(2026, 12, 21), TODAY)).toBe("Monday 21 Dec");
-  });
-});
 
 describe("taskLineOf", () => {
   it("writes a task back as a line that parses to the same task (P8)", () => {
