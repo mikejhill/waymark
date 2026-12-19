@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/mikejhill/waymark/compare/v0.9.0...v0.10.0) (2026-12-19)
+
+
+### Features
+
+* make the interface quieter and more direct ([#47](https://github.com/mikejhill/waymark/issues/47)) ([b8e5e2b](https://github.com/mikejhill/waymark/commit/b8e5e2be02180a9db6a34c4c62d44aa65dddda00))
+
+
+### Documentation
+
+* add the ux review and design guide ([#45](https://github.com/mikejhill/waymark/issues/45)) ([b622ed9](https://github.com/mikejhill/waymark/commit/b622ed972c44d0ca17c02191978681231a762eb9))
+
 ## [0.9.0](https://github.com/mikejhill/waymark/compare/v0.8.0...v0.9.0) (2026-12-19)
 
 
