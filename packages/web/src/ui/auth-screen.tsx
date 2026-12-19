@@ -4,6 +4,10 @@ import { useState, type ReactElement, type SyntheticEvent } from "react";
 
 import { useFocusOnMount } from "./focus.js";
 
+import { paletteOf } from "../workspace/index.js";
+import { Logo } from "./logo.js";
+import { readLook } from "./theme.js";
+
 /** Setting up the server, joining by invite, or signing in. */
 export type AuthMode = "setup" | "join" | "signIn";
 
@@ -53,7 +57,7 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
   return (
     <main className="auth">
       <form className="auth-card" onSubmit={submit}>
-        <img src="/icon.svg" alt="" width={48} height={48} />
+        <Logo palette={paletteOf(readLook().palette)} size={48} />
         <h1>{words.title}</h1>
         {words.hint === null ? null : <p className="hint">{words.hint}</p>}
         <label className="field">

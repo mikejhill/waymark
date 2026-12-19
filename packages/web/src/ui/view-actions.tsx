@@ -129,7 +129,7 @@ function PlaceItems(props: ItemsProps): ReactElement {
             close();
           }}
         >
-          Set as Home
+          Set as home
         </button>
       ) : null}
       {target === null || target.kind === "project" ? null : (
@@ -149,7 +149,7 @@ function ProjectItems(
   return (
     <>
       <InlineInput
-        label="Add Section"
+        label="Add section"
         className="menu-item"
         placeholder="Section name"
         onSubmit={(text) => {
@@ -183,7 +183,7 @@ function ProjectItems(
           props.onEditText();
         }}
       >
-        Edit as Text
+        Edit as text
       </button>
       {isInbox ? null : <PlaceSelect project={project} state={state} />}
     </>
@@ -227,7 +227,7 @@ function EndingItems(props: {
           }
         }}
       >
-        Delete Project
+        Delete project
       </button>
     </div>
   );

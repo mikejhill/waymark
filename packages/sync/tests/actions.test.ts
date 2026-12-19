@@ -18,6 +18,7 @@ import {
   toggleComplete,
   trash,
   updateTask,
+  withChange,
 } from "../src/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace.js";
 
@@ -205,6 +206,70 @@ describe("editTaskLine", () => {
       projectId: ws.projectId("Home"),
       parentId: null,
     });
+  });
+});
+
+describe("projects with the same name", () => {
+  /** Two projects called Trip, the first one shared. */
+  function twins(): { ws: Workspace; shared: string; own: string } {
+    const ws = new Workspace();
+    ws.run(addProject(ws.context(), "Trip", null));
+    const shared = ws.projectId("Trip");
+    ws.state = withChange(ws.state, {
+      kind: "member",
+      id: "m1",
+      entity: {
+        id: "m1",
+        projectId: shared,
+        userId: "u2",
+        name: "Ana",
+        role: "editor",
+        createdAt: "2026-12-01T09:00:00.000Z",
+        updatedAt: "2026-12-01T09:00:00.000Z",
+        deletedAt: null,
+      },
+    });
+    ws.run(addProject(ws.context(), "Trip", null));
+    const own =
+      [...ws.state.project.values()].find(
+        ({ id, name }) => name === "Trip" && id !== shared,
+      )?.id ?? "";
+    return { ws, shared, own };
+  }
+
+  it("puts a new task in the one nobody else sees", () => {
+    const { ws, own } = twins();
+    ws.run(addTask(ws.context(), ws.draft("Doctor #Trip"), NO_DEFAULTS));
+    expect(ws.task("Doctor").projectId).toBe(own);
+  });
+
+  it("puts a new task in the one that is open", () => {
+    const { ws, shared } = twins();
+    const defaults = { ...NO_DEFAULTS, projectId: shared };
+    ws.run(addTask(ws.context(), ws.draft("Tickets #Trip"), defaults));
+    expect(ws.task("Tickets").projectId).toBe(shared);
+  });
+
+  it("offers the sections and people of the one it means", () => {
+    const { ws, shared, own } = twins();
+    ws.run(addSection(ws.context(), shared, "Tickets"));
+    ws.run(addSection(ws.context(), own, "Packing"));
+    const context = lineContextFor(ws.state, ws.now);
+    expect(context.sections.get("trip")).toEqual(["Packing"]);
+    expect(context.people?.get("trip")).toBeUndefined();
+    const open = lineContextFor(ws.state, ws.now, [], shared);
+    expect(open.sections.get("trip")).toEqual(["Tickets"]);
+    expect(open.sections.get("")).toEqual(["Tickets"]);
+    expect(open.people?.get("trip")).toEqual(["Ana", "me"]);
+  });
+
+  it("leaves a task where it is when its line is edited", () => {
+    const { ws, shared } = twins();
+    const defaults = { ...NO_DEFAULTS, projectId: shared };
+    ws.run(addTask(ws.context(), ws.draft("Tickets"), defaults));
+    const task = ws.task("Tickets");
+    ws.run(editTaskLine(ws.context(), task, ws.draft("Buy tickets #Trip")));
+    expect(ws.task("Buy tickets").projectId).toBe(shared);
   });
 });
 

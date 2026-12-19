@@ -19,7 +19,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { Calendar } from "./calendar.js";
-import { CaptureLine } from "./capture-line.js";
+import { CaptureLine, type UnfinishedLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
@@ -27,6 +27,7 @@ import { ListText, type TextMode } from "./list-text.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { TaskTable } from "./task-table.js";
 import { TeamFolders } from "./team-actions.js";
+import { SyntaxLegend } from "./syntax.js";
 import { ViewActions } from "./view-actions.js";
 
 /** View pane settings. */
@@ -41,6 +42,9 @@ export interface ViewPaneProps {
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
   readonly captureRef: Ref<HTMLInputElement>;
+  /** What was left in the capture line when a view without one was opened. */
+  readonly unfinished: UnfinishedLine;
+  readonly onUnfinished: (line: UnfinishedLine) => void;
 }
 
 /** The query behind the view, editable for query-backed views. */
@@ -255,6 +259,8 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           label="Add Task"
           placeholder="Add a task: Pay rent tomorrow 9am #Home p1 @bills"
           inputRef={props.captureRef}
+          unfinished={props.unfinished}
+          onLeave={props.onUnfinished}
           onPasteLines={(text) => {
             setTextMode({ kind: "add", text });
           }}
@@ -267,6 +273,9 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           }
         />
       )}
+      {takesTasks(props) ? (
+        <SyntaxLegend shared={state.member.size > 0} />
+      ) : null}
       <ViewTasks {...props} />
       {textMode === null ? null : (
         <ListText

@@ -1,0 +1,187 @@
+/** @file The Help screen: how to type a task, find tasks, use the keyboard, and what each part does. */
+
+import type { ReactElement, ReactNode } from "react";
+
+import {
+  FILTER_EXAMPLES,
+  hashOf,
+  HELP_TOPICS,
+  SHORTCUTS,
+  TASK_SYNTAX,
+} from "../workspace/index.js";
+import { VERSION } from "./version.js";
+
+const RELEASES = "https://github.com/mikejhill/waymark/releases";
+
+/** The parts of the page, in order. */
+const PARTS: readonly (readonly [string, string])[] = [
+  ["typing", "Typing a Task"],
+  ...HELP_TOPICS.map(({ id, title }) => [id, title] as const),
+  ["finding", "Finding Tasks"],
+  ["keys", "Keyboard Shortcuts"],
+];
+
+/** One part of the page. */
+function Part(props: {
+  readonly id: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  const title = PARTS.find(([id]) => id === props.id)?.[1] ?? "";
+  return (
+    <section id={`help-${props.id}`} aria-label={title}>
+      <h2>{title}</h2>
+      {props.children}
+    </section>
+  );
+}
+
+/** Everything a task line understands. */
+function Typing(): ReactElement {
+  return (
+    <Part id="typing">
+      <p>
+        Type a task the way you would say it, with its details in the same line:{" "}
+        <code>Pay rent tomorrow 9am #Home p1 @bills</code>. What Waymark
+        understands is underlined as you type and listed below the line. Press a
+        detail there to keep it as plain text instead.
+      </p>
+      <p>
+        After <code>#</code>, <code>@</code>, <code>/</code>, or <code>+</code>,
+        a list shows the names you can pick. Choose with the arrow keys and
+        Enter or Tab, or keep typing. If a project does not exist yet, the list
+        offers to create it.
+      </p>
+      <table className="help-table">
+        <thead>
+          <tr>
+            <th scope="col">Type</th>
+            <th scope="col">To</th>
+            <th scope="col">For Example</th>
+          </tr>
+        </thead>
+        <tbody>
+          {TASK_SYNTAX.map(({ type, kind, meaning, examples }) => (
+            <tr key={type}>
+              <td>
+                <code className={`sign tok-${kind}`}>{type}</code>
+              </td>
+              <td>{meaning}</td>
+              <td>
+                {examples.map((example) => (
+                  <code key={example} className="example">
+                    {example}
+                  </code>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        To keep a word from being read as a detail, put a backslash before it:{" "}
+        <code>Call about the \friday meeting</code>.
+      </p>
+    </Part>
+  );
+}
+
+/** The filter language, with each example one press away. */
+function Finding(): ReactElement {
+  return (
+    <Part id="finding">
+      <p>
+        Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
+        runs filters, and a filter can be saved as a view. Press one to try it.
+      </p>
+      <table className="help-table">
+        <thead>
+          <tr>
+            <th scope="col">Filter</th>
+            <th scope="col">Finds</th>
+          </tr>
+        </thead>
+        <tbody>
+          {FILTER_EXAMPLES.map(({ query, meaning }) => (
+            <tr key={query}>
+              <td>
+                <a href={hashOf({ kind: "query", query })}>
+                  <code>{query}</code>
+                </a>
+              </td>
+              <td>{meaning}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Part>
+  );
+}
+
+/** Every key, as in the shortcuts dialog. */
+function Keys(): ReactElement {
+  return (
+    <Part id="keys">
+      <table className="help-table">
+        <thead>
+          <tr>
+            <th scope="col">Press</th>
+            <th scope="col">To</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SHORTCUTS.map(({ keys, description }) => (
+            <tr key={keys}>
+              <td>
+                <kbd>{keys}</kbd>
+              </td>
+              <td>{description}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Part>
+  );
+}
+
+/** The Help screen. */
+export function HelpPane(): ReactElement {
+  return (
+    <main className="view help" aria-label="Help">
+      <header className="view-header">
+        <h1>Help</h1>
+      </header>
+      <nav className="help-parts" aria-label="On This Page">
+        {PARTS.map(([id, title]) => (
+          <button
+            key={id}
+            type="button"
+            className="small"
+            onClick={() => {
+              document.getElementById(`help-${id}`)?.scrollIntoView();
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
+      <Typing />
+      {HELP_TOPICS.map(({ id, points }) => (
+        <Part key={id} id={id}>
+          <ul>
+            {points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </Part>
+      ))}
+      <Finding />
+      <Keys />
+      <p className="hint">
+        Waymark {VERSION}.{" "}
+        <a href={RELEASES} target="_blank" rel="noreferrer">
+          What changed in each version
+        </a>
+      </p>
+    </main>
+  );
+}

@@ -24,6 +24,7 @@ const PLACES = [
   "integrations",
   "progress",
   "trash",
+  "help",
 ] as const;
 
 test.afterEach(async ({ page }) => {
@@ -180,6 +181,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       .click();
     expect.soft(await problems(page), "a project").toEqual([]);
 
+    const line = page.getByRole("textbox", { name: "Add Task" });
+    await line.pressSequentially("Plan #");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    expect.soft(await problems(page), "the list of projects").toEqual([]);
+    await line.press("Escape");
+    await line.clear();
+
     await page.getByRole("button", { name: "More", exact: true }).click();
     expect.soft(await problems(page), "the More menu").toEqual([]);
     await page.keyboard.press("Escape");
@@ -205,9 +213,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       .getByRole("button", { name: "Close" })
       .click();
 
-    for (const name of ["Your Data", "e2e"]) {
-      await page.getByRole("button", { name, exact: true }).click();
-      expect.soft(await problems(page), name).toEqual([]);
+    for (const name of [/^Your Data/, /^e2e/, /^Theme/]) {
+      await page.getByRole("button", { name }).click();
+      expect.soft(await problems(page), name.source).toEqual([]);
       await page
         .getByRole("dialog")
         .getByRole("button", { name: "Close" })

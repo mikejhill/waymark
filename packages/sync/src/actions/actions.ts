@@ -18,7 +18,7 @@ import {
 import type { Command, UpdateTarget } from "../commands.js";
 import { inboxOf, type EntityKind, type WorkspaceState } from "../state.js";
 import { localDate } from "./context.js";
-import { keyAfterLast, live } from "./entities.js";
+import { keyAfterLast, live, projectNamed } from "./entities.js";
 import { assigneeIn } from "./people.js";
 
 /** What every command builder needs. */
@@ -56,29 +56,19 @@ export function base(context: ActionContext): {
   return { id: context.newId(), createdAt: at, updatedAt: at, deletedAt: null };
 }
 
-/** Find a live project by name, ignoring case. */
-function projectNamed(
-  state: WorkspaceState,
-  name: string,
-): Project | undefined {
-  const lower = name.toLowerCase();
-  return live(state.project).find(
-    (project) =>
-      project.archivedAt === null && project.name.toLowerCase() === lower,
-  );
-}
-
-/** Find a live section of a project by name, ignoring case. */
+/** Find a live section of a project by name, ignoring case; of several, the one at hand. */
 function sectionNamed(
   state: WorkspaceState,
   projectId: string,
   name: string,
+  atHand: string | null,
 ): Section | undefined {
   const lower = name.toLowerCase();
-  return live(state.section).find(
+  const named = live(state.section).filter(
     (section) =>
       section.projectId === projectId && section.name.toLowerCase() === lower,
   );
+  return named.find((section) => section.id === atHand) ?? named[0];
 }
 
 /** Commands creating the labels a task uses that do not exist yet, and the labels' canonical names. */
@@ -125,7 +115,7 @@ function projectIdFor(
   name: string | null,
   fallback: string | null,
 ): string {
-  const named = name === null ? undefined : projectNamed(state, name);
+  const named = name === null ? undefined : projectNamed(state, name, fallback);
   return named?.id ?? fallback ?? inboxOf(state)?.id ?? "";
 }
 
@@ -145,7 +135,12 @@ function destination(
     return {
       projectId,
       sectionId:
-        sectionNamed(context.state, projectId, draft.sectionName)?.id ?? null,
+        sectionNamed(
+          context.state,
+          projectId,
+          draft.sectionName,
+          defaults.sectionId,
+        )?.id ?? null,
     };
   }
   return {
@@ -269,12 +264,17 @@ export function editTaskLine(
   const named =
     draft.projectName === null
       ? inboxOf(context.state)
-      : projectNamed(context.state, draft.projectName);
+      : projectNamed(context.state, draft.projectName, task.projectId);
   const projectId = named?.id ?? task.projectId;
   const section =
     draft.sectionName === null
       ? undefined
-      : sectionNamed(context.state, projectId, draft.sectionName);
+      : sectionNamed(
+          context.state,
+          projectId,
+          draft.sectionName,
+          task.sectionId,
+        );
   const moved = projectId !== task.projectId;
   const changes: UpdateTarget = {
     kind: "task",

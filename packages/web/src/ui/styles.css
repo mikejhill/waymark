@@ -15,7 +15,7 @@
   --ink-3: light-dark(#5f6b65, #8b9a93);
   --rule: light-dark(#ddd6c4, #293a35);
   --edge: light-dark(#c9c0aa, #3b504a);
-  --hover: light-dark(#ece6d6, #1f2e2a);
+  --hover: light-dark(#eee8d9, #1f2e2a);
   --legend: light-dark(#17342c, #0b1311);
   --legend-ink: light-dark(#e9e4d4, #dde4de);
   --legend-muted: light-dark(#a9b8ae, #8fa098);
@@ -727,6 +727,7 @@ code.query-chip {
 
 /* Recognized parts get a painted underline, not a highlight. */
 .tok,
+.sign,
 .chip {
   --paint: var(--accent);
 }
@@ -758,6 +759,74 @@ code.query-chip {
 .chip.tok-priority,
 .chip.tok-deadline {
   --paint: var(--p1);
+}
+
+/* What can be typed, each sign underlined in the paint it gets in the line. */
+
+.sign {
+  padding-bottom: 1px;
+  border-bottom: 2px solid var(--paint);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.syntax {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: calc(var(--space-3) * -1) auto var(--space-6);
+  padding-inline-start: var(--lane);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.syntax a {
+  color: inherit;
+}
+
+/* Names to pick, under the line they go in. */
+
+.suggestions {
+  position: absolute;
+  z-index: 8;
+  inset-inline-start: calc(var(--lane) - var(--space-3));
+  top: calc(100% + 4px);
+  width: min(340px, calc(100% - var(--lane) + var(--space-3)));
+  max-height: 280px;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  text-align: start;
+}
+
+.suggestion[aria-selected="true"] {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.suggestion .sigil {
+  width: 12px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  text-align: center;
 }
 
 .chips {
@@ -2469,6 +2538,160 @@ code.query-chip {
 }
 
 /* Table: the same route, ruled for comparing details */
+/* Theme: a palette is chosen by seeing it. */
+
+.modes,
+.palettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.palettes {
+  gap: var(--space-2);
+}
+
+.modes legend,
+.palettes legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.palette-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.palette-choice:hover {
+  background: var(--hover);
+}
+
+.palette-choice:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.palette-choice:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.palette-name {
+  flex: 1;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.palette-name .hint {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 64px;
+  height: 32px;
+  padding-inline-end: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+
+.sample > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.sample > span:first-child {
+  width: 16px;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* Help */
+
+.help section {
+  margin-bottom: var(--space-8);
+  scroll-margin-top: var(--space-4);
+}
+
+.help h2 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.help p,
+.help ul {
+  max-width: 68ch;
+  margin: 0 0 var(--space-3);
+}
+
+.help ul {
+  padding-inline-start: var(--space-4);
+}
+
+.help li {
+  margin-bottom: var(--space-1);
+}
+
+.help a {
+  color: var(--accent);
+}
+
+.help code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.help-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.help-table {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.help-table th {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.help-table th,
+.help-table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.help-table .example {
+  display: block;
+}
+
 .columns {
   margin: var(--space-3) 0 0;
   padding: 0;

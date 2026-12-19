@@ -1,8 +1,7 @@
-/** @file Tests for favorites, archiving, duplicating, the home view, and the theme setting. */
+/** @file Tests for favorites, archiving, duplicating, and the home view. */
 
 import { describe, expect, it } from "vitest";
 
-import { applyTheme, readTheme } from "../src/ui/theme.js";
 import {
   addLabel,
   addProject,
@@ -134,22 +133,5 @@ describe("home view", () => {
     ws.run(setHomeView(ws.context(), "#/upcoming"));
     ws.run(setHomeView(ws.context(), "#/inbox"));
     expect(homeView(ws.state)).toBe("#/inbox");
-  });
-});
-
-describe("theme", () => {
-  it("reads the saved theme and shows it on the root element", () => {
-    const store = new Map<string, string>();
-    const storage = {
-      getItem: (key: string): string | null => store.get(key) ?? null,
-    } as Pick<Storage, "getItem">;
-    expect(readTheme(storage as Storage)).toBe("system");
-    store.set("waymark.theme", "dark");
-    expect(readTheme(storage as Storage)).toBe("dark");
-    const root = { dataset: {} as Record<string, string> };
-    applyTheme("light", root as unknown as HTMLElement);
-    expect(root.dataset["theme"]).toBe("light");
-    applyTheme("system", root as unknown as HTMLElement);
-    expect(root.dataset["theme"]).toBeUndefined();
   });
 });

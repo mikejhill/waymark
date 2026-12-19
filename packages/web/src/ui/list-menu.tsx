@@ -187,7 +187,7 @@ function Additions(props: {
   return (
     <>
       <button type="button" className="menu-item" onClick={props.onTemplate}>
-        Add from Template
+        Add from template
       </button>
       <label className="menu-item">
         Import CSV
@@ -220,7 +220,7 @@ export function ListItems(
   return (
     <>
       <InlineInput
-        label="Save as Template"
+        label="Save as template"
         className="menu-item"
         placeholder="Template name"
         initial={project.name}
@@ -261,7 +261,7 @@ export function ListItems(
           close();
         }}
       >
-        Export Open Tasks as CSV
+        Export open tasks as CSV
       </button>
     </>
   );

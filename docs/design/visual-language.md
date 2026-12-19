@@ -1,8 +1,9 @@
 # Visual Language
 
 Status: Accepted, 2026-12-18. See decisions
-[0002](../decisions/0002-visual-language.md) and
-[0013](../decisions/0013-clearer-controls.md).
+[0002](../decisions/0002-visual-language.md),
+[0013](../decisions/0013-clearer-controls.md), and
+[0014](../decisions/0014-themes-and-typing-help.md).
 This document is the source for every color, shape, and type choice in the web app; the
 [UX contract](ux-contract.md) summarizes it.
 
@@ -112,6 +113,11 @@ border unless it repeats in every row. UX-42 measures this.
 All text pairs meet WCAG AA (4.5:1) on their background, in both themes. UX-43 checks this
 on every screen.
 
+**Palettes.** The table is Forest, the default. Lake, Heather, Dawn, Canyon, and Granite
+replace every token except the priority paints, on both sides, and color the logo and the
+browser tab's icon. They live in `packages/web/src/workspace/palettes.ts`; a test checks the
+contrast of each. "Trail Green" elsewhere in this document means the palette's accent.
+
 **Type.** View titles: Fraunces (variable, bundled, SIL Open Font License), 28 px,
 weight 600. Body: the system UI font at 15 px, line height 1.5. Details line: 13 px.
 Queries, typed dates, and keys: the system monospace font.
@@ -135,10 +141,15 @@ tags.
   count in Ink 2. The Overdue leg's node and line are ember.
 - **Trailhead (capture line).** A ruled line with a leading green plus; recognized parts
   get a painted underline and a chip below with the same paint.
+- **Name list.** A card under the capture line, hung from the title lane, with the sign
+  before each name. The row Enter takes has a green edge.
+- **Signs.** Under the capture line, each sign that can be typed, underlined in the paint its
+  chip gets.
 - **Legend (sidebar).** Places as text rows; the active place has a Trail Green blaze at
   its leading edge and bold text. Counts are tabular numerals.
 - **View header.** The title and, at the far edge, Share and Display as bordered buttons.
-  Everything used less often is under More, grouped, with deleting last.
+  Everything used less often is under More, grouped, with deleting last. Menu items are in
+  sentence case.
 - **Field card (task panel).** A card with its name and Close at the top and its actions at
   the bottom. Everything in it shares one left edge.
 - **Toast.** A card at the bottom left with the action in words and an Undo button.

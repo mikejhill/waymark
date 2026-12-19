@@ -29,4 +29,12 @@ export {
   type TaskDraft,
   type TokenKind,
 } from "./task-line.js";
+export {
+  offsetsAfterEdit,
+  suggestionsAt,
+  withSuggestion,
+  type LineEdit,
+  type SuggestedKind,
+  type Suggestions,
+} from "./suggest.js";
 export { splitWords, type Match, type Word } from "./words.js";

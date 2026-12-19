@@ -41,4 +41,6 @@ and `server` and `web` on both.
 - Run `pnpm check` before pushing, and `pnpm e2e` when user-facing behavior changes.
 - A new user-facing promise needs a row in the [UX contract](docs/design/ux-contract.md)
   and a test. See [testing](docs/testing.md).
+- Every change is reviewed before it is pushed, by a second coding agent as well. Check each
+  finding against the code, fix the real ones, and list them in the pull request.
 - Releases are automatic; see [releasing](docs/releasing.md).

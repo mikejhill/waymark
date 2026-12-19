@@ -283,7 +283,7 @@ export function TemplatesPane(props: {
         </h2>
         {templates.length === 0 ? (
           <p className="hint template-hint">
-            Open a project and choose More, then Save as Template. Its dates are
+            Open a project and choose More, then Save as template. Its dates are
             kept as days from the first one.
           </p>
         ) : (

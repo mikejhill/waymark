@@ -50,7 +50,7 @@ export function TeamItems(props: {
   return (
     <>
       <InlineInput
-        label="Add Project"
+        label="Add project"
         className="menu-item"
         placeholder="Project name"
         onSubmit={(text) => {
@@ -62,7 +62,7 @@ export function TeamItems(props: {
         }}
       />
       <InlineInput
-        label="Add Folder"
+        label="Add folder"
         className="menu-item"
         placeholder="Folder name"
         onSubmit={(text) => {
@@ -116,7 +116,7 @@ export function DeleteTeam(props: {
           }
         }}
       >
-        Delete Team
+        Delete team
       </button>
     </div>
   );

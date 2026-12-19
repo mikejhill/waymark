@@ -17,6 +17,8 @@ and keep it all on your own server.
 
 - **One-line capture.** Type `Pay rent every 1st at 9am p1 #Home @bills` and get a
   recurring, prioritized, labeled task in the right project.
+- **Help while you type.** `#` and `@` offer your projects and labels, and the signs you can
+  use are listed under the line.
 - **Every view is a query.** Today, Upcoming, labels, and saved views all run on one
   documented query language you can read and edit.
 - **Instant and offline.** Changes apply locally first and sync in the background.

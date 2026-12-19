@@ -13,7 +13,9 @@ import {
   contentsOfTeam,
   favoritesOf,
   hashOf,
+  lookOf,
   mayEdit,
+  paletteOf,
   resolveView,
   teamsOf,
   todayCount,
@@ -23,7 +25,8 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { useTheme, type Theme } from "./theme.js";
+import { Logo } from "./logo.js";
+import { VERSION } from "./version.js";
 
 /** Sidebar settings. */
 export interface SidebarProps {
@@ -34,6 +37,7 @@ export interface SidebarProps {
   readonly userName: string;
   readonly onPeople: () => void;
   readonly onData: () => void;
+  readonly onTheme: () => void;
   readonly onSearch: () => void;
   readonly onNotifications: () => void;
   readonly onSignOut: () => void;
@@ -45,6 +49,8 @@ function NavLink(props: {
   readonly current: ViewRef;
   readonly label: string;
   readonly count?: number;
+  /** A short text at the end, for a link without a count. */
+  readonly note?: string;
   readonly depth?: number;
 }): ReactElement {
   const href = hashOf(props.to);
@@ -62,6 +68,9 @@ function NavLink(props: {
         <span>{props.label}</span>
         {props.count === undefined || props.count === 0 ? null : (
           <span className="count">{String(props.count)}</span>
+        )}
+        {props.note === undefined ? null : (
+          <span className="count">{props.note}</span>
         )}
       </a>
     </li>
@@ -167,30 +176,6 @@ function Archived(props: SidebarProps): ReactElement | null {
         ))}
       </ul>
     </details>
-  );
-}
-
-const THEME_NAMES: Readonly<Record<Theme, string>> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
-};
-
-/** A button that steps through the themes. */
-function ThemeButton(): ReactElement {
-  const { theme, next, setTheme } = useTheme();
-  return (
-    <button
-      type="button"
-      className="nav-link"
-      title={`Switch to the ${THEME_NAMES[next].toLowerCase()} theme`}
-      onClick={() => {
-        setTheme(next);
-      }}
-    >
-      <span>Theme</span>
-      <span className="count">{THEME_NAMES[theme]}</span>
-    </button>
   );
 }
 
@@ -413,6 +398,7 @@ function LabelsAndViews(props: SidebarProps): ReactElement {
 
 /** Who is signed in, their data, the theme, and signing out. */
 function Account(props: SidebarProps): ReactElement {
+  const palette = paletteOf(lookOf(props.state).palette);
   return (
     <section aria-label="Account">
       <h2 className="nav-heading">Account</h2>
@@ -432,7 +418,15 @@ function Account(props: SidebarProps): ReactElement {
       >
         <span>Your Data</span>
       </button>
-      <ThemeButton />
+      <button
+        type="button"
+        className="nav-link"
+        title="Light or dark, and colors"
+        onClick={props.onTheme}
+      >
+        <span>Theme</span>
+        <span className="count">{palette.name}</span>
+      </button>
       <button type="button" className="nav-link" onClick={props.onSignOut}>
         <span>Sign Out</span>
       </button>
@@ -457,6 +451,12 @@ function Records(props: SidebarProps): ReactElement {
       {places.map(([to, label]) => (
         <NavLink key={label} to={to} current={props.current} label={label} />
       ))}
+      <NavLink
+        to={{ kind: "help" }}
+        current={props.current}
+        label="Help"
+        note={`v${VERSION}`}
+      />
     </ul>
   );
 }
@@ -531,13 +531,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
     ...props,
     onPeople: folding(props.onPeople),
     onData: folding(props.onData),
+    onTheme: folding(props.onTheme),
     onSearch: folding(props.onSearch),
     onNotifications: folding(props.onNotifications),
   };
   return (
     <aside className={open ? "sidebar" : "sidebar folded"}>
       <div className="brand">
-        <img src="/icon.svg" alt="" width={24} height={24} />
+        <Logo palette={paletteOf(lookOf(props.state).palette)} size={24} />
         <span>Waymark</span>
         <SyncLine status={props.status} />
         <button

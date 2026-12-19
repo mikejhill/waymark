@@ -41,6 +41,8 @@ export type ViewRef =
   | { readonly kind: "templates" }
   /** How other programs reach the account. */
   | { readonly kind: "integrations" }
+  /** How to use Waymark. */
+  | { readonly kind: "help" }
   /** Goals and streaks, for people who turn them on. */
   | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
@@ -60,7 +62,8 @@ export type RecordRef = Extract<
       | "progress"
       | "history"
       | "templates"
-      | "integrations";
+      | "integrations"
+      | "help";
   }
 >;
 
@@ -72,6 +75,7 @@ export function isRecord(ref: ViewRef): ref is RecordRef {
     ref.kind === "progress" ||
     ref.kind === "templates" ||
     ref.kind === "integrations" ||
+    ref.kind === "help" ||
     ref.kind === "history"
   );
 }
