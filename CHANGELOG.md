@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/mikejhill/waymark/compare/v0.8.0...v0.9.0) (2026-12-19)
+
+
+### Features
+
+* add help, color themes, and name lists ([#41](https://github.com/mikejhill/waymark/issues/41)) ([2dd55cc](https://github.com/mikejhill/waymark/commit/2dd55cc09fbafbf115b3defa3279bd488e805704))
+
+
+### Bug Fixes
+
+* protect accounts and unsynced changes ([#43](https://github.com/mikejhill/waymark/issues/43)) ([bda1d1f](https://github.com/mikejhill/waymark/commit/bda1d1fdfd43294f0f49e98531384f3a1b815d53))
+
+
+### Documentation
+
+* plan the phase after the review ([#44](https://github.com/mikejhill/waymark/issues/44)) ([c64ef7f](https://github.com/mikejhill/waymark/commit/c64ef7f37529d83fc0609858912db770a5ed7821))
+
 ## [0.8.0](https://github.com/mikejhill/waymark/compare/v0.7.0...v0.8.0) (2026-12-18)
 
 
