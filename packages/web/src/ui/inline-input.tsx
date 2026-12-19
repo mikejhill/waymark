@@ -70,6 +70,9 @@ function EditingInput(
       }}
       onBlur={onDone}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) {
+          return;
+        }
         if (event.key === "Enter" && value.trim() !== "") {
           props.onSubmit(value.trim());
           onDone();

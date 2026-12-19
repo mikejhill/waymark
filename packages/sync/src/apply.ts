@@ -1,6 +1,7 @@
 /** @file Apply commands to a workspace state. The same code runs on the server and in clients (P3). */
 
 import {
+  ValidationError,
   advance,
   formatIsoDate,
   formatRecurrence,
@@ -14,12 +15,10 @@ import type { Command, PutTarget, UpdateTarget } from "./commands.js";
 import { membersOf } from "./access.js";
 import { CommandError } from "./errors.js";
 import {
-  ENTITY_KINDS,
   inboxOf,
   withChange,
   type Change,
   type Entities,
-  type Entity,
   type EntityKind,
   type EntityMap,
   type WorkspaceState,
@@ -284,6 +283,82 @@ function applyDelete(
   }
 }
 
+/** Whether something is in the trash; what does not exist is not. */
+function isTrashed(
+  entity: { readonly deletedAt: string | null } | undefined,
+): boolean {
+  return (entity?.deletedAt ?? null) !== null;
+}
+
+/** Take a restored task out of a parent or section that is still in the trash. */
+function rehomeTask(draft: Draft, id: string): void {
+  const task = draft.require("task", id);
+  const { state } = draft;
+  const parentId = isTrashed(state.task.get(task.parentId ?? ""))
+    ? null
+    : task.parentId;
+  const sectionId = isTrashed(state.section.get(task.sectionId ?? ""))
+    ? null
+    : task.sectionId;
+  if (parentId !== task.parentId || sectionId !== task.sectionId) {
+    draft.set(changeOf("task", id, { ...task, parentId, sectionId }));
+  }
+}
+
+/** Take a restored project out of a parent that is still in the trash. */
+function rehomeProject(draft: Draft, id: string): void {
+  const project = draft.require("project", id);
+  if (isTrashed(draft.state.project.get(project.parentId ?? ""))) {
+    draft.set(changeOf("project", id, { ...project, parentId: null }));
+  }
+}
+
+/** Find a place for something restored when what held it is still in the trash. */
+function rehome(draft: Draft, kind: EntityKind, id: string, at: string): void {
+  if (kind === "project") {
+    rehomeProject(draft, id);
+    return;
+  }
+  if (kind !== "task" && kind !== "section") {
+    return;
+  }
+  // Its project comes back too, or what was restored would be nowhere to be seen.
+  const { projectId } = draft.require(kind, id);
+  const project = draft.require("project", projectId);
+  if (isTrashed(project)) {
+    draft.set(withDeletedAt(changeOf("project", projectId, project), null, at));
+    rehomeProject(draft, projectId);
+  }
+  if (kind === "task") {
+    rehomeTask(draft, id);
+  }
+}
+
+/** Kinds that mean nothing without what they belong to, so they are no reason to keep it. */
+const ATTACHED_KINDS: ReadonlySet<EntityKind> = new Set([
+  "comment",
+  "member",
+  "notification",
+]);
+
+/**
+ * Whether something holds anything that is not in the trash, so that removing it would lose
+ * that. What `except` names does not count.
+ */
+export function holdsLive(
+  state: WorkspaceState,
+  kind: EntityKind,
+  id: string,
+  except: ReadonlySet<string> = new Set(),
+): boolean {
+  return dependents(state, kind, id).some(
+    (held) =>
+      !ATTACHED_KINDS.has(held.kind) &&
+      !except.has(`${held.kind}:${held.id}`) &&
+      held.entity?.deletedAt === null,
+  );
+}
+
 /** Apply `restore`: bring back the entity and the dependents trashed at the same moment. */
 function applyRestore(
   draft: Draft,
@@ -295,10 +370,14 @@ function applyRestore(
   if (deletedAt === null) {
     return;
   }
-  for (const change of dependents(draft.state, kind, id)) {
-    if (change.entity?.deletedAt === deletedAt) {
-      draft.set(withDeletedAt(change, null, at));
-    }
+  const restored = dependents(draft.state, kind, id).filter(
+    (change) => change.entity?.deletedAt === deletedAt,
+  );
+  for (const change of restored) {
+    draft.set(withDeletedAt(change, null, at));
+  }
+  for (const change of restored) {
+    rehome(draft, change.kind, change.id, at);
   }
 }
 
@@ -510,6 +589,37 @@ function settleAssignees(draft: Draft): void {
   }
 }
 
+/** Whether a task that was there before is in another project or section now. */
+function hasMoved(was: Task | undefined, now: Task | undefined): boolean {
+  return (
+    was !== undefined &&
+    now !== undefined &&
+    (was.projectId !== now.projectId || was.sectionId !== now.sectionId)
+  );
+}
+
+/**
+ * Take sub-tasks along when a task moves to another project or section. The device that moves
+ * it may not know all of them.
+ */
+function settleSubtasks(draft: Draft, before: WorkspaceState): void {
+  const ids = draft.changes
+    .filter(({ kind }) => kind === "task")
+    .map((change) => change.id)
+    .filter((id) => hasMoved(before.task.get(id), draft.state.task.get(id)));
+  for (const id of ids) {
+    const { projectId, sectionId } = draft.require("task", id);
+    for (const childId of descendants(draft.state, id)) {
+      const child = draft.require("task", childId);
+      if (child.projectId !== projectId || child.sectionId !== sectionId) {
+        draft.set(
+          changeOf("task", childId, { ...child, projectId, sectionId }),
+        );
+      }
+    }
+  }
+}
+
 /**
  * Apply one command.
  * @returns The new state and the entities it changed.
@@ -517,48 +627,19 @@ function settleAssignees(draft: Draft): void {
  */
 export function applyCommand(state: WorkspaceState, command: Command): Applied {
   const draft = new Draft(state);
-  run(draft, command);
+  try {
+    run(draft, command);
+  } catch (error: unknown) {
+    // Such as the next date of a task that repeats, past the last year there is.
+    throw error instanceof ValidationError
+      ? new CommandError("invalid", error.message)
+      : error;
+  }
+  settleSubtasks(draft, state);
   settleAssignees(draft);
   validateChanges(draft.state, draft.changes);
   if (inboxOf(draft.state) === undefined && inboxOf(state) !== undefined) {
     throw new CommandError("forbidden", "The Inbox cannot be removed");
   }
   return { state: draft.state, changes: draft.changes };
-}
-
-/**
- * Commands that undo `changes`, given the state before they were applied: entities that
- * existed are put back as they were, and entities that did not exist are purged.
- */
-export function inverseOf(
-  before: WorkspaceState,
-  changes: readonly Change[],
-  newId: () => string,
-): Command[] {
-  const purges: Command[] = [];
-  const puts: Command[] = [];
-  const rank = (change: Change): number => ENTITY_KINDS.indexOf(change.kind);
-  for (const change of [...changes].sort((a, b) => rank(a) - rank(b))) {
-    if (change.kind === "member") {
-      // Members change only through the server, never through a command.
-      continue;
-    }
-    const previous: Entity | undefined = before[change.kind].get(change.id);
-    if (previous === undefined) {
-      purges.unshift({
-        id: newId(),
-        type: "purge",
-        kind: change.kind,
-        entityId: change.id,
-      });
-    } else {
-      // The previous entity came from the same kind's map, so the pairing holds.
-      puts.push({
-        id: newId(),
-        type: "put",
-        target: { kind: change.kind, value: previous } as PutTarget,
-      });
-    }
-  }
-  return [...purges, ...puts];
 }

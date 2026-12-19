@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { isActivityEvent, type ActivityEvent } from "@waymark/core";
 import { decodeCommand, type Command } from "@waymark/sync";
@@ -27,7 +28,7 @@ import type { SharingService } from "../sharing/index.js";
 import type { Logger } from "../shared/logger.js";
 import type { TokenService } from "../tokens/index.js";
 import type { WebhookService } from "../webhooks/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { CommandResult, WorkspaceService } from "../workspace/index.js";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
@@ -49,6 +50,8 @@ export interface AppDependencies {
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
+  /** Whether requests come through a proxy that says where they are from. */
+  readonly behindProxy: boolean;
   readonly version: string;
 }
 
@@ -97,14 +100,53 @@ function fileName(header: string | undefined): string {
 }
 
 /** The headers that serve a stored file safely. */
-function fileHeaders(name: string, type: string): Record<string, string> {
+function fileHeaders(
+  name: string,
+  type: string,
+  etag: string,
+): Record<string, string> {
   const inline = INLINE_TYPES.has(type);
   return {
     "content-type": inline ? type : "application/octet-stream",
     "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
-    "cache-control": "private, max-age=31536000, immutable",
+    // Asked for again each time, so that leaving a project or signing out counts at once.
+    "cache-control": "private, no-cache",
+    etag,
     "content-security-policy": "default-src 'none'; sandbox",
   };
+}
+
+/**
+ * Whether the account signed in is the one the page belongs to. Another tab can sign in as
+ * someone else, and this one must not go on in their name. A link names the account in its
+ * address, because it cannot send a header.
+ */
+function isMeant(context: Context, user: SessionUser | null): boolean {
+  const meant =
+    context.req.header("x-waymark-user") ?? context.req.query("account");
+  return meant === undefined || user === null || meant === user.id;
+}
+
+/**
+ * Where a request comes from, to count wrong passwords by. Anyone can send the forwarding
+ * header, so it counts only when the server is known to be behind a proxy, and then only the
+ * part that proxy added.
+ */
+function clientOf(context: Context, behindProxy: boolean): string {
+  const forwarded = context.req.header("x-forwarded-for")?.split(",").at(-1);
+  return behindProxy && forwarded !== undefined
+    ? forwarded.trim()
+    : connectionOf(context);
+}
+
+/** The address at the other end of the connection. */
+function connectionOf(context: Context): string {
+  try {
+    return getConnInfo(context).remote.address ?? "unknown";
+  } catch {
+    // Called without a connection, as tests do.
+    return "unknown";
+  }
 }
 
 /** Read a JSON body as unknown. */
@@ -161,8 +203,51 @@ function listField(body: unknown, name: string): string[] {
   return value;
 }
 
-/** Decode a command batch, failing on the first invalid command. */
-function commandBatch(body: unknown): Command[] {
+/** A command as it was sent: decoded, or why it cannot be. */
+type Sent =
+  | { readonly id: string; readonly command: Command }
+  | { readonly id: string; readonly command: null; readonly error: string };
+
+/** Decode one command. Only one without an id fails the batch: the others can be told apart. */
+function sentCommand(item: unknown, index: number): Sent {
+  const decoded = decodeCommand(item);
+  if (decoded.ok) {
+    return { id: decoded.command.id, command: decoded.command };
+  }
+  if (
+    typeof item === "object" &&
+    item !== null &&
+    "id" in item &&
+    typeof item.id === "string"
+  ) {
+    return { id: item.id, command: null, error: decoded.error };
+  }
+  throw new HttpError(
+    400,
+    "badRequest",
+    `Command ${String(index)} is invalid: ${decoded.error}`,
+  );
+}
+
+/** Apply a batch, rejecting the invalid commands without holding up the rest. */
+function applySent(
+  workspace: WorkspaceService,
+  userId: string,
+  batch: readonly Sent[],
+): CommandResult[] {
+  const applied = workspace.apply(
+    userId,
+    batch.flatMap(({ command }) => command ?? []),
+  );
+  return batch.flatMap((sent) =>
+    sent.command === null
+      ? [{ id: sent.id, status: "rejected" as const, error: sent.error }]
+      : applied.splice(0, 1),
+  );
+}
+
+/** Decode a command batch. */
+function commandBatch(body: unknown): Sent[] {
   if (
     typeof body !== "object" ||
     body === null ||
@@ -179,17 +264,7 @@ function commandBatch(body: unknown): Command[] {
       `Send at most ${String(MAX_BATCH)} commands at once`,
     );
   }
-  return raw.map((item, index) => {
-    const decoded = decodeCommand(item);
-    if (!decoded.ok) {
-      throw new HttpError(
-        400,
-        "badRequest",
-        `Command ${String(index)} is invalid: ${decoded.error}`,
-      );
-    }
-    return decoded.command;
-  });
+  return raw.map(sentCommand);
 }
 
 /** Read a non-negative integer query parameter. */
@@ -555,16 +630,22 @@ function apiRoutes(app: App, deps: AppDependencies): void {
 
   app.post("/api/sign-in", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
-    const client = context.req.header("x-forwarded-for") ?? "direct";
     return startSession(
       context,
-      await deps.auth.signIn(name, password, client),
+      await deps.auth.signIn(
+        name,
+        password,
+        clientOf(context, deps.behindProxy),
+      ),
     );
   });
 
   app.post("/api/sign-out", (context) => {
-    deps.auth.signOut(getCookie(context, SESSION_COOKIE));
-    deleteCookie(context, SESSION_COOKIE, { path: "/" });
+    const token = getCookie(context, SESSION_COOKIE);
+    if (isMeant(context, deps.auth.authenticate(token))) {
+      deps.auth.signOut(token);
+      deleteCookie(context, SESSION_COOKIE, { path: "/" });
+    }
     return context.json({ signedOut: true });
   });
 
@@ -576,10 +657,28 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     if (user === null) {
       throw new HttpError(401, "unauthorized", "Sign in to continue");
     }
+    if (!isMeant(context, user)) {
+      throw new HttpError(401, "unauthorized", "Someone else signed in");
+    }
     context.set("user", user);
     await next();
   };
-  app.use("/api/sync/*", signedIn);
+  app.use("/api/sync/*", signedIn, async (context, next) => {
+    // A page from before the server was updated does not say whose changes it sends. It keeps
+    // them, and shows this.
+    const { req } = context;
+    if (
+      req.header("x-waymark-client") === "web" &&
+      req.header("x-waymark-user") === undefined
+    ) {
+      throw new HttpError(
+        409,
+        "conflict",
+        "Waymark was updated; reload this page",
+      );
+    }
+    await next();
+  });
   app.use(FILES_PATH, signedIn);
   app.use(`${FILES_PATH}/*`, signedIn);
   app.use(PUSH_PATH, signedIn);
@@ -632,17 +731,22 @@ function apiRoutes(app: App, deps: AppDependencies): void {
       context.req.param("id"),
       deps.workspace.attachmentIds(context.get("user").id),
     );
-    return context.body(
-      new Uint8Array(bytes),
-      200,
-      fileHeaders(file.name, file.type),
-    );
+    // A stored file never changes, so its id says which version it is.
+    const etag = `"${file.id}"`;
+    const headers = fileHeaders(file.name, file.type, etag);
+    return context.req.header("if-none-match") === etag
+      ? context.body(null, 304, headers)
+      : context.body(new Uint8Array(bytes), 200, headers);
   });
 
   app.get("/api/sync/changes", (context) => {
     const since = revisionParam(context.req.query("since"));
     return context.json(
-      deps.workspace.changesSince(context.get("user").id, since),
+      deps.workspace.changesSince(
+        context.get("user").id,
+        since,
+        context.req.query("epoch"),
+      ),
     );
   });
 
@@ -650,10 +754,16 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     const commands = commandBatch(await jsonBody(context));
     const since = revisionParam(context.req.query("since"));
     const userId = context.get("user").id;
-    const results = deps.workspace.apply(userId, commands);
+    const epoch = context.req.query("epoch");
+    // A device that last saw the server before a backup was restored starts over first. It
+    // keeps what got no result, and sends it again on top of what is here now.
+    const results =
+      epoch === deps.workspace.epoch() || (epoch === undefined && since === 0)
+        ? applySent(deps.workspace, userId, commands)
+        : [];
     return context.json({
       results,
-      ...deps.workspace.changesSince(userId, since),
+      ...deps.workspace.changesSince(userId, since, epoch),
     });
   });
 

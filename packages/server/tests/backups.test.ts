@@ -77,7 +77,9 @@ describe("backups", () => {
 
   it("hold the database and files as they were, ready to start from", async () => {
     const id = await attach("Turn left");
+    const epoch = disk.store.epoch();
     const { name } = await disk.backups.make();
+    expect(disk.store.epoch()).toBe(epoch);
     disk.store.deleteUser("mika");
     await disk.files.removeUnused(new Set());
 
@@ -93,6 +95,8 @@ describe("backups", () => {
       disk.clock,
     );
     expect(store.users()).toMatchObject([{ name: "Mika", owner: true }]);
+    // Devices must not take its revisions for the old server's.
+    expect(store.epoch()).not.toBe(epoch);
     const { bytes } = await files.open("mika", id);
     expect(Buffer.from(bytes).toString()).toBe("Turn left");
     store.close();

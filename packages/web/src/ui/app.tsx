@@ -278,13 +278,26 @@ function SignedIn(
     [transport, engine],
   );
 
-  const signOut = (): void => {
+  const signOut = useCallback(async (): Promise<string | null> => {
+    await engine.sync();
+    if (engine.status.state === "offline") {
+      return "Can't sign out while the server is out of reach. Try again when it is back.";
+    }
     engine.stop();
     // Turn push off first: the server only accepts that while signed in.
-    void Promise.allSettled([push.turnOff()])
-      .then(() => Promise.allSettled([transport.signOut(), storage.clear()]))
-      .then(onSignedOut);
-  };
+    await Promise.allSettled([push.turnOff()]);
+    try {
+      await transport.signOut();
+    } catch (error: unknown) {
+      void engine.start();
+      return `Couldn't sign out: ${messageOf(error)}`;
+    }
+    await Promise.allSettled([storage.clear(user.id)]);
+    // The address can say what was searched for.
+    window.history.replaceState(null, "", "/");
+    onSignedOut();
+    return null;
+  }, [engine, push, transport, storage, user.id, onSignedOut]);
 
   return (
     <EngineContext.Provider value={engine}>

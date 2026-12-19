@@ -107,9 +107,10 @@ export class FileService {
     id: string,
     visible: ReadonlySet<string>,
   ): Promise<Uint8Array | null> {
-    const allowed =
-      this.#store.findFile(id)?.userId === userId || visible.has(id);
-    return allowed ? this.#blobs.read(id) : null;
+    const file = this.#store.findFile(id);
+    const allowed = file?.userId === userId || visible.has(id);
+    // Only files the server stored are read: an id in a comment is whatever was sent.
+    return file !== null && allowed ? this.#blobs.read(file.id) : null;
   }
 
   /**
@@ -139,14 +140,16 @@ export class FileService {
     const cutoff = new Date(
       this.#clock.now().getTime() - UNUSED_GRACE_MS,
     ).toISOString();
-    let removed = 0;
-    for (const file of this.#store.filesBefore(cutoff)) {
-      if (!inUse.has(file.id)) {
-        await this.#blobs.remove(file.id);
-        this.#store.deleteFile(file.id);
-        removed++;
-      }
+    const unused = this.#store
+      .filesBefore(cutoff)
+      .filter((file) => !inUse.has(file.id));
+    // All records go before the first wait, so no comment can point at a file on its way out.
+    for (const file of unused) {
+      this.#store.deleteFile(file.id);
     }
-    return removed;
+    for (const file of unused) {
+      await this.#blobs.remove(file.id);
+    }
+    return unused.length;
   }
 }

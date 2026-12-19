@@ -67,6 +67,15 @@ const RECORD_KINDS = [
   "help",
 ] as const;
 
+/** The text an address part stands for; one that is cut short is taken as it is. */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 /** The view a hash names; unknown hashes show Today. */
 export function viewOf(hash: string): ViewRef {
   const [, kind = "", ...rest] = hash.replace(/^#/, "").split("/");
@@ -80,7 +89,7 @@ export function viewOf(hash: string): ViewRef {
       return { kind: "builtin", id: kind };
     default:
       return (
-        placeView(kind, decodeURIComponent(rest.join("/"))) ?? {
+        placeView(kind, decoded(rest.join("/"))) ?? {
           kind: "builtin",
           id: "today",
         }

@@ -17,6 +17,7 @@ import {
   commentSchema,
   displaySchema,
   folderSchema,
+  isoDate,
   labelSchema,
   memberSchema,
   notificationSchema,
@@ -59,7 +60,7 @@ export const archiveSchema = z.object({
   completions: z
     .array(
       z.object({
-        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        day: isoDate,
         projectId: z.string().max(64).nullable(),
         count: z.number().int().min(1).max(10_000),
       }),
@@ -383,8 +384,12 @@ class Importer {
   #settings(): Setting[] {
     return this.#archive.entities.setting
       .filter(
-        ({ id, deletedAt }) =>
-          deletedAt === null && !this.#state.setting.has(id),
+        ({ id, value, deletedAt }) =>
+          deletedAt === null &&
+          !this.#state.setting.has(id) &&
+          // Where email goes is chosen by hand, and the first view is one of this app.
+          id !== "email" &&
+          (id !== "homeView" || value.startsWith("#/")),
       )
       .map((setting) =>
         setting.id === "homeView"

@@ -15,11 +15,14 @@ import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type Seen,
   type PushRegistration,
   type SendResult,
   type SessionInfo,
   type Person,
   type SessionUser,
+  type LostChange,
+  type Saved,
   type Snapshot,
   type SnapshotStorage,
   type Timers,
@@ -86,6 +89,18 @@ export class FakeServer implements Transport {
   received: Command[] = [];
   uploads: string[] = [];
 
+  /** Start from a backup made when there was only the Inbox. */
+  restoreFirst(): void {
+    this.epoch = "e2";
+    this.rev = 1;
+    this.log = this.log.slice(0, 1);
+    this.state = withChange(emptyState(), {
+      kind: "project",
+      id: INBOX.id,
+      entity: INBOX,
+    });
+  }
+
   /** Throw the configured failure, if any. */
   #check(): void {
     if (this.offline) {
@@ -98,6 +113,9 @@ export class FakeServer implements Transport {
       throw this.failure;
     }
   }
+
+  /** Names the run of revisions. */
+  epoch = "e1";
 
   /** Apply a command as if another device sent it. */
   apply(command: Command): void {
@@ -143,12 +161,18 @@ export class FakeServer implements Transport {
   /**
    *
    */
-  changes(since: number): Promise<ChangeSet> {
+  changes({ rev, epoch }: Seen): Promise<ChangeSet> {
     this.#check();
+    const reset = rev === 0 || (epoch !== undefined && epoch !== this.epoch);
     const changes = this.log
-      .filter((entry) => entry.rev > since)
+      .filter((entry) => reset || entry.rev > rev)
       .map((entry) => entry.change);
-    return Promise.resolve({ rev: this.rev, reset: since === 0, changes });
+    return Promise.resolve({
+      rev: this.rev,
+      epoch: this.epoch,
+      reset,
+      changes,
+    });
   }
 
   /**
@@ -169,8 +193,11 @@ export class FakeServer implements Transport {
   /**
    *
    */
-  async send(commands: readonly Command[], since: number): Promise<SendResult> {
+  async send(commands: readonly Command[], seen: Seen): Promise<SendResult> {
     this.#check();
+    if (seen.epoch !== undefined && seen.epoch !== this.epoch) {
+      return { ...(await this.changes(seen)), results: [] };
+    }
     const results = commands.map((command) => {
       this.received.push(command);
       try {
@@ -187,7 +214,7 @@ export class FakeServer implements Transport {
         throw error;
       }
     });
-    return { ...(await this.changes(since)), results };
+    return { ...(await this.changes(seen)), results };
   }
 
   pushDevices: string[] = [];
@@ -340,29 +367,70 @@ export class FakeServer implements Transport {
 
 /** Device storage in memory. */
 export class MemoryStorage implements SnapshotStorage {
-  snapshot: Snapshot | null = null;
+  readonly snapshots = new Map<string, Snapshot>();
+  readonly queues = new Map<string, readonly Command[]>();
+  readonly lost = new Map<string, readonly LostChange[]>();
+  /** Set to make the browser keep nothing. */
+  full = false;
 
-  /**
-   *
-   */
-  load(): Promise<Snapshot | null> {
-    return Promise.resolve(this.snapshot);
+  /** Fail when there is no room. */
+  #check(): void {
+    if (this.full) {
+      throw new Error("QuotaExceededError");
+    }
   }
 
-  /**
-   *
-   */
-  save(snapshot: Snapshot): Promise<void> {
-    this.snapshot = snapshot;
+  /** What an account has here. */
+  load(userId: string): Promise<Saved | null> {
+    const snapshot = this.snapshots.get(userId);
+    const pending = this.queues.get(userId) ?? [];
+    return Promise.resolve(
+      snapshot === undefined && pending.length === 0
+        ? null
+        : {
+            ...(snapshot ?? { userId, rev: 0, changes: [] }),
+            pending,
+            lost: this.lost.get(userId) ?? [],
+          },
+    );
+  }
+
+  /** Add to an account's queue. */
+  async enqueue(userId: string, commands: readonly Command[]): Promise<void> {
+    await Promise.resolve();
+    this.#check();
+    this.queues.set(userId, [...(this.queues.get(userId) ?? []), ...commands]);
+  }
+
+  /** Replace a snapshot, shorten the queue, and keep what was lost. */
+  async save(
+    snapshot: Snapshot,
+    settled: readonly string[],
+    lost: readonly LostChange[],
+  ): Promise<void> {
+    await Promise.resolve();
+    this.#check();
+    const { userId } = snapshot;
+    this.snapshots.set(userId, snapshot);
+    this.queues.set(
+      userId,
+      (this.queues.get(userId) ?? []).filter(({ id }) => !settled.includes(id)),
+    );
+    this.lost.set(userId, [...(this.lost.get(userId) ?? []), ...lost]);
+  }
+
+  /** Forget lost changes. */
+  forget(userId: string, ids: readonly string[]): Promise<void> {
+    this.lost.set(
+      userId,
+      (this.lost.get(userId) ?? []).filter(({ id }) => !ids.includes(id)),
+    );
     return Promise.resolve();
   }
 
-  /**
-   *
-   */
+  /** Not used by the engine. */
   clear(): Promise<void> {
-    this.snapshot = null;
-    return Promise.resolve();
+    return Promise.reject(new Error("The engine does not clear"));
   }
 }
 

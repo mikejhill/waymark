@@ -48,7 +48,6 @@ export {
   live,
   localDate,
   localMinutes,
-  moveDescendants,
   placeAt,
   queryContextFor,
   removeComment,

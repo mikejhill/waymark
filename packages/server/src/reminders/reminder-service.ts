@@ -107,13 +107,28 @@ export class ReminderService {
     this.#deliver = deliver;
   }
 
-  /** Notify every user of what came due since the last check; returns how many. */
+  /**
+   * Notify every user of what came due since the last check; returns how many.
+   * @throws AggregateError after everyone was checked, when it failed for some.
+   */
   check(): number {
     const now = this.#clock.now().getTime();
-    return this.#store
-      .userIds()
-      .map((userId) => this.#checkUser(userId, now))
-      .reduce((total, count) => total + count, 0);
+    let total = 0;
+    const errors: unknown[] = [];
+    for (const userId of this.#store.userIds()) {
+      try {
+        total += this.#checkUser(userId, now);
+      } catch (error: unknown) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        `Could not check reminders: ${errors.map(String).join("; ")}`,
+      );
+    }
+    return total;
   }
 
   /** Notify one user, and remember the time so a reminder is never looked at twice. */

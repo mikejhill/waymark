@@ -1,6 +1,6 @@
 /** @file Text mode for a list: edit a project as text, or add pasted lines as tasks. */
 
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
@@ -51,7 +51,10 @@ export function ListText(props: {
     now,
     newId: () => crypto.randomUUID(),
   };
-  const entries: ListEntry[] = editing ? listEntries(source, context) : [];
+  // The rows as they were when the text was opened: what others change meanwhile is not an edit.
+  const [entries] = useState<readonly ListEntry[]>(() =>
+    editing ? listEntries(source, context) : [],
+  );
   const target = targetOf(source, state);
   return (
     <TextModeDialog

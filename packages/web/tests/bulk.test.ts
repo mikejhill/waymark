@@ -151,7 +151,7 @@ describe("bulk actions", () => {
   it("deletes parents with their sub-tasks as one entry each", () => {
     const ws = seeded();
     const marked = tasks(ws, "Pack bags", "Socks", "Call taxi");
-    expect(topmost(marked).map((task) => task.title)).toEqual([
+    expect(topmost(ws.state, marked).map((task) => task.title)).toEqual([
       "Pack bags",
       "Call taxi",
     ]);

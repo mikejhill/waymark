@@ -30,6 +30,8 @@ export type UserInitializer = (userId: string) => void;
 const SESSION_DAYS = 30;
 const MIN_PASSWORD = 10;
 const MAX_FAILURES = 10;
+/** How many names and places to remember wrong passwords for. */
+const MAX_TRACKED = 10_000;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 /** What a session tells the client about its user. */
@@ -155,7 +157,9 @@ export class AuthService {
     password: string,
     client: string,
   ): Promise<NewSession> {
-    const key = `${name.trim().toLowerCase()}|${client}`;
+    // Names are at most 60 characters, so a longer one only takes up room.
+    const account = name.trim().toLowerCase().slice(0, 60);
+    const key = `${account}|${client.slice(0, 60)}`;
     if (this.#recentFailures(key) >= MAX_FAILURES) {
       throw new HttpError(
         429,
@@ -163,14 +167,12 @@ export class AuthService {
         "Too many failed sign-ins; wait 15 minutes and try again",
       );
     }
+    // Counted before the slow check, so that guesses sent all at once count too.
+    this.#countFailure(key);
     const user = this.#store.findUser({ name: name.trim() });
     const valid =
       user !== null && (await verifyPassword(password, user.passwordHash));
     if (user === null || !valid) {
-      this.#failures.set(key, [
-        ...(this.#failures.get(key) ?? []),
-        this.#clock.now().getTime(),
-      ]);
       throw new HttpError(
         401,
         "unauthorized",
@@ -187,8 +189,23 @@ export class AuthService {
     const recent = (this.#failures.get(key) ?? []).filter(
       (time) => time > since,
     );
-    this.#failures.set(key, recent);
+    if (recent.length === 0) {
+      this.#failures.delete(key);
+    } else {
+      this.#failures.set(key, recent);
+    }
     return recent.length;
+  }
+
+  /** Remember a failure, forgetting the oldest name and place when there are too many. */
+  #countFailure(key: string): void {
+    const times = this.#failures.get(key) ?? [];
+    this.#failures.delete(key);
+    this.#failures.set(key, [...times, this.#clock.now().getTime()]);
+    const [oldest] = this.#failures.keys();
+    if (this.#failures.size > MAX_TRACKED && oldest !== undefined) {
+      this.#failures.delete(oldest);
+    }
   }
 
   /** Store a new session for a user. */
@@ -230,8 +247,11 @@ export class AuthService {
     }
   }
 
-  /** Remove expired sessions. */
+  /** Remove expired sessions, and failures too old to count. */
   cleanUp(): void {
+    for (const key of [...this.#failures.keys()]) {
+      this.#recentFailures(key);
+    }
     this.#store.deleteExpiredSessions(this.#clock.now().toISOString());
   }
 }

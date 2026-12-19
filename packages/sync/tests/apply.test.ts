@@ -7,7 +7,6 @@ import {
   applyCommand,
   CommandError,
   decodeCommand,
-  inverseOf,
   type Command,
   type WorkspaceState,
 } from "../src/index.js";
@@ -499,53 +498,6 @@ describe("validation", () => {
         target: { kind: "display", value: { ...display, id: "../etc" } },
       }).ok,
     ).toBe(false);
-  });
-});
-
-describe("undo", () => {
-  it.each<[string, Command[]]>([
-    ["an add", [put({ kind: "task", value: task({ id: "new" }) })]],
-    [
-      "an edit",
-      [
-        {
-          id: "u",
-          type: "update",
-          at: T2,
-          target: { kind: "task", id: "t1", changes: { title: "Edited" } },
-        },
-      ],
-    ],
-    [
-      "a completion",
-      [
-        {
-          id: "u",
-          type: "complete",
-          at: T2,
-          taskId: "t1",
-          today: "2026-12-17",
-        },
-      ],
-    ],
-    [
-      "a trash",
-      [{ id: "u", type: "delete", at: T2, kind: "project", entityId: "p1" }],
-    ],
-    ["a purge", [{ id: "u", type: "purge", kind: "project", entityId: "p1" }]],
-  ])("reverses %s exactly", (_name, commands) => {
-    const before = applyAll(seeded(), [
-      put({
-        kind: "task",
-        value: task({ projectId: "p1", sectionId: "s1", due: daily }),
-      }),
-    ]);
-    let state = before;
-    for (const command of commands) {
-      const result = applyCommand(state, command);
-      state = applyAll(result.state, inverseOf(state, result.changes, nextId));
-    }
-    expect(state).toEqual(before);
   });
 });
 

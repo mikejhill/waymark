@@ -68,7 +68,12 @@ import { HistoryPane } from "./history-pane.js";
 import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
 import { PeopleDialog } from "./people-dialog.js";
-import { ShortcutsDialog, Toast, type ToastMessage } from "./overlays.js";
+import {
+  LostNotice,
+  ShortcutsDialog,
+  Toast,
+  type ToastMessage,
+} from "./overlays.js";
 import { deviceTimeZone } from "./reminder-settings.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
@@ -93,7 +98,8 @@ export interface WorkspaceScreenProps {
   readonly data: DataActions;
   /** Who shares each project. */
   readonly sharing: SharingActions;
-  readonly onSignOut: () => void;
+  /** Sign out; resolves to why not, or null when signed out. */
+  readonly onSignOut: () => Promise<string | null>;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;
   /** Push notifications on this device. */
@@ -220,6 +226,7 @@ function Screen(props: {
 /** The signed-in screen. */
 export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const engine = useEngine();
+  const { onSignOut } = props;
   const state = useWorkspaceState();
   const status = useSyncStatus();
   const now = useNow();
@@ -265,7 +272,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [state, viewRef, now, display],
   );
   const visible = useMemo(
-    () => view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
+    // A task can be in more than one group, such as one for each of its labels.
+    () => [
+      ...new Set(
+        view.groups.flatMap((group) => group.nodes.map((node) => node.task)),
+      ),
+    ],
     [view],
   );
   const marked = useMemo(
@@ -303,6 +315,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         }
         if (label !== null && options?.silent !== true) {
           notify(label, true);
+        } else {
+          // Undo would now take back this instead of what the message says.
+          setToast((shown) => (shown?.undo === true ? null : shown));
         }
         return true;
       },
@@ -350,9 +365,26 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   );
 
   const undo = useCallback(() => {
-    const label = engine.undo();
-    notify(label === null ? "Nothing to undo." : `Undid: ${label}`);
+    const result = engine.undo();
+    switch (result.kind) {
+      case "nothing":
+        notify("Nothing to undo.");
+        return;
+      case "undone":
+        notify(`Undid: ${result.label}`);
+        return;
+      case "failed":
+        notify(`Couldn't undo "${result.label}": ${result.reason}`);
+    }
   }, [engine, notify]);
+
+  const signOut = useCallback(() => {
+    void onSignOut().then((problem) => {
+      if (problem !== null) {
+        notify(problem);
+      }
+    });
+  }, [onSignOut, notify]);
 
   const selected = visible.find((task) => task.id === selectedId);
   const keyboard = useKeyboard({
@@ -450,7 +482,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         }
       },
     },
-    { id: "signout", title: "Sign Out", hint: "Command", run: props.onSignOut },
+    { id: "signout", title: "Sign Out", hint: "Command", run: signOut },
   ];
 
   return (
@@ -475,7 +507,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             setPalette(true);
           }}
           onNotifications={keyboard.notifications}
-          onSignOut={props.onSignOut}
+          onSignOut={signOut}
         />
         <Screen viewRef={viewRef} state={state} now={now}>
           <ViewPane
@@ -541,6 +573,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       ) : null}
       {data ? (
         <DataDialog
+          userId={props.user.id}
           owner={props.user.owner}
           data={props.data}
           onClose={() => {
@@ -573,6 +606,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onDismiss={dismissToast}
         />
       )}
+      <LostNotice
+        lost={status.lost}
+        onDismiss={() => {
+          engine.dismissLost();
+        }}
+      />
     </ControllerContext.Provider>
   );
 }

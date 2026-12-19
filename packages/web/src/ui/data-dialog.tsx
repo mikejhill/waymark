@@ -20,6 +20,7 @@ export interface DataActions {
 
 /** Dialog settings. */
 export interface DataDialogProps {
+  readonly userId: string;
   /** True for the server's owner, who also sees backups. */
   readonly owner: boolean;
   readonly data: DataActions;
@@ -57,11 +58,12 @@ export function sizeText(bytes: number): string {
 
 /** Take everything out, or add an export. */
 function Transfer(props: {
+  readonly userId: string;
   readonly data: DataActions;
   readonly onError: (message: string | null) => void;
 }): ReactElement {
   const { notify } = useController();
-  const { data, onError } = props;
+  const { userId, data, onError } = props;
   const waiting = useSyncStatus().queued;
   const [busy, setBusy] = useState(false);
   const add = (file: File): void => {
@@ -94,7 +96,11 @@ function Transfer(props: {
           the export.
         </p>
       )}
-      <a className="button" href="/api/export" download="waymark-export.zip">
+      <a
+        className="button"
+        href={`/api/export?account=${encodeURIComponent(userId)}`}
+        download="waymark-export.zip"
+      >
         Export Everything
       </a>
       <h3>Import</h3>
@@ -224,7 +230,7 @@ export function DataDialog(props: DataDialogProps): ReactElement {
         aria-label="Your Data"
       >
         <h2>Your Data</h2>
-        <Transfer data={props.data} onError={setError} />
+        <Transfer userId={props.userId} data={props.data} onError={setError} />
         {props.owner ? <Backups data={props.data} onError={setError} /> : null}
         {error === null ? null : (
           <p className="error" role="alert">

@@ -5,6 +5,7 @@ import {
   type ActionContext,
   type Command,
   keyBefore,
+  makeRoom,
   membersOf,
   placeAt,
   siblingsAt,
@@ -164,11 +165,9 @@ export function moveByOne(
   if (index === -1 || target < 0 || target >= siblings.length) {
     return [];
   }
-  // Without the task, the sibling it passes sits at `target`; land before the one after that.
-  const before = others[step === -1 ? target : target + 1]?.id ?? null;
-  return updateTask(context, task, {
-    order: keyBefore(others, before),
-  });
+  // Among the others, whoever stands at `target` is the one to land before.
+  const { order, moved } = keyBefore(others, others[target]?.id ?? null);
+  return [...makeRoom(context, moved), ...updateTask(context, task, { order })];
 }
 
 /** Commands making a task a sub-task of the sibling above it. */

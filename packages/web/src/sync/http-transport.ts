@@ -15,6 +15,7 @@ import {
   type ChangeSet,
   type Person,
   type PushRegistration,
+  type Seen,
   type SendResult,
   type SessionInfo,
   type SessionUser,
@@ -60,9 +61,19 @@ async function failure(response: Response): Promise<ServerError> {
   );
 }
 
+/** The address part that says what this device has seen. */
+function query(rev: number, epoch: string | undefined): string {
+  return new URLSearchParams({
+    since: String(rev),
+    ...(epoch === undefined ? {} : { epoch }),
+  }).toString();
+}
+
 /** Calls the Waymark API with fetch. Responses are trusted as the server's own JSON. */
 export class HttpTransport implements Transport {
   readonly #base: string;
+  /** Who this tab belongs to; the server refuses requests when someone else has signed in since. */
+  #userId: string | null = null;
 
   constructor(base = "") {
     this.#base = base;
@@ -91,7 +102,11 @@ export class HttpTransport implements Transport {
       response = await fetch(`${this.#base}${path}`, {
         ...init,
         credentials: "same-origin",
-        headers: { ...init.headers, "x-waymark-client": "web" },
+        headers: {
+          ...init.headers,
+          "x-waymark-client": "web",
+          ...(this.#userId === null ? {} : { "x-waymark-user": this.#userId }),
+        },
       });
     } catch {
       throw new OfflineError("Can't reach the server");
@@ -103,18 +118,23 @@ export class HttpTransport implements Transport {
   }
 
   /** Who is signed in. */
-  session(): Promise<SessionInfo> {
-    return this.#request("GET", "/api/session");
+  async session(): Promise<SessionInfo> {
+    const session = await this.#request<SessionInfo>("GET", "/api/session");
+    this.#userId = session.user?.id ?? null;
+    return session;
+  }
+
+  /** Remember who signed in. */
+  #signedInAs({ user }: { readonly user: SessionUser }): SessionUser {
+    this.#userId = user.id;
+    return user;
   }
 
   /** Create the owner account. */
   async setup(name: string, password: string): Promise<SessionUser> {
-    return (
-      await this.#request<{ user: SessionUser }>("POST", "/api/setup", {
-        name,
-        password,
-      })
-    ).user;
+    return this.#signedInAs(
+      await this.#request("POST", "/api/setup", { name, password }),
+    );
   }
 
   /** Create an account with an invite. */
@@ -123,23 +143,16 @@ export class HttpTransport implements Transport {
     name: string,
     password: string,
   ): Promise<SessionUser> {
-    return (
-      await this.#request<{ user: SessionUser }>("POST", "/api/join", {
-        token,
-        name,
-        password,
-      })
-    ).user;
+    return this.#signedInAs(
+      await this.#request("POST", "/api/join", { token, name, password }),
+    );
   }
 
   /** Sign in. */
   async signIn(name: string, password: string): Promise<SessionUser> {
-    return (
-      await this.#request<{ user: SessionUser }>("POST", "/api/sign-in", {
-        name,
-        password,
-      })
-    ).user;
+    return this.#signedInAs(
+      await this.#request("POST", "/api/sign-in", { name, password }),
+    );
   }
 
   /** Sign out. */
@@ -148,13 +161,16 @@ export class HttpTransport implements Transport {
   }
 
   /** Fetch changes after `since`. */
-  changes(since: number): Promise<ChangeSet> {
-    return this.#request("GET", `/api/sync/changes?since=${String(since)}`);
+  changes({ rev, epoch }: Seen): Promise<ChangeSet> {
+    return this.#request("GET", `/api/sync/changes?${query(rev, epoch)}`);
   }
 
   /** Send commands and fetch changes after `since`. */
-  send(commands: readonly Command[], since: number): Promise<SendResult> {
-    return this.#request("POST", `/api/sync/commands?since=${String(since)}`, {
+  send(
+    commands: readonly Command[],
+    { rev, epoch }: Seen,
+  ): Promise<SendResult> {
+    return this.#request("POST", `/api/sync/commands?${query(rev, epoch)}`, {
       commands,
     });
   }

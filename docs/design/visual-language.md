@@ -153,3 +153,5 @@ tags.
 - **Field card (task panel).** A card with its name and Close at the top and its actions at
   the bottom. Everything in it shares one left edge.
 - **Toast.** A card at the bottom left with the action in words and an Undo button.
+- **Changes Not Kept.** A card at the top right with the danger edge. Unlike a toast it stays
+  until it is dismissed, because its words may be the only copy.

@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { HttpWebhookSender } from "../src/webhooks/index.js";
-import { isPrivateAddress } from "../src/webhooks/http-sender.js";
+import { isPrivateAddress } from "../src/shared/public-address.js";
 import { harness, send, signedIn, type Harness } from "./harness.js";
 
 /** A value decoded from a response or message. */
@@ -309,6 +309,17 @@ describe("the HTTP sender", () => {
       expect(reached).toBe(false);
     },
   );
+
+  it("says when a name does not exist", async () => {
+    await expect(
+      sender.send({
+        url: "https://nowhere.invalid/",
+        headers: {},
+        body: "",
+        local: false,
+      }),
+    ).rejects.toThrow("The address could not be found");
+  });
 
   it("says when nothing answers", async () => {
     const port = await listen(() => undefined);

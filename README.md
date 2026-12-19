@@ -33,8 +33,9 @@ docker run -d --name waymark -p 8080:8080 -v waymark-data:/data ghcr.io/mikejhil
 ```
 
 Open <http://localhost:8080> and create the owner account. Put Waymark behind an HTTPS
-reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true`. Every setting
-is listed in [`.env.example`](.env.example).
+reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true` and
+`WAYMARK_BEHIND_PROXY=true`. Then only the proxy may reach Waymark: publish the port as
+`-p 127.0.0.1:8080:8080`, or keep both on a network of their own. Every setting is listed in [`.env.example`](.env.example).
 
 Reminders show in the app, and each device can also get them while Waymark is closed: open
 Notifications, then Reminder Settings. Browsers allow that only over HTTPS or on

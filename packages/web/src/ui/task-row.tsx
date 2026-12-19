@@ -45,7 +45,7 @@ export function Check(props: { readonly task: Task }): ReactElement | null {
       type="button"
       role="checkbox"
       aria-checked={done}
-      aria-label={`Complete ${task.title}`}
+      aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
       className={`check p${String(task.priority)}`}
       onClick={(event) => {
         event.stopPropagation();

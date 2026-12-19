@@ -2,9 +2,12 @@
 
 import { randomUUID } from "node:crypto";
 
+import { z } from "zod";
+
 import { formatIsoDate, keyBetween, type Notification } from "@waymark/core";
 import {
   applyCommand,
+  attachmentSchema,
   checkAccess,
   CommandError,
   decodeCommand,
@@ -15,6 +18,7 @@ import {
   ENTITY_KINDS,
   emptyState,
   folderSchema,
+  holdsLive,
   labelSchema,
   memberSchema,
   projectSchema,
@@ -52,7 +56,9 @@ export interface CommandResult {
 /** Changes a client has not seen yet. */
 export interface ChangeSet {
   readonly rev: number;
-  /** True when the client's revision is newer than the server's: it must discard its copy and reload. */
+  /** Names the run of revisions this one belongs to; a restored backup starts another. */
+  readonly epoch: string;
+  /** True when the client's revision is newer than the server's, or of another epoch: it must discard its copy and reload. */
   readonly reset: boolean;
   readonly changes: readonly (Change & { readonly rev: number })[];
 }
@@ -89,12 +95,63 @@ function decodeRow(row: EntityRow): Change | null {
   if (row.data === null) {
     return { kind: row.kind, id: row.id, entity: null };
   }
-  const parsed = SCHEMAS[row.kind].safeParse(JSON.parse(row.data));
+  const value = parseRow(row.data);
+  const schema = SCHEMAS[row.kind];
+  const parsed = schema.safeParse(value);
+  const result = parsed.success ? parsed : schema.safeParse(mended(value));
   // Each schema decodes its own kind, so the pairing below holds.
-  return parsed.success
-    ? ({ kind: row.kind, id: row.id, entity: parsed.data } as Change)
+  return result.success
+    ? ({ kind: row.kind, id: row.id, entity: result.data } as Change)
     : null;
 }
+
+/** Parse stored JSON; a damaged row reads as nothing, so it cannot take the account with it. */
+function parseRow(data: string): unknown {
+  try {
+    return JSON.parse(data) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * An entity kept by an earlier version, without what later ones refuse: dates that do not
+ * exist, reminders at such dates, and attachments whose id is not a file's.
+ */
+function mended(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  const entity = new Map<string, unknown>(Object.entries(value));
+  const { deadline, due, reminders } = taskSchema.shape;
+  for (const [field, schema] of Object.entries({ deadline, due })) {
+    if (entity.has(field) && !schema.safeParse(entity.get(field)).success) {
+      entity.set(field, null);
+    }
+  }
+  const lists = {
+    attachments: z.array(attachmentSchema),
+    reminders,
+  };
+  for (const [field, schema] of Object.entries(lists)) {
+    const items = entity.get(field);
+    if (Array.isArray(items)) {
+      entity.set(
+        field,
+        items.filter((item) => schema.safeParse([item]).success),
+      );
+    }
+  }
+  return Object.fromEntries(entity);
+}
+
+/** Kinds only one person has, whose ids are names such as `theme` and not unique. */
+const PERSONAL_KINDS: ReadonlySet<EntityKind> = new Set([
+  "member",
+  "display",
+  "setting",
+  "notification",
+]);
 
 /** Told about a user's notifications as they appear, to deliver them outside the app. */
 export type Deliver = (
@@ -312,6 +369,7 @@ export class WorkspaceService {
       const result = applyCommand(state, command);
       if (checked) {
         checkAccess(state, result.state, result.changes, userId);
+        this.#checkClaims(userId, state, result.changes);
       }
       const rev = this.#accept(userId, state, command, result);
       this.#store.insertCommand(userId, command.id, { rev, error: null });
@@ -326,6 +384,44 @@ export class WorkspaceService {
         error: error.message,
       });
       return { id: command.id, status: "rejected", error: error.message };
+    }
+  }
+
+  /**
+   * Refuse ids that would reach what belongs to someone else: devices make ids, so a command
+   * can name anything.
+   * @throws CommandError when a new entity has a used id, or a comment points at a stranger's file.
+   */
+  #checkClaims(
+    userId: string,
+    before: WorkspaceState,
+    changes: readonly Change[],
+  ): void {
+    for (const { kind, id, entity } of changes) {
+      if (entity === null || PERSONAL_KINDS.has(kind)) {
+        continue;
+      }
+      if (!before[kind].has(id) && this.#store.idTaken(userId, kind, id)) {
+        throw new CommandError("invalid", "That id is already used");
+      }
+      if (kind === "comment" && "attachments" in entity) {
+        this.#checkFiles(userId, entity.attachments);
+      }
+    }
+  }
+
+  /** Refuse files the user neither stored nor sees in a comment already. */
+  #checkFiles(userId: string, files: readonly { readonly id: string }[]): void {
+    for (const { id } of files) {
+      if (
+        this.#store.findFile(id)?.userId !== userId &&
+        !this.attachmentIds(userId).has(id)
+      ) {
+        throw new CommandError(
+          "invalid",
+          "An attached file is not on the server; attach it again",
+        );
+      }
     }
   }
 
@@ -364,8 +460,8 @@ export class WorkspaceService {
     const entries = activityFor(before, after, command, changes);
     this.record(userId, entries);
     this.#tally(userId, after, command, entries);
-    for (const { id, entity } of changes) {
-      if (entity === null) {
+    for (const { kind, id, entity } of changes) {
+      if (entity === null && !PERSONAL_KINDS.has(kind)) {
         this.#store.deleteActivityOf(id);
         this.#store.forgetCompletionsOf(id);
       }
@@ -400,16 +496,26 @@ export class WorkspaceService {
     return rev;
   }
 
-  /** Changes after `since`, and the current revision. */
-  changesSince(userId: string, since: number): ChangeSet {
+  /** Names this run of revisions. */
+  epoch(): string {
+    return this.#store.epoch();
+  }
+
+  /**
+   * Changes after `since`, and the current revision.
+   * @param seen - The epoch the device last saw. With another one, or none, its revision means
+   *   nothing here, so it gets everything.
+   */
+  changesSince(userId: string, since: number, seen?: string): ChangeSet {
     const rev = this.#store.findUser({ id: userId })?.rev ?? 0;
-    const reset = since > rev;
+    const epoch = this.#store.epoch();
+    const reset = since > rev || (since > 0 && seen !== epoch);
     const rows = this.#store.entitiesSince(userId, reset ? 0 : since);
     const changes = rows.flatMap((row) => {
       const change = decodeRow(row);
       return change === null ? [] : [{ ...change, rev: row.rev }];
     });
-    return { rev, reset, changes };
+    return { rev, epoch, reset, changes };
   }
 
   /** Ids of the files a user's comments point at, trashed comments included. */
@@ -450,8 +556,10 @@ export class WorkspaceService {
             .map((entity) => ({ kind, id: entity.id })),
         );
       for (const { kind, id } of expired) {
-        // Purging a parent also purges its dependents, so skip entries that are already gone.
-        if (this.state(userId)[kind].has(id)) {
+        // Purging a parent also purges its dependents, so skip entries that are already gone,
+        // and keep a parent whose dependents are still in use.
+        const state = this.state(userId);
+        if (state[kind].has(id) && !holdsLive(state, kind, id)) {
           const command: Command = {
             id: randomUUID(),
             type: "purge",

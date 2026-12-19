@@ -19,7 +19,9 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
+          keys
+            .filter((key) => key.startsWith("waymark-") && key !== CACHE)
+            .map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -63,7 +65,8 @@ self.addEventListener("fetch", (event) => {
   ) {
     return;
   }
-  if (event.request.mode === "navigate") {
+  // Every page of the app is at "/"; other addresses, such as a calendar feed, are not pages.
+  if (event.request.mode === "navigate" && url.pathname === "/") {
     event.respondWith(page(event.request));
   } else if (url.pathname.startsWith("/assets/")) {
     event.respondWith(asset(event.request));

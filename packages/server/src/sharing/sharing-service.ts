@@ -187,6 +187,8 @@ export class SharingService {
         actorId === userId
           ? this.#workspace.state(actorId)
           : this.#owned(actorId, projectId);
+      // Leaving one project of a team would leave the team half left.
+      checkShareable(state.project.get(projectId));
       const members = membersOf(state, projectId);
       const { name } = this.#ordinary(members, userId);
       this.#leave(members, projectId, userId);
