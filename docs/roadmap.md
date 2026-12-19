@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Draft 1, 2026-12-17.
+Status: Phases 1 to 7 are done. Last changed 2026-12-18.
 
 Each phase ends in a release that is useful on its own. A phase lists what it
 delivers, not how; the principles it leans on are in the
@@ -76,7 +76,27 @@ The smallest Waymark worth using every day.
 - Email to Inbox or to a project, with inline task line syntax.
 - Importers from other task managers.
 
-## Phase 8: Assisted Capture (Future)
+## Phase 8: Solid Ground
+
+The points a review of the whole project left open, and the first use of every
+integration outside the tests.
+
+- Repeating tasks: month ends, leap days, intervals, hourly rules, changes of the
+  clocks, and the same occurrence completed on two devices.
+- Queries and Today follow the account's time zone everywhere; a query error says
+  where the mistake is.
+- Imports keep or report every row: time zones and excluded dates in calendar files,
+  missing references, unreadable files, and deadlines in templates.
+- Waymark opens without a connection.
+- The Trash lists projects, sections, and the other containers, not only tasks.
+- Keyboard and dialogs: only what is shown can be selected, dialogs hold the focus,
+  and shortcuts leave text fields and buttons alone.
+- Backups report missing files, and incoming email is never processed twice.
+- Records of applied changes have an end.
+- Push, email, calendar feeds, and imports tried against real services.
+- Mutation testing, as a regular report.
+
+## Phase 9: Assisted Capture (Future)
 
 - Voice capture of several tasks at once.
 - Capturing tasks from pasted text, images, and documents.
