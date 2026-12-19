@@ -2043,7 +2043,7 @@ button.day[aria-pressed="true"] {
   margin-inline-end: 36px;
 }
 
-.quick-close {
+button.icon-button.quick-close {
   position: absolute;
   top: var(--space-3);
   inset-inline-end: var(--space-3);

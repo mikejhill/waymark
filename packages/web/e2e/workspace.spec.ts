@@ -588,6 +588,13 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   const line = panel.getByRole("textbox", { name: "New Task" });
   await expect(line).toBeFocused();
   await expect(panel).toContainText("Goes to Inbox");
+  // Close is beside the line, in the corner where it is looked for.
+  const box = await panel.boundingBox();
+  const close = await panel
+    .getByRole("button", { name: "Close" })
+    .boundingBox();
+  expect((close?.y ?? 0) - (box?.y ?? 0)).toBeLessThan(24);
+  expect(close?.x ?? 0).toBeGreaterThan((box?.x ?? 0) + (box?.width ?? 0) / 2);
   await line.fill("From settings p2");
   await line.press("ControlOrMeta+Enter");
   await expect(line).toHaveValue("");
