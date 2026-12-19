@@ -136,7 +136,7 @@ describe("withSuggestion", () => {
   /** Pick a name with the caret at `|`. */
   const pick = (marked: string, name: string): string => {
     const caret = marked.indexOf("|");
-    const line = marked.replace("|", "");
+    const line = marked.replaceAll("|", "");
     const suggestions = suggestionsAt(line, caret, context);
     if (suggestions === null) {
       return "nothing offered";
@@ -164,7 +164,7 @@ describe("withSuggestion", () => {
   it("does not let the words after it make a longer name", () => {
     const next = pick("Plan #Ho| Improvement meeting", "Home");
     expect(next).toBe("Plan #Home \\|Improvement meeting");
-    expect(parseTaskLine(next.replace("|", ""), context)).toMatchObject({
+    expect(parseTaskLine(next.replaceAll("|", ""), context)).toMatchObject({
       projectName: "Home",
       title: "Plan Improvement meeting",
     });
