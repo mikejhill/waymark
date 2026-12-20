@@ -12,6 +12,7 @@ import type { Attachment, HistoryFilter, Role } from "@waymark/core";
 
 import { PushDevice } from "../push/index.js";
 import {
+  newId,
   SyncEngine,
   type SessionUser,
   type SnapshotStorage,
@@ -155,7 +156,7 @@ function SignedIn(
         userId: user.id,
         transport,
         storage,
-        newId: () => crypto.randomUUID(),
+        newId: () => newId(),
       }),
     [user.id, transport, storage],
   );

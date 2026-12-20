@@ -14,6 +14,7 @@ import {
   newProject,
   settings,
   signIn,
+  swipe,
   synced,
 } from "./helpers.js";
 
@@ -293,6 +294,7 @@ test("UX-15 a view's display options change it at once and are kept", async ({
   await options.getByLabel("Group By").selectOption("label");
   await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
   await expect(page.getByRole("region", { name: "@zeta" })).toBeVisible();
+  await synced(page);
   await page.reload();
   await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -934,7 +936,11 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
   await expect(alert).toHaveCount(0);
   await expect(page.getByText(/^Snoozed until/)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await bell.click();
+  await expect(alert).toBeVisible();
+  await swipe(page, alert.getByRole("strong"), 150);
+  await expect(alert).toHaveCount(0);
+  await expect(bell).toHaveCount(0);
+  await page.getByRole("link", { name: "Notifications" }).click();
   const list = page.getByRole("main", { name: "Notifications" });
   await list.getByRole("button", { name: "Complete", exact: true }).click();
   await expect(list).toContainText("Completed");
@@ -2330,4 +2336,97 @@ test("UX-57 text begun earlier cannot put a task into a project archived since",
     page.getByText("Not saved: a task would go to Payroll"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("UX-64 a message can be closed or swiped away", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await capture(page, "Wipe the bench");
+  await capture(page, "Wipe the shelf");
+  await page.getByRole("checkbox", { name: "Complete Wipe the bench" }).click();
+  const message = page.locator(".toast");
+  await expect(message).toBeVisible();
+  await message.getByRole("button", { name: "Dismiss Message" }).click();
+  // At once, not after the six seconds it would stay.
+  await expect(message).toHaveCount(0, { timeout: 1_500 });
+  await synced(page);
+
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 740 },
+  });
+  const phone = await context.newPage();
+  await signIn(phone);
+  await phone.getByRole("checkbox", { name: "Complete Wipe the shelf" }).tap();
+  const shown = phone.locator(".toast");
+  await expect(shown).toBeVisible();
+  // A short slip is not a swipe, and a swipe over Undo does not undo.
+  await swipe(phone, shown, 30);
+  await expect(shown).not.toHaveAttribute("style", /translate/);
+  await expect(shown).toBeVisible();
+  await swipe(phone, shown.getByRole("button", { name: "Undo" }), -120);
+  await expect(shown).toHaveCount(0, { timeout: 1_500 });
+  await expect(
+    phone.locator("li.task", { hasText: "Wipe the shelf" }),
+  ).toHaveCount(0);
+
+  // However long a message is, its buttons stay within reach.
+  const long = "W".repeat(2_000);
+  const email = (await settings(phone, "Notifications")).getByRole("group", {
+    name: "Email",
+  });
+  await email.getByRole("button").first().click();
+  await email.getByRole("textbox").fill(long);
+  await email.getByRole("textbox").press("Enter");
+  await expect(shown).toContainText(long);
+  await expect(
+    shown.getByRole("button", { name: "Dismiss Message" }),
+  ).toBeInViewport({ ratio: 1 });
+  await synced(phone);
+  await context.close();
+});
+
+test("UX-65 tasks can be added over plain HTTP", async ({
+  page: usual,
+  browser,
+  baseURL,
+}, testInfo) => {
+  // Browsers hold some features back from an address that is neither HTTPS nor localhost.
+  const { channel } = testInfo.project.use;
+  const plain = await browser.browserType().launch({
+    args: ["--host-resolver-rules=MAP waymark.test 127.0.0.1"],
+    ...(channel === undefined ? {} : { channel }),
+  });
+  const page = await plain.newPage({
+    baseURL: (baseURL ?? "").replace("127.0.0.1", "waymark.test"),
+  });
+  await signIn(page);
+  expect(await page.evaluate(() => isSecureContext)).toBe(false);
+  await capture(page, "Sent in plain");
+  await synced(page);
+  await page.reload();
+  await expect(
+    page.locator("li.task", { hasText: "Sent in plain" }),
+  ).toHaveCount(1);
+  // What was added there reaches the same account elsewhere.
+  await signIn(usual);
+  await expect(
+    usual.locator("li.task", { hasText: "Sent in plain" }),
+  ).toHaveCount(1);
+  // Undo and history go without what the browser holds back, too.
+  const row = page.locator("li.task", { hasText: "Sent in plain" });
+  await page.getByRole("checkbox", { name: "Complete Sent in plain" }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(row).toHaveCount(1);
+  await synced(page);
+  await page.reload();
+  await expect(row).toHaveCount(1);
+  await page.goto("/#/history");
+  await page.getByRole("button", { name: "Copy as Markdown" }).click();
+  await expect(page.getByText("only over HTTPS")).toBeVisible();
+  await plain.close();
 });

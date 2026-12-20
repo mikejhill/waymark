@@ -101,7 +101,7 @@ tokens, and addresses.
 | Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                    |
 | Sidebar       | Brand, search, bell; Add Task; places; projects, labels, views; More; then Settings and Help.                                                                           |
 | Notice        | One line of text in place, with its action beside it.                                                                                                                   |
-| Toast         | At the bottom left: what happened, and Undo.                                                                                                                            |
+| Toast         | At the bottom left: what happened, Undo, and a Close icon. A finger can swipe it away.                                                                                  |
 
 ## Words
 

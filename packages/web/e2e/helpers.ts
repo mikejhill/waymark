@@ -105,3 +105,30 @@ export async function blur(page: Page): Promise<void> {
     }
   });
 }
+
+/** Drag a finger sideways from the middle of what is given, on a page that has touch. */
+export async function swipe(
+  page: Page,
+  target: Locator,
+  distance: number,
+): Promise<void> {
+  const box = await target.boundingBox();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  const session = await page.context().newCDPSession(page);
+  const touch = async (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    at?: number,
+  ): Promise<void> => {
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: at === undefined ? [] : [{ x: at, y }],
+    });
+  };
+  await touch("touchStart", x);
+  for (let step = 1; step <= 8; step += 1) {
+    await touch("touchMove", x + (distance * step) / 8);
+  }
+  await touch("touchEnd");
+  await session.detach();
+}

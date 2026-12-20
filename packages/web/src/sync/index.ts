@@ -34,3 +34,4 @@ export {
   type SyncStatus,
   type UndoResult,
 } from "./sync-engine.js";
+export { newId } from "./new-id.js";
