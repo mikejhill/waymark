@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/mikejhill/waymark/compare/v0.12.0...v0.13.0) (2026-12-20)
+
+
+### Features
+
+* add sidebar filters and task field keys ([#53](https://github.com/mikejhill/waymark/issues/53)) ([c328b62](https://github.com/mikejhill/waymark/commit/c328b627fc1f2aabffae6a4d68ee8b8c5c7668f7))
+
 ## [0.12.0](https://github.com/mikejhill/waymark/compare/v0.11.0...v0.12.0) (2026-12-20)
 
 
