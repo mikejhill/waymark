@@ -1,6 +1,6 @@
 {
   "name": "@waymark/web",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Waymark web app: local-first task views, the capture line, and the command bar.",
   "type": "module",
