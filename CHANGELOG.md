@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.0](https://github.com/mikejhill/waymark/compare/v0.11.0...v0.12.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* HTTPS is served on port 8443 unless WAYMARK_PORT is set. A container needs -p 8443:8443; plain HTTP stays on 8080.
+
+### Features
+
+* add own date formats and use port 8443 ([#51](https://github.com/mikejhill/waymark/issues/51)) ([a5421fb](https://github.com/mikejhill/waymark/commit/a5421fbb4763a40f3db922529fbb50dd449dc0c8))
+
 ## [0.11.0](https://github.com/mikejhill/waymark/compare/v0.10.0...v0.11.0) (2026-12-20)
 
 
