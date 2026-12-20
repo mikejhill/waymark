@@ -2425,16 +2425,9 @@ button.bulk-action:hover,
   }
 }
 
-/* While the keyboard is in charge, the row under a resting pointer is not highlighted; while
-   the pointer is, the selected row steps back. */
+/* While the keyboard is in charge, the row under a resting pointer is not highlighted. */
 :root:not([data-pointing]) .task:not(.selected, .marked):hover {
   background: transparent;
-}
-
-:root[data-pointing]
-  .groups:has(.task:hover)
-  .task.selected:not(:hover, .marked) {
-  background: var(--softer);
 }
 
 /* What a drag of several tasks shows */

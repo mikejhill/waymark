@@ -1,14 +1,15 @@
 /** @file The parsing and query context for the current user, built from the workspace state. */
 
-import type {
-  LineContext,
-  PlainDate,
-  QueryContext,
-  TimeZone,
+import {
+  DatePattern,
+  type LineContext,
+  type PlainDate,
+  type QueryContext,
+  type TimeZone,
 } from "@waymark/core";
 
 import { membersOf } from "../access.js";
-import { dateOrderOf } from "../settings.js";
+import { dateFormatOf, dateOrderOf } from "../settings.js";
 import type { WorkspaceState } from "../state.js";
 import { live, projectNamed } from "./entities.js";
 
@@ -104,10 +105,12 @@ export function lineContextFor(
   atHand: string | null = defaultProjectId,
 ): LineContext {
   const meant = meantProjects(state, atHand);
+  const format = dateFormatOf(state);
   return {
     today: localDate(now, zone),
     nowMinutes: localMinutes(now, zone),
     dateOrder: dateOrderOf(state),
+    datePattern: format instanceof DatePattern ? format : undefined,
     weekStart: 1,
     disabled,
     ...names(state, defaultProjectId, meant),

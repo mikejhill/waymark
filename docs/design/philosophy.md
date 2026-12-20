@@ -92,7 +92,7 @@ show them at work.
   as well as a way to type it. This rules out features that need the manual.
 - **E4. Never take the page away.** Adding, finding, and changing happen beside the
   work, not on top of it. This rules out modal dialogs.
-- **E5. Act on what the person is looking at.** Keys follow the pointer, a drag moves
+- **E5. Act on what the person is looking at.** Pointing selects, a drag moves
   everything that is selected, and a change shows where it happened. This rules out
   actions whose target has to be guessed.
 

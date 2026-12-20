@@ -20,6 +20,7 @@ const LONG_PROJECT = "Long Trail";
 /** Milliseconds each step may take; each is run a few times and judged by the middle one. */
 const BUDGET_MS = {
   typing: 100,
+  pointing: 100,
   completing: 400,
   palette: 300,
   switching: 1_000,
@@ -86,6 +87,31 @@ async function untilDrawn(
     },
     [selector, act, text] as const,
   );
+}
+
+/** Move the mouse to a row, and time it until that row is drawn as the selected one. */
+async function untilSelected(page: Page, index: number): Promise<number> {
+  return page.evaluate(async (at) => {
+    const row = document.querySelectorAll(".view li.task")[at];
+    if (row === undefined) {
+      throw new Error("There is no such row");
+    }
+    const start = performance.now();
+    row.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        pointerType: "mouse",
+        clientX: 300 + at,
+        clientY: 200 + at,
+      }),
+    );
+    do {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    } while (!row.classList.contains("selected"));
+    return performance.now() - start;
+  }, index);
 }
 
 /** Run a step a few times. */
@@ -164,6 +190,11 @@ test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
     ),
   );
   await page.getByRole("textbox", { name: "Add Task" }).fill("");
+
+  withinBudget(
+    "pointing",
+    await times(7, (index) => untilSelected(page, index)),
+  );
 
   withinBudget(
     "completing",

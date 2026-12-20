@@ -1,19 +1,28 @@
 /** @file General settings: how dates are written, the time zone, where the app opens, and signing out. */
 
-import { useMemo, type ReactElement } from "react";
-
-import { plainDate } from "@waymark/core";
-import { timeZoneOf, type WorkspaceState } from "@waymark/sync";
+import { useId, useMemo, useState, type ReactElement } from "react";
 
 import {
-  chosenFormat,
+  DatePattern,
+  MAX_DATE_PATTERN,
+  plainDate,
+  type DatePatternProblem,
+} from "@waymark/core";
+import {
+  dateFormatOf,
+  NAMED_DATE_FORMATS,
+  timeZoneOf,
+  type WorkspaceState,
+} from "@waymark/sync";
+
+import {
   dateTextIn,
   homeView,
   placesOf,
   REGIONAL_FORMAT,
   hashOf,
   setHomeView,
-  setSetting,
+  setDateFormat,
   setTimeZone,
   type DateFormat,
 } from "../workspace/index.js";
@@ -21,44 +30,112 @@ import { useController } from "./controller.js";
 import { deviceTimeZone } from "./time-zone.js";
 import { VERSION } from "./version.js";
 
-/** Formats to choose from, each shown by what it does to the same day. */
-const FORMATS: readonly (readonly [DateFormat, string])[] = [
-  ["month-first", "Month First"],
-  ["day-first", "Day First"],
-  ["iso", "ISO 8601"],
-];
-
 const EXAMPLE = plainDate(2026, 12, 17);
+
+/** The choice that stands for a pattern of one's own. */
+const CUSTOM = "custom";
+
+/** What to do about a pattern that cannot be used. */
+const PROBLEMS: Readonly<Record<DatePatternProblem, string>> = {
+  malformed:
+    "Use only the codes below, with a sign or a space between numbers, and close each quote.",
+  incomplete: "Add both a day and a month, such as d and mmm.",
+  unreadable:
+    "Put the year last, or start with yyyy and then the month, so that typed dates are not misread.",
+};
+
+/** A pattern of one's own, saved once it is done, with what it makes of a day. */
+function DatePatternField(props: {
+  readonly pattern: DatePattern;
+  readonly onChange: (pattern: DatePattern) => void;
+}): ReactElement {
+  const { pattern, onChange } = props;
+  const [text, setText] = useState(pattern.text);
+  const hint = useId();
+  const read = DatePattern.parse(text);
+  const problem = DatePattern.problemWith(text);
+  const save = (): void => {
+    if (read !== null && read.text !== pattern.text) {
+      onChange(read);
+    }
+  };
+  return (
+    <>
+      <label className="field">
+        <span>Your Format</span>
+        <input
+          value={text}
+          maxLength={MAX_DATE_PATTERN}
+          spellCheck={false}
+          autoComplete="off"
+          aria-invalid={read === null}
+          aria-describedby={hint}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+          onBlur={save}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              save();
+            }
+          }}
+        />
+      </label>
+      <p role="status" className={problem === null ? "hint" : "error"}>
+        {problem === null
+          ? `Looks like ${read?.write(EXAMPLE) ?? ""}.`
+          : PROBLEMS[problem]}
+      </p>
+      <p id={hint} className="hint">
+        Use yyyy or yy for the year; m, mm, mmm (Dec), or mmmm (December) for
+        the month; d or dd for the day; and ddd (Thurs) or dddd (Thursday) for
+        the weekday. Put words in &apos;single quotes&apos;.
+      </p>
+    </>
+  );
+}
 
 /** How dates are written, and read when they are typed as numbers. */
 function DateFormatChoice(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const controller = useController();
+  const format = dateFormatOf(props.state) ?? REGIONAL_FORMAT;
+  const change = (value: DateFormat): void => {
+    controller.run(
+      setDateFormat(controller.context(), value),
+      "Changed the date format",
+    );
+  };
   return (
     <>
       <label className="field">
         <span>Date Format</span>
         <select
-          value={chosenFormat(props.state) ?? REGIONAL_FORMAT}
+          value={format instanceof DatePattern ? CUSTOM : format}
           onChange={(event) => {
-            controller.run(
-              setSetting(
-                controller.context(),
-                "dateFormat",
-                event.target.value,
-              ),
-              "Changed the date format",
+            const named = NAMED_DATE_FORMATS.find(
+              (name) => name === event.target.value,
             );
+            // One's own starts as what was chosen before.
+            change(named ?? dateTextIn(format).pattern);
           }}
         >
-          {FORMATS.map(([format, name]) => (
-            <option key={format} value={format}>
-              {dateTextIn(format).weekday(EXAMPLE)} ({name})
+          {NAMED_DATE_FORMATS.map((name) => (
+            <option key={name} value={name}>
+              {dateTextIn(name).weekday(EXAMPLE)}
             </option>
           ))}
+          <option value={CUSTOM}>Custom</option>
         </select>
       </label>
+      {format instanceof DatePattern ? (
+        <DatePatternField
+          key={format.text}
+          pattern={format}
+          onChange={change}
+        />
+      ) : null}
       <p className="hint">
         Typed dates follow it too: 3/4 is March 4, or 3 April with the day
         first.

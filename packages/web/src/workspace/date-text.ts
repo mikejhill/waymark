@@ -1,48 +1,28 @@
 /** @file How dates are written for a person: in the format they chose, or the one of their region. */
 
 import {
+  DatePattern,
   daysBetween,
-  formatIsoDate,
   formatTimeShort,
   parseIsoDate,
   parseTime,
-  weekday,
+  weekdayName,
   type Due,
   type PlainDate,
   type Weekday,
 } from "@waymark/core";
-import { localDate, type WorkspaceState } from "@waymark/sync";
+import {
+  dateFormatOf,
+  localDate,
+  type NamedDateFormat,
+  type WorkspaceState,
+} from "@waymark/sync";
 
-/** The ways to write a date. */
-export type DateFormat = "month-first" | "day-first" | "iso";
+/** A way to write dates: one that has a name, or one a person spelled out. */
+export type DateFormat = NamedDateFormat | DatePattern;
 
 /** How urgent a date looks: colors carry meaning only (P6). */
 export type DateTone = "overdue" | "today" | "soon" | "later";
-
-const WEEKDAYS = [
-  ["Sunday", "Sun"],
-  ["Monday", "Mon"],
-  ["Tuesday", "Tues"],
-  ["Wednesday", "Wed"],
-  ["Thursday", "Thurs"],
-  ["Friday", "Fri"],
-  ["Saturday", "Sat"],
-] as const;
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 /** A time of day, as the device writes it. */
 const CLOCK = new Intl.DateTimeFormat(undefined, {
@@ -52,12 +32,7 @@ const CLOCK = new Intl.DateTimeFormat(undefined, {
 
 /** Two letters over a column of days: "Mo". */
 export function weekdayInitials(date: PlainDate): string {
-  return WEEKDAYS[weekday(date)][0].slice(0, 2);
-}
-
-/** A month's short name: "Dec". */
-export function monthName(date: PlainDate): string {
-  return MONTHS[date.month - 1] ?? "";
+  return weekdayName(date, "long").slice(0, 2);
 }
 
 /** The tone of a date relative to today. */
@@ -82,60 +57,102 @@ function nearDay(date: PlainDate, today: PlainDate): string | null {
   return names.get(daysBetween(today, date)) ?? null;
 }
 
-/** Writes dates in one format. */
+/** Write a date with its year, also by a pattern that leaves it out. */
+function withYear(pattern: DatePattern, date: PlainDate): string {
+  const text = pattern.write(date);
+  return pattern.hasYear ? text : `${text} ${String(date.year)}`;
+}
+
+/** A pattern written in this file, so one that can be read. */
+function known(text: string): DatePattern {
+  const pattern = DatePattern.parse(text);
+  if (pattern === null) {
+    throw new Error(`Not a date pattern: ${text}`);
+  }
+  return pattern;
+}
+
+/** The patterns one format is made of. */
+interface Patterns {
+  /** A day of this year. */
+  readonly short: DatePattern;
+  /** A day with its year. */
+  readonly full: DatePattern;
+  /** A day of this year with its weekday. */
+  readonly named: DatePattern;
+  /** A day with its year and its weekday. */
+  readonly namedFull: DatePattern;
+}
+
+const NAMED: Readonly<Record<NamedDateFormat, Patterns>> = {
+  "month-first": {
+    short: known("mmm d"),
+    full: known("mmm d, yyyy"),
+    named: known("ddd, mmm d"),
+    namedFull: known("ddd, mmm d, yyyy"),
+  },
+  "day-first": {
+    short: known("d mmm"),
+    full: known("d mmm yyyy"),
+    named: known("ddd d mmm"),
+    namedFull: known("ddd d mmm yyyy"),
+  },
+  iso: {
+    short: known("yyyy-mm-dd"),
+    full: known("yyyy-mm-dd"),
+    named: known("ddd yyyy-mm-dd"),
+    namedFull: known("ddd yyyy-mm-dd"),
+  },
+};
+
+/** Writes dates in one format. One that a person spelled out is written just so everywhere. */
 export class DateText {
-  readonly #format: DateFormat;
+  readonly #patterns: Patterns;
 
   constructor(format: DateFormat) {
-    this.#format = format;
+    this.#patterns =
+      format instanceof DatePattern
+        ? { short: format, full: format, named: format, namedFull: format }
+        : NAMED[format];
   }
 
   /** The day a calendar's week starts on: Sunday where the month is written first. */
   get weekStart(): Weekday {
-    return this.#format === "month-first" ? 0 : 1;
+    return this.#patterns.full.startsWithMonth ? 0 : 1;
+  }
+
+  /** The pattern for a day with its weekday, for a person to start their own from. */
+  get pattern(): DatePattern {
+    return this.#patterns.named;
   }
 
   /** A day of this year: "Dec 17", "17 Dec", or "2026-12-17". */
   short(date: PlainDate): string {
-    switch (this.#format) {
-      case "month-first":
-        return `${monthName(date)} ${String(date.day)}`;
-      case "day-first":
-        return `${String(date.day)} ${monthName(date)}`;
-      case "iso":
-        return formatIsoDate(date);
-    }
+    return this.#patterns.short.write(date);
   }
 
   /** A day with its year: "Dec 17, 2026". */
   full(date: PlainDate): string {
-    switch (this.#format) {
-      case "month-first":
-        return `${this.short(date)}, ${String(date.year)}`;
-      case "day-first":
-        return `${this.short(date)} ${String(date.year)}`;
-      case "iso":
-        return this.short(date);
-    }
+    return withYear(this.#patterns.full, date);
   }
 
   /** A day with its weekday, and its year when it is not the one given: "Thurs, Dec 17". */
   weekday(date: PlainDate, year = date.year): string {
-    const name = WEEKDAYS[weekday(date)][1];
-    const rest = date.year === year ? this.short(date) : this.full(date);
-    return `${name}${this.#format === "month-first" ? "," : ""} ${rest}`;
+    return date.year === year
+      ? this.#patterns.named.write(date)
+      : withYear(this.#patterns.namedFull, date);
   }
 
   /** The weekday and number above a calendar column, whose page names the month: "Thurs 17". */
   column(date: PlainDate): string {
-    return `${WEEKDAYS[weekday(date)][1]} ${String(date.day)}`;
+    return `${weekdayName(date, "short")} ${String(date.day)}`;
   }
 
   /** A day as seen from today: Today, Tomorrow, Friday, Jan 27, or Jan 27, 2028. */
   label(date: PlainDate, today: PlainDate): string {
     const days = daysBetween(today, date);
     if (days > 1 && days < 7) {
-      return WEEKDAYS[weekday(date)][0];
+      return weekdayName(date, "long");
     }
     return (
       nearDay(date, today) ??
@@ -177,7 +194,7 @@ export class DateText {
 }
 
 /** The format a language's region writes dates in. */
-export function regionalFormat(language?: string): DateFormat {
+export function regionalFormat(language?: string): NamedDateFormat {
   const parts = new Intl.DateTimeFormat(language)
     .formatToParts(new Date(0))
     .map(({ type }) => type);
@@ -189,30 +206,15 @@ export function regionalFormat(language?: string): DateFormat {
     : "day-first";
 }
 
-const WRITERS: Readonly<Record<DateFormat, DateText>> = {
-  "month-first": new DateText("month-first"),
-  "day-first": new DateText("day-first"),
-  iso: new DateText("iso"),
-};
-
 /** The format of the browser's own region. */
 export const REGIONAL_FORMAT = regionalFormat();
 
 /** Writes dates in a format. */
 export function dateTextIn(format: DateFormat): DateText {
-  return WRITERS[format];
-}
-
-/** The format an account chose, or null while it follows the region. */
-export function chosenFormat(state: WorkspaceState): DateFormat | null {
-  const setting = state.setting.get("dateFormat");
-  const value = setting?.deletedAt === null ? setting.value : "";
-  return value === "month-first" || value === "day-first" || value === "iso"
-    ? value
-    : null;
+  return new DateText(format);
 }
 
 /** Writes dates the way an account wants them. */
 export function dateTextOf(state: WorkspaceState): DateText {
-  return WRITERS[chosenFormat(state) ?? REGIONAL_FORMAT];
+  return dateTextIn(dateFormatOf(state) ?? REGIONAL_FORMAT);
 }

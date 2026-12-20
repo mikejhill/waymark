@@ -19,13 +19,13 @@ FROM node:26.15.1-bookworm-slim
 ENV NODE_ENV=production \
     WAYMARK_DATA_DIR=/data \
     WAYMARK_WEB_DIR=/app/web \
-    WAYMARK_HOST=0.0.0.0 \
-    WAYMARK_PORT=8080
+    WAYMARK_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=build /app /app
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
-EXPOSE 8080
+# HTTPS, or 8080 where plain HTTP was asked for
+EXPOSE 8443 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD ["node", "dist/health.js"]
 CMD ["node", "dist/main.js"]

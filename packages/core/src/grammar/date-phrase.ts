@@ -9,6 +9,7 @@ import {
   nextWeekdayOnOrAfter,
   plainDate,
   startOfWeek,
+  type DatePattern,
   type PlainDate,
   type Weekday,
 } from "../dates/index.js";
@@ -31,6 +32,8 @@ export interface DateContext {
   readonly nowMinutes: number;
   /** How to read numeric dates such as `03/04`. */
   readonly dateOrder: "mdy" | "dmy";
+  /** The format a person spelled out for their dates: what it writes can be typed, too. */
+  readonly datePattern?: DatePattern | undefined;
   /** The weekday "next week" lands on. */
   readonly weekStart: Weekday;
 }
@@ -56,8 +59,10 @@ type Rule<T> = (
 
 const TWELVE_HOUR = /^(\d{1,2})(?::([0-5]\d))?(am|pm|a|p)$/;
 const TWENTY_FOUR_HOUR = /^([01]?\d|2[0-3]):([0-5]\d)$/;
-const ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const ISO_DATE = /^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$/;
 const NUMERIC_DATE = /^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2}|\d{4}))?$/;
+/** With hyphens only when the year is whole: `3-4` counts something, and `10-12-14` may. */
+const HYPHEN_DATE = /^(\d{1,2})-(\d{1,2})-(\d{4})$/;
 
 /** Return the first rule result that matches at `index`. */
 function firstOf<T>(
@@ -312,16 +317,45 @@ function dayNumber(word: string): number | null {
   return ordinal !== null && ordinal > 0 ? ordinal : null;
 }
 
-/** Read an optional four-digit year at `index`. */
+/** Read an optional four-digit year at `index`, also after a comma. */
 function optionalYear(
   words: readonly Word[],
   index: number,
 ): Match<number | null> {
-  const word = wordAt(words, index);
+  const at = wordAt(words, index) === "," ? index + 1 : index;
+  const word = wordAt(words, at);
   return /^\d{4}$/.test(word)
-    ? { value: Number(word), end: index + 1 }
+    ? { value: Number(word), end: at + 1 }
     : { value: null, end: index };
 }
+
+/** More words than any written date has. */
+const LONGEST_DATE = 20;
+
+/** A date just as the person's own format writes it. */
+const ownFormat: Rule<PlainDate> = (words, index, { today, datePattern }) => {
+  if (datePattern === undefined) {
+    return null;
+  }
+  let text = "";
+  let before: Word | undefined;
+  const ends = new Map<number, number>();
+  for (const [offset, word] of words
+    .slice(index, index + LONGEST_DATE)
+    .entries()) {
+    const apart = before !== undefined && word.start > before.end;
+    text += `${apart ? " " : ""}${word.lower}`;
+    ends.set(text.length, index + offset + 1);
+    before = word;
+  }
+  const written = datePattern.read(text);
+  const end = written === null ? undefined : ends.get(written.length);
+  if (written === null || end === undefined) {
+    return null;
+  }
+  const value = upcoming(written.month, written.day, written.year, today);
+  return value === null ? null : { value, end };
+};
 
 /** `jan 27`, `january 27th 2027`. */
 const monthDay: Rule<PlainDate> = (words, index, { today }) => {
@@ -357,19 +391,20 @@ const midMonth: Rule<PlainDate> = (words, index, { today }) => {
   return value === null ? null : { value, end: index + 2 };
 };
 
-/** `2027-01-27`. */
+/** `2027-01-27`, also with slashes or dots. */
 const isoDate: Rule<PlainDate> = (words, index) => {
   const match = ISO_DATE.exec(wordAt(words, index));
   if (match === null) {
     return null;
   }
-  const value = realDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  const value = realDate(Number(match[1]), Number(match[3]), Number(match[4]));
   return value === null ? null : { value, end: index + 1 };
 };
 
 /** `27/01`, `01/27/2027`, read by the date order setting. */
 const numericDate: Rule<PlainDate> = (words, index, { today, dateOrder }) => {
-  const match = NUMERIC_DATE.exec(wordAt(words, index));
+  const word = wordAt(words, index);
+  const match = NUMERIC_DATE.exec(word) ?? HYPHEN_DATE.exec(word);
   if (match === null) {
     return null;
   }
@@ -411,6 +446,7 @@ const theOrdinal: Rule<PlainDate> = (words, index, { today }) => {
 };
 
 const DATE_RULES: readonly Rule<PlainDate>[] = [
+  ownFormat,
   relativeDay,
   nextPeriod,
   thisPeriod,

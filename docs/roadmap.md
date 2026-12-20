@@ -93,6 +93,7 @@ integration outside the tests.
 
 - Repeating tasks: month ends, leap days, intervals, hourly rules, changes of the
   clocks, and the same occurrence completed on two devices.
+- Typed weeks start on the calendar's first day: "next week" is always a Monday now.
 - Queries and Today follow the account's time zone everywhere; a query error says
   where the mistake is.
 - Imports keep or report every row: time zones and excluded dates in calendar files,

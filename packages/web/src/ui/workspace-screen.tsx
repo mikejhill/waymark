@@ -1,6 +1,7 @@
 /** @file The signed-in screen: sidebar, view pane, task panel, palette, and the keyboard map (P5). */
 
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -17,6 +18,7 @@ import {
   type Task,
 } from "@waymark/core";
 import {
+  dateFormatOf,
   timeZoneNameOf,
   type Command,
   type WorkspaceState,
@@ -31,7 +33,6 @@ import {
   bulkComplete,
   bulkDelete,
   bulkPriority,
-  chosenFormat,
   completedFor,
   dateTextOf,
   displayOf,
@@ -140,7 +141,7 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-/** True when Enter is for the control that has the focus, which it presses. A task under the pointer comes before one pressed earlier. */
+/** True when Enter is for the control that has the focus, which it presses. A task pointed at since comes before one pressed earlier. */
 function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
   if (event.key !== "Enter" || !(event.target instanceof Element)) {
     return false;
@@ -152,22 +153,59 @@ function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
   );
 }
 
-/** The current view, kept in the URL hash. */
-function useViewRef(): [ViewRef, (ref: ViewRef) => void] {
+/** The selected task: one in the list, or a sub-task of the open one, which the list may not show. */
+function selectedOf(
+  id: string | null,
+  visible: readonly Task[],
+  openId: string | null,
+  state: WorkspaceState,
+): Task | undefined {
+  if (id === null) {
+    return undefined;
+  }
+  const task = state.task.get(id);
+  const inPanel =
+    openId !== null &&
+    task?.parentId === openId &&
+    task.deletedAt === null &&
+    task.completedAt === null;
+  return visible.find((each) => each.id === id) ?? (inPanel ? task : undefined);
+}
+
+/**
+ * The current view, kept in the URL hash.
+ * @param onLeave - Told when another view comes, also through a link or the browser's history;
+ * always the same function.
+ */
+function useViewRef(onLeave: () => void): [ViewRef, (ref: ViewRef) => void] {
   const [ref, setRef] = useState(() => viewOf(window.location.hash));
+  const shown = useRef(hashOf(ref));
+  const show = useCallback(
+    (next: ViewRef) => {
+      if (hashOf(next) !== shown.current) {
+        shown.current = hashOf(next);
+        onLeave();
+      }
+      setRef(next);
+    },
+    [onLeave],
+  );
   useEffect(() => {
     const onHash = (): void => {
-      setRef(viewOf(window.location.hash));
+      show(viewOf(window.location.hash));
     };
     window.addEventListener("hashchange", onHash);
     return () => {
       window.removeEventListener("hashchange", onHash);
     };
-  }, []);
-  const navigate = useCallback((next: ViewRef) => {
-    window.location.hash = hashOf(next);
-    setRef(next);
-  }, []);
+  }, [show]);
+  const navigate = useCallback(
+    (next: ViewRef) => {
+      window.location.hash = hashOf(next);
+      show(next);
+    },
+    [show],
+  );
   return [ref, navigate];
 }
 
@@ -268,11 +306,11 @@ function tasksOnScreen(
 ): Task[] {
   const { layout } = display;
   if (layout === "list" || layout === "board" || layout === "table") {
-    return [
-      ...new Set(
-        view.groups.flatMap((group) => group.nodes.map(({ task }) => task)),
-      ),
-    ];
+    const nodes = view.groups.flatMap((group) => group.nodes);
+    // A board shows sub-tasks only as a number on their parent.
+    const shown =
+      layout === "board" ? nodes.filter(({ depth }) => depth === 0) : nodes;
+    return [...new Set(shown.map(({ task }) => task))];
   }
   const { weekStart } = dateTextOf(state);
   const days = calendarDays(view, calendarDates(layout, anchor, weekStart));
@@ -319,9 +357,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const state = useWorkspaceState();
   const status = useSyncStatus();
   const now = useNow();
-  const [viewRef, navigate] = useViewRef();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Drawn when there is time, so that a long list does not hold up the pointer.
+  const point = useCallback((taskId: string) => {
+    startTransition(() => {
+      setSelectedId(taskId);
+    });
+  }, []);
+  const pointing = usePointing(point);
   const [marks, setMarks] = useState<ReadonlySet<string>>(() => new Set());
+  // What was chosen in one view is not meant in the next.
+  const leaveView = useCallback(() => {
+    pointing.clear();
+    setSelectedId(null);
+    setMarks(new Set());
+  }, [pointing]);
+  const [viewRef, navigate] = useViewRef(leaveView);
   const [drafts] = useState(() => new Drafts());
   const [openId, setOpenId] = useState(taskFromAddress);
   useOpenFromNotification(setOpenId);
@@ -416,11 +467,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         }
         return true;
       },
-      navigate: (ref) => {
-        navigate(ref);
-        setSelectedId(null);
-        setMarks(new Set());
-      },
+      navigate,
       openTask: setOpenId,
       selectTask: setSelectedId,
       toggleMark: (taskId) => {
@@ -485,8 +532,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     });
   }, [onSignOut, notify]);
 
-  const selected = visible.find((task) => task.id === selectedId);
-  const pointing = usePointing();
+  const selected = selectedOf(selectedId, visible, openId, state);
   const keyboard = useKeyboard({
     pointing,
     visible,
@@ -598,6 +644,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             task={openTask}
             state={state}
             now={now}
+            selectedId={selectedId}
             onClose={() => {
               setOpenId(null);
             }}
@@ -621,6 +668,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           navigate={controller.navigate}
           openTask={(id) => {
             // The keys act on the task just found, not on one chosen before.
+            pointing.clear();
             setOpenId(id);
             setSelectedId(id);
             clearMarks();
@@ -683,7 +731,7 @@ function useReminderClock(controller: Controller): void {
   }, [zoneMissing, controller]);
   // Set from the first device, so the server reads typed dates the way they are shown here.
   const formatMissing =
-    synced && state.project.size > 0 && chosenFormat(state) === null;
+    synced && state.project.size > 0 && dateFormatOf(state) === null;
   useEffect(() => {
     if (formatMissing) {
       controller.run(
@@ -725,6 +773,26 @@ interface KeyboardDeps {
   readonly setOpenId: (id: string | null) => void;
 }
 
+/** Take the focus from another task's row, pressed earlier, so that Enter is not for that one. */
+function leaveFocusOf(taskId: string): void {
+  const focused = document.activeElement;
+  const row = focused?.closest<HTMLElement>("[data-task-id]");
+  if (
+    focused instanceof HTMLElement &&
+    row?.dataset["taskId"] !== undefined &&
+    row.dataset["taskId"] !== taskId
+  ) {
+    focused.blur();
+  }
+}
+
+/** Whether a task is drawn: a list written as text, or another page, has none to act on. */
+function isDrawn(task: Task): boolean {
+  return (
+    document.querySelector(`[data-task-id="${CSS.escape(task.id)}"]`) !== null
+  );
+}
+
 /** One handler per shortcut action. */
 function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
   const {
@@ -740,15 +808,18 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     setOpenId,
   } = deps;
   return useMemo(() => {
-    // The task under the pointer, or else the selected one. Using a key on it selects it. A task
+    // The task the pointer was last on, or else the selected one. Using a key on it selects it. A task
     // that is pointed at but cannot be changed, such as a deleted one, takes the key for nothing:
     // it was not meant for another.
     const take = (): Task | undefined => {
       const id = pointing.taskId;
       pointing.clear();
       if (id === null) {
-        return selected;
+        return selected !== undefined && isDrawn(selected)
+          ? selected
+          : undefined;
       }
+      leaveFocusOf(id);
       const task = controller.context().state.task.get(id);
       const pointed =
         visible.find((each) => each.id === id) ??
@@ -759,6 +830,11 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         controller.selectTask(pointed.id);
       }
       return pointed;
+    };
+    // A deleted task can be opened, but only restoring it changes it.
+    const takeToChange = (): Task | undefined => {
+      const task = take();
+      return task?.deletedAt === null ? task : undefined;
     };
     // Once tasks leave the list, the keys go on from the one after them.
     const goOnAfter = (gone: readonly Task[]): void => {
@@ -797,7 +873,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       }
     };
     const withSelected = (work: (task: Task) => void) => (): void => {
-      const task = take();
+      const task = takeToChange();
       if (task !== undefined) {
         work(task);
       }
@@ -809,8 +885,11 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         removes = false,
       ) =>
       (): void => {
-        const one = marked.length > 0 ? undefined : take();
-        const targets = one === undefined ? marked : [one];
+        const taken = takeToChange();
+        const one = marked.length > 0 ? undefined : taken;
+        const targets = (one === undefined ? marked : [one]).filter(
+          (task) => task.deletedAt === null && isDrawn(task),
+        );
         const result = build(controller.context(), targets);
         if (targets.length === 0 || !result.ok) {
           return;
@@ -837,9 +916,12 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       previous: () => {
         move(-1);
       },
-      open: withSelected((task) => {
-        setOpenId(task.id);
-      }),
+      open: () => {
+        const task = take();
+        if (task !== undefined) {
+          setOpenId(task.id);
+        }
+      },
       complete: onTargets(bulkComplete, true),
       moveUp: withSelected((task) =>
         controller.run(

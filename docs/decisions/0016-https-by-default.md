@@ -13,6 +13,7 @@ and tasks crossed the network in the open. Browsers also hold features back from
   self-signed certificate it makes and renews by itself.
 - **Plain HTTP has to be asked for**, with `WAYMARK_PLAIN_HTTP=true`. Session cookies are `Secure`
   otherwise.
+- **Each has its own port**: 8443 for HTTPS and 8080 for plain HTTP, unless the owner sets another.
 - **The certificate is no authority**, and Waymark never adds it to a list of trusted ones.
 - **The certificate is written with Node's own cryptography.** It has one fixed form, which the
   tests check with OpenSSL's parser and a real connection.

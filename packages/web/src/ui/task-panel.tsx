@@ -37,6 +37,8 @@ import { Check, TaskRow } from "./task-row.js";
 
 /** Task panel settings. */
 export interface TaskPanelProps {
+  /** The selected task, which may be one of the sub-tasks. */
+  readonly selectedId: string | null;
   readonly task: Task;
   readonly state: WorkspaceState;
   readonly now: Date;
@@ -332,7 +334,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
             depth={0}
             state={state}
             today={localDate(now)}
-            selected={false}
+            selected={child.id === props.selectedId}
             marked={false}
             showProject={false}
             trashed={false}

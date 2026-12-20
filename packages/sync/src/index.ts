@@ -68,6 +68,9 @@ export {
   validateChanges,
 } from "./validate.js";
 export {
+  dateFormatOf,
+  NAMED_DATE_FORMATS,
+  type NamedDateFormat,
   autoReminderOf,
   dailyPlanOf,
   mutedNewsOf,
