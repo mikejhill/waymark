@@ -1,4 +1,4 @@
-/** @file A task's fields, one to a row, each with a control of its own (P1, P4). */
+/** @file A task's fields, one to a row, each with a control of its own (P1, P4): where it belongs, then when it is due. */
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -21,6 +21,7 @@ import {
   changeDeadline,
   changeDue,
   DURATIONS,
+  fieldTip,
   lengthText,
   moveToProject,
   moveToSection,
@@ -32,6 +33,7 @@ import {
   toggleLabel,
   updateTask,
   type DateText,
+  type TaskField,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { DatePicker } from "./date-picker.js";
@@ -50,12 +52,15 @@ export interface FieldProps {
 
 /** A field's name, and its control beside it. */
 function Row(props: {
+  readonly field: TaskField;
   readonly name: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <div className="prop">
-      <span className="prop-name">{props.name}</span>
+      <span className="prop-name" title={fieldTip(props.field)}>
+        {props.name}
+      </span>
       <div className="prop-value">{props.children}</div>
     </div>
   );
@@ -63,22 +68,31 @@ function Row(props: {
 
 /** A field with a fixed set of values, or only its value for someone who may not change it. */
 function Choice(props: {
+  readonly field: TaskField;
   readonly name: string;
   readonly value: string;
   readonly options: readonly (readonly [string, string])[];
   readonly editable: boolean;
   readonly onChoose: (value: string) => void;
 }): ReactElement {
-  const { name, value, options } = props;
+  const { field, name, value, options } = props;
   const text = options.find(([id]) => id === value)?.[1] ?? "None";
   return (
-    <Row name={name}>
+    <Row field={field} name={name}>
       {props.editable ? (
         <select
           aria-label={name}
+          title={fieldTip(field)}
+          data-field={field}
           value={value}
           onChange={(event) => {
             props.onChoose(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            // So that the keys are for the task again.
+            if (event.key === "Escape") {
+              event.currentTarget.blur();
+            }
           }}
         >
           {options.map(([id, label]) => (
@@ -127,16 +141,18 @@ function DueField(props: FieldProps): ReactElement {
   const late = isPast(task, task.due?.date, today) ? " tone-overdue" : "";
   if (!props.editable) {
     return (
-      <Row name="Due Date">
+      <Row field="due" name="Due Date">
         <span className={`prop-text${late}`}>{text}</span>
       </Row>
     );
   }
   return (
-    <Row name="Due Date">
+    <Row field="due" name="Due Date">
       <Menu
         className={`value${late}`}
         about="Due Date"
+        field="due"
+        tip={fieldTip("due")}
         label={text}
         title="Pick a Due Date"
         wide
@@ -177,16 +193,18 @@ function DeadlineField(props: FieldProps): ReactElement {
     : "";
   if (!props.editable) {
     return (
-      <Row name="Deadline">
+      <Row field="deadline" name="Deadline">
         <span className={`prop-text${late}`}>{text}</span>
       </Row>
     );
   }
   return (
-    <Row name="Deadline">
+    <Row field="deadline" name="Deadline">
       <Menu
         className={`value${late}`}
         about="Deadline"
+        field="deadline"
+        tip={fieldTip("deadline")}
         label={text}
         title="Pick a Deadline"
         wide
@@ -218,6 +236,7 @@ function PriorityField(props: FieldProps): ReactElement {
   const { task } = props;
   return (
     <Choice
+      field="priority"
       name="Priority"
       value={String(task.priority)}
       options={PRIORITIES.map((value: Priority) => [
@@ -243,10 +262,11 @@ function ParentField(props: { readonly parent: Task }): ReactElement {
   const controller = useController();
   const { parent } = props;
   return (
-    <Row name="Part Of">
+    <Row field="parent" name="Part Of">
       <button
         type="button"
         className="value"
+        title={fieldTip("parent")}
         onClick={() => {
           controller.openTask(parent.id);
         }}
@@ -274,6 +294,7 @@ function PlaceFields(props: FieldProps): ReactElement {
   return (
     <>
       <Choice
+        field="project"
         name="Project"
         value={task.projectId}
         options={projects.map(({ id, name }) => [id, name])}
@@ -287,6 +308,7 @@ function PlaceFields(props: FieldProps): ReactElement {
       />
       {sections.length === 0 ? null : (
         <Choice
+          field="section"
           name="Section"
           value={task.sectionId ?? ""}
           options={[
@@ -351,7 +373,7 @@ function LabelsField(props: FieldProps): ReactElement {
     );
   };
   return (
-    <Row name="Labels">
+    <Row field="labels" name="Labels">
       <Removable
         items={task.labels.map((name) => ({ key: name, text: `@${name}` }))}
         editable={editable}
@@ -364,6 +386,8 @@ function LabelsField(props: FieldProps): ReactElement {
           className="value add"
           icon="plus"
           label="Add Label"
+          field="labels"
+          tip={fieldTip("labels")}
           title="Pick Labels"
           wide
         >
@@ -389,7 +413,7 @@ function RemindersField(props: FieldProps): ReactElement {
     );
   };
   return (
-    <Row name="Reminders">
+    <Row field="reminders" name="Reminders">
       <Removable
         items={reminders.map((reminder) => ({
           key: JSON.stringify(reminder),
@@ -405,6 +429,8 @@ function RemindersField(props: FieldProps): ReactElement {
           className="value add"
           icon="plus"
           label="Add Reminder"
+          field="reminders"
+          tip={fieldTip("reminders")}
           title="Pick a Reminder"
           wide
         >
@@ -426,16 +452,20 @@ function RemindersField(props: FieldProps): ReactElement {
   );
 }
 
-/** How long the task takes. */
-function DurationField(props: FieldProps): ReactElement {
+/** How long the task takes. Only a task with a time of day needs to say, as only a calendar shows it. */
+function DurationField(props: FieldProps): ReactElement | null {
   const controller = useController();
   const { task } = props;
   const current = task.durationMinutes;
+  if (current === null && (task.due?.time ?? null) === null) {
+    return null;
+  }
   const lengths = [
     ...new Set([...DURATIONS, ...(current === null ? [] : [current])]),
   ].sort((a, b) => a - b);
   return (
     <Choice
+      field="duration"
       name="Duration"
       value={current === null ? "" : String(current)}
       options={[
@@ -468,6 +498,7 @@ function AssigneeField(props: FieldProps): ReactElement | null {
   const named = assigneeName(state, task);
   return (
     <Choice
+      field="assignee"
       name="Assignee"
       value={named === null ? "" : (task.assigneeId ?? "")}
       options={[
@@ -489,12 +520,12 @@ function AssigneeField(props: FieldProps): ReactElement | null {
 export function TaskFields(props: FieldProps): ReactElement {
   return (
     <div className="props" role="group" aria-label="Details">
-      <DueField {...props} />
-      <DeadlineField {...props} />
+      <PlaceFields {...props} />
       <PriorityField {...props} />
       <AssigneeField {...props} />
-      <PlaceFields {...props} />
       <LabelsField {...props} />
+      <DueField {...props} />
+      <DeadlineField {...props} />
       <RemindersField {...props} />
       <DurationField {...props} />
     </div>

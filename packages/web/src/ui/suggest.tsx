@@ -4,7 +4,6 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -12,6 +11,7 @@ import {
 } from "react";
 
 import {
+  parseTaskLine,
   suggestionsAt,
   withSuggestion,
   type LineContext,
@@ -20,8 +20,15 @@ import {
   type Suggestions,
 } from "@waymark/core";
 
-import { addProject } from "../workspace/index.js";
-import { useController } from "./controller.js";
+import type { WorkspaceState } from "@waymark/sync";
+
+import {
+  acceptsTasks,
+  addProject,
+  addSection,
+  projectIdFor,
+} from "../workspace/index.js";
+import { useController, type Controller } from "./controller.js";
 
 /** What each kind is called, its sigil, and its list. */
 const KINDS: Readonly<
@@ -67,7 +74,7 @@ function SuggestionList(props: {
     root.current
       ?.querySelector("[aria-selected='true']")
       ?.scrollIntoView({ block: "nearest" });
-  }, [active, choices]);
+  }, [active, choices.length]);
   return (
     <div
       ref={root}
@@ -114,6 +121,10 @@ export interface SuggestingLine {
   readonly root: RefObject<HTMLElement | null>;
   /** Whether the task can only go in one place, as a sub-task does. */
   readonly fixedPlace: boolean;
+  /** The project of a task whose line names none; the Inbox when there is none. */
+  readonly projectId: string | null | undefined;
+  /** The project meant when several have the name in the line. */
+  readonly atHand: string | undefined;
 }
 
 /** What a field needs to offer names. */
@@ -138,16 +149,68 @@ function rowAfter(key: string, active: number, count: number): number {
   return (Math.max(active, 0) - 1 + count) % count;
 }
 
-/** What to offer, without places a task cannot go. */
+/** The project the task in a line goes to. */
+function projectOf(line: SuggestingLine, state: WorkspaceState): string {
+  const { projectName } = parseTaskLine(line.text, line.context);
+  const projectId = line.projectId ?? null;
+  return projectIdFor(state, projectName, projectId, line.atHand ?? projectId);
+}
+
+/** Whether a suggestion is for a place the task can go to. */
+function isPlace(kind: SuggestedKind): boolean {
+  return kind === "project" || kind === "section";
+}
+
+/** What to offer, without places a task cannot go or that the reader cannot make. */
 function offered(
-  text: string,
+  line: SuggestingLine,
   caret: number | null,
-  context: LineContext,
-  fixedPlace: boolean,
+  state: WorkspaceState,
 ): Suggestions | null {
-  const found = caret === null ? null : suggestionsAt(text, caret, context);
-  const isPlace = found?.kind === "project" || found?.kind === "section";
-  return fixedPlace && isPlace ? null : found;
+  const found =
+    caret === null ? null : suggestionsAt(line.text, caret, line.context);
+  if (found === null || (line.fixedPlace && isPlace(found.kind))) {
+    return null;
+  }
+  return found.kind === "section" && found.create !== null
+    ? withMakeable(found, acceptsTasks(state, projectOf(line, state)))
+    : found;
+}
+
+/** Sections to offer, with a new one only where the reader may add it. */
+function withMakeable(
+  found: Suggestions,
+  mayMake: boolean,
+): Suggestions | null {
+  if (mayMake) {
+    return found;
+  }
+  return found.names.length === 0 ? null : { ...found, create: null };
+}
+
+/** Make the project or section that was picked; a label is made with its task. Returns whether the line can name it. */
+function make(
+  controller: Controller,
+  line: SuggestingLine,
+  kind: SuggestedKind,
+  name: string,
+): boolean {
+  const context = controller.context();
+  switch (kind) {
+    case "project":
+      return controller.run(
+        addProject(context, name, null),
+        `Added project ${name}`,
+      );
+    case "section":
+      return controller.run(
+        addSection(context, projectOf(line, context.state), name),
+        `Added section ${name}`,
+      );
+    case "label":
+    case "assignee":
+      return true;
+  }
 }
 
 /** The names to offer at the caret, which one is active, and what picking one does. */
@@ -159,11 +222,8 @@ export function useSuggesting(line: SuggestingLine): Suggesting {
   const [caret, setCaret] = useState<number | null>(null);
   const [moved, setMoved] = useState<number | null>(null);
   const caretAfter = useRef<number | null>(null);
-  const suggestions = useMemo(
-    () => offered(text, caret, context, line.fixedPlace),
-    [text, caret, context, line.fixedPlace],
-  );
-  const choices = useMemo(() => choicesOf(suggestions), [suggestions]);
+  const suggestions = offered(line, caret, controller.context().state);
+  const choices = choicesOf(suggestions);
   useLayoutEffect(() => {
     const at = caretAfter.current;
     if (at !== null) {
@@ -176,15 +236,11 @@ export function useSuggesting(line: SuggestingLine): Suggesting {
     setMoved(null);
   };
 
-  const created = ({ name, isNew }: Choice): boolean =>
-    !isNew ||
-    suggestions?.kind !== "project" ||
-    controller.run(
-      addProject(controller.context(), name, null),
-      `Added project ${name}`,
-    );
   const choose = (choice: Choice): void => {
-    if (suggestions !== null && created(choice)) {
+    if (
+      suggestions !== null &&
+      (!choice.isNew || make(controller, line, suggestions.kind, choice.name))
+    ) {
       const next = withSuggestion(
         text,
         suggestions,

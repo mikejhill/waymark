@@ -74,6 +74,7 @@ flowchart LR
 
 - Each field shows its value, or says what can be added. Nothing needs syntax.
 - The list stays visible, and pressing another task switches to it.
+- Each field has a key, such as `d` for the due date, which opens the same menu a press does.
 
 ## 5. Find Something
 
@@ -82,8 +83,10 @@ flowchart LR
   A[Any page] -->|Ctrl K| B[Type a few letters]
   B --> C[Tasks, places, then commands]
   C -->|Enter on a task| D[Its details open]
-  C -->|Run as query| E[Every match as a view] --> F[Save as View]
+  C -->|Run as filter| E[Every match as a list] --> F[Save as Filter]
 ```
+
+- A filter can also be written in the sidebar: a name, then a query such as `today & @home`.
 
 ## 6. Plan the Week
 

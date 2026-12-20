@@ -11,6 +11,7 @@ import {
   homeView,
   isOwner,
   mayEdit,
+  ownFilter,
   rename,
   setArchived,
   setHomeView,
@@ -137,6 +138,52 @@ function PlaceItems(props: ItemsProps): ReactElement {
         <OfferSelect kind={target.kind} id={target.id} state={state} />
       )}
     </>
+  );
+}
+
+/** Rename or delete a filter. */
+function FilterItems(
+  props: ItemsProps & { readonly id: string },
+): ReactElement | null {
+  const controller = useController();
+  const { id, state, close } = props;
+  const filter = ownFilter({ state }, id);
+  if (filter === null) {
+    return null;
+  }
+  return (
+    <div className="menu-part">
+      <InlineInput
+        label="Rename"
+        className="menu-item"
+        placeholder="Filter name"
+        inUse
+        initial={filter.name}
+        onSubmit={(name) => {
+          controller.run(
+            rename(controller.context(), "view", id, name),
+            "Renamed filter",
+          );
+          close();
+        }}
+      />
+      <button
+        type="button"
+        className="menu-item danger"
+        onClick={() => {
+          if (
+            controller.run(
+              trash(controller.context(), "view", id),
+              `Deleted ${filter.name}`,
+            )
+          ) {
+            controller.navigate({ kind: "builtin", id: "inbox" });
+          }
+        }}
+      >
+        Delete filter
+      </button>
+    </div>
   );
 }
 
@@ -321,6 +368,9 @@ function MoreMenu(props: ViewActionsProps): ReactElement | null {
             <div className="menu-part">
               <PlaceItems {...props} close={close} />
             </div>
+          ) : null}
+          {viewRef.kind === "saved" ? (
+            <FilterItems {...props} id={viewRef.id} close={close} />
           ) : null}
           {project === null ? null : (
             <ProjectParts {...props} project={project} close={close} />

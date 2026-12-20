@@ -109,13 +109,17 @@ export function ensureLabels(
   return { commands, names: canonical };
 }
 
-/** The project a line names, else the view's project, else the Inbox. */
-function projectIdFor(
+/**
+ * The project a line names, else the view's project, else the Inbox.
+ * @param atHand - The one meant when several have the name; the view's project unless given.
+ */
+export function projectIdFor(
   state: WorkspaceState,
   name: string | null,
   fallback: string | null,
+  atHand: string | null = fallback,
 ): string {
-  const named = name === null ? undefined : projectNamed(state, name, fallback);
+  const named = name === null ? undefined : projectNamed(state, name, atHand);
   return named?.id ?? fallback ?? inboxOf(state)?.id ?? "";
 }
 

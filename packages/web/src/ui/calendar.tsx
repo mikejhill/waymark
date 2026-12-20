@@ -543,6 +543,7 @@ function AddAt(props: {
     <div className="cal-add">
       <CaptureLine
         context={context}
+        projectId={projectId}
         label={`New Task on ${when}`}
         placeholder={`Add a task on ${when}`}
         inputRef={input}

@@ -1,9 +1,13 @@
-/** @file The sidebar: what is used all day, then projects, labels, and views, with the rest folded away. */
+/** @file The sidebar: what is used all day, then projects, labels, filters, and the library, each of which folds away. */
 
-import { useEffect, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import { compareKeys, type Project, type Team } from "@waymark/core";
-import { progressSettingOf, type WorkspaceState } from "@waymark/sync";
+import {
+  progressSettingOf,
+  type Command,
+  type WorkspaceState,
+} from "@waymark/sync";
 
 import type { SyncStatus } from "../sync/index.js";
 import {
@@ -12,6 +16,8 @@ import {
   archivedProjects,
   contentsOfTeam,
   favoritesOf,
+  foldedParts,
+  foldPart,
   hashOf,
   lookOf,
   mayEdit,
@@ -21,12 +27,14 @@ import {
   todayCount,
   toggleFold,
   unreadNotifications,
+  type SidebarPart,
   type ViewRef,
 } from "../workspace/index.js";
-import { useController } from "./controller.js";
+import { useController, type Controller } from "./controller.js";
 import { Icon, type IconName } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { Logo } from "./logo.js";
+import { NewFilter } from "./new-filter.js";
 import { VERSION } from "./version.js";
 
 /** Sidebar settings. */
@@ -102,7 +110,10 @@ function isPersonal(entity: {
   return (entity.teamId ?? null) === null;
 }
 
-/** The sync state, beside the name: a dot while all is well, and words when not (P3: honest about sync). */
+/** States that come and go by themselves, which a dot tells well enough. */
+const PASSING: readonly SyncStatus["state"][] = ["synced", "queued", "syncing"];
+
+/** The sync state: a dot beside the name, and under it words when something is wrong (P3: honest about sync). */
 function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
   const { status } = props;
   const text: Record<SyncStatus["state"], string> = {
@@ -115,27 +126,86 @@ function SyncLine(props: { readonly status: SyncStatus }): ReactElement {
   };
   return (
     <p
-      className={`sync sync-${status.state}`}
+      className={`sync sync-${status.state}${PASSING.includes(status.state) ? "" : " amiss"}`}
       title={status.message ?? text[status.state]}
       role="status"
     >
       <span className="dot" aria-hidden="true" />
-      <span className={status.state === "synced" ? "visually-hidden" : ""}>
+      <span className={PASSING.includes(status.state) ? "visually-hidden" : ""}>
         {text[status.state]}
       </span>
     </p>
   );
 }
 
-/** Favorite projects, labels, and views, when there are any. */
+/** The mark that says whether what is under a heading shows. */
+function FoldMark(props: { readonly folded: boolean }): ReactElement {
+  return (
+    <span
+      className={`fold-mark${props.folded ? " folded" : ""}`}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** A part of the sidebar: a heading that folds it away, and what is under it. */
+function Part(props: {
+  readonly part: SidebarPart;
+  readonly title: string;
+  readonly state: WorkspaceState;
+  /** The button that adds to it. */
+  readonly add?: ReactNode;
+  /** What stands between the heading and the list while something is added. */
+  readonly form?: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  const controller = useController();
+  const { part, title } = props;
+  const folded = foldedParts(props.state).has(part);
+  return (
+    <nav aria-label={title}>
+      <h2 className="nav-heading">
+        <button
+          type="button"
+          className="fold"
+          aria-expanded={!folded}
+          onClick={() => {
+            controller.run(foldPart(controller.context(), part, !folded), null);
+          }}
+        >
+          <FoldMark folded={folded} />
+          {title}
+        </button>
+        {props.add}
+      </h2>
+      {props.form}
+      {folded ? null : props.children}
+    </nav>
+  );
+}
+
+/** Add something to a part of the sidebar, and show the part if it was folded away. */
+function runIn(
+  controller: Controller,
+  part: SidebarPart,
+  commands: readonly Command[],
+  label: string,
+): void {
+  controller.run(
+    [...commands, ...foldPart(controller.context(), part, false)],
+    label,
+    { silent: true },
+  );
+}
+
+/** Favorite projects, labels, and filters, when there are any. */
 function Favorites(props: SidebarProps): ReactElement | null {
   const places = favoritesOf(props.state);
   if (places.length === 0) {
     return null;
   }
   return (
-    <nav aria-label="Favorites">
-      <h2 className="nav-heading">Favorites</h2>
+    <Part part="favorites" title="Favorites" state={props.state}>
       <ul>
         {places.map((place) => (
           <NavLink
@@ -146,7 +216,7 @@ function Favorites(props: SidebarProps): ReactElement | null {
           />
         ))}
       </ul>
-    </nav>
+    </Part>
   );
 }
 
@@ -177,23 +247,27 @@ function Archived(props: SidebarProps): ReactElement | null {
 function Projects(props: SidebarProps): ReactElement {
   const controller = useController();
   return (
-    <nav aria-label="Projects">
-      <h2 className="nav-heading">
-        Projects
+    <Part
+      part="projects"
+      title="Projects"
+      state={props.state}
+      add={
         <InlineInput
           label="New Project"
           face="+"
           className="quiet plus"
           placeholder="Project name"
           onSubmit={(name) => {
-            controller.run(
+            runIn(
+              controller,
+              "projects",
               addProject(controller.context(), name, null),
               "Added project",
-              { silent: true },
             );
           }}
         />
-      </h2>
+      }
+    >
       <ul>
         {projectTree(props.state).map(({ project, depth }) => (
           <NavLink
@@ -206,7 +280,7 @@ function Projects(props: SidebarProps): ReactElement {
         ))}
       </ul>
       <Archived {...props} />
-    </nav>
+    </Part>
   );
 }
 
@@ -229,13 +303,13 @@ function Fold(props: {
         controller.run(toggleFold(controller.context(), kind, id), null);
       }}
     >
-      <span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
+      <FoldMark folded={collapsed} />
       {kind === "folder" ? <span>{name}</span> : null}
     </button>
   );
 }
 
-/** Everything in a team: loose projects, folders, then its views and labels. */
+/** Everything in a team: loose projects, folders, then its filters and labels. */
 function TeamPlaces(
   props: SidebarProps & { readonly teamId: string },
 ): ReactElement {
@@ -334,65 +408,104 @@ function TeamSection(
   );
 }
 
-/** Labels and saved views outside teams. */
-function LabelsAndViews(props: SidebarProps): ReactElement {
+/** Labels outside teams, with a button to add one. */
+function Labels(props: SidebarProps): ReactElement {
   const controller = useController();
   const labels = [...props.state.label.values()]
     .filter((label) => label.deletedAt === null && isPersonal(label))
     .sort((a, b) => compareKeys(a.order, b.order));
-  const views = [...props.state.view.values()]
-    .filter((view) => view.deletedAt === null && isPersonal(view))
-    .sort((a, b) => compareKeys(a.order, b.order));
   return (
-    <>
-      <nav aria-label="Labels">
-        <h2 className="nav-heading">
-          Labels
-          <InlineInput
-            label="New Label"
-            face="+"
-            className="quiet plus"
-            placeholder="Label name"
-            onSubmit={(name) => {
-              controller.run(
-                addLabel(controller.context(), name.replace(/^@/, "")),
-                "Added label",
-                { silent: true },
-              );
-            }}
+    <Part
+      part="labels"
+      title="Labels"
+      state={props.state}
+      add={
+        <InlineInput
+          label="New Label"
+          face="+"
+          className="quiet plus"
+          placeholder="Label name"
+          onSubmit={(name) => {
+            runIn(
+              controller,
+              "labels",
+              addLabel(controller.context(), name.replace(/^@/, "")),
+              "Added label",
+            );
+          }}
+        />
+      }
+    >
+      <ul>
+        {labels.map((label) => (
+          <NavLink
+            key={label.id}
+            to={{ kind: "label", name: label.name }}
+            current={props.current}
+            label={`@${label.name}`}
           />
-        </h2>
-        <ul>
-          {labels.map((label) => (
-            <NavLink
-              key={label.id}
-              to={{ kind: "label", name: label.name }}
-              current={props.current}
-              label={`@${label.name}`}
-            />
-          ))}
-        </ul>
-      </nav>
-      <nav aria-label="Views" hidden={views.length === 0}>
-        <h2 className="nav-heading">Views</h2>
-        <ul>
-          {views.map((view) => (
-            <NavLink
-              key={view.id}
-              to={{ kind: "saved", id: view.id }}
-              current={props.current}
-              label={view.name}
-            />
-          ))}
-        </ul>
-      </nav>
-    </>
+        ))}
+      </ul>
+    </Part>
   );
 }
 
-/** Places to look back or start over, folded away until opened. */
-function More(props: SidebarProps): ReactElement {
-  const { current } = props;
+/** Filters outside teams, with a button to write one. */
+function Filters(props: SidebarProps): ReactElement {
+  const controller = useController();
+  const [adding, setAdding] = useState(false);
+  const filters = [...props.state.view.values()]
+    .filter((view) => view.deletedAt === null && isPersonal(view))
+    .sort((a, b) => compareKeys(a.order, b.order));
+  return (
+    <Part
+      part="filters"
+      title="Filters"
+      state={props.state}
+      add={
+        adding ? null : (
+          <button
+            type="button"
+            className="quiet plus"
+            aria-label="New Filter"
+            title="New Filter"
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            +
+          </button>
+        )
+      }
+      form={
+        adding ? (
+          <NewFilter
+            onSave={(commands) => {
+              runIn(controller, "filters", commands, "Added filter");
+            }}
+            onClose={() => {
+              setAdding(false);
+            }}
+          />
+        ) : null
+      }
+    >
+      <ul>
+        {filters.map((view) => (
+          <NavLink
+            key={view.id}
+            to={{ kind: "saved", id: view.id }}
+            current={props.current}
+            label={view.name}
+          />
+        ))}
+      </ul>
+    </Part>
+  );
+}
+
+/** What is kept: finished tasks, what happened, templates, and the trash. */
+function Library(props: SidebarProps): ReactElement {
   const places: readonly (readonly [ViewRef, string])[] = [
     [{ kind: "completed" }, "Completed"],
     [{ kind: "history", of: "all", id: "" }, "History"],
@@ -402,29 +515,14 @@ function More(props: SidebarProps): ReactElement {
     [{ kind: "templates" }, "Templates"],
     [{ kind: "trash" }, "Trash"],
   ];
-  const inside = places.some(([to]) => hashOf(to) === hashOf(current));
-  const [open, setOpen] = useState(false);
   return (
-    <nav aria-label="More Places" className="more-places">
-      <button
-        type="button"
-        className="fold"
-        aria-expanded={open || inside}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        <span aria-hidden="true">{open || inside ? "▾" : "▸"}</span>
-        <span>More Places</span>
-      </button>
-      {open || inside ? (
-        <ul>
-          {places.map(([to, label]) => (
-            <NavLink key={label} to={to} current={current} label={label} />
-          ))}
-        </ul>
-      ) : null}
-    </nav>
+    <Part part="library" title="Library" state={props.state}>
+      <ul>
+        {places.map(([to, label]) => (
+          <NavLink key={label} to={to} current={props.current} label={label} />
+        ))}
+      </ul>
+    </Part>
   );
 }
 
@@ -598,8 +696,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
       {teamsOf(props.state).map((team) => (
         <TeamSection key={team.id} {...props} team={team} />
       ))}
-      <LabelsAndViews {...props} />
-      <More {...props} />
+      <Labels {...props} />
+      <Filters {...props} />
+      <Library {...props} />
       <Footer {...props} />
     </aside>
   );

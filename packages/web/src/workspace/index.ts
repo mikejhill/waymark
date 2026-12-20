@@ -6,6 +6,8 @@ export * from "./calendar.js";
 export * from "./comments.js";
 export * from "./date-text.js";
 export * from "./display.js";
+export * from "./filters.js";
+export * from "./field-help.js";
 export * from "./fields.js";
 export * from "./help.js";
 export * from "./history.js";
@@ -25,6 +27,7 @@ export * from "./templates.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
+export * from "./sidebar-parts.js";
 export * from "./text-mode.js";
 export {
   type ActionContext,
@@ -52,6 +55,7 @@ export {
   localDate,
   localMinutes,
   placeAt,
+  projectIdFor,
   queryContextFor,
   removeComment,
   rename,

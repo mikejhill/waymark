@@ -7,16 +7,20 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import {
   acceptsTasks,
-  addView,
+  addFilter,
+  changeFilter,
   commentsOn,
   hashOf,
   localDate,
   mayComment,
   mayEdit,
+  ownFilter,
+  queryProblem,
   setArchived,
   takesTasks,
   type CalendarSpan,
   type DisplayOptions,
+  type FilterResult,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
@@ -49,7 +53,7 @@ export interface ViewPaneProps {
   readonly onTurn: (anchor: PlainDate) => void;
 }
 
-/** The query behind the view, editable for query-backed views. */
+/** The query behind the view, editable for query-backed views. A filter keeps what is changed. */
 function QueryBar(props: {
   readonly view: ResolvedView;
   readonly viewRef: ViewRef;
@@ -59,17 +63,38 @@ function QueryBar(props: {
   if (view.query === "") {
     return null;
   }
+  const run = (result: FilterResult, label: string): void => {
+    if (result.ok) {
+      controller.run(result.commands, label);
+    } else {
+      controller.notify(result.error);
+    }
+  };
+  const change = (query: string): void => {
+    const context = controller.context();
+    if (viewRef.kind === "saved" && ownFilter(context, viewRef.id) !== null) {
+      run(changeFilter(context, viewRef.id, query), "Changed the filter");
+    } else {
+      controller.navigate({ kind: "query", query });
+    }
+  };
   return (
     <div className="query-bar">
       {view.editableQuery ? (
         <InlineInput
           className="query-chip"
           label={view.query}
+          field="Query"
+          inUse
+          problemOf={(query) =>
+            viewRef.kind === "saved"
+              ? queryProblem(controller.context(), query)
+              : null
+          }
           initial={view.query}
           placeholder="today & @home"
-          onSubmit={(query) => {
-            controller.navigate({ kind: "query", query });
-          }}
+          tip="What this view finds. Press to change it."
+          onSubmit={change}
         />
       ) : (
         <code className="query-chip static" title="This view's query">
@@ -78,12 +103,12 @@ function QueryBar(props: {
       )}
       {viewRef.kind === "query" && view.error === null ? (
         <InlineInput
-          label="Save as View"
-          placeholder="View name"
+          label="Save as Filter"
+          placeholder="Filter name"
           onSubmit={(name) => {
-            controller.run(
-              addView(controller.context(), name, view.query),
-              "Saved view",
+            run(
+              addFilter(controller.context(), name, view.query),
+              "Saved filter",
             );
           }}
         />

@@ -1,6 +1,6 @@
 /** @file A button that turns into a one-line input, for naming things without a dialog. */
 
-import { useState, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 
 import { useFocusOnMount } from "./focus.js";
 
@@ -12,6 +12,14 @@ export interface InlineInputProps {
   readonly placeholder: string;
   readonly initial?: string;
   readonly className?: string;
+  /** What the button's tooltip says, when its text is not enough. */
+  readonly tip?: string;
+  /** What the input is called, when the button's text is what it holds. */
+  readonly field?: string;
+  /** Why a value cannot be used, or null. The input stays open and says so. */
+  readonly problemOf?: (value: string) => string | null;
+  /** Whether the value it opened with is already in use, so entering it again changes nothing. */
+  readonly inUse?: boolean;
   /** Called with the trimmed, non-empty value. */
   readonly onSubmit: (value: string) => void;
 }
@@ -26,7 +34,9 @@ export function InlineInput(props: InlineInputProps): ReactElement {
         type="button"
         className={props.className ?? "quiet"}
         aria-label={props.face === undefined ? undefined : props.label}
-        title={props.face === undefined ? undefined : props.label}
+        title={
+          props.tip ?? (props.face === undefined ? undefined : props.label)
+        }
         onClick={() => {
           setValue(props.initial ?? "");
           setEditing(true);
@@ -58,15 +68,32 @@ function EditingInput(
 ): ReactElement {
   const ref = useFocusOnMount<HTMLInputElement>();
   const { value, onDone } = props;
-  return (
+  const [problem, setProblem] = useState<string | null>(null);
+  const problemId = useId();
+  const [opened] = useState(value);
+  const submit = (): void => {
+    if (props.inUse === true && value.trim() === opened.trim()) {
+      onDone();
+      return;
+    }
+    const wrong = props.problemOf?.(value.trim()) ?? null;
+    setProblem(wrong);
+    if (wrong === null) {
+      props.onSubmit(value.trim());
+      onDone();
+    }
+  };
+  const input = (
     <input
       ref={ref}
       className="inline-input"
-      aria-label={props.label}
+      aria-label={props.field ?? props.label}
+      aria-describedby={problem === null ? undefined : problemId}
       placeholder={props.placeholder}
       value={value}
       onChange={(event) => {
         props.onChange(event.target.value);
+        setProblem(null);
       }}
       onBlur={onDone}
       onKeyDown={(event) => {
@@ -74,12 +101,21 @@ function EditingInput(
           return;
         }
         if (event.key === "Enter" && value.trim() !== "") {
-          props.onSubmit(value.trim());
-          onDone();
+          submit();
         } else if (event.key === "Escape") {
           onDone();
         }
       }}
     />
+  );
+  return problem === null ? (
+    input
+  ) : (
+    <>
+      {input}
+      <p id={problemId} className="query-error" role="alert">
+        {problem}
+      </p>
+    </>
   );
 }

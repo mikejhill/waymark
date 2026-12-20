@@ -1,0 +1,70 @@
+/** @file Tests for the sidebar's foldable parts and for filters kept under a name. */
+
+import { describe, expect, it } from "vitest";
+
+import {
+  addFilter,
+  changeFilter,
+  fieldTip,
+  foldedParts,
+  foldPart,
+  ownFilter,
+} from "../src/workspace/index.js";
+import { Workspace } from "./workspace-fixtures.js";
+
+describe("foldPart", () => {
+  it("folds only the library until someone chooses", () => {
+    expect([...foldedParts(new Workspace().state)]).toEqual(["library"]);
+  });
+
+  it("folds parts and shows them again, and remembers none being folded", () => {
+    const ws = new Workspace();
+    ws.run(foldPart(ws.context(), "labels", true));
+    expect(foldedParts(ws.state)).toEqual(new Set(["library", "labels"]));
+    ws.run(foldPart(ws.context(), "library", false));
+    ws.run(foldPart(ws.context(), "labels", false));
+    expect(foldedParts(ws.state).has("library")).toBe(false);
+    expect(foldedParts(ws.state).has("labels")).toBe(false);
+  });
+
+  it("has nothing to do for a part that is already that way", () => {
+    expect(foldPart(new Workspace().context(), "projects", false)).toEqual([]);
+  });
+});
+
+describe("filters", () => {
+  it("keeps a query under a name, and changes what it finds", () => {
+    const ws = new Workspace();
+    const added = addFilter(ws.context(), " Soon ", "next 7 days ");
+    expect(added.ok).toBe(true);
+    ws.run(added.ok ? added.commands : []);
+    const [filter] = [...ws.state.view.values()];
+    expect(filter).toMatchObject({ name: "Soon", query: "next 7 days" });
+    const id = filter?.id ?? "";
+    const changed = changeFilter(ws.context(), id, "today | overdue");
+    ws.run(changed.ok ? changed.commands : []);
+    expect(ownFilter(ws.context(), id)?.query).toBe("today | overdue");
+  });
+
+  it.each([
+    ["", "today", /name/],
+    ["x".repeat(61), "today", /60 characters/],
+    ["Soon", " ", /what to find/],
+    ["Soon", "today & (", /./],
+    ["Soon", `search: ${"x".repeat(1017)}`, /1024 characters/],
+  ])("says what is wrong with %j and %j", (name, query, problem) => {
+    const result = addFilter(new Workspace().context(), name, query);
+    expect(result.ok ? "" : result.error).toMatch(problem);
+  });
+
+  it("has none to change for an id that is not there", () => {
+    expect(ownFilter(new Workspace().context(), "nothing")).toBeNull();
+  });
+});
+
+describe("fieldTip", () => {
+  it("says what a field is for, and the key that goes to it", () => {
+    expect(fieldTip("deadline")).toMatch(/last day.*Key: Shift D$/);
+    expect(fieldTip("duration")).not.toContain("Key");
+  });
+});

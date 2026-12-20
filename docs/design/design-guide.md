@@ -40,7 +40,8 @@ or without an icon beside it.
 
 ### G6. Stay on the Page
 
-Nothing covers the work unless it is brief and starts from the keyboard: search and quick add.
+Nothing covers the work unless it is brief and starts from the keyboard: search, quick add, and
+the list of shortcuts. Closing it leaves the page and the focus as they were.
 Choices open in a small menu beside what they change. Everything larger is a page with an address
 or a panel beside the list. There are no modal dialogs.
 
@@ -89,24 +90,24 @@ tokens, and addresses.
 
 ## Components
 
-| Component     | Rules                                                                                                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Button        | Plain: a soft fill, no border. Quiet: no fill until the pointer is over it. Main: filled with the accent, one per surface. Destructive: danger text, last in its group. |
-| Field         | A 1 px edge, the accent when focused.                                                                                                                                   |
-| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it.                                                    |
-| Task row      | Checkbox, title, then one quiet line of details. Hover tints it; selected rows have the accent tint and a straight edge.                                                |
-| Checkbox      | An 18 px square with a faint check; its outline carries the priority.                                                                                                   |
-| Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                                                     |
-| Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                                                        |
-| Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                    |
-| Sidebar       | Brand, search, bell; Add Task; places; projects, labels, views; More; then Settings and Help.                                                                           |
-| Notice        | One line of text in place, with its action beside it.                                                                                                                   |
-| Toast         | At the bottom left: what happened, Undo, and a Close icon. A finger can swipe it away.                                                                                  |
+| Component     | Rules                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button        | Plain: a soft fill, no border. Quiet: no fill until the pointer is over it. Main: filled with the accent, one per surface. Destructive: danger text, last in its group.                                                                                                                                             |
+| Field         | A 1 px edge, the accent when focused.                                                                                                                                                                                                                                                                               |
+| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it. Its tooltip says what it is for, and its key. In order: project, section, priority, assignee, labels, due date, deadline, reminders. Duration shows only for a task with a time or a duration. |
+| Task row      | Checkbox, title, then one quiet line of details, with a hairline between neighbors. Hover tints it; selected rows have the accent tint and a straight edge. The selected row the keys act on has an accent outline and a stronger tint.                                                                             |
+| Checkbox      | An 18 px square with a faint check; its outline carries the priority.                                                                                                                                                                                                                                               |
+| Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                                                                                                                                                                                                 |
+| Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                                                                                                                                                                                                    |
+| Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                                                                                                                                                                |
+| Sidebar       | Brand, search, bell; Add Task; places; then parts that fold under their headings: favorites, projects, labels, filters, and the library (what is finished, kept, or deleted); then Settings and Help. What is added is typed on a line under its heading.                                                           |
+| Notice        | One line of text in place, with its action beside it.                                                                                                                                                                                                                                                               |
+| Toast         | In the bottom left corner of the page, beside the bulk bar, and above it only where there is no room: what happened, Undo, and a Close icon. A finger can swipe it away.                                                                                                                                            |
 
 ## Words
 
 - One term for each thing. People **select** tasks, **schedule** them, **complete** them, and
-  **archive** projects. They never "mark" or "clear marks".
+  **archive** projects. They never "mark" or "clear marks". A query kept under a name is a **filter**.
 - Title Case for titles, buttons, labels, and status values; sentence case for menu items,
   hints, errors, and empty states.
 - A hint says what to do, not how the app works.

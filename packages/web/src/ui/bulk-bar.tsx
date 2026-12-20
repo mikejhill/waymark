@@ -27,6 +27,8 @@ import { Menu } from "./menu.js";
 export interface BulkBarProps {
   readonly marked: readonly Task[];
   readonly state: WorkspaceState;
+  /** Whether something is open over the page, which the bar is then part of. */
+  readonly inert: boolean;
   readonly onMarkAll: () => void;
   readonly onClear: () => void;
 }
@@ -35,10 +37,16 @@ export interface BulkBarProps {
 function Action(props: {
   readonly icon: IconName;
   readonly label: string;
+  readonly tip: string;
   readonly onPress: () => void;
 }): ReactElement {
   return (
-    <button type="button" className="bulk-action" onClick={props.onPress}>
+    <button
+      type="button"
+      className="bulk-action"
+      title={props.tip}
+      onClick={props.onPress}
+    >
       <Icon name={props.icon} />
       {props.label}
     </button>
@@ -84,7 +92,12 @@ export function BulkBar(props: BulkBarProps): ReactElement {
   };
   const menu = { className: "bulk-action", up: true } as const;
   return (
-    <div className="bulk-bar" role="toolbar" aria-label="Bulk Actions">
+    <div
+      className="bulk-bar"
+      role="toolbar"
+      aria-label="Bulk Actions"
+      inert={props.inert}
+    >
       <div className="bulk-head">
         <span className="bulk-count" role="status">
           {String(marked.length)} Selected
@@ -100,11 +113,20 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="check"
           label="Complete"
+          tip="Complete them all. Key: C"
           onPress={() => {
             apply((context) => bulkComplete(context, marked));
           }}
         />
-        <Menu {...menu} icon="calendar" label="Schedule" title="Schedule" wide>
+        <Menu
+          {...menu}
+          icon="calendar"
+          label="Schedule"
+          title="Schedule"
+          field="due"
+          tip="Give them all a due date. Key: D"
+          wide
+        >
           {() => (
             <DatePicker
               label="Due Date"
@@ -118,7 +140,13 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             />
           )}
         </Menu>
-        <Menu {...menu} icon="flag" label="Priority" title="Priority">
+        <Menu
+          {...menu}
+          icon="flag"
+          label="Priority"
+          title="Priority"
+          tip="Give them all a priority. Keys: 1 – 4"
+        >
           {() => (
             <Choices
               items={PRIORITIES.map((value) => [
@@ -134,7 +162,14 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             />
           )}
         </Menu>
-        <Menu {...menu} icon="folder" label="Move" title="Move To">
+        <Menu
+          {...menu}
+          icon="folder"
+          label="Move"
+          title="Move To"
+          field="project"
+          tip="Move them to a project. Key: P"
+        >
           {() => (
             <Choices
               items={projectChoices(state).map(({ id, name }) => [id, name])}
@@ -144,7 +179,14 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             />
           )}
         </Menu>
-        <Menu {...menu} icon="tag" label="Label" title="Add a Label">
+        <Menu
+          {...menu}
+          icon="tag"
+          label="Label"
+          title="Add a Label"
+          field="labels"
+          tip="Give them all a label. Key: L"
+        >
           {() => (
             <LabelPicker
               state={state}
@@ -158,6 +200,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="trash"
           label="Delete"
+          tip="Move them to the trash. Key: Delete"
           onPress={() => {
             apply((context) => bulkDelete(context, marked));
           }}

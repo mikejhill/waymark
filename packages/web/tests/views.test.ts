@@ -177,7 +177,7 @@ describe("resolveView", () => {
     ]);
     expect(
       resolveView(ws.state, { kind: "saved", id: "gone" }, ws.now).title,
-    ).toBe("Missing View");
+    ).toBe("Missing Filter");
   });
 
   it("reports query errors with their position", () => {

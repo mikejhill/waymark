@@ -247,16 +247,16 @@ describe("keyboard moves", () => {
     expect(outdent(ws.context(), ws.task("A"))).toEqual([]);
   });
 
-  it("maps Alt with an arrow to a move", () => {
-    const alt = (key: string): ReturnType<typeof actionFor> =>
-      actionFor({ key, ctrl: false, alt: true }, false);
-    expect(alt("ArrowUp")).toBe("moveUp");
-    expect(alt("ArrowDown")).toBe("moveDown");
-    expect(alt("ArrowRight")).toBe("indent");
-    expect(alt("ArrowLeft")).toBe("outdent");
-    expect(alt("x")).toBeNull();
+  it("maps Ctrl with an arrow to a move, and leaves Alt to the browser", () => {
+    const ctrl = (key: string, alt = false): ReturnType<typeof actionFor> =>
+      actionFor({ key, ctrl: true, alt }, false);
+    expect(ctrl("ArrowUp")).toBe("moveUp");
+    expect(ctrl("ArrowDown")).toBe("moveDown");
+    expect(ctrl("ArrowRight")).toBe("indent");
+    expect(ctrl("ArrowLeft")).toBe("outdent");
+    expect(ctrl("ArrowUp", true)).toBeNull();
     expect(
-      actionFor({ key: "ArrowUp", ctrl: true, alt: true }, false),
+      actionFor({ key: "ArrowLeft", ctrl: false, alt: true }, false),
     ).toBeNull();
   });
 });

@@ -42,13 +42,14 @@ export interface DisplayMenuProps {
 /** A labeled select. */
 function Choice<T extends string>(props: {
   readonly label: string;
+  readonly tip: string;
   readonly value: T;
   readonly choices: readonly (readonly [T, string])[];
   readonly disabled?: boolean;
   readonly onChange: (value: T) => void;
 }): ReactElement {
   return (
-    <label className="field">
+    <label className="field" title={props.tip}>
       <span>{props.label}</span>
       <select
         value={props.value}
@@ -113,6 +114,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
         <div className="menu-options">
           <Choice
             label="Layout"
+            tip="A list, a board, a table, or a calendar."
             value={options.layout}
             choices={[
               ["list", "List"],
@@ -128,6 +130,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Group By"
+            tip="What the headings between tasks stand for."
             value={options.grouping}
             // Without shared projects every task is the user's own.
             choices={GROUPINGS.filter(
@@ -142,6 +145,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Sort By"
+            tip="The order of the tasks under each heading."
             value={options.sorting}
             choices={SORTINGS}
             onChange={(sorting) => {
@@ -150,6 +154,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Direction"
+            tip="Which end of that order comes first."
             value={options.descending ? "descending" : "ascending"}
             choices={[
               ["ascending", "Ascending"],
@@ -160,7 +165,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
               save({ descending: direction === "descending" });
             }}
           />
-          <label className="toggle">
+          <label className="toggle" title="Lists finished tasks, too.">
             <input
               type="checkbox"
               checked={options.showCompleted}

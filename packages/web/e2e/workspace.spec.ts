@@ -10,6 +10,7 @@ import {
   blur,
   capture,
   invite,
+  library,
   more,
   newProject,
   settings,
@@ -127,8 +128,7 @@ test("UX-06 deleted tasks go to the Trash and can be restored", async ({
     .click();
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("button", { name: "More Places" }).click();
-  await page.getByRole("link", { name: "Trash" }).click();
+  await library(page, "Trash");
   await page
     .locator("li.task", { hasText: "Old errand" })
     .getByRole("button", { name: "Restore" })
@@ -162,33 +162,33 @@ test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help"
   ).toHaveCount(0);
   await page.keyboard.press("c");
   await expect(row).toHaveCount(0);
+  const keys = page.getByRole("dialog", { name: "Keyboard Shortcuts" });
   await page.keyboard.press("?");
-  await expect(
-    page
-      .getByRole("main", { name: "Help" })
-      .getByText("Complete the Selected Tasks"),
-  ).toBeInViewport();
+  await expect(keys.getByText("Complete the Selected Tasks")).toBeInViewport();
+  await page.keyboard.press("?");
+  await expect(keys).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/inbox$/);
   await page.keyboard.press("g");
   await page.keyboard.press("t");
   await expect(page).toHaveURL(/#\/today$/);
 });
 
-test("UX-08 the palette runs a query that can be saved as a view", async ({
+test("UX-08 the palette runs a query that can be saved as a filter", async ({
   page,
 }) => {
   await signIn(page);
   await page.keyboard.press("Control+k");
   const search = page.getByRole("textbox", { name: "Search or Run a Command" });
   await search.fill("#Home & p1");
-  await page.getByRole("button", { name: /Run as Query/ }).click();
+  await page.getByRole("button", { name: /Run as Filter/ }).click();
   await expect(page.locator("li.task", { hasText: "Pay rent" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Save as View" }).click();
+  await page.getByRole("button", { name: "Save as Filter" }).click();
   await page
-    .getByRole("textbox", { name: "Save as View" })
+    .getByRole("textbox", { name: "Save as Filter" })
     .fill("Urgent at Home");
-  await page.getByRole("textbox", { name: "Save as View" }).press("Enter");
+  await page.getByRole("textbox", { name: "Save as Filter" }).press("Enter");
   await page
-    .getByRole("navigation", { name: "Views" })
+    .getByRole("navigation", { name: "Filters" })
     .getByRole("link", { name: "Urgent at Home" })
     .click();
   await expect(page.locator("li.task", { hasText: "Pay rent" })).toHaveCount(1);
@@ -311,8 +311,7 @@ test("UX-16 completed tasks are listed by day and can be reopened", async ({
   await page
     .getByRole("checkbox", { name: "Complete Finish the fence" })
     .click();
-  await page.getByRole("button", { name: "More Places" }).click();
-  await page.getByRole("link", { name: "Completed" }).click();
+  await library(page, "Completed");
   const row = page.locator("li.task", { hasText: "Finish the fence" });
   await expect(row.getByRole("checkbox")).toHaveAttribute(
     "aria-checked",
@@ -343,7 +342,9 @@ test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", asyn
   ).toBeVisible();
   await more(page, "Set as home");
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Unfavorite", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Set as home" })).toHaveCount(
     0,
   );
@@ -861,7 +862,7 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
   await blur(page);
   await body("Move one").click();
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Alt+ArrowUp");
+  await page.keyboard.press("Control+ArrowUp");
   await expect(titles).toHaveText(["Move one", "Move two"]);
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page
@@ -1518,7 +1519,7 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   page,
 }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "More Places" }).click();
+  await library(page, "History");
   const nav = page.getByRole("link", { name: "Progress", exact: true });
   await expect(page.getByRole("link", { name: "History" })).toBeVisible();
   await expect(nav).toHaveCount(0);
@@ -1570,8 +1571,7 @@ test("UX-36 a project can be kept as a template and started again, and goes in a
   await page.getByRole("button", { name: "Save as template" }).click();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
-  await page.getByRole("button", { name: "More Places" }).click();
-  await page.getByRole("link", { name: "Templates" }).click();
+  await library(page, "Templates");
   const card = page.getByRole("listitem", { name: "Canoe Week" });
   await card.getByText("2 tasks").click();
   await expect(card.locator("pre")).toHaveText(
@@ -2200,10 +2200,18 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   await sail.hover();
   await page.keyboard.press("Delete");
   await expect(sail).toHaveCount(0);
+  // Nor does the task open elsewhere take the key meant for it.
+  await capture(page, "Jib sheet");
+  await page
+    .locator(".view li.task", { hasText: "Jib sheet" })
+    .locator(".task-body")
+    .click();
+  await expect(details).toBeVisible();
   await page.goto("/#/trash");
   await sail.hover();
   await page.keyboard.press("1");
   await expect(sail).toHaveClass(/prio-4/);
+  await expect(details.getByLabel("Priority")).toHaveValue("4");
 });
 
 test("UX-61 keys go on from what they changed last", async ({ page }) => {
@@ -2573,4 +2581,253 @@ test("UX-66 Waymark speaks HTTPS and nothing else", async ({
   ]);
   const plain = (baseURL ?? "").replace("https:", "http:");
   await expect(page.request.get(`${plain}/api/health`)).rejects.toThrow();
+});
+
+test("UX-67 parts of the sidebar fold away, and a name is typed under its heading", async ({
+  page,
+}) => {
+  await signIn(page);
+  for (const [part, add] of [
+    ["Projects", "New Project"],
+    ["Labels", "New Label"],
+  ] as const) {
+    const nav = page.getByRole("navigation", { name: part });
+    const heading = nav.getByRole("button", { name: part });
+    await nav.getByRole("button", { name: add }).click();
+    const field = await nav.getByRole("textbox", { name: add }).boundingBox();
+    const above = await heading.boundingBox();
+    expect(field?.y).toBeGreaterThanOrEqual(
+      (above?.y ?? 0) + (above?.height ?? 0),
+    );
+    await page.keyboard.press("Escape");
+  }
+
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  const heading = projects.getByRole("button", { name: "Projects" });
+  await newProject(page, "Foldaway");
+  await heading.click();
+  await expect(projects.getByRole("link", { name: "Foldaway" })).toHaveCount(0);
+  await synced(page);
+  await page.reload();
+  await expect(heading).toHaveAttribute("aria-expanded", "false");
+  // Adding shows the part again, so what was added can be seen.
+  await newProject(page, "Unfolded");
+  await expect(projects.getByRole("link", { name: "Foldaway" })).toBeVisible();
+});
+
+test("UX-68 a filter is written, changed, renamed, and deleted", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Renew the passport p1 @papers");
+  await capture(page, "File the receipts @papers");
+  const filters = page.getByRole("navigation", { name: "Filters" });
+  await filters.getByRole("button", { name: "New Filter" }).click();
+  await page.keyboard.type("Papers First");
+  await page.getByRole("textbox", { name: "Query" }).fill("@papers & (");
+  await page.keyboard.press("Enter");
+  await expect(filters.getByRole("alert")).toBeVisible();
+  await page.getByRole("textbox", { name: "Query" }).fill("@papers & p1");
+  await page.keyboard.press("Enter");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText(/Papers First/);
+  await expect(page.locator("main li.task")).toHaveText([/Renew the passport/]);
+
+  await page.getByRole("button", { name: "@papers & p1" }).click();
+  // A query that cannot be read stays in the field, with the reason.
+  const query = page.getByRole("textbox", { name: "Query" });
+  await query.fill("@papers & (");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await expect(query).toHaveValue("@papers & (");
+  await query.fill("@papers");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main li.task")).toHaveCount(2);
+  await synced(page);
+  await page.reload();
+  await expect(page.locator("main li.task")).toHaveCount(2);
+
+  await more(page, "Rename");
+  await page.getByRole("textbox", { name: "Rename" }).fill("Paperwork");
+  await page.keyboard.press("Enter");
+  await expect(filters.getByRole("link", { name: "Paperwork" })).toBeVisible();
+  await more(page, "Delete filter");
+  await expect(filters.getByRole("link", { name: "Paperwork" })).toHaveCount(0);
+});
+
+test("UX-69 a section that does not exist is made while a task is typed", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Rowing Club");
+  await page.goto("/#/inbox");
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.pressSequentially("Varnish the oars #Rowing Club /Winter Work");
+  await page
+    .getByRole("option", { name: "Create section “Winter Work”" })
+    .click();
+  await expect(line).toBeFocused();
+  await line.press("Enter");
+  await page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Rowing Club" })
+    .click();
+  await expect(page.getByRole("region", { name: "Winter Work" })).toContainText(
+    "Varnish the oars",
+  );
+});
+
+test("UX-70 keys reach every field of the open task, and each field says what it is for", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Keyholes");
+  await capture(page, "Cut a spare key");
+  await page.locator("li.task .task-body").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  await expect(panel).toBeVisible();
+
+  // The hierarchy first, then what matters, then when.
+  const fields = await panel
+    .locator("[data-field]")
+    .evaluateAll((all) => all.map((one) => one.getAttribute("data-field")));
+  expect(fields.filter((one) => one !== "title")).toEqual([
+    "project",
+    "priority",
+    "labels",
+    "due",
+    "deadline",
+    "reminders",
+  ]);
+
+  await page.keyboard.press("d");
+  await page.keyboard.type("tomorrow");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByRole("button", { name: /^Due Date/ })).toContainText(
+    "Tomorrow",
+  );
+  await page.keyboard.press("Shift+D");
+  await page.keyboard.type("in 5 days");
+  await page.keyboard.press("Enter");
+  await expect(
+    panel.getByRole("button", { name: /^Deadline/ }),
+  ).not.toContainText("None");
+  await page.keyboard.press("l");
+  await page.keyboard.type("metalwork");
+  await page.keyboard.press("Enter");
+  await expect(
+    panel.getByRole("button", { name: "Remove @metalwork" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await expect(panel.getByLabel("Priority")).toHaveValue("1");
+  await page.keyboard.press("e");
+  await expect(panel.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("s");
+  await expect(
+    page.getByText("This project has no sections yet."),
+  ).toBeVisible();
+
+  // The keys stay with the open task on another page, where nothing is selected.
+  await page.goto("/#/notifications");
+  await page.mouse.move(700, 5);
+  await page.keyboard.press("2");
+  await expect(panel.getByLabel("Priority")).toHaveValue("2");
+  await page.keyboard.press("r");
+  await expect(panel.locator(".menu-card")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  for (const [name, says] of [
+    ["Due Date", /The day you plan to do it/],
+    ["Deadline", /The last day it can be done/],
+  ] as const) {
+    await expect(
+      panel.getByTitle(says).filter({ hasText: name }).first(),
+    ).toBeVisible();
+  }
+});
+
+test("UX-71 the shortcuts open over the page and leave it as it was", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Cheat Sheet");
+  await capture(page, "Learn one key");
+  await page.locator("li.task .task-body").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  await expect(panel).toBeVisible();
+  const before = page.url();
+  await page.keyboard.press("?");
+  const keys = page.getByRole("dialog", { name: "Keyboard Shortcuts" });
+  await expect(keys).toBeVisible();
+  // Keys belong to the list while it is open.
+  await page.keyboard.press("c");
+  await page.keyboard.press("Escape");
+  await expect(keys).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(page.locator("main li.task")).toHaveCount(1);
+  expect(page.url()).toBe(before);
+});
+
+test("UX-72 tasks in a list are told apart, and so is the one the keys act on", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await newProject(page, "Fence Line");
+  for (const title of ["Post one", "Post two", "Post three"]) {
+    await capture(page, title);
+  }
+  await blur(page);
+  const rows = page.locator("main li.task .task-row, main li.task");
+  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+  const look = async (
+    title: string,
+  ): Promise<readonly [string, string, string]> =>
+    page
+      .locator("main .task", { hasText: title })
+      .last()
+      .evaluate((row) => {
+        const { borderTopWidth, boxShadow, backgroundColor } =
+          getComputedStyle(row);
+        return [borderTopWidth, boxShadow, backgroundColor] as const;
+      });
+  expect((await look("Post two"))[0]).toBe("1px");
+
+  await page.mouse.move(700, 5);
+  for (const title of ["Post one", "Post two"]) {
+    await page
+      .locator("main .task", { hasText: title })
+      .last()
+      .locator(".task-body")
+      .click({ modifiers: ["Control"] });
+  }
+  const [, ring, tint] = await look("Post two");
+  const [, otherRing, otherTint] = await look("Post one");
+  expect(ring).not.toBe(otherRing);
+  expect(tint).not.toBe(otherTint);
+
+  // A menu opened with a key takes the keys after it, and the list of keys covers the bar.
+  await page.keyboard.press("p");
+  const bar = page.locator(".bulk-bar");
+  await expect(bar.locator(".menu-card button").first()).toBeFocused();
+  await page.keyboard.press("c");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(bar.locator(".menu-card")).toHaveCount(0);
+  await expect(bar).toContainText("2 Selected");
+  await page.keyboard.press("?");
+  await expect(bar).toHaveAttribute("inert");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("main li.task")).toHaveCount(3);
+
+  // What was done is said in the corner, beside the bar and not above it.
+  await page.keyboard.press("2");
+  const toast = page.locator(".toast");
+  await expect(toast).toBeVisible();
+  const box = await toast.boundingBox();
+  expect(800 - (box?.y ?? 0) - (box?.height ?? 0)).toBeLessThanOrEqual(24);
+  expect((box?.x ?? 0) - 248).toBeLessThanOrEqual(24);
 });

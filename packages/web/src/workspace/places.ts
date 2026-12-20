@@ -25,7 +25,7 @@ function ordered<
     .sort((a, b) => compareKeys(a.order, b.order));
 }
 
-/** Everywhere the app can open: the built-in views, then projects, labels, and saved views. */
+/** Everywhere the app can open: the built-in views, then projects, labels, and filters. */
 export function placesOf(state: WorkspaceState): Place[] {
   const live = <
     T extends { readonly deletedAt: string | null; readonly order: string },
@@ -66,7 +66,7 @@ export function placesOf(state: WorkspaceState): Place[] {
   ];
 }
 
-/** Favorite projects, labels, and saved views, in that order. */
+/** Favorite projects, labels, and filters, in that order. */
 export function favoritesOf(state: WorkspaceState): Place[] {
   const projects = ordered(state.project)
     .filter((project) => project.archivedAt === null)

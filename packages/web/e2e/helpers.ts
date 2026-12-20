@@ -107,6 +107,16 @@ export async function newProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
+/** Go to a page in the sidebar's library, which is folded away until someone opens it. */
+export async function library(page: Page, name: string): Promise<void> {
+  const part = page.getByRole("navigation", { name: "Library" });
+  const heading = part.getByRole("button", { name: "Library" });
+  if ((await heading.getAttribute("aria-expanded")) === "false") {
+    await heading.click();
+  }
+  await part.getByRole("link", { name, exact: true }).click();
+}
+
 /** Leave any text field so the keyboard map receives keys. */
 export async function blur(page: Page): Promise<void> {
   await page.evaluate(() => {

@@ -9,6 +9,7 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import { flushSync } from "react-dom";
 
 import {
   sameDate,
@@ -54,6 +55,7 @@ import {
   type BulkResult,
   type DisplayOptions,
   type ResolvedView,
+  type KeyedField,
   type ShortcutAction,
   calendarDates,
   calendarDays,
@@ -82,7 +84,9 @@ import { NotificationsPane, ReminderAlert } from "./notifications.js";
 import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
 import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
+import { reachField, whyAbsent } from "./reach-field.js";
 import { SettingsPane } from "./settings-pane.js";
+import { ShortcutsList } from "./shortcuts-list.js";
 import { deviceTimeZone } from "./time-zone.js";
 import { HelpPane } from "./help-pane.js";
 import { HistoryPane } from "./history-pane.js";
@@ -141,6 +145,40 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** True when the focus is in an open menu, or on the button that opened it. */
+function isInMenu(target: EventTarget | null): boolean {
+  const menu = target instanceof Element ? target.closest(".menu") : null;
+  return (menu?.querySelector(".menu-card") ?? null) !== null;
+}
+
+/** True when a key press is for what has the focus, or for the browser. */
+function isTaken(event: KeyboardEvent, pointing: Pointing): boolean {
+  return (
+    // As a month does with the arrows.
+    event.defaultPrevented ||
+    // On a Mac, Command with an arrow goes back and forward.
+    (event.metaKey && event.key.startsWith("Arrow")) ||
+    isInMenu(event.target) ||
+    pressesControl(event, pointing)
+  );
+}
+
+/** What a key press asks for, or null when it is for something else. */
+function actionOf(
+  event: KeyboardEvent,
+  afterG: boolean,
+  pointing: Pointing,
+): ShortcutAction | null {
+  if (isTaken(event, pointing)) {
+    return null;
+  }
+  const ctrl = event.ctrlKey || event.metaKey;
+  const action = actionFor({ key: event.key, ctrl, alt: event.altKey }, afterG);
+  // In a field only Search is at hand: every other key has a meaning of its own there.
+  const isFree = !isTyping(event.target) || (ctrl && action === "palette");
+  return isFree ? action : null;
+}
+
 /** True when Enter is for the control that has the focus, which it presses. A task pointed at since comes before one pressed earlier. */
 function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
   if (event.key !== "Enter" || !(event.target instanceof Element)) {
@@ -153,7 +191,7 @@ function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
   );
 }
 
-/** The selected task: one in the list, or a sub-task of the open one, which the list may not show. */
+/** The selected task: one in the list, or the open one or a sub-task of it, which the list may not show. */
 function selectedOf(
   id: string | null,
   visible: readonly Task[],
@@ -166,8 +204,8 @@ function selectedOf(
   const task = state.task.get(id);
   const inPanel =
     openId !== null &&
-    task?.parentId === openId &&
-    task.deletedAt === null &&
+    (id === openId || task?.parentId === openId) &&
+    task?.deletedAt === null &&
     task.completedAt === null;
   return visible.find((each) => each.id === id) ?? (inPanel ? task : undefined);
 }
@@ -375,9 +413,23 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [viewRef, navigate] = useViewRef(leaveView);
   const [drafts] = useState(() => new Drafts());
   const [openId, setOpenId] = useState(taskFromAddress);
-  useOpenFromNotification(setOpenId);
+  // The task that opens is the one the keys act on, wherever it was opened from.
+  const openTaskById = useCallback(
+    (taskId: string | null) => {
+      setOpenId(taskId);
+      if (taskId !== null) {
+        setSelectedId(taskId);
+        if (pointing.taskId !== taskId) {
+          pointing.clear();
+        }
+      }
+    },
+    [pointing],
+  );
+  useOpenFromNotification(openTaskById);
   const [palette, setPalette] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [listingKeys, setListingKeys] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   // Each message has its own, also right after another: its time and its swipe start afresh.
   const toastId = useRef(0);
@@ -468,7 +520,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         return true;
       },
       navigate,
-      openTask: setOpenId,
+      openTask: openTaskById,
       selectTask: setSelectedId,
       toggleMark: (taskId) => {
         setMarks((current) => toggled(current, taskId));
@@ -493,6 +545,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       navigate,
       notify,
       leave,
+      openTaskById,
       props.upload,
       props.push,
       props.mail,
@@ -543,32 +596,26 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     undo,
     setPalette,
     setAdding,
-    setOpenId,
+    setListingKeys,
+    openId,
+    setOpenId: openTaskById,
   });
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
 
-  const panelOpen = palette || adding;
+  const panelOpen = [palette, adding, listingKeys].includes(true);
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      const press = {
-        key: event.key,
-        ctrl: event.ctrlKey || event.metaKey,
-        alt: event.altKey,
-      };
-      if (
-        // What has the focus took the key, as a month does with the arrows.
-        event.defaultPrevented ||
-        panelOpen ||
-        (isTyping(event.target) && !press.ctrl) ||
-        pressesControl(event, pointing)
-      ) {
+      if (panelOpen) {
         return;
       }
-      const action = actionFor(press, afterG.current);
-      afterG.current = !press.ctrl && event.key === "g" && !afterG.current;
+      const action = actionOf(event, afterG.current, pointing);
+      afterG.current =
+        event.key === "g" &&
+        !afterG.current &&
+        !(event.ctrlKey || event.metaKey || isTyping(event.target));
       if (action !== null) {
         event.preventDefault();
         keyboard[action]();
@@ -584,6 +631,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const commands: PaletteItem[] = [
     { id: "add", title: "Add a Task", hint: "Command", run: keyboard.addTask },
     { id: "undo", title: "Undo", hint: "Command", run: undo },
+    {
+      id: "shortcuts",
+      title: "Keyboard Shortcuts",
+      hint: "Command",
+      run: keyboard.help,
+    },
     {
       id: "team",
       title: "New Team",
@@ -653,6 +706,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       </div>
       {marked.length === 0 ? null : (
         <BulkBar
+          inert={panelOpen}
           marked={marked}
           state={state}
           onMarkAll={() => {
@@ -689,6 +743,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           }}
         />
       ) : null}
+      <ShortcutsList
+        open={listingKeys}
+        onClose={() => {
+          setListingKeys(false);
+        }}
+      />
       {viewRef.kind === "notifications" ? null : (
         <ReminderAlert state={state} />
       )}
@@ -770,6 +830,8 @@ interface KeyboardDeps {
   readonly undo: () => void;
   readonly setPalette: (open: boolean) => void;
   readonly setAdding: (open: boolean) => void;
+  readonly setListingKeys: (open: boolean) => void;
+  readonly openId: string | null;
   readonly setOpenId: (id: string | null) => void;
 }
 
@@ -787,9 +849,21 @@ function leaveFocusOf(taskId: string): void {
 }
 
 /** Whether a task is drawn: a list written as text, or another page, has none to act on. */
-function isDrawn(task: Task): boolean {
+/** Whether a task has a row in the list itself, and not only in the open task's details. */
+function isListed(task: Task): boolean {
   return (
-    document.querySelector(`[data-task-id="${CSS.escape(task.id)}"]`) !== null
+    document.querySelector(`.view [data-task-id="${CSS.escape(task.id)}"]`) !==
+    null
+  );
+}
+
+/** Whether a task is shown, in the list or in the details. */
+function isDrawn(task: Task): boolean {
+  const id = CSS.escape(task.id);
+  return (
+    document.querySelector(
+      `[data-task-id="${id}"], [data-open-task="${id}"]`,
+    ) !== null
   );
 }
 
@@ -805,6 +879,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     undo,
     setPalette,
     setAdding,
+    setListingKeys,
+    openId,
     setOpenId,
   } = deps;
   return useMemo(() => {
@@ -830,6 +906,19 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         controller.selectTask(pointed.id);
       }
       return pointed;
+    };
+    // The open task, for keys that change one of its fields when nothing is selected.
+    const openToChange = (): Task | undefined => {
+      const task =
+        openId === null
+          ? undefined
+          : controller.context().state.task.get(openId);
+      return task?.deletedAt === null && isDrawn(task) ? task : undefined;
+    };
+    // A field key goes to the open task only when no other task is pointed at or selected.
+    const fieldTarget = (): Task | undefined => {
+      const aimed = pointing.taskId !== null || selected !== undefined;
+      return takeToChange() ?? (aimed ? undefined : openToChange());
     };
     // A deleted task can be opened, but only restoring it changes it.
     const takeToChange = (): Task | undefined => {
@@ -885,7 +974,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         removes = false,
       ) =>
       (): void => {
-        const taken = takeToChange();
+        const taken = removes ? takeToChange() : fieldTarget();
         const one = marked.length > 0 ? undefined : taken;
         const targets = (one === undefined ? marked : [one]).filter(
           (task) => task.deletedAt === null && isDrawn(task),
@@ -901,6 +990,27 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
           }
         }
       };
+    // A field of the selected task, opened if need be; of several, what the bar can change.
+    const toField = (field: KeyedField) => (): void => {
+      if (marked.length > 0) {
+        // A list being edited as text hides what is selected in it.
+        if (marked.every(isListed)) {
+          reachField(".bulk-bar", field);
+        }
+        return;
+      }
+      const task = fieldTarget();
+      if (task === undefined) {
+        return;
+      }
+      // Drawn at once, for its field to be there.
+      flushSync(() => {
+        setOpenId(task.id);
+      });
+      if (!reachField(".panel", field)) {
+        controller.notify(whyAbsent(controller.context().state, task, field));
+      }
+    };
     const priority = (value: Priority): (() => void) =>
       onTargets((context, tasks) => bulkPriority(context, tasks, value));
     return {
@@ -918,7 +1028,9 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       },
       open: () => {
         const task = take();
-        if (task !== undefined) {
+        if (task?.id === openId) {
+          reachField(".panel", "title");
+        } else if (task !== undefined) {
           setOpenId(task.id);
         }
       },
@@ -954,9 +1066,16 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       priority2: priority(2),
       priority3: priority(3),
       priority4: priority(4),
+      project: toField("project"),
+      section: toField("section"),
+      assignee: toField("assignee"),
+      labels: toField("labels"),
+      due: toField("due"),
+      deadline: toField("deadline"),
+      reminders: toField("reminders"),
       undo,
       help: () => {
-        controller.navigate({ kind: "help", part: "keys" });
+        setListingKeys(true);
       },
       notifications: () => {
         controller.navigate({ kind: "notifications" });
@@ -985,6 +1104,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     undo,
     setPalette,
     setAdding,
+    setListingKeys,
+    openId,
     setOpenId,
   ]);
 }

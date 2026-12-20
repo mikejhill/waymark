@@ -16,6 +16,7 @@ import {
   hashOf,
   addTask,
   editTaskLine,
+  fieldTip,
   lineContextFor,
   localDate,
   mayEdit,
@@ -168,6 +169,8 @@ function TaskLine(props: {
     <div className="panel-line">
       <CaptureLine
         context={context}
+        atHand={task.projectId}
+        fixedPlace={task.parentId !== null}
         label="Task Line"
         placeholder="Task title and details"
         initial={opened}
@@ -243,6 +246,8 @@ function Title(props: {
     <textarea
       className="panel-title"
       aria-label="Title"
+      title={fieldTip("title")}
+      data-field="title"
       rows={1}
       value={draft ?? task.title}
       onChange={(event) => {
@@ -275,6 +280,7 @@ function Description(props: {
     <textarea
       className="panel-notes"
       aria-label="Description"
+      title={fieldTip("description")}
       value={draft ?? task.description}
       rows={2}
       readOnly={!props.editable}
@@ -400,7 +406,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
   // An archived project's name cannot be written in a line, so the line would move the task.
   const accepts = editable && acceptsTasks(state, task.projectId);
   return (
-    <aside className="panel" aria-label="Task Details">
+    <aside className="panel" aria-label="Task Details" data-open-task={task.id}>
       <div className="panel-head">
         <h2>Task Details</h2>
         <PanelMenu

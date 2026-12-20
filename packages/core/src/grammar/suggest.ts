@@ -39,10 +39,10 @@ const KINDS: ReadonlyMap<string, SuggestedKind> = new Map([
   ["+", "assignee"],
 ]);
 
-/** The longest name a project can have. */
-const MAX_PROJECT_NAME = 120;
+/** The longest name a project or section can have. */
+const MAX_PLACE_NAME = 120;
 
-/** More words than this after `#` are the rest of the title, not a name. */
+/** More words than this after `#` or `/` are the rest of the title, not a name. */
 const MAX_NAME_WORDS = 5;
 
 /** The word with a sigil that the caret is in or after, nearest first. */
@@ -102,7 +102,7 @@ function namesOf(
   return names[kind] ?? [];
 }
 
-/** The typed text as a new project or label, when it can be one. */
+/** The typed text as a new project, section, or label, when it can be one. */
 function newName(
   kind: SuggestedKind,
   typed: string,
@@ -112,7 +112,7 @@ function newName(
   if (kind === "label") {
     return /^[^\s@#{}]{1,60}$/.test(typed) ? name : null;
   }
-  if (kind !== "project" || name === "" || name.length > MAX_PROJECT_NAME) {
+  if (kind === "assignee" || name === "" || name.length > MAX_PLACE_NAME) {
     return null;
   }
   const [, ...more] = name.split(/\s+/);
@@ -132,8 +132,8 @@ function isEager(
   return (
     // A name with the text only somewhere inside it is a guess, not what is meant.
     names.some((name) => (rank(name, typed.toLowerCase()) ?? 2) < 2) ||
-    // A new project is meant when it reads like a name; `#42` is more likely a number.
-    (kind === "project" &&
+    // A new place is meant when it reads like a name; `#42` is more likely a number.
+    ((kind === "project" || kind === "section") &&
       names.length === 0 &&
       /\p{L}/u.test(typed) &&
       !/\s/.test(typed))
@@ -162,6 +162,11 @@ interface TypedName {
   readonly spaced: boolean;
 }
 
+/** Whether a sign is part of another name, as the "/QA" in a project called "Design /QA" is. */
+function isInsideAnother(tokens: readonly LineToken[], start: number): boolean {
+  return tokens.some((token) => token.start < start && token.end > start);
+}
+
 /** The name being typed at the caret. */
 function nameAt(
   line: string,
@@ -170,7 +175,11 @@ function nameAt(
 ): TypedName | null {
   const word = sigilWord(line, caret, context.disabled ?? []);
   const kind = KINDS.get(word?.text.charAt(0) ?? "");
-  if (word === undefined || kind === undefined) {
+  if (
+    word === undefined ||
+    kind === undefined ||
+    isInsideAnother(parseTaskLine(line, context).tokens, word.start)
+  ) {
     return null;
   }
   const typed = line.slice(word.start + 1, caret);

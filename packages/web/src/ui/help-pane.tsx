@@ -6,9 +6,9 @@ import {
   FILTER_EXAMPLES,
   hashOf,
   HELP_TOPICS,
-  SHORTCUTS,
   TASK_SYNTAX,
 } from "../workspace/index.js";
+import { ShortcutTables } from "./shortcuts-list.js";
 import { VERSION } from "./version.js";
 
 const RELEASES = "https://github.com/mikejhill/waymark/releases";
@@ -48,8 +48,8 @@ function Typing(): ReactElement {
       <p>
         After <code>#</code>, <code>@</code>, <code>/</code>, or <code>+</code>,
         a list shows the names you can pick. Choose with the arrow keys and
-        Enter or Tab, or keep typing. If a project does not exist yet, the list
-        offers to create it.
+        Enter or Tab, or keep typing. If a project or section does not exist
+        yet, the list offers to create it.
       </p>
       <table className="help-table">
         <thead>
@@ -91,7 +91,8 @@ function Finding(): ReactElement {
     <Part id="finding">
       <p>
         Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
-        runs filters, and a filter can be saved as a view. Press one to try it.
+        runs filters. Press one to try it, and keep it with Save as Filter. The
+        plus beside Filters, in the sidebar, writes a new one.
       </p>
       <table className="help-table">
         <thead>
@@ -121,24 +122,10 @@ function Finding(): ReactElement {
 function Keys(): ReactElement {
   return (
     <Part id="keys">
-      <table className="help-table">
-        <thead>
-          <tr>
-            <th scope="col">Press</th>
-            <th scope="col">To</th>
-          </tr>
-        </thead>
-        <tbody>
-          {SHORTCUTS.map(({ keys, description }) => (
-            <tr key={keys}>
-              <td>
-                <kbd>{keys}</kbd>
-              </td>
-              <td>{description}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p>
+        Press <kbd>?</kbd> on any page to see these without leaving it.
+      </p>
+      <ShortcutTables />
     </Part>
   );
 }

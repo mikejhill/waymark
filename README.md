@@ -19,7 +19,7 @@ and keep it all on your own server.
   recurring, prioritized, labeled task in the right project.
 - **Help while you type.** `#` and `@` offer your projects and labels, and the signs you can
   use are listed under the line.
-- **Every view is a query.** Today, Upcoming, labels, and saved views all run on one
+- **Every view is a query.** Today, Upcoming, labels, and your own filters all run on one
   documented query language you can read and edit.
 - **Instant and offline.** Changes apply locally first and sync in the background.
 - **Your data.** One container, one data directory, open export format, no telemetry.

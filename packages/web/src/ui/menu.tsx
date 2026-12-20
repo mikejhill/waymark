@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
+import type { TaskField } from "../workspace/index.js";
 import { Icon, type IconName } from "./icons.js";
 
 /** Menu settings. */
@@ -12,6 +13,10 @@ export interface MenuProps {
   readonly title: string;
   /** What the button is about, for a button that shows a value: "Due Date". */
   readonly about?: string;
+  /** What the button's tooltip says, when its name is not enough. */
+  readonly tip?: string;
+  /** The task field the menu changes, for the key that goes to it. */
+  readonly field?: TaskField;
   /** An icon in front of the text. */
   readonly icon?: IconName;
   /** Whether the button is only its icon. */
@@ -77,12 +82,23 @@ export function Menu(props: MenuProps): ReactElement {
         setOpen(false);
       }
     };
+    // Tabbing out of the card closes it, so no key is meant for a menu out of reach.
+    const onFocusOut = (event: FocusEvent): void => {
+      if (
+        event.relatedTarget instanceof Node &&
+        root.current?.contains(event.relatedTarget) === false
+      ) {
+        setOpen(false);
+      }
+    };
     const menu = root.current;
     window.addEventListener("pointerdown", onPress);
     menu?.addEventListener("keydown", onKeyDown);
+    menu?.addEventListener("focusout", onFocusOut);
     return () => {
       window.removeEventListener("pointerdown", onPress);
       menu?.removeEventListener("keydown", onKeyDown);
+      menu?.removeEventListener("focusout", onFocusOut);
       // What had the focus went with the card, so it goes back to the button, once the key
       // that closed the card is done: otherwise Enter would press the button too.
       setTimeout(() => {
@@ -93,13 +109,13 @@ export function Menu(props: MenuProps): ReactElement {
     };
   }, [open]);
   return (
-    <div className="menu" ref={root}>
+    <div className="menu" ref={root} data-field={props.field}>
       <button
         type="button"
         className={props.className ?? "small"}
         aria-expanded={open}
         aria-label={buttonName(props)}
-        title={props.bare === true ? props.label : undefined}
+        title={props.tip ?? (props.bare === true ? props.label : undefined)}
         onClick={() => {
           setOpen(!open);
         }}
