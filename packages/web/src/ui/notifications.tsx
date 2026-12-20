@@ -18,6 +18,7 @@ import {
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { useSwipeAway } from "./swipe.js";
 
 /** Snooze a notification for a phrase such as `10m` or `tomorrow 9am`. */
 function runSnooze(
@@ -236,7 +237,6 @@ function arrivalKey(notification: Notification): string {
 export function ReminderAlert(props: {
   readonly state: WorkspaceState;
 }): ReactElement | null {
-  const controller = useController();
   const unread = unreadNotifications(props.state);
   // Reminders from before the app was opened wait in the list instead of interrupting.
   const [openedAt] = useState(() => Date.now());
@@ -251,7 +251,26 @@ export function ReminderAlert(props: {
     return null;
   }
   return (
-    <div className="reminder-alert" role="alert" key={arrivalKey(latest)}>
+    <ReminderCard
+      key={arrivalKey(latest)}
+      latest={latest}
+      others={arrived.length - 1}
+    />
+  );
+}
+
+/** One reminder that just went off, with what can be done about it. */
+function ReminderCard(props: {
+  readonly latest: Notification;
+  readonly others: number;
+}): ReactElement {
+  const controller = useController();
+  const { latest, others } = props;
+  const swipe = useSwipeAway(() => {
+    runRead(controller, latest);
+  });
+  return (
+    <div className="reminder-alert" role="alert" {...swipe}>
       <p>
         <span className="count">
           {latest.taskId === null ? "Daily Plan" : "Reminder"}
@@ -286,7 +305,7 @@ export function ReminderAlert(props: {
         >
           Dismiss
         </button>
-        {arrived.length > 1 ? (
+        {others > 0 ? (
           <button
             type="button"
             className="quiet small"
@@ -294,7 +313,7 @@ export function ReminderAlert(props: {
               controller.navigate({ kind: "notifications" });
             }}
           >
-            {String(arrived.length - 1)} More
+            {String(others)} More
           </button>
         ) : null}
       </div>

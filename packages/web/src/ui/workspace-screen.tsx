@@ -23,7 +23,7 @@ import {
 } from "@waymark/sync";
 
 import type { PushDevice } from "../push/index.js";
-import type { SessionUser } from "../sync/index.js";
+import { newId, type SessionUser } from "../sync/index.js";
 import {
   addTeam,
   actionFor,
@@ -328,6 +328,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [palette, setPalette] = useState(false);
   const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  // Each message has its own, also right after another: its time and its swipe start afresh.
+  const toastId = useRef(0);
   // Open the chosen home view when the app starts without a view in the address.
   const homeApplied = useRef(false);
   useEffect(() => {
@@ -375,7 +377,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   }, []);
 
   const notify = useCallback((text: string, undo = false) => {
-    setToast({ id: Date.now(), text, undo });
+    toastId.current += 1;
+    setToast({ id: toastId.current, text, undo });
   }, []);
   // Stable, so drawing the screen again does not start the toast's time over.
   const dismissToast = useCallback(() => {
@@ -387,7 +390,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       context: () => ({
         state: engine.state,
         now: new Date(),
-        newId: () => crypto.randomUUID(),
+        newId: () => newId(),
       }),
       run: (
         commands: readonly Command[],
@@ -643,6 +646,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       )}
       {toast === null ? null : (
         <Toast
+          key={toast.id}
           toast={toast}
           onUndo={() => {
             setToast(null);

@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import type { LostChange } from "../sync/index.js";
+import { Icon } from "./icons.js";
+import { useSwipeAway } from "./swipe.js";
 
 /** A message with an optional Undo button. */
 export interface ToastMessage {
@@ -11,13 +13,14 @@ export interface ToastMessage {
   readonly undo: boolean;
 }
 
-/** The toast; hides itself after six seconds (P4: undo instead of confirm). */
+/** The toast; goes after six seconds, or at once when it is closed or swiped away (P4: undo instead of confirm). */
 export function Toast(props: {
   readonly toast: ToastMessage;
   readonly onUndo: () => void;
   readonly onDismiss: () => void;
 }): ReactElement {
   const { onDismiss } = props;
+  const swipe = useSwipeAway(onDismiss);
   useEffect(() => {
     const handle = setTimeout(onDismiss, 6_000);
     return () => {
@@ -25,13 +28,22 @@ export function Toast(props: {
     };
   }, [props.toast.id, onDismiss]);
   return (
-    <div className="toast" role="status" aria-live="polite">
+    <div className="toast" role="status" aria-live="polite" {...swipe}>
       <span>{props.toast.text}</span>
       {props.toast.undo ? (
         <button type="button" className="quiet" onClick={props.onUndo}>
           Undo
         </button>
       ) : null}
+      <button
+        type="button"
+        className="icon-button toast-close"
+        aria-label="Dismiss Message"
+        title="Dismiss"
+        onClick={onDismiss}
+      >
+        <Icon name="close" />
+      </button>
     </div>
   );
 }

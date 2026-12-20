@@ -2112,6 +2112,7 @@ button.icon-button.quick-close {
   position: fixed;
   bottom: var(--space-6);
   inset-inline-start: calc(248px + var(--space-6));
+  max-width: min(480px, calc(100vw - 248px - 2 * var(--space-6)));
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -2122,6 +2123,7 @@ button.icon-button.quick-close {
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   box-shadow: var(--shadow);
   z-index: 20;
+  touch-action: pan-y;
 }
 
 /* With tasks selected, the bar takes the bottom edge. */
@@ -2129,7 +2131,19 @@ button.icon-button.quick-close {
   bottom: calc(var(--space-6) + 104px);
 }
 
+/* A long word wraps, so the buttons stay within reach. */
+.toast span {
+  min-width: 0;
+  max-height: 30vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
 .toast button {
+  flex: none;
+}
+
+.toast button:not(.toast-close) {
   color: var(--accent);
   font-weight: 650;
 }
@@ -2261,6 +2275,7 @@ button.icon-button.quick-close {
 
   .toast {
     inset-inline-start: var(--space-4);
+    max-width: calc(100vw - 2 * var(--space-4));
   }
 
   .bulk-bar ~ .toast {
@@ -2710,6 +2725,7 @@ button.bulk-action:hover,
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
   z-index: 9;
+  touch-action: pan-y;
 }
 
 .reminder-alert p {

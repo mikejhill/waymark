@@ -189,6 +189,11 @@ function Entries(
     dateTextOf(props.state),
   );
   const copy = (): void => {
+    // Browsers offer the clipboard only over HTTPS or on localhost.
+    if (!("clipboard" in navigator)) {
+      notify("The browser allows copying only over HTTPS.");
+      return;
+    }
     navigator.clipboard.writeText(historyMarkdown(title, days, state)).then(
       () => {
         notify("Copied what is shown as Markdown");
