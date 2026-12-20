@@ -21,7 +21,7 @@ The smallest Waymark worth using every day.
   completion; "complete forever" ends it.
 - Query language: parser and evaluator for dates, deadlines, priorities, labels,
   projects, sections, text, structure, and boolean operators (P2).
-- Views: Inbox, Today (with overdue), Upcoming, project, label, and saved views,
+- Views: Inbox, Today (with overdue), Upcoming, project, label, and filter pages,
   each showing its query; list layout.
 - Sync: command log with revisions, local-first web store, offline queue, and a
   visible sync status (P3).
@@ -60,7 +60,7 @@ The smallest Waymark worth using every day.
 
 - Multiple users per instance, project sharing by invite, and roles.
 - Assignment, mentions, reactions, and notifications for what others do.
-- Team spaces with folders, shared labels, and shared saved views.
+- Team spaces with folders, shared labels, and shared filters.
 
 ## Phase 6: History, Progress, and Templates
 
@@ -82,7 +82,8 @@ From the [UX review](design/ux-review.md):
 
 - A neutral, flat look with new color schemes, and dates in the reader's own format.
 - A shorter sidebar, a Settings page, and pages instead of dialogs.
-- A control for every field of a task, an exact date picker, and adding from any page.
+- Filters written in the sidebar, whose parts fold away.
+- A control, a key, and a tooltip for every field of a task, an exact date picker, and adding from any page.
 - Selecting, dragging, and keys that act on what the person is looking at.
 - Search that finds tasks, and archived projects that say what they are.
 

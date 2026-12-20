@@ -65,7 +65,8 @@ export function setSetting(
     | "palette"
     | "dateFormat"
     | "datePattern"
-    | "motion",
+    | "motion"
+    | "folded",
   value: string,
 ): Command[] {
   if (context.state.setting.has(id)) {

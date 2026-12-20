@@ -1,5 +1,13 @@
 /** @file The keyboard map: one place that lists every shortcut and what it does (P5). */
 
+import type { TaskField } from "./field-help.js";
+
+/** A field of a task that a key goes to. */
+export type KeyedField = Exclude<
+  TaskField,
+  "title" | "description" | "parent" | "priority" | "duration"
+>;
+
 /** A named action the keyboard can trigger. */
 export type ShortcutAction =
   | "addTask"
@@ -18,6 +26,7 @@ export type ShortcutAction =
   | "priority2"
   | "priority3"
   | "priority4"
+  | KeyedField
   | "undo"
   | "help"
   | "close"
@@ -26,29 +35,64 @@ export type ShortcutAction =
   | "goUpcoming"
   | "notifications";
 
-/** One row of the shortcuts in Help. */
+/** One shortcut, as it is listed. */
 export interface Shortcut {
   readonly keys: string;
   readonly description: string;
 }
 
-/** Every shortcut, as Help lists them. */
-export const SHORTCUTS: readonly Shortcut[] = [
-  { keys: "N or Q", description: "Add a Task from Anywhere" },
-  { keys: "Ctrl K or /", description: "Search or Run a Command" },
-  { keys: "J / K or ↓ / ↑", description: "Next or Previous Task" },
-  { keys: "Enter or E", description: "Open the Selected Task" },
-  { keys: "X or Shift Click", description: "Select a Task, or Several" },
-  { keys: "C", description: "Complete the Selected Tasks" },
-  { keys: "Delete", description: "Delete the Selected Tasks" },
-  { keys: "1 – 4", description: "Set Priority" },
-  { keys: "Alt ↑ / ↓", description: "Move the Selected Task Up or Down" },
-  { keys: "Alt → / ←", description: "Make a Sub-Task, or Lift It Out" },
-  { keys: "Z or Ctrl Z", description: "Undo" },
-  { keys: "G then I / T / U", description: "Go to Inbox, Today, or Upcoming" },
-  { keys: "G then N", description: "Show Notifications" },
-  { keys: "?", description: "Show These Shortcuts" },
-  { keys: "Esc", description: "Close, or Clear the Selection" },
+/** Shortcuts for one kind of work. */
+export interface ShortcutGroup {
+  readonly title: string;
+  readonly shortcuts: readonly Shortcut[];
+}
+
+/** Every shortcut, as Help and the list of shortcuts show them. */
+export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
+  {
+    title: "Anywhere",
+    shortcuts: [
+      { keys: "N or Q", description: "Add a Task" },
+      { keys: "Ctrl K or /", description: "Search or Run a Command" },
+      { keys: "Z or Ctrl Z", description: "Undo" },
+      { keys: "?", description: "Show These Shortcuts" },
+      { keys: "Esc", description: "Close, or Clear the Selection" },
+    ],
+  },
+  {
+    title: "Go To",
+    shortcuts: [
+      { keys: "G then I", description: "Inbox" },
+      { keys: "G then T", description: "Today" },
+      { keys: "G then U", description: "Upcoming" },
+      { keys: "G then N", description: "Notifications" },
+    ],
+  },
+  {
+    title: "Tasks",
+    shortcuts: [
+      { keys: "J / K or ↓ / ↑", description: "Next or Previous Task" },
+      { keys: "X or Shift Click", description: "Select a Task, or Several" },
+      { keys: "C", description: "Complete the Selected Tasks" },
+      { keys: "Delete", description: "Delete the Selected Tasks" },
+      { keys: "Ctrl ↑ / ↓", description: "Move the Task Up or Down" },
+      { keys: "Ctrl → / ←", description: "Make a Sub-Task, or Lift It Out" },
+    ],
+  },
+  {
+    title: "Task Details",
+    shortcuts: [
+      { keys: "Enter or E", description: "Open, Then Edit the Title" },
+      { keys: "P", description: "Project" },
+      { keys: "S", description: "Section" },
+      { keys: "1 – 4", description: "Priority" },
+      { keys: "A", description: "Assignee" },
+      { keys: "L", description: "Labels" },
+      { keys: "D", description: "Due Date" },
+      { keys: "Shift D", description: "Deadline" },
+      { keys: "R", description: "Reminders" },
+    ],
+  },
 ];
 
 const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
@@ -69,6 +113,13 @@ const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["2", "priority2"],
   ["3", "priority3"],
   ["4", "priority4"],
+  ["p", "project"],
+  ["s", "section"],
+  ["a", "assignee"],
+  ["l", "labels"],
+  ["d", "due"],
+  ["D", "deadline"],
+  ["r", "reminders"],
   ["z", "undo"],
   ["?", "help"],
   ["Escape", "close"],
@@ -81,16 +132,14 @@ const AFTER_G: ReadonlyMap<string, ShortcutAction> = new Map([
   ["n", "notifications"],
 ]);
 
-const WITH_ALT: ReadonlyMap<string, ShortcutAction> = new Map([
-  ["ArrowUp", "moveUp"],
-  ["ArrowDown", "moveDown"],
-  ["ArrowRight", "indent"],
-  ["ArrowLeft", "outdent"],
-]);
-
+/** The arrows belong to Ctrl, since Alt with one is how a browser goes back and forward. */
 const WITH_CTRL: ReadonlyMap<string, ShortcutAction> = new Map([
   ["k", "palette"],
   ["z", "undo"],
+  ["arrowup", "moveUp"],
+  ["arrowdown", "moveDown"],
+  ["arrowright", "indent"],
+  ["arrowleft", "outdent"],
 ]);
 
 /** A key press, reduced to what the map needs. */
@@ -106,7 +155,7 @@ export function actionFor(
   afterG: boolean,
 ): ShortcutAction | null {
   if (press.alt) {
-    return press.ctrl ? null : (WITH_ALT.get(press.key) ?? null);
+    return null;
   }
   if (press.ctrl) {
     return WITH_CTRL.get(press.key.toLowerCase()) ?? null;

@@ -331,12 +331,28 @@ kbd {
   margin-inline-start: 6px;
 }
 
+/* What is wrong has a line of its own, where its words fit. */
+.brand:has(.amiss) {
+  flex-wrap: wrap;
+}
+
+.brand [role="status"].amiss {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.brand:has(.amiss) > span {
+  margin-inline-end: auto;
+}
+
 .sidebar button.menu-toggle {
   display: none;
 }
 
 .nav-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
@@ -358,14 +374,42 @@ kbd {
   line-height: 1;
 }
 
-.nav-heading .inline-input {
-  width: 100%;
+/* A name is typed on a line of its own under the heading, where it will be listed. */
+.nav-heading .inline-input,
+.new-filter .inline-input {
+  flex: 1 0 100%;
   min-width: 0;
-  margin-inline: -8px;
+  margin: 2px -8px var(--space-1);
+  padding-inline: 7px;
   font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
+}
+
+.new-filter {
+  display: grid;
+  margin: 0 var(--space-3) var(--space-2);
+}
+
+.new-filter .query {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.new-filter .query-error {
+  margin: 0 0 var(--space-1);
+}
+
+.new-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-end: -8px;
+  font-size: 13px;
+}
+
+.new-filter-actions a {
+  margin-inline-end: auto;
+  color: var(--ink-2);
 }
 
 .nav-link {
@@ -408,7 +452,7 @@ button.nav-link {
   background: var(--accent);
 }
 
-/* A team's heading links to the team; its fold mark sits before the name. */
+/* A team's heading links to the team, so only its mark folds it. */
 .team-heading a {
   flex: 1;
   color: inherit;
@@ -436,9 +480,41 @@ button.nav-link {
   background: var(--hover);
 }
 
-.team-heading .fold {
+/* The mark hangs in the margin, so a heading starts where the names under it do. */
+.nav-heading .fold {
+  align-items: center;
+  gap: 0;
+  min-height: 24px;
+  margin-inline-start: calc(-1 * var(--space-3));
   padding: 0 var(--space-2) 0 0;
-  font-size: 11px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.nav-heading .fold:hover {
+  color: var(--ink);
+}
+
+.fold-mark {
+  flex: none;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  margin-inline: 0 6px;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+.fold-mark.folded {
+  rotate: -45deg;
+  translate: -1px 0;
+}
+
+.team-heading .fold {
+  padding-inline-end: 0;
 }
 
 .archived summary {
@@ -508,11 +584,6 @@ button.icon-button.add:hover {
   border: 1.5px solid var(--paper);
   border-radius: 50%;
   background: var(--accent);
-}
-
-.more-places .fold {
-  width: 100%;
-  margin-top: var(--space-2);
 }
 
 /* Parts of a page, side by side */
@@ -628,13 +699,14 @@ button.icon-button.add:hover {
   padding: var(--space-8) clamp(var(--space-4), 5vw, 72px) 96px;
 }
 
-.view > * {
+/* Every part of a page has the same two edges, whatever margins it has elsewhere. */
+main.view > * {
   max-width: 760px;
   margin-inline: auto;
 }
 
 /* A board, table, or calendar widens the whole view, so its left edge stays one line. */
-.view.wide > * {
+main.view.wide > * {
   max-width: 1280px;
 }
 
@@ -1043,6 +1115,11 @@ button.quiet.add-button {
   gap: var(--space-3);
   padding: 6px var(--space-6) 6px var(--space-2);
   cursor: default;
+}
+
+/* A hairline between neighbors says where one task ends and the next begins. */
+.task + .task {
+  border-top: 1px solid var(--rule);
 }
 
 .task:hover {
@@ -2029,6 +2106,80 @@ button.day[aria-pressed="true"] {
   margin: 0;
 }
 
+/* The keys, by what they are for: two columns where there is room */
+.shortcuts {
+  columns: 2;
+  column-gap: var(--space-8);
+}
+
+.shortcuts section {
+  margin-bottom: var(--space-4);
+  break-inside: avoid;
+}
+
+.shortcuts h3 {
+  margin: 0 0 var(--space-1);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.shortcuts dl {
+  margin: 0;
+}
+
+.shortcuts dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 5px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.shortcuts dt {
+  order: 1;
+  flex: none;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.shortcuts kbd {
+  font-size: 12px;
+}
+
+.shortcuts-card {
+  width: min(720px, 92vw);
+  max-height: 76vh;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-6) var(--space-2);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.shortcuts-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.shortcuts-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+@media (width < 760px) {
+  .shortcuts {
+    columns: 1;
+  }
+}
+
 /* Quick add: the page stays in view, and the list of names may hang out of the panel. */
 .quick-add {
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -2110,9 +2261,9 @@ button.icon-button.quick-close {
 
 .toast {
   position: fixed;
-  bottom: var(--space-6);
-  inset-inline-start: calc(248px + var(--space-6));
-  max-width: min(480px, calc(100vw - 248px - 2 * var(--space-6)));
+  bottom: var(--space-4);
+  inset-inline-start: calc(248px + var(--space-4));
+  max-width: min(480px, calc(100vw - 248px - 2 * var(--space-4)));
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -2126,9 +2277,21 @@ button.icon-button.quick-close {
   touch-action: pan-y;
 }
 
-/* With tasks selected, the bar takes the bottom edge. */
+/* Under what is open over the page */
+.bulk-bar[inert] {
+  z-index: 9;
+}
+
+/* Beside the bar for selected tasks, or over it where there is no room. */
 .bulk-bar ~ .toast {
-  bottom: calc(var(--space-6) + 104px);
+  max-width: calc(50vw - 385px);
+}
+
+@media (width < 1240px) {
+  .bulk-bar ~ .toast {
+    bottom: calc(var(--space-6) + 104px);
+    max-width: min(480px, calc(100vw - 248px - 2 * var(--space-4)));
+  }
 }
 
 /* A long word wraps, so the buttons stay within reach. */
@@ -2280,6 +2443,7 @@ button.icon-button.quick-close {
 
   .bulk-bar ~ .toast {
     bottom: calc(var(--space-6) + 160px);
+    max-width: calc(100vw - 2 * var(--space-4));
   }
 }
 
@@ -2289,9 +2453,20 @@ button.icon-button.quick-close {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* The one the keys act on, among those selected */
+.task.selected.marked {
+  background: color-mix(in srgb, var(--accent) 20%, var(--paper));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 .cal-task.marked {
   background: var(--selected);
   outline: 1px solid var(--accent);
+}
+
+.cal-task.selected.marked {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* What can be done with the selected tasks: the count on top, the actions under it. */
@@ -3093,7 +3268,7 @@ button.bulk-action:hover,
   font-weight: 650;
 }
 
-.help p,
+.help section > p,
 .help ul {
   max-width: 68ch;
   margin: 0 0 var(--space-3);
@@ -3223,7 +3398,7 @@ button.bulk-action:hover,
 }
 
 .task-table tr.marked {
-  background: var(--hover);
+  background: var(--selected);
 }
 
 .task-table tr.done .table-title {

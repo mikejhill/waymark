@@ -60,7 +60,7 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
   {
     kind: "section",
     type: "/section",
-    meaning: "Put it in a section of its project, or of the one you are in",
+    meaning: "Put it in a section of its project, or make a new one there",
     examples: ["Buy primer #Home /Supplies"],
   },
   {
@@ -152,6 +152,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     points: [
       "A project holds tasks and can have sections. A task that names no project goes to the project you are in, or to your Inbox.",
       "Labels cut across projects. Press one in the sidebar to see every task that has it.",
+      "The headings in the sidebar fold away what is under them.",
       "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
       "Edit as text, also under More, changes a whole list line by line. Pasting several lines where you add a task adds them all.",
     ],
@@ -163,7 +164,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
       "Drag a task to reorder it, or into another section, day, or column.",
       "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
-      "The Inbox, Today, Upcoming, a project, a label, or a saved view can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
+      "The Inbox, Today, Upcoming, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
     ],
   },
   {

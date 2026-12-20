@@ -83,7 +83,6 @@ function viewItems(
       }),
     ),
     go("help", "Help", { kind: "help" }),
-    go("shortcuts", "Keyboard Shortcuts", { kind: "help", part: "keys" }),
     go("trash", "Trash", { kind: "trash" }),
   ];
 }
@@ -131,7 +130,7 @@ function itemsFor(text: string, props: CommandPaletteProps): PaletteItem[] {
     {
       id: "query",
       title: typed,
-      hint: "Run as Query",
+      hint: "Run as Filter",
       run: () => {
         props.navigate({ kind: "query", query: typed });
       },

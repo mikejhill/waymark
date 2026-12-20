@@ -54,7 +54,8 @@ async function textStarts(locator: Locator): Promise<readonly number[]> {
   return locator.evaluateAll((elements) =>
     elements.map((element) => {
       const range = document.createRange();
-      range.selectNodeContents(element);
+      // The text, and not a mark in front of it
+      range.selectNodeContents(element.lastChild ?? element);
       return Math.round(range.getBoundingClientRect().x);
     }),
   );
@@ -133,7 +134,7 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
     spread(
       await textStarts(
         sidebar.locator(
-          "nav > ul > li > .nav-link > span:first-child, .sidebar-footer .account, .nav-heading > span",
+          "nav > ul > li > .nav-link > span:first-child, .sidebar-footer .account, .nav-heading:not(.team-heading) .fold, .team-heading a",
         ),
       ),
     ),
@@ -164,6 +165,24 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
   await expect(page.locator(".history li").first()).toBeVisible();
   const times = await boxesOf(page.locator(".history time"));
   expect(spread(times.map(({ x }) => x))).toBe(0);
+});
+
+test("UX-73 every page has the same two edges on a wide screen", async ({
+  page,
+}) => {
+  await signIn(page);
+  await capture(page, "Widen the path today");
+  await page.setViewportSize({ width: 1800, height: 900 });
+  const edges = new Set<string>();
+  for (const place of PLACES) {
+    await open(page, place);
+    const boxes = await boxesOf(page.locator("main.view > *:visible"));
+    expect(boxes.length, place).toBeGreaterThan(0);
+    for (const { x, width } of boxes) {
+      edges.add(`${String(Math.round(x))} to ${String(Math.round(x + width))}`);
+    }
+  }
+  expect([...edges]).toHaveLength(1);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

@@ -284,6 +284,7 @@ export const settingSchema = z.object({
     "dateFormat",
     "datePattern",
     "motion",
+    "folded",
   ]),
   value: z.string().max(8192),
 }) satisfies z.ZodType<Setting>;

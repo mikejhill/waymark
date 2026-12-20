@@ -489,7 +489,7 @@ function teamView(state: WorkspaceState, teamId: string): ResolvedView {
   };
 }
 
-/** Resolve a query-backed view (label, saved view, or ad hoc query). */
+/** Resolve a query-backed view (label, filter, or ad hoc query). */
 function queryView(
   state: WorkspaceState,
   title: string,
@@ -626,12 +626,12 @@ function builtinQuery(id: BuiltinViewId): string {
   return BUILTIN_VIEWS.find((view) => view.id === id)?.query ?? "";
 }
 
-/** Resolve a saved view. */
+/** Resolve a filter. */
 function savedView(state: WorkspaceState, id: string, now: Date): ResolvedView {
   const view = state.view.get(id);
   return queryView(
     state,
-    view?.name ?? "Missing View",
+    view?.name ?? "Missing Filter",
     view?.query ?? "",
     now,
     NO_DEFAULTS,

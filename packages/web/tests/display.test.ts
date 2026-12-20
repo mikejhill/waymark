@@ -93,6 +93,8 @@ describe("actionFor", () => {
     expect(actionFor(press("K", true), false)).toBe("palette");
     expect(actionFor(press("t"), true)).toBe("goToday");
     expect(actionFor(press("x"), true)).toBeNull();
+    expect(actionFor(press("d"), false)).toBe("due");
+    expect(actionFor(press("D"), false)).toBe("deadline");
   });
 
   it("ignores Alt combinations, unknown keys, and other Ctrl keys", () => {

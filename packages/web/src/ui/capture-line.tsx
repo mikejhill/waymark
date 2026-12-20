@@ -25,6 +25,10 @@ import { tokenLabel } from "./token-label.js";
 /** Capture line settings. */
 export interface CaptureLineProps {
   readonly context: LineContext;
+  /** The project of a task whose line names none; the Inbox when there is none. */
+  readonly projectId?: string | null;
+  /** The project meant when several have the name in the line. */
+  readonly atHand?: string;
   readonly placeholder: string;
   /** What the line starts as; when it changes, a line nobody has touched follows. */
   readonly initial?: string;
@@ -97,6 +101,8 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     context,
     root,
     fixedPlace: props.fixedPlace === true,
+    projectId: props.projectId,
+    atHand: props.atHand,
     onEdit: (edit) => {
       setText(edit.line);
       setDisabled(edit.disabled);

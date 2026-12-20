@@ -71,6 +71,7 @@ export function AddLine(
       <CaptureLine
         key={key}
         context={context}
+        projectId={projectId}
         label={props.label}
         placeholder="Add a task"
         {...(inputRef === undefined ? {} : { inputRef })}

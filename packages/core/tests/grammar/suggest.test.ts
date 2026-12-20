@@ -120,6 +120,25 @@ describe("suggestionsAt", () => {
     expect(offered("Buy +a")).toBeNull();
   });
 
+  it("offers to make a section that the project does not have", () => {
+    expect(offered("Buy #Home /Shed")).toMatchObject({
+      kind: "section",
+      names: [],
+      create: "Shed",
+      eager: true,
+    });
+    expect(offered("Buy #Home /garden")?.create ?? null).toBeNull();
+    // What follows the name is not part of it.
+    expect(offered("Buy #Home /Shed tomorrow")).toBeNull();
+    expect(offered("Split it 1 /2")?.eager).toBe(false);
+  });
+
+  it("does not take a slash in a project's name for a section", () => {
+    const line = "Write #Design /QA";
+    const named = { ...context, projects: ["Design", "Design /QA"] };
+    expect(suggestionsAt(line, line.length, named)).toBeNull();
+  });
+
   it("does not offer a label longer than labels can be", () => {
     expect(offered(`Test @${"x".repeat(60)}`)).not.toBeNull();
     expect(offered(`Test @${"x".repeat(61)}`)).toBeNull();

@@ -29,7 +29,7 @@ for editing and for discoverability, never as a required step.
 
 ### P2. Every View Is a Query
 
-Today, Upcoming, a label, a saved view, and search are all queries in one
+Today, Upcoming, a label, a filter, and search are all queries in one
 documented language, and every view can show the query behind it. A user who
 learns the language for one view can build any other. This rules out special-cased
 views whose contents cannot be expressed, inspected, or copied as a query.

@@ -67,6 +67,7 @@ export function QuickAdd(props: {
       <div className="quick-add" role="dialog" aria-label="New Task">
         <CaptureLine
           context={context}
+          projectId={projectId}
           label="New Task"
           placeholder="What needs doing?"
           inputRef={input}
