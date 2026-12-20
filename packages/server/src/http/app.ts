@@ -50,6 +50,8 @@ export interface AppDependencies {
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
+  /** Tell browsers to use nothing but HTTPS for this host from now on. */
+  readonly strictTransport: boolean;
   /** Whether requests come through a proxy that says where they are from. */
   readonly behindProxy: boolean;
   readonly version: string;
@@ -63,7 +65,13 @@ interface Variables {
 /** The Hono app type. */
 type App = Hono<{ Variables: Variables }>;
 
-const SESSION_COOKIE = "waymark_session";
+/**
+ * The name of the session cookie. Browsers take a `__Host-` cookie only over HTTPS and only from this
+ * host, and one from before HTTPS, which they would still send in the open, no longer signs in.
+ */
+function sessionCookie(deps: AppDependencies): string {
+  return deps.secureCookies ? "__Host-waymark_session" : "waymark_session";
+}
 const CLIENT_HEADER = "x-waymark-client";
 const MAX_BATCH = 500;
 const FILES_PATH = "/api/files";
@@ -597,7 +605,7 @@ function backupRoutes(app: App, backups: BackupService): void {
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
   const startSession = (context: Context, session: NewSession): Response => {
-    setCookie(context, SESSION_COOKIE, session.token, {
+    setCookie(context, sessionCookie(deps), session.token, {
       httpOnly: true,
       sameSite: "Strict",
       secure: deps.secureCookies,
@@ -612,7 +620,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   );
 
   app.get("/api/session", (context) => {
-    const user = deps.auth.authenticate(getCookie(context, SESSION_COOKIE));
+    const user = deps.auth.authenticate(
+      getCookie(context, sessionCookie(deps)),
+    );
     return context.json({ setupRequired: deps.auth.setupRequired(), user });
   });
 
@@ -641,10 +651,13 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   });
 
   app.post("/api/sign-out", (context) => {
-    const token = getCookie(context, SESSION_COOKIE);
+    const token = getCookie(context, sessionCookie(deps));
     if (isMeant(context, deps.auth.authenticate(token))) {
       deps.auth.signOut(token);
-      deleteCookie(context, SESSION_COOKIE, { path: "/" });
+      deleteCookie(context, sessionCookie(deps), {
+        path: "/",
+        secure: deps.secureCookies,
+      });
     }
     return context.json({ signedOut: true });
   });
@@ -653,7 +666,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     context: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
   ): Promise<void> => {
-    const user = deps.auth.authenticate(getCookie(context, SESSION_COOKIE));
+    const user = deps.auth.authenticate(
+      getCookie(context, sessionCookie(deps)),
+    );
     if (user === null) {
       throw new HttpError(401, "unauthorized", "Sign in to continue");
     }
@@ -789,6 +804,7 @@ export function createApp(deps: AppDependencies): App {
   app.use(
     "*",
     secureHeaders({
+      strictTransportSecurity: deps.strictTransport,
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],

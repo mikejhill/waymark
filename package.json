@@ -25,6 +25,7 @@
     "typecheck": "pnpm -r run typecheck",
     "boundaries": "pnpm -r run boundaries",
     "test": "pnpm -r run test",
+    "dev:check": "node scripts/check-dev.mjs",
     "e2e": "pnpm --filter @waymark/web run e2e",
     "fix": "pnpm run format && pnpm run lint:fix",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run boundaries && pnpm run test && pnpm run build"

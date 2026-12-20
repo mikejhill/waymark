@@ -1,0 +1,95 @@
+# HTTPS
+
+Waymark serves HTTPS from the first start. It never answers in plain HTTP unless
+`WAYMARK_PLAIN_HTTP=true` is set.
+
+## The Certificate Waymark Makes
+
+Without further settings, Waymark makes its own certificate in the `tls` folder of the data
+directory and renews it a month before it runs out. It names `localhost`, `127.0.0.1`, `::1`, and
+the computer's name. Add what else people type to reach Waymark:
+
+```text
+WAYMARK_TLS_NAMES=tasks.home.arpa,192.168.1.20
+```
+
+A new certificate has to be trusted again: on each device and by a proxy, if you did that. There is
+one when you add a name, when the old one is a month from its end after a little over two years, and
+when the `tls` folder is gone. The server's log says so.
+
+No browser knows this certificate, so it warns before the first visit. The connection is
+encrypted either way, but until a device trusts the certificate, its browser refuses push
+reminders and opening Waymark while offline.
+
+## Trust It on a Device
+
+Copy `tls/waymark.crt` to the device, from a container with
+`docker cp waymark:/data/tls/waymark.crt .`. Never copy `waymark.key`. Then, on Windows:
+
+```powershell
+Import-Certificate -FilePath .\waymark.crt -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+On macOS:
+
+```sh
+security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db waymark.crt
+```
+
+On Linux, for Chrome and Chromium, in the folder `~/.pki/nssdb` if there is one:
+
+```sh
+DB=$HOME/.pki/nssdb; [ -d "$DB" ] || DB=$HOME/.local/share/pki/nssdb
+certutil -d "sql:$DB" -A -t "P,," -n Waymark -i waymark.crt
+```
+
+Restart the browser after that. Firefox has its own list: open the page and accept the warning.
+
+The certificate is no authority: whoever holds its key can pose as the names in it, and as
+nothing else. Waymark leaves the list of trusted certificates to you, and asks browsers to
+insist on HTTPS (HSTS) only with a certificate of your own, because that would bind every other
+site on the same host name as well.
+
+## Your Own Certificate
+
+Name the files, with the whole chain in the first. Waymark takes up a renewed
+certificate within a minute, and keeps the old one while the files do not fit together.
+
+```text
+WAYMARK_TLS_CERT=/certs/fullchain.pem
+WAYMARK_TLS_KEY=/certs/privkey.pem
+```
+
+## Behind a Reverse Proxy
+
+The proxy can talk to Waymark over HTTPS and trust `tls/waymark.crt`. If both are on one machine
+or on a network of their own, plain HTTP between them is fine too:
+
+```text
+WAYMARK_PLAIN_HTTP=true
+WAYMARK_SECURE_COOKIES=true
+WAYMARK_BEHIND_PROXY=true
+```
+
+Then only the proxy may reach Waymark: publish the port as `-p 127.0.0.1:8080:8080`.
+
+## Coming From Plain HTTP
+
+Waymark up to 0.10 served plain HTTP. To a browser, `https://` is a different site than `http://`:
+
+1. Before you update, open Waymark on each device and wait until it says Synced. What a device has
+   not sent stays behind with the old address.
+2. If a proxy passes requests on, set what is listed [above](#behind-a-reverse-proxy).
+3. Update, open the `https://` address, and sign in again.
+
+A page still open at the old address, or one that opens there without a connection, no longer reaches
+the server. If it holds unsent changes, start Waymark once with `WAYMARK_PLAIN_HTTP=true`, let the
+page sync, and start Waymark without it again. Leave out `WAYMARK_TLS_CERT` and `WAYMARK_TLS_KEY`
+for that time. With a certificate of your own, do it before that browser opens the `https://` address:
+from then on, it uses nothing but HTTPS for that host.
+
+## Development
+
+`pnpm dev` and the web app's dev server share one certificate, in `packages/server/data/tls`.
+Nothing has to be set up. The web app's dev server reads it when it starts, so restart that after a
+new certificate.

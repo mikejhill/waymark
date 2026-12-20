@@ -1,20 +1,37 @@
-/** @file Vite configuration: React, workspace sources, and the dev proxy to the API server. */
+/** @file Vite configuration: React, workspace sources, and the dev server, which shares the API server's certificate. */
+
+import path from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions, type ServerOptions } from "vite";
 
+import { systemClock } from "../server/src/shared/clock.js";
+import { loadConfig } from "../server/src/shared/config.js";
+import { TlsFiles } from "../server/src/tls/index.js";
 import metadata from "./package.json" with { type: "json" };
 
-export default defineConfig({
+/** Serve the dev app like the API server `pnpm dev` starts: over HTTPS, unless plain HTTP is asked for. */
+function devServer(): ServerOptions {
+  const { tls, port } = loadConfig(
+    process.env,
+    path.resolve(import.meta.dirname, "..", "server"),
+  );
+  const pair = tls === null ? null : new TlsFiles(tls, systemClock).load();
+  const api: ProxyOptions = {
+    target: `${pair === null ? "http" : "https"}://localhost:${String(port)}`,
+    ...(pair === null ? {} : { ca: pair.cert }),
+  };
+  return {
+    port: 5173,
+    ...(pair === null ? {} : { https: { cert: pair.cert, key: pair.key } }),
+    proxy: { "/api": api, "/feeds": api },
+  };
+}
+
+export default defineConfig(({ command }) => ({
   plugins: [react()],
   define: { "import.meta.env.APP_VERSION": JSON.stringify(metadata.version) },
   resolve: { conditions: ["@waymark/source"] },
-  server: {
-    port: 5173,
-    proxy: {
-      "/api": "http://localhost:8080",
-      "/feeds": "http://localhost:8080",
-    },
-  },
+  ...(command === "serve" ? { server: devServer() } : {}),
   build: { sourcemap: true, target: "es2022" },
-});
+}));

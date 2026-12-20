@@ -5,5 +5,7 @@
 **/test-results
 **/playwright-report
 .git
-data
+**/data
+**/*.key
+**/*.pem
 docs

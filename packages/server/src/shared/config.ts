@@ -1,8 +1,18 @@
 /** @file Server configuration decoded from environment variables. */
 
+import { isIP } from "node:net";
 import path from "node:path";
 
 import { AppError } from "@waymark/core";
+
+/** Where the certificate comes from: the owner's own files, or one Waymark makes for these names. */
+export type TlsSettings =
+  | { readonly kind: "files"; readonly cert: string; readonly key: string }
+  | {
+      readonly kind: "made";
+      readonly dir: string;
+      readonly names: readonly string[];
+    };
 
 /** Decoded server settings. */
 export interface ServerConfig {
@@ -11,7 +21,9 @@ export interface ServerConfig {
   readonly port: number;
   /** Directory of the built web app, or null to serve the API only. */
   readonly webDir: string | null;
-  /** Mark session cookies `Secure`; set when the server is reached over HTTPS. */
+  /** How to serve HTTPS, or null for plain HTTP, which has to be asked for. */
+  readonly tls: TlsSettings | null;
+  /** Mark session cookies `Secure`, so browsers send them only over HTTPS. */
   readonly secureCookies: boolean;
   /** Believe the proxy in front of the server about where requests come from. */
   readonly behindProxy: boolean;
@@ -24,6 +36,9 @@ export interface ServerConfig {
   /** Where daily backups go, and how many to keep; 0 keeps none. */
   readonly backups: { readonly dir: string; readonly keep: number };
 }
+
+/** More names than this make a certificate that some programs refuse for its size. */
+const MAX_NAMES = 100;
 
 /** A configuration value is missing or malformed. */
 export class ConfigError extends AppError {}
@@ -77,6 +92,70 @@ function readUrl(name: string, value: string | undefined): string | null {
     throw new ConfigError(`${name} must be a web address, not "${value}"`);
   }
   return value.replace(/\/$/, "");
+}
+
+/** Read the other names the certificate is for. */
+function readNames(value: string | undefined): string[] {
+  const names = (value ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== "");
+  const wrong = names.find(
+    (name) =>
+      // An address with a zone, such as fe80::1%eth0, means something on one device only.
+      name.includes("%") ||
+      (isIP(name) === 0 && !/^(?:\*\.)?[a-z0-9.-]{1,253}$/.test(name)),
+  );
+  if (wrong !== undefined) {
+    throw new ConfigError(
+      `WAYMARK_TLS_NAMES must be host names or IP addresses with commas between them, not "${wrong}"`,
+    );
+  }
+  if (names.length > MAX_NAMES) {
+    throw new ConfigError(
+      `WAYMARK_TLS_NAMES can hold ${String(MAX_NAMES)} names at most`,
+    );
+  }
+  return names;
+}
+
+/** Read how to serve HTTPS; without a word about it, with a certificate made for the purpose. */
+function readTls(
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
+  dataDir: string,
+): TlsSettings | null {
+  const cert = env["WAYMARK_TLS_CERT"] ?? "";
+  const key = env["WAYMARK_TLS_KEY"] ?? "";
+  const plain = readBoolean(
+    "WAYMARK_PLAIN_HTTP",
+    env["WAYMARK_PLAIN_HTTP"],
+    false,
+  );
+  if ((cert === "") !== (key === "")) {
+    throw new ConfigError(
+      "WAYMARK_TLS_CERT and WAYMARK_TLS_KEY must be set together",
+    );
+  }
+  if (plain && cert !== "") {
+    throw new ConfigError(
+      "WAYMARK_PLAIN_HTTP cannot be true when WAYMARK_TLS_CERT is set",
+    );
+  }
+  if (plain) {
+    return null;
+  }
+  return cert === ""
+    ? {
+        kind: "made",
+        dir: path.join(dataDir, "tls"),
+        names: readNames(env["WAYMARK_TLS_NAMES"]),
+      }
+    : {
+        kind: "files",
+        cert: path.resolve(cwd, cert),
+        key: path.resolve(cwd, key),
+      };
 }
 
 /** Read the mail server and sender, which are set together. */
@@ -134,17 +213,21 @@ export function loadConfig(
   const webDir = env["WAYMARK_WEB_DIR"];
   const dataDir = path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data");
   const backupDir = env["WAYMARK_BACKUP_DIR"] ?? "";
+  const tls = readTls(env, cwd, dataDir);
   return {
     dataDir,
     host: env["WAYMARK_HOST"] ?? "0.0.0.0",
     port: readPort(env["WAYMARK_PORT"]),
     webDir:
       webDir === undefined || webDir === "" ? null : path.resolve(cwd, webDir),
-    secureCookies: readBoolean(
-      "WAYMARK_SECURE_COOKIES",
-      env["WAYMARK_SECURE_COOKIES"],
-      false,
-    ),
+    tls,
+    // Where Waymark itself serves HTTPS there is nothing to choose.
+    secureCookies:
+      readBoolean(
+        "WAYMARK_SECURE_COOKIES",
+        env["WAYMARK_SECURE_COOKIES"],
+        false,
+      ) || tls !== null,
     behindProxy: readBoolean(
       "WAYMARK_BEHIND_PROXY",
       env["WAYMARK_BEHIND_PROXY"],

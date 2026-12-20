@@ -95,12 +95,14 @@ jobs:
         run: |
           docker run --detach --name waymark --publish 8080:8080 "$IMAGE:$VERSION"
           for _ in $(seq 1 30); do
-            curl --fail --silent http://127.0.0.1:8080/api/health > health.json && break
+            docker cp waymark:/data/tls/waymark.crt waymark.crt 2> /dev/null || { sleep 1; continue; }
+            curl --fail --silent --cacert waymark.crt https://localhost:8080/api/health > health.json && break
             sleep 1
           done
           cat health.json
           [ "$(jq -r .version health.json)" = "$VERSION" ]
-          curl --fail --silent http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl --fail --silent --cacert waymark.crt https://localhost:8080/ | grep -q '<div id="root">'
+          docker exec waymark node dist/health.js
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io

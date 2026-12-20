@@ -32,14 +32,13 @@ Run the container with a volume for your data:
 docker run -d --name waymark -p 8080:8080 -v waymark-data:/data ghcr.io/mikejhill/waymark:latest
 ```
 
-Open <http://localhost:8080> and create the owner account. Put Waymark behind an HTTPS
-reverse proxy before exposing it, and set `WAYMARK_SECURE_COOKIES=true` and
-`WAYMARK_BEHIND_PROXY=true`. Then only the proxy may reach Waymark: publish the port as
-`-p 127.0.0.1:8080:8080`, or keep both on a network of their own. Every setting is listed in [`.env.example`](.env.example).
+Open <https://localhost:8080> and create the owner account. Waymark makes its own certificate,
+so the browser warns at first. [HTTPS](docs/https.md) tells how to trust it, use your own, or run
+Waymark behind a reverse proxy. Every setting is listed in [`.env.example`](.env.example).
 
 Reminders show in the app, and each device can also get them while Waymark is closed: open
-Notifications, then Reminder Settings. Browsers allow that only over HTTPS or on
-`localhost`. Such a reminder goes through the browser maker's push service, encrypted so
+Notifications, then Reminder Settings. Browsers allow that only with
+a certificate the device trusts. Such a reminder goes through the browser maker's push service, encrypted so
 only the device can read it. Nothing is sent unless you turn it on.
 
 Reminders and an optional daily plan can also come by email, through a mail server you
