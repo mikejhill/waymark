@@ -22,7 +22,7 @@ describe("configuration", () => {
     expect(loadConfig({}, "/srv")).toEqual({
       dataDir: path.resolve("/srv", "data"),
       host: "0.0.0.0",
-      port: 8080,
+      port: 8443,
       webDir: null,
       tls: {
         kind: "made",
@@ -36,6 +36,14 @@ describe("configuration", () => {
       inbound: null,
       backups: { dir: path.resolve("/srv", "data", "backups"), keep: 7 },
     });
+  });
+
+  it("keeps port 8080 for plain HTTP", () => {
+    const port = (env: Record<string, string>): number =>
+      loadConfig(env, "/srv").port;
+    expect(port({ WAYMARK_PLAIN_HTTP: "true", WAYMARK_PORT: "" })).toBe(8080);
+    expect(port({ WAYMARK_PLAIN_HTTP: "true", WAYMARK_PORT: "81" })).toBe(81);
+    expect(port({ WAYMARK_PORT: "" })).toBe(8443);
   });
 
   it("reads every variable", () => {

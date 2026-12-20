@@ -29,10 +29,10 @@ and keep it all on your own server.
 Run the container with a volume for your data:
 
 ```powershell
-docker run -d --name waymark -p 8080:8080 -v waymark-data:/data ghcr.io/mikejhill/waymark:latest
+docker run -d --name waymark -p 8443:8443 -v waymark-data:/data ghcr.io/mikejhill/waymark:latest
 ```
 
-Open <https://localhost:8080> and create the owner account. Waymark makes its own certificate,
+Open <https://localhost:8443> and create the owner account. Waymark makes its own certificate,
 so the browser warns at first. [HTTPS](docs/https.md) tells how to trust it, use your own, or run
 Waymark behind a reverse proxy. Every setting is listed in [`.env.example`](.env.example).
 

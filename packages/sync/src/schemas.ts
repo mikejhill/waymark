@@ -282,6 +282,7 @@ export const settingSchema = z.object({
     "theme",
     "palette",
     "dateFormat",
+    "datePattern",
     "motion",
   ]),
   value: z.string().max(8192),

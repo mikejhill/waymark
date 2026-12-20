@@ -45,7 +45,7 @@ flowchart LR
   B -->|Not today| D[Date picker] --> B
 ```
 
-- Keys act on the task under the pointer, or else on the selected one.
+- The task the pointer comes to is selected, and stays so when the pointer leaves. Keys act on it.
 
 ## 3. Triage the Inbox
 

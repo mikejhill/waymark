@@ -22,3 +22,4 @@ export {
 } from "./plain-date.js";
 export { TimeZone } from "./time-zone.js";
 export { formatTime, formatTimeShort, parseTime } from "./time-of-day.js";
+export * from "./date-pattern.js";

@@ -12,6 +12,7 @@ import {
   type PlainDate,
   type Task,
   type Weekday,
+  monthName,
 } from "@waymark/core";
 import {
   type ActionContext,
@@ -23,7 +24,7 @@ import {
 } from "@waymark/sync";
 
 import { tasksOf } from "./arrange.js";
-import { monthName, type DateText } from "./date-text.js";
+import type { DateText } from "./date-text.js";
 import type { ResolvedView, ViewRef } from "./views.js";
 
 /** How much time one calendar page covers. */
@@ -111,7 +112,7 @@ export function pageTitle(
   text: DateText,
 ): string {
   if (span === "month") {
-    return `${monthName(anchor)} ${String(anchor.year)}`;
+    return `${monthName(anchor, "short")} ${String(anchor.year)}`;
   }
   const dates = calendarDates(span, anchor, text.weekStart);
   const last = dates.at(-1) ?? anchor;

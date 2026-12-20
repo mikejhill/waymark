@@ -7,8 +7,10 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import {
   assigneeName,
+  commentCountOf,
   dateTextOf,
   restore,
+  subTaskCount,
   toggleComplete,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
@@ -74,9 +76,7 @@ function commentCount(
   state: TaskRowProps["state"],
   taskId: string,
 ): ReactElement | null {
-  const count = [...state.comment.values()].filter(
-    (comment) => comment.taskId === taskId && comment.deletedAt === null,
-  ).length;
+  const count = commentCountOf(state, taskId);
   if (count === 0) {
     return null;
   }
@@ -117,10 +117,7 @@ function assignee(
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
   const dates = dateTextOf(state);
-  const children = [...state.task.values()].filter(
-    (child) => child.parentId === task.id && child.deletedAt === null,
-  );
-  const open = children.filter((child) => child.completedAt === null).length;
+  const subTasks = subTaskCount(state, task.id);
   const project = props.showProject
     ? state.project.get(task.projectId)
     : undefined;
@@ -137,9 +134,9 @@ function Meta(props: TaskRowProps): ReactElement | null {
         Deadline {dates.label(parseIsoDate(task.deadline), today)}
       </span>
     ),
-    children.length === 0 ? null : (
+    subTasks.all === 0 ? null : (
       <span key="subtasks">
-        {String(children.length - open)}/{String(children.length)}
+        {String(subTasks.done)}/{String(subTasks.all)}
       </span>
     ),
     assignee(state, task),

@@ -1,6 +1,11 @@
 /** @file Account settings with their defaults. */
 
-import { TimeZone, type ProgressPlan, type Weekday } from "@waymark/core";
+import {
+  DatePattern,
+  TimeZone,
+  type ProgressPlan,
+  type Weekday,
+} from "@waymark/core";
 import { z } from "zod";
 
 import { isoDate } from "./schemas.js";
@@ -22,7 +27,8 @@ function valueOf(
     | "dailyPlan"
     | "mutedNews"
     | "progress"
-    | "dateFormat",
+    | "dateFormat"
+    | "datePattern",
 ): string | undefined {
   const setting = state.setting.get(id);
   return setting?.deletedAt === null ? setting.value : undefined;
@@ -56,9 +62,32 @@ export function mutedNewsOf(state: WorkspaceState): ReadonlySet<string> {
   return new Set((valueOf(state, "mutedNews") ?? "").split(","));
 }
 
+/** The ways to write dates that have a name; any other is a pattern the account spelled out. */
+export const NAMED_DATE_FORMATS = ["month-first", "day-first", "iso"] as const;
+
+/** A way to write dates that has a name. */
+export type NamedDateFormat = (typeof NAMED_DATE_FORMATS)[number];
+
+/** The format an account chose for its dates, or null when it chose none that can be used. */
+export function dateFormatOf(
+  state: WorkspaceState,
+): NamedDateFormat | DatePattern | null {
+  const value = valueOf(state, "dateFormat") ?? "";
+  return (
+    DatePattern.parse(valueOf(state, "datePattern") ?? "") ??
+    NAMED_DATE_FORMATS.find((name) => name === value) ??
+    null
+  );
+}
+
 /** How a typed `3/4` is read: 3 April once the account writes the day first. */
 export function dateOrderOf(state: WorkspaceState): "mdy" | "dmy" {
-  return valueOf(state, "dateFormat") === "day-first" ? "dmy" : "mdy";
+  const format = dateFormatOf(state);
+  const dayFirst =
+    format instanceof DatePattern
+      ? format.dayBeforeMonth
+      : format === "day-first";
+  return dayFirst ? "dmy" : "mdy";
 }
 
 /** The account's time zone name, or null when it was never set. */

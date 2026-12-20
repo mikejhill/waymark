@@ -1,15 +1,17 @@
 /** @file Build the commands behind display options, the home view, and account settings. */
 
-import type { DisplaySettings } from "@waymark/core";
+import { DatePattern, type DisplaySettings } from "@waymark/core";
 import {
   base,
   updateCommand,
   type ActionContext,
   type Command,
+  type NamedDateFormat,
   type WorkspaceState,
 } from "@waymark/sync";
 
 import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
+import type { DateFormat } from "./date-text.js";
 
 /** Commands saving display options for the view with this key. */
 export function setDisplay(
@@ -62,6 +64,7 @@ export function setSetting(
     | "theme"
     | "palette"
     | "dateFormat"
+    | "datePattern"
     | "motion",
   value: string,
 ): Command[] {
@@ -77,4 +80,27 @@ export function setSetting(
       target: { kind: "setting", value: { ...base(context), id, value } },
     },
   ];
+}
+
+/**
+ * Commands choosing how dates are written. A pattern is kept beside the named format nearest to
+ * it, which devices go by that run a Waymark without patterns.
+ */
+export function setDateFormat(
+  context: ActionContext,
+  format: DateFormat,
+): Command[] {
+  const own = format instanceof DatePattern;
+  return [
+    ...setSetting(context, "dateFormat", own ? nearestNamed(format) : format),
+    ...setSetting(context, "datePattern", own ? format.text : ""),
+  ];
+}
+
+/** The named format with its parts in the same order. */
+function nearestNamed(pattern: DatePattern): NamedDateFormat {
+  if (pattern.dayBeforeMonth) {
+    return "day-first";
+  }
+  return pattern.startsWithMonth ? "month-first" : "iso";
 }

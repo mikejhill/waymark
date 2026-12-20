@@ -725,7 +725,23 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
     page.getByRole("heading", { name: /\d{4}-\d{2}-\d{2}/ }).first(),
   ).toBeVisible();
   await settings(page, "General");
-  await format.selectOption("month-first");
+  await format.selectOption({ label: "Custom" });
+  const own = general.getByLabel("Your Format");
+  await expect(own).toHaveValue("ddd yyyy-mm-dd");
+  await own.fill("yyyy");
+  await expect(general).toContainText("Add both a day and a month");
+  await own.fill("yyyy-mm-dd (ddd)");
+  await expect(general).toContainText("Looks like 2026-12-17 (Thurs).");
+  await own.press("Enter");
+  await page.goto("/#/upcoming");
+  await expect(
+    page
+      .getByRole("heading", { name: /\d{4}-\d{2}-\d{2} \([A-Z][a-z]+\)/ })
+      .first(),
+  ).toBeVisible();
+  await settings(page, "General");
+  await format.selectOption({ label: "Thurs, Dec 17" });
+  await expect(own).toHaveCount(0);
 
   const appearance = await settings(page, "Appearance");
   await appearance.getByLabel("Animations").uncheck();
@@ -2067,7 +2083,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await (await settings(page, "Appearance")).getByLabel("Animations").check();
 });
 
-test("UX-61 keys act on the task under the pointer, and the selected one waits", async ({
+test("UX-61 the task the pointer was last on stays selected, and keys act on it", async ({
   page,
 }) => {
   await signIn(page);
@@ -2081,10 +2097,16 @@ test("UX-61 keys act on the task under the pointer, and the selected one waits",
   await page.keyboard.press("j");
   await expect(row("Point one")).toHaveClass(/selected/);
 
-  // Only passing over a task leaves the selection where it was.
-  await row("Point four").hover();
+  // The last task passed over stays selected, and not the one before it.
+  await row("Point two").hover();
+  await expect(row("Point two")).toHaveClass(/selected/);
+  await row("Point three").hover();
   await page.getByRole("heading", { level: 1 }).hover();
-  await page.keyboard.press("j");
+  await expect(row("Point three")).toHaveClass(/selected/);
+  await expect(page.locator("li.task.selected")).toHaveCount(1);
+  await page.keyboard.press("2");
+  await expect(row("Point three")).toHaveClass(/prio-2/);
+  await page.keyboard.press("k");
   await expect(row("Point two")).toHaveClass(/selected/);
 
   // The arrows go on from the task under the pointer.
@@ -2097,11 +2119,124 @@ test("UX-61 keys act on the task under the pointer, and the selected one waits",
   await expect(row("Point one")).toHaveClass(/prio-1/);
   await expect(row("Point four")).toHaveClass(/prio-4/);
 
+  // Enter is for the task pointed at, not for one pressed before.
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  await row("Point one").locator(".task-body").click();
+  await page.keyboard.press("Escape");
+  await row("Point four").hover();
+  await page.getByRole("heading", { level: 1 }).hover();
+  await page.keyboard.press("Enter");
+  await expect(details.getByRole("textbox").first()).toHaveValue(/Point four/);
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+
+  // Also when another key was used in between.
+  await row("Point one").locator(".task-body").click();
+  await page.keyboard.press("Escape");
+  await row("Point four").hover();
+  await page.keyboard.press("3");
+  await page.keyboard.press("Enter");
+  await expect(details.getByRole("textbox").first()).toHaveValue(/Point four/);
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+
   // With the last task done, the keys go on from the one after it.
   await row("Point two").hover();
   await page.keyboard.press("c");
   await expect(row("Point two")).toHaveCount(0);
   await expect(row("Point three")).toHaveClass(/selected/);
+});
+
+test("UX-61 keys leave alone what is out of sight or deleted", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Lee Shore");
+  await capture(page, "Main sail");
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  const heading = page.getByRole("heading", { level: 1 });
+  const sail = page.locator(".view li.task", { hasText: "Main sail" });
+  const part = details.locator("li.task", { hasText: "Reef point" });
+  await sail.locator(".task-body").click();
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  await page.getByRole("textbox", { name: "New Sub-Task" }).fill("Reef point");
+  await page.keyboard.press("Enter");
+  await expect(part).toBeVisible();
+
+  // Elsewhere, a sub-task pointed at before is not selected, though it is still shown.
+  await blur(page);
+  await part.hover();
+  await expect(part).toHaveClass(/selected/);
+  await heading.hover();
+  await page.keyboard.press("g");
+  await page.keyboard.press("t");
+  await expect(heading).toHaveText("Today");
+  await page.keyboard.press("Delete");
+  await expect(part).toBeVisible();
+
+  // Nor after a link in the sidebar.
+  await page.getByRole("link", { name: "Lee Shore" }).click();
+  await part.hover();
+  await expect(part).toHaveClass(/selected/);
+  await page.getByRole("link", { name: "Today" }).click();
+  await expect(heading).toHaveText("Today");
+  await page.keyboard.press("Delete");
+  await expect(part).toBeVisible();
+
+  // A board shows no sub-tasks, so without the details this one cannot be meant.
+  await page.getByRole("link", { name: "Lee Shore" }).click();
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Board" });
+  await page.keyboard.press("Escape");
+  await blur(page);
+  await part.hover();
+  await heading.hover();
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect(sail).toContainText("0/1");
+
+  // A deleted task takes no changes until it is restored.
+  await sail.hover();
+  await page.keyboard.press("Delete");
+  await expect(sail).toHaveCount(0);
+  await page.goto("/#/trash");
+  await sail.hover();
+  await page.keyboard.press("1");
+  await expect(sail).toHaveClass(/prio-4/);
+});
+
+test("UX-61 keys go on from what they changed last", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, "Ebb Table");
+  for (const title of ["Ebb one", "Ebb two", "Ebb three", "Ebb four"]) {
+    await capture(page, title);
+  }
+  const row = (title: string): Locator =>
+    page.locator(".view li.task", { hasText: title });
+  const heading = page.getByRole("heading", { level: 1 });
+  await blur(page);
+
+  // Selected ones go; then the keys mean the row that is lit, not the one last pointed at.
+  await row("Ebb one").hover();
+  await page.keyboard.press("x");
+  await row("Ebb four").hover();
+  await heading.hover();
+  await page.keyboard.press("Delete");
+  await expect(row("Ebb one")).toHaveCount(0);
+  await expect(row("Ebb two")).toHaveClass(/selected/);
+  await page.keyboard.press("Delete");
+  await expect(row("Ebb two")).toHaveCount(0);
+  await expect(row("Ebb four")).toBeVisible();
+
+  // A list written as text has no task to act on.
+  await row("Ebb four").hover();
+  await more(page, "Edit as text");
+  await heading.click();
+  await blur(page);
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(row("Ebb four")).toBeVisible();
 });
 
 test("UX-61 keys on a calendar act on the task under the pointer, or on none", async ({

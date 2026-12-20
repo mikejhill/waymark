@@ -2,21 +2,30 @@
 
 import { describe, expect, it } from "vitest";
 
-import { plainDate } from "@waymark/core";
-import { emptyState } from "@waymark/sync";
+import { DatePattern, plainDate } from "@waymark/core";
+import { dateFormatOf, emptyState } from "@waymark/sync";
 
 import {
-  chosenFormat,
   dateTextIn,
   dateTextOf,
   dateTone,
   regionalFormat,
+  setDateFormat,
   setSetting,
 } from "../src/workspace/index.js";
 import { Workspace } from "./workspace-fixtures.js";
 
 const TODAY = plainDate(2026, 12, 17);
 const US = dateTextIn("month-first");
+
+/** A pattern that is known to be good. */
+function pattern(text: string): DatePattern {
+  const read = DatePattern.parse(text);
+  if (read === null) {
+    throw new Error(`Not a pattern: ${text}`);
+  }
+  return read;
+}
 
 describe("dates in a format", () => {
   it.each([
@@ -41,6 +50,22 @@ describe("dates in a format", () => {
     expect(dates.heading(TODAY, TODAY)).toBe(today);
     expect(dates.heading(next, TODAY)).toBe(later);
     expect(dates.label(next, TODAY)).toBe(label);
+  });
+
+  it("writes a format of one's own everywhere as it was spelled out", () => {
+    const dates = dateTextIn(pattern("yyyy-mm-dd (ddd)"));
+    const next = plainDate(2027, 1, 2);
+    expect(dates.heading(TODAY, TODAY)).toBe("Today · 2026-12-17 (Thurs)");
+    expect(dates.label(next, TODAY)).toBe("2027-01-02 (Sat)");
+    expect(dates.weekStart).toBe(1);
+  });
+
+  it("adds the year a format leaves out, for a day of another year", () => {
+    const dates = dateTextIn(pattern("ddd d.m."));
+    const next = plainDate(2027, 1, 2);
+    expect(dates.weekday(TODAY, 2026)).toBe("Thurs 17.12.");
+    expect(dates.label(next, TODAY)).toBe("Sat 2.1. 2027");
+    expect(dates.heading(next, TODAY)).toBe("Sat 2.1. 2027");
   });
 
   it("adds the time and a repeat marker to due labels", () => {
@@ -70,17 +95,37 @@ describe("the format to use", () => {
 
   it("is the account's once it has chosen", () => {
     const ws = new Workspace();
-    expect(chosenFormat(emptyState())).toBeNull();
+    expect(dateFormatOf(emptyState())).toBeNull();
     ws.run(setSetting(ws.context(), "dateFormat", "day-first"));
     expect(dateTextOf(ws.state).heading(TODAY, TODAY)).toBe(
       "Today · Thurs 17 Dec",
     );
   });
 
+  it.each([
+    ["dd.mm.yyyy", "day-first"],
+    ["mm/dd/yyyy", "month-first"],
+    ["yyyy-mm-dd (ddd)", "iso"],
+  ])(
+    "keeps the nearest named one for devices without patterns: %s",
+    (text, near) => {
+      const ws = new Workspace();
+      ws.run(setDateFormat(ws.context(), pattern(text)));
+      expect(ws.state.setting.get("dateFormat")?.value).toBe(near);
+      expect(dateFormatOf(ws.state)).toMatchObject({ text });
+      ws.run(setDateFormat(ws.context(), "day-first"));
+      expect(dateFormatOf(ws.state)).toBe("day-first");
+    },
+  );
+
   it("also decides how numbers are read", () => {
     const ws = new Workspace();
     expect(ws.draft("Call 3/4").due?.date).toBe("2027-03-04");
     ws.run(setSetting(ws.context(), "dateFormat", "day-first"));
+    expect(ws.draft("Call 3/4").due?.date).toBe("2027-04-03");
+    ws.run(setDateFormat(ws.context(), pattern("yyyy-mm-dd (ddd)")));
+    expect(ws.draft("Call 3/4").due?.date).toBe("2027-03-04");
+    ws.run(setDateFormat(ws.context(), pattern("dd.mm.yyyy")));
     expect(ws.draft("Call 3/4").due?.date).toBe("2027-04-03");
   });
 });

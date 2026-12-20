@@ -114,12 +114,14 @@ tokens, and addresses.
 
 ## Dates
 
-| Format      | Day heading      | In a row   | Another year |
+| Choice      | Day heading      | In a row   | Another year |
 | ----------- | ---------------- | ---------- | ------------ |
 | Month First | Thurs, Dec 17    | Dec 17     | Dec 17, 2027 |
 | Day First   | Thurs 17 Dec     | 17 Dec     | 17 Dec 2027  |
-| ISO 8601    | Thurs 2026-12-17 | 2026-12-17 | 2027-12-17   |
+| Year First  | Thurs 2026-12-17 | 2026-12-17 | 2027-12-17   |
+| Custom      | As spelled out   | The same   | With a year  |
 
-The format follows the region of the browser until one is chosen in Settings. Near dates are
-words in every format: Today, Tomorrow, Yesterday, and the weekday within a week. Choosing Day
-First also reads a typed `3/4` as 3 April.
+The format follows the region of the browser until one is chosen in Settings, where each
+choice is a date and not an explanation. Custom is spelled out with letter codes, such as
+`yyyy-mm-dd (ddd)` for 2026-12-17 (Thurs). Near dates are words in every format: Today, Tomorrow, Yesterday, and the weekday within a week. A format with
+the day before the month also reads a typed `3/4` as 3 April.

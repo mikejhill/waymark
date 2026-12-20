@@ -37,6 +37,12 @@ export interface ServerConfig {
   readonly backups: { readonly dir: string; readonly keep: number };
 }
 
+/** The port for HTTPS, unless another is set. */
+const HTTPS_PORT = 8443;
+
+/** The port for plain HTTP, unless another is set. */
+const PLAIN_PORT = 8080;
+
 /** More names than this make a certificate that some programs refuse for its size. */
 const MAX_NAMES = 100;
 
@@ -61,9 +67,9 @@ function readBoolean(
   throw new ConfigError(`${name} must be true or false, not "${value}"`);
 }
 
-/** Read a TCP port. */
-function readPort(value: string | undefined): number {
-  const port = Number(value ?? "8080");
+/** Read the TCP port, or take the usual one for the way Waymark is served. */
+function readPort(value: string | undefined, usual: number): number {
+  const port = value === undefined || value === "" ? usual : Number(value);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new ConfigError(
       `WAYMARK_PORT must be a port number, not "${value ?? ""}"`,
@@ -217,7 +223,7 @@ export function loadConfig(
   return {
     dataDir,
     host: env["WAYMARK_HOST"] ?? "0.0.0.0",
-    port: readPort(env["WAYMARK_PORT"]),
+    port: readPort(env["WAYMARK_PORT"], tls === null ? PLAIN_PORT : HTTPS_PORT),
     webDir:
       webDir === undefined || webDir === "" ? null : path.resolve(cwd, webDir),
     tls,

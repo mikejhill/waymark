@@ -159,14 +159,14 @@ jobs:
         run: docker build --tag waymark:ci .
       - name: Start it and check health and the web app
         run: |
-          docker run --detach --name waymark --publish 8080:8080 waymark:ci
+          docker run --detach --name waymark --publish 8443:8443 waymark:ci
           for _ in $(seq 1 30); do
             docker cp waymark:/data/tls/waymark.crt waymark.crt 2> /dev/null || { sleep 1; continue; }
-            curl --fail --silent --cacert waymark.crt https://localhost:8080/api/health && break
+            curl --fail --silent --cacert waymark.crt https://localhost:8443/api/health && break
             sleep 1
           done
-          curl --fail --silent --cacert waymark.crt https://localhost:8080/api/health
-          curl --fail --silent --cacert waymark.crt https://localhost:8080/ | grep -q '<div id="root">'
+          curl --fail --silent --cacert waymark.crt https://localhost:8443/api/health
+          curl --fail --silent --cacert waymark.crt https://localhost:8443/ | grep -q '<div id="root">'
           docker exec waymark node dist/health.js
       - name: Server log
         if: always()

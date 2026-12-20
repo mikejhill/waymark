@@ -71,19 +71,38 @@ WAYMARK_SECURE_COOKIES=true
 WAYMARK_BEHIND_PROXY=true
 ```
 
-Then only the proxy may reach Waymark: publish the port as `-p 127.0.0.1:8080:8080`.
+Waymark then listens on port 8080 instead of 8443. Only the proxy may reach it: publish the port as `-p 127.0.0.1:8080:8080`.
+
+## Coming From Waymark 0.11
+
+The port for HTTPS is now 8443 unless `WAYMARK_PORT` sets another. Either keep the old address with
+`WAYMARK_PORT=8080`, or move to the new one:
+
+1. Before you update, open Waymark on each device and wait until it says Synced. To a browser, the
+   same name with another port is a different site, and what a device has not sent stays behind.
+2. Where a device shows reminders, turn them off in Settings > Notifications. The old address would
+   go on showing them, even after you sign out of the new one.
+3. Take `WAYMARK_PORT=8080` out of your settings, if it is there, publish a container's port as
+   `-p 8443:8443`, and change the port in `WAYMARK_PUBLIC_URL` if you set that.
+4. Update, open the new address, sign in again, and turn reminders back on.
+
+Behind a proxy with `WAYMARK_PLAIN_HTTP=true`, nothing changes: that port is still 8080.
 
 ## Coming From Plain HTTP
 
-Waymark up to 0.10 served plain HTTP. To a browser, `https://` is a different site than `http://`:
+Waymark up to 0.10 served plain HTTP on port 8080. To a browser, `https://` is a different site than
+`http://`:
 
 1. Before you update, open Waymark on each device and wait until it says Synced. What a device has
    not sent stays behind with the old address.
-2. If a proxy passes requests on, set what is listed [above](#behind-a-reverse-proxy).
-3. Update, open the `https://` address, and sign in again.
+2. If a proxy passes requests on, set what is listed [above](#behind-a-reverse-proxy) and keep its
+   port. People keep their address, and you are done.
+3. Otherwise take `WAYMARK_PORT=8080` out of your settings, if it is there, and publish a container's
+   port as `-p 8443:8443`.
+4. Update, open the `https://` address, and sign in again.
 
 A page still open at the old address, or one that opens there without a connection, no longer reaches
-the server. If it holds unsent changes, start Waymark once with `WAYMARK_PLAIN_HTTP=true`, let the
+the server. If it holds unsent changes, start Waymark once with `WAYMARK_PLAIN_HTTP=true`, on port 8080 as before, let the
 page sync, and start Waymark without it again. Leave out `WAYMARK_TLS_CERT` and `WAYMARK_TLS_KEY`
 for that time. With a certificate of your own, do it before that browser opens the `https://` address:
 from then on, it uses nothing but HTTPS for that host.
