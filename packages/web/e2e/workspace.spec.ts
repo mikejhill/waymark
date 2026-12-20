@@ -1171,7 +1171,7 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   request,
 }) => {
   await signIn(page);
-  await capture(page, "Feed the cat today 6pm");
+  await capture(page, "Feed the cat tomorrow 6pm");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const layout = page
     .getByRole("group", { name: "Display Options" })

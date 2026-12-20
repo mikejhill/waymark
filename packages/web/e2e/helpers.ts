@@ -18,8 +18,18 @@ export async function synced(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+/** Tasks that some tests plan for an hour of today, so that their reminders come when they come. */
+const PLANNED_TODAY = /Write report|Lunch walk|High water|Slack water/;
+
 /** Create the account on a fresh server, or sign in to it, and wait for the workspace. */
 export async function signIn(page: Page): Promise<void> {
+  const due = page
+    .getByRole("alert")
+    .filter({ hasText: "Reminder" })
+    .filter({ hasText: PLANNED_TODAY });
+  await page.addLocatorHandler(due, async () => {
+    await due.getByRole("button", { name: "Dismiss" }).click();
+  });
   await page.goto("/#/inbox");
   await page.getByLabel("Name").fill(ACCOUNT.name);
   await page.getByLabel("Password").fill(ACCOUNT.password);
