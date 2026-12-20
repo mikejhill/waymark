@@ -44,12 +44,20 @@ export class AuthService {
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #initialize: UserInitializer;
+  readonly #overHttps: boolean;
   readonly #failures = new Map<string, number[]>();
 
-  constructor(store: SqliteStore, clock: Clock, initialize: UserInitializer) {
+  /** @param overHttps - Whether browsers reach this server over HTTPS only. */
+  constructor(
+    store: SqliteStore,
+    clock: Clock,
+    initialize: UserInitializer,
+    overHttps: boolean,
+  ) {
     this.#store = store;
     this.#clock = clock;
     this.#initialize = initialize;
+    this.#overHttps = overHttps;
   }
 
   /** True until the first user (the owner) exists. */
@@ -216,7 +224,7 @@ export class AuthService {
       now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000,
     );
     this.#store.insertSession(
-      hashSecret(token),
+      this.#sessionHash(token),
       user.id,
       now.toISOString(),
       expiresAt.toISOString(),
@@ -224,12 +232,20 @@ export class AuthService {
     return { token, expiresAt, user: sessionUser(user) };
   }
 
+  /**
+   * What a session is stored under. One that began on plain HTTP may have been overheard, so over
+   * HTTPS its token is worth nothing.
+   */
+  #sessionHash(token: string): string {
+    return hashSecret(this.#overHttps ? `https ${token}` : token);
+  }
+
   /** The user a session token belongs to, or null when it is unknown or expired. */
   authenticate(token: string | undefined): SessionUser | null {
     if (token === undefined || token === "") {
       return null;
     }
-    const session = this.#store.findSession(hashSecret(token));
+    const session = this.#store.findSession(this.#sessionHash(token));
     if (
       session === null ||
       session.expiresAt < this.#clock.now().toISOString()
@@ -243,7 +259,7 @@ export class AuthService {
   /** End a session. */
   signOut(token: string | undefined): void {
     if (token !== undefined) {
-      this.#store.deleteSession(hashSecret(token));
+      this.#store.deleteSession(this.#sessionHash(token));
     }
   }
 

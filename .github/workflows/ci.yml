@@ -88,6 +88,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Both dev servers start from a clean checkout
+        run: pnpm run dev:check
       - name: Tests with coverage thresholds
         run: pnpm --recursive exec vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml
       - name: Publish test report
@@ -159,11 +161,13 @@ jobs:
         run: |
           docker run --detach --name waymark --publish 8080:8080 waymark:ci
           for _ in $(seq 1 30); do
-            curl --fail --silent http://127.0.0.1:8080/api/health && break
+            docker cp waymark:/data/tls/waymark.crt waymark.crt 2> /dev/null || { sleep 1; continue; }
+            curl --fail --silent --cacert waymark.crt https://localhost:8080/api/health && break
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:8080/api/health
-          curl --fail --silent http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl --fail --silent --cacert waymark.crt https://localhost:8080/api/health
+          curl --fail --silent --cacert waymark.crt https://localhost:8080/ | grep -q '<div id="root">'
+          docker exec waymark node dist/health.js
       - name: Server log
         if: always()
         run: docker logs waymark || true

@@ -3,6 +3,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 8787;
+// A second server, for what has to work where plain HTTP was asked for.
+const plainPort = 8790;
 // "chromium" is the full browser; the default headless shell always refuses notifications.
 const { WAYMARK_E2E_CHANNEL: channel = "chromium", CI: ci } = process.env;
 
@@ -28,16 +30,30 @@ export default defineConfig({
     },
   ],
   use: {
-    baseURL: `http://127.0.0.1:${String(port)}`,
+    baseURL: `https://127.0.0.1:${String(port)}`,
+    // The server makes its own certificate, which no browser knows.
+    ignoreHTTPSErrors: true,
+    // Service workers are checked apart from pages.
+    launchOptions: { args: ["--ignore-certificate-errors"] },
     trace: "off",
     ...devices["Desktop Chrome"],
     channel,
   },
-  webServer: {
-    command: "tsx --conditions=@waymark/source e2e/serve.ts",
-    url: `http://127.0.0.1:${String(port)}/api/health`,
-    env: { WAYMARK_E2E_PORT: String(port) },
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: "tsx --conditions=@waymark/source e2e/serve.ts",
+      url: `https://127.0.0.1:${String(port)}/api/health`,
+      ignoreHTTPSErrors: true,
+      env: { WAYMARK_E2E_PORT: String(port) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: "tsx --conditions=@waymark/source e2e/serve.ts",
+      url: `http://127.0.0.1:${String(plainPort)}/api/health`,
+      env: { WAYMARK_E2E_PORT: String(plainPort), WAYMARK_PLAIN_HTTP: "true" },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

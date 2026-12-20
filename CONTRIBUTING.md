@@ -13,7 +13,8 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the API on port 8080 with reload. In another terminal, start the web
+`pnpm dev` starts the API on port 8080 with reload, over HTTPS with a certificate it makes
+itself ([HTTPS](docs/https.md)). In another terminal, start the web
 app with hot reload on port 5173; it proxies `/api` to the server:
 
 ```powershell

@@ -16,7 +16,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/main.ts", "src/index.ts", "src/**/index.ts"],
+      exclude: [
+        "src/main.ts",
+        "src/health.ts",
+        "src/index.ts",
+        "src/**/index.ts",
+      ],
       reporter: ["text-summary", "lcov"],
       thresholds: { lines: 90, branches: 85, functions: 90, statements: 90 },
     },

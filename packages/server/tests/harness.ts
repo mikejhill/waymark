@@ -135,9 +135,14 @@ export function harness(
   const store = new SqliteStore(":memory:");
   const workspace = new WorkspaceService(store, clock);
   const files = new FileService(store, new MemoryBlobs(), clock);
-  const auth = new AuthService(store, clock, (userId) => {
-    workspace.initialize(userId);
-  });
+  const auth = new AuthService(
+    store,
+    clock,
+    (userId) => {
+      workspace.initialize(userId);
+    },
+    false,
+  );
   const webhookSender = new FakeWebhookSender();
   const webhooks = new WebhookService(store, workspace, webhookSender, clock);
   workspace.onActivity((actorId, entries) => {
@@ -206,6 +211,7 @@ export function harness(
     logger,
     webDir,
     secureCookies: false,
+    strictTransport: false,
     behindProxy: true,
     version: "test",
   });

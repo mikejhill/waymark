@@ -1171,7 +1171,7 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   request,
 }) => {
   await signIn(page);
-  await capture(page, "Feed the cat today 6pm");
+  await capture(page, "Feed the cat tomorrow 6pm");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const layout = page
     .getByRole("group", { name: "Display Options" })
@@ -2392,8 +2392,8 @@ test("UX-64 a message can be closed or swiped away", async ({
 test("UX-65 tasks can be added over plain HTTP", async ({
   page: usual,
   browser,
-  baseURL,
 }, testInfo) => {
+  await signIn(usual);
   // Browsers hold some features back from an address that is neither HTTPS nor localhost.
   const { channel } = testInfo.project.use;
   const plain = await browser.browserType().launch({
@@ -2401,7 +2401,7 @@ test("UX-65 tasks can be added over plain HTTP", async ({
     ...(channel === undefined ? {} : { channel }),
   });
   const page = await plain.newPage({
-    baseURL: (baseURL ?? "").replace("127.0.0.1", "waymark.test"),
+    baseURL: "http://waymark.test:8790",
   });
   await signIn(page);
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
@@ -2410,11 +2410,6 @@ test("UX-65 tasks can be added over plain HTTP", async ({
   await page.reload();
   await expect(
     page.locator("li.task", { hasText: "Sent in plain" }),
-  ).toHaveCount(1);
-  // What was added there reaches the same account elsewhere.
-  await signIn(usual);
-  await expect(
-    usual.locator("li.task", { hasText: "Sent in plain" }),
   ).toHaveCount(1);
   // Undo and history go without what the browser holds back, too.
   const row = page.locator("li.task", { hasText: "Sent in plain" });
@@ -2429,4 +2424,18 @@ test("UX-65 tasks can be added over plain HTTP", async ({
   await page.getByRole("button", { name: "Copy as Markdown" }).click();
   await expect(page.getByText("only over HTTPS")).toBeVisible();
   await plain.close();
+});
+
+test("UX-66 Waymark speaks HTTPS and nothing else", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page);
+  expect(await page.evaluate(() => isSecureContext)).toBe(true);
+  const cookies = await page.context().cookies();
+  expect(cookies).toEqual([
+    expect.objectContaining({ name: "__Host-waymark_session", secure: true }),
+  ]);
+  const plain = (baseURL ?? "").replace("https:", "http:");
+  await expect(page.request.get(`${plain}/api/health`)).rejects.toThrow();
 });

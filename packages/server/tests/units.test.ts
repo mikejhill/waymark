@@ -6,7 +6,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { hashPassword, verifyPassword } from "../src/auth/index.js";
+import {
+  AuthService,
+  hashPassword,
+  verifyPassword,
+} from "../src/auth/index.js";
 import { DiskBlobs } from "../src/files/index.js";
 import { ConfigError, loadConfig } from "../src/shared/config.js";
 import { HttpError } from "../src/shared/errors.js";
@@ -20,7 +24,12 @@ describe("configuration", () => {
       host: "0.0.0.0",
       port: 8080,
       webDir: null,
-      secureCookies: false,
+      tls: {
+        kind: "made",
+        dir: path.resolve("/srv", "data", "tls"),
+        names: [],
+      },
+      secureCookies: true,
       behindProxy: false,
       publicUrl: null,
       smtp: null,
@@ -51,15 +60,54 @@ describe("configuration", () => {
       smtp: { url: "smtps://mail.example.com", from: "waymark@example.com" },
       webDir: path.resolve("/srv", "web"),
     });
+    // Over HTTPS there is no turning it off; in front of plain HTTP it is the owner's word.
+    const cookies = (env: Record<string, string>): boolean =>
+      loadConfig(env, "/srv").secureCookies;
+    expect(cookies({ WAYMARK_SECURE_COOKIES: "false" })).toBe(true);
     expect(
-      loadConfig({ WAYMARK_SECURE_COOKIES: "0" }, "/srv").secureCookies,
-    ).toBe(false);
+      cookies({ WAYMARK_SECURE_COOKIES: "true", WAYMARK_PLAIN_HTTP: "true" }),
+    ).toBe(true);
+  });
+
+  it("serves plain HTTP only when that is asked for", () => {
+    const plain = loadConfig({ WAYMARK_PLAIN_HTTP: "true" }, "/srv");
+    expect(plain.tls).toBeNull();
+    expect(plain.secureCookies).toBe(false);
+    expect(loadConfig({ WAYMARK_PLAIN_HTTP: "" }, "/srv").tls).not.toBeNull();
+  });
+
+  it("takes the owner's certificate, or names for its own", () => {
+    expect(
+      loadConfig(
+        { WAYMARK_TLS_CERT: "a.crt", WAYMARK_TLS_KEY: "a.key" },
+        "/srv",
+      ).tls,
+    ).toEqual({
+      kind: "files",
+      cert: path.resolve("/srv", "a.crt"),
+      key: path.resolve("/srv", "a.key"),
+    });
+    expect(
+      loadConfig({ WAYMARK_TLS_NAMES: "Laptop, 192.168.1.20," }, "/srv").tls,
+    ).toMatchObject({ names: ["laptop", "192.168.1.20"] });
   });
 
   it.each([
     { WAYMARK_PORT: "http" },
     { WAYMARK_PORT: "70000" },
     { WAYMARK_SECURE_COOKIES: "yes" },
+    { WAYMARK_PLAIN_HTTP: "yes" },
+    { WAYMARK_TLS_CERT: "a.crt" },
+    { WAYMARK_TLS_KEY: "a.key" },
+    { WAYMARK_PLAIN_HTTP: "true", WAYMARK_TLS_CERT: "a", WAYMARK_TLS_KEY: "b" },
+    { WAYMARK_TLS_NAMES: "https://tasks.example.com" },
+    { WAYMARK_TLS_NAMES: "fe80::1%eth0" },
+    {
+      WAYMARK_TLS_NAMES: Array.from(
+        { length: 101 },
+        (_, n) => `h${String(n)}`,
+      ).join(),
+    },
     { WAYMARK_PUBLIC_URL: "tasks" },
     { WAYMARK_SMTP_URL: "mail.example.com", WAYMARK_MAIL_FROM: "a@b.c" },
     { WAYMARK_SMTP_URL: "smtp://mail.example.com" },
@@ -149,5 +197,18 @@ describe("DiskBlobs", () => {
     await blobs.remove("a");
     await blobs.remove("a");
     expect(await blobs.read("a")).toBeNull();
+  });
+});
+
+describe("sessions", () => {
+  it("from plain HTTP are worth nothing over HTTPS", async () => {
+    const store = new SqliteStore(":memory:");
+    const clock = { now: () => new Date("2026-12-17T12:00:00Z") };
+    const service = (overHttps: boolean): AuthService =>
+      new AuthService(store, clock, () => undefined, overHttps);
+    const { token } = await service(false).setup("Mika", "a long password");
+    expect(service(false).authenticate(token)?.name).toBe("Mika");
+    expect(service(true).authenticate(token)).toBeNull();
+    store.close();
   });
 });

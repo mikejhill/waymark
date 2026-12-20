@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/** @file Composition root: read configuration, open storage, and serve HTTP. */
+/** @file Composition root: read configuration, open storage, and serve HTTPS. */
 
+import { createServer, Server as HttpsServer } from "node:https";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -25,12 +26,14 @@ import { loadConfig } from "./shared/config.js";
 import { Logger } from "./shared/logger.js";
 import { SharingService } from "./sharing/index.js";
 import { SqliteStore } from "./store/index.js";
+import { fingerprint, TlsFiles, type LoadedPair } from "./tls/index.js";
 import { TokenService } from "./tokens/index.js";
 import { HttpWebhookSender, WebhookService } from "./webhooks/index.js";
 import { WorkspaceService, type Deliver } from "./workspace/index.js";
 
 const HOUSEKEEPING_MS = 6 * 60 * 60 * 1000;
 const BACKUP_CHECK_MS = 60 * 60 * 1000;
+const CERTIFICATE_MS = 60 * 1000;
 const REMINDERS_MS = 5 * 1000;
 const WEBHOOKS_MS = 10 * 1000;
 const INBOUND_MS = 60 * 1000;
@@ -127,9 +130,14 @@ const backups = new BackupService(
   { filesDir, ...config.backups },
   systemClock,
 );
-const auth = new AuthService(store, systemClock, (userId) => {
-  workspace.initialize(userId);
-});
+const auth = new AuthService(
+  store,
+  systemClock,
+  (userId) => {
+    workspace.initialize(userId);
+  },
+  config.secureCookies,
+);
 
 const housekeeping = (): void => {
   auth.cleanUp();
@@ -241,18 +249,71 @@ const app = createApp({
   webDir: config.webDir,
   secureCookies: config.secureCookies,
   behindProxy: config.behindProxy,
+  // Not with a certificate of its own making, which would bind every other site on the same host
+  // to HTTPS; and behind a proxy, that is for the proxy to say.
+  strictTransport: config.tls?.kind === "files",
   version,
 });
+
+const tls = config.tls === null ? null : new TlsFiles(config.tls, systemClock);
+/** Read the certificate, or make one, and say so: a new one has to be trusted again. */
+const loadPair = (files: TlsFiles): LoadedPair => {
+  const pair = files.load();
+  if (pair.made) {
+    logger.log("info", "Made a self-signed certificate", {
+      file: files.certFile,
+      fingerprint: fingerprint(pair.cert),
+    });
+  }
+  return pair;
+};
+const pair = tls === null ? null : loadPair(tls);
+if (pair === null) {
+  logger.log("warn", "Serving plain HTTP, because WAYMARK_PLAIN_HTTP is set");
+}
 const server = serve(
-  { fetch: app.fetch, hostname: config.host, port: config.port },
+  {
+    fetch: app.fetch,
+    hostname: config.host,
+    port: config.port,
+    ...(pair === null
+      ? {}
+      : {
+          createServer,
+          serverOptions: { cert: pair.cert, key: pair.key },
+        }),
+  },
   (info) => {
     logger.log("info", "Waymark is listening", {
-      url: `http://${config.host}:${String(info.port)}`,
+      url: `${pair === null ? "http" : "https"}://${config.host}:${String(info.port)}`,
       dataDir: config.dataDir,
       version,
     });
   },
 );
+
+if (tls !== null && server instanceof HttpsServer) {
+  // A renewed certificate is taken up without a restart, and before the health check misses it.
+  let served = pair;
+  let problem = "";
+  setInterval(() => {
+    try {
+      const next = loadPair(tls);
+      if (next.cert !== served?.cert || next.key !== served.key) {
+        server.setSecureContext({ cert: next.cert, key: next.key });
+        served = next;
+        logger.log("info", "Took up a new certificate");
+      }
+      problem = "";
+    } catch (error: unknown) {
+      const now = error instanceof Error ? error.message : String(error);
+      if (now !== problem) {
+        logger.log("error", "Could not renew the certificate", { error: now });
+      }
+      problem = now;
+    }
+  }, CERTIFICATE_MS).unref();
+}
 
 const shutdown = (): void => {
   server.close(() => {
