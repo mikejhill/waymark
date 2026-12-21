@@ -33,6 +33,11 @@
           "type": "json",
           "path": "packages/web/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "docs/openapi.json",
+          "jsonpath": "$.info.version"
         }
       ]
     }

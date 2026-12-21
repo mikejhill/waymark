@@ -4,6 +4,7 @@ reports/
 pnpm-lock.yaml
 CHANGELOG.md
 docs/brand/*.svg
+docs/openapi.json
 test-results/
 playwright-report/
 .release-please-manifest.json

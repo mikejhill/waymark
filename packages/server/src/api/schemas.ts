@@ -106,16 +106,34 @@ export const userOutput = z.object({
 
 /** The fields a task can be given, by name rather than in its line. */
 const taskFields = {
-  description: description.optional(),
-  priority: priority.optional(),
-  labels: labels.optional(),
+  description: description.optional().meta({ description: "Notes" }),
+  priority: priority
+    .optional()
+    .meta({ description: "1 is the most urgent, 4 is none" }),
+  labels: labels
+    .optional()
+    .meta({ description: "Every label it has, without @; replaces the rest" }),
   due: phrase.nullable().optional(),
-  deadline: day.nullable().optional(),
-  durationMinutes: minutes.nullable().optional(),
-  assigneeId: id.nullable().optional(),
-  projectId: id.optional(),
+  deadline: day
+    .nullable()
+    .optional()
+    .meta({ description: "The last day it can be done, as `2027-03-01`" }),
+  durationMinutes: minutes
+    .nullable()
+    .optional()
+    .meta({ description: "How long it takes" }),
+  assigneeId: id
+    .nullable()
+    .optional()
+    .meta({ description: "Who does it, in a shared project" }),
+  projectId: id.optional().meta({
+    description: "The project to put it in",
+  }),
   sectionId: id.nullable().optional(),
-  parentId: id.nullable().optional(),
+  parentId: id
+    .nullable()
+    .optional()
+    .meta({ description: "The task it is a sub-task of" }),
 };
 
 export const newTask = z
@@ -166,7 +184,15 @@ export const newLabel = z.strictObject({
 const body = z.string().trim().min(1).max(15_000);
 
 export const newComment = z
-  .strictObject({ taskId: id.optional(), projectId: id.optional(), body })
+  .strictObject({
+    taskId: id.optional().meta({
+      description: "The task to comment on. Send this or `projectId`",
+    }),
+    projectId: id.optional().meta({
+      description: "The project to comment on. Send this or `taskId`",
+    }),
+    body,
+  })
   .refine(
     ({ taskId, projectId }) =>
       (taskId === undefined) !== (projectId === undefined),

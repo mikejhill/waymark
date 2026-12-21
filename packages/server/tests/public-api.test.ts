@@ -2,6 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 
+import server from "../package.json" with { type: "json" };
+import { openApi } from "../src/api/openapi.js";
+import { API_PATH } from "../src/api/routes.js";
+
 import { harness, send, signedIn, type Harness } from "./harness.js";
 
 /** A value decoded from a response. */
@@ -439,5 +443,13 @@ describe("the OpenAPI document", () => {
     );
     expect(new Set(names).size).toBe(names.length);
     expect(names).toHaveLength(24);
+  });
+
+  it("is kept in the repository, where other projects read it", async () => {
+    // After a change to the API, run this test with `-u` to write the document again.
+    const document = openApi(server.version, API_PATH);
+    await expect(`${JSON.stringify(document, null, 2)}\n`).toMatchFileSnapshot(
+      "../../../docs/openapi.json",
+    );
   });
 });
