@@ -3630,3 +3630,10 @@ button.reaction[aria-pressed="true"] {
     min-height: 40px;
   }
 }
+
+/* What an import left out: names and reasons, which can be long. */
+ul.left-out li {
+  display: block;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}

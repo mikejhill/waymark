@@ -13,12 +13,14 @@ import {
 } from "@waymark/core";
 import { z } from "zod";
 
+import { inPieces } from "./pieces.js";
 import {
   commentSchema,
   displaySchema,
   folderSchema,
   isoDate,
   labelSchema,
+  MAX_COMMENT,
   memberSchema,
   notificationSchema,
   projectSchema,
@@ -34,6 +36,24 @@ import { inboxOf, type Change, type WorkspaceState } from "./state.js";
 /** The version of the format this code writes, and the newest it reads. */
 export const ARCHIVE_VERSION = 1;
 
+/** How many completions one import counts, which is a hundred a day for 27 years. */
+const MAX_COMPLETIONS = 1_000_000;
+
+/** Entities of one kind, no two with the same id. */
+function listOf<T extends z.ZodType<{ readonly id: string }>>(
+  schema: T,
+): z.ZodDefault<z.ZodArray<T>> {
+  return z
+    .array(schema)
+    .refine(
+      (items) => new Set(items.map(({ id }) => id)).size === items.length,
+      {
+        error: "two have the same id",
+      },
+    )
+    .default([]);
+}
+
 /** Everything in a workspace, as one JSON document. */
 export const archiveSchema = z.object({
   format: z.literal("waymark"),
@@ -42,19 +62,19 @@ export const archiveSchema = z.object({
   /** Whose workspace it was. */
   user: z.object({ id: z.string().max(64), name: z.string().max(60) }),
   entities: z.object({
-    team: z.array(teamSchema).default([]),
-    folder: z.array(folderSchema).default([]),
-    project: z.array(projectSchema).default([]),
-    member: z.array(memberSchema).default([]),
-    section: z.array(sectionSchema).default([]),
-    label: z.array(labelSchema).default([]),
-    view: z.array(viewSchema).default([]),
-    template: z.array(templateSchema).default([]),
-    task: z.array(taskSchema).default([]),
-    display: z.array(displaySchema).default([]),
-    setting: z.array(settingSchema).default([]),
-    comment: z.array(commentSchema).default([]),
-    notification: z.array(notificationSchema).default([]),
+    team: listOf(teamSchema),
+    folder: listOf(folderSchema),
+    project: listOf(projectSchema),
+    member: listOf(memberSchema),
+    section: listOf(sectionSchema),
+    label: listOf(labelSchema),
+    view: listOf(viewSchema),
+    template: listOf(templateSchema),
+    task: listOf(taskSchema),
+    display: listOf(displaySchema),
+    setting: listOf(settingSchema),
+    comment: listOf(commentSchema),
+    notification: listOf(notificationSchema),
   }),
   /** How many tasks the user completed, by day and project. */
   completions: z
@@ -64,6 +84,11 @@ export const archiveSchema = z.object({
         projectId: z.string().max(64).nullable(),
         count: z.number().int().min(1).max(10_000),
       }),
+    )
+    .refine(
+      (tallies) =>
+        tallies.reduce((sum, { count }) => sum + count, 0) <= MAX_COMPLETIONS,
+      { error: "more were completed than can be" },
     )
     .default([]),
   /** What happened, newest first, to read; importing leaves it out. */
@@ -106,6 +131,8 @@ export interface ImportOptions {
 export interface ImportPlan {
   readonly changes: readonly Change[];
   readonly completions: Archive["completions"];
+  /** How many things were left out because what they belong to is not in the archive. */
+  readonly skipped: number;
 }
 
 /** The last place among some ordered things. */
@@ -134,6 +161,27 @@ function placedAfter<T extends { readonly id: string; readonly order: string }>(
     });
 }
 
+/** The kinds that get a new id. An id stands for one thing only among those of its kind. */
+const RENEWED = [
+  "team",
+  "folder",
+  "project",
+  "section",
+  "label",
+  "view",
+  "template",
+  "task",
+  "comment",
+] as const;
+
+/** A kind that gets a new id. */
+type RenewedKind = (typeof RENEWED)[number];
+
+/** The kind a view's address or key names, such as `project` in `project/x`; null for none. */
+function kindNamed(name: string): RenewedKind | null {
+  return RENEWED.find((kind) => kind === name) ?? null;
+}
+
 /** True for what is in no team. */
 function isPersonal(entity: {
   readonly teamId?: string | null | undefined;
@@ -149,9 +197,12 @@ class Importer {
   readonly #state: WorkspaceState;
   readonly #archive: Archive;
   readonly #options: ImportOptions;
-  /** The new id of everything that is kept. */
-  readonly #ids = new Map<string, string>();
+  /** The new id of everything that is kept, by kind. */
+  readonly #ids = new Map<RenewedKind, Map<string, string>>(
+    RENEWED.map((kind) => [kind, new Map()]),
+  );
   readonly #inboxId: string;
+  #skipped = 0;
 
   constructor(state: WorkspaceState, archive: Archive, options: ImportOptions) {
     this.#state = state;
@@ -161,41 +212,66 @@ class Importer {
     this.#assignIds();
   }
 
-  /** Give a new id to whatever is live and belongs to something that is kept. */
+  /** Set the new id of something. */
+  #setId(kind: RenewedKind, old: string, id: string): void {
+    this.#ids.get(kind)?.set(old, id);
+  }
+
+  /**
+   * Give a new id to whatever is live and belongs to something that is kept. What belongs to
+   * something in the trash stays behind with it; what belongs to nothing counts as skipped.
+   */
   #assignIds(): void {
     const { entities } = this.#archive;
+    const held = new Map(
+      RENEWED.map((kind) => [
+        kind,
+        new Set(entities[kind].map(({ id }) => id)),
+      ]),
+    );
     const keep = <T extends { id: string; deletedAt: string | null }>(
+      kind: RenewedKind,
       items: readonly T[],
-      belongs: (item: T) => boolean = () => true,
+      ownerOf: (item: T) => readonly [RenewedKind, string] | null = () => null,
     ): void => {
-      for (const item of items) {
-        if (item.deletedAt === null && belongs(item)) {
-          this.#ids.set(item.id, this.#options.newId());
+      for (const item of items.filter(({ deletedAt }) => deletedAt === null)) {
+        const [owner, id] = ownerOf(item) ?? [];
+        if (owner === undefined || this.#id(owner, id) !== null) {
+          this.#setId(kind, item.id, this.#options.newId());
+        } else if (held.get(owner)?.has(id ?? "") !== true) {
+          this.#skipped++;
         }
       }
     };
-    const has = (id: string | null): boolean => this.#ids.has(id ?? "");
-    keep(entities.team);
-    keep(entities.folder, ({ teamId }) => has(teamId));
-    keep(entities.project);
+    keep("team", entities.team);
+    keep("folder", entities.folder, ({ teamId }) => ["team", teamId]);
+    keep("project", entities.project);
     for (const { id, isInbox } of entities.project) {
       if (isInbox) {
-        this.#ids.set(id, this.#inboxId);
+        this.#setId("project", id, this.#inboxId);
       }
     }
-    keep(entities.section, ({ projectId }) => has(projectId));
-    keep(entities.label);
+    keep("section", entities.section, ({ projectId }) => [
+      "project",
+      projectId,
+    ]);
+    keep("label", entities.label);
     for (const label of entities.label) {
       const existing = this.#existingLabel(label);
       if (existing !== undefined) {
-        this.#ids.set(label.id, existing.id);
+        this.#setId("label", label.id, existing.id);
       }
     }
-    keep(entities.view);
-    keep(entities.template);
-    keep(entities.task, ({ projectId }) => has(projectId));
-    keep(entities.comment, (comment) =>
-      has(comment.taskId ?? comment.projectId),
+    keep("view", entities.view);
+    keep("template", entities.template);
+    // A task whose project is not in the archive is kept, in the Inbox.
+    keep("task", entities.task, ({ projectId }) =>
+      held.get("project")?.has(projectId) === true
+        ? ["project", projectId]
+        : null,
+    );
+    keep("comment", entities.comment, ({ taskId, projectId }) =>
+      taskId === null ? ["project", projectId ?? ""] : ["task", taskId],
     );
   }
 
@@ -211,18 +287,19 @@ class Importer {
       : undefined;
   }
 
-  /** The new id for an old one, or null when that is not kept. */
-  #id(old: string | null | undefined): string | null {
-    return this.#ids.get(old ?? "") ?? null;
+  /** The new id for an old one of a kind, or null when that is not kept. */
+  #id(kind: RenewedKind, old: string | null | undefined): string | null {
+    return this.#ids.get(kind)?.get(old ?? "") ?? null;
   }
 
-  /** The kept items with their new ids; `fix` points their other ids at the new ones. */
+  /** The kept items of a kind with their new ids; `fix` points their other ids at the new ones. */
   #renewed<T extends { readonly id: string }>(
+    kind: RenewedKind,
     items: readonly T[],
     fix: (item: T) => Partial<T> = () => ({}),
   ): T[] {
     return items.flatMap((item) => {
-      const id = this.#id(item.id);
+      const id = this.#id(kind, item.id);
       return id === null ? [] : [{ ...item, ...fix(item), id }];
     });
   }
@@ -232,7 +309,9 @@ class Importer {
     const { entities, completions } = this.#archive;
     const inTeam = (item: {
       readonly teamId?: string | null | undefined;
-    }): { teamId: string | null } => ({ teamId: this.#id(item.teamId) });
+    }): { teamId: string | null } => ({
+      teamId: this.#id("team", item.teamId),
+    });
     const state = this.#state;
     const own = <T extends { teamId?: string | null | undefined }>(
       map: ReadonlyMap<string, T>,
@@ -250,19 +329,22 @@ class Importer {
       ...items.filter((item) => !isPersonal(item)),
       ...placedAfter(items.filter(isPersonal), existing),
     ];
-    const labels = this.#renewed(entities.label, inTeam).filter(
+    const labels = this.#renewed("label", entities.label, inTeam).filter(
       ({ id }) => !state.label.has(id),
     );
     return {
       changes: [
         ...this.#changes(
           "team",
-          placedAfter(this.#renewed(entities.team), state.team.values()),
+          placedAfter(
+            this.#renewed("team", entities.team),
+            state.team.values(),
+          ),
         ),
         ...this.#changes(
           "folder",
-          this.#renewed(entities.folder, (folder) => ({
-            teamId: this.#id(folder.teamId) ?? "",
+          this.#renewed("folder", entities.folder, (folder) => ({
+            teamId: this.#id("team", folder.teamId) ?? "",
           })),
         ),
         ...this.#changes("project", this.#projects()),
@@ -270,11 +352,14 @@ class Importer {
         ...this.#changes("label", after(labels, own(state.label))),
         ...this.#changes(
           "view",
-          after(this.#renewed(entities.view, inTeam), own(state.view)),
+          after(this.#renewed("view", entities.view, inTeam), own(state.view)),
         ),
         ...this.#changes(
           "template",
-          after(this.#renewed(entities.template, inTeam), own(state.template)),
+          after(
+            this.#renewed("template", entities.template, inTeam),
+            own(state.template),
+          ),
         ),
         ...this.#changes("task", this.#tasks()),
         ...this.#changes("display", this.#displays()),
@@ -283,8 +368,9 @@ class Importer {
       ],
       completions: completions.map((tally) => ({
         ...tally,
-        projectId: this.#id(tally.projectId),
+        projectId: this.#id("project", tally.projectId),
       })),
+      skipped: this.#skipped,
     };
   }
 
@@ -302,11 +388,15 @@ class Importer {
   /** Projects, with those at the top level after the user's own. */
   #projects(): Project[] {
     const projects = this.#renewed(
+      "project",
       this.#archive.entities.project.filter(({ isInbox }) => !isInbox),
       ({ parentId, teamId, folderId }) => ({
-        parentId: this.#id(parentId),
-        teamId: this.#id(teamId),
-        folderId: this.#id(teamId) === null ? null : this.#id(folderId),
+        parentId: this.#id("project", parentId),
+        teamId: this.#id("team", teamId),
+        folderId:
+          this.#id("team", teamId) === null
+            ? null
+            : this.#id("folder", folderId),
       }),
     );
     const atTop = (project: Project): boolean =>
@@ -327,8 +417,9 @@ class Importer {
     const inInbox = ({ projectId }: { readonly projectId: string }): boolean =>
       projectId === this.#inboxId;
     const sections = this.#renewed(
+      "section",
       this.#archive.entities.section,
-      ({ projectId }) => ({ projectId: this.#id(projectId) ?? "" }),
+      ({ projectId }) => ({ projectId: this.#id("project", projectId) ?? "" }),
     );
     return [
       ...sections.filter((section) => !inInbox(section)),
@@ -346,12 +437,29 @@ class Importer {
       task.parentId === null &&
       task.sectionId === null;
     const { user } = this.#archive;
-    const tasks = this.#renewed(this.#archive.entities.task, (task) => ({
-      projectId: this.#id(task.projectId) ?? "",
-      sectionId: this.#id(task.sectionId),
-      parentId: this.#id(task.parentId),
-      assigneeId: task.assigneeId === user.id ? this.#state.userId : null,
-    }));
+    const { section, task: all } = this.#archive.entities;
+    const projectOf = (task: Task): string =>
+      this.#id("project", task.projectId) ?? this.#inboxId;
+    const sectionIn = new Map(
+      section.map(({ id, projectId }) => [id, this.#id("project", projectId)]),
+    );
+    const parentIn = new Map(all.map((task) => [task.id, projectOf(task)]));
+    const tasks = this.#renewed("task", all, (task) => {
+      const projectId = projectOf(task);
+      // What is not in the task's own project cannot hold it.
+      const inside = (
+        kind: "section" | "task",
+        id: string | null,
+        places: ReadonlyMap<string, string | null>,
+      ): string | null =>
+        places.get(id ?? "") === projectId ? this.#id(kind, id) : null;
+      return {
+        projectId,
+        sectionId: inside("section", task.sectionId, sectionIn),
+        parentId: inside("task", task.parentId, parentIn),
+        assigneeId: task.assigneeId === user.id ? this.#state.userId : null,
+      };
+    });
     return [
       ...tasks.filter((task) => !loose(task)),
       ...placedAfter(
@@ -365,7 +473,7 @@ class Importer {
   #displays(): DisplaySettings[] {
     return this.#archive.entities.display.flatMap((display) => {
       const [kind = "", old] = display.id.split("/");
-      const target = old === undefined ? undefined : this.#id(old);
+      const target = old === undefined ? undefined : this.#renamed(kind, old);
       const id = old === undefined ? kind : `${kind}/${target ?? ""}`;
       return target === null || this.#state.display.has(id)
         ? []
@@ -373,11 +481,17 @@ class Importer {
     });
   }
 
+  /** The new id of what a key or address such as `project/x` names, or null when it is not kept. */
+  #renamed(name: string, old: string): string | null {
+    const kind = kindNamed(name);
+    return kind === null ? null : this.#id(kind, old);
+  }
+
   /** A view's address, with the id at its end replaced by the new one. */
   #hash(address: string): string {
-    const start = address.lastIndexOf("/") + 1;
-    const old = address.slice(start);
-    return address.slice(0, start) + (this.#ids.get(old) ?? old);
+    const [start = "", name = "", old = ""] = address.split("/");
+    const id = this.#renamed(name, old);
+    return id === null ? address : `${start}/${name}/${id}`;
   }
 
   /** Settings the user has not chosen yet. */
@@ -408,7 +522,7 @@ class Importer {
       entities.member.map(({ userId, name }) => [userId, name]),
     );
     const mine = this.#state.userId;
-    return this.#renewed(entities.comment, (comment) => {
+    const comments = this.#renewed("comment", entities.comment, (comment) => {
       const { authorId } = comment;
       const others = authorId !== undefined && authorId !== user.id;
       const body = others
@@ -419,8 +533,8 @@ class Importer {
       );
       const missing = comment.attachments.length - attachments.length;
       return {
-        taskId: this.#id(comment.taskId),
-        projectId: this.#id(comment.projectId),
+        taskId: this.#id("task", comment.taskId),
+        projectId: this.#id("project", comment.projectId),
         authorId: mine,
         reactions: [],
         attachments,
@@ -430,6 +544,36 @@ class Importer {
         ).trim(),
       };
     });
+    return this.#fitting(comments);
+  }
+
+  /**
+   * Comments in order, each going on in others right after it when the writer's name made it
+   * too long, before whatever comes next.
+   */
+  #fitting(comments: readonly Comment[]): Comment[] {
+    const last = new Map<string | null, number>();
+    return [...comments]
+      .sort((a, b) => compareKeys(a.createdAt, b.createdAt))
+      .flatMap((comment) => {
+        const owner = comment.taskId ?? comment.projectId;
+        const pieces = inPieces(comment.body, MAX_COMMENT);
+        const start = Math.max(
+          Date.parse(comment.createdAt),
+          (last.get(owner) ?? 0) + 1,
+        );
+        if (pieces.length > 1 || last.has(owner)) {
+          last.set(owner, start + pieces.length - 1);
+        }
+        return pieces.map((body, index) => ({
+          ...comment,
+          ...(index === 0
+            ? {}
+            : { id: this.#options.newId(), attachments: [] }),
+          createdAt: new Date(start + index).toISOString(),
+          body,
+        }));
+      });
   }
 }
 

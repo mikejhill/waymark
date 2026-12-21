@@ -15,9 +15,14 @@ adds to what is there and never changes it, so importing a file twice makes two 
 - Labels lose spaces and the characters `@`, `#`, `{`, and `}`, since a task line could not hold them.
 - A date or repeat that Waymark cannot say the same way is written in the task's description.
 - Who a task was given to is written in its description, too.
-- Archived Trello cards stay behind, and attached files become links. Alarms in an iCalendar file
-  are left out.
+- So are the days a calendar's repeat leaves out or adds, and alarms that Waymark cannot say the
+  same way. Times move from the time zone in the file to yours. A repeating
+  task names the one it had, since clocks may change on other days there.
+- Archived Trello cards stay behind, and attached files become links.
+- A description that is too long goes on in a comment.
 - Sub-tasks deeper than Waymark's four levels move up to the fourth.
+- Under Left Out, Settings lists each file in a ZIP that could not be read, and counts lines and
+  calendar events that hold no task.
 
 Apps change their exports. If a file does not come over as it should, please
 [open an issue](https://github.com/mikejhill/waymark/issues) with a few of its lines, after

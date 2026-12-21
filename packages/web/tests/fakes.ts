@@ -61,6 +61,7 @@ export class FakeServer implements Transport {
       comments: 0,
       files: 0,
       skipped: 0,
+      unread: [],
     });
   }
 

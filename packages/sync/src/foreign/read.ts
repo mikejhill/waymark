@@ -55,11 +55,11 @@ export function readForeign(
     return { lists, skipped: 0 };
   }
   if (start.toUpperCase().startsWith("BEGIN:VCALENDAR")) {
-    const list = readCalendar(text, name, zone);
-    if (list === null) {
+    const file = readCalendar(text, name, zone);
+    if (file === null) {
       throw new ValidationError("That calendar has no to-dos, only events");
     }
-    return { lists: [list], skipped: 0 };
+    return file;
   }
   return readTable(text, name, line, zone);
 }

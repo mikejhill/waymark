@@ -247,14 +247,18 @@ export function addUnits(
   }
 }
 
+/** Templates count from their first day, which can be years before their last. */
+const MOST_DAYS = 99_999;
+
 /** `in 3 days`, `in a week`, `in 2 months`. */
 const inPeriod: Rule<PlainDate> = (words, index, { today }) => {
   if (wordAt(words, index) !== "in") {
     return null;
   }
-  const count = parseCount(wordAt(words, index + 1));
-  const value =
-    count === null ? null : addUnits(today, count, wordAt(words, index + 2));
+  const unit = wordAt(words, index + 2);
+  const most = UNIT_NAMES.get(unit) === "day" ? MOST_DAYS : undefined;
+  const count = parseCount(wordAt(words, index + 1), most);
+  const value = count === null ? null : addUnits(today, count, unit);
   return value === null ? null : { value, end: index + 3 };
 };
 

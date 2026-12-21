@@ -66,8 +66,13 @@ export interface ImportSummary {
   readonly tasks: number;
   readonly comments: number;
   readonly files: number;
-  /** Lines of a file from another app that could not be read. */
+  /** Lines and items that could not be read, or that belong to nothing in the file. */
   readonly skipped: number;
+  /** Files in a ZIP that could not be read, with the reason. */
+  readonly unread: readonly {
+    readonly name: string;
+    readonly reason: string;
+  }[];
 }
 
 /** The server's daily backups. */

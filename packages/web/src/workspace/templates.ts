@@ -99,12 +99,18 @@ export function projectCsv(state: WorkspaceState, projectId: string): string {
 
 /** The first day anything in a list is due, which a template counts from; today when nothing is. */
 function firstDay(rows: readonly CsvTask[], today: PlainDate): PlainDate {
-  const days = rows.flatMap((row) =>
-    row.kind === "section" || (row.fields.due?.recurrence ?? null) !== null
-      ? []
-      : [row.fields.due?.date ?? row.fields.deadline ?? []].flat(),
-  );
-  const first = days.sort()[0];
+  const days = rows.flatMap((row) => {
+    if (row.kind === "section") {
+      return [];
+    }
+    const { due, deadline, reminders } = row.fields;
+    const own = reminders.map((item) => (item.kind === "at" ? item.due : null));
+    return [
+      deadline,
+      ...[due, ...own].map((at) => (at?.recurrence === null ? at.date : null)),
+    ];
+  });
+  const [first] = days.filter((day) => day !== null).sort();
   return first === undefined ? today : parseIsoDate(first);
 }
 
@@ -259,7 +265,7 @@ function addRows(
       parents.length = 0;
       continue;
     }
-    parents.length = Math.min(row.depth, parents.length, MAX_TASK_DEPTH - 1);
+    parents.length = Math.min(row.depth, parents.length, MAX_TASK_DEPTH);
     const id = batch.add(
       addTask(
         batch.context,

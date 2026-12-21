@@ -195,17 +195,47 @@ function reading<T>(read: () => T): T {
   }
 }
 
-/** The files in a ZIP by name. Each is unpacked only when it is read. */
+/** The files a ZIP lists, with a number added to a name that is there already. */
+function distinct(files: readonly Listed[]): Map<string, Listed> {
+  const named = new Map<string, Listed>();
+  const counts = new Map<string, number>();
+  for (const file of files) {
+    let { name } = file;
+    while (named.has(name)) {
+      const count = (counts.get(file.name) ?? 1) + 1;
+      counts.set(file.name, count);
+      name = file.name.replace(/(\.[^./]*)?$/, ` (${String(count)})$1`);
+    }
+    named.set(name, file);
+  }
+  return named;
+}
+
+/** How much may be unpacked from one ZIP, so that many small files cannot fill the memory or disk. */
+const MAX_UNPACKED = 2 * 1024 * 1024 * 1024;
+
+/**
+ * The files in a ZIP by name. Each is unpacked only when it is read, and no more than `limit`
+ * bytes from all of them.
+ */
 export function readZip(
   bytes: Uint8Array,
+  limit = MAX_UNPACKED,
 ): ReadonlyMap<string, (maxSize: number) => Uint8Array> {
   const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let left = limit;
   return reading(
     () =>
       new Map(
-        listing(zip).map((listed) => [
-          listed.name,
-          (maxSize) => reading(() => contents(zip, listed, maxSize)),
+        [...distinct(listing(zip))].map(([name, listed]) => [
+          name,
+          (maxSize) =>
+            reading(() => {
+              const most = Math.min(maxSize, left);
+              // Counted first, as a damaged file takes as much work as a good one.
+              left -= Math.min(listed.size, most);
+              return contents(zip, listed, most);
+            }),
         ]),
       ),
   );

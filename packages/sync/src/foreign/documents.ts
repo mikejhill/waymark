@@ -170,7 +170,7 @@ function commentsOn(board: Board, card: Card): ForeignComment[] {
 function cardTasks(
   board: Board,
   card: Card,
-  section: string,
+  section: string | null,
   zone: TimeZone,
 ): ForeignTask[] {
   const { due, unread } = readDue(card.due, { zone });
@@ -198,11 +198,17 @@ function boardList(board: Board, name: string, zone: TimeZone): ForeignList {
     folder: null,
     description: board.desc,
     sections: lists.map((list) => list.name),
-    tasks: lists.flatMap((list) =>
-      cards
-        .filter(({ idList }) => idList === list.id)
-        .flatMap((card) => cardTasks(board, card, list.name, zone)),
-    ),
+    tasks: [
+      // A card whose list the file leaves out is kept, in no section.
+      ...cards
+        .filter(({ idList }) => !board.lists.some(({ id }) => id === idList))
+        .flatMap((card) => cardTasks(board, card, null, zone)),
+      ...lists.flatMap((list) =>
+        cards
+          .filter(({ idList }) => idList === list.id)
+          .flatMap((card) => cardTasks(board, card, list.name, zone)),
+      ),
+    ],
   };
 }
 

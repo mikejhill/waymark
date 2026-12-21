@@ -173,6 +173,24 @@ describe("readCsv", () => {
     );
   });
 
+  it("keeps a cell that says something else than its column", () => {
+    const row = onlyTask("Title,Date,Labels\nBook,p1,bag\n");
+    expect(row.draft).toMatchObject({ priority: null, due: null });
+    expect(row.draft.labels).toEqual(["bag"]);
+    expect(row.description).toBe("Date: p1");
+    const mixed = onlyTask("Title,Date,Priority\nBook,2027-01-05 p1,3\n");
+    expect(mixed.draft).toMatchObject({
+      priority: 3,
+      due: { date: "2027-01-05" },
+    });
+    expect(mixed.description).toBe("Date: 2027-01-05 p1");
+    const long = onlyTask("Title,Date,Duration\nBook,for 2h,30m\n");
+    expect(long.draft.durationMinutes).toBe(30);
+    expect(long.description).toBe("Date: for 2h");
+    const range = onlyTask("Title,Date\nBook,jan 5 2027 2pm-4pm\n");
+    expect(range.draft.durationMinutes).toBe(120);
+  });
+
   it("cuts a title that is too long and keeps all of it in the description", () => {
     const long = "word ".repeat(150).trim();
     const row = onlyTask(`Title\n${long}`);

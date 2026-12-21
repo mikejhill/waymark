@@ -41,8 +41,16 @@ export interface ImportSummary {
   readonly tasks: number;
   readonly comments: number;
   readonly files: number;
-  /** Lines of a file from another app that could not be read. */
+  /** Lines and items that could not be read, or that belong to nothing in the file. */
   readonly skipped: number;
+  /** Files in a ZIP that could not be read, with the reason. */
+  readonly unread: readonly UnreadFile[];
+}
+
+/** A file that could not be read. */
+export interface UnreadFile {
+  readonly name: string;
+  readonly reason: string;
 }
 
 /** The files in a ZIP by name, each read when needed. */
@@ -54,6 +62,7 @@ interface Incoming {
   /** Where the files that comments point at are. */
   readonly entries: Entries;
   readonly skipped: number;
+  readonly unread: readonly UnreadFile[];
 }
 
 /** A file's name in the ZIP: its id, then a name that every system can unpack. */
@@ -112,27 +121,29 @@ function decodeArchive(bytes: Uint8Array | undefined): Archive {
   );
 }
 
-/** Read what can be read of some files from another app. */
-function readAll(files: Entries, context: ForeignContext): ForeignFile[] {
-  const problems: string[] = [];
+/** Read what can be read of some files from another app, and say which could not be. */
+function readAll(
+  files: Entries,
+  context: ForeignContext,
+): { readonly found: ForeignFile[]; readonly unread: UnreadFile[] } {
+  const unread: UnreadFile[] = [];
   const found = [...files].flatMap(([name, read]) => {
     try {
       const text = Buffer.from(read(MAX_JSON_BYTES)).toString("utf8");
       return [readForeign(name, text, context)];
     } catch (error: unknown) {
-      if (!(error instanceof ValidationError)) {
+      if (!(error instanceof ValidationError || error instanceof HttpError)) {
         throw error;
       }
-      problems.push(error.message);
+      unread.push({ name, reason: error.message });
       return [];
     }
   });
-  // A ZIP may hold other things too, so a problem only counts when nothing can be read.
-  const [problem] = problems;
+  const [problem] = unread;
   if (found.length === 0 && problem !== undefined) {
-    throw new HttpError(400, "badRequest", problem);
+    throw new HttpError(400, "badRequest", problem.reason);
   }
-  return found;
+  return { found, unread };
 }
 
 /** Writes and reads exports. */
@@ -208,13 +219,17 @@ export class ArchiveService {
     name: string,
     bytes: Uint8Array,
   ): Promise<ImportSummary> {
-    const { archive, entries, skipped } = this.#read(userId, name, bytes);
+    const { archive, entries, skipped, unread } = this.#read(
+      userId,
+      name,
+      bytes,
+    );
     const files = await this.#storeFiles(userId, archive, entries);
     try {
-      return this.#workspace.atomically(() => ({
-        ...this.#add(userId, archive, files),
-        skipped,
-      }));
+      return this.#workspace.atomically(() => {
+        const added = this.#add(userId, archive, files);
+        return { ...added, skipped: skipped + added.skipped, unread };
+      });
     } catch (error: unknown) {
       // Files already stored are cleared out later, as no comment points at them.
       throw error instanceof CommandError
@@ -230,7 +245,10 @@ export class ArchiveService {
     }
     const entries = readZip(bytes);
     const foreign = new Map(
-      [...entries].filter(([entry]) => FOREIGN.test(entry)),
+      [...entries].filter(
+        // macOS puts a hidden file next to each one it packs.
+        ([entry]) => FOREIGN.test(entry) && !entry.startsWith("__MACOSX/"),
+      ),
     );
     const document = entries.get(JSON_NAME);
     return document === undefined && foreign.size > 0
@@ -239,6 +257,7 @@ export class ArchiveService {
           archive: decodeArchive(document?.(MAX_JSON_BYTES)),
           entries,
           skipped: 0,
+          unread: [],
         };
   }
 
@@ -247,7 +266,7 @@ export class ArchiveService {
     const state = this.#workspace.state(userId);
     const now = this.#clock.now();
     const zone = timeZoneOf(state);
-    const found = readAll(files, {
+    const { found, unread } = readAll(files, {
       zone,
       line: lineContextFor(state, now, [], null),
     });
@@ -256,6 +275,7 @@ export class ArchiveService {
       archive: foreignArchive(lists, now),
       entries: new Map(),
       skipped: found.reduce((sum, { skipped }) => sum + skipped, 0),
+      unread,
     };
   }
 
@@ -292,8 +312,8 @@ export class ArchiveService {
     userId: string,
     archive: Archive,
     files: ReadonlyMap<string, Attachment>,
-  ): Omit<ImportSummary, "skipped"> {
-    const { changes, completions } = planImport(
+  ): Omit<ImportSummary, "unread"> {
+    const { changes, completions, skipped } = planImport(
       this.#workspace.state(userId),
       archive,
       { newId: randomUUID, files },
@@ -314,6 +334,7 @@ export class ArchiveService {
       tasks: added("task"),
       comments: added("comment"),
       files: files.size,
+      skipped,
     };
   }
 }

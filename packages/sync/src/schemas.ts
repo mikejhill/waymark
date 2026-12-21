@@ -229,12 +229,15 @@ export const displaySchema = z.object({
 /** An emoji a comment can have. */
 export const emojiSchema = z.enum(REACTIONS);
 
+/** The longest a comment can be. */
+export const MAX_COMMENT = 15_000;
+
 /** A comment's fields, before the rules that tie them together. */
 export const commentBodySchema = z.object({
   ...base,
   taskId: id.nullable(),
   projectId: id.nullable(),
-  body: z.string().max(15_000),
+  body: z.string().max(MAX_COMMENT),
   authorId: id.optional(),
   reactions: z
     .array(z.object({ emoji: emojiSchema, userIds: z.array(id).readonly() }))

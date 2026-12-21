@@ -267,6 +267,7 @@ describe("importing", () => {
       comments: 1,
       files: 1,
       skipped: 0,
+      unread: [],
     });
     const state = h.workspace.state(me(h));
     const trip = named(state, "project", "Trip");
@@ -412,6 +413,40 @@ describe("ZIP files", () => {
     expect(() => readZip(bytes).get("a.txt")?.(MB)).toThrow("damaged");
     expect(() => readZip(bytes.subarray(0, 60))).toThrow("damaged");
   });
+
+  it("keep files that have the same name", async () => {
+    const read = readZip(
+      await zip(
+        ["1", "2", "3"].map((text) => ({
+          name: "a/b.csv",
+          bytes: Buffer.from(text),
+        })),
+      ),
+    );
+    expect(
+      [...read].map(([name, bytes]) => [
+        name,
+        String.fromCharCode(...bytes(MB)),
+      ]),
+    ).toEqual([
+      ["a/b.csv", "1"],
+      ["a/b (2).csv", "2"],
+      ["a/b (3).csv", "3"],
+    ]);
+  });
+
+  it("unpack only so much altogether", async () => {
+    const half = Buffer.from("a".repeat(600));
+    const read = readZip(
+      await zip([
+        { name: "a.txt", bytes: half },
+        { name: "b.txt", bytes: half },
+      ]),
+      1000,
+    );
+    expect(read.get("a.txt")?.(MB)).toHaveLength(600);
+    expect(() => read.get("b.txt")?.(MB)).toThrow("damaged");
+  });
 });
 
 describe("files from other task managers", () => {
@@ -427,6 +462,7 @@ describe("files from other task managers", () => {
       comments: 0,
       files: 0,
       skipped: 0,
+      unread: [],
     });
     const several = await upload(
       h,
@@ -435,11 +471,21 @@ describe("files from other task managers", () => {
         { name: "Inbox.csv", bytes: csv("Mend") },
         { name: "Summer.csv", bytes: csv("Swim") },
         { name: "settings.json", bytes: Buffer.from("{}") },
+        { name: "__MACOSX/._Summer.csv", bytes: Buffer.from([0]) },
         { name: "read me.html", bytes: Buffer.from("Hello") },
       ]),
       "backup.zip",
     );
-    expect(await several.json()).toMatchObject({ projects: 1, tasks: 2 });
+    expect(await several.json()).toMatchObject({
+      projects: 1,
+      tasks: 2,
+      unread: [
+        {
+          name: "settings.json",
+          reason: expect.stringContaining("JSON file") as string,
+        },
+      ],
+    });
     const state = h.workspace.state(me(h));
     expect([...state.project.values()].map(({ name }) => name).sort()).toEqual([
       "Inbox",

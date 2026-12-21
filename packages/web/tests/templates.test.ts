@@ -173,6 +173,23 @@ After:`,
     });
   });
 
+  it("counts from a deadline when that is first, however far the rest is", () => {
+    const space = new Workspace();
+    const started = startFromTemplate(
+      space.context(),
+      rowsFromText(
+        [],
+        "Pay in 5 days {today}\nWater every day {in 2 days}\nRenew in 1500 days",
+      ),
+      { name: "Plan", start: "2026-12-18", teamId: null },
+    );
+    space.run(started.commands);
+    space.run(saveAsTemplate(space.context(), started.projectId, "Again"));
+    expect(templateText(onlyTemplate(space).rows)).toBe(
+      "Pay in 5 days {today}\nWater every day {in 2 days}\nRenew in 1500 days",
+    );
+  });
+
   it("says why a template cannot be saved", () => {
     const space = new Workspace();
     const long = addTemplate(space.context(), "Long", "Task\n".repeat(1001));
@@ -196,6 +213,24 @@ describe("CSV files", () => {
       row.kind === "section" ? null : [row.fields.due?.date, row.fields.labels],
     );
     expect(kept[2]).toEqual(["2026-12-22", ["bag"]]);
+  });
+
+  it("keep sub-tasks as deep as they can be", () => {
+    const space = new Workspace();
+    const { commands, projectId } = startFromTemplate(
+      space.context(),
+      rowsFromText([], "a\n  b\n    c\n      d\n        e\n          f"),
+      { name: "Deep", start: "2026-12-18", teamId: null },
+    );
+    space.run(commands);
+    expect(outline(space.state, projectId)).toEqual([
+      "a",
+      "  b",
+      "    c",
+      "      d",
+      "        e",
+      "        f",
+    ]);
   });
 
   it("put every task in the chosen project, whatever a title names", () => {
