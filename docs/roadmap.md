@@ -1,6 +1,7 @@
 # Roadmap
 
-Status: Phases 1 to 7 are done. Last changed 2026-12-18.
+Status: Phases 1 to 8 are done, and released as 1.0.0. Phase 9 is next. Last changed
+2026-12-21.
 
 Each phase ends in a release that is useful on its own. A phase lists what it
 delivers, not how; the principles it leans on are in the
