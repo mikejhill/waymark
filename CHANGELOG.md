@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/mikejhill/waymark/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* repeating tasks keep their days and hours ([#59](https://github.com/mikejhill/waymark/issues/59)) ([5cc91ae](https://github.com/mikejhill/waymark/commit/5cc91aebc93c2fabd4a2f1599f433100a36c3cad))
+
 ## [1.0.0](https://github.com/mikejhill/waymark/compare/v0.14.0...v1.0.0) (2026-12-21)
 
 
