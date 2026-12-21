@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/mikejhill/waymark/compare/v0.14.0...v1.0.0) (2026-12-21)
+
+
+### Documentation
+
+* mark phases 1 to 8 done for 1.0.0 ([#57](https://github.com/mikejhill/waymark/issues/57)) ([ba80367](https://github.com/mikejhill/waymark/commit/ba80367ee77ee7852138de8ad51a17231f067db8))
+
 ## [0.14.0](https://github.com/mikejhill/waymark/compare/v0.13.0...v0.14.0) (2026-12-21)
 
 
