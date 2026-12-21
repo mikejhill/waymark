@@ -6,12 +6,15 @@ import {
   parseIsoDate,
   parseTime,
   type PlainDate,
+  type TimeZone,
 } from "../dates/index.js";
 import type { Priority, Project, Section, Task } from "../model/index.js";
 
 /** What evaluation needs besides the task: the current date and the entities tasks refer to by id. */
 export interface QueryContext {
   readonly today: PlainDate;
+  /** Where the account is, which decides the day a task was created on. */
+  readonly zone: TimeZone;
   readonly projects: ReadonlyMap<string, Project>;
   readonly sections: ReadonlyMap<string, Section>;
   /** The names of teams, by id. */
@@ -55,7 +58,10 @@ function term(type: string, test: Term["test"]): Term {
 /** Matches every task. */
 export const allTerm: Term = term("all", () => true);
 
-/** Due on, before, or after a date; compares times when both sides have one on the same day. */
+/**
+ * Due on, before, or after a date. On the same day it compares times; a task without one is
+ * due some time that day, so neither at, before, nor after a given time.
+ */
 export function dueTerm(
   op: DateOp,
   date: PlainDate,
@@ -66,10 +72,10 @@ export function dueTerm(
     if (task.due === null) {
       return false;
     }
-    if (time === null || task.due.time === null || task.due.date !== iso) {
+    if (time === null || task.due.date !== iso) {
       return compareIso(task.due.date, op, date);
     }
-    return byOp(parseTime(task.due.time) - time, op);
+    return task.due.time !== null && byOp(parseTime(task.due.time) - time, op);
   });
 }
 
@@ -115,10 +121,10 @@ export const noDeadlineTerm: Term = term(
   (task) => task.deadline === null,
 );
 
-/** Created on, before, or after a date (by the creation timestamp's date). */
+/** Created on, before, or after a date, by the day it was for the account. */
 export function createdTerm(op: DateOp, date: PlainDate): Term {
-  return term("created", (task) =>
-    compareIso(task.createdAt.slice(0, 10), op, date),
+  return term("created", (task, { zone }) =>
+    byOp(compareDates(zone.local(Date.parse(task.createdAt)).date, date), op),
   );
 }
 

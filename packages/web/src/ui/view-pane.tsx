@@ -29,6 +29,7 @@ import { Calendar } from "./calendar.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { MarkedQuery } from "./marked-query.js";
 import type { UnfinishedText } from "./drafts.js";
 import { ListText, textOfList, textToAdd } from "./list-text.js";
 import { FromTemplate } from "./list-menu.js";
@@ -82,8 +83,16 @@ function QueryBar(props: {
     <div className="query-bar">
       {view.editableQuery ? (
         <InlineInput
+          // Going to another view leaves behind what was being typed for this one.
+          key={`${hashOf(viewRef)} ${view.query}`}
           className="query-chip"
           label={view.query}
+          face={
+            view.error === null ? undefined : (
+              <MarkedQuery query={view.query} problem={view.error} />
+            )
+          }
+          wrong={view.error}
           field="Query"
           inUse
           problemOf={(query) =>
@@ -154,7 +163,7 @@ function ViewTasks(
         view={view}
         viewRef={viewRef}
         state={state}
-        today={localDate(now)}
+        today={localDate(state, now)}
         selectedId={props.selectedId}
         marked={props.marked}
         layout={layout}
@@ -209,7 +218,7 @@ function WideLayout(
       viewKey={props.viewKey}
       display={props.display}
       state={state}
-      today={localDate(now)}
+      today={localDate(state, now)}
       selectedId={selectedId}
       marked={props.marked}
     />

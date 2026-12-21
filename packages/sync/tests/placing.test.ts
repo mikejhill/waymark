@@ -1,6 +1,6 @@
 /** @file Tests for moving and copying tasks, comments, and dates away from the user's device. */
 
-import { matches, parseQuery, TimeZone } from "@waymark/core";
+import { matches, parseQuery } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,7 +18,9 @@ import {
   removeComment,
   setArchived,
   siblingsAt,
+  timeZoneOf,
   toggleFavorite,
+  withChange,
   type CommentOwner,
 } from "../src/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace.js";
@@ -151,13 +153,43 @@ describe("comments", () => {
 });
 
 describe("dates in a time zone", () => {
+  it("are in UTC when the zone is not known", () => {
+    const { state } = new Workspace();
+    expect(timeZoneOf(state).name).toBe("UTC");
+    const unknown = withChange(state, {
+      kind: "setting",
+      id: "timeZone",
+      entity: {
+        id: "timeZone",
+        value: "Mars/Olympus",
+        createdAt: "2026-12-17T08:00:00.000Z",
+        updatedAt: "2026-12-17T08:00:00.000Z",
+        deletedAt: null,
+      },
+    });
+    expect(timeZoneOf(unknown).name).toBe("UTC");
+  });
+
   it("are the ones where the user is, not the device's", () => {
     const at = new Date("2026-12-17T09:00:00Z");
-    const zone = new TimeZone("Pacific/Honolulu");
-    expect(localDate(at, zone)).toEqual({ year: 2026, month: 12, day: 16 });
-    expect(localMinutes(at, zone)).toBe(23 * 60);
-    expect(
-      lineContextFor(new Workspace().state, at, [], null, zone),
-    ).toMatchObject({ today: { day: 16 }, nowMinutes: 1380 });
+    const ws = new Workspace();
+    ws.state = withChange(ws.state, {
+      kind: "setting",
+      id: "timeZone",
+      entity: {
+        id: "timeZone",
+        value: "Pacific/Honolulu",
+        createdAt: "2026-12-17T08:00:00.000Z",
+        updatedAt: "2026-12-17T08:00:00.000Z",
+        deletedAt: null,
+      },
+    });
+    expect(localDate(ws.state, at)).toEqual({ year: 2026, month: 12, day: 16 });
+    expect(localMinutes(ws.state, at)).toBe(23 * 60);
+    expect(lineContextFor(ws.state, at)).toMatchObject({
+      today: { day: 16 },
+      nowMinutes: 1380,
+    });
+    expect(queryContextFor(ws.state, at).today.day).toBe(16);
   });
 });

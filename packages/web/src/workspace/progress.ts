@@ -29,7 +29,7 @@ const FIRST_WEEKLY = 25;
 
 /** The context's date. */
 function todayOf(context: ActionContext): string {
-  return formatIsoDate(localDate(context.now));
+  return formatIsoDate(localDate(context.state, context.now));
 }
 
 /** Commands changing part of the plan; none when progress was never turned on. */
@@ -134,7 +134,7 @@ export function projectProgress(
   since: string,
   now: Date,
 ): ProjectProgress[] {
-  const today = formatIsoDate(localDate(now));
+  const today = formatIsoDate(localDate(state, now));
   const tasks = Map.groupBy(
     [...state.task.values()].filter(
       ({ deletedAt, uncompletable }) => deletedAt === null && !uncompletable,

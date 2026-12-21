@@ -25,7 +25,7 @@ function cells(line: string): string[] {
   ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
   const task = ws.task("Call");
   return COLUMNS.map((column) =>
-    cellText(column, task, ws.state, localDate(ws.now)),
+    cellText(column, task, ws.state, localDate(ws.state, ws.now)),
   );
 }
 

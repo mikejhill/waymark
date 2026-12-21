@@ -5,30 +5,26 @@ import {
   type LineContext,
   type PlainDate,
   type QueryContext,
-  type TimeZone,
 } from "@waymark/core";
 
 import { membersOf } from "../access.js";
-import { dateFormatOf, dateOrderOf, weekStartOf } from "../settings.js";
+import {
+  dateFormatOf,
+  dateOrderOf,
+  timeZoneOf,
+  weekStartOf,
+} from "../settings.js";
 import type { WorkspaceState } from "../state.js";
 import { live, projectNamed } from "./entities.js";
 
-/** The calendar date of an instant in a time zone; the device's when none is given. */
-export function localDate(now: Date, zone?: TimeZone): PlainDate {
-  return zone === undefined
-    ? {
-        year: now.getFullYear(),
-        month: now.getMonth() + 1,
-        day: now.getDate(),
-      }
-    : zone.local(now.getTime()).date;
+/** The calendar date of a moment where the account is, whatever device it is read on. */
+export function localDate(state: WorkspaceState, at: Date): PlainDate {
+  return timeZoneOf(state).local(at.getTime()).date;
 }
 
-/** Minutes since midnight in a time zone; the device's when none is given. */
-export function localMinutes(now: Date, zone?: TimeZone): number {
-  return zone === undefined
-    ? now.getHours() * 60 + now.getMinutes()
-    : zone.local(now.getTime()).minutes;
+/** Minutes since midnight of a moment where the account is. */
+export function localMinutes(state: WorkspaceState, at: Date): number {
+  return timeZoneOf(state).local(at.getTime()).minutes;
 }
 
 /** Live (not trashed or archived) project names, and section names by lowercase project name; "" holds the default project's. */
@@ -101,14 +97,13 @@ export function lineContextFor(
   now: Date,
   disabled: readonly number[] = [],
   defaultProjectId: string | null = null,
-  zone?: TimeZone,
   atHand: string | null = defaultProjectId,
 ): LineContext {
   const meant = meantProjects(state, atHand);
   const format = dateFormatOf(state);
   return {
-    today: localDate(now, zone),
-    nowMinutes: localMinutes(now, zone),
+    today: localDate(state, now),
+    nowMinutes: localMinutes(state, now),
     dateOrder: dateOrderOf(state),
     datePattern: format instanceof DatePattern ? format : undefined,
     weekStart: weekStartOf(state),
@@ -125,10 +120,10 @@ export function lineContextFor(
 export function queryContextFor(
   state: WorkspaceState,
   now: Date,
-  zone?: TimeZone,
 ): QueryContext {
   return {
-    today: localDate(now, zone),
+    today: localDate(state, now),
+    zone: timeZoneOf(state),
     projects: state.project,
     sections: state.section,
     teams: new Map([...state.team.values()].map((t) => [t.id, t.name])),

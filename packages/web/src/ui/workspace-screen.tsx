@@ -442,7 +442,7 @@ function tasksOnScreen(
     view,
     viewRef,
     state,
-    localDate(now),
+    localDate(state, now),
   );
   const planned = days.flatMap(({ allDay, blocks }) => [
     ...allDay,
@@ -453,6 +453,7 @@ function tasksOnScreen(
 
 /** The day whose page a calendar shows: today, until it is turned to another for this view. */
 function useCalendarPage(
+  state: WorkspaceState,
   viewRef: ViewRef,
   now: Date,
 ): { readonly anchor: PlainDate; readonly turn: (to: PlainDate) => void } {
@@ -461,7 +462,7 @@ function useCalendarPage(
     readonly date: PlainDate;
   } | null>(null);
   const here = hashOf(viewRef);
-  const today = useMemo(() => localDate(now), [now]);
+  const today = useMemo(() => localDate(state, now), [state, now]);
   const turn = (to: PlainDate): void => {
     // Following today again keeps the page right past midnight.
     setTurned(sameDate(to, today) ? null : { view: here, date: to });
@@ -542,11 +543,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         resolveView(shown, viewRef, now),
         display,
         display.showCompleted ? completedFor(shown, viewRef, now) : [],
-        { state: shown, today: localDate(now) },
+        { state: shown, today: localDate(shown, now) },
       ),
     [shown, viewRef, now, display],
   );
-  const { anchor, turn } = useCalendarPage(viewRef, now);
+  const { anchor, turn } = useCalendarPage(state, viewRef, now);
   const visible = useMemo(
     () =>
       tasksOnScreen(view, viewRef, display, state, now, anchor).filter(

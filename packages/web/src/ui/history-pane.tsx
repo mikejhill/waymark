@@ -181,7 +181,7 @@ function Entries(
   const { user, notify } = useController();
   const { state, title } = props;
   const { loaded, failed, next } = useHistory(props.filter);
-  const today = localDate(props.now);
+  const today = localDate(state, props.now);
   const days = historyDays(
     loaded?.entries ?? [],
     user.id,

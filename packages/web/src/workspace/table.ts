@@ -61,7 +61,7 @@ const CELLS: Readonly<
   labels: (task) => task.labels.map((label) => `@${label}`).join(" "),
   // The instant is in UTC; people read the day it was for them.
   created: (task, state, today) =>
-    dateTextOf(state).label(localDate(new Date(task.createdAt)), today),
+    dateTextOf(state).label(localDate(state, new Date(task.createdAt)), today),
 };
 
 /** What a task's cell says, or an empty string for nothing. */

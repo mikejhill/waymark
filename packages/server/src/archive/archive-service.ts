@@ -249,7 +249,7 @@ export class ArchiveService {
     const zone = timeZoneOf(state);
     const found = readAll(files, {
       zone,
-      line: lineContextFor(state, now, [], null, zone),
+      line: lineContextFor(state, now, [], null),
     });
     const lists = found.flatMap((file) => file.lists);
     return {

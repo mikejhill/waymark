@@ -1,14 +1,22 @@
 /** @file A button that turns into a one-line input, for naming things without a dialog. */
 
-import { useId, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
+import type { QueryProblem } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
+import { selectProblem } from "./marked-query.js";
 
 /** Inline input settings. */
 export interface InlineInputProps {
   readonly label: string;
   /** What the button shows instead of its label, such as a plus sign. */
-  readonly face?: string;
+  readonly face?: ReactNode;
   readonly placeholder: string;
   readonly initial?: string;
   readonly className?: string;
@@ -16,8 +24,10 @@ export interface InlineInputProps {
   readonly tip?: string;
   /** What the input is called, when the button's text is what it holds. */
   readonly field?: string;
-  /** Why a value cannot be used, or null. The input stays open and says so. */
-  readonly problemOf?: (value: string) => string | null;
+  /** Why a value cannot be used, or null. The input stays open, says so, and selects the part. */
+  readonly problemOf?: (value: string) => QueryProblem | null;
+  /** What is wrong with the value it opens with, whose part is then selected. */
+  readonly wrong?: QueryProblem | null;
   /** Whether the value it opened with is already in use, so entering it again changes nothing. */
   readonly inUse?: boolean;
   /** Called with the trimmed, non-empty value. */
@@ -71,16 +81,24 @@ function EditingInput(
   const [problem, setProblem] = useState<string | null>(null);
   const problemId = useId();
   const [opened] = useState(value);
+  const [wrongAtFirst] = useState(props.wrong ?? null);
+  useEffect(() => {
+    if (wrongAtFirst !== null) {
+      selectProblem(ref.current, wrongAtFirst);
+    }
+  }, [ref, wrongAtFirst]);
   const submit = (): void => {
     if (props.inUse === true && value.trim() === opened.trim()) {
       onDone();
       return;
     }
-    const wrong = props.problemOf?.(value.trim()) ?? null;
-    setProblem(wrong);
+    const wrong = props.problemOf?.(value) ?? null;
     if (wrong === null) {
       props.onSubmit(value.trim());
       onDone();
+    } else {
+      setProblem(wrong.message);
+      selectProblem(ref.current, wrong);
     }
   };
   const input = (

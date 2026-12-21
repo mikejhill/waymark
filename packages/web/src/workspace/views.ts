@@ -7,7 +7,6 @@ import {
   matches,
   parseIsoDate,
   parseQuery,
-  QueryError,
   sortTasks,
   type BuiltinViewId,
   type PlainDate,
@@ -26,6 +25,7 @@ import {
 } from "@waymark/sync";
 
 import { dateTextOf, type DateText } from "./date-text.js";
+import { problemFrom, type QueryProblem } from "./filters.js";
 import { mayEdit } from "./people.js";
 import { projectsOfTeam } from "./teams.js";
 
@@ -135,10 +135,7 @@ export type DropTarget =
 export interface ResolvedView {
   readonly title: string;
   readonly query: string;
-  readonly error: {
-    readonly message: string;
-    readonly position: number;
-  } | null;
+  readonly error: QueryProblem | null;
   readonly groups: readonly TaskGroup[];
   readonly count: number;
   readonly defaults: AddDefaults;
@@ -386,6 +383,11 @@ function overdueAndToday(
   return groups;
 }
 
+/** A query on one line, as its field shows it, so that an error's place is the same in both. */
+function oneLine(query: string): string {
+  return query.replace(/[\r\n]/g, " ");
+}
+
 /** Parse a query and keep the tasks matching any of its lists. */
 function runQuery(
   state: WorkspaceState,
@@ -401,14 +403,7 @@ function runQuery(
     );
     return { tasks, lists, error: null };
   } catch (error: unknown) {
-    if (error instanceof QueryError) {
-      return {
-        tasks: [],
-        lists: [],
-        error: { message: error.message, position: error.position },
-      };
-    }
-    throw error;
+    return { tasks: [], lists: [], error: problemFrom(error) };
   }
 }
 
@@ -431,7 +426,7 @@ function builtin(
     );
     return projectView(state, inbox?.id ?? "");
   }
-  const today = localDate(now);
+  const today = localDate(state, now);
   const { tasks, error } = runQuery(state, view.query, now);
   const groups =
     view.grouping === "day"
@@ -493,10 +488,11 @@ function teamView(state: WorkspaceState, teamId: string): ResolvedView {
 function queryView(
   state: WorkspaceState,
   title: string,
-  query: string,
+  written: string,
   now: Date,
   defaults: AddDefaults,
 ): ResolvedView {
+  const query = oneLine(written);
   const { tasks, lists, error } = runQuery(state, query, now);
   const context = queryContextFor(state, now);
   const groups: TaskGroup[] =
@@ -544,17 +540,17 @@ function trashView(state: WorkspaceState): ResolvedView {
 }
 
 /** The local date a timestamp falls on, as an ISO date. */
-function localIso(timestamp: string): string {
-  return formatIsoDate(localDate(new Date(timestamp)));
+function localIso(state: WorkspaceState, timestamp: string): string {
+  return formatIsoDate(localDate(state, new Date(timestamp)));
 }
 
 /** Completed tasks grouped by the day they were completed, newest first. */
 function completedView(state: WorkspaceState, now: Date): ResolvedView {
-  const today = localDate(now);
+  const today = localDate(state, now);
   const done = newestFirst(liveTasks(state, true));
   const days = new Map<string, Task[]>();
   for (const task of done) {
-    const day = localIso(task.completedAt ?? "");
+    const day = localIso(state, task.completedAt ?? "");
     days.set(day, [...(days.get(day) ?? []), task]);
   }
   const groups = [...days.entries()].map(([day, list]) => ({
@@ -618,7 +614,7 @@ export function completedFor(
     return tasksIn(state, projectId, true);
   }
   const query = queryOfView(state, ref);
-  return query === null ? [] : runQuery(state, query, now, true).tasks;
+  return query === null ? [] : runQuery(state, oneLine(query), now, true).tasks;
 }
 
 /** The query behind a built-in view. */

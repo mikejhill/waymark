@@ -105,12 +105,33 @@ export function timeZoneNameOf(state: WorkspaceState): string | null {
   return valueOf(state, "timeZone") ?? null;
 }
 
+const UTC = new TimeZone("UTC");
+
+/** Zones by name. Making one is slow, and lists ask for theirs once a row. */
+const ZONES = new Map<string, TimeZone>();
+
+/** More than there are, so only a caller making names up reaches it. */
+const MAX_ZONES = 1000;
+
 /** The account's time zone; UTC when it was never set or is unknown here. */
 export function timeZoneOf(state: WorkspaceState): TimeZone {
+  const name = timeZoneNameOf(state);
+  if (name === null) {
+    return UTC;
+  }
+  const known = ZONES.get(name);
+  if (known !== undefined) {
+    return known;
+  }
   try {
-    return new TimeZone(timeZoneNameOf(state) ?? "UTC");
+    const zone = new TimeZone(name);
+    if (ZONES.size >= MAX_ZONES) {
+      ZONES.clear();
+    }
+    ZONES.set(name, zone);
+    return zone;
   } catch {
-    return new TimeZone("UTC");
+    return UTC;
   }
 }
 

@@ -81,9 +81,7 @@ export function FromTemplate(
     ...STARTERS.map(({ name, rows }) => ({ key: `+${name}`, name, rows })),
   ];
   const [key, setKey] = useState(choices[0]?.key ?? "");
-  const [start, setStart] = useState(() =>
-    usualStart(controller.context().now),
-  );
+  const [start, setStart] = useState(() => usualStart(controller.context()));
   const chosen = choices.find((choice) => choice.key === key);
   return (
     <form

@@ -6,6 +6,7 @@ import {
   matches,
   parseQuery,
   QueryError,
+  TimeZone,
   type QueryContext,
   type Task,
   type Due,
@@ -18,18 +19,19 @@ import {
   makeTask,
 } from "../context.js";
 
-/** The position a query error reports, or -1 when nothing or something else is thrown. */
-function errorPosition(attempt: () => unknown): number {
+/** The part of a query an error points at: from where, and up to where. */
+function errorSpan(query: string): readonly [number, number] | null {
   try {
-    attempt();
+    parseQuery(query, lineContext());
   } catch (error: unknown) {
-    return error instanceof QueryError ? error.position : -1;
+    return error instanceof QueryError ? [error.position, error.end] : null;
   }
-  return -1;
+  return null;
 }
 
 const context: QueryContext = {
   today: TODAY,
+  zone: new TimeZone("UTC"),
   projects: new Map([
     ["inbox", makeProject({ id: "inbox", name: "Inbox", isInbox: true })],
     ["home", makeProject({ id: "home", name: "Home" })],
@@ -188,6 +190,33 @@ describe("search", () => {
   });
 });
 
+describe("days and times", () => {
+  /** Whether a query finds a task. */
+  const finds = (query: string, task: Task, zone = "UTC"): boolean =>
+    parseQuery(query, lineContext()).some((node) =>
+      matches(task, node, { ...context, zone: new TimeZone(zone) }),
+    );
+
+  it("takes the day a task was created on where the account is", () => {
+    // Eight in the evening of the 17th in New York.
+    const task = makeTask({
+      id: "late",
+      createdAt: "2026-12-18T01:00:00.000Z",
+    });
+    expect(finds("created: today", task, "America/New_York")).toBe(true);
+    expect(finds("created: today", task)).toBe(false);
+  });
+
+  it("finds a task without a time on that day only when it asks for no time", () => {
+    const allDay = makeTask({ id: "day", due: due("2026-12-17") });
+    const timed = makeTask({ id: "nine", due: due("2026-12-17", "09:00") });
+    expect(finds("due: today 9am", timed)).toBe(true);
+    expect(finds("due: today 9am", allDay)).toBe(false);
+    expect(finds("due before: today 5pm", allDay)).toBe(false);
+    expect(finds("due: today", allDay)).toBe(true);
+  });
+});
+
 describe("search over comments", () => {
   it("matches text in a task's comments", () => {
     const [node] = parseQuery("search: hinge", lineContext());
@@ -203,19 +232,18 @@ describe("search over comments", () => {
 
 describe("errors", () => {
   it.each([
-    ["", 0],
-    ["today &", 7],
-    ["(today", 0],
-    ["today )", 6],
-    ["milk", 0],
-    ["today milk", 0],
-    ["date: someday", 0],
-    ['#"Unclosed', 1],
-    ["today today", 0],
-  ])("rejects %j at position %i", (query, position) => {
-    expect(errorPosition(() => parseQuery(query, lineContext()))).toBe(
-      position,
-    );
+    ["", 0, 0],
+    ["today &", 7, 7],
+    ["(today", 0, 1],
+    ["today )", 6, 7],
+    ["today & | p1", 8, 9],
+    ["today & milk  | p1", 8, 12],
+    ["today milk", 0, 10],
+    ["p1 & date: someday", 5, 18],
+    ['#"Unclosed', 1, 2],
+    ["(today) p1", 8, 10],
+  ])("rejects %j from %i to %i", (query, start, end) => {
+    expect(errorSpan(query)).toEqual([start, end]);
   });
 
   it("suggests search for unknown words", () => {

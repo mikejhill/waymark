@@ -4,13 +4,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFilter,
+  addTask,
   changeFilter,
+  completedFor,
   fieldTip,
   foldedParts,
   foldPart,
   ownFilter,
+  queryProblem,
+  resolveView,
+  toggleComplete,
 } from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
 
 describe("foldPart", () => {
   it("folds only the library until someone chooses", () => {
@@ -55,6 +60,40 @@ describe("filters", () => {
   ])("says what is wrong with %j and %j", (name, query, problem) => {
     const result = addFilter(new Workspace().context(), name, query);
     expect(result.ok ? "" : result.error).toMatch(problem);
+  });
+
+  it("points at the part of a query that is wrong", () => {
+    const context = new Workspace().context();
+    expect(queryProblem(context, "today & milk")).toMatchObject({
+      start: 8,
+      end: 12,
+    });
+    expect(queryProblem(context, `${" ".repeat(1020)}today`)).toBeNull();
+    const long = `  search: ${"x".repeat(1017)}`;
+    expect(queryProblem(context, long)).toMatchObject({
+      start: 1026,
+      end: long.length,
+    });
+    const face = `search: ${"x".repeat(1015)}😀 `;
+    expect(queryProblem(context, face)).toMatchObject({
+      start: 1023,
+      end: 1025,
+    });
+  });
+
+  it("shows a query of several lines as one, with the same places", () => {
+    const ws = new Workspace();
+    const query = "today\n& milk";
+    const view = resolveView(ws.state, { kind: "query", query }, ws.now);
+    expect(view.query).toBe("today & milk");
+    expect(view.error).toMatchObject({ start: 8, end: 12 });
+    ws.run(addTask(ws.context(), ws.draft("Red fox"), NO_DEFAULTS));
+    ws.run(toggleComplete(ws.context(), ws.task("Red fox")));
+    const added = addFilter(ws.context(), "Foxes", 'search: "red\nfox"');
+    ws.run(added.ok ? added.commands : []);
+    const id = [...ws.state.view.keys()][0] ?? "";
+    const found = completedFor(ws.state, { kind: "saved", id }, ws.now);
+    expect(found.map(({ title }) => title)).toEqual(["Red fox"]);
   });
 
   it("has none to change for an id that is not there", () => {

@@ -532,7 +532,7 @@ function lineFields(
   const today =
     isNew && target.dueToday && draft.due === null
       ? {
-          date: formatIsoDate(localDate(context.now)),
+          date: formatIsoDate(localDate(context.state, context.now)),
           time: null,
           recurrence: null,
           text: "today",

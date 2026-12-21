@@ -27,7 +27,6 @@ import {
   placeAt,
   queryContextFor,
   timeZoneNameOf,
-  timeZoneOf,
   toggleComplete,
   trash,
   updateCommand,
@@ -211,7 +210,6 @@ export class ApiService {
       state,
       now: this.#clock.now(),
       newId: randomUUID,
-      zone: timeZoneOf(state),
     };
   }
 
@@ -291,13 +289,10 @@ export class ApiService {
 
   /** A test for tasks that match a query. */
   #matcher(state: WorkspaceState, query: string): (task: Task) => boolean {
-    const { now, zone } = this.#context(state);
+    const { now } = this.#context(state);
     try {
-      const lists = parseQuery(
-        query,
-        lineContextFor(state, now, [], null, zone),
-      );
-      const context = queryContextFor(state, now, zone);
+      const lists = parseQuery(query, lineContextFor(state, now, [], null));
+      const context = queryContextFor(state, now);
       return (task) => lists.some((list) => matches(task, list, context));
     } catch (error: unknown) {
       throw error instanceof QueryError
@@ -317,11 +312,11 @@ export class ApiService {
 
   /** Read a task line as the app does. */
   #draft(
-    { state, now, zone }: ActionContext,
+    { state, now }: ActionContext,
     line: string,
     projectId: string | null,
   ): TaskDraft {
-    return parseTaskLine(line, lineContextFor(state, now, [], projectId, zone));
+    return parseTaskLine(line, lineContextFor(state, now, [], projectId));
   }
 
   /** Read a date in words; nothing when none was sent. */
