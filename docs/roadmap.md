@@ -93,7 +93,7 @@ From the [UX review](design/ux-review.md):
 The points a review of the whole project left open, and the first use of every
 integration outside the tests.
 
-- Done in 1.1: repeating tasks keep month ends, leap days, and intervals when written
+- Done: repeating tasks keep month ends, leap days, and intervals when written
   again; hourly rules follow the clock; the same occurrence completed on two devices
   advances once; typed weeks start on the calendar's first day.
 - Queries and Today follow the account's time zone everywhere; a query error says
