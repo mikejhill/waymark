@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/mikejhill/waymark/compare/v0.13.0...v0.14.0) (2026-12-21)
+
+
+### Features
+
+* swipes, selection, and Back on phones ([#55](https://github.com/mikejhill/waymark/issues/55)) ([989adee](https://github.com/mikejhill/waymark/commit/989adeea58dde5d1367a08a79ef414c236210fd4))
+
 ## [0.13.0](https://github.com/mikejhill/waymark/compare/v0.12.0...v0.13.0) (2026-12-20)
 
 
