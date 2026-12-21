@@ -160,7 +160,7 @@ function TaskLine(props: {
   const { task, state, now, onDone } = props;
   const input = useFocusOnMount<HTMLInputElement>();
   const context = useMemo(
-    () => lineContextFor(state, now, [], null, undefined, task.projectId),
+    () => lineContextFor(state, now, [], null, task.projectId),
     [state, now, task.projectId],
   );
   // The line as it was opened, to write only what is edited in it.
@@ -347,7 +347,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
             task={child}
             depth={0}
             state={state}
-            today={localDate(now)}
+            today={localDate(state, now)}
             selected={child.id === props.selectedId}
             marked={false}
             selectable={false}
@@ -457,7 +457,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
         <TaskFields
           task={task}
           state={state}
-          today={localDate(now)}
+          today={localDate(state, now)}
           editable={editable}
         />
       )}

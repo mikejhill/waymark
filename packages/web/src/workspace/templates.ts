@@ -132,7 +132,7 @@ export function saveAsTemplate(
   name: string,
 ): Command[] {
   const rows = projectRows(context.state, projectId);
-  const start = firstDay(rows, localDate(context.now));
+  const start = firstDay(rows, localDate(context.state, context.now));
   return newTemplate(
     context,
     name,
@@ -351,8 +351,11 @@ export function problemWith(commands: readonly Command[]): string | null {
 }
 
 /** The first day a template starts on unless the user picks another: tomorrow. */
-export function usualStart(now: Date): string {
-  return formatIsoDate(addDays(localDate(now), 1));
+export function usualStart({
+  state,
+  now,
+}: Pick<ActionContext, "state" | "now">): string {
+  return formatIsoDate(addDays(localDate(state, now), 1));
 }
 
 /** A template that comes with the app. */

@@ -56,7 +56,7 @@ function shown(
     resolveView(ws.state, ref, ws.now),
     display,
     display.showCompleted ? completedFor(ws.state, ref, ws.now) : [],
-    { state: ws.state, today: localDate(ws.now) },
+    { state: ws.state, today: localDate(ws.state, ws.now) },
   );
 }
 

@@ -49,9 +49,7 @@ function StartForm(props: {
 }): ReactElement {
   const controller = useController();
   const [name, setName] = useState(props.name);
-  const [start, setStart] = useState(() =>
-    usualStart(controller.context().now),
-  );
+  const [start, setStart] = useState(() => usualStart(controller.context()));
   const teams = teamsOf(props.state).filter(({ id }) =>
     mayEdit(props.state, id),
   );

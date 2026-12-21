@@ -57,7 +57,12 @@ function trayOf(
   ws: Workspace,
   ref: ViewRef,
 ): Record<keyof CalendarTray, string[]> {
-  const tray = calendarTray(viewOf(ws, ref), ref, ws.state, localDate(ws.now));
+  const tray = calendarTray(
+    viewOf(ws, ref),
+    ref,
+    ws.state,
+    localDate(ws.state, ws.now),
+  );
   return {
     overdue: tray.overdue.map((task) => task.title),
     undated: tray.undated.map((task) => task.title),

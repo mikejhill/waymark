@@ -3,14 +3,13 @@
 import {
   activityPhrase,
   formatIsoDate,
-  formatTimeShort,
   parseIsoDate,
   type Activity,
   type ActivityEvent,
   type Member,
   type PlainDate,
 } from "@waymark/core";
-import { localDate, localMinutes, type WorkspaceState } from "@waymark/sync";
+import type { WorkspaceState } from "@waymark/sync";
 
 import type { DateText } from "./date-text.js";
 
@@ -46,7 +45,7 @@ export interface HistoryDay {
   readonly lines: readonly HistoryLine[];
 }
 
-/** Group entries, newest first, by the local day they happened. */
+/** Group entries, newest first, by the day they happened where the account is. */
 export function historyDays(
   entries: readonly Activity[],
   userId: string | null,
@@ -56,10 +55,10 @@ export function historyDays(
   const days = new Map<string, HistoryLine[]>();
   for (const entry of entries) {
     const at = new Date(entry.at);
-    const key = formatIsoDate(localDate(at));
+    const key = formatIsoDate(dates.dayOf(at));
     const line: HistoryLine = {
       entry,
-      time: formatTimeShort(localMinutes(at)),
+      time: dates.time(at),
       who: entry.actorId === userId ? "You" : entry.actor,
       ...activityPhrase(entry),
     };

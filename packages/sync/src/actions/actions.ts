@@ -12,7 +12,6 @@ import {
   type Section,
   type Task,
   type TaskDraft,
-  type TimeZone,
 } from "@waymark/core";
 
 import { occurrenceOf, type Command, type UpdateTarget } from "../commands.js";
@@ -26,8 +25,6 @@ export interface ActionContext {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly newId: () => string;
-  /** Where the user is; left out on their own device. */
-  readonly zone?: TimeZone;
 }
 
 /** Defaults for tasks added from a view. */
@@ -166,7 +163,7 @@ function dueFor(
     return draft.due;
   }
   return {
-    date: formatIsoDate(localDate(context.now, context.zone)),
+    date: formatIsoDate(localDate(context.state, context.now)),
     time: null,
     recurrence: null,
     text: "today",
@@ -366,7 +363,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
       type: "complete",
       at,
       taskId: task.id,
-      today: formatIsoDate(localDate(context.now, context.zone)),
+      today: formatIsoDate(localDate(context.state, context.now)),
       ...(occurrence === null ? {} : { occurrence }),
     },
   ];

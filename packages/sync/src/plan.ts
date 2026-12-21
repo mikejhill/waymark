@@ -2,7 +2,7 @@
 
 import { compareKeys, formatIsoDate, type Task } from "@waymark/core";
 
-import { timeZoneOf } from "./settings.js";
+import { localDate } from "./actions/context.js";
 import type { WorkspaceState } from "./state.js";
 
 /** The tasks a day starts with. */
@@ -38,7 +38,7 @@ function dueKey(task: Task): string {
 
 /** The plan for the day that `now` falls on. */
 export function planFor(state: WorkspaceState, now: Date): DailyPlan {
-  const today = formatIsoDate(timeZoneOf(state).local(now.getTime()).date);
+  const today = formatIsoDate(localDate(state, now));
   const due = [...state.task.values()]
     .filter(
       (task) =>

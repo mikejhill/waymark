@@ -205,8 +205,22 @@ test("UX-12 a broken query explains itself without breaking the view", async ({
   page,
 }) => {
   await signIn(page);
+  await page.goto("/#/query/today%20%26%20milk%20%7C%20p1");
+  await expect(page.getByRole("alert")).toHaveText(/^Unknown filter "milk"/);
+  await expect(page.locator(".query-chip mark")).toHaveText("milk");
+
+  // Pressing the query leaves the part that is wrong selected, so typing replaces it.
+  await page.getByRole("button", { name: "today & milk | p1" }).click();
+  const query = page.getByRole("textbox", { name: "Query" });
+  await expect(query).toBeFocused();
+  await page.keyboard.type("@milk");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/query\/today%20%26%20%40milk%20%7C%20p1$/);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
   await page.goto("/#/query/today%20%26%20(");
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Expected a filter here");
+  await expect(page.locator(".query-chip mark.missing")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Add Task" })).toBeVisible();
 });
 
@@ -3062,4 +3076,37 @@ test("UX-78 the mark leads home, the menu leaves the bar in place, and search ma
   expect(looks.backgroundColor).toBe(looks.own);
   await phone.keyboard.press("Escape");
   await close();
+});
+
+test("UX-79 days are the account's on a device in another time zone", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const zone = await page.evaluate(
+    () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  const dayIn = (timeZone: string): string =>
+    new Date().toLocaleDateString("en-CA", { timeZone });
+  // These two are never on the same day, so one of them is on another day than the account.
+  const away =
+    dayIn("Pacific/Kiritimati") === dayIn(zone)
+      ? "Pacific/Pago_Pago"
+      : "Pacific/Kiritimati";
+  const context = await browser.newContext({ timezoneId: away });
+  const abroad = await context.newPage();
+  await signIn(abroad);
+  await capture(abroad, "Call the hotel today");
+  await synced(abroad);
+  const label = (at: Page): Locator =>
+    at.locator("li.task", { hasText: "Call the hotel" }).locator(".due");
+  await expect(label(abroad)).toHaveText(/Today/);
+  await page.reload();
+  await expect(label(page)).toHaveText(/Today/);
+
+  await abroad.goto("/#/query/created%3A%20today%20%26%20due%3A%20today");
+  await expect(
+    abroad.locator("li.task", { hasText: "Call the hotel" }),
+  ).toBeVisible();
+  await context.close();
 });

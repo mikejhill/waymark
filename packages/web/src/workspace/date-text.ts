@@ -2,6 +2,7 @@
 
 import {
   DatePattern,
+  TimeZone,
   daysBetween,
   formatTimeShort,
   parseIsoDate,
@@ -13,7 +14,7 @@ import {
 } from "@waymark/core";
 import {
   dateFormatOf,
-  localDate,
+  timeZoneOf,
   type NamedDateFormat,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -23,12 +24,6 @@ export type DateFormat = NamedDateFormat | DatePattern;
 
 /** How urgent a date looks: colors carry meaning only (P6). */
 export type DateTone = "overdue" | "today" | "soon" | "later";
-
-/** A time of day, as the device writes it. */
-const CLOCK = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 /** Two letters over a column of days: "Mo". */
 export function weekdayInitials(date: PlainDate): string {
@@ -105,11 +100,13 @@ const NAMED: Readonly<Record<NamedDateFormat, Patterns>> = {
   },
 };
 
-/** Writes dates in one format. One that a person spelled out is written just so everywhere. */
+/** Writes dates in one format, and moments as they are in one time zone. A format that a person spelled out is written just so everywhere. */
 export class DateText {
   readonly #patterns: Patterns;
+  readonly #zone: TimeZone;
 
-  constructor(format: DateFormat) {
+  constructor(format: DateFormat, zone: TimeZone) {
+    this.#zone = zone;
     this.#patterns =
       format instanceof DatePattern
         ? { short: format, full: format, named: format, namedFull: format }
@@ -167,14 +164,29 @@ export class DateText {
     return near === null ? day : `${near} · ${day}`;
   }
 
-  /** A moment, in the reader's own time: "Thurs, Dec 17, 2:05 PM". */
+  /** A moment, where the account is: "Thurs, Dec 17, 2:05 PM". */
   moment(at: Date): string {
-    return `${this.weekday(localDate(at))}, ${CLOCK.format(at)}`;
+    const clock = at.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: this.#zone.name,
+    });
+    return `${this.weekday(this.dayOf(at))}, ${clock}`;
+  }
+
+  /** The date of a moment where the account is. */
+  dayOf(at: Date): PlainDate {
+    return this.#zone.local(at.getTime()).date;
+  }
+
+  /** The time of day of a moment where the account is, the short way: "2:05pm". */
+  time(at: Date): string {
+    return formatTimeShort(this.#zone.local(at.getTime()).minutes);
   }
 
   /** The day of a moment: "Dec 17, 2026". */
   day(at: Date): string {
-    return this.full(localDate(at));
+    return this.full(this.dayOf(at));
   }
 
   /** The due label on a task, with its time and whether it repeats. */
@@ -209,12 +221,15 @@ export function regionalFormat(language?: string): NamedDateFormat {
 /** The format of the browser's own region. */
 export const REGIONAL_FORMAT = regionalFormat();
 
-/** Writes dates in a format. */
-export function dateTextIn(format: DateFormat): DateText {
-  return new DateText(format);
+/** Writes dates in a format; moments are written as they are in the zone. */
+export function dateTextIn(
+  format: DateFormat,
+  zone = new TimeZone("UTC"),
+): DateText {
+  return new DateText(format, zone);
 }
 
 /** Writes dates the way an account wants them. */
 export function dateTextOf(state: WorkspaceState): DateText {
-  return dateTextIn(dateFormatOf(state) ?? REGIONAL_FORMAT);
+  return dateTextIn(dateFormatOf(state) ?? REGIONAL_FORMAT, timeZoneOf(state));
 }

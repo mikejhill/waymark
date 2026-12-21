@@ -1,12 +1,19 @@
 /** @file Writing a filter in the sidebar: its name, and the query that says what it finds. */
 
-import { useId, useState, type KeyboardEvent, type ReactElement } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
 
 import type { Command } from "@waymark/sync";
 
 import { addFilter, hashOf } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
+import { selectProblem } from "./marked-query.js";
 
 /** The id of the filter some commands make. */
 function idOf(commands: readonly Command[]): string | null {
@@ -21,6 +28,7 @@ export function NewFilter(props: {
 }): ReactElement {
   const controller = useController();
   const first = useFocusOnMount<HTMLInputElement>();
+  const second = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [query, setQuery] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -29,6 +37,9 @@ export function NewFilter(props: {
     const result = addFilter(controller.context(), name, query);
     if (!result.ok) {
       setProblem(result.error);
+      if (result.query !== undefined) {
+        selectProblem(second.current, result.query);
+      }
       return;
     }
     props.onSave(result.commands);
@@ -67,6 +78,7 @@ export function NewFilter(props: {
         }}
       />
       <input
+        ref={second}
         className="inline-input query"
         aria-label="Query"
         title="Which tasks it finds, such as today & @home."

@@ -333,7 +333,7 @@ function Report(props: {
   const { days, weeks, dayStreak, weekStreak } = progressFor(
     setting,
     tallies ?? [],
-    localDate(now),
+    localDate(state, now),
   );
   const week = weeks.at(-1);
   const projects = projectProgress(state, tallies ?? [], week?.from ?? "", now);

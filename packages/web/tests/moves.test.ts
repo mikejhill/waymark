@@ -104,7 +104,7 @@ describe("dropTask", () => {
     const { ws, projectId } = seeded();
     ws.run(addProject(ws.context(), "Work", null));
     ws.run(addTask(ws.context(), ws.draft("D @calls"), NO_DEFAULTS));
-    const options = { state: ws.state, today: localDate(ws.now) };
+    const options = { state: ws.state, today: localDate(ws.state, ws.now) };
     const by = (grouping: "priority" | "project" | "label"): ResolvedView =>
       arrange(
         resolveView(ws.state, { kind: "builtin", id: "inbox" }, ws.now),

@@ -51,7 +51,9 @@ describe("assigning", () => {
   it("shows in the table and in the project's text", () => {
     const ws = team();
     const pack = ws.task("Pack");
-    expect(cellText("assignee", pack, ws.state, localDate(ws.now))).toBe("Sam");
+    expect(
+      cellText("assignee", pack, ws.state, localDate(ws.state, ws.now)),
+    ).toBe("Sam");
     const view = resolveView(
       ws.state,
       { kind: "project", id: ws.projectId("Trip") },
@@ -68,7 +70,7 @@ describe("assigning", () => {
       resolveView(ws.state, ref, ws.now),
       { ...DEFAULT_DISPLAY, grouping: "assignee" },
       [],
-      { state: ws.state, today: localDate(ws.now) },
+      { state: ws.state, today: localDate(ws.state, ws.now) },
     );
     expect(view.groups.map(({ title }) => title)).toEqual([
       "Ana",

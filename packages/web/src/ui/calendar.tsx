@@ -89,7 +89,8 @@ const MarkedContext = createContext<ReadonlySet<string>>(new Set());
 interface CalendarParts {
   readonly selectedId: string | null;
   readonly today: PlainDate;
-  readonly now: Date;
+  /** Minutes since midnight. */
+  readonly nowMinutes: number;
   readonly dates: DateText;
   /** Start adding a task at a slot, or null where none can be added. */
   readonly onAdd: ((slot: Slot) => void) | null;
@@ -369,7 +370,7 @@ function DayColumn(
         <span
           className="cal-now"
           aria-hidden="true"
-          style={{ top: ofDay(localMinutes(props.now)) }}
+          style={{ top: ofDay(props.nowMinutes) }}
         />
       ) : null}
     </section>
@@ -605,7 +606,7 @@ function Pages(props: {
 /** The calendar. */
 export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
-  const today = localDate(now);
+  const today = localDate(state, now);
   const [slot, setSlot] = useState<Slot | null>(null);
   const plan = usePlan(state, props.marked);
   const shown = props.anchor;
@@ -616,7 +617,7 @@ export function Calendar(props: CalendarProps): ReactElement {
   const parts = {
     selectedId,
     today,
-    now,
+    nowMinutes: localMinutes(state, now),
     dates,
     plan,
     onAdd: takes ? setSlot : null,

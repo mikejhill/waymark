@@ -856,6 +856,23 @@ code.query-chip {
   color: var(--ink-2);
 }
 
+.query-wrong {
+  color: var(--overdue);
+  background: none;
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
+
+/* Where something is missing there is no text to underline, so it gets a gap. */
+.query-wrong.missing {
+  display: inline-block;
+  width: 1.5ch;
+  height: 1em;
+  margin-inline-start: 0.5ch;
+  vertical-align: text-bottom;
+  border-bottom: 2px solid var(--overdue);
+}
+
 .inline-input {
   border: 1px solid var(--accent);
   border-radius: var(--radius);

@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: Phases 1 to 8 are done, and released as 1.0.0. Phase 9 is next. Last changed
+Status: Phases 1 to 8 are done, and released as 1.0.0. Phase 9 is under way. Last changed
 2026-12-21.
 
 Each phase ends in a release that is useful on its own. A phase lists what it
@@ -96,8 +96,8 @@ integration outside the tests.
 - Done: repeating tasks keep month ends, leap days, and intervals when written
   again; hourly rules follow the clock; the same occurrence completed on two devices
   advances once; typed weeks start on the calendar's first day.
-- Queries and Today follow the account's time zone everywhere; a query error says
-  where the mistake is.
+- Done: queries and Today follow the account's time zone everywhere; a query error
+  shows where the mistake is.
 - Imports keep or report every row: time zones and excluded dates in calendar files,
   missing references, unreadable files, and deadlines in templates.
 - Waymark opens without a connection.

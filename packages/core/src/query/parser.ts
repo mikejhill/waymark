@@ -76,7 +76,7 @@ function readQuoted(
 ): { text: string; next: number } {
   const close = query.indexOf('"', index + 1);
   if (close === -1) {
-    throw new QueryError("Close the quote that starts here", index);
+    throw new QueryError("Close the quote that starts here", index, index + 1);
   }
   return { text: query.slice(index + 1, close), next: close + 1 };
 }
@@ -126,7 +126,7 @@ function tokenize(query: string): QueryToken[] {
       kind: "text",
       value: text.value.trim(),
       start: index,
-      end: text.end,
+      end: index + query.slice(index, text.end).trimEnd().length,
     });
     index = text.end;
   }
@@ -143,16 +143,22 @@ function namePattern(raw: string): RegExp {
   return new RegExp(`^${escaped}$`, "i");
 }
 
+/** Where a term stands in the query. */
+interface Span {
+  readonly start: number;
+  readonly end: number;
+}
+
 /** Parse the date phrase after a `date:`-style keyword. */
 function datePhrase(
   text: string,
-  position: number,
+  at: Span,
   context: DateContext,
 ): { date: PlainDate; time: number | null } {
   const words = splitWords(text);
   const match = parseDateTime(words, 0, context);
   if (match?.end !== words.length) {
-    throw new QueryError(`"${text}" is not a date`, position);
+    throw new QueryError(`"${text}" is not a date`, at.start, at.end);
   }
   return { date: match.value.date, time: match.value.time?.minutes ?? null };
 }
@@ -195,7 +201,7 @@ const WITHIN = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
 function keyedTerm(
   lower: string,
   raw: string,
-  start: number,
+  at: Span,
   context: DateContext,
 ): Term | null {
   const match = KEYED.exec(lower);
@@ -206,7 +212,7 @@ function keyedTerm(
   const op: DateOp =
     match[2] === "before" || match[2] === "after" ? match[2] : "on";
   const phrase = raw.slice(raw.indexOf(":") + 1).trim();
-  const { date, time } = datePhrase(phrase, start, context);
+  const { date, time } = datePhrase(phrase, at, context);
   if (field === "deadline") {
     return deadlineTerm(op, date);
   }
@@ -250,7 +256,7 @@ function sigilTerm(raw: string): Term | null {
 }
 
 /** Parse one text term. */
-function parseTerm(raw: string, start: number, context: DateContext): Term {
+function parseTerm(raw: string, at: Span, context: DateContext): Term {
   const lower = raw.toLowerCase().replace(/\s+/g, " ");
   const fixed = FIXED_TERMS.get(lower);
   if (fixed !== undefined) {
@@ -268,12 +274,13 @@ function parseTerm(raw: string, start: number, context: DateContext): Term {
   }
   const term =
     sigilTerm(raw) ??
-    keyedTerm(lower, raw, start, context) ??
+    keyedTerm(lower, raw, at, context) ??
     withinTerm(lower, context);
   if (term === null) {
     throw new QueryError(
       `Unknown filter "${raw}"; use "search: ${raw}" to find text`,
-      start,
+      at.start,
+      at.end,
     );
   }
   return term;
@@ -304,7 +311,11 @@ class Parser {
     }
     const extra = this.#tokens[this.#index];
     if (extra !== undefined) {
-      throw new QueryError("Expected an operator such as & or |", extra.start);
+      throw new QueryError(
+        "Expected an operator such as & or |",
+        extra.start,
+        extra.kind === "text" ? extra.end : extra.start + 1,
+      );
     }
     return lists;
   }
@@ -357,17 +368,22 @@ class Parser {
         throw new QueryError(
           "Close the parenthesis that starts here",
           token.start,
+          token.start + 1,
         );
       }
       return inner;
     }
     if (token.kind === "op") {
-      throw new QueryError(`Unexpected "${token.value}"`, token.start);
+      throw new QueryError(
+        `Unexpected "${token.value}"`,
+        token.start,
+        token.start + 1,
+      );
     }
     this.#index++;
     return {
       kind: "term",
-      term: parseTerm(token.value, token.start, this.#context),
+      term: parseTerm(token.value, token, this.#context),
       start: token.start,
       end: token.end,
     };

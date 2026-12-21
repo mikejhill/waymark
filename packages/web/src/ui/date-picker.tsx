@@ -230,7 +230,8 @@ function MonthGrid(
 /** The picker. */
 export function DatePicker(props: DatePickerProps): ReactElement {
   const { value, onPick } = props;
-  const today = localDate(useController().context().now);
+  const { state, now } = useController().context();
+  const today = localDate(state, now);
   return (
     <div className="date-picker">
       <Phrase {...props} />

@@ -1,6 +1,6 @@
 /** @file Tests for how the history screen groups entries and writes them as Markdown. */
 
-import { plainDate, type Activity } from "@waymark/core";
+import { plainDate, TimeZone, type Activity } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import { emptyState } from "@waymark/sync";
@@ -14,7 +14,7 @@ import {
   type ViewRef,
 } from "../src/workspace/index.js";
 
-/** An entry at a local time. */
+/** An entry at a moment. */
 function entry(
   seq: number,
   at: Date,
@@ -38,22 +38,26 @@ function entry(
 
 const TODAY = plainDate(2026, 12, 18);
 const ENTRIES = [
-  entry(3, new Date(2026, 11, 18, 9, 5)),
-  entry(2, new Date(2026, 11, 18, 0, 1), { actorId: "bo", actor: "Bo" }),
-  entry(1, new Date(2026, 11, 16, 23, 59), {
+  entry(3, new Date("2026-12-18T14:05:00Z")),
+  entry(2, new Date("2026-12-18T05:01:00Z"), { actorId: "bo", actor: "Bo" }),
+  entry(1, new Date("2026-12-17T04:59:00Z"), {
     event: "commented",
     kind: "comment",
     detail: "Use *this* account",
   }),
 ];
 
-const DATES = dateTextIn("month-first");
+const DATES = dateTextIn("month-first", new TimeZone("America/New_York"));
 
 describe("historyDays", () => {
-  it("groups by the local day, newest first, and calls the reader You", () => {
+  it("groups by the day where the account is, newest first, and calls the reader You", () => {
     const days = historyDays(ENTRIES, "ana", TODAY, DATES);
     expect(days.map(({ key }) => key)).toEqual(["2026-12-18", "2026-12-16"]);
     expect(days[0]?.title).toContain("Today");
+    expect(days[0]?.lines.map(({ time }) => time)).toEqual([
+      "9:05am",
+      "12:01am",
+    ]);
     expect(days[0]?.lines.map(({ who }) => who)).toEqual(["You", "Bo"]);
   });
 });
