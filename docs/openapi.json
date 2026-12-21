@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Waymark API",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "license": {
       "name": "MIT"
     },
@@ -454,8 +454,8 @@
             "name": "query",
             "in": "query",
             "required": false,
+            "description": "A query as in the app, such as `(today | overdue) & @home`",
             "schema": {
-              "description": "A query as in the app, such as `(today | overdue) & @home`",
               "type": "string",
               "minLength": 1,
               "maxLength": 1024
@@ -465,6 +465,7 @@
             "name": "projectId",
             "in": "query",
             "required": false,
+            "description": "Only what is in this project",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -475,6 +476,7 @@
             "name": "sectionId",
             "in": "query",
             "required": false,
+            "description": "Only what is in this section",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -485,6 +487,7 @@
             "name": "status",
             "in": "query",
             "required": false,
+            "description": "Open tasks, completed ones, or both",
             "schema": {
               "default": "open",
               "type": "string",
@@ -499,6 +502,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "The most to send in one page",
             "schema": {
               "default": 100,
               "type": "integer",
@@ -510,8 +514,8 @@
             "name": "cursor",
             "in": "query",
             "required": false,
+            "description": "The `nextCursor` of the page before",
             "schema": {
-              "description": "The `nextCursor` of the page before",
               "type": "string",
               "maxLength": 200
             }
@@ -977,6 +981,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "The most to send in one page",
             "schema": {
               "default": 100,
               "type": "integer",
@@ -988,8 +993,8 @@
             "name": "cursor",
             "in": "query",
             "required": false,
+            "description": "The `nextCursor` of the page before",
             "schema": {
-              "description": "The `nextCursor` of the page before",
               "type": "string",
               "maxLength": 200
             }
@@ -1261,6 +1266,7 @@
             "name": "projectId",
             "in": "query",
             "required": false,
+            "description": "Only what is in this project",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -1271,6 +1277,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "The most to send in one page",
             "schema": {
               "default": 100,
               "type": "integer",
@@ -1282,8 +1289,8 @@
             "name": "cursor",
             "in": "query",
             "required": false,
+            "description": "The `nextCursor` of the page before",
             "schema": {
-              "description": "The `nextCursor` of the page before",
               "type": "string",
               "maxLength": 200
             }
@@ -1491,6 +1498,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "The most to send in one page",
             "schema": {
               "default": 100,
               "type": "integer",
@@ -1502,8 +1510,8 @@
             "name": "cursor",
             "in": "query",
             "required": false,
+            "description": "The `nextCursor` of the page before",
             "schema": {
-              "description": "The `nextCursor` of the page before",
               "type": "string",
               "maxLength": 200
             }
@@ -1644,6 +1652,7 @@
             "name": "taskId",
             "in": "query",
             "required": false,
+            "description": "Only those on this task",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -1654,6 +1663,7 @@
             "name": "projectId",
             "in": "query",
             "required": false,
+            "description": "Only those on this project",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -1664,6 +1674,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "The most to send in one page",
             "schema": {
               "default": 100,
               "type": "integer",
@@ -1675,8 +1686,8 @@
             "name": "cursor",
             "in": "query",
             "required": false,
+            "description": "The `nextCursor` of the page before",
             "schema": {
-              "description": "The `nextCursor` of the page before",
               "type": "string",
               "maxLength": 200
             }

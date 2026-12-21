@@ -201,7 +201,13 @@ export const newComment = z
 export const commentChanges = z.strictObject({ body });
 
 const page = {
-  limit: z.coerce.number().int().min(1).max(500).default(100),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(100)
+    .meta({ description: "The most to send in one page" }),
   cursor: z
     .string()
     .max(200)
@@ -213,19 +219,28 @@ export const taskFilter = z.strictObject({
   query: z.string().min(1).max(1024).optional().meta({
     description: "A query as in the app, such as `(today | overdue) & @home`",
   }),
-  projectId: id.optional(),
-  sectionId: id.optional(),
-  status: z.enum(["open", "completed", "all"]).default("open"),
+  projectId: id
+    .optional()
+    .meta({ description: "Only what is in this project" }),
+  sectionId: id
+    .optional()
+    .meta({ description: "Only what is in this section" }),
+  status: z
+    .enum(["open", "completed", "all"])
+    .default("open")
+    .meta({ description: "Open tasks, completed ones, or both" }),
   ...page,
 });
 export const pageFilter = z.strictObject(page);
 export const sectionFilter = z.strictObject({
-  projectId: id.optional(),
+  projectId: id
+    .optional()
+    .meta({ description: "Only what is in this project" }),
   ...page,
 });
 export const commentFilter = z.strictObject({
-  taskId: id.optional(),
-  projectId: id.optional(),
+  taskId: id.optional().meta({ description: "Only those on this task" }),
+  projectId: id.optional().meta({ description: "Only those on this project" }),
   ...page,
 });
 

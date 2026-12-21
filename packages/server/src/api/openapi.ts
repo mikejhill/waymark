@@ -102,12 +102,13 @@ function content(schema: Json): Json {
 function queryParameters(input: z.ZodType): Json[] {
   const schema = schemaOf(input, "input");
   const fields = new Map(
-    Object.entries((schema["properties"] ?? {}) as Record<string, unknown>),
+    Object.entries((schema["properties"] ?? {}) as Record<string, Json>),
   );
-  return [...fields].map(([name, field]) => ({
+  return [...fields].map(([name, { description, ...field }]) => ({
     name,
     in: "query",
     required: false,
+    ...(description === undefined ? {} : { description }),
     schema: field,
   }));
 }
