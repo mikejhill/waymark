@@ -156,7 +156,7 @@ export function momentText(
 
 /** The time zone something was written in: the one the file names, UTC when it says so, or the account's. */
 function sourceOf(text: string, { zone, named = "" }: DueOptions): TimeZone {
-  const inUtc = /T.*(?:Z|[+-]00:?00)$/i.test(text.trim());
+  const inUtc = /\d(?:Z|[+-]00:?00)$/i.test(text.trim());
   return zoneNamed(named) ?? (inUtc ? UTC : zone);
 }
 
