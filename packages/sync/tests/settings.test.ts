@@ -11,6 +11,7 @@ import {
   emailOf,
   timeZoneNameOf,
   timeZoneOf,
+  weekStartOf,
   withChange,
   type Command,
   type WorkspaceState,
@@ -19,7 +20,13 @@ import { seeded, T0, T1, task } from "./fixtures.js";
 
 /** A workspace with one setting. */
 function withSetting(
-  id: "timeZone" | "autoReminder" | "email" | "dailyPlan",
+  id:
+    | "timeZone"
+    | "autoReminder"
+    | "email"
+    | "dailyPlan"
+    | "dateFormat"
+    | "datePattern",
   value: string,
 ): WorkspaceState {
   const entity = { id, value, createdAt: T0, updatedAt: T0, deletedAt: null };
@@ -88,6 +95,20 @@ describe("settings", () => {
       "Asia/Tokyo",
     );
     expect(timeZoneOf(withSetting("timeZone", "Mars/Base")).name).toBe("UTC");
+  });
+
+  it.each([
+    ["dateFormat", "month-first", 0],
+    ["dateFormat", "day-first", 1],
+    ["dateFormat", "iso", 1],
+    ["datePattern", "ddd d MMM yyyy", 1],
+    ["datePattern", "ddd MMM d yyyy", 0],
+  ] as const)("starts weeks for %s %s on day %i", (id, value, day) => {
+    expect(weekStartOf(withSetting(id, value))).toBe(day);
+  });
+
+  it("starts weeks on Sunday when no date format is set", () => {
+    expect(weekStartOf(seeded())).toBe(0);
   });
 });
 

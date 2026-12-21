@@ -7,10 +7,13 @@ import {
   formatDue,
   formatDuration,
   formatTaskLine,
+  nextOccurrence,
+  parseIsoDate,
   parseTaskLine,
   plainDate,
   type Due,
   type LineFields,
+  type RecurrenceRule,
   type TaskDraft,
 } from "../../src/index.js";
 import { lineContext } from "../context.js";
@@ -64,6 +67,13 @@ const LINES = [
   "Birthday every jan 27",
   "Stretch every day until dec 20",
   "Stand up every 2 hours",
+  "License every 2 years",
+  "Pay every 2 months on the 31st",
+  "Clean every 2 weeks on mon, thu",
+  "Review every 3 months on the 2nd tue",
+  "Renew every 2 years on feb 29",
+  "Close books every 2 months on the last day",
+  "Settle every 2 months on the 1st, last day",
   "Draft report {jan 30} for 1h30m p2 @deep",
   "* Groceries #Home Improvement",
   "Call tom about the may report",
@@ -157,5 +167,83 @@ describe("assignee text", () => {
     );
     expect(again.title).toBe("Ask +Sam Lee");
     expect(again.assigneeName).toBe("Sam Lee");
+  });
+});
+
+describe("repeats written again after they advance", () => {
+  /** Write a due and read it back, as editing a task does. */
+  function reread(rule: RecurrenceRule, date: string): RecurrenceRule {
+    const due: Due = { date, time: null, recurrence: rule, text: "" };
+    const line = `Task ${formatDue(due)}`;
+    const again = parseTaskLine(line, lineContext()).due?.recurrence ?? null;
+    if (again === null) {
+      throw new Error(`No repeat in ${line}`);
+    }
+    return again;
+  }
+
+  const base: RecurrenceRule = {
+    basis: "schedule",
+    frequency: "month",
+    interval: 1,
+    weekdays: [],
+    monthDays: [],
+    nthWeekday: null,
+    month: null,
+    anchor: "2027-01-31",
+    until: null,
+  };
+
+  it("keeps a month-end day after a shorter month", () => {
+    const rule = reread(base, "2027-02-28");
+    expect(nextOccurrence(rule, parseIsoDate("2027-02-28"))).toEqual(
+      parseIsoDate("2027-03-31"),
+    );
+  });
+
+  it("lets a repeat from completion follow the day it was done", () => {
+    const rule = reread(
+      { ...base, basis: "completion", anchor: "2027-01-31" },
+      "2027-02-28",
+    );
+    expect(rule.monthDays).toEqual([]);
+  });
+
+  it("keeps a month-end day for a longer interval", () => {
+    const rule = reread({ ...base, interval: 2 }, "2027-03-31");
+    expect(nextOccurrence(rule, parseIsoDate("2027-03-31"))).toEqual(
+      parseIsoDate("2027-05-31"),
+    );
+  });
+
+  it("keeps a leap day through the years without one", () => {
+    const rule = reread(
+      { ...base, frequency: "year", anchor: "2028-02-29" },
+      "2029-02-28",
+    );
+    expect(nextOccurrence(rule, parseIsoDate("2031-03-01"))).toEqual(
+      parseIsoDate("2032-02-29"),
+    );
+  });
+
+  it("keeps a yearly interval", () => {
+    const rule = reread(
+      { ...base, frequency: "year", interval: 2, anchor: "2027-06-01" },
+      "2029-06-01",
+    );
+    expect(rule.interval).toBe(2);
+    expect(nextOccurrence(rule, parseIsoDate("2029-06-01"))).toEqual(
+      parseIsoDate("2031-06-01"),
+    );
+  });
+
+  it("writes each weekday once", () => {
+    const due: Due = {
+      date: "2027-01-04",
+      time: null,
+      recurrence: { ...base, frequency: "week", weekdays: [1, 1, 3, 1] },
+      text: "",
+    };
+    expect(formatDue(due)).toBe("every mon, wed starting jan 4 2027");
   });
 });

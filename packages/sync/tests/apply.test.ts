@@ -267,6 +267,94 @@ describe("completion", () => {
     });
   });
 
+  it("advances a repeat once when two devices complete the same occurrence", () => {
+    const complete = (): Command => ({
+      id: nextId(),
+      type: "complete",
+      at: T1,
+      taskId: "t1",
+      today: "2026-12-17",
+      occurrence: "2026-12-17T09:00/0",
+    });
+    const state = applyAll(seeded(), [
+      put({ kind: "task", value: task({ due: daily }) }),
+      complete(),
+      complete(),
+    ]);
+    expect(state.task.get("t1")).toMatchObject({
+      completionCount: 1,
+      due: { date: "2026-12-18" },
+    });
+  });
+
+  it("advances a repeat completed early once when two devices complete it", () => {
+    const early = {
+      ...daily,
+      date: "2026-12-18",
+      recurrence: { ...daily.recurrence, basis: "completion" as const },
+    };
+    const complete = (): Command => ({
+      id: nextId(),
+      type: "complete",
+      at: T1,
+      taskId: "t1",
+      today: "2026-12-17",
+      occurrence: "2026-12-18T09:00/0",
+    });
+    const state = applyAll(seeded(), [
+      put({ kind: "task", value: task({ due: early }) }),
+      complete(),
+      complete(),
+    ]);
+    expect(state.task.get("t1")).toMatchObject({
+      completionCount: 1,
+      due: { date: "2026-12-18" },
+    });
+  });
+
+  it("does not complete a task that stopped repeating since the device saw it", () => {
+    const state = applyAll(seeded(), [
+      put({
+        kind: "task",
+        value: task({ due: { ...daily, recurrence: null, text: "dec 17" } }),
+      }),
+      {
+        id: nextId(),
+        type: "complete",
+        at: T1,
+        taskId: "t1",
+        today: "2026-12-17",
+        occurrence: "2026-12-17T09:00/0",
+      },
+    ]);
+    expect(state.task.get("t1")?.completedAt).toBeNull();
+  });
+
+  it("keeps a long generated repeat text", () => {
+    const long = {
+      ...daily,
+      recurrence: {
+        ...daily.recurrence,
+        frequency: "month" as const,
+        interval: 2,
+        monthDays: Array.from({ length: 31 }, (_, day) => day + 1),
+      },
+    };
+    const state = applyAll(seeded(), [
+      put({ kind: "task", value: task({ due: long }) }),
+      {
+        id: nextId(),
+        type: "complete",
+        at: T1,
+        taskId: "t1",
+        today: "2026-12-17",
+      },
+    ]);
+    const due = state.task.get("t1")?.due;
+    expect(due?.date).toBe("2026-12-18");
+    expect(due?.text.length).toBeGreaterThan(200);
+  });
+
   it("completes a recurring task whose rule has ended", () => {
     const ending = {
       ...daily,

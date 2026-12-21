@@ -48,6 +48,7 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
       "Take out bins every monday 7pm",
       "Pay rent every month",
       "Change the filter every! 3 months",
+      "Pay rent every 2 months on the 31st",
     ],
   },
   {

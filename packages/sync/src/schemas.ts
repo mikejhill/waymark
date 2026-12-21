@@ -81,12 +81,15 @@ export const recurrenceSchema = z.object({
   until: isoDate.nullable(),
 });
 
+/** The longest due phrase kept; a generated one past it is left out, since it can be written again. */
+export const MAX_DUE_TEXT = 1000;
+
 /** A due date. */
 export const dueSchema = z.object({
   date: isoDate,
   time: isoTime.nullable(),
   recurrence: recurrenceSchema.nullable(),
-  text: z.string().max(200),
+  text: z.string().max(MAX_DUE_TEXT),
 });
 
 /** A reminder; one with its own date always has a time. */

@@ -151,6 +151,28 @@ describe("addTask", () => {
   });
 });
 
+describe("next week", () => {
+  it("starts on the first day of the account's calendar", () => {
+    const ws = new Workspace();
+    const line = (): string | undefined =>
+      parseTaskLine("Plan next week", lineContextFor(ws.state, ws.now)).due
+        ?.date;
+    const monthFirst = line();
+    ws.state = withChange(ws.state, {
+      kind: "setting",
+      id: "dateFormat",
+      entity: {
+        id: "dateFormat",
+        value: "day-first",
+        createdAt: ws.now.toISOString(),
+        updatedAt: ws.now.toISOString(),
+        deletedAt: null,
+      },
+    });
+    expect([monthFirst, line()]).toEqual(["2026-12-20", "2026-12-21"]);
+  });
+});
+
 describe("editTaskLine", () => {
   it("replaces every field from the edited line", () => {
     const ws = new Workspace();

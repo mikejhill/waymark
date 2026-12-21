@@ -554,8 +554,15 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       ),
     [view, viewRef, display, state, now, anchor, leaving],
   );
+  // A task shown in two groups, such as under each of its labels, is still marked once.
   const marked = useMemo(
-    () => visible.filter((task) => marks.has(task.id)),
+    () => [
+      ...new Map(
+        visible
+          .filter((task) => marks.has(task.id))
+          .map((task) => [task.id, task]),
+      ).values(),
+    ],
     [visible, marks],
   );
   const markedIds = useMemo(

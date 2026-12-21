@@ -1,5 +1,6 @@
 /** @file Commands: the only way state changes, on the server and in every client. */
 
+import type { Task } from "@waymark/core";
 import { z } from "zod";
 
 import {
@@ -142,13 +143,21 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ id: commandId, type: z.literal("restore"), at, kind, entityId }),
   /** Remove an entity and its dependents permanently. */
   z.object({ id: commandId, type: z.literal("purge"), kind, entityId }),
-  /** Complete a task, or advance a recurring one; `today` is the client's local date. */
+  /**
+   * Complete a task, or advance a recurring one; `today` is the client's local date. For a
+   * recurring task, `occurrence` names the one the client saw, so a second device completing
+   * the same one changes nothing.
+   */
   z.object({
     id: commandId,
     type: z.literal("complete"),
     at,
     taskId: entityId,
     today: isoDate,
+    occurrence: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?\/\d{1,9}$/)
+      .optional(),
   }),
   /** Complete a recurring task without scheduling another occurrence. */
   z.object({
@@ -186,6 +195,20 @@ export type UpdateTarget = z.infer<typeof updateValue>;
 
 /** A whole entity for a `put` command. */
 export type PutTarget = z.infer<typeof putValue>;
+
+/**
+ * The occurrence of a repeating task a device sees: its due date and time and how often it was
+ * completed, such as `2027-01-05T09:00/3`. A repeat completed early can keep its due date,
+ * so the count tells one completion from the next.
+ */
+export function occurrenceOf(task: Task): string | null {
+  const due = task.due;
+  if (due === null || due.recurrence === null) {
+    return null;
+  }
+  const date = due.time === null ? due.date : `${due.date}T${due.time}`;
+  return `${date}/${String(task.completionCount)}`;
+}
 
 /**
  * Decode untrusted JSON into a command.

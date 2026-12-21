@@ -8,6 +8,9 @@ import {
   isOccurrence,
   nextOccurrence,
   parseIsoDate,
+  TimeZone,
+  type Completion,
+  type PlainDate,
   type RecurrenceRule,
 } from "../../src/index.js";
 
@@ -88,11 +91,21 @@ describe("next occurrence", () => {
   });
 });
 
+const UTC = new TimeZone("UTC");
+
+/** A completion at a UTC date and time, `HH:MM`. */
+function doneAt(date: string, time = "12:00", zone = UTC): Completion {
+  const day: PlainDate = parseIsoDate(date);
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return { today: day, at: zone.instant(day, hours * 60 + minutes), zone };
+}
+
 describe("advancing on completion", () => {
   const today = parseIsoDate("2026-12-17");
+  const done = doneAt("2026-12-17");
 
   it("moves a schedule-based task to its next occurrence", () => {
-    const result = advance(rule({}), today, null, today, formatIsoDate);
+    const result = advance(rule({}), today, null, done, formatIsoDate);
     expect(result?.date).toEqual(parseIsoDate("2026-12-18"));
   });
 
@@ -101,7 +114,7 @@ describe("advancing on completion", () => {
       rule({}),
       parseIsoDate("2026-12-10"),
       540,
-      today,
+      done,
       formatIsoDate,
     );
     expect(result).toEqual({
@@ -116,7 +129,7 @@ describe("advancing on completion", () => {
       rule({ basis: "completion", interval: 3, anchor: "2026-12-01" }),
       parseIsoDate("2026-12-04"),
       null,
-      today,
+      done,
       formatIsoDate,
     );
     expect(result).toEqual({
@@ -131,7 +144,7 @@ describe("advancing on completion", () => {
       rule({ frequency: "hour", interval: 4 }),
       today,
       22 * 60,
-      today,
+      doneAt("2026-12-17", "21:30"),
       formatIsoDate,
     );
     expect(result).toEqual({
@@ -143,16 +156,105 @@ describe("advancing on completion", () => {
 
   it("ends when the next occurrence is past the until date", () => {
     expect(
-      advance(rule({ until: "2026-12-17" }), today, null, today, formatIsoDate),
+      advance(rule({ until: "2026-12-17" }), today, null, done, formatIsoDate),
     ).toBeNull();
     expect(
       advance(
         rule({ frequency: "hour", interval: 4, until: "2026-12-17" }),
         today,
         23 * 60,
-        today,
+        doneAt("2026-12-17", "22:00"),
         formatIsoDate,
       ),
     ).toBeNull();
+  });
+
+  it("moves an overdue hourly rule past the time it is completed", () => {
+    const result = advance(
+      rule({ frequency: "hour", interval: 2 }),
+      parseIsoDate("2026-12-16"),
+      8 * 60,
+      doneAt("2026-12-17", "11:15"),
+      formatIsoDate,
+    );
+    expect(result).toEqual({
+      date: today,
+      time: 12 * 60,
+      anchor: "2026-12-17",
+    });
+  });
+
+  it("restarts a completion-based hourly rule from the time it is completed", () => {
+    const result = advance(
+      rule({ frequency: "hour", interval: 2, basis: "completion" }),
+      today,
+      8 * 60,
+      doneAt("2026-12-17", "12:00"),
+      formatIsoDate,
+    );
+    expect(result).toEqual({
+      date: today,
+      time: 14 * 60,
+      anchor: "2026-12-17",
+    });
+  });
+
+  it("gives each hour its own instant when the clocks go forward", () => {
+    const zone = new TimeZone("America/New_York");
+    const march = parseIsoDate("2027-03-14");
+    const hourly = rule({ frequency: "hour", anchor: "2027-03-14" });
+    const first = advance(
+      hourly,
+      march,
+      90,
+      doneAt("2027-03-14", "01:00", zone),
+      formatIsoDate,
+    );
+    expect(first).toMatchObject({ date: march, time: 3 * 60 + 30 });
+    const gap = zone.instant(march, first?.time ?? 0) - zone.instant(march, 90);
+    expect(gap).toBe(3_600_000);
+  });
+
+  it("goes past a time that happens twice when the clocks go back", () => {
+    const zone = new TimeZone("America/New_York");
+    const november = parseIsoDate("2027-11-07");
+    const hourly = rule({ frequency: "hour", anchor: "2027-11-07" });
+    const next = advance(
+      hourly,
+      november,
+      90,
+      { today: november, at: zone.instant(november, 90), zone },
+      formatIsoDate,
+    );
+    expect(next).toMatchObject({ date: november, time: 2 * 60 + 30 });
+  });
+});
+
+describe("hourly days and long intervals", () => {
+  it("finds the day an hourly occurrence falls on when the interval is not a day", () => {
+    const every25 = rule({
+      frequency: "hour",
+      interval: 25,
+      anchor: "2027-01-01",
+    });
+    expect(next(every25, "2027-01-01")).toBe("2027-01-02");
+  });
+
+  it("finds an occurrence more than a century away", () => {
+    expect(next(rule({ frequency: "year", interval: 101 }), "2026-12-17")).toBe(
+      "2127-12-17",
+    );
+  });
+
+  it("gives up quickly on a rule that never occurs", () => {
+    const rare = rule({
+      frequency: "month",
+      interval: 960,
+      nthWeekday: { n: 5, weekday: 1 },
+      anchor: "2027-02-01",
+    });
+    const started = performance.now();
+    expect(nextOccurrence(rare, parseIsoDate("2027-02-01"))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });

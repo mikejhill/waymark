@@ -63,37 +63,88 @@ function count(n: number, unit: string): string {
   return n === 1 ? unit : `${String(n)} ${unit}s`;
 }
 
-/** Write the weekly part of a rule. */
-function weeklyPattern(rule: RecurrenceRule): string {
-  const days = [...rule.weekdays].sort((a, b) => a - b).join(",");
-  if (days === "1,2,3,4,5") {
-    return "weekday";
-  }
-  if (days === "0,6") {
-    return "weekend";
-  }
-  if (rule.weekdays.length === 0) {
-    return count(rule.interval, "week");
-  }
-  return rule.weekdays.map((day) => WEEKDAYS[day] ?? "").join(", ");
+/** The distinct weekdays of a rule, in week order. */
+function weekdaysOf(rule: RecurrenceRule): number[] {
+  return [...new Set(rule.weekdays)].sort((a, b) => a - b);
 }
 
-/** Write the monthly part of a rule. */
-function monthlyPattern(rule: RecurrenceRule): string {
+/** Write the weekly part of a rule. */
+function weeklyPattern(rule: RecurrenceRule): string {
+  const days = weekdaysOf(rule);
+  if (days.length === 0) {
+    return count(rule.interval, "week");
+  }
+  const names = days.map((day) => WEEKDAYS[day] ?? "").join(", ");
+  if (rule.interval > 1) {
+    return `${count(rule.interval, "week")} on ${names}`;
+  }
+  if (days.join(",") === "1,2,3,4,5") {
+    return "weekday";
+  }
+  return days.join(",") === "0,6" ? "weekend" : names;
+}
+
+/**
+ * The days of the month a monthly rule names, or null when the due date implies them. A
+ * rule anchored on the 31st names its day once a shorter month has moved the due date.
+ */
+function monthDaysText(
+  rule: RecurrenceRule,
+  anchor: PlainDate,
+  due: PlainDate,
+): string | null {
   if (rule.nthWeekday !== null) {
     const n = rule.nthWeekday.n === -1 ? "last" : ordinal(rule.nthWeekday.n);
     return `${n} ${WEEKDAYS[rule.nthWeekday.weekday] ?? ""}`;
   }
   if (rule.monthDays.length === 0) {
-    return count(rule.interval, "month");
+    return anchor.day === due.day ? null : ordinal(anchor.day);
   }
-  return rule.monthDays
+  return [...new Set(rule.monthDays)]
     .map((day) => (day === -1 ? "last day" : ordinal(day)))
     .join(", ");
 }
 
+/** Write the monthly part of a rule. */
+function monthlyPattern(
+  rule: RecurrenceRule,
+  anchor: PlainDate,
+  due: PlainDate,
+): string {
+  const days = monthDaysText(rule, anchor, due);
+  if (days === null) {
+    return count(rule.interval, "month");
+  }
+  return rule.interval > 1
+    ? `${count(rule.interval, "month")} on the ${days}`
+    : days;
+}
+
+/** Write the yearly part of a rule, taking the month and day the anchor implies. */
+function yearlyPattern(
+  rule: RecurrenceRule,
+  anchor: PlainDate,
+  due: PlainDate,
+): string {
+  const month = rule.month ?? anchor.month;
+  const day = rule.monthDays[0] ?? anchor.day;
+  const date = `${MONTHS[month - 1] ?? ""} ${String(day)}`;
+  if (rule.interval === 1) {
+    return date;
+  }
+  const implied =
+    rule.month === null &&
+    rule.monthDays.length === 0 &&
+    due.month === month &&
+    due.day === day;
+  const years = count(rule.interval, "year");
+  return implied ? years : `${years} on ${date}`;
+}
+
 /** Write the pattern part of a rule: `3 days`, `mon, fri`, `2nd tue`, `jan 27`. */
-function pattern(rule: RecurrenceRule, anchor: PlainDate): string {
+function pattern(rule: RecurrenceRule, due: PlainDate): string {
+  // A rule repeating from completion restarts from the day it is done, so the due date says it all.
+  const anchor = rule.basis === "completion" ? due : parseIsoDate(rule.anchor);
   switch (rule.frequency) {
     case "hour":
       return count(rule.interval, "hour");
@@ -102,12 +153,9 @@ function pattern(rule: RecurrenceRule, anchor: PlainDate): string {
     case "week":
       return weeklyPattern(rule);
     case "month":
-      return monthlyPattern(rule);
-    case "year": {
-      const month = rule.month ?? anchor.month;
-      const day = rule.monthDays[0] ?? anchor.day;
-      return `${MONTHS[month - 1] ?? ""} ${String(day)}`;
-    }
+      return monthlyPattern(rule, anchor, due);
+    case "year":
+      return yearlyPattern(rule, anchor, due);
   }
 }
 

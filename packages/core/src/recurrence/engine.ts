@@ -10,6 +10,7 @@ import {
   startOfWeek,
   weekday,
   type PlainDate,
+  type TimeZone,
 } from "../dates/index.js";
 
 import type { RecurrenceRule } from "./rule.js";
@@ -17,7 +18,7 @@ import type { RecurrenceRule } from "./rule.js";
 /** Weeks start on Monday for "every other week" counting. */
 const WEEK_START = 1;
 
-/** Search at most this many days ahead; covers "every 10 years" with room to spare. */
+/** Search at most this many days ahead for each step of the interval; covers "every 10 years". */
 const SEARCH_LIMIT_DAYS = 366 * 12;
 
 /** True when `date` is the configured day of its month, treating -1 as the last day and clamping large days. */
@@ -92,7 +93,11 @@ function matchesPattern(
   anchor: PlainDate,
 ): boolean {
   switch (rule.frequency) {
-    case "hour":
+    case "hour": {
+      // Counting from the anchor's midnight, does an occurrence fall within this day?
+      const start = daysBetween(anchor, date) * 24;
+      return Math.ceil(start / rule.interval) * rule.interval < start + 24;
+    }
     case "day":
       return daysBetween(anchor, date) % rule.interval === 0;
     case "week":
@@ -128,20 +133,53 @@ export function nextOccurrence(
   after: PlainDate,
   inclusive = false,
 ): PlainDate | null {
+  const anchor = parseIsoDate(rule.anchor);
+  const until = rule.until === null ? null : parseIsoDate(rule.until);
+  const last = addDays(after, SEARCH_LIMIT_DAYS * rule.interval);
   let candidate = inclusive ? after : addDays(after, 1);
-  for (let step = 0; step < SEARCH_LIMIT_DAYS * rule.interval; step++) {
+  while (compareDates(candidate, last) <= 0) {
+    if (until !== null && compareDates(candidate, until) > 0) {
+      return null;
+    }
+    // Long intervals pass whole months at a time, so "every 100 years" stays quick.
+    if (!monthMayOccur(rule, candidate, anchor)) {
+      candidate = firstOfNextMonth(candidate);
+      continue;
+    }
     if (isOccurrence(rule, candidate)) {
       return candidate;
-    }
-    if (
-      rule.until !== null &&
-      compareDates(candidate, parseIsoDate(rule.until)) > 0
-    ) {
-      return null;
     }
     candidate = addDays(candidate, 1);
   }
   return null;
+}
+
+/** False when no day of `date`'s month can be an occurrence of a monthly or yearly rule. */
+function monthMayOccur(
+  rule: RecurrenceRule,
+  date: PlainDate,
+  anchor: PlainDate,
+): boolean {
+  switch (rule.frequency) {
+    case "month":
+      return monthsBetween(anchor, date) % rule.interval === 0;
+    case "year":
+      return (
+        (date.year - anchor.year) % rule.interval === 0 &&
+        date.month === (rule.month ?? anchor.month)
+      );
+    case "hour":
+    case "day":
+    case "week":
+      return true;
+  }
+}
+
+/** The first day of the month after `date`'s. */
+function firstOfNextMonth(date: PlainDate): PlainDate {
+  return date.month === 12
+    ? { year: date.year + 1, month: 1, day: 1 }
+    : { year: date.year, month: date.month + 1, day: 1 };
 }
 
 /** The result of advancing a recurring due date. */
@@ -153,24 +191,34 @@ export interface Advance {
   readonly anchor: string;
 }
 
+/** When a task is completed, and the time zone its due times are in. */
+export interface Completion {
+  /** The day it is completed, in its time zone. */
+  readonly today: PlainDate;
+  /** The instant it is completed, in milliseconds since 1970. */
+  readonly at: number;
+  readonly zone: TimeZone;
+}
+
 /**
  * Where a recurring task goes when it is completed.
  *
  * Schedule-based rules skip occurrences that are already in the past, so an overdue daily
  * task lands on tomorrow, not on another overdue day. Completion-based rules restart from
- * `today`.
+ * the completion: its day, or for hourly rules its time.
  * @returns The next due date and time, or null when the rule has ended.
  */
 export function advance(
   rule: RecurrenceRule,
   due: PlainDate,
   dueTime: number | null,
-  today: PlainDate,
+  completion: Completion,
   anchorText: (date: PlainDate) => string,
 ): Advance | null {
   if (rule.frequency === "hour") {
-    return advanceHourly(rule, due, dueTime);
+    return advanceHourly(rule, due, dueTime, completion);
   }
+  const { today } = completion;
   if (rule.basis === "completion") {
     const restarted: RecurrenceRule = { ...rule, anchor: anchorText(today) };
     const date = nextOccurrence(restarted, today);
@@ -183,16 +231,39 @@ export function advance(
   return date === null ? null : { date, time: dueTime, anchor: rule.anchor };
 }
 
-/** Advance an hourly rule by its interval, rolling over midnight. */
+const MS_PER_MINUTE = 60_000;
+const MS_PER_HOUR = 3_600_000;
+
+/**
+ * Advance an hourly rule on the clock, so a change of the clocks neither repeats nor skips an
+ * hour. A scheduled rule moves to its first time after the completion; a completion-based one
+ * to its interval after the completion.
+ */
 function advanceHourly(
   rule: RecurrenceRule,
   due: PlainDate,
   dueTime: number | null,
+  { at, zone }: Completion,
 ): Advance | null {
-  const total = (dueTime ?? 0) + rule.interval * 60;
-  const date = addDays(due, Math.floor(total / 1440));
-  if (rule.until !== null && compareDates(date, parseIsoDate(rule.until)) > 0) {
+  const step = rule.interval * MS_PER_HOUR;
+  let next: number;
+  if (rule.basis === "completion") {
+    next = Math.floor((at + step) / MS_PER_MINUTE) * MS_PER_MINUTE;
+  } else {
+    const from = zone.instant(due, dueTime ?? 0);
+    next = from + Math.max(1, Math.floor((at - from) / step) + 1) * step;
+  }
+  let local = zone.local(next);
+  // A time that happens twice when the clocks go back is stored as its first; go past it.
+  while (zone.instant(local.date, local.minutes) < next) {
+    next += Math.ceil(MS_PER_HOUR / step) * step;
+    local = zone.local(next);
+  }
+  if (
+    rule.until !== null &&
+    compareDates(local.date, parseIsoDate(rule.until)) > 0
+  ) {
     return null;
   }
-  return { date, time: total % 1440, anchor: rule.anchor };
+  return { date: local.date, time: local.minutes, anchor: rule.anchor };
 }
