@@ -25,6 +25,7 @@ curl https://waymark.example/api/v1/tasks \
 
 Every field of every operation is in the OpenAPI document that your server offers at
 `/api/v1/openapi.json`, which most HTTP tools and code generators can read. It needs no token.
+The same document for the latest version is [openapi.json](openapi.json).
 
 ## Operations
 
