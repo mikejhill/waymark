@@ -90,6 +90,16 @@ export function dateOrderOf(state: WorkspaceState): "mdy" | "dmy" {
   return dayFirst ? "dmy" : "mdy";
 }
 
+/** The day an account's weeks start on: Sunday where it writes the month first, as its calendar does. */
+export function weekStartOf(state: WorkspaceState): Weekday {
+  const format = dateFormatOf(state) ?? "month-first";
+  const monthFirst =
+    format instanceof DatePattern
+      ? format.startsWithMonth
+      : format === "month-first";
+  return monthFirst ? 0 : 1;
+}
+
 /** The account's time zone name, or null when it was never set. */
 export function timeZoneNameOf(state: WorkspaceState): string | null {
   return valueOf(state, "timeZone") ?? null;

@@ -26,6 +26,7 @@ export {
 export {
   commandSchema,
   decodeCommand,
+  occurrenceOf,
   type Command,
   type CommandType,
   type PutTarget,
@@ -79,6 +80,7 @@ export {
   NO_AUTO_REMINDER,
   timeZoneNameOf,
   timeZoneOf,
+  weekStartOf,
   progressSettingOf,
   type ProgressSetting,
 } from "./settings.js";

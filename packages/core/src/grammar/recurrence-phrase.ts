@@ -1,6 +1,12 @@
 /** @file Grammar rules for recurrence phrases: "every mon, fri at 9am", "every! 3 days", "every 2nd tuesday until jun". */
 
-import { formatIsoDate, type PlainDate, type Weekday } from "../dates/index.js";
+import {
+  addDays,
+  compareDates,
+  formatIsoDate,
+  type PlainDate,
+  type Weekday,
+} from "../dates/index.js";
 import {
   nextOccurrence,
   type Frequency,
@@ -98,17 +104,6 @@ const namedPeriod: PatternRule = (words, index) => {
     : { value: { ...EMPTY, frequency: unit }, end };
 };
 
-/** `3 days`, `other week`, `2 hours`. */
-const intervalPeriod: PatternRule = (words, index) => {
-  const first = wordAt(words, index);
-  const interval = first === "other" ? 2 : parseCount(first);
-  const unit = UNIT_NAMES.get(wordAt(words, index + 1));
-  if (interval === null || unit === undefined || first === "a") {
-    return null;
-  }
-  return { value: { ...EMPTY, frequency: unit, interval }, end: index + 2 };
-};
-
 /** Read a list joined by commas or "and", using `item` for each entry. */
 function list<T>(
   words: readonly Word[],
@@ -123,7 +118,9 @@ function list<T>(
     if (value === undefined || value === null) {
       return { value: items, end };
     }
-    items.push(value);
+    if (!items.includes(value)) {
+      items.push(value);
+    }
     end = cursor + 1;
     const separator = wordAt(words, end);
     cursor = separator === "," || separator === "and" ? end + 1 : end;
@@ -154,24 +151,39 @@ const nthWeekday: PatternRule = (words, index) => {
   };
 };
 
-/** `1st, 15th`, `last day`. */
-const monthDayList: PatternRule = (words, index) => {
+/** One day of the month at `index`: `15th`, or `last day` as -1. */
+function monthDayAt(
+  words: readonly Word[],
+  index: number,
+): Match<number> | null {
   if (wordAt(words, index) === "last" && wordAt(words, index + 1) === "day") {
-    return {
-      value: { ...EMPTY, frequency: "month", monthDays: [-1] },
-      end: index + 2,
-    };
+    return { value: -1, end: index + 2 };
   }
-  const days = list(words, index, (word) => {
-    const value = parseOrdinal(word);
-    return value !== null && value > 0 && value <= 31 ? value : null;
-  });
-  return days.value.length === 0
+  const value = parseOrdinal(wordAt(words, index));
+  return value !== null && value > 0 && value <= 31
+    ? { value, end: index + 1 }
+    : null;
+}
+
+/** `1st, 15th`, `last day`, `1st and last day`. */
+const monthDayList: PatternRule = (words, index) => {
+  const days: number[] = [];
+  let end = index;
+  let day = monthDayAt(words, index);
+  while (day !== null) {
+    if (!days.includes(day.value)) {
+      days.push(day.value);
+    }
+    end = day.end;
+    const separator = wordAt(words, end);
+    day = monthDayAt(
+      words,
+      separator === "," || separator === "and" ? end + 1 : end,
+    );
+  }
+  return days.length === 0
     ? null
-    : {
-        value: { ...EMPTY, frequency: "month", monthDays: days.value },
-        end: days.end,
-      };
+    : { value: { ...EMPTY, frequency: "month", monthDays: days }, end };
 };
 
 /** Read a day of the month as `27` or `27th`. */
@@ -194,6 +206,44 @@ const yearlyDate: PatternRule = (words, index) => {
     value: { ...EMPTY, frequency: "year", month, monthDays: [day] },
     end: index + 2,
   };
+};
+
+/** The days an interval names after `on`: `mon, fri`, `the 31st`, `the 2nd tue`, `feb 29`. */
+function onDays(
+  words: readonly Word[],
+  index: number,
+  frequency: Frequency,
+): Match<Pattern> | null {
+  if (wordAt(words, index) !== "on") {
+    return null;
+  }
+  const start = wordAt(words, index + 1) === "the" ? index + 2 : index + 1;
+  switch (frequency) {
+    case "week":
+      return weekdayList(words, start);
+    case "month":
+      return nthWeekday(words, start) ?? monthDayList(words, start);
+    case "year":
+      return yearlyDate(words, start);
+    case "hour":
+    case "day":
+      return null;
+  }
+}
+
+/** `3 days`, `other week`, `2 hours`, `2 months on the 31st`. */
+const intervalPeriod: PatternRule = (words, index) => {
+  const first = wordAt(words, index);
+  const interval = first === "other" ? 2 : parseCount(first);
+  const unit = UNIT_NAMES.get(wordAt(words, index + 1));
+  if (interval === null || unit === undefined || first === "a") {
+    return null;
+  }
+  const days = onDays(words, index + 2, unit);
+  if (days?.value.frequency !== unit) {
+    return { value: { ...EMPTY, frequency: unit, interval }, end: index + 2 };
+  }
+  return { value: { ...days.value, interval }, end: days.end };
 };
 
 const PATTERN_RULES: readonly PatternRule[] = [
@@ -307,6 +357,29 @@ function chooseTime(pattern: Pattern, bounds: Bounds): TimeValue | null {
     : { minutes: pattern.time, durationMinutes: null };
 }
 
+/** An hourly rule with no time starts at the next whole hour, which may be tomorrow, past its end. */
+function withHourlyStart(
+  rule: RecurrenceRule,
+  first: PlainDate,
+  time: TimeValue | null,
+  context: DateContext,
+): RecurrenceValue | null {
+  if (rule.frequency !== "hour" || time !== null) {
+    return { rule, first, time };
+  }
+  const hour = Math.ceil(context.nowMinutes / 60) * 60;
+  const tomorrow = hour >= 1440 && compareDates(first, context.today) === 0;
+  const start = tomorrow ? addDays(first, 1) : first;
+  if (rule.until !== null && formatIsoDate(start) > rule.until) {
+    return null;
+  }
+  return {
+    rule,
+    first: start,
+    time: { minutes: hour % 1440, durationMinutes: null },
+  };
+}
+
 /** A recurrence phrase: `every`, `every!`, or a shorthand, then a pattern and optional bounds. */
 export function parseRecurrence(
   words: readonly Word[],
@@ -346,12 +419,6 @@ export function parseRecurrence(
   if (first === null) {
     return null;
   }
-  const hourly =
-    rule.frequency === "hour" && time === null
-      ? {
-          minutes: (Math.ceil(context.nowMinutes / 60) * 60) % 1440,
-          durationMinutes: null,
-        }
-      : time;
-  return { value: { rule, first, time: hourly }, end: bounds.end };
+  const value = withHourlyStart(rule, first, time, context);
+  return value === null ? null : { value, end: bounds.end };
 }

@@ -301,11 +301,14 @@ function upcoming(
   if (year !== null) {
     return realDate(year, month, day);
   }
-  const thisYear = realDate(today.year, month, day);
-  if (thisYear !== null && compareDates(thisYear, today) >= 0) {
-    return thisYear;
+  // February 29 is up to eight years away, across a century that is not a leap year.
+  for (let ahead = 0; ahead <= 8; ahead++) {
+    const date = realDate(today.year + ahead, month, day);
+    if (date !== null && compareDates(date, today) >= 0) {
+      return date;
+    }
   }
-  return realDate(today.year + 1, month, day);
+  return null;
 }
 
 /** Read a day of the month written as `27` or `27th`. */

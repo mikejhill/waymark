@@ -9,7 +9,7 @@ import {
 } from "@waymark/core";
 
 import { membersOf } from "../access.js";
-import { dateFormatOf, dateOrderOf } from "../settings.js";
+import { dateFormatOf, dateOrderOf, weekStartOf } from "../settings.js";
 import type { WorkspaceState } from "../state.js";
 import { live, projectNamed } from "./entities.js";
 
@@ -111,7 +111,7 @@ export function lineContextFor(
     nowMinutes: localMinutes(now, zone),
     dateOrder: dateOrderOf(state),
     datePattern: format instanceof DatePattern ? format : undefined,
-    weekStart: 1,
+    weekStart: weekStartOf(state),
     disabled,
     ...names(state, defaultProjectId, meant),
     people: peopleNames(state, defaultProjectId, meant),

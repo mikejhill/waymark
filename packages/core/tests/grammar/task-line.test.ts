@@ -111,6 +111,25 @@ describe("dates and times", () => {
   });
 });
 
+describe("dates far ahead", () => {
+  it("reads feb 29 as the next leap year's", () => {
+    expect(parse("Pay feb 29").due?.date).toBe("2028-02-29");
+  });
+
+  it("reads feb 29 across a century without one", () => {
+    expect(
+      parse("Pay feb 29", { today: { year: 2097, month: 3, day: 1 } }).due
+        ?.date,
+    ).toBe("2104-02-29");
+  });
+
+  it("starts next week on the calendar's first day", () => {
+    expect(parse("Plan next week", { weekStart: 0 }).due?.date).toBe(
+      "2026-12-20",
+    );
+  });
+});
+
 describe("recurrence", () => {
   it("reads a monthly rule with a time", () => {
     const draft = parse("Pay rent every 1st at 9am #Home");
@@ -146,6 +165,10 @@ describe("recurrence", () => {
     ["every 3 months starting jan", "2027-01-01", "month", 3],
     ["every week starting jan 4", "2027-01-04", "week", 1],
     ["every weekend", "2026-12-19", "week", 1],
+    ["every 2 weeks on mon, thu", "2026-12-17", "week", 2],
+    ["every 2 months on the 31st", "2026-12-31", "month", 2],
+    ["every 3 months on the 2nd tue", "2027-03-09", "month", 3],
+    ["every 2 years on feb 29", "2028-02-29", "year", 2],
   ])("reads %s with first date %s", (phrase, date, frequency, interval) => {
     const draft = parse(`Water plants ${phrase}`);
     expect(draft.title).toBe("Water plants");
@@ -178,6 +201,37 @@ describe("recurrence", () => {
     const draft = parse("Stand up every 2 hours");
     expect(draft.due).toMatchObject({ date: "2026-12-17", time: "11:00" });
     expect(draft.due?.recurrence?.frequency).toBe("hour");
+  });
+
+  it("starts an hourly rule tomorrow when the next whole hour is midnight", () => {
+    const draft = parse("Stretch every hour", { nowMinutes: 23 * 60 + 40 });
+    expect(draft.due).toMatchObject({ date: "2026-12-18", time: "00:00" });
+  });
+
+  it("drops an hourly rule whose first hour is past its end", () => {
+    const draft = parse("Stretch every hour until dec 17", {
+      nowMinutes: 23 * 60 + 40,
+    });
+    expect(draft.due?.recurrence ?? null).toBeNull();
+  });
+
+  it("reads numbered days and the last day together", () => {
+    expect(
+      parse("Pay every 2 months on the 1st and last day").due?.recurrence
+        ?.monthDays,
+    ).toEqual([1, -1]);
+  });
+
+  it("reads each weekday once", () => {
+    expect(parse("Run every mon, mon, wed").due?.recurrence?.weekdays).toEqual([
+      1, 3,
+    ]);
+  });
+
+  it("leaves an interval's on as text when no days follow", () => {
+    const draft = parse("Call every 2 weeks on time");
+    expect(draft.title).toBe("Call on time");
+    expect(draft.due?.recurrence?.interval).toBe(2);
   });
 
   it.each(["Read every page", "every", "every 0 days"])(

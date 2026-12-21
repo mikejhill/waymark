@@ -15,7 +15,7 @@ import {
   type TimeZone,
 } from "@waymark/core";
 
-import type { Command, UpdateTarget } from "../commands.js";
+import { occurrenceOf, type Command, type UpdateTarget } from "../commands.js";
 import { inboxOf, type EntityKind, type WorkspaceState } from "../state.js";
 import { localDate } from "./context.js";
 import { keyAfterLast, live, projectNamed } from "./entities.js";
@@ -359,6 +359,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
   if (task.completedAt !== null) {
     return [{ id: context.newId(), type: "uncomplete", at, taskId: task.id }];
   }
+  const occurrence = occurrenceOf(task);
   return [
     {
       id: context.newId(),
@@ -366,6 +367,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
       at,
       taskId: task.id,
       today: formatIsoDate(localDate(context.now, context.zone)),
+      ...(occurrence === null ? {} : { occurrence }),
     },
   ];
 }

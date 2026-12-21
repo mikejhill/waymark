@@ -11,7 +11,12 @@ import {
   type Task,
 } from "@waymark/core";
 
-import type { Command, PutTarget, UpdateTarget } from "./commands.js";
+import {
+  occurrenceOf,
+  type Command,
+  type PutTarget,
+  type UpdateTarget,
+} from "./commands.js";
 import { membersOf } from "./access.js";
 import { CommandError } from "./errors.js";
 import {
@@ -23,6 +28,8 @@ import {
   type EntityMap,
   type WorkspaceState,
 } from "./state.js";
+import { MAX_DUE_TEXT } from "./schemas.js";
+import { timeZoneOf } from "./settings.js";
 import { validateChanges } from "./validate.js";
 
 /** The result of applying one command. */
@@ -446,7 +453,11 @@ function advanceRecurring(
     rule,
     parseIsoDate(due.date),
     due.time === null ? null : parseTime(due.time),
-    parseIsoDate(today),
+    {
+      today: parseIsoDate(today),
+      at: Date.parse(at),
+      zone: timeZoneOf(draft.state),
+    },
     formatIsoDate,
   );
   if (next === null) {
@@ -459,9 +470,10 @@ function advanceRecurring(
     recurrence: { ...rule, anchor: next.anchor },
     text: "",
   };
+  const text = formatRecurrence(nextDue.recurrence, nextDue);
   const entity: Task = {
     ...task,
-    due: { ...nextDue, text: formatRecurrence(nextDue.recurrence, nextDue) },
+    due: { ...nextDue, text: text.length > MAX_DUE_TEXT ? "" : text },
     completionCount: task.completionCount + 1,
     updatedAt: at,
   };
@@ -471,11 +483,14 @@ function advanceRecurring(
 /** Apply `complete`. */
 function applyComplete(
   draft: Draft,
-  taskId: string,
-  at: string,
-  today: string,
+  command: Extract<Command, { type: "complete" }>,
 ): void {
+  const { taskId, at, today, occurrence } = command;
   const task = draft.require("task", taskId);
+  // The occurrence this device saw was completed or changed elsewhere: completing it again would skip one.
+  if (occurrence !== undefined && occurrenceOf(task) !== occurrence) {
+    return;
+  }
   if (task.uncompletable) {
     throw new CommandError(
       "invalid",
@@ -523,7 +538,7 @@ function run(draft: Draft, command: Command): void {
       applyPurge(draft, command.kind, command.entityId);
       return;
     case "complete":
-      applyComplete(draft, command.taskId, command.at, command.today);
+      applyComplete(draft, command);
       return;
     case "completeForever":
       completeTree(draft, draft.require("task", command.taskId), command.at);
