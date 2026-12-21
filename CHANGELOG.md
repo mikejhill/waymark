@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/mikejhill/waymark/compare/v1.0.1...v1.1.0) (2026-12-21)
+
+
+### Features
+
+* keep the API document in the repository ([#61](https://github.com/mikejhill/waymark/issues/61)) ([a068a76](https://github.com/mikejhill/waymark/commit/a068a76b3cac5fd32f526997b3c8f9495aeb065a))
+
 ## [1.0.1](https://github.com/mikejhill/waymark/compare/v1.0.0...v1.0.1) (2026-12-21)
 
 
