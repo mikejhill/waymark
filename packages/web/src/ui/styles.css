@@ -321,9 +321,19 @@ kbd {
   border-radius: 6px;
 }
 
-.brand > svg:first-child {
-  flex: none;
+/* The mark and the name lead home. */
+.brand-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-inline-end: 6px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.brand-home svg {
+  flex: none;
 }
 
 .brand [role="status"] {
@@ -342,7 +352,7 @@ kbd {
   margin: 0;
 }
 
-.brand:has(.amiss) > span {
+.brand:has(.amiss) > .brand-home {
   margin-inline-end: auto;
 }
 
@@ -1117,6 +1127,49 @@ button.quiet.add-button {
   cursor: default;
 }
 
+/* A finger pulls the row aside; the gap it leaves says what letting go does. */
+@media (pointer: coarse) {
+  .task {
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
+.task.swiping > * {
+  transform: translateX(var(--swipe));
+}
+
+.task.swiping::before {
+  content: attr(data-swipe-label);
+  position: absolute;
+  inset-block: 0;
+  width: var(--swipe-width);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.task.swiping[data-swipe-side="right"]::before {
+  left: 0;
+}
+
+.task.swiping[data-swipe-side="left"]::before {
+  right: 0;
+  justify-content: flex-end;
+}
+
+.task.swiping.armed::before {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* A hairline between neighbors says where one task ends and the next begins. */
 .task + .task {
   border-top: 1px solid var(--rule);
@@ -1799,6 +1852,24 @@ button.quiet.add-button {
   margin-bottom: var(--space-4);
 }
 
+/* What a line can do besides Enter: for a finger, and for anyone who prefers a button. */
+.line-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.keep-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: auto;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
 .panel-top {
   display: flex;
   align-items: flex-start;
@@ -2096,10 +2167,10 @@ button.day[aria-pressed="true"] {
   text-align: start;
 }
 
+/* The choice Enter takes looks like the task the keys act on. */
 .palette li button.active,
 .suggestion[aria-selected="true"] {
-  background: var(--selected);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--soft);
 }
 
 .palette .hint {
@@ -2411,6 +2482,8 @@ button.icon-button.quick-close {
     z-index: 21;
   }
 
+  /* Open or folded, the bar at the top stays where it is. */
+  .sidebar,
   .sidebar.folded {
     padding-block: var(--space-2);
   }

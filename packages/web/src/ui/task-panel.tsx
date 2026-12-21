@@ -176,6 +176,16 @@ function TaskLine(props: {
         initial={opened}
         inputRef={input}
         onCancel={onDone}
+        footer={
+          <div className="line-actions">
+            <button type="button" className="quiet" onClick={onDone}>
+              Cancel
+            </button>
+            <button type="submit" className="primary">
+              Save
+            </button>
+          </div>
+        }
         onSubmit={(draft) => {
           const saved = controller.run(
             editTaskLine(
@@ -192,9 +202,7 @@ function TaskLine(props: {
           return false;
         }}
       />
-      <p className="hint">
-        Press Enter to save, or Escape to leave it as it was.
-      </p>
+      <p className="hint">Enter saves it, and Escape leaves it as it was.</p>
     </div>
   );
 }
@@ -342,6 +350,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
             today={localDate(now)}
             selected={child.id === props.selectedId}
             marked={false}
+            selectable={false}
             showProject={false}
             trashed={false}
           />

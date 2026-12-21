@@ -1,4 +1,4 @@
-/** @file General settings: how dates are written, the time zone, where the app opens, and signing out. */
+/** @file General settings: how dates are written, the time zone, where the app opens, swipes, and signing out. */
 
 import { useId, useMemo, useState, type ReactElement } from "react";
 
@@ -23,6 +23,9 @@ import {
   hashOf,
   setHomeView,
   setDateFormat,
+  setSetting,
+  SWIPE_ACTIONS,
+  swipeActionsOf,
   setTimeZone,
   type DateFormat,
 } from "../workspace/index.js";
@@ -230,6 +233,46 @@ function HomeChoice(props: { readonly state: WorkspaceState }): ReactElement {
   );
 }
 
+/** What a swipe across a task does on a touchscreen, each way. */
+function SwipeChoice(props: { readonly state: WorkspaceState }): ReactElement {
+  const controller = useController();
+  const chosen = swipeActionsOf(props.state);
+  const choice = (
+    id: "swipeRight" | "swipeLeft",
+    label: string,
+    value: string,
+  ): ReactElement => (
+    <label className="field">
+      <span>{label}</span>
+      <select
+        value={value}
+        onChange={(event) => {
+          controller.run(
+            setSetting(controller.context(), id, event.target.value),
+            "Changed what a swipe does",
+          );
+        }}
+      >
+        {SWIPE_ACTIONS.map((action) => (
+          <option key={action.value} value={action.value}>
+            {action.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <>
+      {choice("swipeRight", "Swipe Right", chosen.right)}
+      {choice("swipeLeft", "Swipe Left", chosen.left)}
+      <p className="hint">
+        What a swipe across a task does on a touchscreen. Press and hold a task
+        to select it.
+      </p>
+    </>
+  );
+}
+
 /** General settings. */
 export function GeneralSettings(props: {
   readonly state: WorkspaceState;
@@ -242,6 +285,7 @@ export function GeneralSettings(props: {
       <DateFormatChoice state={state} />
       <TimeZoneChoice state={state} />
       <HomeChoice state={state} />
+      <SwipeChoice state={state} />
       <div className="field">
         <span>Account</span>
         <p className="sign-out">

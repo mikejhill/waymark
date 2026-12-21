@@ -132,6 +132,10 @@ export async function swipe(
   target: Locator,
   distance: number,
 ): Promise<void> {
+  // In the middle of the screen, clear of the bars and messages at its edges.
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
   const box = await target.boundingBox();
   const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
   const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
@@ -150,5 +154,27 @@ export async function swipe(
     await touch("touchMove", x + (distance * step) / 8);
   }
   await touch("touchEnd");
+  await session.detach();
+}
+
+/** Rest a finger on the middle of what is given, long enough to be a hold, on a page that has touch. */
+export async function hold(page: Page, target: Locator): Promise<void> {
+  // In the middle of the screen, clear of the bars and messages at its edges.
+  await target.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const box = await target.boundingBox();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  await page.waitForTimeout(700);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
   await session.detach();
 }

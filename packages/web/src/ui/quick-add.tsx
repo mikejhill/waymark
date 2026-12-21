@@ -1,6 +1,6 @@
 /** @file Quick add: a small panel that takes a task from anywhere, without leaving the page (P1). */
 
-import { useCallback, useMemo, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 
 import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
@@ -22,6 +22,27 @@ import { Overlay } from "./overlays.js";
 import { SyntaxLegend } from "./syntax.js";
 
 const DRAFT = "quick-add";
+
+/** Where this device remembers whether the panel stays open after adding. */
+const KEEP_OPEN = "waymark.quickAdd.keepOpen";
+
+/** Whether the panel stays open after adding, as last chosen on this device. */
+function keptOpen(): boolean {
+  try {
+    return window.localStorage.getItem(KEEP_OPEN) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Remember the choice on this device; where storage is refused, it lasts as long as the page. */
+function keepOpenChosen(keep: boolean): void {
+  try {
+    window.localStorage.setItem(KEEP_OPEN, String(keep));
+  } catch {
+    return;
+  }
+}
 
 /** Where a line that says nothing of its own puts a task. */
 function placeText(state: WorkspaceState, defaults: AddDefaults): string {
@@ -48,6 +69,7 @@ export function QuickAdd(props: {
   const { drafts } = controller;
   const { view, viewRef, state, now, onClose } = props;
   const input = useFocusOnMount<HTMLInputElement>();
+  const [keepOpen, setKeepOpen] = useState(keptOpen);
   const defaults = takesTasks(state, viewRef, view)
     ? view.defaults
     : NO_DEFAULTS;
@@ -74,22 +96,43 @@ export function QuickAdd(props: {
           unfinished={drafts.of(DRAFT)}
           onKeep={onKeep}
           onCancel={onClose}
+          footer={
+            <div className="line-actions">
+              <label className="keep-open">
+                <input
+                  type="checkbox"
+                  checked={keepOpen}
+                  onChange={(event) => {
+                    setKeepOpen(event.target.checked);
+                    keepOpenChosen(event.target.checked);
+                  }}
+                />
+                Keep Open
+              </label>
+              <button type="submit" className="primary">
+                Add Task
+              </button>
+            </div>
+          }
           onSubmit={(draft, _text, more) => {
             const done = controller.run(
               addTask(controller.context(), draft, defaults),
               "Added task",
             );
-            if (done && !more) {
+            if (done && !more && !keepOpen) {
               // The line goes away before it is emptied, so there is nothing to go on with.
               drafts.keep(DRAFT, { text: "", disabled: [] });
               onClose();
+            } else if (done) {
+              // Ready for the next one, also after a button took the focus.
+              input.current?.focus();
             }
             return done;
           }}
         />
         <p className="hint">
           Goes to {placeText(state, defaults)}, unless you type another place.{" "}
-          <kbd>Ctrl Enter</kbd> adds it and stays.
+          <kbd>Ctrl Enter</kbd> adds it and stays open.
         </p>
         <SyntaxLegend shared={state.member.size > 0} onFollow={onClose} />
         <button
