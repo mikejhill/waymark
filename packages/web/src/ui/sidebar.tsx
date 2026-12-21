@@ -19,6 +19,7 @@ import {
   foldedParts,
   foldPart,
   hashOf,
+  homeView,
   lookOf,
   mayEdit,
   paletteOf,
@@ -655,8 +656,17 @@ export function Sidebar(props: SidebarProps): ReactElement {
   return (
     <aside className={open ? "sidebar" : "sidebar folded"}>
       <div className="brand">
-        <Logo palette={paletteOf(lookOf(props.state).palette)} size={24} />
-        <span>Waymark</span>
+        <a
+          className="brand-home"
+          href={homeView(props.state)}
+          title="Go to your home view"
+          onClick={() => {
+            setOpen(false);
+          }}
+        >
+          <Logo palette={paletteOf(lookOf(props.state).palette)} size={24} />
+          <span>Waymark</span>
+        </a>
         <SyncLine status={props.status} />
         <Bell {...props} />
         <button

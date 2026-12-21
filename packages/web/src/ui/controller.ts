@@ -129,6 +129,8 @@ export interface Controller {
   readonly selectTask: (taskId: string | null) => void;
   /** Add a task to the bulk marks, or take it out. */
   readonly toggleMark: (taskId: string) => void;
+  /** Whether any task is marked, so that a tap of a finger marks another. */
+  readonly marking: () => boolean;
   readonly notify: (message: string) => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;

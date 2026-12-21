@@ -7,6 +7,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
   type Ref,
 } from "react";
 
@@ -45,6 +46,8 @@ export interface CaptureLineProps {
   readonly fixedPlace?: boolean;
   /** Called with the line as it changes, to show it again later. */
   readonly onKeep?: (line: UnfinishedLine) => void;
+  /** Buttons under the line; one of type submit saves it, as Enter does. */
+  readonly footer?: ReactNode;
 }
 
 /** The offsets of the words in a token. */
@@ -149,7 +152,15 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   };
 
   return (
-    <div className="capture">
+    // A form, so that the Enter key of a phone's keyboard, and a submit button, save the line too.
+    <form
+      className="capture"
+      onSubmit={(event) => {
+        event.preventDefault();
+        suggesting.offerAt(null);
+        submit(false);
+      }}
+    >
       <div className="capture-field" ref={root}>
         <div className="capture-layer" ref={layer} aria-hidden="true">
           {segments(text, draft.tokens).map((part, index) =>
@@ -226,7 +237,8 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
           {hint}
         </p>
       )}
-    </div>
+      {props.footer}
+    </form>
   );
 }
 

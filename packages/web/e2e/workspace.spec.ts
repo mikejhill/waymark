@@ -4,11 +4,18 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { connect, type AddressInfo } from "node:net";
 
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 import {
   blur,
   capture,
+  hold,
   invite,
   library,
   more,
@@ -2830,4 +2837,229 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   const box = await toast.boundingBox();
   expect(800 - (box?.y ?? 0) - (box?.height ?? 0)).toBeLessThanOrEqual(24);
   expect((box?.x ?? 0) - 248).toBeLessThanOrEqual(24);
+});
+
+/** A phone: a narrow screen worked with a finger. */
+async function openPhone(
+  browser: Browser,
+): Promise<{ readonly phone: Page; readonly close: () => Promise<void> }> {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 740 },
+  });
+  const phone = await context.newPage();
+  await signIn(phone);
+  return {
+    phone,
+    close: async () => {
+      await synced(phone);
+      await context.close();
+    },
+  };
+}
+
+test("UX-74 a finger swipes a task to complete or schedule it, and holds it to select", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { phone, close } = await openPhone(browser);
+  for (const title of [
+    "Swipe it done",
+    "Swipe it later",
+    "Hold it",
+    "Tap it",
+  ]) {
+    await capture(phone, title);
+  }
+  const row = (title: string): Locator =>
+    phone.locator("main li.task", { hasText: title });
+
+  // A short slip is not a swipe; a long one to the right completes the task.
+  await swipe(phone, row("Swipe it done"), 30);
+  await expect(row("Swipe it done")).toHaveCount(1);
+  await swipe(phone, row("Swipe it done"), 160);
+  await expect(row("Swipe it done")).toHaveCount(0);
+  await expect(phone.locator(".toast")).toContainText("Completed task");
+
+  // To the left, the task opens with its date ready to be chosen.
+  await swipe(phone, row("Swipe it later"), -160);
+  const panel = phone.locator(".panel");
+  await expect(panel).toContainText("Swipe it later");
+  await expect(panel.locator('[data-field="due"] .menu-card')).toBeVisible();
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+
+  // Holding the checkbox selects the task and does not also complete it.
+  await hold(phone, row("Tap it").getByRole("checkbox"));
+  await expect(phone.locator(".bulk-bar")).toContainText("1 Selected");
+  await expect(row("Tap it")).toHaveCount(1);
+  await phone.getByRole("button", { name: "Clear Selection" }).click();
+
+  // Holding selects; then a tap adds another instead of opening it.
+  await hold(phone, row("Hold it"));
+  const bar = phone.locator(".bulk-bar");
+  await expect(bar).toContainText("1 Selected");
+  await expect(panel).toHaveCount(0);
+  await row("Tap it").locator(".task-body").tap();
+  await expect(bar).toContainText("2 Selected");
+  await expect(panel).toHaveCount(0);
+  await bar.getByRole("button", { name: "Clear Selection" }).click();
+
+  // Each side does what the account chose.
+  const general = await settings(phone, "General");
+  await general.getByLabel("Swipe Right").selectOption("select");
+  await phone.goto("/#/inbox");
+  await swipe(phone, row("Hold it"), 160);
+  await expect(bar).toContainText("1 Selected");
+  await close();
+});
+
+test("UX-75 Back closes an open task and stays on its list", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/upcoming");
+  await phone.goto("/#/inbox");
+  await capture(phone, "Open and go back");
+  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  const panel = phone.locator(".panel");
+  await expect(panel).toContainText("Open and go back");
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(phone).toHaveURL(/#\/inbox$/);
+  await expect(phone.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  // Forward does not open it again, and the next task opened still closes with one Back.
+  await phone.goForward();
+  await expect(panel).toHaveCount(0);
+  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await expect(panel).toContainText("Open and go back");
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(phone).toHaveURL(/#\/inbox$/);
+  // A link followed with it open leaves it open; closed after that, Back does not open it again.
+  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await phone.evaluate(() => {
+    window.location.hash = "#/today";
+  });
+  await expect(phone).toHaveURL(/#\/today$/);
+  await expect(panel).toContainText("Open and go back");
+  await panel.getByRole("button", { name: "Close" }).first().click();
+  await phone.goBack();
+  await expect(phone).toHaveURL(/#\/inbox$/);
+  await expect(panel).toHaveCount(0);
+
+  // Closed with its button, it leaves nothing behind for Back to do.
+  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await panel.getByRole("button", { name: "Close" }).first().click();
+  await expect(panel).toHaveCount(0);
+  await phone.goBack();
+  await expect(phone).toHaveURL(/#\/upcoming$/);
+  await close();
+});
+
+test("UX-76 a new task is added with a button, and the panel can stay open for the next", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  const line = dialog.getByRole("textbox", { name: "New Task" });
+  await line.fill("Added by button");
+  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.locator("main li.task", { hasText: "Added by button" }),
+  ).toHaveCount(1);
+
+  await page.keyboard.press("n");
+  await dialog.getByRole("checkbox", { name: "Keep Open" }).check();
+  await line.fill("First of two");
+  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await expect(line).toHaveValue("");
+  await expect(line).toBeFocused();
+  await line.fill("Second of two");
+  await line.press("Enter");
+  await expect(line).toHaveValue("");
+  await expect(dialog).toBeVisible();
+  for (const title of ["First of two", "Second of two"]) {
+    await expect(page.locator("main li.task", { hasText: title })).toHaveCount(
+      1,
+    );
+  }
+  await dialog.getByRole("button", { name: "Close" }).click();
+  // The choice is remembered on this device.
+  await page.keyboard.press("n");
+  await expect(
+    dialog.getByRole("checkbox", { name: "Keep Open" }),
+  ).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Keep Open" }).uncheck();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await synced(page);
+});
+
+test("UX-77 a task edited as text is saved with a button", async ({ page }) => {
+  await signIn(page);
+  await capture(page, "Edit me as text");
+  await page.locator("main li.task", { hasText: "Edit me as text" }).click();
+  const panel = page.locator(".panel");
+  await panel.getByRole("button", { name: "More for This Task" }).click();
+  await panel.getByRole("button", { name: "Edit as text" }).click();
+  const line = panel.getByRole("textbox", { name: "Task Line" });
+  await line.fill("Edited as text p2");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(line).toHaveCount(0);
+  await expect(
+    page.locator("main li.task", { hasText: "Edited as text" }),
+  ).toHaveClass(/prio-2/);
+  // Cancel leaves it as it was.
+  await panel.getByRole("button", { name: "More for This Task" }).click();
+  await panel.getByRole("button", { name: "Edit as text" }).click();
+  await line.fill("Not this");
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await expect(line).toHaveCount(0);
+  await expect(
+    page.locator("main li.task", { hasText: "Edited as text" }),
+  ).toHaveCount(1);
+  await synced(page);
+});
+
+test("UX-78 the mark leads home, the menu leaves the bar in place, and search marks its choice like a task", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/upcoming");
+  await phone.getByRole("link", { name: "Waymark" }).click();
+  await expect(phone).toHaveURL(/#\/today$/);
+
+  const brand = phone.locator(".brand");
+  const before = await brand.boundingBox();
+  await phone.getByRole("button", { name: "Menu" }).click();
+  expect((await brand.boundingBox())?.y).toBe(before?.y);
+  await phone.getByRole("button", { name: "Menu" }).click();
+
+  await phone.getByRole("button", { name: "Search" }).click();
+  const choice = phone.locator(".palette li button.active");
+  await expect(choice).toHaveCount(1);
+  const looks = await choice.evaluate((one) => {
+    const { boxShadow, backgroundColor } = getComputedStyle(one);
+    const list = document.createElement("ul");
+    list.className = "tasks";
+    const task = document.createElement("li");
+    task.className = "task selected";
+    list.append(task);
+    document.body.append(list);
+    const own = getComputedStyle(task).backgroundColor;
+    list.remove();
+    return { boxShadow, backgroundColor, own };
+  });
+  expect(looks.boxShadow).toBe("none");
+  expect(looks.backgroundColor).toBe(looks.own);
+  await phone.keyboard.press("Escape");
+  await close();
 });

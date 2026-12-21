@@ -285,6 +285,8 @@ export const settingSchema = z.object({
     "datePattern",
     "motion",
     "folded",
+    "swipeRight",
+    "swipeLeft",
   ]),
   value: z.string().max(8192),
 }) satisfies z.ZodType<Setting>;

@@ -1,6 +1,7 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
 import type { ComponentProps, ReactElement } from "react";
+import { flushSync } from "react-dom";
 
 import { parseIsoDate, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -11,10 +12,16 @@ import {
   dateTextOf,
   restore,
   subTaskCount,
+  SWIPE_ACTIONS,
+  swipeActionsOf,
   toggleComplete,
+  trash,
+  type SwipeAction,
 } from "../workspace/index.js";
-import { useController } from "./controller.js";
+import { useController, type Controller } from "./controller.js";
 import { useIsLeaving } from "./leaving.js";
+import { reachField } from "./reach-field.js";
+import { useTaskTouch, type SwipeSide, type TaskTouch } from "./task-touch.js";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
 export const DRAG_TYPE = "application/x-waymark-task";
@@ -27,6 +34,8 @@ export interface TaskRowProps {
   readonly today: PlainDate;
   readonly selected: boolean;
   readonly marked: boolean;
+  /** Whether a finger can select the row; not where selected rows are not shown. */
+  readonly selectable?: boolean;
   readonly showProject: boolean;
   readonly trashed: boolean;
   /** Show the drop marker above this row. */
@@ -196,16 +205,130 @@ function dragProps(
   };
 }
 
-/** A task row; clicking selects it and opens its details. */
+/** Whether the screen is worked with a mouse, which drags rows; a finger swipes them instead. */
+function finePointer(): boolean {
+  return window.matchMedia("(pointer: fine)").matches;
+}
+
+/** What a swipe can do to this task: nothing where it would make no sense. */
+function swipeFor(props: TaskRowProps, action: SwipeAction): SwipeAction {
+  const { task } = props;
+  if (
+    props.trashed ||
+    (action === "complete" && task.uncompletable) ||
+    (action === "select" && props.selectable === false)
+  ) {
+    return "none";
+  }
+  return action;
+}
+
+/** What a swipe's action is called while the row is pulled. */
+function swipeLabel(task: Task, action: SwipeAction): string {
+  if (action === "complete" && task.completedAt !== null) {
+    return "Reopen";
+  }
+  return SWIPE_ACTIONS.find(({ value }) => value === action)?.label ?? "";
+}
+
+/** Do what a swipe across the task asks for. */
+function doSwipe(
+  controller: Controller,
+  task: Task,
+  action: SwipeAction,
+): void {
+  switch (action) {
+    case "complete":
+      controller.run(
+        toggleComplete(controller.context(), task),
+        task.completedAt === null ? "Completed task" : "Reopened task",
+      );
+      return;
+    case "schedule":
+      // Drawn at once, for its date to be there to open.
+      flushSync(() => {
+        controller.openTask(task.id);
+      });
+      reachField(".panel", "due");
+      return;
+    case "select":
+      controller.selectTask(task.id);
+      controller.toggleMark(task.id);
+      return;
+    case "delete":
+      controller.run(
+        trash(controller.context(), "task", task.id),
+        "Deleted task",
+      );
+      return;
+    case "none":
+      return;
+  }
+}
+
+/** A finger on the row: what it swipes and holds, and how the row shows it. */
+function useRowTouch(
+  props: TaskRowProps,
+  leaving: boolean,
+): {
+  readonly touch: TaskTouch;
+  readonly className: string;
+  readonly label: string | undefined;
+} {
+  const controller = useController();
+  const { task } = props;
+  const chosen = swipeActionsOf(props.state);
+  const actions: Readonly<Record<SwipeSide, SwipeAction>> = {
+    right: swipeFor(props, chosen.right),
+    left: swipeFor(props, chosen.left),
+  };
+  const touch = useTaskTouch(
+    (side) => actions[side] !== "none" && !leaving,
+    (side) => {
+      doSwipe(controller, task, actions[side]);
+    },
+    () => {
+      if (props.trashed || props.selectable === false) {
+        return;
+      }
+      controller.selectTask(task.id);
+      controller.toggleMark(task.id);
+    },
+  );
+  const side = touch.rowProps["data-swipe-side"];
+  if (side === undefined) {
+    return { touch, className: "", label: undefined };
+  }
+  return {
+    touch,
+    className: ` swiping${touch.armed ? " armed" : ""}`,
+    label: swipeLabel(task, actions[side]),
+  };
+}
+
+/** A task row; clicking selects it and opens its details, and a finger can swipe or hold it. */
 export function TaskRow(props: TaskRowProps): ReactElement {
   const controller = useController();
   const { task } = props;
   const leaving = useIsLeaving(task.id);
+  const { touch, className, label } = useRowTouch(props, leaving);
   return (
     <li
-      className={rowClass(props, leaving)}
-      style={{ marginInlineStart: `${String(props.depth * 28)}px` }}
+      className={`${rowClass(props, leaving)}${className}`}
+      {...touch.rowProps}
+      style={{
+        marginInlineStart: `${String(props.depth * 28)}px`,
+        ...touch.rowProps.style,
+      }}
+      data-swipe-label={label}
       data-task-id={task.id}
+      // Before the checkbox or the body sees it: the end of a swipe or a hold is not a tap.
+      onClickCapture={(event) => {
+        if (touch.takesClick(event)) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+      }}
     >
       <span className="bar" aria-hidden="true" />
       {props.trashed ? (
@@ -217,10 +340,19 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         type="button"
         className="task-body"
         aria-current={props.selected}
-        {...dragProps(props.dragKey ?? null, props.dragCount ?? 1)}
+        {...(finePointer()
+          ? dragProps(props.dragKey ?? null, props.dragCount ?? 1)
+          : {})}
         onClick={(event) => {
           controller.selectTask(task.id);
-          if (event.shiftKey || event.ctrlKey || event.metaKey) {
+          // With tasks selected, a tap of a finger adds or takes out another.
+          const adding =
+            props.selectable !== false &&
+            (event.shiftKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              (touch.byTouch(event) && controller.marking()));
+          if (adding) {
             controller.toggleMark(task.id);
           } else {
             controller.openTask(task.id);

@@ -247,6 +247,92 @@ function useViewRef(onLeave: () => void): [ViewRef, (ref: ViewRef) => void] {
   return [ref, navigate];
 }
 
+/** The key on a history entry that names the task open there. */
+const TASK_ENTRY = "waymarkTask";
+
+/** The key on a task's entry that says which opening of the details made it. */
+const OPENING = "waymarkOpening";
+
+/** The key on a history entry Waymark has seen, which a link just followed does not have yet. */
+const SEEN_ENTRY = "waymarkSeen";
+
+/** The task the current history entry was made for, and the opening that made it, if any. */
+function taskOnEntry(): {
+  readonly taskId: string;
+  readonly opening: number;
+} | null {
+  const entry: unknown = window.history.state;
+  if (typeof entry !== "object" || entry === null) {
+    return null;
+  }
+  const taskId: unknown = Reflect.get(entry, TASK_ENTRY);
+  const opening: unknown = Reflect.get(entry, OPENING);
+  return typeof taskId === "string" && typeof opening === "number"
+    ? { taskId, opening }
+    : null;
+}
+
+/** Mark the current history entry as seen, so that coming back to it is told from a new link. */
+function seeEntry(): void {
+  if (window.history.state === null) {
+    window.history.replaceState({ [SEEN_ENTRY]: true }, "");
+  }
+}
+
+/**
+ * Give open details an entry in the browser's history, so that Back closes them and goes no further.
+ * Moving from one task to another keeps the one entry; a link followed with them open leaves them
+ * open; and an entry of details closed since is passed over rather than opening them again.
+ */
+function useBackCloses(
+  openId: string | null,
+  setOpenId: (taskId: string | null) => void,
+): void {
+  // Which opening of the details is showing, counted up; null while they are closed.
+  const live = useRef<number | null>(null);
+  const openings = useRef(0);
+  useEffect(() => {
+    const onEntry = taskOnEntry();
+    const current = onEntry?.opening === live.current;
+    if (openId !== null) {
+      if (live.current === null) {
+        openings.current += 1;
+        live.current = openings.current;
+      }
+      const entry = { [TASK_ENTRY]: openId, [OPENING]: live.current };
+      if (onEntry === null) {
+        seeEntry();
+        window.history.pushState(entry, "");
+      } else if (!current || onEntry.taskId !== openId) {
+        window.history.replaceState(entry, "");
+      }
+    } else if (live.current !== null) {
+      live.current = null;
+      // Closed some other way: the entry goes too, so that Back is not pressed twice.
+      if (current) {
+        window.history.back();
+      }
+    }
+  }, [openId]);
+  useEffect(() => {
+    const onPop = (): void => {
+      // A link just followed makes an entry with nothing on it; Back or Forward finds one seen.
+      if (window.history.state === null) {
+        seeEntry();
+        return;
+      }
+      const onEntry = taskOnEntry();
+      if (onEntry?.opening !== live.current) {
+        setOpenId(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [setOpenId]);
+}
+
 /** The task a pressed notification named in the address, if any. */
 function taskFromAddress(): string | null {
   return new URLSearchParams(window.location.search).get("task");
@@ -427,6 +513,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [pointing],
   );
   useOpenFromNotification(openTaskById);
+  useBackCloses(openId, setOpenId);
   const [palette, setPalette] = useState(false);
   const [adding, setAdding] = useState(false);
   const [listingKeys, setListingKeys] = useState(false);
@@ -478,6 +565,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const clearMarks = useCallback(() => {
     setMarks(new Set());
   }, []);
+  // Read by a tap, which comes after the drawing that shows the marks.
+  const markCount = useRef(0);
+  useEffect(() => {
+    markCount.current = marked.length;
+  }, [marked.length]);
 
   const notify = useCallback((text: string, undo = false) => {
     toastId.current += 1;
@@ -525,6 +617,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       toggleMark: (taskId) => {
         setMarks((current) => toggled(current, taskId));
       },
+      marking: () => markCount.current > 0,
       notify,
       upload: props.upload,
       push: props.push,

@@ -143,6 +143,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
       "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
       "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
+      "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
       "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
     ],
   },
