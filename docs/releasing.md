@@ -4,8 +4,9 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
 
 1. Every push to `main` updates one release pull request, titled `chore: release X.Y.Z`.
    [Release Please](https://github.com/googleapis/release-please) computes the version
-   from Conventional Commit titles (`feat` is minor, `fix` is patch, `!` is major; before
-   1.0, breaking changes bump the minor version) and writes `CHANGELOG.md`.
+   from Conventional Commit titles (`feat` is minor, `fix` is patch, `!` is major) and
+   writes `CHANGELOG.md`. A `Release-As: X.Y.Z` footer in a commit sets the next version,
+   as it did for 1.0.0.
 2. Merging the release pull request tags `vX.Y.Z` as the release App and creates a draft
    GitHub release.
 3. The tag starts `release.yml` on exactly that commit. It builds the container image,
