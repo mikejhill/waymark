@@ -1,6 +1,6 @@
 {
   "name": "waymark",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Self-hosted task manager: capture anything in one line, find it with one query.",
   "type": "module",

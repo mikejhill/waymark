@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/mikejhill/waymark/compare/v1.3.0...v1.4.0) (2026-12-22)
+
+
+### Features
+
+* log the certificate's fingerprint ([#73](https://github.com/mikejhill/waymark/issues/73)) ([1983773](https://github.com/mikejhill/waymark/commit/1983773865c05e1c17defb2a31446941867cb5c7))
+
 ## [1.3.0](https://github.com/mikejhill/waymark/compare/v1.2.0...v1.3.0) (2026-12-22)
 
 
