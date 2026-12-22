@@ -1,6 +1,6 @@
 {
   "name": "@waymark/sync",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Waymark sync protocol: commands, validation, and the apply function shared by server and clients.",
   "type": "module",
