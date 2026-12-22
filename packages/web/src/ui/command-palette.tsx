@@ -71,6 +71,7 @@ function viewItems(
     ...[...state.view.values()]
       .filter((view) => view.deletedAt === null)
       .map((view) => go(view.id, view.name, { kind: "saved", id: view.id })),
+    go("browse", "Browse", { kind: "browse" }),
     go("completed", "Completed", { kind: "completed" }),
     go("history", "History", { kind: "history", of: "all", id: "" }),
     go("progress", "Progress", { kind: "progress" }),
@@ -83,6 +84,7 @@ function viewItems(
       }),
     ),
     go("help", "Help", { kind: "help" }),
+    go("changes", "What Is New", { kind: "changes" }),
     go("trash", "Trash", { kind: "trash" }),
   ];
 }

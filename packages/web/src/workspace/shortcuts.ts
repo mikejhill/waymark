@@ -33,6 +33,7 @@ export type ShortcutAction =
   | "goInbox"
   | "goToday"
   | "goUpcoming"
+  | "goBrowse"
   | "notifications";
 
 /** One shortcut, as it is listed. */
@@ -74,6 +75,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "G then I", description: "Inbox" },
       { keys: "G then T", description: "Today" },
       { keys: "G then U", description: "Upcoming" },
+      { keys: "G then B", description: "Browse" },
       { keys: "G then N", description: "Notifications" },
     ],
   },
@@ -138,6 +140,7 @@ const AFTER_G: ReadonlyMap<string, ShortcutAction> = new Map([
   ["i", "goInbox"],
   ["t", "goToday"],
   ["u", "goUpcoming"],
+  ["b", "goBrowse"],
   ["n", "notifications"],
 ]);
 

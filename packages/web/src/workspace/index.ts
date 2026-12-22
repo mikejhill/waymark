@@ -3,6 +3,7 @@
 export * from "./arrange.js";
 export * from "./bulk.js";
 export * from "./calendar.js";
+export * from "./changes.js";
 export * from "./comments.js";
 export * from "./date-text.js";
 export * from "./display.js";

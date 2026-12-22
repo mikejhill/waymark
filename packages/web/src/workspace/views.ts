@@ -61,6 +61,10 @@ export type ViewRef =
   | { readonly kind: "settings"; readonly section: SettingsSection }
   /** How to use Waymark; a part of it is shown first, if one is named. */
   | { readonly kind: "help"; readonly part?: string }
+  /** Every list of places, and which of them the sidebar shows. */
+  | { readonly kind: "browse" }
+  /** What is new in each version. */
+  | { readonly kind: "changes" }
   /** Goals and streaks, for people who turn them on. */
   | { readonly kind: "progress" }
   /** What happened, everywhere or in one project, team, or task. */
@@ -82,7 +86,9 @@ export type RecordRef = Extract<
       | "templates"
       | "notifications"
       | "settings"
-      | "help";
+      | "help"
+      | "browse"
+      | "changes";
   }
 >;
 
@@ -95,6 +101,8 @@ const RECORD_KINDS: readonly RecordRef["kind"][] = [
   "notifications",
   "settings",
   "help",
+  "browse",
+  "changes",
 ];
 
 /** True for views of something other than open tasks. */

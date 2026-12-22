@@ -16,6 +16,8 @@ const PATHS = {
   folder: "M2 4h4l1.5 2H14v7H2z",
   tag: "M2.5 2.5h5l6 6-5 5-6-6zM5.4 5.4v.1",
   trash: "M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9",
+  offline:
+    "M5 13h7a2.7 2.7 0 0 0 1.2-5.1A4.6 4.6 0 0 0 7 4.2M4.6 6.4A3.4 3.4 0 0 0 5 13M2.5 2l11 12.5",
   left: "M10 3 5 8l5 5",
   right: "M6 3l5 5-5 5",
 } as const;

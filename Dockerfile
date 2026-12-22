@@ -11,6 +11,8 @@ COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN pnpm install --frozen-lockfile
 COPY packages packages
+# The app shows what is new in it.
+COPY CHANGELOG.md ./
 RUN pnpm --recursive run build \
   && pnpm --filter @waymark/server deploy --prod --legacy /app \
   && cp -r packages/web/dist /app/web

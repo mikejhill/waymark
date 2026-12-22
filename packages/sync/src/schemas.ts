@@ -291,6 +291,7 @@ export const settingSchema = z.object({
     "datePattern",
     "motion",
     "folded",
+    "sidebar",
     "swipeRight",
     "swipeLeft",
   ]),

@@ -88,7 +88,7 @@ flowchart LR
   C -->|Run as filter| E[Every match as a list] --> F[Save as Filter]
 ```
 
-- A filter can also be written in the sidebar: a name, then a query such as `today & @home`.
+- A filter can also be written in Browse, or in the sidebar once there is one: a name, then a query such as `today & @home`.
 
 ## 6. Plan the Week
 
@@ -98,7 +98,8 @@ pick an exact date. Day headings use the reader's own date format.
 ## 7. Finish a Project
 
 Archive from the project's menu. Its page stays readable and says that its tasks are hidden from
-every other view. New tasks cannot be added until it is unarchived, which takes one press.
+every other view. New tasks cannot be added until it is unarchived, which takes one press. The
+project leaves the sidebar and is listed in Browse, under Archived Projects.
 
 ## 8. Set Up
 

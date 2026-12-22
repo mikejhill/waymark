@@ -92,7 +92,7 @@ function Finding(): ReactElement {
       <p>
         Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
         runs filters. Press one to try it, and keep it with Save as Filter. The
-        plus beside Filters, in the sidebar, writes a new one.
+        plus beside Filters, in Browse, writes a new one.
       </p>
       <table className="help-table">
         <thead>
