@@ -58,10 +58,16 @@ export interface ChangeSet {
   readonly rev: number;
   /** Names the run of revisions this one belongs to; a restored backup starts another. */
   readonly epoch: string;
-  /** True when the client's revision is newer than the server's, or of another epoch: it must discard its copy and reload. */
+  /**
+   * True when the client's revision is newer than the server's, of another epoch, or too old to
+   * hear of every removal: it must discard its copy and take this one.
+   */
   readonly reset: boolean;
   readonly changes: readonly (Change & { readonly rev: number })[];
 }
+
+/** How long the server remembers which changes it applied and what was removed for good. */
+const CHANGE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 
 /** Trash entries older than this are purged. */
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -374,6 +380,7 @@ export class WorkspaceService {
         error: previous.error,
       };
     }
+    const at = this.#clock.now().toISOString();
     const state = this.state(userId);
     try {
       const result = applyCommand(state, command);
@@ -382,17 +389,19 @@ export class WorkspaceService {
         this.#checkClaims(userId, state, result.changes);
       }
       const rev = this.#accept(userId, state, command, result);
-      this.#store.insertCommand(userId, command.id, { rev, error: null });
+      this.#store.insertCommand(userId, command.id, { rev, error: null }, at);
       return { id: command.id, status: "applied", error: null };
     } catch (error: unknown) {
       if (!(error instanceof CommandError)) {
         throw error;
       }
       const rev = this.#store.findUser({ id: userId })?.rev ?? 0;
-      this.#store.insertCommand(userId, command.id, {
-        rev,
-        error: error.message,
-      });
+      this.#store.insertCommand(
+        userId,
+        command.id,
+        { rev, error: error.message },
+        at,
+      );
       return { id: command.id, status: "rejected", error: error.message };
     }
   }
@@ -491,15 +500,17 @@ export class WorkspaceService {
     changes: readonly Change[],
   ): number {
     const rev = (this.#store.findUser({ id: userId })?.rev ?? 0) + 1;
+    const at = this.#clock.now().toISOString();
     let next = state;
     for (const change of changes) {
       next = withChange(next, change);
-      this.#store.putEntity(userId, {
-        kind: change.kind,
-        id: change.id,
-        rev,
-        data: change.entity === null ? null : JSON.stringify(change.entity),
-      });
+      const data =
+        change.entity === null ? null : JSON.stringify(change.entity);
+      this.#store.putEntity(
+        userId,
+        { kind: change.kind, id: change.id, rev, data },
+        at,
+      );
     }
     this.#store.setUserRev(userId, rev);
     this.#cache.set(userId, next);
@@ -519,8 +530,16 @@ export class WorkspaceService {
   changesSince(userId: string, since: number, seen?: string): ChangeSet {
     const rev = this.#store.findUser({ id: userId })?.rev ?? 0;
     const epoch = this.#store.epoch();
-    const reset = since > rev || (since > 0 && seen !== epoch);
-    const rows = this.#store.entitiesSince(userId, reset ? 0 : since);
+    const reset =
+      since > rev ||
+      (since > 0 &&
+        // It would not hear of removals that are forgotten by now.
+        (seen !== epoch || since < this.#store.forgottenRev(userId)));
+    const from = reset ? 0 : since;
+    // A device that starts afresh has nothing to remove.
+    const rows = this.#store
+      .entitiesSince(userId, from)
+      .filter(({ data }) => from > 0 || data !== null);
     const changes = rows.flatMap((row) => {
       const change = decodeRow(row);
       return change === null ? [] : [{ ...change, rev: row.rev }];
@@ -545,6 +564,12 @@ export class WorkspaceService {
         .filter((userId) => userId !== exceptUserId)
         .flatMap((userId) => [...this.attachmentIds(userId)]),
     );
+  }
+
+  /** Forget what devices were told over a year ago; returns how many records went. */
+  forgetOldChanges(): number {
+    const cutoff = this.#clock.now().getTime() - CHANGE_RETENTION_MS;
+    return this.#store.forgetBefore(new Date(cutoff).toISOString());
   }
 
   /** Purge entities that have been in the trash longer than the retention period; returns how many. */

@@ -151,6 +151,10 @@ const housekeeping = (): void => {
   if (purged > 0) {
     logger.log("info", "Purged expired trash", { purged });
   }
+  const forgotten = workspace.forgetOldChanges();
+  if (forgotten > 0) {
+    logger.log("info", "Forgot old changes", { forgotten });
+  }
   files
     .removeUnused(workspace.filesInUse())
     .then((removed) => {

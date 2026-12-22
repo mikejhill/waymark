@@ -258,6 +258,14 @@ const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX mail_addresses_by_user ON mail_addresses (user_id);`,
   `CREATE INDEX entities_by_id ON entities (id);`,
+  // Records from before this count from the update on.
+  `ALTER TABLE commands ADD COLUMN at TEXT NOT NULL DEFAULT '';
+   UPDATE commands SET at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+   CREATE INDEX commands_by_time ON commands (at);
+   ALTER TABLE entities ADD COLUMN removed_at TEXT;
+   UPDATE entities SET removed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE data IS NULL;
+   CREATE INDEX entities_by_removal ON entities (removed_at) WHERE removed_at IS NOT NULL;
+   ALTER TABLE users ADD COLUMN forgotten_rev INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** Read a string column. */
@@ -585,14 +593,22 @@ export class SqliteStore {
       .map((row) => this.#entityRow(row));
   }
 
-  /** Insert or replace an entity row. */
-  putEntity(userId: string, row: EntityRow): void {
+  /** Insert or replace an entity row; `at` is when it was removed, if it was. */
+  putEntity(userId: string, row: EntityRow, at: string): void {
     this.#db
       .prepare(
-        `INSERT INTO entities (user_id, kind, id, rev, data) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, kind, id) DO UPDATE SET rev = excluded.rev, data = excluded.data`,
+        `INSERT INTO entities (user_id, kind, id, rev, data, removed_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, kind, id) DO UPDATE
+         SET rev = excluded.rev, data = excluded.data, removed_at = excluded.removed_at`,
       )
-      .run(userId, row.kind, row.id, row.rev, row.data);
+      .run(
+        userId,
+        row.kind,
+        row.id,
+        row.rev,
+        row.data,
+        row.data === null ? at : null,
+      );
   }
 
   /** Map a result row to an entity row. */
@@ -1079,16 +1095,47 @@ export class SqliteStore {
       : { rev: integer(row, "rev"), error: nullableText(row, "error") };
   }
 
-  /** Record a command's outcome. */
+  /** Record a command's outcome, and when it came. */
   insertCommand(
     userId: string,
     commandId: string,
     record: CommandRecord,
+    at: string,
   ): void {
     this.#db
       .prepare(
-        "INSERT INTO commands (user_id, id, rev, error) VALUES (?, ?, ?, ?)",
+        "INSERT INTO commands (user_id, id, rev, error, at) VALUES (?, ?, ?, ?, ?)",
       )
-      .run(userId, commandId, record.rev, record.error);
+      .run(userId, commandId, record.rev, record.error, at);
+  }
+
+  /** The revision up to which a user's removals are forgotten. */
+  forgottenRev(userId: string): number {
+    const row = this.#db
+      .prepare("SELECT forgotten_rev FROM users WHERE id = ?")
+      .get(userId);
+    return row === undefined ? 0 : integer(row, "forgotten_rev");
+  }
+
+  /**
+   * Forget the commands that came before a time, and what was removed for good by then.
+   * @returns How many records went.
+   */
+  forgetBefore(at: string): number {
+    return this.transaction(() => {
+      // A device that has not heard of all of these can only start afresh.
+      this.#db
+        .prepare(
+          `UPDATE users SET forgotten_rev = MAX(forgotten_rev, old.rev)
+           FROM (SELECT user_id, MAX(rev) AS rev FROM entities WHERE removed_at < ? GROUP BY user_id) AS old
+           WHERE users.id = old.user_id`,
+        )
+        .run(at);
+      return ["entities WHERE removed_at < ?", "commands WHERE at < ?"]
+        .map((old) =>
+          Number(this.#db.prepare(`DELETE FROM ${old}`).run(at).changes),
+        )
+        .reduce((sum, count) => sum + count, 0);
+    });
   }
 }

@@ -3,6 +3,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
 
@@ -165,11 +166,54 @@ describe("storage", () => {
       rev: 0,
       owner: true,
     });
-    first.putEntity("u1", { kind: "label", id: "l1", rev: 1, data: "{}" });
+    first.putEntity(
+      "u1",
+      { kind: "label", id: "l1", rev: 1, data: "{}" },
+      "2026-12-17T09:00:00.000Z",
+    );
     first.close();
     const second = new SqliteStore(dir);
     expect(second.findUser({ name: "MIKA" })?.id).toBe("u1");
     expect(second.entitiesSince("u1", 0)).toHaveLength(1);
+    second.close();
+  });
+
+  it("counts what it recorded before it kept the time from the update on", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
+    const now = "2026-12-17T09:00:00.000Z";
+    const first = new SqliteStore(dir);
+    first.insertUser({
+      id: "u1",
+      name: "Mika",
+      passwordHash: "x",
+      createdAt: now,
+      rev: 1,
+      owner: true,
+    });
+    first.insertCommand("u1", "c1", { rev: 1, error: null }, now);
+    first.putEntity("u1", { kind: "label", id: "l1", rev: 1, data: null }, now);
+    first.close();
+    const db = new DatabaseSync(path.join(dir, "waymark.db"));
+    const version = Number(
+      db.prepare("PRAGMA user_version").get()?.["user_version"],
+    );
+    db.exec(`DROP INDEX commands_by_time;
+      DROP INDEX entities_by_removal;
+      ALTER TABLE commands DROP COLUMN at;
+      ALTER TABLE entities DROP COLUMN removed_at;
+      ALTER TABLE users DROP COLUMN forgotten_rev;
+      PRAGMA user_version = ${String(version - 1)};`);
+    db.close();
+
+    const second = new SqliteStore(dir);
+    expect(
+      second.forgetBefore(new Date(Date.now() - 60_000).toISOString()),
+    ).toBe(0);
+    expect(second.findCommand("u1", "c1")).not.toBeNull();
+    expect(
+      second.forgetBefore(new Date(Date.now() + 60_000).toISOString()),
+    ).toBe(2);
+    expect(second.forgottenRev("u1")).toBe(1);
     second.close();
   });
 

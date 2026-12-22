@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import type { Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import { harness, send, sessionCookie, signedIn } from "./harness.js";
@@ -445,7 +446,7 @@ describe("sync", () => {
       ["t1", JSON.stringify(value)],
       ["t2", "not JSON"],
     ] as const) {
-      h.store.putEntity(userId, { kind: "task", id, rev: 1, data });
+      h.store.putEntity(userId, { kind: "task", id, rev: 1, data }, T);
     }
     h.workspace.invalidate();
     expect([...h.workspace.state(userId).task.values()]).toMatchObject([
@@ -522,6 +523,63 @@ describe("sync", () => {
     expect(body["changes"]).toEqual([
       { kind: "task", id: "t1", entity: null, rev: 3 },
     ]);
+  });
+
+  it("forgets changes and removals after a year, and lets devices from before start afresh", async () => {
+    const h = harness();
+    await signedIn(h);
+    const userId = h.store.userIds()[0] ?? "";
+    const at = h.clock.now().toISOString();
+    const label = (id: string): Command => ({
+      id: `add ${id}`,
+      type: "put",
+      target: {
+        kind: "label",
+        value: {
+          id,
+          name: id,
+          color: "slate",
+          favorite: false,
+          order: "a0",
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: null,
+        },
+      },
+    });
+    h.workspace.apply(userId, [label("kept"), label("gone")]);
+    const { rev: early, epoch } = h.workspace.changesSince(userId, 0);
+    const purge: Command = {
+      id: "purge",
+      type: "purge",
+      kind: "label",
+      entityId: "gone",
+    };
+    h.workspace.apply(userId, [purge]);
+    const { rev: late } = h.workspace.changesSince(userId, 0);
+    const idsSince = (rev: number): (string | boolean)[] => {
+      const { reset, changes } = h.workspace.changesSince(userId, rev, epoch);
+      return [
+        reset,
+        ...changes.flatMap(({ kind, id }) => (kind === "label" ? [id] : [])),
+      ];
+    };
+    expect(idsSince(early)).toEqual([false, "gone"]);
+    const { changes: told } = h.workspace.changesSince(userId, early, epoch);
+    expect(told).toMatchObject([{ id: "gone", entity: null }]);
+    // A new device has nothing to remove.
+    expect(idsSince(0)).toEqual([false, "kept"]);
+
+    h.clock.advance(364 * 24 * 60 * 60 * 1000);
+    expect(h.workspace.forgetOldChanges()).toBe(0);
+    h.workspace.apply(userId, [label("recent")]);
+    h.clock.advance(2 * 24 * 60 * 60 * 1000);
+    expect(h.workspace.forgetOldChanges()).toBe(4);
+    expect(h.store.findCommand(userId, "purge")).toBeNull();
+    expect(h.store.findCommand(userId, "add recent")).not.toBeNull();
+    expect(idsSince(early)).toEqual([true, "kept", "recent"]);
+    expect(idsSince(late)).toEqual([false, "recent"]);
+    expect(h.workspace.forgetOldChanges()).toBe(0);
   });
 
   it("purges trash older than 30 days", async () => {

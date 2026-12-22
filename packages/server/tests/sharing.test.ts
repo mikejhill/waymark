@@ -387,6 +387,27 @@ describe("deleting a shared project", () => {
       expect(team.state(userId).member.size).toBe(0);
     }
   });
+
+  it("is forgotten after a year, also for someone who never changed anything", () => {
+    const team = new Group();
+    team.share("bo");
+    const { rev, epoch } = team.h.workspace.changesSince("bo", 0);
+    team.remove("ana", "purge", "project", "team");
+    const since = (): { reset: boolean; gone: number } => {
+      const { reset, changes } = team.h.workspace.changesSince(
+        "bo",
+        rev,
+        epoch,
+      );
+      const gone = changes.filter(({ entity }) => entity === null).length;
+      return { reset, gone };
+    };
+    expect(since().reset).toBe(false);
+    expect(since().gone).toBeGreaterThan(0);
+    team.h.clock.advance(366 * DAY_MS);
+    team.h.workspace.forgetOldChanges();
+    expect(since()).toEqual({ reset: true, gone: 0 });
+  });
 });
 
 describe("every member's copy", () => {
