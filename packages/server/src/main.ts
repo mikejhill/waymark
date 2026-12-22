@@ -297,6 +297,8 @@ const server = serve(
       url: `${pair === null ? "http" : "https"}://${config.host}:${String(info.port)}`,
       dataDir: config.dataDir,
       version,
+      // What the command line client asks to compare.
+      ...(pair === null ? {} : { fingerprint: fingerprint(pair.cert) }),
     });
   },
 );
@@ -311,7 +313,9 @@ if (tls !== null && server instanceof HttpsServer) {
       if (next.cert !== served?.cert || next.key !== served.key) {
         server.setSecureContext({ cert: next.cert, key: next.key });
         served = next;
-        logger.log("info", "Took up a new certificate");
+        logger.log("info", "Took up a new certificate", {
+          fingerprint: fingerprint(next.cert),
+        });
       }
       problem = "";
     } catch (error: unknown) {

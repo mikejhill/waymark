@@ -13,7 +13,8 @@ the computer's name. Add what else people type to reach Waymark:
 WAYMARK_TLS_NAMES=tasks.home.arpa,192.168.1.20
 ```
 
-A new certificate has to be trusted again: on each device and by a proxy, if you did that. There is
+A new certificate has to be trusted again: on each device, by the command line client, and by a
+proxy, if you did that. There is
 one when you add a name, when the old one is a month from its end after a little over two years, and
 when the `tls` folder is gone. The server's log says so.
 
@@ -49,6 +50,30 @@ The certificate is no authority: whoever holds its key can pose as the names in 
 nothing else. Waymark leaves the list of trusted certificates to you, and asks browsers to
 insist on HTTPS (HSTS) only with a certificate of your own, because that would bind every other
 site on the same host name as well.
+
+## Trust It in the Command Line Client
+
+The [command line client](https://github.com/mikejhill/codapact-waymark) does not need the
+certificate on the device's list. The first time it meets the certificate, it shows the
+certificate's fingerprint and asks whether to accept it. It is then accepted for that address and
+by that client only.
+
+Compare it with the `fingerprint` that Waymark writes to its log when it starts, or read it from
+the certificate on the server:
+
+```sh
+openssl x509 -in tls/waymark.crt -noout -fingerprint -sha256
+```
+
+Where nobody can answer, as in a scheduled script, the command fails until you accept the
+certificate yourself. Name the port too:
+
+```sh
+uvx codapact-waymark trust add tasks.home.arpa:8443 FINGERPRINT
+```
+
+After Waymark makes a new certificate, the client refuses it until you run `trust add` with the new
+fingerprint, so scripts stop at that point.
 
 ## Your Own Certificate
 

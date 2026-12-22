@@ -27,6 +27,10 @@ Every field of every operation is in the OpenAPI document that your server offer
 `/api/v1/openapi.json`, which most HTTP tools and code generators can read. It needs no token.
 The same document for the latest version is [openapi.json](openapi.json).
 
+For a terminal or an agent, there is a ready-made
+[command line client](https://github.com/mikejhill/codapact-waymark). It asks before it accepts the
+[certificate Waymark makes](https.md#trust-it-in-the-command-line-client).
+
 ## Operations
 
 | Request                       | What it does                                                       |
