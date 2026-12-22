@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0](https://github.com/mikejhill/waymark/compare/v1.2.0...v1.3.0) (2026-12-22)
+
+
+### Features
+
+* forget applied changes after a year ([#70](https://github.com/mikejhill/waymark/issues/70)) ([57d8a7c](https://github.com/mikejhill/waymark/commit/57d8a7cbdcb6d6dcd3dbb4d59fe8656a12b2b63a))
+* open without a connection ([#67](https://github.com/mikejhill/waymark/issues/67)) ([53ad3cb](https://github.com/mikejhill/waymark/commit/53ad3cbe0cd65c3f964ec649d506ee9adc3316f2))
+
+
+### Bug Fixes
+
+* look for an unreachable server again ([#71](https://github.com/mikejhill/waymark/issues/71)) ([3169b91](https://github.com/mikejhill/waymark/commit/3169b91b1c3aa2817f478fbf205842a30dbe7b8f))
+* take each email once, report bad backups ([#69](https://github.com/mikejhill/waymark/issues/69)) ([e5cb907](https://github.com/mikejhill/waymark/commit/e5cb90750198ff38fd975a218fc2dbb5ab0d0c6d))
+
 ## [1.2.0](https://github.com/mikejhill/waymark/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
