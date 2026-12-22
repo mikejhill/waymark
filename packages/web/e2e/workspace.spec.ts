@@ -339,6 +339,23 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
     page.getByRole("status").filter({ hasText: "Offline" }),
   ).toBeVisible({ timeout: 10_000 });
   await capture(page, "Written at sea");
+  // It shows before the device has written it down, which a reload at once would interrupt.
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const opening = indexedDB.open("waymark");
+        opening.onsuccess = () => {
+          const reading = opening.result
+            .transaction("kv")
+            .objectStore("kv")
+            .getAll(IDBKeyRange.bound(["queue"], ["queue", []]));
+          reading.onsuccess = () => {
+            opening.result.close();
+            resolve(JSON.stringify(reading.result).includes("Written at sea"));
+          };
+        };
+      }),
+  );
   // Again from the start, with a change that only this device has.
   await page.reload();
   await expect(
