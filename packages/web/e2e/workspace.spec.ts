@@ -1036,6 +1036,99 @@ test("UX-22 comments carry notes and files, and search finds them", async ({
   ]);
 });
 
+test("UX-82 a project has a description, and Ctrl Enter saves a box of text", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Pear Walk");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("region", { name: "Comments" })).toHaveCount(0);
+  const about = main.getByRole("textbox", { name: "Description" });
+  await about.fill("Eight pear trees");
+  await about.press("Enter");
+  await page.keyboard.type("and a quince");
+  await about.press("Control+Enter");
+  await expect(about).not.toBeFocused();
+  await synced(page);
+  await page.reload();
+  await expect(about).toHaveValue("Eight pear trees\nand a quince");
+  // Going elsewhere takes the field away before it loses the focus.
+  await page.goto("/#/today");
+  await page.goBack();
+  await about.fill("Nine pear trees");
+  await page.goForward();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Today" }),
+  ).toBeVisible();
+  await synced(page);
+  await page.goBack();
+  await expect(about).toHaveValue("Nine pear trees");
+
+  await capture(page, "Prune the pears");
+  await page.locator("li.task .task-body").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  const notes = panel.getByRole("textbox", { name: "Description" });
+  await notes.fill("Before the buds open");
+  await notes.press("Control+Enter");
+  await expect(notes).not.toBeFocused();
+  await expect(page.locator("li.task .task-description")).toHaveText(
+    "Before the buds open",
+  );
+});
+
+test("UX-84 Tab goes from a new task to its description", async ({ page }) => {
+  await signIn(page);
+  await newProject(page, "Letterbox");
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  const about = page.getByRole("textbox", { name: "New Description" });
+  await expect(about).toHaveCount(0);
+  await line.fill("Post the parcel p2");
+  await line.press("Tab");
+  await expect(about).toBeFocused();
+  await page.keyboard.type("Weigh it first");
+  await page.keyboard.press("Control+Enter");
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  await expect(row("Post the parcel")).toContainText("Weigh it first");
+  await expect(line).toHaveValue("");
+  await expect(line).toBeFocused();
+  await expect(about).toHaveCount(0);
+
+  // What is written waits with the line, and a button adds it for a finger.
+  await line.fill("Buy stamps");
+  await about.fill("Two sheets");
+  await page.goto("/#/today");
+  await page.goBack();
+  await expect(about).toHaveValue("Two sheets");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(row("Buy stamps")).toContainText("Two sheets");
+
+  // So does what is written for a sub-task, while other tasks are looked at.
+  await row("Buy stamps").locator(".task-body").click();
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  await page.keyboard.type("Find the shop");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Near the bridge");
+  await row("Post the parcel").locator(".task-body").click();
+  await expect(about).toHaveCount(0);
+  await row("Buy stamps").locator(".task-body").click();
+  await expect(about).toHaveValue("Near the bridge");
+  await about.press("Control+Enter");
+  await expect(row("Find the shop").first()).toContainText("Near the bridge");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await blur(page);
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await page.keyboard.type("Thank the neighbor");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("For the ladder");
+  await page.keyboard.press("Control+Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(row("Thank the neighbor")).toContainText("For the ladder");
+});
+
 test("UX-23 a reminder written in the task line alerts, snoozes, and waits in the list", async ({
   page,
 }) => {
@@ -1237,6 +1330,11 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await expect(
     page.locator(".cal-block", { hasText: "Lunch walk" }),
   ).toContainText("1pm");
+  // What was added is not there for the next slot; what was left is.
+  await page.getByRole("button", { name: /^Add Task on .* at 3pm$/ }).click();
+  const later = page.getByRole("textbox", { name: /^New Task on .* at 3pm$/ });
+  await expect(later).toHaveValue("");
+  await later.press("Escape");
 
   await layout("Calendar Month");
   await expect(page.locator(".cal-cell.today")).toContainText("Write report");
@@ -2243,6 +2341,17 @@ test("UX-61 the task the pointer was last on stays selected, and keys act on it"
   await expect(page.locator("li.task.selected")).toHaveCount(1);
   await page.keyboard.press("2");
   await expect(row("Point three")).toHaveClass(/prio-2/);
+
+  // The details of an open task are not another task to point at.
+  await row("Point one").locator(".task-body").click();
+  await row("Point three").hover();
+  await page.getByRole("heading", { name: "Task Details" }).hover();
+  await page.getByRole("heading", { name: "Sub-Tasks" }).hover();
+  await expect(row("Point three")).toHaveClass(/selected/);
+  await expect(row("Point one")).not.toHaveClass(/selected/);
+  await page.keyboard.press("Escape");
+  await row("Point three").hover();
+  await page.getByRole("heading", { level: 1 }).hover();
   await page.keyboard.press("k");
   await expect(row("Point two")).toHaveClass(/selected/);
 
@@ -2825,18 +2934,27 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await expect(panel).toBeVisible();
 
-  // The hierarchy first, then what matters, then when.
+  // The hierarchy first, then what matters, then when; labels last, as there can be many.
   const fields = await panel
     .locator("[data-field]")
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-field")));
   expect(fields.filter((one) => one !== "title")).toEqual([
     "project",
     "priority",
-    "labels",
     "due",
     "deadline",
     "reminders",
+    "labels",
   ]);
+
+  // Keys in an open list of choices are for the list, not for the task.
+  await panel.getByLabel("Priority").press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeVisible();
+  await expect(page.locator("li.task")).toHaveCount(1);
+  await blur(page);
 
   await page.keyboard.press("d");
   await page.keyboard.type("tomorrow");
@@ -2966,7 +3084,7 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   await expect(toast).toBeVisible();
   const box = await toast.boundingBox();
   expect(800 - (box?.y ?? 0) - (box?.height ?? 0)).toBeLessThanOrEqual(24);
-  expect((box?.x ?? 0) - 248).toBeLessThanOrEqual(24);
+  expect((box?.x ?? 0) - 272).toBeLessThanOrEqual(24);
 });
 
 /** A phone: a narrow screen worked with a finger. */

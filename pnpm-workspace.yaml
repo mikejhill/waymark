@@ -2,3 +2,7 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: false
+# The mail parser's own range stops at releases with known denial-of-service flaws. Drop this once
+# mailparser takes a fixed one.
+overrides:
+  domutils: ^4.1.0

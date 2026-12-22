@@ -1,6 +1,6 @@
 /** @file Quick add: a small panel that takes a task from anywhere, without leaving the page (P1). */
 
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 
 import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
@@ -15,11 +15,11 @@ import {
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
-import type { UnfinishedLine } from "./drafts.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
 import { Overlay } from "./overlays.js";
 import { SyntaxLegend } from "./syntax.js";
+import { useUnfinished } from "./unfinished.js";
 
 const DRAFT = "quick-add";
 
@@ -78,12 +78,6 @@ export function QuickAdd(props: {
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],
   );
-  const onKeep = useCallback(
-    (line: UnfinishedLine) => {
-      drafts.keep(DRAFT, line);
-    },
-    [drafts],
-  );
   return (
     <Overlay onClose={onClose}>
       <div className="quick-add" role="dialog" aria-label="New Task">
@@ -93,8 +87,8 @@ export function QuickAdd(props: {
           label="New Task"
           placeholder="What needs doing?"
           inputRef={input}
-          unfinished={drafts.of(DRAFT)}
-          onKeep={onKeep}
+          describable
+          {...useUnfinished(DRAFT)}
           onCancel={onClose}
           footer={
             <div className="line-actions">
@@ -114,9 +108,9 @@ export function QuickAdd(props: {
               </button>
             </div>
           }
-          onSubmit={(draft, _text, more) => {
+          onSubmit={(draft, { description, more }) => {
             const done = controller.run(
-              addTask(controller.context(), draft, defaults),
+              addTask(controller.context(), draft, defaults, { description }),
               "Added task",
             );
             if (done && !more && !keepOpen) {
@@ -131,8 +125,7 @@ export function QuickAdd(props: {
           }}
         />
         <p className="hint">
-          Goes to {placeText(state, defaults)}, unless you type another place.{" "}
-          <kbd>Ctrl Enter</kbd> adds it and stays open.
+          Goes to {placeText(state, defaults)}, unless you type another place.
         </p>
         <SyntaxLegend shared={state.member.size > 0} onFollow={onClose} />
         <button

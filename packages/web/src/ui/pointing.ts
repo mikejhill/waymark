@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-/** The row or block of the task an element is part of, or the details of the open one. */
+/** The row or block of the task an element is part of. The details of the open task are not one. */
 function taskAt(element: Element | null): HTMLElement | null {
-  return (
-    element?.closest<HTMLElement>("[data-task-id], [data-open-task]") ?? null
-  );
+  return element?.closest<HTMLElement>("[data-task-id]") ?? null;
 }
 
 /**
@@ -30,8 +28,7 @@ export class Pointing {
     if (this.#task?.isConnected !== true) {
       return null;
     }
-    const { taskId, openTask } = this.#task.dataset;
-    return taskId ?? openTask ?? null;
+    return this.#task.dataset["taskId"] ?? null;
   }
 
   /** Point at what is under a moved mouse. */

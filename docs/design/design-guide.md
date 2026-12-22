@@ -8,7 +8,7 @@ word, and movement in the web app. The [UX contract](ux-contract.md) lists the p
 
 A waymark is a small painted mark that says where to go next. It works because everything around
 it is plain. The interface is that plain surface: neutral, flat, and even. Color is the paint, and
-there is very little of it: the next step, what is overdue, and what matters most.
+there is little of it: the next step, where you are, what is overdue, and what matters most.
 
 ## Rules
 
@@ -20,7 +20,8 @@ a card is only for what floats above the page. Nothing decorative may look like 
 ### G2. One Accent
 
 The accent marks the main action, the active place, focus, selection, and finished work. Two
-accented buttons never sit side by side. Priority and overdue have their own paints, which no color scheme changes.
+accented buttons never sit side by side. A trace of it tints the sidebar, the rule under a
+heading, and what is chosen. Priority and overdue have their own paints, which no color scheme changes.
 
 ### G3. Shape Before Hue
 
@@ -54,7 +55,13 @@ can be turned off in Settings.
 ### G8. One Axis, Two Heights
 
 Checkboxes, headings, and the add line share one left edge; titles share the next. Controls are
-32 px tall, or 28 px in dense places (40 px for a finger).
+38 px tall, or 34 px in dense places (44 and 40 px for a finger).
+
+### G9. Phone and Desktop Are Equals
+
+Every function is there on both, and each has a design of its own. What a pointer does by hovering,
+right-clicking, or dragging, and what a key does, a finger can do too, with a hold, a swipe, or a
+menu that is in sight.
 
 ## Tokens
 
@@ -62,7 +69,8 @@ Values live in `packages/web/src/ui/styles.css` and `packages/web/src/workspace/
 
 | Token                         | Use                                                 |
 | ----------------------------- | --------------------------------------------------- |
-| `--paper`                     | The page and the sidebar                            |
+| `--paper`                     | The page                                            |
+| `--tint`, `--tint-strong`     | The sidebar; the active place and selected rows     |
 | `--card`                      | What floats: menus, search, quick add, the bulk bar |
 | `--ink`, `--ink-2`, `--ink-3` | Text; details; placeholders and quiet icons         |
 | `--rule`, `--edge`            | Hairlines; borders of fields                        |
@@ -77,12 +85,15 @@ light and a dark side. All text meets WCAG AA (4.5:1) on every surface it appear
 **Type.** The system's sans-serif throughout. Monospace only for what is typed as code: queries,
 tokens, and addresses.
 
-| Role          | Size    | Weight |
-| ------------- | ------- | ------ |
-| Page title    | 22 px   | 650    |
-| Section title | 15 px   | 650    |
-| Body          | 14 px   | 400    |
-| Detail, label | 12.5 px | 400    |
+| Role          | Size  | Weight |
+| ------------- | ----- | ------ |
+| Page title    | 26 px | 650    |
+| Section title | 18 px | 650    |
+| Body          | 16 px | 400    |
+| Detail        | 15 px | 400    |
+| Label         | 14 px | 400    |
+
+Sizes are written in rem, so a larger size set in the browser enlarges all of it.
 
 **Space.** 4, 8, 12, 16, 24, 32, and 48 px.
 
@@ -94,9 +105,9 @@ tokens, and addresses.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button        | Plain: a soft fill, no border. Quiet: no fill until the pointer is over it. Main: filled with the accent, one per surface. Destructive: danger text, last in its group.                                                                                                                                                                           |
 | Field         | A 1 px edge, the accent when focused.                                                                                                                                                                                                                                                                                                             |
-| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it. Its tooltip says what it is for, and its key. In order: project, section, priority, assignee, labels, due date, deadline, reminders. Duration shows only for a task with a time or a duration.                               |
+| Property      | A quiet button with an icon, showing its value or what can be added, such as "Add deadline". Opens a menu beside it. Its tooltip says what it is for, and its key. In order: project, section, priority, assignee, due date, deadline, reminders, duration, labels. Duration shows only for a task with a time or a duration.                     |
 | Task row      | Checkbox, title, then one quiet line of details, with a hairline between neighbors. Hover tints it; selected rows have the accent tint and a straight edge. The selected row the keys act on has an accent outline and a stronger tint. A finger pulls a row aside, and the gap names what letting go does, filling with the accent once it will. |
-| Checkbox      | An 18 px square with a faint check; its outline carries the priority.                                                                                                                                                                                                                                                                             |
+| Checkbox      | A 20 px square with a faint check; its outline carries the priority.                                                                                                                                                                                                                                                                              |
 | Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                                                                                                                                                                                                                               |
 | Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                                                                                                                                                                                                                                  |
 | Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                                                                                                                                                                                              |

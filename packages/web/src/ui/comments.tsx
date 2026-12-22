@@ -4,7 +4,6 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
-  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -31,6 +30,7 @@ import {
 import { useController } from "./controller.js";
 import { useDates } from "./dates.js";
 import { Reactions } from "./reactions.js";
+import { isSave } from "./save-key.js";
 
 /** Comment list settings. */
 export interface CommentsProps {
@@ -38,13 +38,8 @@ export interface CommentsProps {
   readonly state: WorkspaceState;
   /** False for an item in the trash: comments show, but cannot change. */
   readonly editable: boolean;
-  /** Whether to show a heading; false where something above already says it. */
-  readonly headed?: boolean;
-}
-
-/** True for Ctrl or Cmd with Enter, which saves. */
-function isSave(event: KeyboardEvent): boolean {
-  return event.key === "Enter" && (event.ctrlKey || event.metaKey);
+  /** Whether more can be written; false where they are only kept, as on a project. */
+  readonly open?: boolean;
 }
 
 /** One attached file: a picture to open, or a file to download. */
@@ -399,12 +394,10 @@ export function Comments(props: CommentsProps): ReactElement {
   const others = [...people].filter(([id]) => id !== user.id);
   return (
     <section className="comments" aria-label="Comments">
-      {props.headed === false ? null : (
-        <h2 className="group-heading">
-          <span>Comments</span>
-          <span className="count">{String(comments.length)}</span>
-        </h2>
-      )}
+      <h2 className="group-heading">
+        <span>Comments</span>
+        <span className="count">{String(comments.length)}</span>
+      </h2>
       {comments.length === 0 ? (
         <p className="hint">No comments yet.</p>
       ) : (
@@ -421,7 +414,7 @@ export function Comments(props: CommentsProps): ReactElement {
           ))}
         </ol>
       )}
-      {editable ? (
+      {editable && props.open !== false ? (
         <Composer
           key={`${owner.kind}:${owner.id}`}
           owner={owner}

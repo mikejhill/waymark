@@ -30,11 +30,15 @@ import {
 import { CaptureLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
+import { DescriptionField } from "./description-field.js";
+import { isEmptyLine } from "./drafts.js";
+import { useFieldDraft } from "./field-draft.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
 import { Menu } from "./menu.js";
 import { TaskFields } from "./task-fields.js";
 import { Check, TaskRow } from "./task-row.js";
+import { useUnfinished } from "./unfinished.js";
 
 /** Task panel settings. */
 export interface TaskPanelProps {
@@ -207,24 +211,6 @@ function TaskLine(props: {
   );
 }
 
-/** What is typed in a field and not saved. What was refused waits there to be put right. */
-function useFieldDraft(key: string): {
-  readonly draft: string | null;
-  readonly setDraft: (draft: string) => void;
-  /** Forget the draft once saved, or keep it, even after the panel closes. */
-  readonly settle: (saved: boolean) => void;
-} {
-  const { drafts } = useController();
-  const [draft, setDraft] = useState(() => drafts.of(key).text || null);
-  const settle = (saved: boolean): void => {
-    drafts.keep(key, { text: saved ? "" : (draft ?? ""), disabled: [] });
-    if (saved) {
-      setDraft(null);
-    }
-  };
-  return { draft, setDraft, settle };
-}
-
 /** The title, saved on Enter or on leaving the field; Escape puts it back. */
 function Title(props: {
   readonly task: Task;
@@ -276,36 +262,25 @@ function Title(props: {
   );
 }
 
-/** The description, saved on leaving the field. Until it is edited it follows other devices. */
+/** What the task is about, at length. */
 function Description(props: {
   readonly task: Task;
   readonly editable: boolean;
 }): ReactElement {
   const controller = useController();
-  const { task } = props;
-  const { draft, setDraft, settle } = useFieldDraft(`notes/${task.id}`);
+  const { task, editable } = props;
   return (
-    <textarea
-      className="panel-notes"
-      aria-label="Description"
-      title={fieldTip("description")}
-      value={draft ?? task.description}
-      rows={2}
-      readOnly={!props.editable}
-      placeholder="Add a description"
-      onChange={(event) => {
-        setDraft(event.target.value);
-      }}
-      onBlur={() => {
-        const saved =
-          draft === null ||
-          draft === task.description ||
-          controller.run(
-            updateTask(controller.context(), task, { description: draft }),
-            "Edited description",
-          );
-        settle(saved);
-      }}
+    <DescriptionField
+      draftKey={`notes/${task.id}`}
+      text={task.description}
+      editable={editable}
+      tip={fieldTip("description")}
+      onSave={(description) =>
+        controller.run(
+          updateTask(controller.context(), task, { description }),
+          "Edited description",
+        )
+      }
     />
   );
 }
@@ -314,7 +289,11 @@ function Description(props: {
 function SubTasks(props: TaskPanelProps): ReactElement {
   const controller = useController();
   const { task, state, now } = props;
-  const [adding, setAdding] = useState(false);
+  const draftKey = `sub-task/${task.id}`;
+  // A line left unfinished is still open when the reader comes back.
+  const [adding, setAdding] = useState(
+    () => !isEmptyLine(controller.drafts.of(draftKey)),
+  );
   const context = useMemo(
     () => ({
       ...lineContextFor(state, now, [], task.projectId),
@@ -369,14 +348,16 @@ function SubTasks(props: TaskPanelProps): ReactElement {
       )}
       {accepts && adding ? (
         <SubTaskLine
+          draftKey={draftKey}
           context={context}
           onCancel={() => {
             setAdding(false);
           }}
-          onSubmit={(draft) =>
+          onSubmit={(draft, { description }) =>
             controller.run(
               addTask(controller.context(), draft, SUBTASK_DEFAULTS, {
                 parentId: task.id,
+                description,
               }),
               "Added sub-task",
               { silent: true },
@@ -393,13 +374,16 @@ function SubTaskLine(
   props: Pick<
     ComponentProps<typeof CaptureLine>,
     "context" | "onCancel" | "onSubmit"
-  >,
+  > & { readonly draftKey: string },
 ): ReactElement {
+  const { draftKey, ...line } = props;
   const input = useFocusOnMount<HTMLInputElement>();
   return (
     <CaptureLine
-      {...props}
+      {...line}
+      {...useUnfinished(draftKey)}
       fixedPlace
+      describable
       inputRef={input}
       label="New Sub-Task"
       placeholder="Add a sub-task"

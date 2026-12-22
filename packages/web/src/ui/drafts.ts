@@ -8,6 +8,13 @@ import type { ListEntry, ListTarget } from "../workspace/index.js";
 export interface UnfinishedLine {
   readonly text: string;
   readonly disabled: readonly number[];
+  /** What was typed in the description of the new task. */
+  readonly description?: string;
+}
+
+/** Whether nothing is typed in a line or in the description that goes with it. */
+export function isEmptyLine(line: UnfinishedLine): boolean {
+  return line.text === "" && (line.description ?? "") === "";
 }
 
 const NOTHING: UnfinishedLine = { text: "", disabled: [] };
@@ -38,7 +45,7 @@ export class Drafts {
 
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
-    if (line.text === "") {
+    if (isEmptyLine(line)) {
       this.#lines.delete(key);
     } else {
       this.#lines.set(key, line);

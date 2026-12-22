@@ -4,6 +4,7 @@ import { useState, type ReactElement } from "react";
 
 import { parseListText } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
+import { isSave } from "./save-key.js";
 
 /** Text mode settings. */
 export interface TextEditorProps {
@@ -56,10 +57,7 @@ export function TextEditor(props: TextEditorProps): ReactElement {
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             onClose();
-          } else if (
-            event.key === "Enter" &&
-            (event.ctrlKey || event.metaKey)
-          ) {
+          } else if (isSave(event)) {
             event.preventDefault();
             save();
           } else if (event.key === "Tab") {
