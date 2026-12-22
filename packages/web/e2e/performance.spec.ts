@@ -131,7 +131,10 @@ test("UX-46 the app stays light to load", async () => {
     path.dirname(fileURLToPath(import.meta.url)),
     "../dist/assets",
   );
-  const names = await readdir(assets);
+  // What is new in each version is fetched only when someone asks for it.
+  const names = (await readdir(assets)).filter(
+    (name) => !name.startsWith("CHANGELOG-"),
+  );
   const kilobytes = async (
     wanted: (name: string) => boolean,
   ): Promise<number> => {

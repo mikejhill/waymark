@@ -13,6 +13,8 @@ import {
   ownFilter,
   queryProblem,
   resolveView,
+  showPart,
+  shownParts,
   toggleComplete,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
@@ -34,6 +36,26 @@ describe("foldPart", () => {
 
   it("has nothing to do for a part that is already that way", () => {
     expect(foldPart(new Workspace().context(), "projects", false)).toEqual([]);
+  });
+});
+
+describe("shownParts", () => {
+  it("shows projects, and filters once there is one", () => {
+    const ws = new Workspace();
+    expect([...shownParts(ws.state)]).toEqual(["projects"]);
+    const added = addFilter(ws.context(), "Soon", "next 7 days");
+    ws.run(added.ok ? added.commands : []);
+    expect([...shownParts(ws.state)]).toEqual(["projects", "filters"]);
+  });
+
+  it("shows what was chosen, unfolded, even when that is nothing", () => {
+    const ws = new Workspace();
+    ws.run(showPart(ws.context(), "library", true));
+    expect(shownParts(ws.state)).toEqual(new Set(["projects", "library"]));
+    expect(foldedParts(ws.state).has("library")).toBe(false);
+    ws.run(showPart(ws.context(), "library", false));
+    ws.run(showPart(ws.context(), "projects", false));
+    expect(shownParts(ws.state)).toEqual(new Set());
   });
 });
 

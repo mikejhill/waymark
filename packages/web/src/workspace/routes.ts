@@ -98,6 +98,8 @@ const RECORD_KINDS = [
   "progress",
   "templates",
   "notifications",
+  "browse",
+  "changes",
 ] as const;
 
 /** The text an address part stands for; one that is cut short is taken as it is. */

@@ -37,8 +37,8 @@ views whose contents cannot be expressed, inspected, or copied as a query.
 ### P3. Instant, Then Synced
 
 Every action applies locally first and is visible within one frame; the server
-catches up in the background, and the app keeps working offline. The sync status is
-always visible and honest: queued, syncing, or failed with the reason. This rules
+catches up in the background, and the app keeps working offline. The app is
+quiet while changes arrive, and says so in words when they do not, with the reason. This rules
 out spinners on the common path and any action that waits on the network before
 showing its result.
 

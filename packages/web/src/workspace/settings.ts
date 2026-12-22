@@ -104,6 +104,7 @@ export function setSetting(
     | "datePattern"
     | "motion"
     | "folded"
+    | "sidebar"
     | "swipeRight"
     | "swipeLeft",
   value: string,

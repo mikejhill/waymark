@@ -341,6 +341,7 @@ describe("SyncEngine", () => {
     engine.dispatch(add(engine, "Fragile"), null);
     await engine.sync();
     expect(engine.status.message).toContain("did not save your changes");
+    expect(engine.status.kept).toBe("no");
   });
 
   it("says so as soon as a slow browser fails to keep a change", async () => {
@@ -352,9 +353,25 @@ describe("SyncEngine", () => {
     engine.dispatch(add(engine, "Fragile"), null);
     await engine.sync();
     expect(engine.status.message).toContain("saved on this device");
+    expect(engine.status.kept).toBe("saving");
     failing.reject(new Error("QuotaExceededError"));
     await vi.waitFor(() => {
       expect(engine.status.message).toContain("did not save your changes");
+    });
+  });
+
+  it("says a change is kept only once the device has it", async () => {
+    const { engine, server, storage } = setup();
+    await engine.start();
+    server.offline = true;
+    const slow = Promise.withResolvers<undefined>();
+    vi.spyOn(storage, "enqueue").mockReturnValueOnce(slow.promise);
+    engine.dispatch(add(engine, "Slow"), null);
+    await engine.sync();
+    expect(engine.status.kept).toBe("saving");
+    slow.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(engine.status.kept).toBe("yes");
     });
   });
 

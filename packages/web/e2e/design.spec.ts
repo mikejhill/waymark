@@ -13,7 +13,7 @@ interface Box {
   readonly height: number;
 }
 
-/** Every place in the sidebar that has a screen of its own. */
+/** Every place that has a screen of its own. */
 const PLACES = [
   "inbox",
   "today",
@@ -31,6 +31,8 @@ const PLACES = [
   "progress",
   "trash",
   "help",
+  "browse",
+  "changes",
 ] as const;
 
 test.afterEach(async ({ page }) => {

@@ -153,7 +153,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     title: "Projects, Sections, and Labels",
     points: [
       "A project holds tasks and can have sections. A task that names no project goes to the project you are in, or to your Inbox.",
-      "Labels cut across projects. Press one in the sidebar to see every task that has it.",
+      "Labels cut across projects. Press one in Browse to see every task that has it.",
+      "Browse has every list of places, finished and deleted tasks, and archived projects. Each list there has a box that puts it in the sidebar.",
       "The headings in the sidebar fold away what is under them.",
       "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
       "Edit as text, also under More, changes a whole list line by line. Pasting several lines where you add a task adds them all.",

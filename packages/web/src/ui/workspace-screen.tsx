@@ -62,7 +62,9 @@ import {
   calendarTray,
   type ViewRef,
 } from "../workspace/index.js";
+import { BrowsePane } from "./browse-pane.js";
 import { BulkBar } from "./bulk-bar.js";
+import { ChangesPane } from "./changes-pane.js";
 import { CommandPalette, type PaletteItem } from "./command-palette.js";
 import {
   ControllerContext,
@@ -393,6 +395,9 @@ function Screen(props: {
   if (!isRecord(viewRef)) {
     return children;
   }
+  if (isAbout(viewRef)) {
+    return <AboutScreen viewRef={viewRef} state={state} />;
+  }
   switch (viewRef.kind) {
     case "history":
       return <HistoryPane viewRef={viewRef} state={state} now={now} />;
@@ -409,13 +414,38 @@ function Screen(props: {
           onSignOut={props.onSignOut}
         />
       );
-    case "help":
-      return <HelpPane part={viewRef.part} />;
     case "progress":
       return <ProgressPane state={state} now={now} />;
     case "trash":
     case "completed":
       return children;
+  }
+}
+
+/** A screen about the app itself: where everything is, how to use it, or what is new. */
+type AboutRef = Extract<
+  ViewRef,
+  { readonly kind: "help" | "browse" | "changes" }
+>;
+
+/** True for screens about the app itself. */
+function isAbout(ref: ViewRef): ref is AboutRef {
+  return ["help", "browse", "changes"].includes(ref.kind);
+}
+
+/** One of the screens about the app itself. */
+function AboutScreen(props: {
+  readonly viewRef: AboutRef;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const { viewRef, state } = props;
+  switch (viewRef.kind) {
+    case "help":
+      return <HelpPane part={viewRef.part} />;
+    case "browse":
+      return <BrowsePane viewRef={viewRef} state={state} />;
+    case "changes":
+      return <ChangesPane state={state} />;
   }
 }
 
@@ -1193,6 +1223,9 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       },
       goUpcoming: () => {
         controller.navigate({ kind: "builtin", id: "upcoming" });
+      },
+      goBrowse: () => {
+        controller.navigate({ kind: "browse" });
       },
     };
   }, [

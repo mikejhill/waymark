@@ -311,10 +311,29 @@ test("UX-10 changes made offline show at once and sync when the connection retur
   await expect(
     page.getByRole("status").filter({ hasText: "Offline" }),
   ).toBeVisible({ timeout: 10_000 });
+  // In words, with what it means for what was typed, on a phone's folded bar too.
+  await expect(page.getByRole("status")).toContainText(
+    "1 change is kept on this device",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("status")).toContainText("Offline");
+  await expect(page.getByRole("status")).toBeInViewport();
   await context.setOffline(false);
   await expect(
     page.getByRole("status").filter({ hasText: "Synced" }),
   ).toBeVisible({ timeout: 15_000 });
+  // While all is well there is nothing to look at.
+  await expect(page.locator(".connection")).toHaveCount(0);
+});
+
+test("UX-86 the version opens what is new in it", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: /^v\d+\.\d+\.\d+$/ }).click();
+  const news = page.getByRole("main", { name: "What Is New" });
+  await expect(news.getByRole("region").first()).toContainText("In Use");
+  await expect(
+    news.getByRole("region", { name: "Version 1.4.0" }),
+  ).toContainText("Log the certificate's fingerprint.");
 });
 
 test("UX-81 Waymark opens without a connection, and sends what was changed later", async ({
@@ -468,6 +487,12 @@ test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", asyn
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toHaveCount(0);
+  // It is out of the way, and still a press or two away.
+  await page.getByRole("link", { name: "Browse" }).click();
+  await page
+    .getByRole("region", { name: "Archived Projects" })
+    .getByRole("link", { name: "Garden" })
+    .click();
   await page.getByRole("button", { name: "Unarchive" }).click();
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
@@ -1626,10 +1651,18 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
     .getByLabel("Place", { exact: true })
     .selectOption("Crew / Signposts");
   await capture(page, "Paint the arrows @weatherproof");
+  await page.goto("/#/browse");
   await page.getByRole("link", { name: "@weatherproof" }).first().click();
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByLabel("Team", { exact: true }).selectOption("Crew");
   await expect(crew.getByRole("link", { name: "@weatherproof" })).toBeVisible();
+  // Browse has the team's places too.
+  await page.goto("/#/browse");
+  await expect(
+    page
+      .getByRole("region", { name: "Crew" })
+      .getByRole("link", { name: "@weatherproof" }),
+  ).toBeVisible();
 
   await crew.getByRole("link", { name: "Crew", exact: true }).click();
   await page.getByRole("button", { name: "Share", exact: true }).click();
@@ -1726,6 +1759,11 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   page,
 }) => {
   await signIn(page);
+  await page.goto("/#/browse");
+  const kept = page
+    .getByRole("region", { name: "Library" })
+    .getByRole("checkbox", { name: "Show in Sidebar" });
+  await kept.check();
   await library(page, "History");
   const nav = page.getByRole("link", { name: "Progress", exact: true });
   await expect(page.getByRole("link", { name: "History" })).toBeVisible();
@@ -1761,6 +1799,8 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
 
   await page.getByRole("button", { name: "Turn Off Progress" }).click();
   await expect(nav).toHaveCount(0);
+  await page.goto("/#/browse");
+  await kept.uncheck();
 });
 
 test("UX-36 a project can be kept as a template and started again, and goes in and out as CSV", async ({
@@ -2833,6 +2873,11 @@ test("UX-67 parts of the sidebar fold away, and a name is typed under its headin
   page,
 }) => {
   await signIn(page);
+  await page.goto("/#/browse");
+  await page
+    .getByRole("region", { name: "Labels" })
+    .getByRole("checkbox", { name: "Show in Sidebar" })
+    .check();
   for (const [part, add] of [
     ["Projects", "New Project"],
     ["Labels", "New Label"],
@@ -2868,14 +2913,16 @@ test("UX-68 a filter is written, changed, renamed, and deleted", async ({
   await page.goto("/#/inbox");
   await capture(page, "Renew the passport p1 @papers");
   await capture(page, "File the receipts @papers");
-  const filters = page.getByRole("navigation", { name: "Filters" });
-  await filters.getByRole("button", { name: "New Filter" }).click();
+  await page.goto("/#/browse");
+  const browse = page.getByRole("region", { name: "Filters" });
+  await browse.getByRole("button", { name: "New Filter" }).click();
   await page.keyboard.type("Papers First");
   await page.getByRole("textbox", { name: "Query" }).fill("@papers & (");
   await page.keyboard.press("Enter");
-  await expect(filters.getByRole("alert")).toBeVisible();
+  await expect(browse.getByRole("alert")).toBeVisible();
   await page.getByRole("textbox", { name: "Query" }).fill("@papers & p1");
   await page.keyboard.press("Enter");
+  const filters = page.getByRole("navigation", { name: "Filters" });
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveText(/Papers First/);
   await expect(page.locator("main li.task")).toHaveText([/Renew the passport/]);
@@ -3342,5 +3389,53 @@ test("UX-79 days are the account's on a device in another time zone", async ({
   await expect(
     abroad.locator("li.task", { hasText: "Call the hotel" }),
   ).toBeVisible();
+  await context.close();
+});
+
+test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Lodger");
+  const nav = (name: string): Locator =>
+    guest.getByRole("navigation", { name, exact: true });
+  await expect(nav("Main").getByRole("link")).toHaveText([
+    /Inbox/,
+    /Today/,
+    /Upcoming/,
+    /Browse/,
+  ]);
+  await expect(nav("Projects")).toBeVisible();
+  for (const part of ["Labels", "Filters", "Library"]) {
+    await expect(nav(part)).toHaveCount(0);
+  }
+
+  await blur(guest);
+  await guest.keyboard.press("g");
+  await guest.keyboard.press("b");
+  const browse = guest.getByRole("main", { name: "Browse" });
+  for (const part of ["Projects", "Filters", "Labels", "Library"]) {
+    await expect(browse.getByRole("region", { name: part })).toBeVisible();
+  }
+  const labels = browse.getByRole("region", { name: "Labels" });
+  await labels.getByRole("button", { name: "New Label" }).click();
+  await guest.getByRole("textbox", { name: "New Label" }).fill("attic");
+  await guest.keyboard.press("Enter");
+  await expect(labels.getByRole("link", { name: "@attic" })).toBeVisible();
+  await expect(nav("Labels")).toHaveCount(0);
+  await labels.getByRole("checkbox", { name: "Show in Sidebar" }).check();
+  await expect(
+    nav("Labels").getByRole("link", { name: "@attic" }),
+  ).toBeVisible();
+  await browse
+    .getByRole("region", { name: "Projects" })
+    .getByRole("checkbox", { name: "Show in Sidebar" })
+    .uncheck();
+  await expect(nav("Projects")).toHaveCount(0);
+  await synced(guest);
+  await guest.reload();
+  await expect(nav("Labels")).toBeVisible();
+  await expect(nav("Projects")).toHaveCount(0);
   await context.close();
 });

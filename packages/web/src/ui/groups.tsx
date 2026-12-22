@@ -116,6 +116,8 @@ const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
   notifications: "",
   settings: "",
   help: "",
+  browse: "",
+  changes: "",
   templates: "No templates yet.",
   team: "No open tasks in this team.",
   project: "No tasks here yet.",

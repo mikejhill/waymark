@@ -423,7 +423,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-inline-end: 6px;
+  margin-inline-end: auto;
   color: inherit;
   text-decoration: none;
   border-radius: 6px;
@@ -431,26 +431,6 @@ kbd {
 
 .brand-home svg {
   flex: none;
-}
-
-.brand [role="status"] {
-  flex: 1;
-  margin-inline-start: 6px;
-}
-
-/* What is wrong has a line of its own, where its words fit. */
-.brand:has(.amiss) {
-  flex-wrap: wrap;
-}
-
-.brand [role="status"].amiss {
-  order: 1;
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.brand:has(.amiss) > .brand-home {
-  margin-inline-end: auto;
 }
 
 .sidebar button.menu-toggle {
@@ -625,20 +605,113 @@ button.nav-link {
   padding-inline-end: 0;
 }
 
-.archived summary {
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--type-detail);
+/* What is wrong with the connection, in words; there is nothing here while all is well. */
+.connection {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--card);
   color: var(--ink-2);
-  padding: var(--space-1) var(--space-3);
+  font-size: var(--type-small);
 }
 
-.archived summary::before {
-  content: "▸ ";
+.connection p {
+  margin: 0;
 }
 
-.archived[open] summary::before {
-  content: "▾ ";
+.connection strong {
+  color: var(--ink);
+}
+
+.connection .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--overdue);
+}
+
+/* Every list of places, side by side where there is room. */
+.browse {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.browse ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Headings, names, and boxes start on one line. */
+.browse .nav-heading {
+  margin: 0 0 var(--space-1);
+  padding-inline: var(--space-3);
+  color: var(--ink);
+  font-size: var(--type-section);
+}
+
+.browse .nav-heading .plus {
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+.in-sidebar input {
+  margin: 0;
+}
+
+.changes .group-heading {
+  padding-inline: 0;
+}
+
+.browse .plus {
+  width: var(--control-small);
+  min-height: var(--control-small);
+  padding: 0;
+  font-size: var(--type-lead);
+  font-weight: 400;
+}
+
+.browse .nav-heading .inline-input,
+.browse .new-filter {
+  margin-inline: 0;
+}
+
+.in-sidebar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-small);
+  padding-inline: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.version {
+  text-decoration: none;
+}
+
+.version:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.changes h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+
+.changes section {
+  margin-bottom: var(--space-6);
+}
+
+.changes section ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
 }
 
 /* Always at hand, however long the sidebar gets. */
@@ -769,35 +842,6 @@ button.icon-button.add:hover {
 :root[data-motion="off"] *::after {
   animation: none !important;
   transition: none !important;
-}
-
-.sync {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 0 auto;
-  font-family: var(--font-body);
-  font-size: var(--type-small);
-  font-weight: 400;
-  color: var(--ink-2);
-}
-
-.sync .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-
-.sync-queued .dot,
-.sync-syncing .dot {
-  background: var(--p2);
-}
-
-.sync-offline .dot,
-.sync-error .dot,
-.sync-signedOut .dot {
-  background: var(--overdue);
 }
 
 /* View pane */
@@ -2670,7 +2714,7 @@ button.icon-button.quick-close {
     padding-block: var(--space-2);
   }
 
-  .sidebar.folded > :not(.brand) {
+  .sidebar.folded > :not(.brand, .connection, .visually-hidden) {
     display: none;
   }
 

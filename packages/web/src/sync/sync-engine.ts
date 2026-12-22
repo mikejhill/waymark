@@ -42,6 +42,8 @@ export interface SyncStatus {
   readonly queued: number;
   /** The reason for `offline` or `error`. */
   readonly message: string | null;
+  /** Whether changes that wait are on this device; until they are, closing the page loses them. */
+  readonly kept: "yes" | "saving" | "no";
   /** Changes that could not be kept, until the user has seen them. */
   readonly lost: readonly LostChange[];
 }
@@ -127,6 +129,7 @@ export class SyncEngine {
     state: "syncing",
     queued: 0,
     message: null,
+    kept: "yes",
     lost: [],
   };
   /** Commands that no longer wait, but are still on the device. */
@@ -501,12 +504,21 @@ export class SyncEngine {
     }, ms);
   }
 
+  /** Whether the changes that wait are on the device by now. */
+  #keptNow(): SyncStatus["kept"] {
+    if (this.#unkept.length === 0) {
+      return "yes";
+    }
+    return this.#kept ? "saving" : "no";
+  }
+
   /** Update the status and notify. */
   #setStatus(state: SyncState, message: string | null): void {
     this.#status = {
       state,
       queued: this.#pending.length,
       message,
+      kept: this.#keptNow(),
       lost: this.#lost,
     };
     this.#emit();
@@ -533,11 +545,14 @@ export class SyncEngine {
       this.#kept = true;
     } catch {
       this.#kept = false;
-      if (this.#status.state === "offline") {
-        this.#setStatus("offline", this.#offlineMessage());
-      }
     } finally {
       this.#keeping = false;
+    }
+    if (
+      this.#status.state === "offline" &&
+      this.#status.kept !== this.#keptNow()
+    ) {
+      this.#setStatus("offline", this.#offlineMessage());
     }
   }
 
