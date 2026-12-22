@@ -27,11 +27,14 @@
     "test": "pnpm -r run test",
     "dev:check": "node scripts/check-dev.mjs",
     "e2e": "pnpm --filter @waymark/web run e2e",
+    "mutation": "pnpm --filter @waymark/core --filter @waymark/sync --workspace-concurrency 1 run mutation && node scripts/mutation-score.mjs",
     "fix": "pnpm run format && pnpm run lint:fix",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run boundaries && pnpm run test && pnpm run build"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
