@@ -13,6 +13,7 @@ import {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type NewSession,
   type Person,
   type PushRegistration,
   type Seen,
@@ -95,7 +96,12 @@ export class HttpTransport implements Transport {
   /** Fetch with the session cookie and client header, and decode the JSON answer. */
   async #fetch<T>(
     path: string,
-    init: { method: string; headers: Record<string, string>; body?: BodyInit },
+    init: {
+      method: string;
+      headers: Record<string, string>;
+      body?: BodyInit;
+      signal?: AbortSignal;
+    },
   ): Promise<T> {
     let response: Response;
     try {
@@ -117,21 +123,30 @@ export class HttpTransport implements Transport {
     return (await response.json()) as T;
   }
 
-  /** Who is signed in. */
-  async session(): Promise<SessionInfo> {
-    const session = await this.#request<SessionInfo>("GET", "/api/session");
+  /** Who is signed in, unless the server takes too long to say. */
+  async session(patience: number): Promise<SessionInfo> {
+    const session = await this.#fetch<SessionInfo>("/api/session", {
+      method: "GET",
+      headers: {},
+      signal: AbortSignal.timeout(patience),
+    });
     this.#userId = session.user?.id ?? null;
     return session;
   }
 
-  /** Remember who signed in. */
-  #signedInAs({ user }: { readonly user: SessionUser }): SessionUser {
+  /** Go on as someone; the server still checks the session cookie. */
+  resume(user: SessionUser): void {
     this.#userId = user.id;
-    return user;
+  }
+
+  /** Remember who signed in. */
+  #signedInAs(session: NewSession): NewSession {
+    this.#userId = session.user.id;
+    return session;
   }
 
   /** Create the owner account. */
-  async setup(name: string, password: string): Promise<SessionUser> {
+  async setup(name: string, password: string): Promise<NewSession> {
     return this.#signedInAs(
       await this.#request("POST", "/api/setup", { name, password }),
     );
@@ -142,14 +157,14 @@ export class HttpTransport implements Transport {
     token: string,
     name: string,
     password: string,
-  ): Promise<SessionUser> {
+  ): Promise<NewSession> {
     return this.#signedInAs(
       await this.#request("POST", "/api/join", { token, name, password }),
     );
   }
 
   /** Sign in. */
-  async signIn(name: string, password: string): Promise<SessionUser> {
+  async signIn(name: string, password: string): Promise<NewSession> {
     return this.#signedInAs(
       await this.#request("POST", "/api/sign-in", { name, password }),
     );

@@ -3,7 +3,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { HttpTransport, IdbStorage } from "./sync/index.js";
+import { HttpTransport, IdbStorage, LocalUserMemory } from "./sync/index.js";
 import { App } from "./ui/app.js";
 import { applyLook, readLook } from "./ui/theme.js";
 import "./ui/styles.css";
@@ -11,14 +11,20 @@ import "./ui/styles.css";
 applyLook(readLook());
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  void navigator.serviceWorker.register("/sw.js");
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    // A browser refuses while it does not trust the certificate; Waymark then needs a connection to open.
+  });
 }
 
 const root = document.getElementById("root");
 if (root !== null) {
   createRoot(root).render(
     <StrictMode>
-      <App transport={new HttpTransport()} storage={new IdbStorage()} />
+      <App
+        transport={new HttpTransport()}
+        storage={new IdbStorage()}
+        memory={new LocalUserMemory()}
+      />
     </StrictMode>,
   );
 }

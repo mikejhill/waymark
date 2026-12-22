@@ -317,6 +317,49 @@ test("UX-10 changes made offline show at once and sync when the connection retur
   ).toBeVisible({ timeout: 15_000 });
 });
 
+test("UX-81 Waymark opens without a connection, and sends what was changed later", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await capture(page, "Written on land");
+  await synced(page);
+  await page.waitForFunction(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    return active?.state === "activated";
+  });
+  await page.goto("about:blank");
+
+  await context.setOffline(true);
+  await page.goto("/#/inbox");
+  await expect(
+    page.locator("li.task", { hasText: "Written on land" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Offline" }),
+  ).toBeVisible({ timeout: 10_000 });
+  await capture(page, "Written at sea");
+  // Again from the start, with a change that only this device has.
+  await page.reload();
+  await expect(
+    page.locator("li.task", { hasText: "Written at sea" }),
+  ).toHaveCount(1);
+  await context.setOffline(false);
+  await synced(page);
+
+  // Once signed out, nothing is shown without the server.
+  const general = await settings(page, "General");
+  await general.getByRole("button", { name: "Sign Out" }).click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Can't Reach Waymark" }),
+  ).toBeVisible();
+  await context.setOffline(false);
+  await signIn(page);
+});
+
 test("UX-11 changes reach another signed-in browser", async ({
   page,
   browser,

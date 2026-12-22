@@ -612,7 +612,10 @@ function apiRoutes(app: App, deps: AppDependencies): void {
       path: "/",
       expires: session.expiresAt,
     });
-    return context.json({ user: session.user });
+    return context.json({
+      user: session.user,
+      expiresAt: session.expiresAt.toISOString(),
+    });
   };
 
   app.get("/api/health", (context) =>
@@ -620,10 +623,12 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   );
 
   app.get("/api/session", (context) => {
-    const user = deps.auth.authenticate(
-      getCookie(context, sessionCookie(deps)),
-    );
-    return context.json({ setupRequired: deps.auth.setupRequired(), user });
+    const session = deps.auth.session(getCookie(context, sessionCookie(deps)));
+    return context.json({
+      setupRequired: deps.auth.setupRequired(),
+      user: session?.user ?? null,
+      expiresAt: session?.expiresAt ?? null,
+    });
   });
 
   app.post("/api/setup", async (context) => {
@@ -791,6 +796,10 @@ function apiRoutes(app: App, deps: AppDependencies): void {
 function webRoutes(app: App, webDir: string): void {
   const root = path.relative(process.cwd(), webDir);
   app.use("/*", serveStatic({ root }));
+  // A page from before an update can ask for files that are gone; the page is no answer.
+  app.get("/assets/*", () => {
+    throw new HttpError(404, "notFound", "No such file");
+  });
   app.get("*", async (context) => {
     const html = await readFile(path.join(webDir, "index.html"), "utf8");
     return context.html(html);

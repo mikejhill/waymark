@@ -93,6 +93,14 @@ export interface BackupReport {
 export interface SessionInfo {
   readonly setupRequired: boolean;
   readonly user: SessionUser | null;
+  /** When the session ends; null when nobody is signed in. */
+  readonly expiresAt: string | null;
+}
+
+/** A session that began: whose it is, and when it ends. */
+export interface NewSession {
+  readonly user: SessionUser;
+  readonly expiresAt: string;
 }
 
 /** What a device has seen of the server's revisions. */
@@ -152,14 +160,16 @@ export interface PushRegistration {
 
 /** Talks to the Waymark API. */
 export interface Transport {
-  /** Who is signed in, and whether the server needs setup. */
-  session(): Promise<SessionInfo>;
+  /** Who is signed in, and whether the server needs setup. Gives up after `patience` milliseconds. */
+  session(patience: number): Promise<SessionInfo>;
+  /** Go on as someone who was signed in, without asking the server. */
+  resume(user: SessionUser): void;
   /** Create the owner account. */
-  setup(name: string, password: string): Promise<SessionUser>;
+  setup(name: string, password: string): Promise<NewSession>;
   /** Create an account with an invite. */
-  join(token: string, name: string, password: string): Promise<SessionUser>;
+  join(token: string, name: string, password: string): Promise<NewSession>;
   /** Sign in. */
-  signIn(name: string, password: string): Promise<SessionUser>;
+  signIn(name: string, password: string): Promise<NewSession>;
   /** Sign out. */
   signOut(): Promise<void>;
   /** Fetch changes this device has not seen. */
@@ -268,6 +278,16 @@ export interface SnapshotStorage {
    * tab: then it stays until the account signs in again.
    */
   clear(userId: string): Promise<void>;
+}
+
+/** Remembers on the device who is signed in, for opening without a connection. */
+export interface UserMemory {
+  /** Who was signed in here last, until their session ends; or null. */
+  read(): SessionUser | null;
+  /** Remember who is signed in, and until when. */
+  keep(session: Pick<SessionInfo, "user" | "expiresAt">): void;
+  /** Forget someone who signed out, but not someone else who signed in since. */
+  forget(user: SessionUser): void;
 }
 
 /** Timer functions, injected so tests control time. */
