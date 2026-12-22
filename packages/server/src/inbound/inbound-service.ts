@@ -3,7 +3,12 @@
 import { randomUUID } from "node:crypto";
 
 import type { Attachment } from "@waymark/core";
-import { addComment, roleOf, type WorkspaceState } from "@waymark/sync";
+import {
+  addComment,
+  inboxOf,
+  roleOf,
+  type WorkspaceState,
+} from "@waymark/sync";
 import { simpleParser, type ParsedMail } from "mailparser";
 
 import type { ApiService } from "../api/index.js";
@@ -12,14 +17,43 @@ import type { Clock } from "../shared/clock.js";
 import { HttpError } from "../shared/errors.js";
 import type { MailAddressRecord, SqliteStore } from "../store/index.js";
 import type { WorkspaceService } from "../workspace/index.js";
-import { addressWith, newMailSecret, secretsIn } from "./address.js";
-import type { Mailbox, MailCursor } from "./mailbox.js";
+import {
+  addressWith,
+  newMailSecret,
+  RECIPIENT_HEADERS,
+  secretsIn,
+} from "./address.js";
+import type { Mailbox, MailCursor, MailMessage } from "./mailbox.js";
 
 const CURSOR_KEY = "mailCursor";
+const TAKEN_KEY = "mailTaken";
 const MAX_TITLE = 500;
 const MAX_DESCRIPTION = 16_000;
 const MAX_FILES = 10;
+/** How many files that did not come along are named; the others are counted. */
+const MAX_NAMES = 20;
+const MAX_NAME = 100;
 const MAX_HTML = 1024 * 1024;
+
+const TOO_LARGE =
+  "This email is too large to bring over. Its text and files are only in the mailbox.";
+
+/** How often a message is tried when the server cannot keep its task, such as on a full disk. */
+const MAX_TRIES = 5;
+
+/** How far the message that is being taken has come. */
+interface Taken extends MailCursor {
+  /** The addresses it became a task for. */
+  readonly secrets: readonly string[];
+  /** How often it was tried without becoming a task for all of them. */
+  readonly tries: number;
+}
+
+/** A message's files: those that were kept, and the names of the others. */
+interface Kept {
+  readonly attachments: readonly Attachment[];
+  readonly leftOut: readonly string[];
+}
 
 /** Where mail is read from, and what the addresses look like. */
 export interface InboundMail {
@@ -54,6 +88,30 @@ function lineOf({ subject, text }: ParsedMail): string {
   const lines = [withoutMarks(subject ?? ""), ...(text ?? "").split("\n")];
   const first = lines.map((line) => line.trim()).find((line) => line !== "");
   return cut(first ?? "Email without a subject", MAX_TITLE);
+}
+
+/** The first names, and how many more there are. */
+function listed(names: readonly string[]): string {
+  const more = names.length - MAX_NAMES;
+  const first = names
+    .slice(0, MAX_NAMES)
+    .map((name) => cut(name, MAX_NAME))
+    .join(", ");
+  return more > 0 ? `${first}, and ${String(more)} more` : first;
+}
+
+/** A message's text, saying what did not come along. */
+function descriptionOf(
+  { text = "" }: ParsedMail,
+  isCut: boolean,
+  leftOut: readonly string[],
+): string {
+  const notes = [
+    ...(isCut ? [TOO_LARGE] : []),
+    ...(leftOut.length === 0 ? [] : [`Not attached: ${listed(leftOut)}`]),
+  ].join("\n\n");
+  const body = cut(text.trim(), MAX_DESCRIPTION - notes.length - 2);
+  return [body, notes].filter((part) => part !== "").join("\n\n");
 }
 
 /** Read a message. */
@@ -212,13 +270,8 @@ export class InboundService {
     let added = 0;
     const end = await mailbox.visit(this.#cursor(), {
       wants: (headers) => this.#addressed(pattern, headers).length > 0,
-      take: async (source, cursor) => {
-        try {
-          added += await this.#accept(pattern, source);
-        } catch (error: unknown) {
-          // One bad message must not hold up the ones after it.
-          this.#onError(error instanceof Error ? error.message : String(error));
-        }
+      take: async (message, cursor) => {
+        added += await this.#accept(pattern, message, cursor);
         this.#store.setInstanceValue(CURSOR_KEY, JSON.stringify(cursor));
       },
     });
@@ -240,62 +293,162 @@ export class InboundService {
       : this.#store.mailAddresses().filter(({ secret }) => secrets.has(secret));
   }
 
-  /** Add a task for each address a message came to; returns how many. */
-  async #accept(pattern: string, source: Buffer): Promise<number> {
-    const mail = await readMail(source);
-    const headers = mail.headerLines.map(({ line }) => line).join("\n");
-    const addresses = this.#addressed(pattern, headers);
-    for (const { userId, projectId } of addresses) {
-      const taskId = this.#addTask(userId, projectId, mail);
-      await this.#attach(userId, taskId, mail);
-    }
-    return addresses.length;
+  /** Tell the server's owner about something that went wrong. */
+  #report(error: unknown): void {
+    this.#onError(error instanceof Error ? error.message : String(error));
   }
 
-  /** Add a message's task; returns its id. */
-  #addTask(userId: string, projectId: string | null, mail: ParsedMail): string {
+  /** How far this message came before, if it was tried before. */
+  #taken({ validity, uid }: MailCursor): Taken {
+    const saved = this.#store.instanceValue(TAKEN_KEY);
+    const taken = saved === null ? null : (JSON.parse(saved) as Taken);
+    return taken?.validity === validity && taken.uid === uid
+      ? taken
+      : { validity, uid, secrets: [], tries: 0 };
+  }
+
+  /** Note how far a message came. */
+  #note(taken: Taken): void {
+    this.#store.setInstanceValue(TAKEN_KEY, JSON.stringify(taken));
+  }
+
+  /**
+   * Add a task for each address a message came to; returns how many.
+   * @throws Error when a task could not be kept, to read the message again at the next check.
+   */
+  async #accept(
+    pattern: string,
+    { source, isCut }: MailMessage,
+    cursor: MailCursor,
+  ): Promise<number> {
+    let mail: ParsedMail;
+    try {
+      mail = await readMail(source);
+    } catch (error: unknown) {
+      // One bad message must not hold up the ones after it.
+      this.#report(error);
+      return 0;
+    }
+    const headers = mail.headerLines
+      .filter(({ key }) => RECIPIENT_HEADERS.includes(key))
+      .map(({ line }) => line)
+      .join("\n");
+    const { secrets } = this.#taken(cursor);
+    const addresses = this.#addressed(pattern, headers).filter(
+      ({ secret }) => !secrets.includes(secret),
+    );
+    let added = 0;
+    const failures: unknown[] = [];
+    for (const address of addresses) {
+      try {
+        await this.#deliver(address, mail, isCut, cursor);
+        added += 1;
+      } catch (error: unknown) {
+        this.#report(error);
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      const taken = this.#taken(cursor);
+      this.#note({ ...taken, tries: taken.tries + 1 });
+      if (taken.tries + 1 < MAX_TRIES) {
+        throw new Error("An email could not be kept; it will be tried again", {
+          cause: failures[0],
+        });
+      }
+    }
+    return added;
+  }
+
+  /** Keep a message's files and add its task, or neither. */
+  async #deliver(
+    address: MailAddressRecord,
+    mail: ParsedMail,
+    isCut: boolean,
+    cursor: MailCursor,
+  ): Promise<void> {
+    const { attachments, leftOut } = await this.#keepFiles(
+      address.userId,
+      mail,
+    );
+    try {
+      const description = descriptionOf(mail, isCut, leftOut);
+      this.#add(address, lineOf(mail), description, attachments, cursor);
+    } catch (error: unknown) {
+      await this.#files.discard(attachments);
+      throw error;
+    }
+  }
+
+  /**
+   * Add a message's task with its files, and note that this address has it. All of it is kept
+   * or none, so a message read again after the server stopped is never taken twice.
+   */
+  #add(
+    { userId, projectId, secret }: MailAddressRecord,
+    line: string,
+    description: string,
+    attachments: readonly Attachment[],
+    cursor: MailCursor,
+  ): void {
     const state = this.#workspace.state(userId);
-    const line = lineOf(mail);
     const place =
-      projectId !== null && canAddTo(state, projectId) ? { projectId } : {};
-    const rest = {
-      ...place,
-      description: cut((mail.text ?? "").trim(), MAX_DESCRIPTION),
+      projectId !== null && canAddTo(state, projectId)
+        ? projectId
+        : inboxOf(state)?.id;
+    const add = (words: { line: string } | { title: string }): void => {
+      this.#workspace.atomically(() => {
+        const { id } = this.#api.addTask(userId, {
+          ...words,
+          description,
+          // Always named, so that whoever writes the subject cannot choose another project.
+          ...(place === undefined ? {} : { projectId: place }),
+        });
+        this.#workspace.act(userId, (now) =>
+          addComment(
+            { state: now, now: this.#clock.now(), newId: randomUUID },
+            { kind: "task", id },
+            "",
+            attachments,
+          ),
+        );
+        const taken = this.#taken(cursor);
+        this.#note({ ...taken, secrets: [...taken.secrets, secret] });
+      });
     };
     try {
-      return this.#api.addTask(userId, { line, ...rest }).id;
+      add({ line });
     } catch (error: unknown) {
       if (!(error instanceof HttpError)) {
         throw error;
       }
       // A line such as "tomorrow" has no title left; keep the subject as it is.
-      return this.#api.addTask(userId, { title: line, ...rest }).id;
+      add({ title: line });
     }
   }
 
-  /** Attach a message's files to its task, leaving out pictures that are part of the text. */
-  async #attach(
-    userId: string,
-    taskId: string,
-    mail: ParsedMail,
-  ): Promise<void> {
-    const files = mail.attachments
-      .filter(({ related, size }) => !related && size > 0)
-      .slice(0, MAX_FILES);
+  /** Keep a message's files, leaving out pictures that are part of the text. */
+  async #keepFiles(userId: string, mail: ParsedMail): Promise<Kept> {
     const attachments: Attachment[] = [];
+    const leftOut: string[] = [];
+    const files = mail.attachments.filter(({ related }) => !related);
     for (const { filename, contentType, content } of files) {
       const name = filename ?? "Attachment";
-      attachments.push(
-        await this.#files.save(userId, name, contentType, content),
-      );
+      if (attachments.length === MAX_FILES) {
+        leftOut.push(name);
+        continue;
+      }
+      try {
+        attachments.push(
+          await this.#files.save(userId, name, contentType, content),
+        );
+      } catch (error: unknown) {
+        leftOut.push(name);
+        if (!(error instanceof HttpError)) {
+          this.#report(error);
+        }
+      }
     }
-    this.#workspace.act(userId, (state) =>
-      addComment(
-        { state, now: this.#clock.now(), newId: randomUUID },
-        { kind: "task", id: taskId },
-        "",
-        attachments,
-      ),
-    );
+    return { attachments, leftOut };
   }
 }

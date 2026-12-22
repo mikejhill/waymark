@@ -30,10 +30,22 @@ export interface BackupReport {
   readonly keep: number;
   /** Newest first. */
   readonly backups: readonly Backup[];
+  /** How many attached files the newest one lacks. */
+  readonly missing: number;
+  /** Why the last attempt since the server started failed, or the folder cannot be read. */
+  readonly problem: string | null;
 }
 
 const NAME = /^waymark-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.db$/;
 const PARTIAL = ".partial";
+
+/** What an attached file is stored as. Anything else in the folder is someone's own. */
+const FILE = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
+
+/** What an error says. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /** A little under a day, so that an hourly check keeps to about the same time. */
 const INTERVAL_MS = 23.5 * 60 * 60 * 1000;
@@ -54,18 +66,54 @@ export class BackupService {
   readonly #store: SqliteStore;
   readonly #options: BackupOptions;
   readonly #clock: Clock;
+  readonly #onMissing: (files: readonly string[]) => void;
   #running: Promise<Backup> | null = null;
+  #problem: string | null = null;
 
-  constructor(store: SqliteStore, options: BackupOptions, clock: Clock) {
+  /**
+   * Create the service.
+   * @param store - The database to copy.
+   * @param options - Where backups go, and how many to keep.
+   * @param clock - The time source.
+   * @param onMissing - Told which files a new backup lacks, because the server had lost them.
+   */
+  constructor(
+    store: SqliteStore,
+    options: BackupOptions,
+    clock: Clock,
+    onMissing: (files: readonly string[]) => void,
+  ) {
     this.#store = store;
     this.#options = options;
     this.#clock = clock;
+    this.#onMissing = onMissing;
   }
 
   /** The backups there are. */
   async report(): Promise<BackupReport> {
     const { dir, keep } = this.#options;
-    return { dir, keep, backups: keep === 0 ? [] : await this.#list() };
+    let backups: Backup[] = [];
+    let missing = 0;
+    let problem = this.#problem;
+    try {
+      backups = keep === 0 ? [] : await this.#list();
+      const [newest] = backups;
+      missing =
+        newest === undefined ? 0 : (await this.#missingFrom(newest)).length;
+    } catch (error: unknown) {
+      problem ??= messageOf(error);
+    }
+    return { dir, keep, backups, missing, problem };
+  }
+
+  /** The attached files a backup should have but lacks: the server has their names, and nothing else. */
+  async #missingFrom({ name }: Backup): Promise<readonly string[]> {
+    const { dir } = this.#options;
+    const present = new Set(await namesIn(path.join(dir, "files")));
+    return fileIdsIn(path.join(dir, name)).filter(
+      // One that was removed since is not missed.
+      (id) => !present.has(id) && this.#store.findFile(id) !== null,
+    );
   }
 
   /** Make a backup when the last one is about a day old; returns it, or null when none was due. */
@@ -73,7 +121,7 @@ export class BackupService {
     if (this.#options.keep === 0) {
       return null;
     }
-    const [newest] = await this.#list();
+    const [newest] = await this.#noting(() => this.#list());
     const age =
       newest === undefined
         ? Infinity
@@ -93,10 +141,28 @@ export class BackupService {
         "Backups are turned off on this server",
       );
     }
-    this.#running ??= this.#make().finally(() => {
+    this.#running ??= this.#noting(async () => {
+      const backup = await this.#make();
+      const missing = await this.#missingFrom(backup);
+      if (missing.length > 0) {
+        this.#onMissing(missing);
+      }
+      this.#problem = null;
+      return backup;
+    }).finally(() => {
       this.#running = null;
     });
     return this.#running;
+  }
+
+  /** Do some work, and remember what went wrong for the report. */
+  async #noting<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error: unknown) {
+      this.#problem = messageOf(error);
+      throw error;
+    }
   }
 
   /** Backups by date, newest first. */
@@ -142,9 +208,16 @@ export class BackupService {
   /** Remove what an interrupted backup left behind. */
   async #clearPartial(): Promise<void> {
     const { dir } = this.#options;
-    for (const folder of [dir, path.join(dir, "files")]) {
+    const folders = [
+      [dir, NAME],
+      [path.join(dir, "files"), FILE],
+    ] as const;
+    for (const [folder, whole] of folders) {
       for (const name of await namesIn(folder)) {
-        if (name.endsWith(PARTIAL)) {
+        if (
+          name.endsWith(PARTIAL) &&
+          whole.test(name.slice(0, -PARTIAL.length))
+        ) {
           await rm(path.join(folder, name), { force: true });
         }
       }
@@ -164,7 +237,7 @@ export class BackupService {
         );
       } catch (error: unknown) {
         if (isMissing(error)) {
-          // Removed since the database was copied, so nothing points at it.
+          // Removed since the database was copied, or lost, which the report says.
           continue;
         }
         throw error;
@@ -185,7 +258,7 @@ export class BackupService {
     );
     const folder = path.join(dir, "files");
     for (const id of await namesIn(folder)) {
-      if (!named.has(id)) {
+      if (FILE.test(id) && !named.has(id)) {
         await rm(path.join(folder, id), { force: true });
       }
     }

@@ -5,6 +5,10 @@ import { createServer, type Server, type Socket } from "node:net";
 /** Serves messages over IMAP; the first has number 1. */
 export class ImapSource {
   validity = 7;
+  /** The size to claim for every message; its real one when null. */
+  size: number | null = null;
+  /** Whether several messages come newest first. */
+  isReversed = false;
   /** Every command received, without its tag. */
   readonly commands: string[] = [];
   readonly #messages: () => readonly string[];
@@ -78,9 +82,10 @@ export class ImapSource {
     const [, first = "1", star] = /FETCH (\d+)(:\*)?/i.exec(command) ?? [];
     const from = Math.min(Number(first), messages.length);
     const to = star === undefined ? from : messages.length;
-    return messages
+    const wanted = messages
       .map((message, index) => ({ message, uid: index + 1 }))
-      .filter(({ uid }) => uid >= from && uid <= to)
+      .filter(({ uid }) => uid >= from && uid <= to);
+    return (this.isReversed ? wanted.reverse() : wanted)
       .map(({ message, uid }) => {
         const header = /BODY\.PEEK\[(HEADER[^\]]*)\]/i.exec(command)?.[1];
         const section = header ?? "";
@@ -88,7 +93,7 @@ export class ImapSource {
           header === undefined
             ? message
             : message.slice(0, message.indexOf("\r\n\r\n") + 4);
-        const size = String(Buffer.byteLength(message));
+        const size = String(this.size ?? Buffer.byteLength(message));
         const length = String(Buffer.byteLength(body));
         return `* ${String(uid)} FETCH (UID ${String(uid)} RFC822.SIZE ${size} BODY[${section}] {${length}}\r\n${body})\r\n`;
       })

@@ -103,9 +103,9 @@ integration outside the tests.
 - Done: Waymark opens without a connection.
 - Done: the Trash lists projects, sections, and everything else that can be deleted, with
   the tasks that went along.
-- Keyboard and dialogs: only what is shown can be selected, dialogs hold the focus,
-  and shortcuts leave text fields and buttons alone.
-- Backups report missing files, and incoming email is never processed twice.
+- Done: only what is shown can be selected with the keyboard, dialogs hold the focus, and
+  shortcuts leave text fields and buttons alone.
+- Done: backups report missing files, and incoming email is never processed twice.
 - Records of applied changes have an end.
 - Push, email, calendar feeds, and imports tried against real services.
 - Mutation testing, as a regular report.

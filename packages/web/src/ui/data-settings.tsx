@@ -147,6 +147,31 @@ function Transfer(props: {
   );
 }
 
+/** What is wrong with the backups, if anything. */
+function BackupTrouble({
+  report: { missing, problem },
+}: {
+  readonly report: BackupReport;
+}): ReactElement | null {
+  const lines = [
+    ...(problem === null ? [] : [`Backups have a problem: ${problem}`]),
+    ...(missing === 0
+      ? []
+      : [
+          `The newest backup lacks ${counted(missing, "attached file")}. The next one adds what the server still has.`,
+        ]),
+  ];
+  return lines.length === 0 ? null : (
+    <div role="alert">
+      {lines.map((line) => (
+        <p key={line} className="error">
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** The server's backups, and a button to make one. */
 function Backups(props: {
   readonly state: WorkspaceState;
@@ -183,6 +208,7 @@ function Backups(props: {
             A copy of everyone&apos;s data is made each day, and the last{" "}
             {report.keep} are kept in <code>{report.dir}</code>.
           </p>
+          <BackupTrouble report={report} />
           {report.backups.length === 0 ? (
             <p>No backups yet.</p>
           ) : (

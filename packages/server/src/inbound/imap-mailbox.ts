@@ -2,22 +2,18 @@
 
 import { ImapFlow } from "imapflow";
 
-import type { Mailbox, MailCursor, MailVisitor } from "./mailbox.js";
+import { RECIPIENT_HEADERS } from "./address.js";
+import type {
+  Mailbox,
+  MailCursor,
+  MailMessage,
+  MailVisitor,
+} from "./mailbox.js";
 
 const TIMEOUT_MS = 30_000;
 
 /** Of larger messages, only the headers are read. */
 const MAX_BYTES = 35 * 1024 * 1024;
-
-/** Headers in which mail servers say who a message is for, Bcc and forwards included. */
-const RECIPIENT_HEADERS = [
-  "to",
-  "cc",
-  "delivered-to",
-  "envelope-to",
-  "x-original-to",
-  "x-forwarded-to",
-];
 
 /** A wanted message before it is read. */
 interface Found {
@@ -80,9 +76,9 @@ export class ImapMailbox implements Mailbox {
       }
       const { found, last } = await this.#scan(client, after.uid, visitor);
       for (const message of found) {
-        const source = await this.#read(client, message);
-        if (source !== null) {
-          await visitor.take(source, { validity, uid: message.uid });
+        const read = await this.#read(client, message);
+        if (read !== null) {
+          await visitor.take(read, { validity, uid: message.uid });
         }
       }
       return { validity, uid: last };
@@ -98,7 +94,7 @@ export class ImapMailbox implements Mailbox {
     const found: Found[] = [];
     let last = after;
     const range = `${String(after + 1)}:*`;
-    const query = { uid: true, size: true, headers: RECIPIENT_HEADERS };
+    const query = { uid: true, size: true, headers: [...RECIPIENT_HEADERS] };
     for await (const message of client.fetch(range, query, { uid: true })) {
       const { uid, size = 0, headers } = message;
       // With nothing new, the range still names the last message there is.
@@ -109,18 +105,24 @@ export class ImapMailbox implements Mailbox {
         }
       }
     }
+    // A server may answer in any order, but reading goes on from the last one taken.
+    found.sort((a, b) => a.uid - b.uid);
     return { found, last };
   }
 
   /** Read a message, or null when it was deleted in the meantime. */
-  async #read(client: ImapFlow, { uid, size }: Found): Promise<Buffer | null> {
+  async #read(
+    client: ImapFlow,
+    { uid, size }: Found,
+  ): Promise<MailMessage | null> {
+    const isCut = size > MAX_BYTES;
     const message = await client.fetchOne(
       String(uid),
-      size > MAX_BYTES ? { headers: true } : { source: true },
+      isCut ? { headers: true } : { source: true },
       { uid: true },
     );
-    return message === false
-      ? null
-      : (message.source ?? message.headers ?? null);
+    const source =
+      message === false ? undefined : (message.source ?? message.headers);
+    return source === undefined ? null : { source, isCut };
   }
 }

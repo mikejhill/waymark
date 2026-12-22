@@ -67,7 +67,13 @@ export class FakeServer implements Transport {
 
   /** No backups. */
   backups(): Promise<BackupReport> {
-    return Promise.resolve({ dir: "", keep: 0, backups: [] });
+    return Promise.resolve({
+      dir: "",
+      keep: 0,
+      backups: [],
+      missing: 0,
+      problem: null,
+    });
   }
 
   /** No backups. */

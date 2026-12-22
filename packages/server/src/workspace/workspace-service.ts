@@ -174,6 +174,7 @@ export class WorkspaceService {
   readonly #undelivered: (readonly [string, Notification])[] = [];
   /** What was recorded in the open transaction, for the watcher. */
   readonly #recorded: (readonly [string, readonly ActivityDraft[]])[] = [];
+  #isOpen = false;
   #deliver: Deliver = () => undefined;
   #watch: Watch = () => undefined;
 
@@ -271,9 +272,16 @@ export class WorkspaceService {
     });
   }
 
-  /** Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. */
+  /**
+   * Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. Inside
+   * another one it is a part of that, so its failure must not be caught in between.
+   */
   atomically<T>(work: () => T): T {
+    if (this.#isOpen) {
+      return work();
+    }
     let result: T;
+    this.#isOpen = true;
     try {
       result = this.#store.transaction(() => {
         const value = work();
@@ -287,6 +295,8 @@ export class WorkspaceService {
       this.#undelivered.length = 0;
       this.#recorded.length = 0;
       throw error;
+    } finally {
+      this.#isOpen = false;
     }
     for (const [userId, notification] of this.#undelivered.splice(0)) {
       this.#deliver(userId, [notification]);
