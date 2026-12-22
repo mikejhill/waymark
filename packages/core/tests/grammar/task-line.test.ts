@@ -28,6 +28,7 @@ describe("dates and times", () => {
     ["Buy milk this weekend", "2026-12-19"],
     ["Buy milk next weekend", "2026-12-26"],
     ["Buy milk in 3 days", "2026-12-20"],
+    ["Buy milk in 1000 days", "2029-09-12"],
     ["Buy milk in a week", "2026-12-24"],
     ["Buy milk in 2 months", "2027-02-17"],
     ["Buy milk 2 weeks from now", "2026-12-31"],

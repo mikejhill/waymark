@@ -131,7 +131,7 @@ describe("CSV tables", () => {
     expect(water).toMatchObject({
       priority: 1,
       labels: ["green", "daily-job"],
-      description: "All of them",
+      description: "All of them\nTime zone: Europe/Berlin",
       due: { date: "2027-03-02", time: "09:00", recurrence: { interval: 2 } },
       reminders: [{ kind: "before", minutes: 30 }],
       completedAt: null,
@@ -143,6 +143,35 @@ describe("CSV tables", () => {
       completedAt: "2027-03-01T08:00:00.000Z",
     });
     expect(think).toMatchObject({ due: null, description: "Due: soon" });
+  });
+
+  it("keep times and reminders they cannot read as text", () => {
+    const row = (due: string, reminder: string): string =>
+      `Title,List Name,Due Date,Reminder\nT,Home,${due},${reminder}\n`;
+    expect(only("x.csv", row("2027-01-15 09:75", "-PT30M"))).toMatchObject({
+      due: null,
+      reminders: [],
+      description: "Due: 2027-01-15 09:75\nReminders: -PT30M",
+    });
+    expect(
+      only("x.csv", row("2027-01-15 09:15", "-PT3600S -PT90S")),
+    ).toMatchObject({
+      due: { date: "2027-01-15", time: "09:15" },
+      reminders: [{ kind: "before", minutes: 60 }],
+      description: "Reminders: -PT90S",
+    });
+    expect(only("x.csv", row("2027-01-15T09:15:00+99:99", ""))).toMatchObject({
+      due: null,
+      description: "Due: 2027-01-15T09:15:00+99:99",
+    });
+  });
+
+  it("move times from the time zone they name", () => {
+    const task = only(
+      "x.csv",
+      "Title,List Name,Due Date,Timezone\nT,Home,2027-03-04 15:00,Europe/Berlin\n",
+    );
+    expect(task.due).toMatchObject({ date: "2027-03-04", time: "09:00" });
   });
 
   it("find parents by title, and put their sub-tasks with them", () => {
@@ -191,6 +220,7 @@ describe("a Trello board", () => {
       },
       { id: "c3", idList: "l1", name: "Gone", closed: true, pos: 2 },
       { id: "c4", idList: "l3", name: "Also gone", pos: 2 },
+      { id: "c5", idList: "l9", name: "Stray", pos: 3 },
     ],
     checklists: [
       {
@@ -230,6 +260,7 @@ describe("a Trello board", () => {
   it("keeps its lists, cards, checklists, and comments, but nothing archived", () => {
     const archive = read("export.json", JSON.stringify(board));
     expect(outline(archive)).toEqual([
+      "Boat / -: Stray",
       "Boat / Doing: Paint",
       "Boat / Doing: > Buy",
       "Boat / Doing: > > Paint pot",
@@ -238,7 +269,7 @@ describe("a Trello board", () => {
       "Boat / Done: Sand",
       "Boat / Done: > Rough",
     ]);
-    const [paint, buy, pot, brush, , sand] = archive.entities.task;
+    const [, paint, buy, pot, brush, , sand] = archive.entities.task;
     expect(paint).toMatchObject({
       description: "Blue\nshade: https://example.com/blue",
       labels: ["red", "Big-job"],
@@ -303,7 +334,7 @@ describe("iCalendar to-dos", () => {
       "reminders.ics",
       todo(
         "UID:1",
-        'DUE;TZID="Europe/Berlin:x":20270304T090000',
+        'DUE;TZID="Home: x":20270304T090000',
         "DESCRIPTION:Line one\\nline two\\, and a lo",
         " ng one",
         "CATEGORIES:home,a\\,b",
@@ -313,17 +344,109 @@ describe("iCalendar to-dos", () => {
         "BEGIN:VALARM",
         "DESCRIPTION:Alarm",
         "URL:nope",
+        "TRIGGER:-PT15M",
         "END:VALARM",
+        "BEGIN:VALARM",
+        "TRIGGER:PT5M",
+        "END:VALARM",
+        "LOCATION:Attic",
       ),
     );
     expect(task).toMatchObject({
       title: "It",
-      description: "Line one\nline two, and a long one",
+      description:
+        "Line one\nline two, and a long one\nTime zone: Home: x\nReminders: PT5M\nLocation: Attic",
+      reminders: [{ kind: "before", minutes: 15 }],
       labels: ["home", "a,b"],
       priority: 2,
       due: { date: "2027-03-04", time: "09:00" },
       completedAt: "2027-03-01T10:15:00.000Z",
     });
+  });
+
+  it("move times from their own time zone, and keep the days they leave out", () => {
+    const task = only(
+      "x.ics",
+      todo(
+        "DTSTART;TZID=Europe/Berlin:20270301T080000",
+        "DUE;TZID=/example.org/Europe/Berlin:20270304T150000",
+        "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        "EXDATE;TZID=Europe/Berlin:20270311T150000,20270318T150000",
+        "EXDATE;VALUE=DATE:20270325",
+        "RDATE;VALUE=DATE:20270326",
+        "BEGIN:VALARM",
+        "TRIGGER:-PT3600S",
+        "END:VALARM",
+        "BEGIN:VALARM",
+        "TRIGGER;RELATED=END:-P1W",
+        "END:VALARM",
+      ),
+    );
+    expect(task.due).toMatchObject({ date: "2027-03-04", time: "09:00" });
+    expect(task.due?.recurrence?.frequency).toBe("week");
+    expect(task.description.split("\n")).toEqual([
+      "Time zone: Europe/Berlin",
+      "Except: 2027-03-11 09:00, 2027-03-18 10:00, 2027-03-25",
+      "Also: 2027-03-26",
+      "Starts: 2027-03-01 02:00",
+      "Alarms: -PT3600S",
+    ]);
+    expect(task.reminders).toEqual([{ kind: "before", minutes: 10_080 }]);
+  });
+
+  it("say when a rule names a weekday that is another one here", () => {
+    const task = only(
+      "x.ics",
+      todo("DUE;TZID=Asia/Tokyo:20270305T080000", "RRULE:FREQ=WEEKLY;BYDAY=FR"),
+    );
+    expect(task).toMatchObject({
+      due: { date: "2027-03-04", time: "18:00", recurrence: null },
+      description: "Repeats: FREQ=WEEKLY;BYDAY=FR\nTime zone: Asia/Tokyo",
+    });
+    const utc = todo("DUE:20270305T020000Z", "RRULE:FREQ=WEEKLY;BYDAY=FR");
+    expect(only("x.ics", utc)).toMatchObject({
+      due: { date: "2027-03-04", time: "21:00", recurrence: null },
+      description: "Repeats: FREQ=WEEKLY;BYDAY=FR\nTime zone: UTC",
+    });
+    const long = todo(`DUE;TZID=${"a".repeat(100_000)}:20270305T020000`);
+    expect(only("x.ics", long).due?.time).toBe("02:00");
+  });
+
+  it("say when they start at the same time of day in another time zone", () => {
+    const task = only(
+      "x.ics",
+      todo(
+        "DTSTART;TZID=Europe/Berlin:20270304T090000",
+        "DUE;TZID=America/New_York:20270304T090000",
+      ),
+    );
+    expect(task.description).toBe("Starts: 2027-03-04 03:00");
+  });
+
+  it("are inside their parents only, and events count as left out", () => {
+    const source = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "SUMMARY:Party",
+      "END:VEVENT",
+      "BEGIN:VTODO",
+      "UID:a",
+      "SUMMARY:Plan",
+      "RELATED-TO;RELTYPE=CHILD:b",
+      "END:VTODO",
+      "BEGIN:VTODO",
+      "UID:b",
+      "SUMMARY:Invite",
+      "RELATED-TO;RELTYPE=SIBLING:c",
+      "RELATED-TO:a",
+      "END:VTODO",
+      "END:VCALENDAR",
+    ].join("\n");
+    expect(outline(read("x.ics", source))).toEqual([
+      "x / -: Plan",
+      "x / -: > Invite",
+    ]);
+    expect(readForeign("x.ics", source, CONTEXT).skipped).toBe(1);
   });
 
   it.each([
@@ -396,6 +519,37 @@ describe("what does not fit", () => {
     expect(only("x.ics", todo().replace("SUMMARY:It", "X:y")).title).toBe(
       "Untitled",
     );
+  });
+
+  it("goes on in comments when a description is too long", () => {
+    const words = Array.from({ length: 6000 }, (_, n) => `n${String(n)}`).join(
+      " ",
+    );
+    const { entities } = read(
+      "x.csv",
+      `Title,List Name,Notes\nT,Home,${words}\n`,
+    );
+    const texts = [
+      entities.task[0]?.description,
+      ...entities.comment
+        .toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+        .map(({ body }) => body),
+    ];
+    expect(texts.length).toBeGreaterThan(3);
+    expect(new Set(entities.comment.map((c) => c.createdAt)).size).toBe(
+      entities.comment.length,
+    );
+    expect(texts.join(" ")).toBe(words);
+  });
+
+  it("is named in the description when a task has more labels than it can hold", () => {
+    const names = Array.from({ length: 52 }, (_, n) => `l${String(n)}`);
+    const task = only(
+      "x.csv",
+      `Title,List Name,Tags\nT,Home,"${names.join(",")}"\n`,
+    );
+    expect(task.labels).toHaveLength(50);
+    expect(task.description).toBe("Labels: l50, l51");
   });
 
   it.each(["{", "[]", '{"kind":"other"}'])("is turned down: %s", (json) => {

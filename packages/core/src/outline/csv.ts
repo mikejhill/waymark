@@ -220,6 +220,8 @@ function byColumn(
 
 /** A cell that says one part of a task, as the phrase a task line would use for it. */
 interface Phrase {
+  /** The part it says. */
+  readonly kind: TokenKind;
   readonly name: string;
   readonly cell: string;
   readonly phrase: string;
@@ -238,23 +240,25 @@ function phrasesOf(cells: Cells): Phrase[] {
   const minutes = (cell: string): string =>
     /^\d+$/.test(cell) ? `${cell}m` : cell;
   const one = (
-    name: string,
+    kind: TokenKind,
     cell: string,
     phrase: (cell: string) => string,
-  ): Phrase[] => (cell === "" ? [] : [{ name, cell, phrase: phrase(cell) }]);
+    name = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`,
+  ): Phrase[] =>
+    cell === "" ? [] : [{ kind, name, cell, phrase: phrase(cell) }];
   return [
-    ...one("Date", cells.date, (cell) => cell),
-    ...one("Deadline", cells.deadline, (cell) => `{${cell}}`),
-    ...one("Duration", cells.duration, (cell) => `for ${minutes(cell)}`),
-    ...one("Priority", cells.priority, (cell) =>
+    ...one("due", cells.date, (cell) => cell, "Date"),
+    ...one("deadline", cells.deadline, (cell) => `{${cell}}`),
+    ...one("duration", cells.duration, (cell) => `for ${minutes(cell)}`),
+    ...one("priority", cells.priority, (cell) =>
       /^\d/.test(cell) ? `p${cell}` : cell.toLowerCase(),
     ),
-    ...one("Assignee", cells.assignee, (cell) => `+${cell}`),
+    ...one("assignee", cells.assignee, (cell) => `+${cell}`),
     ...listIn(cells.reminders, /;/).flatMap((item) =>
-      one("Reminder", item, (cell) => `!${minutes(cell.replace(/^!/, ""))}`),
+      one("reminder", item, (cell) => `!${minutes(cell.replace(/^!/, ""))}`),
     ),
     ...listIn(cells.labels, /[\s,;]+/).flatMap((item) =>
-      one("Label", item, (cell) => `@${cell.replace(/^@/, "")}`),
+      one("label", item, (cell) => `@${cell.replace(/^@/, "")}`),
     ),
   ];
 }
@@ -270,6 +274,35 @@ function merged(first: TaskDraft, second: TaskDraft): TaskDraft {
     assigneeName: first.assigneeName ?? second.assigneeName,
     labels: [...first.labels, ...second.labels],
     reminders: [...first.reminders, ...second.reminders],
+  };
+}
+
+/** Whether a cell says something about its own column and nothing else. */
+function saysOnly(kind: TokenKind, part: TaskDraft): boolean {
+  const kinds = part.tokens.map((token) => token.kind);
+  return (
+    part.title === "" &&
+    kinds.length > 0 &&
+    kinds.every((found) => found === kind)
+  );
+}
+
+/** Only what a cell says about its own column. A date with `2pm-4pm` also says how long. */
+function about(kind: TokenKind, part: TaskDraft): TaskDraft {
+  const own = <T>(wanted: TokenKind, value: T, none: T): T =>
+    wanted === kind ? value : none;
+  return {
+    ...part,
+    due: own("due", part.due, null),
+    deadline: own("deadline", part.deadline, null),
+    durationMinutes:
+      kind === "duration" || (kind === "due" && saysOnly(kind, part))
+        ? part.durationMinutes
+        : null,
+    priority: own("priority", part.priority, null),
+    assigneeName: own("assignee", part.assigneeName, null),
+    labels: own("label", part.labels, []),
+    reminders: own("reminder", part.reminders, []),
   };
 }
 
@@ -304,11 +337,12 @@ function taskFrom(
   );
   let draft = parseTaskLine(starred ? `* ${title}` : title, context);
   const unread: string[] = [];
-  for (const { name, cell, phrase } of phrasesOf(cells)) {
+  for (const { kind, name, cell, phrase } of phrasesOf(cells)) {
     const part = parseTaskLine(phrase, context);
     if (part.title === "") {
-      draft = merged(draft, part);
-    } else {
+      draft = merged(draft, about(kind, part));
+    }
+    if (!saysOnly(kind, part)) {
       unread.push(`${name}: ${cell}`);
     }
   }

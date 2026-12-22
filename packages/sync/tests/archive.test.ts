@@ -291,4 +291,109 @@ describe("importing", () => {
       { day: "2026-12-01", projectId: null, count: 3 },
     ]);
   });
+
+  it("tells things of different kinds with one id apart", () => {
+    const inbox = inboxId(seeded());
+    const old = built([
+      put({
+        kind: "project",
+        value: project({ id: "same", name: "Trip" }),
+      }),
+      put({
+        kind: "task",
+        value: task({ id: inbox, title: "pack", projectId: inbox }),
+      }),
+      put({
+        kind: "task",
+        value: task({ id: "same", title: "hat", projectId: "same" }),
+      }),
+    ]);
+    const before = seeded();
+    const after = imported(before, archived(old));
+    const tasks = added(before, after, "task");
+    const trip = added(before, after, "project").find(
+      ({ name }) => name === "Trip",
+    );
+    expect(tasks.find(({ title }) => title === "pack")?.projectId).toBe(inbox);
+    expect(tasks.find(({ title }) => title === "hat")?.projectId).toBe(
+      trip?.id,
+    );
+  });
+
+  it("turns down two things of one kind with the same id", () => {
+    const archive = archived(seeded());
+    const [first] = archive.entities.project;
+    const twice = {
+      ...archive,
+      entities: { ...archive.entities, project: [first, first] },
+    };
+    expect(archiveSchema.safeParse(twice).error?.issues[0]).toMatchObject({
+      path: ["entities", "project"],
+      message: "two have the same id",
+    });
+  });
+
+  it("keeps tasks whose project is missing in the Inbox, and counts what has no place", () => {
+    const archive = archived(seeded());
+    const comment: Comment = {
+      ...BASE,
+      id: "lost",
+      taskId: "nowhere",
+      projectId: null,
+      body: "Hello",
+      attachments: [],
+    };
+    const lost = {
+      ...archive,
+      entities: {
+        ...archive.entities,
+        section: [section({ id: "s", name: "S", projectId: "nowhere" })],
+        task: [
+          task({ id: "a", title: "a", projectId: "nowhere", sectionId: "s" }),
+          task({ id: "b", title: "b", projectId: "nowhere", parentId: "a" }),
+          task({ id: "c", title: "c", parentId: "a" }),
+        ],
+        comment: [comment],
+      },
+    };
+    const before = seeded();
+    const after = imported(before, lost);
+    const tasks = new Map(
+      added(before, after, "task").map((item) => [item.title, item]),
+    );
+    const inbox = inboxId(before);
+    expect(tasks.get("a")).toMatchObject({ projectId: inbox, sectionId: null });
+    expect(tasks.get("b")?.parentId).toBe(tasks.get("a")?.id);
+    expect(tasks.has("c")).toBe(true);
+    expect(planned(before, lost).skipped).toBe(2);
+  });
+
+  it("goes on in a second comment when a writer's name makes one too long", () => {
+    const start = built([
+      put({ kind: "task", value: task({ id: "t", title: "t" }) }),
+    ]);
+    const comment: Comment = {
+      ...BASE,
+      id: "long",
+      taskId: "t",
+      projectId: null,
+      body: "word ".repeat(2999).trim(),
+      authorId: "robin",
+      attachments: [],
+    };
+    const reply: Comment = { ...comment, id: "next", body: "Yes" };
+    const old = [comment, reply].reduce(
+      (state, entity) =>
+        withChange(state, { kind: "comment", id: entity.id, entity }),
+      start,
+    );
+    const after = imported(seeded(), archived(old));
+    const bodies = [...after.comment.values()]
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
+      .map(({ body }) => body);
+    expect(bodies).toHaveLength(3);
+    expect(bodies.join(" ")).toBe(
+      `**Someone else:** ${comment.body} **Someone else:** Yes`,
+    );
+  });
 });

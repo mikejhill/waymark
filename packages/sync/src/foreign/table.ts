@@ -93,15 +93,37 @@ function completedAt(row: Row): string | null {
   return at !== "" || done ? at : null;
 }
 
-/** The task a line describes. */
-function taskOf(row: Row, index: number, zone: TimeZone): ForeignTask {
+/** When a line's task is due, and its reminders, with what could not be read in words. */
+function datesOf(
+  row: Row,
+  zone: TimeZone,
+): Pick<ForeignTask, "due" | "reminders"> & { readonly unread: string } {
   const allDay = row("allDay").toLowerCase() === "true";
   const { due, unread } = readDue(firstOf(row("due"), row("start")) ?? "", {
     // A whole day is the one it was where the task was made.
-    zone: allDay ? zoneNamed(row("zone"), zone) : zone,
+    zone: allDay ? (zoneNamed(row("zone")) ?? zone) : zone,
+    named: allDay ? "" : row("zone"),
     allDay,
     rule: row("repeat"),
   });
+  const written = row("reminders");
+  if (due === null) {
+    const reminders = written === "" ? "" : `Reminders: ${written}`;
+    return { due, reminders: [], unread: below(unread, [reminders]) };
+  }
+  const read = readReminders(
+    written.split(/[\s,]+/).filter((item) => item !== ""),
+  );
+  return {
+    due,
+    reminders: read.reminders,
+    unread: below(unread, [read.unread]),
+  };
+}
+
+/** The task a line describes. */
+function taskOf(row: Row, index: number, zone: TimeZone): ForeignTask {
+  const { due, reminders, unread } = datesOf(row, zone);
   const assignee = row("assignee");
   const id = firstOf(row("id")) ?? `line ${String(index)}`;
   return {
@@ -115,7 +137,7 @@ function taskOf(row: Row, index: number, zone: TimeZone): ForeignTask {
     priority: PRIORITIES.get(row("priority").toLowerCase()) ?? 4,
     labels: row("labels").split(","),
     due,
-    reminders: due === null ? [] : readReminders(row("reminders")),
+    reminders,
     completedAt: completedAt(row),
   };
 }

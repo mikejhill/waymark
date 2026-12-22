@@ -20,8 +20,8 @@ export interface DataActions {
 }
 
 /** A count with its noun. */
-function counted(count: number, noun: string): string {
-  return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+function counted(count: number, noun: string, plural = `${noun}s`): string {
+  return `${String(count)} ${count === 1 ? noun : plural}`;
 }
 
 /** What an import added, in words. */
@@ -33,11 +33,19 @@ export function summaryText(added: ImportSummary): string {
     ...(added.files === 0 ? [] : [counted(added.files, "file")]),
   ];
   const last = parts.pop() ?? "";
-  const unread =
-    added.skipped === 0
-      ? ""
-      : `. ${counted(added.skipped, "line")} could not be read`;
-  return `Added ${parts.join(", ")}${parts.length > 1 ? "," : ""} and ${last}${unread}`;
+  return `Added ${parts.join(", ")}${parts.length > 1 ? "," : ""} and ${last}`;
+}
+
+/** What an import left out, a line for each reason. */
+export function leftOut(added: ImportSummary): string[] {
+  return [
+    ...added.unread.map(({ name, reason }) => `${name}: ${reason}`),
+    ...(added.skipped === 0
+      ? []
+      : [
+          `${counted(added.skipped, "line or item", "lines or items")} that held no task, or belonged to nothing in the file`,
+        ]),
+  ];
 }
 
 /** A size in the largest unit that keeps it above 1. */
@@ -58,14 +66,17 @@ function Transfer(props: {
   const { userId, data, onError } = props;
   const waiting = useSyncStatus().queued;
   const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useState<readonly string[]>([]);
   const add = (file: File): void => {
     setBusy(true);
+    setLeft([]);
     onError(null);
     data
       .import(file)
       .then(
         (added) => {
           notify(summaryText(added));
+          setLeft(leftOut(added));
         },
         (problem: unknown) => {
           onError(problem instanceof Error ? problem.message : "Try again.");
@@ -122,6 +133,16 @@ function Transfer(props: {
           Importing…
         </p>
       ) : null}
+      {left.length === 0 ? null : (
+        <div role="status">
+          <h4>Left Out</h4>
+          <ul className="left-out">
+            {left.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

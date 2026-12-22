@@ -130,10 +130,11 @@ export function parseOrdinal(word: string): number | null {
   return match === null ? null : Number(match[1]);
 }
 
-/** Parse a positive whole number, or `a` / `an` as one. */
-export function parseCount(word: string): number | null {
+/** Parse a positive whole number up to `most`, or `a` / `an` as one. */
+export function parseCount(word: string, most = 999): number | null {
   if (word === "a" || word === "an") {
     return 1;
   }
-  return /^\d{1,3}$/.test(word) && Number(word) > 0 ? Number(word) : null;
+  const count = /^\d{1,6}$/.test(word) ? Number(word) : 0;
+  return count > 0 && count <= most ? count : null;
 }

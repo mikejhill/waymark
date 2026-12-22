@@ -98,7 +98,7 @@ integration outside the tests.
   advances once; typed weeks start on the calendar's first day.
 - Done: queries and Today follow the account's time zone everywhere; a query error
   shows where the mistake is.
-- Imports keep or report every row: time zones and excluded dates in calendar files,
+- Done: imports keep or report every row: time zones and excluded dates in calendar files,
   missing references, unreadable files, and deadlines in templates.
 - Waymark opens without a connection.
 - The Trash lists projects, sections, and the other containers, not only tasks.

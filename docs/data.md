@@ -67,6 +67,8 @@ changes it, so importing a file twice makes two copies.
 - The Inbox's tasks go to your Inbox.
 - Trash, history, notifications, and who shares what stay behind. You own what you import.
 - Comments by other people start with their name.
+- A task whose project is not in the file goes to your Inbox. Sections, folders, and comments
+  that belong to nothing in the file are left out, and Settings says how many.
 
 To bring lists from another app, see [moving to Waymark](moving.md).
 

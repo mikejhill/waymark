@@ -1884,6 +1884,19 @@ test("UX-41 lists from another task manager come over in one file", async ({
     ),
   });
   await expect(guest.getByText("Added 3 tasks and 1 project")).toBeVisible();
+  await expect(data.getByText("Left Out")).toHaveCount(0);
+
+  // What did not come over is said, and stays to be read.
+  await picker.setInputFiles({
+    name: "shed.ics",
+    mimeType: "text/calendar",
+    buffer: Buffer.from(
+      "BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VEVENT\nBEGIN:VTODO\nSUMMARY:Oil the door\nEND:VTODO\nEND:VCALENDAR",
+    ),
+  });
+  await expect(data.getByRole("status")).toContainText(
+    "1 line or item that held no task",
+  );
   await guest.getByRole("link", { name: "Greenhouse" }).click();
   const section = guest.getByRole("region", { name: "To Build" });
   await expect(section.locator("li.task")).toHaveCount(3);

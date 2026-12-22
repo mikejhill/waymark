@@ -1,20 +1,21 @@
 /** @file Turns lists from another task manager into an archive, which is then imported like any other. */
 
-import { keyBetween, type Project, type Task } from "@waymark/core";
+import {
+  compareKeys,
+  keyBetween,
+  type Project,
+  type Task,
+} from "@waymark/core";
 
 import { ARCHIVE_VERSION, archiveSchema, type Archive } from "../archive.js";
+import { inPieces } from "../pieces.js";
+import { MAX_COMMENT } from "../schemas.js";
 import { MAX_TASK_DEPTH } from "../validate.js";
-import {
-  below,
-  type ForeignComment,
-  type ForeignList,
-  type ForeignTask,
-} from "./list.js";
+import { below, type ForeignList, type ForeignTask } from "./list.js";
 
 const MAX_NAME = 120;
 const MAX_TITLE = 500;
 const MAX_DESCRIPTION = 16_000;
-const MAX_COMMENT = 15_000;
 const MAX_LABEL = 60;
 const MAX_LABELS = 50;
 const MAX_REMINDERS = 20;
@@ -146,7 +147,9 @@ class Builder {
     return this.#project({
       parentId: folder === null ? null : this.#folder(folder),
       name: nameFrom(name),
-      description: description.slice(0, MAX_DESCRIPTION),
+      description: below(name.trim().length > MAX_NAME ? name : "", [
+        description,
+      ]).slice(0, MAX_DESCRIPTION),
     });
   }
 
@@ -186,13 +189,23 @@ class Builder {
     return label.name;
   }
 
-  /** Names as labels. */
-  #labelled(names: readonly string[]): string[] {
-    const labels = names
-      .map(labelName)
-      .filter((name) => name !== "")
-      .map((name) => this.#label(name));
-    return [...new Set(labels)].slice(0, MAX_LABELS);
+  /** Names as labels, and those that are too many for one task. */
+  #labelled(names: readonly string[]): {
+    readonly labels: readonly string[];
+    readonly more: readonly string[];
+  } {
+    const labels = [
+      ...new Set(
+        names
+          .map(labelName)
+          .filter((name) => name !== "")
+          .map((name) => this.#label(name)),
+      ),
+    ];
+    return {
+      labels: labels.slice(0, MAX_LABELS),
+      more: labels.slice(MAX_LABELS),
+    };
   }
 
   /** Add a list. */
@@ -223,17 +236,23 @@ class Builder {
   ): void {
     const title = task.title.trim().replace(/\s+/g, " ");
     const tooLong = title.length > MAX_TITLE;
+    const { labels, more } = this.#labelled(task.labels);
+    // What is too long for the description goes on in comments.
+    const [description = "", ...rest] = inPieces(
+      below(tooLong ? title : "", [
+        task.description.trim(),
+        more.length === 0 ? "" : `Labels: ${more.join(", ")}`,
+      ]),
+      MAX_DESCRIPTION,
+    );
     this.#tasks.push({
       ...this.#base(),
       ...position,
       title: title === "" ? "Untitled" : title.slice(0, MAX_TITLE),
-      description: below(tooLong ? title : "", [task.description.trim()]).slice(
-        0,
-        MAX_DESCRIPTION,
-      ),
+      description,
       order: this.#next(),
       priority: task.priority,
-      labels: this.#labelled(task.labels),
+      labels,
       due: task.due,
       deadline: task.deadline,
       durationMinutes: task.durationMinutes,
@@ -246,21 +265,33 @@ class Builder {
       completionCount: 0,
       collapsed: false,
     });
-    for (const comment of task.comments) {
-      this.#comment(position.id, comment);
-    }
+    this.#comment(position.id, [
+      ...rest.map((body) => ({ body, at: this.#now })),
+      ...task.comments
+        .map(({ body, at }) => ({ body, at: timestamp(at, this.#now) }))
+        .sort((a, b) => compareKeys(a.at, b.at)),
+    ]);
   }
 
-  /** Add a comment. */
-  #comment(taskId: string, { body, at }: ForeignComment): void {
-    this.#comments.push({
-      ...this.#base(),
-      createdAt: timestamp(at, this.#now),
-      taskId,
-      projectId: null,
-      body: body.trim().slice(0, MAX_COMMENT),
-      attachments: [],
-    });
+  /** Add comments in order, each as many as it takes, and none at the same moment as another. */
+  #comment(
+    taskId: string,
+    comments: readonly { readonly body: string; readonly at: string }[],
+  ): void {
+    let last = 0;
+    for (const { body, at } of comments) {
+      for (const piece of inPieces(body.trim(), MAX_COMMENT)) {
+        last = Math.max(Date.parse(at), last + 1);
+        this.#comments.push({
+          ...this.#base(),
+          createdAt: new Date(last).toISOString(),
+          taskId,
+          projectId: null,
+          body: piece,
+          attachments: [],
+        });
+      }
+    }
   }
 
   /** Everything that was added. */
