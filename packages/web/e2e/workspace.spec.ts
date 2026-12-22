@@ -1766,7 +1766,12 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   await kept.check();
   await library(page, "History");
   const nav = page.getByRole("link", { name: "Progress", exact: true });
-  await expect(page.getByRole("link", { name: "History" })).toBeVisible();
+  // The page left behind lists it too, until the next one is there.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Library" })
+      .getByRole("link", { name: "History" }),
+  ).toBeVisible();
   await expect(nav).toHaveCount(0);
 
   await page.goto("/#/progress");
