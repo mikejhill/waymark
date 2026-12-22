@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
 } from "react";
@@ -12,12 +13,15 @@ import type { Attachment, HistoryFilter, Role } from "@waymark/core";
 
 import { PushDevice } from "../push/index.js";
 import {
+  findSession,
   newId,
   SyncEngine,
+  type NewSession,
   type SessionUser,
   type SnapshotStorage,
   type Transport,
   type TokenAccess,
+  type UserMemory,
   type WebhookAction,
 } from "../sync/index.js";
 import { AuthScreen } from "./auth-screen.js";
@@ -28,6 +32,7 @@ import { EngineContext, useSyncStatus } from "./workspace-store.js";
 export interface AppProps {
   readonly transport: Transport;
   readonly storage: SnapshotStorage;
+  readonly memory: UserMemory;
 }
 
 /** Where the app is between loading and the workspace. */
@@ -62,25 +67,35 @@ async function enter(
   phase: Phase,
   name: string,
   password: string,
-): Promise<SessionUser> {
+): Promise<NewSession> {
   if (phase.kind === "setup") {
     return transport.setup(name, password);
   }
   if (phase.kind === "join") {
-    const user = await transport.join(phase.token, name, password);
+    const session = await transport.join(phase.token, name, password);
     window.history.replaceState(null, "", "/");
-    return user;
+    return session;
   }
   return transport.signIn(name, password);
 }
 
 /** The root component. */
 export function App(props: AppProps): ReactElement {
-  const { transport, storage } = props;
+  const { transport, storage, memory } = props;
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
 
+  const finding = useRef(false);
+
   const load = useCallback(() => {
-    transport.session().then(
+    // An answer that came after someone's workspace opened would change whose it is.
+    if (finding.current) {
+      return;
+    }
+    finding.current = true;
+    const found = findSession(transport, memory).finally(() => {
+      finding.current = false;
+    });
+    found.then(
       (session) => {
         setPhase(
           session.user !== null
@@ -92,17 +107,29 @@ export function App(props: AppProps): ReactElement {
         setPhase({ kind: "unreachable", message: messageOf(error) });
       },
     );
-  }, [transport]);
+  }, [transport, memory]);
 
   useEffect(load, [load]);
+
+  const unreachable = phase.kind === "unreachable";
+  useEffect(() => {
+    if (!unreachable) {
+      return;
+    }
+    window.addEventListener("online", load);
+    return () => {
+      window.removeEventListener("online", load);
+    };
+  }, [unreachable, load]);
 
   const authenticate = async (
     name: string,
     password: string,
   ): Promise<string | null> => {
     try {
-      const user = await enter(transport, phase, name, password);
-      setPhase({ kind: "ready", user });
+      const session = await enter(transport, phase, name, password);
+      memory.keep(session);
+      setPhase({ kind: "ready", user: session.user });
       return null;
     } catch (error: unknown) {
       return messageOf(error);
@@ -135,6 +162,7 @@ export function App(props: AppProps): ReactElement {
           transport={transport}
           storage={storage}
           onSignedOut={() => {
+            memory.forget(phase.user);
             setPhase({ kind: "signIn" });
           }}
         />
@@ -144,7 +172,7 @@ export function App(props: AppProps): ReactElement {
 
 /** Runs one engine for the signed-in user. */
 function SignedIn(
-  props: AppProps & {
+  props: Omit<AppProps, "memory"> & {
     readonly user: SessionUser;
     readonly onSignedOut: () => void;
   },

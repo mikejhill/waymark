@@ -242,6 +242,13 @@ export class AuthService {
 
   /** The user a session token belongs to, or null when it is unknown or expired. */
   authenticate(token: string | undefined): SessionUser | null {
+    return this.session(token)?.user ?? null;
+  }
+
+  /** Whose session a token is and when it ends, or null when it is unknown or expired. */
+  session(
+    token: string | undefined,
+  ): { readonly user: SessionUser; readonly expiresAt: string } | null {
     if (token === undefined || token === "") {
       return null;
     }
@@ -253,7 +260,9 @@ export class AuthService {
       return null;
     }
     const user = this.#store.findUser({ id: session.userId });
-    return user === null ? null : sessionUser(user);
+    return user === null
+      ? null
+      : { user: sessionUser(user), expiresAt: session.expiresAt };
   }
 
   /** End a session. */

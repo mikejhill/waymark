@@ -6,6 +6,7 @@ export {
   OfflineError,
   ServerError,
   type ChangeSet,
+  type NewSession,
   type Seen,
   type Person,
   type PushRegistration,
@@ -17,6 +18,7 @@ export {
   type SnapshotStorage,
   type Timers,
   type Transport,
+  type UserMemory,
   type ApiToken,
   type BackupReport,
   type ImportSummary,
@@ -34,4 +36,5 @@ export {
   type SyncStatus,
   type UndoResult,
 } from "./sync-engine.js";
+export { findSession, LocalUserMemory } from "./session-start.js";
 export { newId } from "./new-id.js";

@@ -18,9 +18,9 @@ import {
   type Seen,
   type PushRegistration,
   type SendResult,
+  type NewSession,
   type SessionInfo,
   type Person,
-  type SessionUser,
   type LostChange,
   type Saved,
   type Snapshot,
@@ -135,21 +135,33 @@ export class FakeServer implements Transport {
     return Promise.resolve({
       setupRequired: false,
       user: { id: "u1", name: "Sam", owner: true },
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+  }
+
+  /** The session is always the same. */
+  resume(): void {
+    // Nothing to remember.
+  }
+
+  /**
+   *
+   */
+  setup(name: string): Promise<NewSession> {
+    return Promise.resolve({
+      user: { id: "u1", name, owner: true },
+      expiresAt: "2099-01-01T00:00:00.000Z",
     });
   }
 
   /**
    *
    */
-  setup(name: string): Promise<SessionUser> {
-    return Promise.resolve({ id: "u1", name, owner: true });
-  }
-
-  /**
-   *
-   */
-  signIn(name: string): Promise<SessionUser> {
-    return Promise.resolve({ id: "u1", name, owner: true });
+  signIn(name: string): Promise<NewSession> {
+    return Promise.resolve({
+      user: { id: "u1", name, owner: true },
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
   }
 
   /**
@@ -235,8 +247,11 @@ export class FakeServer implements Transport {
   }
 
   /** Join as a fixed user. */
-  join(_token: string, name: string): Promise<SessionUser> {
-    return Promise.resolve({ id: "u2", name, owner: false });
+  join(_token: string, name: string): Promise<NewSession> {
+    return Promise.resolve({
+      user: { id: "u2", name, owner: false },
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
   }
 
   /** Nobody. */

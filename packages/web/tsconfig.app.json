@@ -8,5 +8,6 @@
     "types": [],
     "customConditions": ["@waymark/source"]
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests"],
+  "exclude": ["tests/service-worker.test.ts"]
 }

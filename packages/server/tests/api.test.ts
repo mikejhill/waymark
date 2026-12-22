@@ -79,6 +79,7 @@ describe("setup and sign-in", () => {
     expect(await json(await send(h, "GET", "/api/session"))).toEqual({
       setupRequired: true,
       user: null,
+      expiresAt: null,
     });
     const cookie = await signedIn(h);
     expect(cookie).toMatch(/^waymark_session=/);
@@ -597,6 +598,8 @@ describe("web app", () => {
     expect(page.headers.get("content-security-policy")).toContain(
       "default-src 'self'",
     );
+    // A script of an earlier version is not a page.
+    expect((await h.app.request("/assets/old.js")).status).toBe(404);
   });
 });
 

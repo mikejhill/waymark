@@ -100,7 +100,7 @@ integration outside the tests.
   shows where the mistake is.
 - Done: imports keep or report every row: time zones and excluded dates in calendar files,
   missing references, unreadable files, and deadlines in templates.
-- Waymark opens without a connection.
+- Done: Waymark opens without a connection.
 - Done: the Trash lists projects, sections, and everything else that can be deleted, with
   the tasks that went along.
 - Keyboard and dialogs: only what is shown can be selected, dialogs hold the focus,
