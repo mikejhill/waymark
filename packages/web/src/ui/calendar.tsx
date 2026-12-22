@@ -36,6 +36,7 @@ import {
   dateTextOf,
   type DateText,
   dueOn,
+  hashOf,
   lineContextFor,
   localDate,
   localMinutes,
@@ -56,6 +57,7 @@ import { useController } from "./controller.js";
 import { FeedSettings } from "./feed-settings.js";
 import { useIsLeaving } from "./leaving.js";
 import { Check, DRAG_TYPE, showDragCount } from "./task-row.js";
+import { useUnfinished } from "./unfinished.js";
 
 /** The hour a day opens at, so the morning is in view. */
 const FIRST_HOUR = 7;
@@ -516,6 +518,8 @@ function Tray(props: {
 
 /** A task line for one slot; a date typed in it wins over the slot. */
 function AddAt(props: {
+  /** Where an unfinished line is kept; it goes to the slot pressed next. */
+  readonly draftKey: string;
   readonly slot: Slot;
   readonly view: ResolvedView;
   readonly state: WorkspaceState;
@@ -548,18 +552,23 @@ function AddAt(props: {
         label={`New Task on ${when}`}
         placeholder={`Add a task on ${when}`}
         inputRef={input}
+        describable
+        {...useUnfinished(props.draftKey)}
         onCancel={onClose}
-        onSubmit={(draft) => {
+        onSubmit={(draft, { description }) => {
           const added = controller.run(
             addTask(
               controller.context(),
               { ...draft, due: draft.due ?? due },
               view.defaults,
+              { description },
             ),
             "Added task",
             { silent: true },
           );
           if (added) {
+            // The line goes away before it is emptied, so there is nothing to go on with.
+            controller.drafts.keep(props.draftKey, { text: "", disabled: [] });
             onClose();
           }
           return added;
@@ -634,6 +643,7 @@ export function Calendar(props: CalendarProps): ReactElement {
         />
         {slot === null || !takes ? null : (
           <AddAt
+            draftKey={`calendar/${hashOf(viewRef)}`}
             slot={slot}
             view={view}
             state={state}

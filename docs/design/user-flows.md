@@ -28,6 +28,8 @@ flowchart LR
   B --> C[Type one line]
   C -->|Enter| D[Saved, back where you were]
   C -->|Ctrl Enter| B
+  C -->|Tab| E[Write a description]
+  E -->|Ctrl Enter, or Add| D
 ```
 
 - The panel says where the task will go before Enter is pressed.

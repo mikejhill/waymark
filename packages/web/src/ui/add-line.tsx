@@ -1,12 +1,6 @@
 /** @file Adding in place: the line at the end of a list, and the one a section opens when asked. */
 
-import {
-  useCallback,
-  useMemo,
-  useState,
-  type ReactElement,
-  type Ref,
-} from "react";
+import { useMemo, useState, type ReactElement, type Ref } from "react";
 
 import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -21,9 +15,10 @@ import {
 import { Icon } from "./icons.js";
 import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
-import type { UnfinishedLine } from "./drafts.js";
+import { isEmptyLine } from "./drafts.js";
 import { useFocusOnMount } from "./focus.js";
 import { SyntaxLegend } from "./syntax.js";
+import { useUnfinished } from "./unfinished.js";
 
 /** What every add line needs to know about where it is. */
 export interface AddPlace {
@@ -52,15 +47,8 @@ export function AddLine(
   },
 ): ReactElement {
   const controller = useController();
-  const { drafts } = controller;
   const { view, state, now, section, inputRef, onCancel } = props;
   const key = draftKey(props.viewRef, section);
-  const onKeep = useCallback(
-    (line: UnfinishedLine) => {
-      drafts.keep(key, line);
-    },
-    [drafts, key],
-  );
   const { projectId } = view.defaults;
   const context = useMemo(
     () => lineContextFor(state, now, [], projectId),
@@ -74,14 +62,14 @@ export function AddLine(
         projectId={projectId}
         label={props.label}
         placeholder="Add a task"
+        describable
         {...(inputRef === undefined ? {} : { inputRef })}
-        unfinished={drafts.of(key)}
-        onKeep={onKeep}
+        {...useUnfinished(key)}
         {...(onCancel === undefined ? {} : { onCancel })}
         onPasteLines={(text) => {
           props.onPasteLines(text, section?.id ?? null);
         }}
-        onSubmit={(draft) =>
+        onSubmit={(draft, { description }) =>
           controller.run(
             addTask(
               controller.context(),
@@ -89,6 +77,7 @@ export function AddLine(
               section === undefined
                 ? view.defaults
                 : { ...view.defaults, sectionId: section.id },
+              { description },
             ),
             "Added task",
             { silent: true },
@@ -108,7 +97,7 @@ export function AddToSection(
   const { section } = props;
   // A line left unfinished is still open when the reader comes back.
   const [open, setOpen] = useState(
-    () => drafts.of(draftKey(props.viewRef, section)).text !== "",
+    () => !isEmptyLine(drafts.of(draftKey(props.viewRef, section))),
   );
   if (!open) {
     return (

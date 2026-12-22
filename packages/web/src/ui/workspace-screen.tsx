@@ -136,12 +136,12 @@ export interface WorkspaceScreenProps {
   readonly completions: ReadCompletions;
 }
 
-/** True when a key press belongs to a text field rather than the shortcut map. */
+/** True when a key press belongs to a text field, or to a list of choices, rather than the shortcut map. */
 function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      target.closest("input, textarea, select") !== null)
   );
 }
 

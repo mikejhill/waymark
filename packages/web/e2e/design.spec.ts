@@ -167,6 +167,43 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
   expect(spread(times.map(({ x }) => x))).toBe(0);
 });
 
+test("UX-83 a list keeps its place when a scroll bar comes, and is easy to read", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Long Shelf");
+  await capture(page, "First on the shelf");
+  const first = page.locator(".view li.task").first();
+  const before = await first.boundingBox();
+  await page.setViewportSize({ width: 1280, height: 240 });
+  await expect
+    .poll(() =>
+      page
+        .locator("main.view")
+        .evaluate((view) => view.scrollHeight > view.clientHeight),
+    )
+    .toBe(true);
+  const after = await first.boundingBox();
+  expect(after?.x).toBe(before?.x);
+  expect(after?.width).toBe(before?.width);
+
+  const sizes = await page
+    .locator("body *:visible")
+    .evaluateAll((all) =>
+      all
+        .filter((one) =>
+          [...one.childNodes].some(
+            (node) =>
+              node.nodeType === Node.TEXT_NODE &&
+              node.textContent?.trim() !== "",
+          ),
+        )
+        .map((one) => parseFloat(getComputedStyle(one).fontSize)),
+    );
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+  await expect(first.locator(".task-title")).toHaveCSS("font-size", "16px");
+});
+
 test("UX-73 every page has the same two edges on a wide screen", async ({
   page,
 }) => {

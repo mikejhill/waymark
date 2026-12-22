@@ -10,6 +10,7 @@ import {
   addFilter,
   changeFilter,
   commentsOn,
+  describeProject,
   hashOf,
   localDate,
   mayComment,
@@ -28,6 +29,7 @@ import { AddLine, AddToSection, type AddPlace } from "./add-line.js";
 import { Calendar } from "./calendar.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
+import { DescriptionField } from "./description-field.js";
 import { InlineInput } from "./inline-input.js";
 import { MarkedQuery } from "./marked-query.js";
 import type { UnfinishedText } from "./drafts.js";
@@ -132,20 +134,46 @@ function QueryBar(props: {
   );
 }
 
-/** A project's comments, folded away until opened. */
-function ProjectComments(props: {
-  readonly projectId: string;
+/** What a project is about, at length; absent when there is nothing to read or write. */
+function ProjectDescription(props: {
+  readonly project: Project;
   readonly state: WorkspaceState;
-}): ReactElement {
-  const owner = { kind: "project", id: props.projectId } as const;
-  const count = commentsOn(props.state, owner).length;
+}): ReactElement | null {
+  const controller = useController();
+  const { project, state } = props;
+  const editable = acceptsTasks(state, project.id);
+  if (!editable && project.description === "") {
+    return null;
+  }
   return (
-    <details className="project-comments">
-      <summary>
-        Project Comments <span className="count">{String(count)}</span>
-      </summary>
-      <Comments owner={owner} state={props.state} editable headed={false} />
-    </details>
+    <div className="project-description">
+      <DescriptionField
+        draftKey={`about/${project.id}`}
+        text={project.description}
+        editable={editable}
+        onSave={(description) =>
+          controller.run(
+            describeProject(controller.context(), project.id, description),
+            "Edited description",
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** Comments written on a project before it had a description: kept to read, edit, or delete. */
+function EarlierComments(props: {
+  readonly viewRef: ViewRef;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const { viewRef, state } = props;
+  if (viewRef.kind !== "project") {
+    return null;
+  }
+  const owner = { kind: "project", id: viewRef.id } as const;
+  return commentsOn(state, owner).length === 0 ? null : (
+    <Comments owner={owner} state={state} editable open={false} />
   );
 }
 
@@ -279,12 +307,14 @@ function AboveTasks(props: {
   if (viewRef.kind === "trash") {
     return <TrashedThings state={state} />;
   }
-  return viewRef.kind === "project" ? (
+  const project =
+    viewRef.kind === "project" ? state.project.get(viewRef.id) : undefined;
+  return project === undefined ? null : (
     <>
-      <ProjectNotices projectId={viewRef.id} state={state} />
-      <ProjectComments projectId={viewRef.id} state={state} />
+      <ProjectNotices projectId={project.id} state={state} />
+      <ProjectDescription key={project.id} project={project} state={state} />
     </>
-  ) : null;
+  );
 }
 
 /** The project a view lists: one of its own, or the Inbox. */
@@ -391,6 +421,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
         />
       )}
       {text}
+      <EarlierComments viewRef={viewRef} state={state} />
     </main>
   );
 }

@@ -56,7 +56,16 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "Ctrl K or /", description: "Search or Run a Command" },
       { keys: "Z or Ctrl Z", description: "Undo" },
       { keys: "?", description: "Show These Shortcuts" },
+      { keys: "Ctrl Enter", description: "Save a Box of Text" },
       { keys: "Esc", description: "Close, or Clear the Selection" },
+    ],
+  },
+  {
+    title: "New Task",
+    shortcuts: [
+      { keys: "Tab", description: "Write a Description" },
+      { keys: "Enter", description: "Add the Task" },
+      { keys: "Ctrl Enter", description: "Add It, and Stay Open" },
     ],
   },
   {

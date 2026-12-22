@@ -523,11 +523,11 @@ export function TaskFields(props: FieldProps): ReactElement {
       <PlaceFields {...props} />
       <PriorityField {...props} />
       <AssigneeField {...props} />
-      <LabelsField {...props} />
       <DueField {...props} />
       <DeadlineField {...props} />
       <RemindersField {...props} />
       <DurationField {...props} />
+      <LabelsField {...props} />
     </div>
   );
 }

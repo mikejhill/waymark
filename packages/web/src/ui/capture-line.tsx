@@ -20,8 +20,16 @@ import {
 } from "@waymark/core";
 
 import type { UnfinishedLine } from "./drafts.js";
+import { isSave } from "./save-key.js";
 import { useSuggesting } from "./suggest.js";
 import { tokenLabel } from "./token-label.js";
+
+/** What is said about a line besides its text. */
+export interface LineExtra {
+  readonly description: string;
+  /** Whether Ctrl asked for more to follow. */
+  readonly more: boolean;
+}
 
 /** Capture line settings. */
 export interface CaptureLineProps {
@@ -36,8 +44,10 @@ export interface CaptureLineProps {
   /** A line left unfinished earlier, to go on with. */
   readonly unfinished?: UnfinishedLine;
   readonly label: string;
-  /** Called with the parsed line on Enter, and whether Ctrl asked for more to follow; return true to clear the line. */
-  readonly onSubmit: (draft: TaskDraft, text: string, more: boolean) => boolean;
+  /** Called with the parsed line on Enter; return true to clear the line. */
+  readonly onSubmit: (draft: TaskDraft, extra: LineExtra) => boolean;
+  /** Whether a description can be written with it: for a new task, not for editing one. */
+  readonly describable?: boolean;
   readonly onCancel?: () => void;
   /** Called instead of pasting when the pasted text has several lines. */
   readonly onPasteLines?: (text: string) => void;
@@ -74,12 +84,30 @@ function segments(
   return parts;
 }
 
-/** A single-line task editor with live token highlights and chips that turn a token back into text. */
-export function CaptureLine(props: CaptureLineProps): ReactElement {
-  const { inputRef, onSubmit, onCancel } = props;
-  const initial = props.initial ?? "";
-  const [text, setText] = useState(props.unfinished?.text ?? initial);
-  const [disabled, setDisabled] = useState(props.unfinished?.disabled ?? []);
+/** The text of a line, and the words and description that go with it. */
+interface Line {
+  readonly text: string;
+  readonly setText: (text: string) => void;
+  /** The offsets of words kept as text. */
+  readonly disabled: readonly number[];
+  readonly setDisabled: (offsets: readonly number[]) => void;
+  readonly description: string;
+  readonly setDescription: (description: string) => void;
+  /** Empty all of it, once it is saved. */
+  readonly clear: () => void;
+  /** Go on from the text as it is now, until someone types in it. */
+  readonly touch: () => void;
+}
+
+/** What is typed in a line. It follows what it started as until it is touched, and is kept as it changes. */
+function useLine({
+  initial = "",
+  unfinished,
+  onKeep,
+}: Pick<CaptureLineProps, "initial" | "unfinished" | "onKeep">): Line {
+  const [text, setText] = useState(unfinished?.text ?? initial);
+  const [disabled, setDisabled] = useState(unfinished?.disabled ?? []);
+  const [description, setDescription] = useState(unfinished?.description ?? "");
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
   const [followed, setFollowed] = useState(initial);
@@ -91,6 +119,33 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       setUntouched(initial);
     }
   }
+  // At every change, as a line that takes this one's place reads it before this one goes.
+  useEffect(() => {
+    onKeep?.({ text, disabled, description });
+  }, [text, disabled, description, onKeep]);
+  return {
+    text,
+    setText,
+    disabled,
+    setDisabled,
+    description,
+    setDescription,
+    clear: () => {
+      setText("");
+      setDescription("");
+      setDisabled([]);
+    },
+    touch: () => {
+      setUntouched(text);
+    },
+  };
+}
+
+/** A single-line task editor with live token highlights and chips that turn a token back into text. */
+export function CaptureLine(props: CaptureLineProps): ReactElement {
+  const { inputRef, onSubmit, onCancel } = props;
+  const line = useLine(props);
+  const { text, setText, disabled, setDisabled, description } = line;
   const [hint, setHint] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -111,22 +166,20 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       setDisabled(edit.disabled);
     },
   });
-  const { onKeep } = props;
-  // At every change, as a line that takes this one's place reads it before this one goes.
-  useEffect(() => {
-    onKeep?.({ text, disabled });
-  }, [text, disabled, onKeep]);
-
   const submit = (more: boolean): void => {
     if (draft.title.trim() === "") {
       setHint("Add a title before the details.");
       return;
     }
-    if (onSubmit(draft, text, more)) {
-      setText("");
-      setDisabled([]);
+    if (
+      onSubmit(draft, {
+        description: description.trim() === "" ? "" : description,
+        more,
+      })
+    ) {
+      line.clear();
     } else {
-      setUntouched(text);
+      line.touch();
     }
     setHint(null);
   };
@@ -225,6 +278,20 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         />
         {suggesting.list}
       </div>
+      {props.describable === true ? (
+        <NewDescription
+          title={text}
+          text={description}
+          withButton={props.footer === undefined}
+          onChange={line.setDescription}
+          onSubmit={() => {
+            submit(false);
+            // Ready for the next task, where the line is still there.
+            root.current?.querySelector("input")?.focus();
+          }}
+          onCancel={onCancel}
+        />
+      ) : null}
       <TokenChips
         tokens={draft.tokens}
         onRevert={(token) => {
@@ -239,6 +306,55 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       )}
       {props.footer}
     </form>
+  );
+}
+
+/**
+ * The description of the task being typed, once there is something to describe. Tab goes from the
+ * line to it, and Ctrl Enter adds the task.
+ */
+function NewDescription(props: {
+  readonly title: string;
+  readonly text: string;
+  /** Whether to end in a button that adds the task, where nothing else has one. */
+  readonly withButton: boolean;
+  readonly onChange: (text: string) => void;
+  readonly onSubmit: () => void;
+  readonly onCancel: (() => void) | undefined;
+}): ReactElement | null {
+  if (`${props.title}${props.text}`.trim() === "") {
+    return null;
+  }
+  return (
+    <div className="capture-more">
+      <textarea
+        aria-label="New Description"
+        placeholder="Add a description"
+        rows={1}
+        value={props.text}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return;
+          }
+          if (isSave(event)) {
+            event.preventDefault();
+            props.onSubmit();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            props.onCancel?.();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {props.withButton ? (
+        <button type="submit" className="primary small">
+          Add
+        </button>
+      ) : null}
+    </div>
   );
 }
 

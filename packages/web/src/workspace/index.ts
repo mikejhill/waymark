@@ -45,6 +45,7 @@ export {
   assigneeIn,
   base,
   commentTextByTask,
+  describeProject,
   duplicateTask,
   editComment,
   editTaskLine,

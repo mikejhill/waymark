@@ -498,6 +498,17 @@ export function rename(
   return [updateCommand(context, { kind, id, changes: { name } })];
 }
 
+/** Commands writing what a project is about. */
+export function describeProject(
+  context: ActionContext,
+  id: string,
+  description: string,
+): Command[] {
+  return [
+    updateCommand(context, { kind: "project", id, changes: { description } }),
+  ];
+}
+
 /** The key between a task and its next sibling, so a copy lands right below it. */
 function keyAfter(state: WorkspaceState, task: Task): string {
   const next = [...state.task.values()]
