@@ -146,6 +146,34 @@ test("UX-06 deleted tasks go to the Trash and can be restored", async ({
   );
 });
 
+test("UX-80 a deleted project comes back from the Trash with its tasks", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Tide Pools");
+  await capture(page, "Count the starfish");
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await library(page, "Trash");
+  const pools = page.getByRole("listitem", { name: "Project Tide Pools" });
+  await expect(pools).toContainText("deleted today");
+  await pools.getByText("1 task").click();
+  await expect(pools).toContainText("Count the starfish");
+  await pools
+    .getByRole("button", { name: "Restore Task Count the starfish" })
+    .click();
+  await expect(page.locator(".toast")).toContainText(
+    "Restored Count the starfish in Tide Pools",
+  );
+  await page.getByRole("button", { name: "Undo" }).click();
+  await pools.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(pools).toHaveCount(0);
+  await page.getByRole("link", { name: /^Tide Pools/ }).click();
+  await expect(
+    page.locator("li.task", { hasText: "Count the starfish" }),
+  ).toHaveCount(1);
+});
+
 test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help", async ({
   page,
 }) => {

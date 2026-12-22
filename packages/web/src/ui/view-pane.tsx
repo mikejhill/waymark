@@ -36,6 +36,7 @@ import { FromTemplate } from "./list-menu.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { TaskTable } from "./task-table.js";
 import { TeamFolders } from "./team-actions.js";
+import { TrashedThings } from "./trashed-things.js";
 import { mayEnd, ViewActions } from "./view-actions.js";
 
 /** View pane settings. */
@@ -266,7 +267,7 @@ function ProjectNotices(props: {
   );
 }
 
-/** What a project or team shows above its tasks. */
+/** What a project, a team, or the Trash shows above its tasks. */
 function AboveTasks(props: {
   readonly viewRef: ViewRef;
   readonly state: WorkspaceState;
@@ -274,6 +275,9 @@ function AboveTasks(props: {
   const { viewRef, state } = props;
   if (viewRef.kind === "team") {
     return <TeamFolders teamId={viewRef.id} state={state} />;
+  }
+  if (viewRef.kind === "trash") {
+    return <TrashedThings state={state} />;
   }
   return viewRef.kind === "project" ? (
     <>
@@ -296,6 +300,20 @@ function listedProject(props: ViewPaneProps): Project | null {
 
 /** Said when text is begun while other text is waiting. */
 const UNFINISHED = "Finish or cancel the text below first.";
+
+/** How much a view lists. */
+function ViewCount(props: {
+  readonly view: ResolvedView;
+  readonly viewRef: ViewRef;
+}): ReactElement {
+  const count = String(props.view.count);
+  const noun = props.viewRef.kind === "trash" ? "items" : "tasks";
+  return (
+    <span className="count" aria-label={`${count} ${noun}`}>
+      {count}
+    </span>
+  );
+}
 
 /** The main pane. */
 export function ViewPane(props: ViewPaneProps): ReactElement {
@@ -329,9 +347,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
     >
       <header className="view-header">
         <h1>{view.title}</h1>
-        <span className="count" aria-label={`${String(view.count)} tasks`}>
-          {String(view.count)}
-        </span>
+        <ViewCount view={view} viewRef={viewRef} />
         <ViewActions
           viewRef={viewRef}
           viewKey={props.viewKey}

@@ -101,7 +101,8 @@ integration outside the tests.
 - Done: imports keep or report every row: time zones and excluded dates in calendar files,
   missing references, unreadable files, and deadlines in templates.
 - Waymark opens without a connection.
-- The Trash lists projects, sections, and the other containers, not only tasks.
+- Done: the Trash lists projects, sections, and everything else that can be deleted, with
+  the tasks that went along.
 - Keyboard and dialogs: only what is shown can be selected, dialogs hold the focus,
   and shortcuts leave text fields and buttons alone.
 - Backups report missing files, and incoming email is never processed twice.

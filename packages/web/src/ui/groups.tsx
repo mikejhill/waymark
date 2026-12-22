@@ -310,7 +310,7 @@ export function Groups(props: GroupsProps): ReactElement {
   const end = endOfLoose(groups);
   return (
     <div className="groups">
-      {nothing && groups.length === 0 ? (
+      {nothing && groups.length === 0 && view.count === 0 ? (
         <p key="empty" className="empty">
           {emptyMessage(props.viewRef, props.addLine !== null)}
         </p>

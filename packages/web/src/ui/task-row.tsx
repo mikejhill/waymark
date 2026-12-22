@@ -10,6 +10,7 @@ import {
   assigneeName,
   commentCountOf,
   dateTextOf,
+  mayRestore,
   restore,
   subTaskCount,
   SWIPE_ACTIONS,
@@ -375,7 +376,8 @@ export function TaskRow(props: TaskRowProps): ReactElement {
           </span>
         ) : null}
       </button>
-      {props.trashed ? (
+      {props.trashed &&
+      mayRestore(props.state, { kind: "task", id: task.id }) ? (
         <button
           type="button"
           className="quiet"
