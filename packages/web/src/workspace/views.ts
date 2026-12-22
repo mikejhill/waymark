@@ -24,6 +24,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
+import { trashOf } from "./trash.js";
 import { dateTextOf, type DateText } from "./date-text.js";
 import { problemFrom, type QueryProblem } from "./filters.js";
 import { mayEdit } from "./people.js";
@@ -515,17 +516,15 @@ function queryView(
   };
 }
 
-/** Trashed tasks, newest first. */
+/** Trashed tasks, newest first; the count is of everything in the trash. */
 function trashView(state: WorkspaceState): ResolvedView {
-  const trashed = [...state.task.values()]
-    .filter((task) => task.deletedAt !== null)
-    .sort((a, b) => compareKeys(b.deletedAt ?? "", a.deletedAt ?? ""));
+  const { things, tasks } = trashOf(state);
   const groups = [
     {
       key: "trash",
-      title: null,
+      title: things.length === 0 ? null : "Tasks",
       sectionId: null,
-      nodes: trashed.map((task) => ({ task, depth: 0 })),
+      nodes: tasks,
     },
   ];
   return {
@@ -533,7 +532,7 @@ function trashView(state: WorkspaceState): ResolvedView {
     query: "",
     error: null,
     groups,
-    count: trashed.length,
+    count: things.length + tasks.length,
     defaults: NO_DEFAULTS,
     editableQuery: false,
   };

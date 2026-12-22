@@ -24,6 +24,7 @@ export * from "./table.js";
 export * from "./team-changes.js";
 export * from "./teams.js";
 export * from "./templates.js";
+export * from "./trash.js";
 export * from "./views.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
