@@ -79,6 +79,9 @@ async function enter(
   return transport.signIn(name, password);
 }
 
+/** How often to look for a server that could not be reached. */
+const RETRY_MS = 5_000;
+
 /** The root component. */
 export function App(props: AppProps): ReactElement {
   const { transport, storage, memory } = props;
@@ -116,8 +119,12 @@ export function App(props: AppProps): ReactElement {
     if (!unreachable) {
       return;
     }
+    // The first request after the connection returns can still fail, and a server can come back
+    // without the browser noticing.
+    const handle = setInterval(load, RETRY_MS);
     window.addEventListener("online", load);
     return () => {
+      clearInterval(handle);
       window.removeEventListener("online", load);
     };
   }, [unreachable, load]);
