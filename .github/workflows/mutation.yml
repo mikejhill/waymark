@@ -1,0 +1,191 @@
+name: Mutation testing
+
+# Once a week, changes the code of the core and sync packages in small ways and
+# counts the changes that no test notices. It never blocks a merge or a release:
+# a score below .mutation-floor opens an issue that lists them, and a higher
+# score opens a pull request that raises the floor.
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per ref: a run on a branch never displaces the weekly one.
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  mutate:
+    name: Mutate ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [core, sync]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Try the changes
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: pnpm --filter "@waymark/$PACKAGE" run mutation
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.package }}
+          path: packages/${{ matrix.package }}/reports/mutation.*
+          retention-days: 30
+
+  # Only runs on the default branch touch the issue or the floor, and only the first time:
+  # one that is tried again later may know less than a newer one.
+  score:
+    name: Mutation score
+    needs: mutate
+    if: always() && needs.mutate.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # open, refresh, and close the score issue
+    outputs:
+      verdict: ${{ steps.score.outputs.verdict }}
+      score: ${{ steps.score.outputs.score }}
+      floor: ${{ steps.score.outputs.floor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        id: reports
+        continue-on-error: true # a run without all its reports has no score, below
+        with:
+          path: found
+      - name: Score
+        id: score
+        env:
+          IS_COMPLETE: ${{ needs.mutate.result == 'success' && steps.reports.outcome == 'success' }}
+        run: |
+          for package in core sync; do
+            mkdir -p "packages/$package/reports"
+            cp "found/mutation-$package/mutation.json" "packages/$package/reports/" || true
+          done
+          floor=$(cat .mutation-floor)
+          [[ "$floor" =~ ^[0-9]{1,2}$ ]] || { echo "::error::.mutation-floor must hold one whole number below 100"; exit 1; }
+          if [ "$IS_COMPLETE" != true ] || ! score=$(node scripts/mutation-score.mjs); then score=; verdict=incomplete
+          elif awk -v s="$score" -v f="$floor" 'BEGIN { exit !(s >= f) }'; then verdict=pass
+          else verdict=below; fi
+          { echo "verdict=$verdict"; echo "score=$score"; echo "floor=$floor"; } >> "$GITHUB_OUTPUT"
+          {
+            if [ -n "$score" ]; then echo "Tests notice $score% of the changes. The floor is $floor%."; else echo "No score: a report is missing."; fi
+            echo
+            if [ -n "$score" ]; then head -c 900000 reports/mutation.md; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Issue
+        if: >-
+          always() && github.run_attempt == 1 &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERDICT: ${{ steps.score.outputs.verdict }}
+          SCORE: ${{ steps.score.outputs.score }}
+          FLOOR: ${{ steps.score.outputs.floor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for label in mutation-score agent-ready; do
+            gh label create "$label" --color B60205 2> /dev/null || true
+          done
+          open=$(gh issue list --label mutation-score --state open --json number --jq '.[0].number // empty')
+          case "$VERDICT" in
+            pass)
+              if [ -n "$open" ]; then gh issue close "$open" --comment "Resolved by $RUN_URL"; fi
+              exit 0 ;;
+            below)
+              title="Mutation score below the floor"
+              body="Tests notice $SCORE% of the changes; the floor is $FLOOR%. Commit $GITHUB_SHA, run $RUN_URL
+
+          Add a test for each change below that matters, in a pull request that links this issue. The next run at or above the floor closes it. Locally: \`pnpm mutation\`.
+
+          $(head -c 50000 reports/mutation.md)" ;;
+            *)
+              title="Mutation testing did not complete"
+              body="No score for commit $GITHUB_SHA. Run: $RUN_URL" ;;
+          esac
+          if [ -n "$open" ]; then gh issue edit "$open" --title "$title" --body "$body"
+          else gh issue create --label mutation-score --label agent-ready --title "$title" --body "$body"; fi
+      - name: An incomplete run is not a score
+        if: steps.score.outputs.verdict == 'incomplete'
+        run: exit 1
+
+  raise:
+    name: Raise the floor
+    needs: score
+    if: >-
+      always() && needs.score.result == 'success' && needs.score.outputs.verdict == 'pass' && github.run_attempt == 1 &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds RELEASE_APP_PRIVATE_KEY, and gives it only to runs on main.
+    environment: main
+    steps:
+      # The floor as it is now: a run that is tried again later must not lower it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Compare
+        id: compare
+        env:
+          SCORE: ${{ needs.score.outputs.score }}
+        run: |
+          floor=$(cat .mutation-floor)
+          # Two points stay free, so that ordinary changes do not open an issue.
+          new=$(awk -v s="$SCORE" 'BEGIN { printf "%d", s - 2 }')
+          if [ "$new" -gt "$floor" ]; then
+            { echo "new=$new"; echo "floor=$floor"; } >> "$GITHUB_OUTPUT"
+          fi
+      # A pull request opened with GITHUB_TOKEN gets no checks.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.compare.outputs.new != ''
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Pull request
+        if: steps.compare.outputs.new != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          NEW: ${{ steps.compare.outputs.new }}
+          SCORE: ${{ needs.score.outputs.score }}
+          FLOOR: ${{ steps.compare.outputs.floor }}
+        run: |
+          git switch -C mutation-floor
+          echo "$NEW" > .mutation-floor
+          title="test: raise mutation floor to $NEW"
+          git -c user.name="mutation-floor" -c user.email="mutation-floor@users.noreply.github.com" commit -am "$title"
+          gh auth setup-git
+          git push --force origin mutation-floor
+          body="Tests notice $SCORE% of the changes, so the floor rises from $FLOOR to $NEW."
+          gh pr create --head mutation-floor --title "$title" --body "$body" \
+            || gh pr edit mutation-floor --title "$title" --body "$body"
+          gh pr merge mutation-floor --auto --squash

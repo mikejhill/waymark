@@ -108,7 +108,7 @@ integration outside the tests.
 - Done: backups report missing files, and incoming email is never processed twice.
 - Done: records of applied changes and of removals end after a year.
 - Push, email, calendar feeds, and imports tried against real services.
-- Mutation testing, as a regular report.
+- Done: mutation testing of the core and sync packages, as a weekly report.
 
 ## Phase 10: Assisted Capture (Future)
 

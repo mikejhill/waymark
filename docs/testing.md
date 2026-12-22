@@ -21,8 +21,21 @@ pnpm check
 | Container            | The image builds, starts, and serves the API and the web app                                                                                                                                            | CI job `Container image builds and serves` |
 | Static               | Prettier, ESLint (strict type-checked, JSDoc, React hooks, accessibility), `tsc`, dependency-cruiser boundaries                                                                                         | `pnpm check`                               |
 | Security             | CodeQL, dependency review, `pnpm audit`, zizmor and actionlint on workflows                                                                                                                             | CI                                         |
+| Mutation             | Small changes to the code of `core` and `sync`, to find what no test notices                                                                                                                            | `pnpm mutation`, and weekly in CI          |
 
 Coverage floors are enforced per package by Vitest (`vitest.config.ts` in each package).
+
+## Mutation Testing
+
+Coverage says that a line ran, not that a test would notice if it were wrong. Mutation testing
+changes the code in small ways and runs the tests on each change. `pnpm mutation` tries the
+whole of `core` and `sync`, which takes a while, prints the share that was noticed, and lists
+the rest in `reports/mutation.md`. Each package also gets a page to browse,
+`reports/mutation.html`.
+
+It never blocks a pull request. Every week, CI compares the score with `.mutation-floor`: a
+lower one opens an issue with the changes to look at, and one that is clearly higher raises
+the floor. Not every change is worth a test: some make no difference that anyone could see.
 
 ## End-to-End Tests Locally
 
