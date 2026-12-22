@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/mikejhill/waymark/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* list everything deleted in the trash ([#66](https://github.com/mikejhill/waymark/issues/66)) ([b3eefdd](https://github.com/mikejhill/waymark/commit/b3eefdd5d4406491b9a2e7d08c7d94387296e489))
+
+
+### Bug Fixes
+
+* keep or report every row of an import ([#64](https://github.com/mikejhill/waymark/issues/64)) ([a99fae1](https://github.com/mikejhill/waymark/commit/a99fae12946d44847d3aaadd1136ab98e68702f6))
+
 ## [1.1.0](https://github.com/mikejhill/waymark/compare/v1.0.1...v1.1.0) (2026-12-21)
 
 
