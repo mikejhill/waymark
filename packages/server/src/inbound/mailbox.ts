@@ -8,12 +8,20 @@ export interface MailCursor {
   readonly uid: number;
 }
 
+/** A message as it was received. */
+export interface MailMessage {
+  /** All of it, or only its headers. */
+  readonly source: Buffer;
+  /** Whether the rest was too large to read. */
+  readonly isCut: boolean;
+}
+
 /** What to do with the messages in a mailbox. */
 export interface MailVisitor {
   /** Whether a message is wanted, judging by the headers that name recipients. */
   readonly wants: (headers: string) => boolean;
   /** Take a wanted message; the cursor is where reading goes on after it. */
-  readonly take: (source: Buffer, cursor: MailCursor) => Promise<void>;
+  readonly take: (message: MailMessage, cursor: MailCursor) => Promise<void>;
 }
 
 /** A mailbox. Reading it changes nothing in it. */

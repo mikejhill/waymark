@@ -2,6 +2,16 @@
 
 import { randomBytes } from "node:crypto";
 
+/** Headers in which mail servers say who a message is for, Bcc and forwards included. */
+export const RECIPIENT_HEADERS: readonly string[] = [
+  "to",
+  "cc",
+  "delivered-to",
+  "envelope-to",
+  "x-original-to",
+  "x-forwarded-to",
+];
+
 /** Characters that survive any mail program, with none that look alike. */
 const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 const SECRET_LENGTH = 20;

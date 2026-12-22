@@ -132,6 +132,14 @@ export class FileService {
     }
   }
 
+  /** Remove files just stored, whose comment could not be kept. */
+  async discard(files: readonly Attachment[]): Promise<void> {
+    for (const { id } of files) {
+      this.#store.deleteFile(id);
+      await this.#blobs.remove(id);
+    }
+  }
+
   /**
    * Remove files older than a day that no comment points at; returns how many.
    * @param inUse - The file ids anyone's comments point at, trashed comments included.

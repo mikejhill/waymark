@@ -47,5 +47,9 @@ out, remove it and make a new one.
 | Text           | The description, up to 16,000 characters. HTML is turned into text.                                             |
 | Files          | A comment with up to 10 files of 25 MB each. Pictures inside the text are left out.                             |
 
+The task always goes to the project of the address, whatever the subject says. What does not come
+along, such as an eleventh file, is named in the description. Of an email over 35 MB only the
+subject comes over, and the description says that the rest is in the mailbox.
+
 Without a subject, the first line of the text is used. A message to two of your addresses
 makes two tasks. If the project of an address is gone, its tasks go to the Inbox.

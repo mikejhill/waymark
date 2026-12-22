@@ -112,6 +112,7 @@ export interface Harness {
   readonly store: SqliteStore;
   readonly workspace: WorkspaceService;
   readonly files: FileService;
+  readonly api: ApiService;
   readonly reminders: ReminderService;
   readonly sharing: SharingService;
   readonly people: PeopleService;
@@ -199,6 +200,7 @@ export function harness(
       store,
       { filesDir: path.join(dir, "files"), dir, keep: 2 },
       clock,
+      () => undefined,
     ),
     auth,
     workspace,
@@ -220,6 +222,7 @@ export function harness(
     store,
     workspace,
     files,
+    api,
     reminders,
     sharing,
     people,

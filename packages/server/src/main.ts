@@ -129,6 +129,11 @@ const backups = new BackupService(
   store,
   { filesDir, ...config.backups },
   systemClock,
+  (files) => {
+    logger.log("error", "Attached files are missing from the backup", {
+      files,
+    });
+  },
 );
 const auth = new AuthService(
   store,

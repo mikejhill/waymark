@@ -24,6 +24,8 @@ interface Disk {
   readonly store: SqliteStore;
   readonly files: FileService;
   readonly backups: BackupService;
+  /** The files the server was told are missing. */
+  readonly lost: string[];
 }
 
 let disk: Disk;
@@ -34,6 +36,7 @@ beforeEach(async () => {
   const store = new SqliteStore(path.join(root, "data"));
   const filesDir = path.join(root, "data", "files");
   const dir = path.join(root, "backups");
+  const lost: string[] = [];
   store.insertUser({
     id: "mika",
     name: "Mika",
@@ -48,7 +51,15 @@ beforeEach(async () => {
     clock,
     store,
     files: new FileService(store, new DiskBlobs(filesDir), clock),
-    backups: new BackupService(store, { filesDir, dir, keep: 2 }, clock),
+    lost,
+    backups: new BackupService(
+      store,
+      { filesDir, dir, keep: 2 },
+      clock,
+      (files) => {
+        lost.push(...files);
+      },
+    ),
   };
 });
 
@@ -125,12 +136,53 @@ describe("backups", () => {
     await backups.make();
     const left = `waymark-2026-12-16T09-00-00Z.db.partial`;
     await writeFile(path.join(dir, left), "half");
-    await writeFile(path.join(dir, "notes.txt"), "mine");
+    const mine = ["notes.txt", "film.partial", path.join("files", "map.png")];
+    for (const file of mine) {
+      await writeFile(path.join(dir, file), "mine");
+    }
     disk.clock.advance(DAY);
     await backups.make();
     const names = await readdir(dir);
     expect(names).not.toContain(left);
-    expect(names).toContain("notes.txt");
+    expect(names).toEqual(expect.arrayContaining(mine.slice(0, 2)));
+    expect(await readdir(path.join(dir, "files"))).toEqual(["map.png"]);
+  });
+
+  it("say which files the server had lost, until it no longer wants them", async () => {
+    const { backups, clock, files, root } = disk;
+    const kept = await attach("kept");
+    const lost = await attach("lost");
+    await rm(path.join(root, "data", "files", lost));
+    const made = await backups.make();
+    expect(disk.lost).toEqual([lost]);
+    expect(await backups.report()).toMatchObject({
+      missing: 1,
+      problem: null,
+      backups: [{ name: made.name }],
+    });
+    clock.advance(2 * DAY);
+    await files.removeUnused(new Set([kept]));
+    expect((await backups.report()).missing).toBe(0);
+  });
+
+  it("say why the last one failed, until one succeeds", async () => {
+    const { backups, clock, dir } = disk;
+    const { name } = await backups.make();
+    clock.advance(DAY);
+    // Something is in the way of the folder for files.
+    await rm(path.join(dir, "files"), { recursive: true });
+    await writeFile(path.join(dir, "files"), "");
+    await expect(backups.check()).rejects.toThrow("EEXIST");
+    const report = await backups.report();
+    expect(report.problem).toContain("EEXIST");
+    expect(report.backups).toMatchObject([{ name }]);
+    // Nor can anything be read when the folder itself is gone.
+    await rm(dir, { recursive: true });
+    await writeFile(dir, "");
+    expect(await backups.report()).toMatchObject({ backups: [], missing: 0 });
+    await rm(dir);
+    await backups.make();
+    expect((await backups.report()).problem).toBeNull();
   });
 
   it("are made one at a time", async () => {
@@ -146,6 +198,7 @@ describe("backups", () => {
       disk.store,
       { filesDir: disk.dir, dir: disk.dir, keep: 0 },
       disk.clock,
+      () => undefined,
     );
     expect(await off.check()).toBeNull();
     expect(await off.report()).toMatchObject({ keep: 0, backups: [] });

@@ -1,6 +1,6 @@
 /** @file Tests for adding tasks by email, against an IMAP server on this computer. */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { addressWith, secretsIn } from "../src/inbound/address.js";
 import { loadConfig } from "../src/shared/config.js";
@@ -82,6 +82,30 @@ class Desk {
   }
 }
 
+/** Add a project; its id is its name in lowercase. */
+function addProject(desk: Desk, name: string): void {
+  desk.h.workspace.act(desk.userId, (state) => {
+    const inbox = state.project.get(desk.projectId("Inbox"));
+    return inbox === undefined
+      ? []
+      : [
+          {
+            id: `add ${name}`,
+            type: "put",
+            target: {
+              kind: "project",
+              value: {
+                ...inbox,
+                id: name.toLowerCase(),
+                name,
+                isInbox: false,
+              },
+            },
+          },
+        ];
+  });
+}
+
 describe("email to an address", () => {
   it("becomes a task: the subject is the task line and the text the description", async () => {
     const desk = await Desk.open();
@@ -105,21 +129,7 @@ describe("email to an address", () => {
 
   it("goes to the project of the address, or the Inbox once that is gone", async () => {
     const desk = await Desk.open();
-    desk.h.workspace.act(desk.userId, (state) => {
-      const inbox = state.project.get(desk.projectId("Inbox"));
-      return inbox === undefined
-        ? []
-        : [
-            {
-              id: "add",
-              type: "put",
-              target: {
-                kind: "project",
-                value: { ...inbox, id: "trip", name: "Trip", isInbox: false },
-              },
-            },
-          ];
-    });
+    addProject(desk, "Trip");
     const to = `Delivered-To: ${desk.address("Trip")}`;
     await desk.receive([to, "Subject: Pack"], "");
     expect(desk.task()).toMatchObject({ title: "Pack", projectId: "trip" });
@@ -211,6 +221,153 @@ describe("reading the mailbox", () => {
     expect(await desk.h.inbound.check()).toBe(0);
     await desk.receive([to, "Subject: Three"], "");
     expect(desk.titles()).toEqual(["One", "Two", "Three"]);
+  });
+});
+
+/** A message in two parts: a text and attached files, by name. */
+function withFiles(names: readonly string[]): [string[], string] {
+  return [
+    ["MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="b"'],
+    [
+      "--b",
+      "Content-Type: text/plain",
+      "",
+      "See below",
+      ...names.flatMap((name) => [
+        "--b",
+        "Content-Type: text/plain",
+        `Content-Disposition: attachment; filename="${name}"`,
+        "",
+        "Soup",
+      ]),
+      "--b--",
+    ].join("\n"),
+  ];
+}
+
+/** Let no task be added. */
+function failForAll({ h }: Desk): void {
+  vi.spyOn(h.api, "addTask").mockImplementation(() => {
+    throw new Error("The disk is full");
+  });
+}
+
+describe("a message that is hard to take", () => {
+  it("is not taken twice when the server stopped before noting how far it read", async () => {
+    const desk = await Desk.open();
+    addProject(desk, "Trip");
+    const [first, second] = [desk.address(), desk.address("Trip")];
+    const before = desk.h.store.instanceValue("mailCursor") ?? "";
+    const [headers, body] = withFiles(["menu.txt"]);
+    await desk.receive([`To: ${first}`, "Subject: One", ...headers], body);
+    expect(desk.titles()).toEqual(["One"]);
+    desk.h.store.setInstanceValue("mailCursor", before);
+    expect(await desk.h.inbound.check()).toBe(0);
+    // Stopped between two addresses: only the second one is left to do.
+    await desk.receive([`To: ${first}, ${second}`, "Subject: Two"], "");
+    expect(desk.titles()).toEqual(["One", "Two", "Two"]);
+    const { secrets, ...cursor } = JSON.parse(
+      desk.h.store.instanceValue("mailTaken") ?? "",
+    ) as { secrets: string[] };
+    expect(secrets).toHaveLength(2);
+    desk.h.store.setInstanceValue(
+      "mailTaken",
+      JSON.stringify({ ...cursor, secrets: secrets.slice(0, 1) }),
+    );
+    desk.h.store.setInstanceValue("mailCursor", before);
+    // The first message is before the one that was being taken, so it is not known any more.
+    desk.inbox[1] = "To: someone@example.com\r\nSubject: Gone\r\n\r\n";
+    expect(await desk.h.inbound.check()).toBe(1);
+    expect(desk.titles()).toEqual(["One", "Two", "Two", "Two"]);
+  });
+
+  it("is tried again when its task could not be kept, but not for ever", async () => {
+    const desk = await Desk.open();
+    addProject(desk, "Trip");
+    const to = `To: ${desk.address()}, ${desk.address("Trip")}`;
+    const addTask = desk.h.api.addTask.bind(desk.h.api);
+    const adding = vi.spyOn(desk.h.api, "addTask");
+    /** Fail for one of the two projects. */
+    const failFor = (projectId: string): void => {
+      adding.mockImplementation((userId, input) => {
+        const view = addTask(userId, input);
+        if (input.projectId === projectId) {
+          throw new Error("The disk is full");
+        }
+        return view;
+      });
+    };
+    failFor("trip");
+    await expect(desk.receive([to, "Subject: Pay"], "")).rejects.toThrow(
+      "tried again",
+    );
+    // Nothing is left of the task that failed, and the other one is there.
+    expect(desk.titles()).toEqual(["Pay"]);
+    adding.mockRestore();
+    expect(await desk.h.inbound.check()).toBe(1);
+    expect(desk.titles()).toEqual(["Pay", "Pay"]);
+
+    failForAll(desk);
+    const [headers, body] = withFiles(["menu.txt"]);
+    const next = desk.receive([to, "Subject: Never", ...headers], body);
+    await expect(next).rejects.toThrow("tried again");
+    for (let tries = 2; tries < 5; tries++) {
+      await expect(desk.h.inbound.check()).rejects.toThrow("tried again");
+    }
+    expect(await desk.h.inbound.check()).toBe(0);
+    expect(desk.h.store.fileIds(desk.userId)).toEqual([]);
+    vi.restoreAllMocks();
+    expect(await desk.receive([to, "Subject: Next"], "")).toBe(2);
+  });
+
+  it("is taken in the order it came, whatever order the mailbox answers in", async () => {
+    const desk = await Desk.open();
+    const to = `To: ${desk.address()}`;
+    desk.source.isReversed = true;
+    desk.inbox.push(`${to}\r\nSubject: One\r\n\r\n`);
+    expect(await desk.receive([to, "Subject: Two"], "")).toBe(2);
+    expect(desk.titles()).toEqual(["One", "Two"]);
+    expect(await desk.h.inbound.check()).toBe(0);
+  });
+
+  it("names the files that did not come along, and says when it was too large", async () => {
+    const desk = await Desk.open();
+    const to = `To: ${desk.address()}`;
+    const names = Array.from({ length: 11 }, (_, at) => `${String(at)}.txt`);
+    const [headers, body] = withFiles(names);
+    await desk.receive([to, "Subject: Many", ...headers], body);
+    expect(desk.task()).toMatchObject({
+      description: "See below\n\nNot attached: 10.txt",
+    });
+    const long = Array.from(
+      { length: 35 },
+      (_, at) => `${"n".repeat(200)}${String(at)}`,
+    );
+    const [more, parts] = withFiles(long);
+    await desk.receive([to, "Subject: Long", ...more], parts);
+    expect(desk.task()).toMatchObject({
+      title: "Long",
+      description: expect.stringMatching(/n{99}…, and 5 more$/) as string,
+    });
+    desk.source.size = 36 * 1024 * 1024;
+    await desk.receive([to, "Subject: Large"], "Never read");
+    expect(desk.task()).toMatchObject({
+      title: "Large",
+      description:
+        "This email is too large to bring over. Its text and files are only in the mailbox.",
+    });
+  });
+
+  it("goes only where it was sent, whatever it says", async () => {
+    const desk = await Desk.open();
+    addProject(desk, "Trip");
+    const [inbox, trip] = [desk.address(), desk.address("Trip")];
+    await desk.receive(
+      [`To: ${inbox}`, `Reply-To: ${trip}`, "Subject: Pack #Trip"],
+      trip,
+    );
+    expect(desk.titles()).toHaveLength(1);
+    expect(desk.task()).toMatchObject({ projectId: desk.projectId("Inbox") });
   });
 });
 

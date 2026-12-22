@@ -14,7 +14,9 @@ Every day the server writes a copy to `backups` in the data directory, and keeps
 
 The folder holds one database per backup, such as `waymark-2027-03-01T09-00-00Z.db` (the
 time is UTC), and a `files` folder with every attached file those databases name. The owner
-can see the list, and make a backup at once, in Settings under Your Data.
+can see the list, and make a backup at once, in Settings under Your Data. If the last backup
+failed, or an attached file is gone from the server and so could not be copied, it says so
+there, and the server log has the details. Other files you keep in the folder are left alone.
 
 ### Restore a Backup
 

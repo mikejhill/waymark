@@ -1764,6 +1764,21 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   const before = await backups.getByRole("listitem").count();
   await data.getByRole("button", { name: "Back Up Now" }).click();
   await expect(backups.getByRole("listitem")).toHaveCount(before + 1);
+  await expect(data.getByRole("alert")).toBeHidden();
+  await page.route("**/api/backups", async (route) => {
+    const response = await route.fetch();
+    const report = (await response.json()) as object;
+    await route.fulfill({
+      response,
+      json: { ...report, missing: 2, problem: "The disk is full" },
+    });
+  });
+  await page.reload();
+  const trouble = data.getByRole("alert");
+  await expect(trouble).toContainText(
+    "Backups have a problem: The disk is full",
+  );
+  await expect(trouble).toContainText("lacks 2 attached files");
 });
 
 test("UX-38 a token lets another program use the account until it is revoked", async ({

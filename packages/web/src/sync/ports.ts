@@ -87,6 +87,10 @@ export interface BackupReport {
     readonly at: string;
     readonly size: number;
   }[];
+  /** How many attached files the newest one lacks. */
+  readonly missing: number;
+  /** Why the last attempt failed, or the folder cannot be read; null when all is well. */
+  readonly problem: string | null;
 }
 
 /** The server's view of the current session. */
