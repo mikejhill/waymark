@@ -3717,6 +3717,7 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
   await page.getByRole("textbox", { name: "Rename" }).fill("Smooth");
   await page.keyboard.press("Enter");
   await expect(page.locator(".toast")).toContainText("already a label");
+  await expect(page.getByRole("button", { name: "Rename" })).toBeFocused();
   await page.keyboard.press("Escape");
 
   await more(page, "Rename");
@@ -3770,6 +3771,12 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
   await page.keyboard.press("Shift+F10");
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("button", { name: "Complete" })).toBeFocused();
+  // Asked for again elsewhere, it still gives the focus back to where it was.
+  await page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Net Loft" })
+    .dispatchEvent("contextmenu", { clientX: 90, clientY: 200 });
+  await expect(menuOf(page, "Place")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(row("Mend the net").locator(".task-body")).toBeFocused();
 });

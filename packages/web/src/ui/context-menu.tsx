@@ -38,6 +38,8 @@ interface Opened {
   readonly target: Target;
   readonly x: number;
   readonly y: number;
+  /** What had the focus before, to have it again after. */
+  readonly opener?: Element | null | undefined;
 }
 
 /** How long a finger rests on something before its menu opens. */
@@ -250,6 +252,7 @@ function Card(props: {
   readonly close: () => void;
 }): ReactElement {
   const { opened, state, close } = props;
+  const { opener } = opened;
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   useDismiss(root, true, close);
@@ -269,7 +272,6 @@ function Card(props: {
   }, [opened]);
   // The focus comes back to where it was, unless what was chosen has moved it on.
   useEffect(() => {
-    const before = document.activeElement;
     const element = card.current;
     element?.focus();
     element?.addEventListener("keydown", onArrow);
@@ -278,13 +280,13 @@ function Card(props: {
       setTimeout(() => {
         if (
           document.activeElement === document.body &&
-          before instanceof HTMLElement
+          opener instanceof HTMLElement
         ) {
-          before.focus({ preventScroll: true });
+          opener.focus({ preventScroll: true });
         }
       });
     };
-  }, []);
+  }, [opener]);
   // What it is for scrolls away, or is gone with the view.
   useEffect(() => {
     const listeners = new AbortController();
@@ -330,7 +332,18 @@ export function ContextMenu(props: {
   const close = useCallback(() => {
     setOpened(null);
   }, []);
-  useAsked(setOpened);
+  const open = useCallback((next: Opened) => {
+    const focused = document.activeElement;
+    setOpened((current) => ({
+      ...next,
+      // One menu after another goes back to where the first was asked for.
+      opener:
+        current !== null && focused?.closest(".context-menu") !== null
+          ? current.opener
+          : focused,
+    }));
+  }, []);
+  useAsked(open);
   return opened === null || !hasItems(props.state, opened) ? null : (
     <Card
       key={`${String(opened.x)} ${String(opened.y)}`}
