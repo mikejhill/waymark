@@ -1,4 +1,4 @@
-/** @file Lists of places: favorites, projects, labels, filters, and the library, for the sidebar and the Browse page. */
+/** @file Lists of places: favorites, projects, labels, filters, and the library, for the sidebar. */
 
 import {
   useState,
@@ -16,7 +16,6 @@ import {
 import {
   addLabel,
   addProject,
-  archivedProjects,
   favoritesOf,
   foldedParts,
   foldPart,
@@ -24,13 +23,10 @@ import {
   ownFilters,
   ownLabels,
   projectTree,
-  showPart,
-  shownParts,
   type SidebarPart,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
-import { Icon } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { NewFilter } from "./new-filter.js";
 import type { PlaceItem } from "./place-drops.js";
@@ -46,8 +42,6 @@ interface NavLinkProps {
   readonly item?: PlaceItem;
   /** Whether its place in the list is not for this user to change. */
   readonly fixed?: boolean;
-  /** Whether it has a grip to move it by, as well as being dragged by itself. */
-  readonly grip?: boolean;
 }
 
 /** What a row says it is, for dragging it and for its menu. */
@@ -67,7 +61,7 @@ function markOf({
 
 /** A navigation link to a view. */
 export function NavLink(props: NavLinkProps): ReactElement {
-  const { to, item, depth = 0, count = 0 } = props;
+  const { to, depth = 0, count = 0 } = props;
   const href = hashOf(to);
   const active = href === hashOf(props.current);
   return (
@@ -89,16 +83,6 @@ export function NavLink(props: NavLinkProps): ReactElement {
         <span>{props.label}</span>
         {count === 0 ? null : <span className="count">{String(count)}</span>}
       </a>
-      {props.grip === true && item !== undefined ? (
-        <button
-          type="button"
-          className="grip"
-          aria-label={`Move ${props.label}`}
-          title="Drag, or press ↑ or ↓, to move it"
-        >
-          <Icon name="grip" />
-        </button>
-      ) : null}
     </li>
   );
 }
@@ -113,12 +97,10 @@ export function FoldMark(props: { readonly folded: boolean }): ReactElement {
   );
 }
 
-/** What a list of places needs, in the sidebar and on the Browse page. */
+/** What a list of places needs. */
 export interface PlacesProps {
   readonly state: WorkspaceState;
   readonly current: ViewRef;
-  /** Whether it stands on the Browse page rather than in the sidebar. */
-  readonly browsing?: boolean;
 }
 
 /** Part settings. */
@@ -133,17 +115,8 @@ interface PartProps {
   readonly children: ReactNode;
 }
 
-/** A list of places under a heading: one that folds in the sidebar, or one with a box that puts it there. */
-function Part(props: PartProps): ReactElement {
-  return props.places.browsing === true ? (
-    <BrowsePart {...props} />
-  ) : (
-    <FoldingPart {...props} />
-  );
-}
-
 /** A part of the sidebar: a heading that folds it away, and what is under it. */
-function FoldingPart(props: PartProps): ReactElement {
+function Part(props: PartProps): ReactElement {
   const controller = useController();
   const { part, title } = props;
   const folded = foldedParts(props.places.state).has(part);
@@ -166,36 +139,6 @@ function FoldingPart(props: PartProps): ReactElement {
       {props.form}
       {folded ? null : props.children}
     </nav>
-  );
-}
-
-/** A part of the Browse page: always open, with a box that says whether the sidebar has it too. */
-function BrowsePart(props: PartProps): ReactElement {
-  const controller = useController();
-  const { part, title } = props;
-  const shown = shownParts(props.places.state).has(part);
-  return (
-    <section aria-label={title}>
-      <h2 className="group-heading nav-heading">
-        <span>{title}</span>
-        {props.add}
-      </h2>
-      {props.form}
-      {props.children}
-      <label className="in-sidebar">
-        <input
-          type="checkbox"
-          checked={shown}
-          onChange={() => {
-            controller.run(showPart(controller.context(), part, !shown), null);
-          }}
-        />
-        <span>
-          Show in Sidebar
-          <span className="visually-hidden">: {title}</span>
-        </span>
-      </label>
-    </section>
   );
 }
 
@@ -272,7 +215,6 @@ export function Projects(props: PlacesProps): ReactElement {
             label={project.name}
             depth={depth}
             item={{ kind: "project", id: project.id }}
-            grip={props.browsing === true}
           />
         ))}
       </ul>
@@ -313,7 +255,6 @@ export function Labels(props: PlacesProps): ReactElement {
             current={props.current}
             label={`@${label.name}`}
             item={{ kind: "label", id: label.id }}
-            grip={props.browsing === true}
           />
         ))}
       </ul>
@@ -366,7 +307,6 @@ export function Filters(props: PlacesProps): ReactElement {
             current={props.current}
             label={view.name}
             item={{ kind: "view", id: view.id }}
-            grip={props.browsing === true}
           />
         ))}
       </ul>
@@ -374,8 +314,8 @@ export function Filters(props: PlacesProps): ReactElement {
   );
 }
 
-/** What is kept: finished tasks, what happened, templates, and the trash. */
-export function Library(props: PlacesProps): ReactElement {
+/** Links to what is kept: finished tasks, what happened, templates, and the trash. */
+export function LibraryLinks(props: PlacesProps): ReactElement {
   const places: readonly (readonly [ViewRef, string])[] = [
     [{ kind: "completed" }, "Completed"],
     [{ kind: "history", of: "all", id: "" }, "History"],
@@ -386,37 +326,19 @@ export function Library(props: PlacesProps): ReactElement {
     [{ kind: "trash" }, "Trash"],
   ];
   return (
-    <Part part="library" title="Library" places={props}>
-      <ul>
-        {places.map(([to, label]) => (
-          <NavLink key={label} to={to} current={props.current} label={label} />
-        ))}
-      </ul>
-    </Part>
+    <ul>
+      {places.map(([to, label]) => (
+        <NavLink key={label} to={to} current={props.current} label={label} />
+      ))}
+    </ul>
   );
 }
 
-/** Archived projects, the one archived last first; null when there are none. */
-export function ArchivedProjects(props: PlacesProps): ReactElement | null {
-  const projects = archivedProjects(props.state);
-  if (projects.length === 0) {
-    return null;
-  }
+/** What is kept, as a part of the sidebar. */
+export function Library(props: PlacesProps): ReactElement {
   return (
-    <section aria-label="Archived Projects">
-      <h2 className="group-heading nav-heading">
-        <span>Archived Projects</span>
-      </h2>
-      <ul>
-        {projects.map((project) => (
-          <NavLink
-            key={project.id}
-            to={{ kind: "project", id: project.id }}
-            current={props.current}
-            label={project.name}
-          />
-        ))}
-      </ul>
-    </section>
+    <Part part="library" title="Library" places={props}>
+      <LibraryLinks {...props} />
+    </Part>
   );
 }

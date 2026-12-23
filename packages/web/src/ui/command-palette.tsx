@@ -13,6 +13,7 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import {
   findTasks,
+  manageParts,
   searchQuery,
   SETTINGS_SECTIONS,
   teamsOf,
@@ -37,6 +38,13 @@ export interface CommandPaletteProps {
   readonly openTask: (taskId: string) => void;
   readonly onClose: () => void;
 }
+
+/** What can be added on the Manage page, and the list it is added to. */
+const NEW_PLACES = [
+  ["projects", "New Project"],
+  ["filters", "New Filter"],
+  ["labels", "New Label"],
+] as const;
 
 /** Every view the user can jump to. */
 function viewItems(
@@ -72,7 +80,10 @@ function viewItems(
     ...[...state.view.values()]
       .filter((view) => view.deletedAt === null)
       .map((view) => go(view.id, view.name, { kind: "saved", id: view.id })),
-    go("browse", "Browse", { kind: "browse" }),
+    go("manage", "Manage", { kind: "manage" }),
+    ...manageParts(state).map(([part, name]) =>
+      go(`manage-${part}`, `Manage: ${name}`, { kind: "manage", part }),
+    ),
     go("completed", "Completed", { kind: "completed" }),
     go("history", "History", { kind: "history", of: "all", id: "" }),
     go("progress", "Progress", { kind: "progress" }),
@@ -87,6 +98,10 @@ function viewItems(
     go("help", "Help", { kind: "help" }),
     go("changes", "What Is New", { kind: "changes" }),
     go("trash", "Trash", { kind: "trash" }),
+    ...NEW_PLACES.map(([part, title]) => ({
+      ...go(`new-${part}`, title, { kind: "manage", part, adding: true }),
+      hint: "Command",
+    })),
   ];
 }
 

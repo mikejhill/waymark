@@ -55,6 +55,14 @@ function pressMenu(selector: string): boolean {
   return true;
 }
 
+/** Go to the first or last row of a page of places, for the keys to go on from; false when there is none. */
+export function reachRow(step: 1 | -1): boolean {
+  const links = [...document.querySelectorAll<HTMLElement>(".manage-row > a")];
+  const link = step === 1 ? links[0] : links.at(-1);
+  link?.focus();
+  return link !== undefined;
+}
+
 /** Open the menu of a task in the list, or of the place or section that has the focus. */
 export function reachMenu(taskId: string | null): void {
   const at =

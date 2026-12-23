@@ -13,6 +13,7 @@ export * from "./fields.js";
 export * from "./help.js";
 export * from "./history.js";
 export * from "./look.js";
+export * from "./manage.js";
 export * from "./moves.js";
 export * from "./ordering.js";
 export * from "./palettes.js";

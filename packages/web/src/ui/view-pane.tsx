@@ -15,6 +15,7 @@ import {
   localDate,
   mayComment,
   mayEdit,
+  mayEnd,
   ownFilter,
   queryProblem,
   setArchived,
@@ -39,7 +40,6 @@ import { emptyMessage, Groups } from "./groups.js";
 import { TaskTable } from "./task-table.js";
 import { TeamFolders } from "./team-actions.js";
 import { TrashedThings } from "./trashed-things.js";
-import { mayEnd } from "./more-items.js";
 import { ViewActions } from "./view-actions.js";
 
 /** View pane settings. */

@@ -11,7 +11,7 @@ export type SidebarPart =
 /** What is folded until someone chooses: places to look back, which are seldom needed. */
 const FOLDED_AT_FIRST: readonly string[] = ["library"];
 
-/** What the sidebar shows until someone chooses; the Browse page has everything. */
+/** What the sidebar shows until someone chooses; the Manage page has everything. */
 const SHOWN_AT_FIRST: readonly SidebarPart[] = ["projects", "filters"];
 
 /** The parts the sidebar shows. Until someone chooses, filters come with the first filter. */
@@ -28,7 +28,7 @@ export function shownParts(state: WorkspaceState): ReadonlySet<string> {
   );
 }
 
-/** Commands showing a part in the sidebar, or leaving it to the Browse page. */
+/** Commands showing a part in the sidebar, or leaving it to the Manage page. */
 export function showPart(
   context: ActionContext,
   part: SidebarPart,

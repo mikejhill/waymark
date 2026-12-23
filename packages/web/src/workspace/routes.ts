@@ -18,6 +18,9 @@ function recordHash(ref: RecordRef): string {
   if (ref.kind === "help" && ref.part !== undefined) {
     return `#/help/${ref.part}`;
   }
+  if (ref.kind === "manage" && ref.part !== undefined) {
+    return `#/manage/${ref.part}${ref.adding === true ? "/new" : ""}`;
+  }
   return `#/${ref.kind}`;
 }
 
@@ -74,6 +77,17 @@ function placeView(kind: string, value: string): ViewRef | null {
   }
 }
 
+/** The list of the Manage page a hash names, with the field for a new one open if it ends so. */
+function manageView(value: string): ViewRef {
+  const part = value.replace(/\/?new$/, "");
+  if (part === "") {
+    return { kind: "manage" };
+  }
+  return part === value
+    ? { kind: "manage", part }
+    : { kind: "manage", part, adding: true };
+}
+
 /** A part of a screen about the account or the app, or null when the hash names no such screen. */
 function aboutView(kind: string, value: string): ViewRef | null {
   switch (kind) {
@@ -83,6 +97,11 @@ function aboutView(kind: string, value: string): ViewRef | null {
       return settingsView(value);
     case "help":
       return value === "" ? { kind: "help" } : { kind: "help", part: value };
+    case "manage":
+      return manageView(value);
+    // What Manage was called before.
+    case "browse":
+      return { kind: "manage" };
     // Where Integrations was before it became a part of Settings.
     case "integrations":
       return settingsView("integrations");
@@ -98,7 +117,6 @@ const RECORD_KINDS = [
   "progress",
   "templates",
   "notifications",
-  "browse",
   "changes",
 ] as const;
 

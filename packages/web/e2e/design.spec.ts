@@ -31,7 +31,10 @@ const PLACES = [
   "progress",
   "trash",
   "help",
-  "browse",
+  "manage/projects",
+  "manage/filters/new",
+  "manage/labels",
+  "manage/library",
   "changes",
 ] as const;
 

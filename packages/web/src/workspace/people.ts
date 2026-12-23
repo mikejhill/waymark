@@ -1,5 +1,6 @@
 /** @file People in shared projects: who a task is for, and what the user may do. */
 
+import type { Project } from "@waymark/core";
 import type { Task } from "@waymark/core";
 import { membersOf, roleOf, type WorkspaceState } from "@waymark/sync";
 
@@ -16,6 +17,16 @@ export function mayEdit(
 /** Whether the user owns a project or team; true for one that is not shared. */
 export function isOwner(state: WorkspaceState, id: string): boolean {
   return (roleOf(state, id, state.userId) ?? "owner") === "owner";
+}
+
+/** Whether the user may archive or delete a project. */
+export function mayEnd(state: WorkspaceState, project: Project): boolean {
+  // A team's editors share the shelf; a project shared by itself is its owner's to end.
+  return (
+    !project.isInbox &&
+    mayEdit(state, project.id) &&
+    (isOwner(state, project.id) || (project.teamId ?? null) !== null)
+  );
 }
 
 /** Whether the user may comment in a project. */

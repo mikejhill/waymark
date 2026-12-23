@@ -12,15 +12,16 @@ import {
   hashOf,
   holdsProjects,
   homeView,
-  isOwner,
+  isLabelTaken,
   isPersonal,
   labelName,
+  labelRenamed,
   mayEdit,
+  mayEnd,
   ownFilter,
   placeInside,
   projectsAround,
   rename,
-  renameLabel,
   setArchived,
   setHomeView,
   toggleFavorite,
@@ -207,14 +208,6 @@ function FilterItems(
   );
 }
 
-/** Whether another label has a name, the user's own or a team's. Tasks would mix up the two. */
-function isTaken(state: WorkspaceState, name: string, id: string): boolean {
-  return live(state.label).some(
-    (other) =>
-      other.id !== id && other.name.toLowerCase() === name.toLowerCase(),
-  );
-}
-
 /** Rename or delete a label, along with its name on the tasks that have it. */
 function LabelItems(
   props: ItemsProps & { readonly name: string },
@@ -226,7 +219,7 @@ function LabelItems(
     label === undefined ||
     !mayEdit(state, label.teamId ?? null) ||
     // A page shows every label with its name, so it does not say which one is meant.
-    (props.labelId === undefined && isTaken(state, label.name, label.id))
+    (props.labelId === undefined && isLabelTaken(state, label.name, label.id))
   ) {
     return null;
   }
@@ -239,23 +232,14 @@ function LabelItems(
         inUse
         initial={label.name}
         onSubmit={(typed) => {
-          const name = labelName(typed);
-          if (name === null) {
-            controller.notify("A label is one word without spaces.");
+          const result = labelRenamed(controller.context(), label, typed);
+          if (!result.ok) {
+            controller.notify(result.error);
             return;
           }
-          if (isTaken(state, name, label.id)) {
-            controller.notify(`There is already a label named @${name}.`);
-            return;
-          }
+          const name = labelName(typed) ?? label.name;
           const here = isHere(props.viewRef);
-          if (
-            controller.run(
-              renameLabel(controller.context(), label, name),
-              `Renamed @${label.name} to @${name}`,
-            ) &&
-            here
-          ) {
+          if (controller.run(result.commands, result.label) && here) {
             controller.navigate({ kind: "label", name });
           }
           close();
@@ -448,16 +432,6 @@ function HistoryItem(props: { readonly id: string }): ReactElement {
     >
       History
     </a>
-  );
-}
-
-/** Whether the reader may archive or delete a project. */
-export function mayEnd(state: WorkspaceState, project: Project): boolean {
-  // A team's editors share the shelf; a project shared by itself is its owner's to end.
-  return (
-    !project.isInbox &&
-    mayEdit(state, project.id) &&
-    (isOwner(state, project.id) || (project.teamId ?? null) !== null)
   );
 }
 

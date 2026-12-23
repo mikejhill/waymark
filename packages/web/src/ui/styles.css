@@ -520,11 +520,6 @@ kbd {
   position: relative;
 }
 
-.place-row:has(> .grip) {
-  display: grid;
-  grid-template-columns: 1fr auto;
-}
-
 /* Tasks land on a place; a place lands between two others, at the depth it will have. */
 .place-row[data-landing="into"] > .nav-link {
   background: var(--tint-strong);
@@ -695,60 +690,158 @@ button.nav-link {
 }
 
 /* Every list of places, side by side where there is room. */
-.browse {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  gap: var(--space-6);
-}
-
-.browse ul {
+/* Manage: one list at a time. What adds, finds, and changes stays in reach over a long one. */
+.manage ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-/* Headings, names, and boxes start on one line. */
-.browse .nav-heading {
-  margin: 0 0 var(--space-1);
-  padding-inline: var(--space-3);
-  color: var(--ink);
-  font-size: var(--type-section);
+/* The tools stick to the very top, so the room over the page belongs to its title. */
+.view.manage {
+  padding-top: 0;
 }
 
-.browse .nav-heading .plus {
-  margin-inline-end: calc(-1 * var(--space-2));
+.manage .view-header {
+  padding-top: var(--space-8);
 }
 
-.in-sidebar input {
-  margin: 0;
+.manage .tabs {
+  margin-bottom: 0;
 }
 
-.changes .group-heading {
-  padding-inline: 0;
+.manage .nav-link {
+  margin-inline: calc(-1 * var(--space-3));
 }
 
-.browse .plus {
-  width: var(--control-small);
+.manage-top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--paper);
+}
+
+.manage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.manage-tools .inline-input,
+.manage-tools input[type="search"] {
+  flex: 1 1 80px;
+  width: auto;
+  min-width: 0;
+  max-width: 280px;
   min-height: var(--control-small);
-  padding: 0;
-  font-size: var(--type-lead);
-  font-weight: 400;
 }
 
-.browse .nav-heading .inline-input,
-.browse .new-filter {
-  margin-inline: 0;
+.manage-tools input[type="search"] {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
 }
 
+.manage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: calc(var(--control-small) + var(--space-2));
+  border-bottom: 2px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.manage-head label,
 .in-sidebar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control-small);
-  padding-inline: var(--space-3);
+}
+
+.in-sidebar {
+  margin-inline-start: auto;
   color: var(--ink-2);
   font-size: var(--type-small);
+}
+
+/* The room around the box selects too, for a finger. */
+.manage-row > .tick {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding-inline-end: var(--space-2);
+}
+
+.manage input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+}
+
+.manage-changes {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.manage-group .group-heading {
+  margin-top: var(--space-6);
+}
+
+.manage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding-inline-start: var(--indent, 0);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* What gets the focus stops below the tools, not behind them. */
+.manage-row * {
+  scroll-margin-block: 120px 24px;
+}
+
+.manage-row > a,
+.manage-row > .inline-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  outline-offset: -2px;
+  overflow-wrap: anywhere;
+}
+
+.manage-row:hover {
+  background: var(--hover);
+}
+
+.manage-row.chosen {
+  background: var(--selected);
+}
+
+@media (width < 760px) {
+  .manage-row > .tick {
+    min-width: 36px;
+    margin-inline-end: calc(-1 * var(--space-5));
+  }
+}
+
+.star[aria-pressed="true"] .icon {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.changes .group-heading {
+  padding-inline: 0;
 }
 
 .version {

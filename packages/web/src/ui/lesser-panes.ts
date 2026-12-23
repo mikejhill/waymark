@@ -3,6 +3,7 @@
 export { ChangesPane } from "./changes-pane.js";
 export { HelpPane } from "./help-pane.js";
 export { HistoryPane } from "./history-pane.js";
+export { ManagePane } from "./manage-pane.js";
 export { ProgressPane } from "./progress-pane.js";
 export { SettingsPane } from "./settings-pane.js";
 export { TemplatesPane } from "./templates-pane.js";
