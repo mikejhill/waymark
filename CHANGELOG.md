@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.0](https://github.com/mikejhill/waymark/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* add a browse page and a leaner sidebar ([#80](https://github.com/mikejhill/waymark/issues/80)) ([11bfcc6](https://github.com/mikejhill/waymark/commit/11bfcc6ec06982c66007320cc4e0e2c2ec56e009))
+* add context menus and label changes ([#82](https://github.com/mikejhill/waymark/issues/82)) ([26b10e8](https://github.com/mikejhill/waymark/commit/26b10e877797bf135cecc6d0deaaa59cd94a7553))
+* add quicker, clearer movement ([#83](https://github.com/mikejhill/waymark/issues/83)) ([0dea777](https://github.com/mikejhill/waymark/commit/0dea77731a72e5d541d0a38677d81586ead987fe))
+* drag tasks to places, and order them ([#81](https://github.com/mikejhill/waymark/issues/81)) ([322e9d4](https://github.com/mikejhill/waymark/commit/322e9d441b83f958bb238ebfa7a2e9fd07a509a0))
+* make text larger and describe new tasks ([#78](https://github.com/mikejhill/waymark/issues/78)) ([7bc5d3f](https://github.com/mikejhill/waymark/commit/7bc5d3fe9da1ed51e7519b7df126491ec12bf1d8))
+
 ## [1.4.0](https://github.com/mikejhill/waymark/compare/v1.3.0...v1.4.0) (2026-12-22)
 
 
