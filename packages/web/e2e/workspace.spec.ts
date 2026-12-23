@@ -4038,6 +4038,9 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
   expect(await left("Wine Rack")).toBeGreaterThan(await left("Cellar"));
 
   await projects.getByRole("link", { name: "Wine Rack" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Wine Rack" }),
+  ).toBeVisible();
   await capture(page, "Turn the bottles");
   await page.goto(`/#/query/${encodeURIComponent("##Cellar")}`);
   await expect(page.locator("li.task")).toHaveText(/Turn the bottles/);
