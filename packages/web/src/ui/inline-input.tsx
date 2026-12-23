@@ -34,6 +34,12 @@ export interface InlineInputProps {
   readonly inUse?: boolean;
   /** Told when the button is dragged; without it, it cannot be. */
   readonly onDragStart?: (event: DragEvent) => void;
+  /** Whether the text is selected at first, for typing another in its place. */
+  readonly selects?: boolean;
+  /** Whether the input is open from outside, as by a command. */
+  readonly open?: boolean;
+  /** Called when the input is gone again. */
+  readonly onClosed?: () => void;
   /** Called with the trimmed, non-empty value. */
   readonly onSubmit: (value: string) => void;
 }
@@ -43,7 +49,7 @@ export function InlineInput(props: InlineInputProps): ReactElement {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(props.initial ?? "");
   const button = useRef<HTMLButtonElement>(null);
-  if (!editing) {
+  if (!editing && props.open !== true) {
     return (
       <button
         ref={button}
@@ -71,6 +77,7 @@ export function InlineInput(props: InlineInputProps): ReactElement {
       onChange={setValue}
       onDone={() => {
         setEditing(false);
+        props.onClosed?.();
         // The focus went with the input, so it goes back to the button, once the key that ended
         // the typing is done; a press elsewhere has moved it on already.
         setTimeout(() => {
@@ -83,8 +90,8 @@ export function InlineInput(props: InlineInputProps): ReactElement {
   );
 }
 
-/** The input shown while editing. */
-function EditingInput(
+/** The input shown while editing; by itself where something else opens it. */
+export function EditingInput(
   props: InlineInputProps & {
     readonly value: string;
     readonly onChange: (value: string) => void;
@@ -92,7 +99,7 @@ function EditingInput(
   },
 ): ReactElement {
   const ref = useFocusOnMount<HTMLInputElement>();
-  const { value, onDone } = props;
+  const { value, onDone, selects } = props;
   const [problem, setProblem] = useState<string | null>(null);
   const problemId = useId();
   const [opened] = useState(value);
@@ -102,6 +109,11 @@ function EditingInput(
       selectProblem(ref.current, wrongAtFirst);
     }
   }, [ref, wrongAtFirst]);
+  useEffect(() => {
+    if (selects === true) {
+      ref.current?.select();
+    }
+  }, [ref, selects]);
   const submit = (): void => {
     if (props.inUse === true && value.trim() === opened.trim()) {
       onDone();

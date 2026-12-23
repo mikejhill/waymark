@@ -92,8 +92,8 @@ function Finding(): ReactElement {
       <p>
         Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
         runs filters. This is everything a filter can say. Press one to try it,
-        and keep it with Save as Filter. The plus beside Filters, in Browse,
-        writes a new one.
+        and keep it with Save as Filter, or write a new one in{" "}
+        <a href="#/manage/filters">Manage</a>.
       </p>
       <table className="help-table">
         <thead>

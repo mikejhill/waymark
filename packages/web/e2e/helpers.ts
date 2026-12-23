@@ -110,11 +110,11 @@ export async function newProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-/** Go to a page in the library, which is on the Browse page. */
+/** Go to a page in the library, which is on the Manage page. */
 export async function library(page: Page, name: string): Promise<void> {
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/library");
   await page
-    .getByRole("main", { name: "Browse" })
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Library" })
     .getByRole("link", { name, exact: true })
     .click();

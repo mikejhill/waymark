@@ -65,7 +65,13 @@ export type ViewRef =
   /** How to use Waymark; a part of it is shown first, if one is named. */
   | { readonly kind: "help"; readonly part?: string }
   /** Every list of places, and which of them the sidebar shows. */
-  | { readonly kind: "browse" }
+  | {
+      readonly kind: "manage";
+      /** Which list; the projects when there is none. */
+      readonly part?: string;
+      /** Whether the field for a new one is open. */
+      readonly adding?: boolean;
+    }
   /** What is new in each version. */
   | { readonly kind: "changes" }
   /** Goals and streaks, for people who turn them on. */
@@ -90,7 +96,7 @@ export type RecordRef = Extract<
       | "notifications"
       | "settings"
       | "help"
-      | "browse"
+      | "manage"
       | "changes";
   }
 >;
@@ -104,7 +110,7 @@ const RECORD_KINDS: readonly RecordRef["kind"][] = [
   "notifications",
   "settings",
   "help",
-  "browse",
+  "manage",
   "changes",
 ];
 

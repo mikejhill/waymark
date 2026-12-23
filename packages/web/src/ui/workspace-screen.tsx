@@ -63,12 +63,12 @@ import {
   calendarTray,
   type ViewRef,
 } from "../workspace/index.js";
-import { BrowsePane } from "./browse-pane.js";
 import { ContextMenu } from "./context-menu.js";
 import {
   ChangesPane,
   HelpPane,
   HistoryPane,
+  ManagePane,
   ProgressPane,
   SettingsPane,
   TemplatesPane,
@@ -100,6 +100,7 @@ import {
   reachField,
   reachHeader,
   reachMenu,
+  reachRow,
   whyAbsent,
 } from "./reach-field.js";
 import { ShortcutsList } from "./shortcuts-list.js";
@@ -442,12 +443,12 @@ function Screen(props: {
 /** A screen about the app itself: where everything is, how to use it, or what is new. */
 type AboutRef = Extract<
   ViewRef,
-  { readonly kind: "help" | "browse" | "changes" }
+  { readonly kind: "help" | "manage" | "changes" }
 >;
 
 /** True for screens about the app itself. */
 function isAbout(ref: ViewRef): ref is AboutRef {
-  return ["help", "browse", "changes"].includes(ref.kind);
+  return ["help", "manage", "changes"].includes(ref.kind);
 }
 
 /** One of the screens about the app itself. */
@@ -459,8 +460,8 @@ function AboutScreen(props: {
   switch (viewRef.kind) {
     case "help":
       return <HelpPane part={viewRef.part} />;
-    case "browse":
-      return <BrowsePane viewRef={viewRef} state={state} />;
+    case "manage":
+      return <ManagePane viewRef={viewRef} state={state} />;
     case "changes":
       return <ChangesPane state={state} />;
   }
@@ -1196,10 +1197,14 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         setPalette(true);
       },
       next: () => {
-        move(1);
+        if (!reachRow(1)) {
+          move(1);
+        }
       },
       previous: () => {
-        move(-1);
+        if (!reachRow(-1)) {
+          move(-1);
+        }
       },
       open: () => {
         const task = take();
@@ -1308,8 +1313,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       goEverything: () => {
         controller.navigate({ kind: "builtin", id: "everything" });
       },
-      goBrowse: () => {
-        controller.navigate({ kind: "browse" });
+      goManage: () => {
+        controller.navigate({ kind: "manage" });
       },
     };
   }, [

@@ -112,8 +112,8 @@ function useAsked(open: (opened: Opened) => void): void {
         return;
       }
       event.preventDefault();
-      // A finger has its own timer, on every kind of phone.
-      if (press?.touch !== true) {
+      // A finger has its own timer, on every kind of phone; a button that asks has none.
+      if (press?.touch !== true || !event.isTrusted) {
         open({ target, ...pointOf(event) });
       }
     };

@@ -1,4 +1,4 @@
-/** @file What belongs to a team, listed in the sidebar and on the Browse page. */
+/** @file What belongs to a team, listed in the sidebar. */
 
 import type { ReactElement } from "react";
 
@@ -52,9 +52,8 @@ function TeamPlaces(
   const itemProps = (
     kind: PlaceItem["kind"],
     id: string,
-  ): { item: PlaceItem; grip: boolean; fixed: boolean } => ({
+  ): { item: PlaceItem; fixed: boolean } => ({
     item: { kind, id },
-    grip: mine && props.browsing === true,
     fixed: !mine,
   });
   const { loose, shelves, labels, views } = contentsOfTeam(
@@ -158,21 +157,5 @@ export function TeamSection(
       </h2>
       {team.collapsed ? null : <TeamPlaces {...props} teamId={team.id} />}
     </nav>
-  );
-}
-
-/** One team on the Browse page. */
-export function BrowseTeam(
-  props: PlacesProps & { readonly team: Team },
-): ReactElement {
-  const { team } = props;
-  return (
-    <section aria-label={team.name}>
-      <h2 className="group-heading nav-heading team-heading">
-        <a href={hashOf({ kind: "team", id: team.id })}>{team.name}</a>
-        <AddToTeam {...props} teamId={team.id} />
-      </h2>
-      <TeamPlaces {...props} teamId={team.id} />
-    </section>
   );
 }

@@ -1,4 +1,4 @@
-/** @file The sidebar: what is used all day, and the lists of places chosen for it. The rest is on the Browse page. */
+/** @file The sidebar: what is used all day, and the lists of places chosen for it. The rest is on the Manage page. */
 
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -72,7 +72,11 @@ function MainPlaces(props: SidebarProps): ReactElement {
           current={current}
           label="Everything"
         />
-        <NavLink to={{ kind: "browse" }} current={current} label="Browse" />
+        <NavLink
+          to={{ kind: "manage" }}
+          current={current.kind === "manage" ? { kind: "manage" } : current}
+          label="Manage"
+        />
       </ul>
     </nav>
   );

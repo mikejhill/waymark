@@ -494,9 +494,9 @@ test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", asyn
     projects.getByRole("link", { name: "Garden", exact: true }),
   ).toHaveCount(0);
   // It is out of the way, and still a press or two away.
-  await page.getByRole("link", { name: "Browse" }).click();
+  await page.getByRole("link", { name: "Manage" }).click();
   await page
-    .getByRole("region", { name: "Archived Projects" })
+    .getByRole("list", { name: "Archived Projects" })
     .getByRole("link", { name: "Garden" })
     .click();
   await page.getByRole("button", { name: "Unarchive" }).click();
@@ -1664,13 +1664,17 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
     .getByLabel("Place", { exact: true })
     .selectOption("Crew / Signposts");
   await capture(page, "Paint the arrows @weatherproof");
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/labels");
   await page.getByRole("link", { name: "@weatherproof" }).first().click();
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByLabel("Team", { exact: true }).selectOption("Crew");
   await expect(crew.getByRole("link", { name: "@weatherproof" })).toBeVisible();
-  // Browse has the team's places too.
-  await page.goto("/#/browse");
+  // Manage has the team's places too.
+  await page.goto("/#/manage");
+  await page
+    .getByRole("navigation", { name: "Lists" })
+    .getByRole("link", { name: "Crew" })
+    .click();
   await expect(
     page
       .getByRole("region", { name: "Crew" })
@@ -1772,7 +1776,7 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   page,
 }) => {
   await signIn(page);
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/library");
   const kept = page
     .getByRole("region", { name: "Library" })
     .getByRole("checkbox", { name: "Show in Sidebar" });
@@ -1817,7 +1821,7 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
 
   await page.getByRole("button", { name: "Turn Off Progress" }).click();
   await expect(nav).toHaveCount(0);
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/library");
   await kept.uncheck();
 });
 
@@ -2891,7 +2895,7 @@ test("UX-67 parts of the sidebar fold away, and a name is typed under its headin
   page,
 }) => {
   await signIn(page);
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/labels");
   await page
     .getByRole("region", { name: "Labels" })
     .getByRole("checkbox", { name: "Show in Sidebar" })
@@ -2931,13 +2935,13 @@ test("UX-68 a filter is written, changed, renamed, and deleted", async ({
   await page.goto("/#/inbox");
   await capture(page, "Renew the passport p1 @papers");
   await capture(page, "File the receipts @papers");
-  await page.goto("/#/browse");
-  const browse = page.getByRole("region", { name: "Filters" });
-  await browse.getByRole("button", { name: "New Filter" }).click();
+  await page.goto("/#/manage/filters");
+  const manage = page.getByRole("region", { name: "Filters" });
+  await manage.getByRole("button", { name: "New Filter" }).click();
   await page.keyboard.type("Papers First");
   await page.getByRole("textbox", { name: "Query" }).fill("@papers & (");
   await page.keyboard.press("Enter");
-  await expect(browse.getByRole("alert")).toBeVisible();
+  await expect(manage.getByRole("alert")).toBeVisible();
   await page.getByRole("textbox", { name: "Query" }).fill("@papers & p1");
   await page.keyboard.press("Enter");
   const filters = page.getByRole("navigation", { name: "Filters" });
@@ -3410,7 +3414,7 @@ test("UX-79 days are the account's on a device in another time zone", async ({
   await context.close();
 });
 
-test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything", async ({
+test("UX-85 the sidebar holds what is chosen for it, and Manage holds everything", async ({
   page,
   browser,
 }) => {
@@ -3423,7 +3427,7 @@ test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything
     /Today/,
     /Upcoming/,
     /Everything/,
-    /Browse/,
+    /Manage/,
   ]);
   await expect(nav("Projects")).toBeVisible();
   for (const part of ["Labels", "Filters", "Library"]) {
@@ -3432,42 +3436,45 @@ test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything
 
   await blur(guest);
   await guest.keyboard.press("g");
-  await guest.keyboard.press("b");
-  const browse = guest.getByRole("main", { name: "Browse" });
-  for (const part of ["Projects", "Filters", "Labels", "Library"]) {
-    await expect(browse.getByRole("region", { name: part })).toBeVisible();
+  await guest.keyboard.press("m");
+  const manage = guest.getByRole("main", { name: "Manage" });
+  const inSidebar = manage.getByRole("checkbox", { name: "Show in Sidebar" });
+  for (const part of ["Filters", "Library", "Projects", "Labels"]) {
+    await manage.getByRole("link", { name: part, exact: true }).click();
+    await expect(manage.getByRole("region", { name: part })).toBeVisible();
+    await expect(inSidebar).toBeVisible();
   }
-  const labels = browse.getByRole("region", { name: "Labels" });
-  await labels.getByRole("button", { name: "New Label" }).click();
+  await manage.getByRole("button", { name: "New Label" }).click();
   await guest.getByRole("textbox", { name: "New Label" }).fill("attic");
   await guest.keyboard.press("Enter");
-  await expect(labels.getByRole("link", { name: "@attic" })).toBeVisible();
+  await expect(manage.getByRole("link", { name: "@attic" })).toBeVisible();
   await expect(nav("Labels")).toHaveCount(0);
-  await labels.getByRole("checkbox", { name: "Show in Sidebar" }).check();
+  await inSidebar.check();
   await expect(
     nav("Labels").getByRole("link", { name: "@attic" }),
   ).toBeVisible();
-  await browse
-    .getByRole("region", { name: "Projects" })
-    .getByRole("checkbox", { name: "Show in Sidebar" })
-    .uncheck();
+  await manage.getByRole("link", { name: "Projects", exact: true }).click();
+  await inSidebar.uncheck();
   await expect(nav("Projects")).toHaveCount(0);
   await synced(guest);
+  // The address it had before still leads there.
+  await guest.goto("/#/browse");
   await guest.reload();
+  await expect(manage).toBeVisible();
   await expect(nav("Labels")).toBeVisible();
   await expect(nav("Projects")).toHaveCount(0);
   await context.close();
 });
 
-/** Write a filter on the Browse page. */
+/** Write a filter on the Manage page. */
 async function newFilter(
   page: Page,
   name: string,
   query: string,
 ): Promise<void> {
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/filters");
   const filters = page
-    .getByRole("main", { name: "Browse" })
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Filters" });
   await filters.getByRole("button", { name: "New Filter" }).click();
   await filters.getByLabel("Filter Name").fill(name);
@@ -3578,11 +3585,11 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
   ]);
   await synced(page);
 
-  // On a phone, by the grip on the Browse page.
+  // On a phone, by the grip on the Manage page.
   const { phone, close } = await openPhone(browser);
-  await phone.goto("/#/browse");
+  await phone.goto("/#/manage");
   const list = phone
-    .getByRole("main", { name: "Browse" })
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Projects" });
   const grip = list.getByRole("button", { name: "Move Knot Three" });
   await grip.evaluate((element) => {
@@ -3593,19 +3600,19 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
   await close();
 
   // And by keyboard.
-  await page.goto("/#/browse");
-  const browse = page
-    .getByRole("main", { name: "Browse" })
+  await page.goto("/#/manage");
+  const manage = page
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Projects" });
-  await browse.getByRole("button", { name: "Move Knot Two" }).focus();
+  await manage.getByRole("button", { name: "Move Knot Two" }).focus();
   await page.keyboard.press("ArrowUp");
-  await expect(knots(browse)).toHaveText([
+  await expect(knots(manage)).toHaveText([
     "Knot Two",
     "Knot One",
     "Knot Three",
   ]);
   await expect(
-    browse.getByRole("button", { name: "Move Knot Two" }),
+    manage.getByRole("button", { name: "Move Knot Two" }),
   ).toBeFocused();
 });
 
@@ -3652,18 +3659,18 @@ test("UX-90 a right click, or a held finger, opens the menu of a place", async (
 
   // On a phone, with a finger.
   const { phone, close } = await openPhone(browser);
-  await phone.goto("/#/browse");
+  await phone.goto("/#/manage");
   const projects = phone
-    .getByRole("main", { name: "Browse" })
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Projects" });
   await hold(phone, projects.getByRole("link", { name: "Lamp Room" }));
   await menuOf(phone, "Place").getByRole("button", { name: "Archive" }).click();
   await expect(
     phone
-      .getByRole("region", { name: "Archived Projects" })
+      .getByRole("list", { name: "Archived Projects" })
       .getByRole("link", { name: "Lamp Room" }),
   ).toBeVisible();
-  await expect(phone).toHaveURL(/browse/);
+  await expect(phone).toHaveURL(/manage/);
   await close();
 });
 
@@ -3717,9 +3724,9 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
   await capture(page, "Oil the hinges @squeaky");
   await capture(page, "Wax the runners @smooth");
   const task = page.locator("main li.task", { hasText: "Oil the hinges" });
-  await page.goto("/#/browse");
+  await page.goto("/#/manage/labels");
   const labels = page
-    .getByRole("main", { name: "Browse" })
+    .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Labels" });
   await labels.getByRole("link", { name: "@squeaky" }).click();
   // Two labels cannot have one name.
@@ -4049,4 +4056,178 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("combobox", { name: "Inside" }).selectOption("");
   await expect.poll(() => left("Wine Rack")).toBe(await left("Cellar"));
+});
+
+/** A list of the Manage page, and the names in it. */
+function managed(
+  page: Page,
+  title: string,
+): { list: Locator; names: Locator; row: (name: string) => Locator } {
+  const list = page
+    .getByRole("main", { name: "Manage" })
+    .getByRole("region", { name: title });
+  return {
+    list,
+    names: list.locator(".manage-row > a"),
+    row: (name) => list.locator(".manage-row", { hasText: name }),
+  };
+}
+
+test("UX-101 places are favorites by their star, and several change at once", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Polish the brass @jib @boom @mast");
+  await page.goto("/#/manage/labels");
+  const { list, row } = managed(page, "Labels");
+  const favorites = page.getByRole("navigation", { name: "Favorites" });
+  const star = row("@jib").getByRole("button", { name: "Favorite @jib" });
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await expect(favorites.getByRole("link", { name: "@jib" })).toBeVisible();
+
+  await row("@jib").getByRole("checkbox").check();
+  await row("@boom").getByRole("checkbox").check();
+  await expect(list.getByText("2 selected")).toBeVisible();
+  const bulk = list.getByRole("group", { name: "Bulk Actions" });
+  await bulk.getByRole("button", { name: "Favorite", exact: true }).click();
+  await expect(favorites.getByRole("link", { name: "@boom" })).toBeVisible();
+  await bulk.getByRole("button", { name: "Unfavorite" }).click();
+  await expect(favorites.getByRole("link", { name: "@boom" })).toHaveCount(0);
+  await expect(favorites.getByRole("link", { name: "@jib" })).toHaveCount(0);
+
+  // Both leave the task that had them, and one press brings both back.
+  await bulk.getByRole("button", { name: "Delete" }).click();
+  await expect(row("@jib")).toHaveCount(0);
+  await expect(row("@boom")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("Deleted 2 labels");
+  await page.goto("/#/inbox");
+  const task = page.locator("li.task", { hasText: "Polish the brass" });
+  await expect(task.locator(".label")).toHaveText(["@mast"]);
+  await page.goto("/#/manage/labels");
+  await blur(page);
+  await page.keyboard.press("z");
+  await expect(row("@jib")).toBeVisible();
+  await expect(row("@boom")).toBeVisible();
+
+  // What the search hides is left alone.
+  await list.getByRole("searchbox", { name: "Find in Labels" }).fill("mast");
+  await list.getByRole("checkbox", { name: "Select All" }).check();
+  await expect(list.getByText("1 selected")).toBeVisible();
+  await synced(page);
+
+  // The same with a finger.
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/manage/labels");
+  const small = managed(phone, "Labels");
+  await small.row("@mast").getByRole("checkbox").tap();
+  await small.row("@mast").getByRole("button", { name: /^More/ }).tap();
+  await expect(
+    phone
+      .getByRole("group", { name: "Place" })
+      .getByRole("button", { name: "Delete label" }),
+  ).toBeVisible();
+  await phone.keyboard.press("Escape");
+  await small.list.getByRole("button", { name: "Delete" }).tap();
+  await expect(small.row("@mast")).toHaveCount(0);
+  await close();
+});
+
+test("UX-102 projects, labels, and filters are managed with the keyboard alone", async ({
+  page,
+}) => {
+  await signIn(page);
+  await blur(page);
+  const command = async (name: string): Promise<void> => {
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+  };
+  await command("New Project");
+  const field = page.getByRole("textbox", { name: "New Project" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Capstan");
+  await page.keyboard.press("Enter");
+  // Ready for the next one, and Back does not open the field again.
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "New Project" }),
+  ).toBeFocused();
+  await expect(page).toHaveURL(/#\/manage\/projects$/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Windlass");
+  await page.keyboard.press("Enter");
+  const { list, names, row } = managed(page, "Projects");
+  // Archived projects stand under these, in a list of their own.
+  const own = list
+    .getByRole("list", { name: "Projects", exact: true })
+    .getByRole("link");
+  await expect(row("Windlass")).toBeVisible();
+
+  await list.getByRole("searchbox").focus();
+  await page.keyboard.type("Windlass");
+  await expect(names).toHaveText(["Windlass"]);
+  await blur(page);
+  await page.keyboard.press("j");
+  await expect(names.first()).toBeFocused();
+  await page.keyboard.press("e");
+  await page.keyboard.type("Windlass Crew");
+  await page.keyboard.press("Enter");
+  await expect(names).toHaveText(["Windlass Crew"]);
+  await expect(names.first()).toBeFocused();
+  await page.keyboard.press("f");
+  await expect(
+    row("Windlass Crew").getByRole("button", { name: /^Favorite/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(list.getByText("1 selected")).toBeVisible();
+  await page.keyboard.press(".");
+  await expect(page.getByRole("group", { name: "Place" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(names.first()).toBeFocused();
+  await list.getByRole("searchbox").fill("");
+  await names.filter({ hasText: "Windlass Crew" }).focus();
+  await page.keyboard.press("Control+ArrowUp");
+  await expect(own.last()).toHaveText("Capstan");
+  await page.keyboard.press("Delete");
+  await expect(row("Windlass Crew")).toHaveCount(0);
+  await expect(own.last()).toBeFocused();
+
+  await command("New Label");
+  await expect(page.getByRole("textbox", { name: "New Label" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await command("New Filter");
+  await expect(
+    page.getByRole("textbox", { name: "Filter Name" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#\/manage\/filters$/);
+});
+
+test("UX-103 a long list scrolls under the tools that change it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto("/#/manage/projects");
+  const { list, names } = managed(page, "Projects");
+  await names.last().scrollIntoViewIfNeeded();
+  await expect(names.last()).toBeInViewport();
+  await expect(list.getByRole("searchbox")).toBeInViewport();
+  await expect(
+    list.getByRole("checkbox", { name: "Show in Sidebar" }),
+  ).toBeInViewport();
+  await names.last().focus();
+  await page.keyboard.press("x");
+  await expect(list.getByRole("button", { name: "Delete" })).toBeInViewport();
+  // Going up by key, a row never stops behind the tools.
+  const tools = await list.locator(".manage-top").boundingBox();
+  for (let step = 0; step < 8; step += 1) {
+    await page.keyboard.press("k");
+    const at = await page.locator(".manage-row > a:focus").boundingBox();
+    expect(at?.y).toBeGreaterThanOrEqual(
+      (tools?.y ?? 0) + (tools?.height ?? 0) - 1,
+    );
+  }
 });

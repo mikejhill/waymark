@@ -38,7 +38,7 @@ export type ShortcutAction =
   | "goToday"
   | "goUpcoming"
   | "goEverything"
-  | "goBrowse"
+  | "goManage"
   | "notifications";
 
 /** One shortcut, as it is listed. */
@@ -84,8 +84,21 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "G then T", description: "Today" },
       { keys: "G then U", description: "Upcoming" },
       { keys: "G then E", description: "Everything" },
-      { keys: "G then B", description: "Browse" },
+      { keys: "G then M", description: "Manage" },
       { keys: "G then N", description: "Notifications" },
+    ],
+  },
+  {
+    title: "Manage",
+    shortcuts: [
+      { keys: "J / K or ↓ / ↑", description: "Next or Previous Row" },
+      { keys: "Enter", description: "Open It" },
+      { keys: "X or Space", description: "Select It, or Several" },
+      { keys: "F", description: "Favorite" },
+      { keys: "E or F2", description: "Rename" },
+      { keys: "Ctrl ↑ / ↓", description: "Move It Up or Down" },
+      { keys: ".", description: "Everything Else" },
+      { keys: "Delete", description: "Delete What Is Selected" },
     ],
   },
   {
@@ -155,7 +168,9 @@ const AFTER_G: ReadonlyMap<string, ShortcutAction> = new Map([
   ["t", "goToday"],
   ["u", "goUpcoming"],
   ["e", "goEverything"],
-  ["b", "goBrowse"],
+  ["m", "goManage"],
+  // What Manage was called before
+  ["b", "goManage"],
   ["n", "notifications"],
 ]);
 
