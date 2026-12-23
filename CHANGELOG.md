@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0](https://github.com/mikejhill/waymark/compare/v1.5.0...v1.6.0) (2026-12-23)
+
+
+### Features
+
+* calmer lists, text editing, and keys ([#84](https://github.com/mikejhill/waymark/issues/84)) ([8896093](https://github.com/mikejhill/waymark/commit/88960932b1c04e96bbd693a56f4ed1defd1495e3))
+* manage projects, filters, and labels ([#86](https://github.com/mikejhill/waymark/issues/86)) ([e043519](https://github.com/mikejhill/waymark/commit/e04351960540e117c4fe7304b250f6068b2d6e41))
+* one date field, with a visible repeat ([#87](https://github.com/mikejhill/waymark/issues/87)) ([5705a38](https://github.com/mikejhill/waymark/commit/5705a389494e984893e453650650f1e7962fb878))
+
 ## [1.5.0](https://github.com/mikejhill/waymark/compare/v1.4.0...v1.5.0) (2026-12-23)
 
 
