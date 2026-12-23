@@ -3506,6 +3506,8 @@ test("UX-88 tasks are put in a project or a filter by dropping them on it", asyn
   page,
 }) => {
   await signIn(page);
+  // Tall enough that the sidebar never scrolls under a task on its way.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await newFilter(page, "Harbor Errands", "@harbor & p2");
   await newFilter(page, "Harbor Late", "overdue");
   await newProject(page, "Quay");
