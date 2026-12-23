@@ -2,7 +2,9 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: false
-# The mail parser's own range stops at releases with known denial-of-service flaws. Drop this once
-# mailparser takes a fixed one.
+# These packages' own ranges or locked versions stop at releases with known denial-of-service flaws.
+# Drop each one once its parent takes a fixed release: mailparser for domutils, Stryker for the rest.
 overrides:
   domutils: ^4.1.0
+  "@stryker-mutator/core>minimatch": ^11.0.8
+  "typed-rest-client>qs": ^6.16.1
