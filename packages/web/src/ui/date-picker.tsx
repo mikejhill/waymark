@@ -1,4 +1,4 @@
-/** @file Picking a date: type it, press a near day, or find it on a month; with a time where one fits (P1). */
+/** @file Picking a date: type it, press a near day, or find it on a month; then its time, its length, and how it repeats (P1). */
 
 import {
   useEffect,
@@ -18,12 +18,15 @@ import {
   startOfWeek,
   type Due,
   type PlainDate,
+  type RecurrenceRule,
 } from "@waymark/core";
 import { localDate } from "@waymark/sync";
 
 import {
   calendarDates,
   dueFromPhrase,
+  DURATIONS,
+  lengthText,
   pageTitle,
   turnPage,
   weekdayInitials,
@@ -34,23 +37,34 @@ import { useController } from "./controller.js";
 import { useDates } from "./dates.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
+import { RepeatField } from "./later-panes.js";
 
 /** Date picker settings. */
 export interface DatePickerProps {
-  /** What the date is for: "Due Date". */
+  /** What the date is for: "Deadline". */
   readonly label: string;
   /** The date and time there is now. */
   readonly value: {
     readonly date: string;
     readonly time: string | null;
+    readonly recurrence?: RecurrenceRule | null;
   } | null;
   /** Whether a time can be set. */
   readonly timed: boolean;
-  /** Whether a typed date can repeat. */
+  /** Whether it can repeat. */
   readonly repeats: boolean;
   /** The button that takes the date away, or null where there must be one. */
   readonly none: string | null;
+  /** Whether every change shuts the picker, so a custom repeat is put together first. */
+  readonly atOnce?: boolean;
+  /** How long it takes, in minutes, where that can be said. */
+  readonly length?: {
+    readonly minutes: number | null;
+    readonly onChange: (minutes: number | null) => void;
+  };
   readonly onPick: (change: DateChange) => void;
+  /** Shuts the picker, where picking a day leaves it open for the rest. */
+  readonly onDone?: () => void;
 }
 
 /** What a typed date means: "Fri, Dec 18, 9am ↻". */
@@ -227,9 +241,111 @@ function MonthGrid(
   );
 }
 
+/** The time of day. */
+function TimeRow(props: {
+  readonly time: string | null;
+  readonly onPick: (change: DateChange) => void;
+}): ReactElement {
+  const { time, onPick } = props;
+  return (
+    <div className="picker-row">
+      <span className="picker-name">Time</span>
+      <input
+        aria-label="Time"
+        type="time"
+        value={time ?? ""}
+        onChange={(event) => {
+          // A time half typed reads as none; only the button takes it away.
+          if (event.target.value !== "") {
+            onPick({ kind: "time", time: event.target.value });
+          }
+        }}
+      />
+      {time === null ? null : (
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            onPick({ kind: "time", time: null });
+          }}
+        >
+          No Time
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** How long it takes from that time on. */
+function LengthRow({
+  minutes,
+  onChange,
+}: NonNullable<DatePickerProps["length"]>): ReactElement {
+  const lengths = [
+    ...new Set([...DURATIONS, ...(minutes === null ? [] : [minutes])]),
+  ].sort((a, b) => a - b);
+  return (
+    <div className="picker-row">
+      <span className="picker-name">Duration</span>
+      <select
+        aria-label="Duration"
+        value={minutes === null ? "" : String(minutes)}
+        onChange={(event) => {
+          const { value } = event.target;
+          onChange(value === "" ? null : Number(value));
+        }}
+      >
+        <option value="">None</option>
+        {lengths.map((each) => (
+          <option key={each} value={String(each)}>
+            {lengthText(each)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** The time and the length of a task on a day. A length counts from a time, so it is asked for once there is one. */
+function WhenRows(props: DatePickerProps): ReactElement {
+  const { value, length, onPick } = props;
+  const time = value?.time ?? null;
+  return (
+    <>
+      {value === null ? null : <TimeRow time={time} onPick={onPick} />}
+      {length === undefined ||
+      (time === null && length.minutes === null) ? null : (
+        <LengthRow {...length} />
+      )}
+    </>
+  );
+}
+
+/** What there is to say about a day once it is picked: when, for how long, and how often. */
+function Rest(
+  props: DatePickerProps & { readonly today: PlainDate },
+): ReactElement {
+  const { value, today, onPick } = props;
+  return (
+    <div className="picker-rows">
+      {props.timed ? <WhenRows {...props} /> : null}
+      {props.repeats ? (
+        <RepeatField
+          date={value?.date ?? null}
+          rule={value?.recurrence ?? null}
+          today={today}
+          waits={props.atOnce === true}
+          onChange={(rule) => {
+            onPick({ kind: "repeat", rule, today });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** The picker. */
 export function DatePicker(props: DatePickerProps): ReactElement {
-  const { value, onPick } = props;
   const { state, now } = useController().context();
   const today = localDate(state, now);
   return (
@@ -237,33 +353,12 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       <Phrase {...props} />
       <NearDays {...props} today={today} />
       <MonthGrid {...props} today={today} />
-      {props.timed && value !== null ? (
-        <div className="time">
-          <span aria-hidden="true">Time</span>
-          <input
-            aria-label="Time"
-            type="time"
-            value={value.time ?? ""}
-            onChange={(event) => {
-              // A time half typed reads as none; only the button takes it away.
-              if (event.target.value !== "") {
-                onPick({ kind: "time", time: event.target.value });
-              }
-            }}
-          />
-          {value.time === null ? null : (
-            <button
-              type="button"
-              className="small"
-              onClick={() => {
-                onPick({ kind: "time", time: null });
-              }}
-            >
-              No Time
-            </button>
-          )}
-        </div>
-      ) : null}
+      {props.timed || props.repeats ? <Rest {...props} today={today} /> : null}
+      {props.onDone === undefined ? null : (
+        <button type="button" className="small" onClick={props.onDone}>
+          Done
+        </button>
+      )}
     </div>
   );
 }

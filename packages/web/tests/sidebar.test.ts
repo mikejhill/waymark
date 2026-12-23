@@ -130,6 +130,6 @@ describe("filters", () => {
 describe("fieldTip", () => {
   it("says what a field is for, and the key that goes to it", () => {
     expect(fieldTip("deadline")).toMatch(/last day.*Key: Shift D$/);
-    expect(fieldTip("duration")).not.toContain("Key");
+    expect(fieldTip("description")).not.toContain("Key");
   });
 });

@@ -76,7 +76,7 @@ flowchart LR
 
 - Each field shows its value, or says what can be added. Nothing needs syntax.
 - The list stays visible, and pressing another task switches to it.
-- Each field has a key, such as `d` for the due date, which opens the same menu a press does.
+- Each field has a key, such as `d` for the date, which opens the same menu a press does.
 
 ## 5. Find Something
 

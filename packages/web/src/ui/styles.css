@@ -2516,7 +2516,8 @@ textarea.description-field:focus {
 
 .phrase input,
 .label-picker input,
-.date-picker .time input {
+.picker-row input,
+.picker-row select {
   width: 100%;
   min-height: var(--control);
   padding: 0 var(--space-2);
@@ -2588,7 +2589,30 @@ button.day[aria-pressed="true"] {
   color: var(--accent-ink);
 }
 
-.date-picker .time {
+.picker-row.waiting {
+  min-height: var(--control);
+}
+
+/* While a card is open under it, a value keeps to one line, so that the card stays put as it changes. */
+.value[aria-expanded="true"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under the month: a name, then its control, all lined up. */
+.picker-rows,
+.custom-repeat {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.custom-repeat {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--rule);
+}
+
+.picker-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -2596,9 +2620,39 @@ button.day[aria-pressed="true"] {
   font-size: var(--type-detail);
 }
 
-.date-picker .time input {
-  width: auto;
+.picker-name {
+  flex: none;
+  width: 76px;
+}
+
+.picker-row input,
+.picker-row select {
   flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.weekday-choices {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.weekday-choices button {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-small);
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.weekday-choices button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .menu-card .primary {

@@ -1,6 +1,6 @@
 /** @file Bulk actions: one change applied to many tasks at once, undone as one step. */
 
-import type { Priority, Task } from "@waymark/core";
+import { formatIsoDate, type Priority, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
@@ -13,6 +13,7 @@ import {
 
 import { topmost } from "./moves.js";
 import { changeDue, labelName, type DateChange } from "./fields.js";
+import { everFalls } from "./repeats.js";
 
 /** A bulk action's commands and the label its undo toast shows, or why it cannot run. */
 export type BulkResult =
@@ -57,12 +58,28 @@ export function bulkPriority(
   );
 }
 
-/** Change when every task is due. A new day keeps each one's time and repeat. */
+/** Whether a date change is a repeat that would end before a task's date, which it cannot take. */
+function endsTooSoon(task: Task, change: DateChange): boolean {
+  return (
+    change.kind === "repeat" &&
+    change.rule !== null &&
+    !everFalls(change.rule, task.due?.date ?? formatIsoDate(change.today))
+  );
+}
+
+/** Change when every task is due, or none of them. A new day keeps each one's time and repeat. */
 export function bulkDue(
   context: ActionContext,
   tasks: readonly Task[],
   change: DateChange,
 ): BulkResult {
+  const late = tasks.filter((task) => endsTooSoon(task, change)).length;
+  if (late > 0) {
+    return {
+      ok: false,
+      error: `The repeat would end before the date of ${countOf(late)}.`,
+    };
+  }
   return done(
     tasks.flatMap((task) => changeDue(context, task, change)),
     change.kind === "none" ? "Cleared the date of" : "Scheduled",

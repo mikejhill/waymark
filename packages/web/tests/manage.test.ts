@@ -79,6 +79,9 @@ describe("managedIn", () => {
     expect(manageParts(ws.state)).toContainEqual([part, "Crew"]);
     expect(names(ws, part)).toEqual(["Trail"]);
     expect(names(ws, "projects")).not.toContain("Trail");
+    change(ws, listed(ws, part), "archive");
+    expect(names(ws, part)).toEqual(["Trail"]);
+    expect(names(ws, "projects")).not.toContain("Trail");
   });
 });
 
@@ -92,6 +95,14 @@ describe("changePlaces", () => {
   it("deletes a project along with one inside it", () => {
     const ws = shed();
     change(ws, listed(ws, "projects"), "delete");
+    expect(names(ws, "projects")).toEqual([]);
+  });
+
+  it("says what goes along with a project", () => {
+    const ws = shed();
+    expect(change(ws, listed(ws, "projects", "Shed"), "delete")).toBe(
+      "Deleted Shed, with 1 project inside",
+    );
     expect(names(ws, "projects")).toEqual([]);
   });
 

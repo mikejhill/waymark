@@ -7,8 +7,10 @@ import {
   parseTaskLine,
   parseTime,
   type Due,
+  type PlainDate,
   type Priority,
   type Project,
+  type RecurrenceRule,
   type Reminder,
   type Section,
   type Task,
@@ -25,13 +27,20 @@ import {
 
 import type { DateText } from "./date-text.js";
 import { dueOn } from "./moves.js";
+import { repeating } from "./repeats.js";
 import { acceptsTasks } from "./views.js";
 
-/** What was picked for a date: a day, everything a phrase says, a time, or no date at all. */
+/** What was picked for a date: a day, everything a phrase says, a time, how it repeats, or no date at all. */
 export type DateChange =
   | { readonly kind: "day"; readonly date: string }
   | { readonly kind: "due"; readonly due: Due }
   | { readonly kind: "time"; readonly time: string | null }
+  | {
+      readonly kind: "repeat";
+      readonly rule: RecurrenceRule | null;
+      /** The day it starts, where there is no date yet. */
+      readonly today: PlainDate;
+    }
   | { readonly kind: "none" };
 
 /** Every priority, the most urgent first. */
@@ -74,6 +83,10 @@ export function changeDue(
         : updateTask(context, task, {
             due: { ...task.due, time: change.time, text: "" },
           });
+    case "repeat":
+      return updateTask(context, task, {
+        due: repeating(task.due, change.rule, change.today),
+      });
     case "none":
       return updateTask(context, task, { due: null });
   }
@@ -91,6 +104,7 @@ export function changeDeadline(
     case "due":
       return updateTask(context, task, { deadline: change.due.date });
     case "time":
+    case "repeat":
       return [];
     case "none":
       return updateTask(context, task, { deadline: null });
@@ -174,7 +188,7 @@ export function lengthText(minutes: number): string {
 export function reminderText(reminder: Reminder, dates: DateText): string {
   if (reminder.kind === "before") {
     return reminder.minutes === 0
-      ? "When it is due"
+      ? "When it starts"
       : `${lengthText(reminder.minutes)} before`;
   }
   const { date, time, recurrence } = reminder.due;

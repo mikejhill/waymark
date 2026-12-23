@@ -23,7 +23,7 @@ import { PushSettings } from "./push-settings.js";
 
 const CHOICES: readonly (readonly [string, string])[] = [
   [NO_AUTO_REMINDER, "Off"],
-  ["0", "When It Is Due"],
+  ["0", "When It Starts"],
   ["10", "10 Minutes Before"],
   ["30", "30 Minutes Before"],
   ["60", "1 Hour Before"],
@@ -66,8 +66,8 @@ function DailyPlanChoice(props: {
         </select>
       </label>
       <p className="hint">
-        One notification a day with what is due and overdue, on days that have
-        any.
+        One notification a day with what is planned and overdue, on days that
+        have any.
       </p>
     </>
   );

@@ -17,7 +17,7 @@ import { dateTextOf } from "./date-text.js";
 
 /** What each column is called. */
 export const COLUMN_NAMES: Readonly<Record<Column, string>> = {
-  due: "Due",
+  due: "Date",
   deadline: "Deadline",
   priority: "Priority",
   assignee: "Assignee",

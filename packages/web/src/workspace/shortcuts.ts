@@ -122,7 +122,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "1 – 4", description: "Priority" },
       { keys: "A", description: "Assignee" },
       { keys: "L", description: "Labels" },
-      { keys: "D", description: "Due Date" },
+      { keys: "D", description: "Date, Time, and Repeat" },
       { keys: "Shift D", description: "Deadline" },
       { keys: "R", description: "Reminders" },
     ],

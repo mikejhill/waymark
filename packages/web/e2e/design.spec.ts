@@ -275,7 +275,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       page.getByRole("complementary", { name: "Task Details" }),
     ).toBeVisible();
     expect.soft(await problems(page), "the task panel").toEqual([]);
-    await page.getByRole("button", { name: /^Due Date/ }).click();
+    await page.getByRole("button", { name: /^Date/ }).click();
     expect.soft(await problems(page), "the date picker").toEqual([]);
     await page.keyboard.press("Escape");
     await page

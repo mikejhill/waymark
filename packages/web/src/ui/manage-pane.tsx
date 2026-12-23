@@ -4,6 +4,8 @@
  */
 
 import {
+  useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -220,7 +222,6 @@ function RenameField(props: {
       }}
       onDone={() => {
         onDone();
-        focusSoon(place.key);
       }}
     />
   );
@@ -233,13 +234,34 @@ function linkOf(key: string): HTMLElement | null {
   );
 }
 
-/** Go to a place in the list once it is drawn, unless the focus has gone elsewhere. */
-function focusSoon(key: string | undefined): void {
-  setTimeout(() => {
-    if (key !== undefined && document.activeElement === document.body) {
-      linkOf(key)?.focus();
+/**
+ * What brings the focus to the first of some places that is still there once the list is drawn anew,
+ * or to the search when none is. It stays where it is while something has it, and after a second nothing takes it anymore.
+ */
+function useNextFocus(): (keys: readonly string[]) => void {
+  const next = useRef<{
+    readonly keys: readonly string[];
+    readonly asked: number;
+  } | null>(null);
+  // After every drawing, as it is the drawing that takes the row with the focus away.
+  useEffect(() => {
+    if (next.current === null || document.activeElement !== document.body) {
+      return;
     }
+    const { keys, asked } = next.current;
+    next.current = null;
+    if (performance.now() - asked > 1000) {
+      return;
+    }
+    const search = document.querySelector<HTMLElement>(
+      '.manage-tools input[type="search"]',
+    );
+    const link = keys.map(linkOf).find((each) => each !== null);
+    (link ?? search)?.focus();
   });
+  return (keys) => {
+    next.current = { keys, asked: performance.now() };
+  };
 }
 
 /** Open the menu of a row, as a right click on its name does. */
@@ -433,6 +455,7 @@ function PartPane(props: {
   const [text, setText] = useState("");
   const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [renamed, setRenamed] = useState<string | null>(null);
+  const focusNext = useNextFocus();
   const [writing, setWriting] = useState(false);
   const groups = managedIn(state, part, text);
   const places = groups.flatMap((group) => group.places);
@@ -461,9 +484,11 @@ function PartPane(props: {
       }
       const gone = new Set(targets.map(({ key }) => key));
       const last = places.findLastIndex(({ key }) => gone.has(key));
-      const isLeft = ({ key }: ManagedPlace): boolean => !gone.has(key);
-      const next =
-        places.slice(last + 1).find(isLeft) ?? places.findLast(isLeft);
+      // The ones after it, then the ones before it; what was inside a deleted project is gone too.
+      const next = [
+        ...places.slice(last + 1),
+        ...places.slice(0, last + 1).reverse(),
+      ].map(({ key }) => key);
       // A star shows by itself that it was pressed.
       const silent = targets.length === 1 && change.endsWith("favorite");
       if (
@@ -471,7 +496,7 @@ function PartPane(props: {
         change === "delete"
       ) {
         setKeys(new Set());
-        focusSoon(next?.key);
+        focusNext(next);
       }
     },
     rename: (place) => {
@@ -479,16 +504,19 @@ function PartPane(props: {
         controller.notify("You can read this, but not change it.");
         return;
       }
+      if (place === null && renamed !== null) {
+        focusNext([renamed]);
+      }
       setRenamed(place?.key ?? null);
     },
     move: (place, step) => {
       if (place.editable && !place.archived) {
+        focusNext([place.key]);
         controller.run(
           placeByOne(controller.context(), place.kind, place.id, step),
           "Moved it",
           { silent: true },
         );
-        focusSoon(place.key);
       }
     },
   };
