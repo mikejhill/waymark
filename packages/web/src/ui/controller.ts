@@ -8,6 +8,7 @@ import type {
   HistoryFilter,
   HistoryPage,
   Role,
+  Task,
 } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
@@ -131,6 +132,8 @@ export interface Controller {
   readonly toggleMark: (taskId: string) => void;
   /** Whether any task is marked, so that a tap of a finger marks another. */
   readonly marking: () => boolean;
+  /** The tasks that go along when one is dragged: all the marked ones, if it is among them. */
+  readonly inHand: (taskId: string) => readonly Task[];
   readonly notify: (message: string) => void;
   /** Store a file to attach to a comment. */
   readonly upload: (file: File) => Promise<Attachment>;

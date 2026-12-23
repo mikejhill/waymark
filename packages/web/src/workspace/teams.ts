@@ -1,7 +1,6 @@
 /** @file Teams: the ones the user is in, and what each holds. */
 
 import {
-  compareKeys,
   type Folder,
   type Label,
   type Project,
@@ -9,6 +8,8 @@ import {
   type Team,
 } from "@waymark/core";
 import { live, type WorkspaceState } from "@waymark/sync";
+
+import { inOrder } from "./ordering.js";
 
 /** A folder with its projects. */
 export interface Shelf {
@@ -23,13 +24,6 @@ export interface TeamContents {
   readonly shelves: readonly Shelf[];
   readonly labels: readonly Label[];
   readonly views: readonly SavedView[];
-}
-
-/** Sort by manual order. */
-function inOrder<T extends { readonly order: string }>(
-  items: readonly T[],
-): T[] {
-  return [...items].sort((a, b) => compareKeys(a.order, b.order));
 }
 
 /** The user's teams, in their own order. */

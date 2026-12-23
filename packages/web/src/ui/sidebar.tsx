@@ -20,6 +20,7 @@ import {
 import { Connection } from "./connection.js";
 import { Icon, type IconName } from "./icons.js";
 import { Logo } from "./logo.js";
+import { usePlaceDrops } from "./place-drops.js";
 import {
   Favorites,
   Filters,
@@ -65,6 +66,11 @@ function MainPlaces(props: SidebarProps): ReactElement {
           to={{ kind: "builtin", id: "upcoming" }}
           current={current}
           label="Upcoming"
+        />
+        <NavLink
+          to={{ kind: "builtin", id: "everything" }}
+          current={current}
+          label="Everything"
         />
         <NavLink to={{ kind: "browse" }} current={current} label="Browse" />
       </ul>
@@ -170,6 +176,7 @@ function useUnfolded(): [boolean, (open: boolean) => void] {
 export function Sidebar(props: SidebarProps): ReactElement {
   const [open, setOpen] = useUnfolded();
   const shown = shownParts(props.state);
+  const drops = usePlaceDrops();
   const folding =
     (action: () => void): (() => void) =>
     () => {
@@ -177,7 +184,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       action();
     };
   return (
-    <aside className={open ? "sidebar" : "sidebar folded"}>
+    <aside className={open ? "sidebar" : "sidebar folded"} {...drops}>
       <div className="brand">
         <a
           className="brand-home"

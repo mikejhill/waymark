@@ -2,5 +2,6 @@
 
 export { matches } from "./evaluate.js";
 export { parseQuery, type QueryNode } from "./parser.js";
-export type { DateOp, QueryContext, Term } from "./terms.js";
+export { waysToMatch } from "./wishes.js";
+export type { DateOp, QueryContext, Term, Wish } from "./terms.js";
 export { searchParts } from "./terms.js";

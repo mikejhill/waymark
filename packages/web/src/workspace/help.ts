@@ -167,7 +167,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
       "Drag a task to reorder it, or into another section, day, or column.",
       "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
-      "The Inbox, Today, Upcoming, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
+      "The Inbox, Today, Upcoming, Everything, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
     ],
   },
   {

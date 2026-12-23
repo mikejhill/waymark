@@ -85,6 +85,17 @@ describe("resolveView", () => {
     ]);
   });
 
+  it("lists every open task under its project, the Inbox first", () => {
+    const ws = seeded();
+    const ref = { kind: "builtin", id: "everything" } as const;
+    const { groups, count } = resolveView(ws.state, ref, ws.now);
+    expect(groups.map(({ title }) => title)).toEqual(["Inbox", "Home"]);
+    expect(count).toBe(
+      [...ws.state.task.values()].filter((task) => task.completedAt === null)
+        .length,
+    );
+  });
+
   it("shows the Inbox as a project", () => {
     const ws = seeded();
     const view = resolveView(

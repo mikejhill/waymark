@@ -39,7 +39,7 @@ function Version(props: {
   );
 }
 
-/** The page. The changelog is fetched only when someone asks for it. */
+/** The page. The changelog has a file of its own, since few open it. */
 export function ChangesPane(props: {
   readonly state: WorkspaceState;
 }): ReactElement {

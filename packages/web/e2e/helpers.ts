@@ -157,6 +157,35 @@ export async function swipe(
   await session.detach();
 }
 
+/** Drag a finger from the middle of one thing to a height within another, on a page that has touch. */
+export async function carry(
+  page: Page,
+  from: Locator,
+  to: Locator,
+  height: number,
+): Promise<void> {
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  if (start === null || end === null) {
+    throw new Error("What is carried, or where to, is not on the page");
+  }
+  const x = start.x + start.width / 2;
+  const top = start.y + start.height / 2;
+  const bottom = end.y + end.height * height;
+  const session = await page.context().newCDPSession(page);
+  for (let step = 0; step <= 8; step += 1) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: step === 0 ? "touchStart" : "touchMove",
+      touchPoints: [{ x, y: top + ((bottom - top) * step) / 8 }],
+    });
+  }
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await session.detach();
+}
+
 /** Rest a finger on the middle of what is given, long enough to be a hold, on a page that has touch. */
 export async function hold(page: Page, target: Locator): Promise<void> {
   // In the middle of the screen, clear of the bars and messages at its edges.

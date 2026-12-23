@@ -63,8 +63,15 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { BrowsePane } from "./browse-pane.js";
+import {
+  ChangesPane,
+  HelpPane,
+  HistoryPane,
+  ProgressPane,
+  SettingsPane,
+  TemplatesPane,
+} from "./later-panes.js";
 import { BulkBar } from "./bulk-bar.js";
-import { ChangesPane } from "./changes-pane.js";
 import { CommandPalette, type PaletteItem } from "./command-palette.js";
 import {
   ControllerContext,
@@ -87,17 +94,12 @@ import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
 import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
 import { reachField, whyAbsent } from "./reach-field.js";
-import { SettingsPane } from "./settings-pane.js";
 import { ShortcutsList } from "./shortcuts-list.js";
 import { deviceTimeZone } from "./time-zone.js";
-import { HelpPane } from "./help-pane.js";
-import { HistoryPane } from "./history-pane.js";
-import { ProgressPane } from "./progress-pane.js";
 import { openTeam } from "./team-actions.js";
 import { LostNotice, Toast, type ToastMessage } from "./overlays.js";
 import { Sidebar } from "./sidebar.js";
 import { TaskPanel } from "./task-panel.js";
-import { TemplatesPane } from "./templates-pane.js";
 import { useAccountLook } from "./theme.js";
 import { ViewPane } from "./view-pane.js";
 import {
@@ -604,10 +606,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     setMarks(new Set());
   }, []);
   // Read by a tap, which comes after the drawing that shows the marks.
-  const markCount = useRef(0);
+  const inMarks = useRef<readonly Task[]>([]);
   useEffect(() => {
-    markCount.current = marked.length;
-  }, [marked.length]);
+    inMarks.current = marked;
+  }, [marked]);
 
   const notify = useCallback((text: string, undo = false) => {
     toastId.current += 1;
@@ -655,7 +657,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       toggleMark: (taskId) => {
         setMarks((current) => toggled(current, taskId));
       },
-      marking: () => markCount.current > 0,
+      marking: () => inMarks.current.length > 0,
+      inHand: (taskId) => {
+        if (inMarks.current.some((task) => task.id === taskId)) {
+          return inMarks.current;
+        }
+        const task = engine.state.task.get(taskId);
+        return task === undefined ? [] : [task];
+      },
       notify,
       upload: props.upload,
       push: props.push,
@@ -1223,6 +1232,9 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       },
       goUpcoming: () => {
         controller.navigate({ kind: "builtin", id: "upcoming" });
+      },
+      goEverything: () => {
+        controller.navigate({ kind: "builtin", id: "everything" });
       },
       goBrowse: () => {
         controller.navigate({ kind: "browse" });

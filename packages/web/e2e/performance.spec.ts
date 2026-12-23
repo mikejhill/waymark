@@ -127,14 +127,18 @@ async function times(
 }
 
 test("UX-46 the app stays light to load", async () => {
-  const assets = path.resolve(
+  const dist = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "../dist/assets",
+    "../dist",
   );
-  // What is new in each version is fetched only when someone asks for it.
-  const names = (await readdir(assets)).filter(
-    (name) => !name.startsWith("CHANGELOG-"),
-  );
+  const assets = path.join(dist, "assets");
+  // Screens opened now and then come when the browser has time, after the app is up.
+  const page = await readFile(path.join(dist, "index.html"), "utf8");
+  const later = [
+    ...page.matchAll(/rel="prefetch" href="\/assets\/([^"]+)"/g),
+  ].map(([, name]) => name);
+  expect(later.length).toBeGreaterThan(0);
+  const names = (await readdir(assets)).filter((name) => !later.includes(name));
   const kilobytes = async (
     wanted: (name: string) => boolean,
   ): Promise<number> => {

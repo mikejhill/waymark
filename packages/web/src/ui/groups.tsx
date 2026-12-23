@@ -142,9 +142,9 @@ function isOneProject(ref: ViewRef): boolean {
   );
 }
 
-/** Whether a view lets tasks be dropped into its groups. */
-function droppable(view: ResolvedView): boolean {
-  return view.groups.some((group) => group.drop !== undefined);
+/** Whether a view's tasks can be dragged: to its groups, or to a place in the sidebar. */
+function draggable({ kind }: ViewRef): boolean {
+  return kind !== "trash" && kind !== "completed";
 }
 
 /** One group: its heading and its tasks, taking drops when it stands for something. */
@@ -178,6 +178,12 @@ function Group(
             groupKey: group.key,
             beforeId: beforeIdOf(event, group),
           });
+        },
+        onDragLeave: (event: DragEvent) => {
+          const { relatedTarget: to, currentTarget } = event;
+          if (!(to instanceof Node && currentTarget.contains(to))) {
+            props.setHint(null);
+          }
         },
         onDrop: (event: DragEvent) => {
           const payload = event.dataTransfer.getData(DRAG_TYPE);
@@ -220,7 +226,7 @@ function Group(
               hint?.groupKey === group.key && hint.beforeId === node.task.id
             }
             dragKey={
-              droppable(props.view) ? `${node.task.id}|${group.key}` : null
+              draggable(props.viewRef) ? `${node.task.id}|${group.key}` : null
             }
             dragCount={props.marked.has(node.task.id) ? props.marked.size : 1}
           />

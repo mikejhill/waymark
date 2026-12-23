@@ -85,7 +85,7 @@ function placeAll(
   const staying = all.filter((task) => !moving.has(task.id));
   const { order, moved } = keyBefore(staying, anchor);
   const next =
-    moved.find(({ task }) => task.id === anchor)?.order ??
+    moved.find(({ item }) => item.id === anchor)?.order ??
     staying.find((task) => task.id === anchor)?.order ??
     null;
   const orders = [order, ...keysBetween(order, next, tasks.length - 1)];
@@ -111,7 +111,7 @@ function isWithin(
 }
 
 /** Commands for a drop into another project's group: the tasks go last at its top level. */
-function dropInProject(
+export function dropInProject(
   context: ActionContext,
   tasks: readonly Task[],
   projectId: string,

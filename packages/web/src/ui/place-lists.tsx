@@ -1,8 +1,12 @@
 /** @file Lists of places: favorites, projects, labels, filters, and the library, for the sidebar and the Browse page. */
 
-import { useState, type ReactElement, type ReactNode } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
-import { compareKeys, type Project } from "@waymark/core";
 import {
   progressSettingOf,
   type Command,
@@ -17,75 +21,69 @@ import {
   foldedParts,
   foldPart,
   hashOf,
+  ownFilters,
+  ownLabels,
+  projectTree,
   showPart,
   shownParts,
   type SidebarPart,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
+import { Icon } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { NewFilter } from "./new-filter.js";
+import type { PlaceItem } from "./place-drops.js";
 
-/** A navigation link to a view. */
-export function NavLink(props: {
+/** Link settings. */
+interface NavLinkProps {
   readonly to: ViewRef;
   readonly current: ViewRef;
   readonly label: string;
   readonly count?: number;
   readonly depth?: number;
-}): ReactElement {
-  const href = hashOf(props.to);
+  /** What it is, where its place in the list is the user's to choose. */
+  readonly item?: PlaceItem;
+  /** Whether it has a grip to move it by, as well as being dragged by itself. */
+  readonly grip?: boolean;
+}
+
+/** A navigation link to a view. */
+export function NavLink(props: NavLinkProps): ReactElement {
+  const { to, item, depth = 0, count = 0 } = props;
+  const href = hashOf(to);
   const active = href === hashOf(props.current);
   return (
-    <li>
+    <li
+      className="place-row"
+      data-depth={depth}
+      data-item={item === undefined ? undefined : `${item.kind}/${item.id}`}
+      style={
+        {
+          "--indent": `${String(12 + depth * 14)}px`,
+        } as CSSProperties
+      }
+    >
       <a
         href={href}
         className={`nav-link${active ? " active" : ""}`}
         aria-current={active ? "page" : undefined}
-        style={{
-          paddingInlineStart: `${String(12 + (props.depth ?? 0) * 14)}px`,
-        }}
       >
         <span>{props.label}</span>
-        {props.count === undefined || props.count === 0 ? null : (
-          <span className="count">{String(props.count)}</span>
-        )}
+        {count === 0 ? null : <span className="count">{String(count)}</span>}
       </a>
+      {props.grip === true && item !== undefined ? (
+        <button
+          type="button"
+          className="grip"
+          aria-label={`Move ${props.label}`}
+          title="Drag, or press ↑ or ↓, to move it"
+        >
+          <Icon name="grip" />
+        </button>
+      ) : null}
     </li>
   );
-}
-
-/** Live, unarchived, non-Inbox projects outside teams, as a depth-first list. */
-function projectTree(
-  state: WorkspaceState,
-): { project: Project; depth: number }[] {
-  const projects = [...state.project.values()]
-    .filter(
-      (project) =>
-        project.deletedAt === null &&
-        project.archivedAt === null &&
-        (project.teamId ?? null) === null &&
-        !project.isInbox,
-    )
-    .sort((a, b) => compareKeys(a.order, b.order));
-  const visit = (
-    parentId: string | null,
-    depth: number,
-  ): { project: Project; depth: number }[] =>
-    projects
-      .filter((project) => project.parentId === parentId)
-      .flatMap((project) => [
-        { project, depth },
-        ...visit(project.id, depth + 1),
-      ]);
-  return visit(null, 0);
-}
-
-/** Whether a label or view is the user's own rather than a team's. */
-function isPersonal(entity: {
-  readonly teamId?: string | null | undefined;
-}): boolean {
-  return (entity.teamId ?? null) === null;
 }
 
 /** The mark that says whether what is under a heading shows. */
@@ -253,6 +251,8 @@ export function Projects(props: PlacesProps): ReactElement {
             current={props.current}
             label={project.name}
             depth={depth}
+            item={{ kind: "project", id: project.id }}
+            grip={props.browsing === true}
           />
         ))}
       </ul>
@@ -263,9 +263,6 @@ export function Projects(props: PlacesProps): ReactElement {
 /** Labels outside teams, with a button to add one. */
 export function Labels(props: PlacesProps): ReactElement {
   const controller = useController();
-  const labels = [...props.state.label.values()]
-    .filter((label) => label.deletedAt === null && isPersonal(label))
-    .sort((a, b) => compareKeys(a.order, b.order));
   return (
     <Part
       part="labels"
@@ -289,12 +286,14 @@ export function Labels(props: PlacesProps): ReactElement {
       }
     >
       <ul>
-        {labels.map((label) => (
+        {ownLabels(props.state).map((label) => (
           <NavLink
             key={label.id}
             to={{ kind: "label", name: label.name }}
             current={props.current}
             label={`@${label.name}`}
+            item={{ kind: "label", id: label.id }}
+            grip={props.browsing === true}
           />
         ))}
       </ul>
@@ -306,9 +305,6 @@ export function Labels(props: PlacesProps): ReactElement {
 export function Filters(props: PlacesProps): ReactElement {
   const controller = useController();
   const [adding, setAdding] = useState(false);
-  const filters = [...props.state.view.values()]
-    .filter((view) => view.deletedAt === null && isPersonal(view))
-    .sort((a, b) => compareKeys(a.order, b.order));
   return (
     <Part
       part="filters"
@@ -343,12 +339,14 @@ export function Filters(props: PlacesProps): ReactElement {
       }
     >
       <ul>
-        {filters.map((view) => (
+        {ownFilters(props.state).map((view) => (
           <NavLink
             key={view.id}
             to={{ kind: "saved", id: view.id }}
             current={props.current}
             label={view.name}
+            item={{ kind: "view", id: view.id }}
+            grip={props.browsing === true}
           />
         ))}
       </ul>

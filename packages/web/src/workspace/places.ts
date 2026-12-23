@@ -39,6 +39,7 @@ export function placesOf(state: WorkspaceState): Place[] {
     ["inbox", "Inbox"],
     ["today", "Today"],
     ["upcoming", "Upcoming"],
+    ["everything", "Everything"],
   ] as const;
   return [
     ...builtins.map(([id, label]): Place => ({

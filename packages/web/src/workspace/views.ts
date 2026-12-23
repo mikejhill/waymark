@@ -8,9 +8,11 @@ import {
   parseIsoDate,
   parseQuery,
   sortTasks,
+  type BuiltinView,
   type BuiltinViewId,
   type PlainDate,
   type Priority,
+  type Project,
   type QueryNode,
   type Task,
   searchParts,
@@ -28,7 +30,8 @@ import { trashOf } from "./trash.js";
 import { dateTextOf, type DateText } from "./date-text.js";
 import { problemFrom, type QueryProblem } from "./filters.js";
 import { mayEdit } from "./people.js";
-import { projectsOfTeam } from "./teams.js";
+import { projectTree } from "./ordering.js";
+import { projectsOfTeam, teamsOf } from "./teams.js";
 
 /** The parts of Settings, in the order they are listed. */
 export const SETTINGS_SECTIONS = [
@@ -421,6 +424,57 @@ function countOf(groups: readonly TaskGroup[]): number {
   return groups.reduce((sum, group) => sum + group.nodes.length, 0);
 }
 
+/** Every project that is not put away, the Inbox first, then the user's own, then those in teams. */
+function projectsInOrder(state: WorkspaceState): Project[] {
+  const own = projectTree(state).map(({ project }) => project);
+  const inbox = inboxOf(state);
+  return [
+    ...(inbox === undefined ? [] : [inbox]),
+    ...own,
+    ...teamsOf(state).flatMap((team) => projectsOfTeam(state, team.id)),
+  ];
+}
+
+/** Tasks under the name of the project each is in, for the projects that have any. */
+function byProject(
+  projects: readonly Project[],
+  tasks: readonly Task[],
+): TaskGroup[] {
+  const kept = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const list = kept.get(task.projectId) ?? [];
+    list.push(task);
+    kept.set(task.projectId, list);
+  }
+  return projects.map((project) => ({
+    key: project.id,
+    title: project.name,
+    sectionId: null,
+    nodes: asTree(kept.get(project.id) ?? []),
+    drop: { kind: "project", projectId: project.id },
+  }));
+}
+
+/** A built-in view's groups. */
+function builtinGroups(
+  state: WorkspaceState,
+  grouping: BuiltinView["grouping"],
+  tasks: readonly Task[],
+  now: Date,
+): TaskGroup[] {
+  const today = localDate(state, now);
+  switch (grouping) {
+    case "day":
+      return byDay(tasks, today, dateTextOf(state));
+    case "overdueToday":
+      return overdueAndToday(tasks, today, dateTextOf(state));
+    case "project":
+      return byProject(projectsInOrder(state), tasks);
+    case "none":
+      return [];
+  }
+}
+
 /** Resolve a built-in view. */
 function builtin(
   state: WorkspaceState,
@@ -435,12 +489,8 @@ function builtin(
     );
     return projectView(state, inbox?.id ?? "");
   }
-  const today = localDate(state, now);
   const { tasks, error } = runQuery(state, view.query, now);
-  const groups =
-    view.grouping === "day"
-      ? byDay(tasks, today, dateTextOf(state))
-      : overdueAndToday(tasks, today, dateTextOf(state));
+  const groups = builtinGroups(state, view.grouping, tasks, now);
   const defaults =
     id === "today" ? { ...NO_DEFAULTS, due: "today" as const } : NO_DEFAULTS;
   return {
@@ -475,13 +525,7 @@ function projectView(state: WorkspaceState, projectId: string): ResolvedView {
 function teamView(state: WorkspaceState, teamId: string): ResolvedView {
   const name = state.team.get(teamId)?.name;
   const tasks = openTasks(state);
-  const groups = projectsOfTeam(state, teamId).map((project): TaskGroup => ({
-    key: project.id,
-    title: project.name,
-    sectionId: null,
-    nodes: asTree(tasks.filter((task) => task.projectId === project.id)),
-    drop: { kind: "project", projectId: project.id },
-  }));
+  const groups = byProject(projectsOfTeam(state, teamId), tasks);
   return {
     title: name ?? "Missing Team",
     query: name === undefined ? "" : `team: ${quoteName(name)}`,

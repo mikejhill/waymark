@@ -15,6 +15,7 @@ import {
 import {
   blur,
   capture,
+  carry,
   hold,
   invite,
   library,
@@ -357,6 +358,10 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   await expect(
     page.getByRole("status").filter({ hasText: "Offline" }),
   ).toBeVisible({ timeout: 10_000 });
+  // The screens that come later are on the device too.
+  await page.goto("/#/help");
+  await expect(page.getByRole("main", { name: "Help" })).toBeVisible();
+  await page.goto("/#/inbox");
   await capture(page, "Written at sea");
   // It shows before the device has written it down, which a reload at once would interrupt.
   await page.waitForFunction(
@@ -3409,6 +3414,7 @@ test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything
     /Inbox/,
     /Today/,
     /Upcoming/,
+    /Everything/,
     /Browse/,
   ]);
   await expect(nav("Projects")).toBeVisible();
@@ -3443,4 +3449,152 @@ test("UX-85 the sidebar holds what is chosen for it, and Browse holds everything
   await expect(nav("Labels")).toBeVisible();
   await expect(nav("Projects")).toHaveCount(0);
   await context.close();
+});
+
+/** Write a filter on the Browse page. */
+async function newFilter(
+  page: Page,
+  name: string,
+  query: string,
+): Promise<void> {
+  await page.goto("/#/browse");
+  const filters = page
+    .getByRole("main", { name: "Browse" })
+    .getByRole("region", { name: "Filters" });
+  await filters.getByRole("button", { name: "New Filter" }).click();
+  await filters.getByLabel("Filter Name").fill(name);
+  await filters.getByLabel("Query").fill(query);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+test("UX-87 Everything lists every open task under its project", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Lantern Walk");
+  await capture(page, "Trim the wicks");
+  await page.goto("/#/inbox");
+  await capture(page, "Buy matches someday");
+  await blur(page);
+  await page.keyboard.press("g");
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Everything" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Lantern Walk" })
+      .locator("li.task", { hasText: "Trim the wicks" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Inbox" })
+      .locator("li.task", { hasText: "Buy matches" }),
+  ).toBeVisible();
+});
+
+test("UX-88 tasks are put in a project or a filter by dropping them on it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newFilter(page, "Harbor Errands", "@harbor & p2");
+  await newFilter(page, "Harbor Late", "overdue");
+  await newProject(page, "Quay");
+  await page.goto("/#/inbox");
+  await capture(page, "Coil the lines");
+  await capture(page, "Scrub the deck");
+  const row = (title: string): Locator =>
+    page.locator("li.task", { hasText: title });
+  const place = (list: string, name: string): Locator =>
+    page
+      .getByRole("navigation", { name: list })
+      .getByRole("link", { name, exact: true });
+  await row("Coil the lines")
+    .locator(".task-body")
+    .dragTo(place("Filters", "Harbor Errands"));
+  await expect(page.locator(".toast")).toContainText("Moved to Harbor Errands");
+  await expect(row("Coil the lines")).toHaveClass(/prio-2/);
+  await expect(row("Coil the lines").locator(".label")).toHaveText("@harbor");
+
+  // What cannot be made true of a task is said, and changes nothing.
+  await row("Scrub the deck")
+    .locator(".task-body")
+    .dragTo(place("Filters", "Harbor Late"));
+  await expect(page.locator(".toast")).toContainText("cannot be set");
+  await expect(row("Scrub the deck").locator(".task-meta")).toHaveCount(0);
+
+  // From the filter on to a project.
+  await place("Filters", "Harbor Errands").click();
+  await row("Coil the lines")
+    .locator(".task-body")
+    .dragTo(place("Projects", "Quay"));
+  await expect(page.locator(".toast")).toContainText("Moved to Quay");
+  await expect(row("Coil the lines").locator(".project-name")).toHaveText(
+    "#Quay",
+  );
+
+  // Without a mouse, the bar for selected tasks moves them to the same places.
+  await page.goto("/#/inbox");
+  await row("Scrub the deck").locator(".task-body").hover();
+  await page.keyboard.press("x");
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await bar.getByRole("button", { name: "Move" }).click();
+  await expect(bar.getByRole("button", { name: "Harbor Late" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Harbor Errands" }).click();
+  await expect(row("Scrub the deck").locator(".label")).toHaveText("@harbor");
+});
+
+test("UX-89 projects, labels, and filters are put in order by hand", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  for (const name of ["Knot One", "Knot Two", "Knot Three"]) {
+    await newProject(page, name);
+  }
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  const knots = (at: Locator): Locator =>
+    at.getByRole("link", { name: /^Knot/ });
+  await projects
+    .getByRole("link", { name: "Knot Three" })
+    .dragTo(projects.getByRole("link", { name: "Knot One" }), {
+      targetPosition: { x: 40, y: 4 },
+    });
+  await expect(knots(projects)).toHaveText([
+    "Knot Three",
+    "Knot One",
+    "Knot Two",
+  ]);
+  await synced(page);
+
+  // On a phone, by the grip on the Browse page.
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/browse");
+  const list = phone
+    .getByRole("main", { name: "Browse" })
+    .getByRole("region", { name: "Projects" });
+  const grip = list.getByRole("button", { name: "Move Knot Three" });
+  await grip.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  await carry(phone, grip, list.getByRole("link", { name: "Knot Two" }), 0.8);
+  await expect(knots(list)).toHaveText(["Knot One", "Knot Two", "Knot Three"]);
+  await close();
+
+  // And by keyboard.
+  await page.goto("/#/browse");
+  const browse = page
+    .getByRole("main", { name: "Browse" })
+    .getByRole("region", { name: "Projects" });
+  await browse.getByRole("button", { name: "Move Knot Two" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(knots(browse)).toHaveText([
+    "Knot Two",
+    "Knot One",
+    "Knot Three",
+  ]);
+  await expect(
+    browse.getByRole("button", { name: "Move Knot Two" }),
+  ).toBeFocused();
 });

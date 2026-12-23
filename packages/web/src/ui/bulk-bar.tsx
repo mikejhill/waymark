@@ -12,8 +12,10 @@ import {
   bulkLabel,
   bulkMove,
   bulkPriority,
+  filtersTaking,
   PRIORITIES,
   projectChoices,
+  putIn,
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.js";
@@ -73,6 +75,24 @@ function Choices(props: {
         </button>
       ))}
     </>
+  );
+}
+
+/** The filters that the selected tasks can be made to match, when there are any. */
+function FilterChoices(props: {
+  readonly marked: readonly Task[];
+  readonly onChoose: (id: string) => void;
+}): ReactElement | null {
+  const controller = useController();
+  const filters = filtersTaking(controller.context(), props.marked);
+  return filters.length === 0 ? null : (
+    <div role="group" aria-label="Filters">
+      <p className="menu-heading">Filters</p>
+      <Choices
+        items={filters.map(({ id, name }) => [id, name])}
+        onChoose={props.onChoose}
+      />
+    </div>
   );
 }
 
@@ -171,12 +191,22 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           tip="Move them to a project. Key: P"
         >
           {() => (
-            <Choices
-              items={projectChoices(state).map(({ id, name }) => [id, name])}
-              onChoose={(projectId) => {
-                apply((context) => bulkMove(context, marked, projectId));
-              }}
-            />
+            <>
+              <Choices
+                items={projectChoices(state).map(({ id, name }) => [id, name])}
+                onChoose={(projectId) => {
+                  apply((context) => bulkMove(context, marked, projectId));
+                }}
+              />
+              <FilterChoices
+                marked={marked}
+                onChoose={(id) => {
+                  apply((context) =>
+                    putIn(context, marked, { kind: "saved", id }),
+                  );
+                }}
+              />
+            </>
           )}
         </Menu>
         <Menu
