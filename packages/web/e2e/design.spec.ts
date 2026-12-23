@@ -365,7 +365,7 @@ test("a panel over the page closes on a short window, and gives the focus back",
   for (const name of ["New Task", "Search"]) {
     const button = page.getByRole("button", { name, exact: true });
     await button.click();
-    await expect(panel.getByRole("textbox")).toBeInViewport();
+    await expect(panel.getByRole("textbox").first()).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(button).toBeFocused();
