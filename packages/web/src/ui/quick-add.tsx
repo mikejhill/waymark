@@ -87,7 +87,7 @@ export function QuickAdd(props: {
           label="New Task"
           placeholder="What needs doing?"
           inputRef={input}
-          describable
+          describable="always"
           {...useUnfinished(DRAFT)}
           onCancel={onClose}
           footer={

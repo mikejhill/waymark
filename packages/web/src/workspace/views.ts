@@ -419,9 +419,28 @@ function runQuery(
   }
 }
 
-/** Count nodes in groups. */
+/** How many tasks a group lists, without the sub-tasks shown under one of them. */
+export function topCount({ nodes }: TaskGroup): number {
+  // By their parents and not by depth, as a sorted list shows sub-tasks without it.
+  const listed = new Set(nodes.map(({ task }) => task.id));
+  return nodes.filter(({ task }) => !listed.has(task.parentId ?? "")).length;
+}
+
+/** What tasks outside every section are under, once a project has sections. */
+const LOOSE = "No Section";
+
+/** What a group stands under; null for a group that needs no heading. */
+export function headingOf(
+  group: TaskGroup,
+  groups: readonly TaskGroup[],
+): string | null {
+  const divided = groups.some(({ sectionId }) => sectionId !== null);
+  return group.title ?? (divided ? LOOSE : null);
+}
+
+/** How many tasks groups list, without the sub-tasks shown under one of them. */
 function countOf(groups: readonly TaskGroup[]): number {
-  return groups.reduce((sum, group) => sum + group.nodes.length, 0);
+  return groups.reduce((sum, group) => sum + topCount(group), 0);
 }
 
 /** Every project that is not put away, the Inbox first, then the user's own, then those in teams. */
@@ -515,7 +534,7 @@ function projectView(state: WorkspaceState, projectId: string): ResolvedView {
     query: `#${quoteName(project?.name ?? "")}`,
     error: null,
     groups,
-    count: tasks.length,
+    count: countOf(groups),
     defaults: { ...NO_DEFAULTS, projectId },
     editableQuery: false,
   };

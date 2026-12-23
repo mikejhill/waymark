@@ -11,6 +11,8 @@ import {
   columnSort,
   nextSort,
   setDisplay,
+  headingOf,
+  topCount,
   type DisplayOptions,
   type ResolvedView,
   type TaskNode,
@@ -146,13 +148,11 @@ export function TaskTable(props: TaskTableProps): ReactElement {
             .filter((group) => group.nodes.length > 0)
             .map((group) => (
               <Fragment key={group.key}>
-                {group.title === null ? null : (
+                {headingOf(group, view.groups) === null ? null : (
                   <tr className="table-group" data-leg={group.key}>
                     <th scope="colgroup" colSpan={columns.length + 1}>
-                      {group.title}{" "}
-                      <span className="count">
-                        {String(group.nodes.length)}
-                      </span>
+                      {headingOf(group, view.groups)}{" "}
+                      <span className="count">{String(topCount(group))}</span>
                     </th>
                   </tr>
                 )}

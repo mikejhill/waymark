@@ -51,10 +51,14 @@ describe("shownParts", () => {
   it("shows what was chosen, unfolded, even when that is nothing", () => {
     const ws = new Workspace();
     ws.run(showPart(ws.context(), "library", true));
-    expect(shownParts(ws.state)).toEqual(new Set(["projects", "library"]));
+    // Filters were not turned down, so they come with the first one.
+    expect(shownParts(ws.state)).toEqual(
+      new Set(["projects", "filters", "library"]),
+    );
     expect(foldedParts(ws.state).has("library")).toBe(false);
     ws.run(showPart(ws.context(), "library", false));
     ws.run(showPart(ws.context(), "projects", false));
+    ws.run(showPart(ws.context(), "filters", false));
     expect(shownParts(ws.state)).toEqual(new Set());
   });
 });

@@ -6,15 +6,19 @@ import type { Label, Project } from "@waymark/core";
 import { live, type WorkspaceState } from "@waymark/sync";
 
 import {
+  addProject,
   addSection,
   deleteLabel,
   hashOf,
+  holdsProjects,
   homeView,
   isOwner,
   isPersonal,
   labelName,
   mayEdit,
   ownFilter,
+  placeInside,
+  projectsAround,
   rename,
   renameLabel,
   setArchived,
@@ -330,8 +334,62 @@ function ProjectItems(
           Edit as text
         </button>
       ) : null}
+      {holdsProjects(state, project) ? (
+        <InlineInput
+          label="Add a project inside"
+          className="menu-item"
+          placeholder="Project name"
+          onSubmit={(text) => {
+            controller.run(
+              addProject(controller.context(), text, id),
+              `Added a project inside ${name}`,
+            );
+            close();
+          }}
+        />
+      ) : null}
+      {isInbox ? null : <InsideSelect project={project} state={state} />}
       {isInbox ? null : <PlaceSelect project={project} state={state} />}
     </>
+  );
+}
+
+/** Choose the project that one of the user's own is inside; absent when there is none to choose. */
+function InsideSelect(props: {
+  readonly project: Project;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const controller = useController();
+  const { project, state } = props;
+  const around = projectsAround(state, project);
+  if (!isPersonal(project) || around.length === 0) {
+    return null;
+  }
+  return (
+    <label className="menu-field">
+      <span>Inside</span>
+      <select
+        className="place"
+        title="The project this one is listed under"
+        value={project.parentId ?? ""}
+        onChange={(event) => {
+          const parent = state.project.get(event.target.value);
+          controller.run(
+            placeInside(controller.context(), project, parent?.id ?? null),
+            parent === undefined
+              ? `Moved ${project.name} out`
+              : `Moved ${project.name} into ${parent.name}`,
+          );
+        }}
+      >
+        <option value="">No project</option>
+        {around.map(({ project: other, depth }) => (
+          <option key={other.id} value={other.id}>
+            {`${"\u2003".repeat(depth)}${other.name}`}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

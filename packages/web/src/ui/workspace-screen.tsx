@@ -28,6 +28,7 @@ import {
 import type { PushDevice } from "../push/index.js";
 import { newId, type SessionUser } from "../sync/index.js";
 import {
+  acceptsTasks,
   addTeam,
   actionFor,
   arrange,
@@ -89,12 +90,18 @@ import {
   type WebhookActions,
 } from "./controller.js";
 import type { DataActions } from "./data-settings.js";
-import { Drafts } from "./drafts.js";
+import { Drafts, isEmptyLine, taskLineKey } from "./drafts.js";
 import { NotificationsPane, ReminderAlert } from "./notifications.js";
 import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
 import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
-import { reachField, whyAbsent } from "./reach-field.js";
+import { scrollPage } from "./page-keys.js";
+import {
+  reachField,
+  reachHeader,
+  reachMenu,
+  whyAbsent,
+} from "./reach-field.js";
 import { ShortcutsList } from "./shortcuts-list.js";
 import { deviceTimeZone } from "./time-zone.js";
 import { openTeam } from "./team-actions.js";
@@ -150,6 +157,11 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** True when the focus is on a button of a form, such as a line being edited. */
+function isInForm(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("form") !== null;
+}
+
 /** True when the focus is in an open menu, or on the button that opened it. */
 function isInMenu(target: EventTarget | null): boolean {
   const menu = target instanceof Element ? target.closest(".menu") : null;
@@ -179,8 +191,10 @@ function actionOf(
   }
   const ctrl = event.ctrlKey || event.metaKey;
   const action = actionFor({ key: event.key, ctrl, alt: event.altKey }, afterG);
-  // In a field only Search is at hand: every other key has a meaning of its own there.
-  const isFree = !isTyping(event.target) || (ctrl && action === "palette");
+  // In a field or a form only Search is at hand: every other key has a meaning of its own there.
+  const isFree =
+    !(isTyping(event.target) || isInForm(event.target)) ||
+    (ctrl && action === "palette");
   return isFree ? action : null;
 }
 
@@ -534,9 +548,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [drafts] = useState(() => new Drafts());
   const [openId, setOpenId] = useState(taskFromAddress);
   // The task that opens is the one the keys act on, wherever it was opened from.
+  // The task being edited as one line, until another is opened.
+  const [asTextId, setAsTextId] = useState<string | null>(null);
   const openTaskById = useCallback(
     (taskId: string | null) => {
       setOpenId(taskId);
+      // One left with something typed in its line shows it again.
+      const isWriting =
+        taskId !== null && !isEmptyLine(drafts.of(taskLineKey(taskId)));
+      setAsTextId((current) =>
+        current === taskId || isWriting ? taskId : null,
+      );
       if (taskId !== null) {
         setSelectedId(taskId);
         if (pointing.taskId !== taskId) {
@@ -544,7 +566,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         }
       }
     },
-    [pointing],
+    [pointing, drafts],
   );
   useOpenFromNotification(openTaskById);
   useBackCloses(openId, setOpenId);
@@ -740,6 +762,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     setListingKeys,
     openId,
     setOpenId: openTaskById,
+    setAsText: setAsTextId,
   });
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
@@ -752,6 +775,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       if (panelOpen) {
         return;
       }
+      scrollPage(event);
       const action = actionOf(event, afterG.current, pointing);
       afterG.current =
         event.key === "g" &&
@@ -840,8 +864,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
               state={state}
               now={now}
               selectedId={selectedId}
+              asText={asTextId === openTask.id}
+              onAsText={(asText) => {
+                setAsTextId(asText ? openTask.id : null);
+              }}
               onClose={() => {
                 setOpenId(null);
+                setAsTextId(null);
               }}
             />
           </div>
@@ -867,8 +896,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           openTask={(id) => {
             // The keys act on the task just found, not on one chosen before.
             pointing.clear();
-            setOpenId(id);
-            setSelectedId(id);
+            openTaskById(id);
             clearMarks();
           }}
           onClose={() => {
@@ -977,6 +1005,8 @@ interface KeyboardDeps {
   readonly setListingKeys: (open: boolean) => void;
   readonly openId: string | null;
   readonly setOpenId: (id: string | null) => void;
+  /** Edit the open task as one line. */
+  readonly setAsText: (id: string) => void;
 }
 
 /** Take the focus from another task's row, pressed earlier, so that Enter is not for that one. */
@@ -1026,6 +1056,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     setListingKeys,
     openId,
     setOpenId,
+    setAsText,
   } = deps;
   return useMemo(() => {
     // The task the pointer was last on, or else the selected one. Using a key on it selects it. A task
@@ -1217,6 +1248,43 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       due: toField("due"),
       deadline: toField("deadline"),
       reminders: toField("reminders"),
+      asText: () => {
+        const task = fieldTarget();
+        if (task === undefined) {
+          return;
+        }
+        if (!acceptsTasks(controller.context().state, task.projectId)) {
+          controller.notify("This task cannot be changed here.");
+          return;
+        }
+        flushSync(() => {
+          setOpenId(task.id);
+          setAsText(task.id);
+        });
+        // The line may have been open already, with the focus elsewhere.
+        document.querySelector<HTMLElement>(".panel-line input")?.focus();
+      },
+      taskMenu: () => {
+        const focused = document.activeElement;
+        const at =
+          focused?.closest<HTMLElement>(
+            ".place-row, .team-heading, [data-section], [data-task-id]",
+          ) ?? null;
+        // The pointer has been on a task since the focus came to another.
+        const place =
+          at?.dataset["taskId"] !== undefined && pointing.taskId !== null
+            ? null
+            : at;
+        // What has the focus comes first, whatever is selected elsewhere.
+        const task = place === null ? (marked[0] ?? take()) : undefined;
+        reachMenu(task?.id ?? null);
+      },
+      more: () => {
+        reachHeader("more");
+      },
+      display: () => {
+        reachHeader("display");
+      },
       undo,
       help: () => {
         setListingKeys(true);
@@ -1257,5 +1325,6 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     setListingKeys,
     openId,
     setOpenId,
+    setAsText,
   ]);
 }

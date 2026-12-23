@@ -7,6 +7,7 @@ import {
   type SavedView,
 } from "@waymark/core";
 import {
+  keyAfterLast,
   keyBefore,
   live,
   MAX_PROJECT_DEPTH,
@@ -237,6 +238,49 @@ export function placeBeside(
         ),
         rearrange(context, kind, id, slot.order, other),
       ];
+}
+
+/** The user's own projects that one of them can go inside: none of them itself, under it, or too deep. */
+export function projectsAround(
+  state: WorkspaceState,
+  project: Project,
+): { project: Project; depth: number }[] {
+  const height = heightOf(state, project.id);
+  return projectTree(state).filter(
+    ({ project: other }) =>
+      !isUnder(state, other.id, project.id) &&
+      depthOf(state, other.id) + 1 + height <= MAX_PROJECT_DEPTH,
+  );
+}
+
+/** Whether another project can be made inside a project. */
+export function holdsProjects(
+  state: WorkspaceState,
+  project: Project,
+): boolean {
+  return isListed(project) && depthOf(state, project.id) < MAX_PROJECT_DEPTH;
+}
+
+/** Commands putting a project inside another, after those in it, or with null on its own at the end. */
+export function placeInside(
+  context: ActionContext,
+  project: Project,
+  parentId: string | null,
+): Command[] {
+  if (project.parentId === parentId) {
+    return [];
+  }
+  const siblings = live(context.state.project).filter(
+    (other) =>
+      other.parentId === parentId && isPersonal(other) && !other.isInbox,
+  );
+  return [
+    updateCommand(context, {
+      kind: "project",
+      id: project.id,
+      changes: { parentId, order: keyAfterLast(siblings) },
+    }),
+  ];
 }
 
 /** Commands moving a project, label, or filter one place up or down among those beside it. */

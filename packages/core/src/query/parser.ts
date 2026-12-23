@@ -186,7 +186,17 @@ const FIXED_TERMS: ReadonlyMap<string, Term> = new Map<string, Term>([
   ["subtask", subtaskTerm],
   ["subtasks", subtaskTerm],
   ["uncompletable", uncompletableTerm],
+  ["note", uncompletableTerm],
+  ["notes", uncompletableTerm],
 ]);
+
+/** Every term that is a word of its own, for a guide to hold itself against. */
+export const FILTER_WORDS: readonly string[] = [
+  ...FIXED_TERMS.keys(),
+  "today",
+  "tomorrow",
+  "yesterday",
+];
 
 const DAY_WORDS: ReadonlyMap<string, number> = new Map([
   ["today", 0],

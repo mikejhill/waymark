@@ -1,6 +1,8 @@
 /** @file The task panel: a task's title, fields, notes, sub-tasks, and comments, each edited in place (P4). */
 
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -31,7 +33,12 @@ import { CaptureLine } from "./capture-line.js";
 import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { DescriptionField } from "./description-field.js";
-import { isEmptyLine } from "./drafts.js";
+import {
+  isEmptyLine,
+  NOTHING,
+  taskLineKey,
+  type UnfinishedLine,
+} from "./drafts.js";
 import { useFieldDraft } from "./field-draft.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
@@ -47,6 +54,9 @@ export interface TaskPanelProps {
   readonly task: Task;
   readonly state: WorkspaceState;
   readonly now: Date;
+  /** Whether the task is being edited as one line. */
+  readonly asText: boolean;
+  readonly onAsText: (asText: boolean) => void;
   readonly onClose: () => void;
 }
 
@@ -72,9 +82,11 @@ function PanelMenu(
     text: string,
     close: () => void,
     work: () => void,
+    tip?: string,
   ): ReactElement => (
     <button
       type="button"
+      title={tip}
       className="menu-item"
       onClick={() => {
         close();
@@ -88,6 +100,7 @@ function PanelMenu(
     <Menu
       bare
       icon="dots"
+      name="task"
       className="icon-button"
       label="More for This Task"
       title="More"
@@ -114,16 +127,21 @@ function PanelMenu(
               : null}
             {editable
               ? item(
-                  task.uncompletable ? "Add a checkbox" : "Remove the checkbox",
+                  task.uncompletable ? "Turn into a task" : "Turn into a note",
                   close,
                   () => {
                     controller.run(
                       updateTask(controller.context(), task, {
                         uncompletable: !task.uncompletable,
                       }),
-                      "Changed the checkbox",
+                      task.uncompletable
+                        ? "Turned into a task"
+                        : "Turned into a note",
                     );
                   },
+                  task.uncompletable
+                    ? "A task has a checkbox and can be completed."
+                    : "A note has no checkbox. Use one for a heading, an address, or anything else that is never done.",
                 )
               : null}
             <a
@@ -161,23 +179,57 @@ function TaskLine(props: {
   readonly onDone: () => void;
 }): ReactElement {
   const controller = useController();
-  const { task, state, now, onDone } = props;
-  const input = useFocusOnMount<HTMLInputElement>();
+  const { task, state, now } = props;
+  const { drafts } = controller;
+  const draftKey = taskLineKey(task.id);
   const context = useMemo(
     () => lineContextFor(state, now, [], null, task.projectId),
     [state, now, task.projectId],
   );
+  // What was left in the line when another task was opened.
+  const [left] = useState(() => drafts.of(draftKey));
   // The line as it was opened, to write only what is edited in it.
-  const [opened] = useState(() => taskLineOf(task, state, context));
+  const [opened] = useState(
+    () =>
+      left.opened ?? {
+        text: taskLineOf(task, state, context),
+        description: task.description,
+      },
+  );
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // One that comes back by itself leaves the keys to the list.
+    if (isEmptyLine(left)) {
+      input.current?.focus();
+    }
+  }, [left]);
+  const onKeep = useCallback(
+    (line: UnfinishedLine) => {
+      const isSame =
+        line.text === opened.text &&
+        line.description === opened.description &&
+        line.disabled.length === 0;
+      drafts.keep(draftKey, isSame ? NOTHING : { ...line, opened });
+    },
+    [drafts, draftKey, opened],
+  );
+  const onDone = (): void => {
+    drafts.keep(draftKey, NOTHING);
+    props.onDone();
+  };
   return (
     <div className="panel-line">
       <CaptureLine
         context={context}
         atHand={task.projectId}
+        describable="always"
+        described={opened.description}
+        onKeep={onKeep}
+        {...(isEmptyLine(left) ? {} : { unfinished: left })}
         fixedPlace={task.parentId !== null}
         label="Task Line"
         placeholder="Task title and details"
-        initial={opened}
+        initial={opened.text}
         inputRef={input}
         onCancel={onDone}
         footer={
@@ -190,14 +242,19 @@ function TaskLine(props: {
             </button>
           </div>
         }
-        onSubmit={(draft) => {
+        onSubmit={(draft, { description }) => {
           const saved = controller.run(
-            editTaskLine(
-              controller.context(),
-              task,
-              draft,
-              parseTaskLine(opened, context),
-            ),
+            [
+              ...editTaskLine(
+                controller.context(),
+                task,
+                draft,
+                parseTaskLine(opened.text, context),
+              ),
+              ...(description === opened.description
+                ? []
+                : updateTask(controller.context(), task, { description })),
+            ],
             "Edited task",
           );
           if (saved) {
@@ -393,11 +450,11 @@ function SubTaskLine(
 
 /** The panel for one task. */
 export function TaskPanel(props: TaskPanelProps): ReactElement {
-  const { task, state, now } = props;
-  const [asText, setAsText] = useState(false);
+  const { task, state, now, onAsText } = props;
   const editable = task.deletedAt === null && mayEdit(state, task.projectId);
   // An archived project's name cannot be written in a line, so the line would move the task.
   const accepts = editable && acceptsTasks(state, task.projectId);
+  const asText = props.asText && accepts;
   return (
     <aside className="panel" aria-label="Task Details" data-open-task={task.id}>
       <div className="panel-head">
@@ -407,7 +464,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           editable={editable}
           accepts={accepts}
           onEditText={() => {
-            setAsText(true);
+            onAsText(true);
           }}
         />
         <button
@@ -420,13 +477,13 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           <Icon name="close" />
         </button>
       </div>
-      {asText && accepts ? (
+      {asText ? (
         <TaskLine
           task={task}
           state={state}
           now={now}
           onDone={() => {
-            setAsText(false);
+            onAsText(false);
           }}
         />
       ) : (
@@ -435,15 +492,17 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           <Title task={task} editable={editable} />
         </div>
       )}
-      <Description task={task} editable={editable} />
       {/* The line holds all of these, and would write over what they change meanwhile. */}
-      {asText && accepts ? null : (
-        <TaskFields
-          task={task}
-          state={state}
-          today={localDate(state, now)}
-          editable={editable}
-        />
+      {asText ? null : (
+        <>
+          <Description task={task} editable={editable} />
+          <TaskFields
+            task={task}
+            state={state}
+            today={localDate(state, now)}
+            editable={editable}
+          />
+        </>
       )}
       <SubTasks {...props} />
       <Comments

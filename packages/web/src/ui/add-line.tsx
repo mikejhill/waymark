@@ -1,6 +1,6 @@
 /** @file Adding in place: the line at the end of a list, and the one a section opens when asked. */
 
-import { useMemo, useState, type ReactElement, type Ref } from "react";
+import { useMemo, useRef, useState, type ReactElement, type Ref } from "react";
 
 import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -17,6 +17,7 @@ import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
 import { isEmptyLine } from "./drafts.js";
 import { useFocusOnMount } from "./focus.js";
+import { useInUse } from "./in-use.js";
 import { SyntaxLegend } from "./syntax.js";
 import { useUnfinished } from "./unfinished.js";
 
@@ -54,8 +55,15 @@ export function AddLine(
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],
   );
+  const root = useRef<HTMLDivElement>(null);
+  const inUse = useInUse(root, () => {
+    // A line opened for one task goes again when nothing was typed in it.
+    if (isEmptyLine(controller.drafts.of(key))) {
+      onCancel?.();
+    }
+  });
   return (
-    <div className="add-line">
+    <div className="add-line" ref={root}>
       <CaptureLine
         key={key}
         context={context}
@@ -84,7 +92,7 @@ export function AddLine(
           )
         }
       />
-      <SyntaxLegend shared={state.member.size > 0} />
+      {inUse ? <SyntaxLegend shared={state.member.size > 0} /> : null}
     </div>
   );
 }

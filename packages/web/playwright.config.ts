@@ -2,9 +2,10 @@
 
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 8787;
+// Another port lets two runs go side by side, each with a server and data of its own.
+const port = Number(process.env["WAYMARK_E2E_PORT"] ?? "8787");
 // A second server, for what has to work where plain HTTP was asked for.
-const plainPort = 8790;
+const plainPort = port + 3;
 // "chromium" is the full browser; the default headless shell always refuses notifications.
 const { WAYMARK_E2E_CHANNEL: channel = "chromium", CI: ci } = process.env;
 

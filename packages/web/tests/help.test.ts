@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { parseQuery, parseTaskLine } from "@waymark/core";
+import { FILTER_WORDS, parseQuery, parseTaskLine } from "@waymark/core";
 
 import {
-  FILTER_EXAMPLES,
+  FILTER_GUIDE,
   lineContextFor,
   TASK_SYNTAX,
 } from "../src/workspace/index.js";
@@ -34,7 +34,23 @@ describe("Help", () => {
     );
   });
 
-  it.each(FILTER_EXAMPLES)("shows a filter that works: $query", ({ query }) => {
+  const written = FILTER_GUIDE.flatMap(({ rows }) =>
+    rows.flatMap(({ query, also = [] }) => [query, ...also]),
+  );
+
+  it.each(written)("shows a filter that works: %s", (query) => {
     expect(parseQuery(query, context).length).toBeGreaterThan(0);
+  });
+
+  it("leaves out no word that filters know", () => {
+    expect(written).toEqual(expect.arrayContaining([...FILTER_WORDS]));
+  });
+
+  it.each(
+    ["date", "due", "deadline", "created"].flatMap((word) =>
+      ["", " before", " after"].map((when) => `${word}${when}:`),
+    ),
+  )("shows how to write %s", (start) => {
+    expect(written.some((query) => query.startsWith(start))).toBe(true);
   });
 });

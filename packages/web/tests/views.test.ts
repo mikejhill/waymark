@@ -14,6 +14,7 @@ import {
   takesTasks,
   todayCount,
   toggleComplete,
+  topCount,
   trash,
   viewOf,
   type ResolvedView,
@@ -125,6 +126,9 @@ describe("resolveView", () => {
       ["Garden", ["Weed beds", "Buy seeds"]],
     ]);
     expect(view.groups[1]?.nodes.map((node) => node.depth)).toEqual([0, 1]);
+    // A count is of tasks, not of the parts of one.
+    expect(view.groups.map(topCount)).toEqual([1, 1]);
+    expect(view.count).toBe(2);
     expect(view.query).toBe("#Home");
   });
 

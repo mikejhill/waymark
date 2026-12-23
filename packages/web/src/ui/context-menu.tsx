@@ -17,6 +17,7 @@ import type { Project } from "@waymark/core";
 import { inboxOf, type WorkspaceState } from "@waymark/sync";
 
 import { viewOf, type ViewRef } from "../workspace/index.js";
+import { moveInCard } from "./arrows.js";
 import { useController } from "./controller.js";
 import { useDismiss } from "./dismiss.js";
 import { hasMore, MoreItems, type MoreProps } from "./more-items.js";
@@ -225,24 +226,9 @@ function Items(props: {
   }
 }
 
-/** Move through a menu's items with the arrows, except in a list of choices, which has its own. */
+/** Move through a menu's items with the arrows. */
 function onArrow(this: HTMLElement, event: KeyboardEvent): void {
-  const by =
-    event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : null;
-  if (by !== null && !(event.target instanceof HTMLSelectElement)) {
-    event.preventDefault();
-    step(this, by);
-  }
-}
-
-/** Put the focus on the next or previous item, around the ends. */
-function step(card: HTMLElement, by: 1 | -1): void {
-  const items = [
-    ...card.querySelectorAll<HTMLElement>("button, a, select, input"),
-  ];
-  const at = items.findIndex((item) => item === document.activeElement);
-  const next = at === -1 ? (by === 1 ? 0 : -1) : (at + by) % items.length;
-  items.at(next)?.focus();
+  moveInCard(event, this);
 }
 
 /** An open menu, kept on the screen; on a phone it comes up from the bottom. */

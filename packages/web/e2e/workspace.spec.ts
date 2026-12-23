@@ -25,6 +25,7 @@ import {
   signIn,
   swipe,
   synced,
+  PORT,
 } from "./helpers.js";
 
 /** Change the task whose details are open as one line. */
@@ -1156,6 +1157,8 @@ test("UX-84 Tab goes from a new task to its description", async ({ page }) => {
   await blur(page);
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
+  // Here it shows from the start, so nothing moves once something is typed.
+  await expect(about).toBeVisible();
   await page.keyboard.type("Thank the neighbor");
   await page.keyboard.press("Tab");
   await page.keyboard.type("For the ladder");
@@ -2049,7 +2052,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
 
 /** Send a message through the test mail server, which listens next to Waymark. */
 async function email(to: string, subject: string, text: string): Promise<void> {
-  const socket = connect(8788, "127.0.0.1");
+  const socket = connect(PORT + 1, "127.0.0.1");
   socket.setEncoding("utf8");
   await new Promise<void>((resolve, reject) => {
     socket.on("error", reject);
@@ -2305,7 +2308,7 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await panel.getByRole("textbox", { name: "Task Line" }).press("End");
   await page.keyboard.type(" @oiled");
   await panel.getByRole("button", { name: "More for This Task" }).click();
-  await panel.getByRole("button", { name: "Remove the checkbox" }).click();
+  await panel.getByRole("button", { name: "Turn into a note" }).click();
   await panel.getByRole("textbox", { name: "Task Line" }).press("Enter");
   await expect(row).toContainText("@oiled");
   await expect(row.getByRole("checkbox")).toHaveCount(0);
@@ -2845,7 +2848,7 @@ test("UX-65 tasks can be added over plain HTTP", async ({
     ...(channel === undefined ? {} : { channel }),
   });
   const page = await plain.newPage({
-    baseURL: "http://waymark.test:8790",
+    baseURL: `http://waymark.test:${String(PORT + 3)}`,
   });
   await signIn(page);
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
@@ -3503,6 +3506,8 @@ test("UX-88 tasks are put in a project or a filter by dropping them on it", asyn
   page,
 }) => {
   await signIn(page);
+  // Tall enough that the sidebar never scrolls under a task on its way.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await newFilter(page, "Harbor Errands", "@harbor & p2");
   await newFilter(page, "Harbor Late", "overdue");
   await newProject(page, "Quay");
@@ -3826,4 +3831,222 @@ test("UX-94 what moves slides to its new place, unless animations are off", asyn
   await toTop(2);
   await expect(rows.first()).toContainText("High water");
   expect(await slid()).toHaveLength(3);
+});
+
+test("UX-95 tasks outside every section have a heading, and counts leave out sub-tasks", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Orchard Wall");
+  await capture(page, "Measure the wall");
+  await expect(page.getByText("No Section")).toHaveCount(0);
+  await more(page, "Add section");
+  await page.keyboard.type("Trellis");
+  await page.keyboard.press("Enter");
+  const loose = page.getByRole("region", { name: "No Section" });
+  await expect(loose.getByRole("heading")).toHaveText("No Section1");
+  await page
+    .locator("li.task", { hasText: "Measure the wall" })
+    .locator(".task-body")
+    .click();
+  await page.getByRole("button", { name: "Add a sub-task" }).click();
+  await page.keyboard.type("Find the tape");
+  await page.keyboard.press("Enter");
+  await expect(loose.locator("li.task")).toHaveCount(2);
+  await expect(loose.getByRole("heading")).toHaveText("No Section1");
+  await expect(page.locator(".view-header .count")).toHaveText("1");
+
+  // Sorted, sub-tasks stand by themselves in the list, but still do not count.
+  await page.getByRole("button", { name: "Display" }).click();
+  await page.getByRole("combobox", { name: "Sort By" }).selectOption("name");
+  await page.keyboard.press("Escape");
+  await expect(loose.getByRole("heading")).toHaveText("No Section1");
+  await page.getByRole("button", { name: "Display" }).click();
+  await page.getByRole("combobox", { name: "Layout" }).selectOption("table");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".table-group")).toHaveText(/No Section\s*1/);
+});
+
+test("UX-96 leaving an add line puts what is below it back where it was", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Boot Room");
+  for (const name of ["Shelves", "Hooks"]) {
+    await more(page, "Add section");
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name })).toBeVisible();
+  }
+  const below = page.getByRole("region", { name: "Hooks" });
+  const topOf = async (): Promise<number> =>
+    Math.round((await below.boundingBox())?.y ?? 0);
+  const before = await topOf();
+  const opens = page.getByRole("button", { name: "Add Task to Shelves" });
+  await opens.click();
+  const legend = page.getByRole("note", { name: "What You Can Type" });
+  await expect(legend).toHaveCount(1);
+  expect(await topOf()).toBeGreaterThan(before);
+
+  // The press that leaves the line does what it was aimed at, though the page moves after it.
+  await below.getByRole("button", { name: "Add Task to Hooks" }).click();
+  await expect(
+    page.getByRole("textbox", { name: "New Task in Hooks" }),
+  ).toBeFocused();
+  await expect(opens).toBeVisible();
+  expect(await topOf()).toBe(before);
+
+  // What was typed keeps its line, without the list of signs.
+  await page.keyboard.type("Brass, four of them");
+  await blur(page);
+  await expect(legend).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "New Task in Hooks" }),
+  ).toHaveValue("Brass, four of them");
+});
+
+test("UX-97 T edits the selected task as text, its description next", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Glass House");
+  await capture(page, "Wash the panes p2 @chores");
+  await capture(page, "Oil the hinges");
+  await blur(page);
+  await page.keyboard.press("j");
+  await page.keyboard.press("t");
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  const line = panel.getByRole("textbox", { name: "Task Line" });
+  await expect(line).toBeFocused();
+  await expect(line).toHaveValue(/^Wash the panes/);
+
+  // The arrows are the line's, on its buttons too, and never go to the list.
+  await page.keyboard.press("ArrowDown");
+  await expect(line).toBeFocused();
+  await line.press("Tab");
+  const about = panel.getByRole("textbox", { name: "Description" });
+  await expect(about).toBeFocused();
+  await page.keyboard.type("Warm water only");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await expect(line).toHaveValue(/^Wash the panes/);
+
+  await about.press("Control+Enter");
+  await expect(line).toHaveCount(0);
+  const row = page.locator(".view li.task", { hasText: "Wash the panes" });
+  await expect(row).toContainText("Warm water only");
+  await expect(row).toContainText("@chores");
+
+  // What is typed is still there after a look at another task.
+  await blur(page);
+  await row.locator(".task-body").click();
+  await page.keyboard.press("t");
+  await line.press("Tab");
+  await about.fill("Cold water");
+  const other = page.locator(".view li.task", { hasText: "Oil the hinges" });
+  await other.locator(".task-body").click();
+  await expect(line).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Wash the panes");
+  await page
+    .getByRole("button", { name: "Wash the panes Glass House" })
+    .click();
+  await expect(about).toHaveValue("Cold water");
+  await panel.getByRole("button", { name: "Cancel" }).click();
+  await expect(line).toHaveCount(0);
+  await expect(row).toContainText("Warm water only");
+});
+
+test("UX-98 the keys scroll the list after a search, and open and walk its menus", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await newProject(page, "Seed Drawer");
+  for (const name of ["Beans", "Chard", "Dill", "Endive", "Fennel"]) {
+    await capture(page, `Sow ${name}`);
+  }
+  await page.goto("/#/today");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Seed Drawer");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Seed Drawer" }),
+  ).toBeVisible();
+  const scrolled = (): Promise<number> =>
+    page.evaluate(() => document.querySelector("main.view")?.scrollTop ?? 0);
+  await page.keyboard.press("PageDown");
+  expect(await scrolled()).toBeGreaterThan(0);
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("Home");
+  expect(await scrolled()).toBe(0);
+
+  await page.keyboard.press("m");
+  await expect(
+    page.getByRole("button", { name: "Favorite", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Set as home" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await blur(page);
+  await page.keyboard.press("v");
+  await expect(
+    page.getByRole("group", { name: "Display Options" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await blur(page);
+  await page.keyboard.press("j");
+  await page.keyboard.press(".");
+  const menu = page.getByRole("group", { name: "Task", exact: true });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("button", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("li.task", { hasText: "Sow Beans" })).toHaveCount(
+    0,
+  );
+
+  // What has the focus comes before what is selected elsewhere.
+  await page.keyboard.press("j");
+  await page.keyboard.press("x");
+  await page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Seed Drawer" })
+    .focus();
+  await page.keyboard.press(".");
+  await expect(page.getByRole("group", { name: "Place" })).toBeVisible();
+  await expect(menu).toHaveCount(0);
+});
+
+test("UX-99 a project can be made inside another, moved into it, and out again", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Cellar");
+  await more(page, "Add a project inside");
+  await page.keyboard.type("Wine Rack");
+  await page.keyboard.press("Enter");
+  const projects = page.getByRole("navigation", { name: "Projects" });
+  const left = async (name: string): Promise<number> =>
+    page
+      .getByRole("navigation", { name: "Projects" })
+      .getByRole("link", { name, exact: true })
+      .evaluate((link) =>
+        Number.parseFloat(getComputedStyle(link).paddingLeft),
+      );
+  await expect(projects.getByRole("link", { name: "Wine Rack" })).toBeVisible();
+  expect(await left("Wine Rack")).toBeGreaterThan(await left("Cellar"));
+
+  await projects.getByRole("link", { name: "Wine Rack" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Wine Rack" }),
+  ).toBeVisible();
+  await capture(page, "Turn the bottles");
+  await page.goto(`/#/query/${encodeURIComponent("##Cellar")}`);
+  await expect(page.locator("li.task")).toHaveText(/Turn the bottles/);
+
+  await projects.getByRole("link", { name: "Wine Rack" }).click();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("combobox", { name: "Inside" }).selectOption("");
+  await expect.poll(() => left("Wine Rack")).toBe(await left("Cellar"));
 });

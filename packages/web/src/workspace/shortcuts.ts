@@ -28,6 +28,10 @@ export type ShortcutAction =
   | "priority4"
   | KeyedField
   | "undo"
+  | "asText"
+  | "taskMenu"
+  | "more"
+  | "display"
   | "help"
   | "close"
   | "goInbox"
@@ -58,6 +62,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "Ctrl K or /", description: "Search or Run a Command" },
       { keys: "Z or Ctrl Z", description: "Undo" },
       { keys: "?", description: "Show These Shortcuts" },
+      { keys: "M", description: "More for This List" },
+      { keys: "V", description: "Display of This List" },
+      { keys: ".", description: "Menu of What Is Selected" },
       { keys: "Ctrl Enter", description: "Save a Box of Text" },
       { keys: "Esc", description: "Close, or Clear the Selection" },
     ],
@@ -96,6 +103,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: "Task Details",
     shortcuts: [
       { keys: "Enter or E", description: "Open, Then Edit the Title" },
+      { keys: "T", description: "Edit as Text" },
       { keys: "P", description: "Project" },
       { keys: "S", description: "Section" },
       { keys: "1 – 4", description: "Priority" },
@@ -133,6 +141,10 @@ const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["d", "due"],
   ["D", "deadline"],
   ["r", "reminders"],
+  ["t", "asText"],
+  [".", "taskMenu"],
+  ["m", "more"],
+  ["v", "display"],
   ["z", "undo"],
   ["?", "help"],
   ["Escape", "close"],
