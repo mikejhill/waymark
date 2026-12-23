@@ -371,7 +371,7 @@ kbd {
 .shell.with-panel {
   grid-template-columns:
     var(--sidebar) minmax(0, 1fr)
-    clamp(360px, 34vw, 480px);
+    clamp(360px, 34vw, 720px);
 }
 
 /* The sidebar stands on a trace of the accent, so the page beside it is the lighter one. */
@@ -1348,14 +1348,6 @@ button.quiet.add-button {
 
 .syntax a {
   color: var(--ink-2);
-}
-
-.add-line .syntax {
-  visibility: hidden;
-}
-
-.add-line:focus-within .syntax {
-  visibility: visible;
 }
 
 /* Names to pick, under the line they go in. */
@@ -3796,6 +3788,26 @@ button.bulk-action:hover,
 
 .help-table .example {
   display: block;
+  width: fit-content;
+}
+
+/* A choice in a menu with its name in front, where the values alone do not say what they are. */
+.menu-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2) var(--space-1);
+}
+
+.menu-field select {
+  flex: 1;
+  min-width: 0;
+}
+
+.help-table .help-group {
+  padding-top: var(--space-6);
+  color: var(--ink);
+  font-size: var(--type-body);
 }
 
 .columns {

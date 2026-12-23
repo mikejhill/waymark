@@ -11,6 +11,9 @@ import {
 /** The test account; created by the first test that needs it on the fresh server. */
 export const ACCOUNT = { name: "e2e", password: "e2e-password-123" } as const;
 
+/** The port of the server under test; mail and plain HTTP have the ones after it. */
+export const PORT = Number(process.env["WAYMARK_E2E_PORT"] ?? "8787");
+
 /** Wait until every change has reached the server. */
 export async function synced(page: Page): Promise<void> {
   await expect(

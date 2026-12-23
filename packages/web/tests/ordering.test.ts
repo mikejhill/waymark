@@ -2,13 +2,18 @@
 
 import { describe, expect, it } from "vitest";
 
+import type { Project } from "@waymark/core";
+
 import {
   addLabel,
   addProject,
   addTeam,
   ownLabels,
   placeBeside,
+  holdsProjects,
   placeByOne,
+  placeInside,
+  projectsAround,
   projectTree,
   setArchived,
   teamsOf,
@@ -49,6 +54,41 @@ function move(
     ),
   );
 }
+
+describe("placeInside", () => {
+  const projectOf = (ws: Workspace, name: string): Project => {
+    const project = ws.state.project.get(ws.projectId(name));
+    if (project === undefined) {
+      throw new Error(`There is no project ${name}`);
+    }
+    return project;
+  };
+
+  it("puts a project after those inside another, and back out at the end", () => {
+    const ws = shelf();
+    const ash = ws.projectId("Ash");
+    ws.run(placeInside(ws.context(), projectOf(ws, "Birch"), ash));
+    expect(listed(ws)).toEqual(["Ash", "-Acorn", "-Birch", "Cedar"]);
+    expect(placeInside(ws.context(), projectOf(ws, "Birch"), ash)).toEqual([]);
+    ws.run(placeInside(ws.context(), projectOf(ws, "Acorn"), null));
+    expect(listed(ws)).toEqual(["Ash", "-Birch", "Cedar", "Acorn"]);
+  });
+
+  it("offers no project under itself, and none that would be too deep", () => {
+    const ws = shelf();
+    const around = (name: string): string[] =>
+      projectsAround(ws.state, projectOf(ws, name)).map(
+        ({ project }) => project.name,
+      );
+    expect(around("Ash")).toEqual(["Birch", "Cedar"]);
+    ws.run(addProject(ws.context(), "Bud", ws.projectId("Acorn")));
+    ws.run(addProject(ws.context(), "Cup", ws.projectId("Bud")));
+    expect(holdsProjects(ws.state, projectOf(ws, "Bud"))).toBe(true);
+    expect(holdsProjects(ws.state, projectOf(ws, "Cup"))).toBe(false);
+    expect(around("Birch")).toEqual(["Ash", "Acorn", "Bud", "Cedar"]);
+    expect(around("Ash")).toEqual([]);
+  });
+});
 
 describe("placeBeside", () => {
   it("puts a project before or after another", () => {

@@ -34,7 +34,12 @@ export function showPart(
   part: SidebarPart,
   shown: boolean,
 ): Command[] {
-  const parts = new Set(shownParts(context.state));
+  // The first choice is about this part alone, so filters still come with the first filter.
+  const parts = new Set<string>(
+    context.state.setting.get("sidebar")?.deletedAt === null
+      ? shownParts(context.state)
+      : SHOWN_AT_FIRST,
+  );
   if (shown) {
     parts.add(part);
   } else {

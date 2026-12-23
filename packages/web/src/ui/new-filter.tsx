@@ -99,7 +99,7 @@ export function NewFilter(props: {
         </p>
       )}
       <div className="new-filter-actions">
-        <a href={hashOf({ kind: "help", part: "finding" })}>Examples</a>
+        <a href={hashOf({ kind: "help", part: "finding" })}>Filter guide</a>
         <button type="button" className="quiet small" onClick={props.onClose}>
           Cancel
         </button>

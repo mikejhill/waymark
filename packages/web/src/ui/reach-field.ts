@@ -39,6 +39,38 @@ function openMenu(menu: HTMLElement, button: HTMLElement): void {
   }
 }
 
+/** Open a menu of the page's header; returns whether it is there. */
+export function reachHeader(name: "more" | "display"): boolean {
+  return pressMenu(`.view-actions [data-menu="${name}"]`);
+}
+
+/** Open a menu by its button; returns whether it is there. */
+function pressMenu(selector: string): boolean {
+  const menu = document.querySelector<HTMLElement>(selector);
+  const button = menu?.querySelector<HTMLElement>(":scope > button");
+  if (menu === null || button === null || button === undefined) {
+    return false;
+  }
+  openMenu(menu, button);
+  return true;
+}
+
+/** Open the menu of a task in the list, or of the place or section that has the focus. */
+export function reachMenu(taskId: string | null): void {
+  const at =
+    taskId === null
+      ? document.activeElement
+      : document.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`);
+  if (at === null) {
+    // Open, but not in this list, as after a search.
+    pressMenu('.panel [data-menu="task"]');
+    return;
+  }
+  at.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+  );
+}
+
 /**
  * Go to a field: open its menu or choices, or put the caret in it.
  * @param root - A selector for what holds the field.

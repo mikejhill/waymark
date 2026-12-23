@@ -94,7 +94,7 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
   {
     kind: "uncompletable",
     type: "* at the start",
-    meaning: "Make it a heading or note without a checkbox",
+    meaning: "Make it a note, such as a heading, without a checkbox",
     examples: ["* Things to ask the landlord"],
   },
 ];
@@ -102,29 +102,125 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
 /** A filter and what it finds. */
 export interface FilterRow {
   readonly query: string;
+  /** Other ways to write it, or others like it. */
+  readonly also?: readonly string[];
   readonly meaning: string;
 }
 
-/** Filters worth knowing, simplest first. */
-export const FILTER_EXAMPLES: readonly FilterRow[] = [
-  { query: "today | overdue", meaning: "Due today or earlier" },
-  { query: "next 7 days", meaning: "Due in the next week, or overdue" },
-  { query: "#Home & p1", meaning: "Top priority in Home" },
-  { query: "##Home", meaning: "In Home or any project inside it" },
-  { query: "@bills & !recurring", meaning: "Labeled bills and not repeating" },
-  { query: "no date & !subtask", meaning: "Tasks nobody has planned yet" },
-  { query: "date before: aug 1", meaning: "Due before a day" },
-  { query: "deadline: friday", meaning: "With a deadline on a day" },
+/** Filters about one thing. */
+export interface FilterGroup {
+  readonly title: string;
+  readonly rows: readonly FilterRow[];
+}
+
+/** The whole filter language. A test holds it against the words the parser knows. */
+export const FILTER_GUIDE: readonly FilterGroup[] = [
   {
-    query: "search: plumber",
-    meaning: "With a word in the title, notes, or comments",
+    title: "Dates",
+    rows: [
+      { query: "today", meaning: "Due today" },
+      { query: "tomorrow", also: ["yesterday"], meaning: "Due on that day" },
+      { query: "overdue", also: ["od"], meaning: "Due before today" },
+      {
+        query: "next 7 days",
+        also: ["7 days"],
+        meaning: "Due within that many days, or overdue",
+      },
+      { query: "-7 days", meaning: "Due in that many days before today" },
+      {
+        query: "date: friday",
+        also: ["date before: aug 1", "date after: in 3 days"],
+        meaning: "Due on, before, or after a day, or a time on it",
+      },
+      {
+        query: "due: friday",
+        also: ["due before: aug 1", "due after: in 3 days"],
+        meaning: "The same as with date",
+      },
+      {
+        query: "no date",
+        also: ["no due date"],
+        meaning: "Without a date",
+      },
+      { query: "no time", meaning: "With a date but no time" },
+      { query: "recurring", meaning: "Repeating" },
+      {
+        query: "deadline: friday",
+        also: ["deadline before: aug 1", "deadline after: today"],
+        meaning: "With a deadline on, before, or after a day",
+      },
+      { query: "no deadline", meaning: "Without a deadline" },
+      {
+        query: "created: today",
+        also: ["created before: aug 1", "created after: yesterday"],
+        meaning: "Added on, before, or after a day",
+      },
+    ],
   },
   {
-    query: 'search: "call the plumber"',
-    meaning: "With these words in this order",
+    title: "Places and Labels",
+    rows: [
+      { query: "#Home", meaning: "In the project Home" },
+      { query: "##Home", meaning: "In Home or any project inside it" },
+      { query: "/Supplies", meaning: "In a section of that name" },
+      { query: "team: Family", meaning: "In any project of a team" },
+      { query: "@bills", meaning: "With the label bills" },
+      { query: "no labels", meaning: "Without labels" },
+    ],
   },
-  { query: "(p1 | p2) & /Supplies", meaning: "Parentheses group conditions" },
-  { query: "overdue, today, p1", meaning: "Commas show separate lists" },
+  {
+    title: "The Task Itself",
+    rows: [
+      { query: "p1", also: ["p2", "p3"], meaning: "Of that priority" },
+      { query: "p4", also: ["no priority"], meaning: "Without a priority" },
+      {
+        query: "search: plumber",
+        meaning: "With a word in the title, description, or comments",
+      },
+      {
+        query: 'search: "call the plumber"',
+        meaning: "With these words in this order",
+      },
+      { query: "subtask", also: ["subtasks"], meaning: "Part of another task" },
+      {
+        query: "note",
+        also: ["notes", "uncompletable"],
+        meaning: "Notes, which have no checkbox",
+      },
+      { query: "all", also: ["view all"], meaning: "Every open task" },
+    ],
+  },
+  {
+    title: "People",
+    rows: [
+      { query: "+Ana", meaning: "Assigned to Ana" },
+      { query: "+me", meaning: "Assigned to you" },
+      { query: "mine", meaning: "Assigned to you or to nobody" },
+      { query: "assigned", meaning: "Assigned to anyone" },
+      { query: "unassigned", meaning: "Assigned to nobody" },
+    ],
+  },
+  {
+    title: "Combining Them",
+    rows: [
+      { query: "#Home & p1", meaning: "& needs both" },
+      { query: "today | overdue", meaning: "| takes either" },
+      { query: "@bills & !recurring", meaning: "! leaves out" },
+      {
+        query: "(p1 | p2) & /Supplies",
+        meaning: "Parentheses group what belongs together",
+      },
+      {
+        query: "overdue, today, p1",
+        meaning: "Commas make separate lists, one below the other",
+      },
+      { query: "@work*", meaning: "* stands for any letters in a name" },
+      {
+        query: '#"Food & Drink"',
+        meaning: "Quotes take a name with signs in it as it is",
+      },
+    ],
+  },
 ];
 
 /** A part of Help about one feature. */
@@ -152,7 +248,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: "organizing",
     title: "Projects, Sections, and Labels",
     points: [
-      "A project holds tasks and can have sections. A task that names no project goes to the project you are in, or to your Inbox.",
+      "A project holds tasks and can have sections. It can also hold other projects: choose Add a project inside under More, or Inside to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
       "Labels cut across projects. Press one in Browse to see every task that has it.",
       "Browse has every list of places, finished and deleted tasks, and archived projects. Each list there has a box that puts it in the sidebar.",
       "The headings in the sidebar fold away what is under them.",

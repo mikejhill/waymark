@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import type { TaskField } from "../workspace/index.js";
+import { moveInCard } from "./arrows.js";
 import { useDismiss } from "./dismiss.js";
 import { Icon, type IconName } from "./icons.js";
 
@@ -24,6 +25,8 @@ export interface MenuProps {
   readonly tip?: string;
   /** The task field the menu changes, for the key that goes to it. */
   readonly field?: TaskField;
+  /** What a key that opens the menu knows it by. */
+  readonly name?: string;
   /** An icon in front of the text. */
   readonly icon?: IconName;
   /** Whether the button is only its icon. */
@@ -88,7 +91,20 @@ export function Menu(props: MenuProps): ReactElement {
     };
   }, [open]);
   return (
-    <div className="menu" ref={root} data-field={props.field}>
+    // The arrows go through what is in the open card; a press is for the buttons themselves.
+    <div
+      className="menu"
+      role="presentation"
+      ref={root}
+      data-field={props.field}
+      data-menu={props.name}
+      onKeyDown={(event) => {
+        moveInCard(
+          event.nativeEvent,
+          root.current?.querySelector(".menu-card"),
+        );
+      }}
+    >
       <button
         type="button"
         className={props.className ?? "small"}

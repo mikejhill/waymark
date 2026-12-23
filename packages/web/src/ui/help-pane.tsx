@@ -3,7 +3,7 @@
 import { useEffect, type ReactElement, type ReactNode } from "react";
 
 import {
-  FILTER_EXAMPLES,
+  FILTER_GUIDE,
   hashOf,
   HELP_TOPICS,
   TASK_SYNTAX,
@@ -91,8 +91,9 @@ function Finding(): ReactElement {
     <Part id="finding">
       <p>
         Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
-        runs filters. Press one to try it, and keep it with Save as Filter. The
-        plus beside Filters, in Browse, writes a new one.
+        runs filters. This is everything a filter can say. Press one to try it,
+        and keep it with Save as Filter. The plus beside Filters, in Browse,
+        writes a new one.
       </p>
       <table className="help-table">
         <thead>
@@ -101,18 +102,31 @@ function Finding(): ReactElement {
             <th scope="col">Finds</th>
           </tr>
         </thead>
-        <tbody>
-          {FILTER_EXAMPLES.map(({ query, meaning }) => (
-            <tr key={query}>
-              <td>
-                <a href={hashOf({ kind: "query", query })}>
-                  <code>{query}</code>
-                </a>
-              </td>
-              <td>{meaning}</td>
+        {FILTER_GUIDE.map(({ title, rows }) => (
+          <tbody key={title}>
+            <tr>
+              <th scope="rowgroup" colSpan={2} className="help-group">
+                {title}
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {rows.map(({ query, also = [], meaning }) => (
+              <tr key={query}>
+                <td>
+                  {[query, ...also].map((each) => (
+                    <a
+                      key={each}
+                      className="example"
+                      href={hashOf({ kind: "query", query: each })}
+                    >
+                      <code>{each}</code>
+                    </a>
+                  ))}
+                </td>
+                <td>{meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </Part>
   );

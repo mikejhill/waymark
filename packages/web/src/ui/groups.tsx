@@ -17,6 +17,8 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import {
   dropTasks,
+  headingOf,
+  topCount,
   type ResolvedView,
   type TaskGroup,
   type ViewRef,
@@ -77,18 +79,18 @@ function beforeIdOf(event: DragEvent, group: TaskGroup): string | null {
 /** A group's heading; a section's can be changed. */
 function GroupHeading(props: {
   readonly group: TaskGroup;
-  readonly board: boolean;
+  readonly title: string | null;
   readonly state: WorkspaceState;
 }): ReactElement | null {
-  const { group, state } = props;
-  if (group.title === null && !props.board) {
+  const { group, title, state } = props;
+  if (title === null) {
     return null;
   }
-  const count = group.nodes.length;
+  const count = topCount(group);
   const section = state.section.get(group.sectionId ?? "");
   return section === undefined ? (
     <h2 className="group-heading">
-      <span>{group.title ?? "No Section"}</span>
+      <span>{title}</span>
       <span className="count">{String(count)}</span>
     </h2>
   ) : (
@@ -141,6 +143,8 @@ function draggable({ kind }: ViewRef): boolean {
 function Group(
   props: GroupsProps & {
     readonly group: TaskGroup;
+    /** What the group is under; null for the only one there is. */
+    readonly title: string | null;
     readonly hint: DropHint | null;
     readonly setHint: (hint: DropHint | null) => void;
     readonly onDrop: (
@@ -150,7 +154,7 @@ function Group(
     ) => void;
   },
 ): ReactElement {
-  const { group, hint } = props;
+  const { group, title, hint } = props;
   const board = props.layout === "board";
   const nodes = board
     ? group.nodes.filter((node) => node.depth === 0)
@@ -195,10 +199,10 @@ function Group(
       className={`group${board ? " column" : ""}${atEnd ? " drop-end" : ""}`}
       data-leg={group.key}
       data-section-group={group.sectionId ?? undefined}
-      aria-label={group.title ?? props.view.title}
+      aria-label={title ?? props.view.title}
       {...dragProps}
     >
-      <GroupHeading group={group} board={board} state={props.state} />
+      <GroupHeading group={group} title={title} state={props.state} />
       <ul className="tasks">
         {nodes.map((node) => (
           <TaskRow
@@ -292,6 +296,10 @@ export function Groups(props: GroupsProps): ReactElement {
       key={group.key}
       {...props}
       group={group}
+      title={
+        headingOf(group, groups) ??
+        (props.layout === "board" ? "No Section" : null)
+      }
       hint={hint}
       setHint={setHint}
       onDrop={onDrop(group)}

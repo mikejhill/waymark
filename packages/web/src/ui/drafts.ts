@@ -10,14 +10,26 @@ export interface UnfinishedLine {
   readonly disabled: readonly number[];
   /** What was typed in the description of the new task. */
   readonly description?: string;
+  /** For a task already there: what the line and the description were when it was opened. */
+  readonly opened?: { readonly text: string; readonly description: string };
 }
 
-/** Whether nothing is typed in a line or in the description that goes with it. */
+/** Whether nothing is typed in a line or in the description that goes with it. Emptying a task's own line is an edit. */
 export function isEmptyLine(line: UnfinishedLine): boolean {
-  return line.text === "" && (line.description ?? "") === "";
+  return (
+    line.opened === undefined &&
+    line.text === "" &&
+    (line.description ?? "") === ""
+  );
 }
 
-const NOTHING: UnfinishedLine = { text: "", disabled: [] };
+/** Where the line of a task that is being edited as text is kept. */
+export function taskLineKey(taskId: string): string {
+  return `task-line/${taskId}`;
+}
+
+/** A line nobody has typed in. */
+export const NOTHING: UnfinishedLine = { text: "", disabled: [] };
 
 /** A list being written as text: where it goes is settled when it is opened, not when it is saved. */
 export interface UnfinishedText {

@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 
 import {
@@ -46,8 +47,10 @@ export interface CaptureLineProps {
   readonly label: string;
   /** Called with the parsed line on Enter; return true to clear the line. */
   readonly onSubmit: (draft: TaskDraft, extra: LineExtra) => boolean;
-  /** Whether a description can be written with it: for a new task, not for editing one. */
-  readonly describable?: boolean;
+  /** Whether a description can be written with it: once there is a title, or always. */
+  readonly describable?: boolean | "always";
+  /** What the description starts as, for a task that has one. */
+  readonly described?: string;
   readonly onCancel?: () => void;
   /** Called instead of pasting when the pasted text has several lines. */
   readonly onPasteLines?: (text: string) => void;
@@ -102,12 +105,19 @@ interface Line {
 /** What is typed in a line. It follows what it started as until it is touched, and is kept as it changes. */
 function useLine({
   initial = "",
+  described = "",
   unfinished,
   onKeep,
-}: Pick<CaptureLineProps, "initial" | "unfinished" | "onKeep">): Line {
-  const [text, setText] = useState(unfinished?.text ?? initial);
-  const [disabled, setDisabled] = useState(unfinished?.disabled ?? []);
-  const [description, setDescription] = useState(unfinished?.description ?? "");
+}: Pick<
+  CaptureLineProps,
+  "initial" | "described" | "unfinished" | "onKeep"
+>): Line {
+  const begun = unfinished ?? { text: initial, disabled: [] };
+  const [text, setText] = useState(begun.text);
+  const [disabled, setDisabled] = useState(begun.disabled);
+  const [description, setDescription] = useState(
+    unfinished?.description ?? described,
+  );
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
   const [followed, setFollowed] = useState(initial);
@@ -141,12 +151,39 @@ function useLine({
   };
 }
 
+/** Give up the line, and nothing around it, when Escape is pressed on one of its buttons. */
+function useEscapeFromButtons(
+  form: RefObject<HTMLFormElement | null>,
+  onCancel: (() => void) | undefined,
+): void {
+  useEffect(() => {
+    const element = form.current;
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (
+        event.key === "Escape" &&
+        event.target instanceof Element &&
+        event.target.closest("button") !== null
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel?.();
+      }
+    };
+    element?.addEventListener("keydown", onKeyDown);
+    return () => {
+      element?.removeEventListener("keydown", onKeyDown);
+    };
+  }, [form, onCancel]);
+}
+
 /** A single-line task editor with live token highlights and chips that turn a token back into text. */
 export function CaptureLine(props: CaptureLineProps): ReactElement {
-  const { inputRef, onSubmit, onCancel } = props;
+  const { inputRef, onSubmit, onCancel, described } = props;
   const line = useLine(props);
   const { text, setText, disabled, setDisabled, description } = line;
   const [hint, setHint] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEscapeFromButtons(form, onCancel);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const context = useMemo(
@@ -213,6 +250,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         suggesting.offerAt(null);
         submit(false);
       }}
+      ref={form}
     >
       <div className="capture-field" ref={root}>
         <div className="capture-layer" ref={layer} aria-hidden="true">
@@ -278,9 +316,9 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         />
         {suggesting.list}
       </div>
-      {props.describable === true ? (
+      {isDescribable(props.describable, `${text}${description}`) ? (
         <NewDescription
-          title={text}
+          label={described === undefined ? "New Description" : "Description"}
           text={description}
           withButton={props.footer === undefined}
           onChange={line.setDescription}
@@ -309,26 +347,33 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   );
 }
 
+/** Whether the description shows, given what is typed so far. */
+function isDescribable(
+  describable: CaptureLineProps["describable"],
+  typed: string,
+): boolean {
+  return (
+    describable === "always" || (describable === true && typed.trim() !== "")
+  );
+}
+
 /**
- * The description of the task being typed, once there is something to describe. Tab goes from the
- * line to it, and Ctrl Enter adds the task.
+ * The description of the task being typed. Tab goes from the line to it, and Ctrl Enter saves the
+ * task.
  */
 function NewDescription(props: {
-  readonly title: string;
+  readonly label: string;
   readonly text: string;
   /** Whether to end in a button that adds the task, where nothing else has one. */
   readonly withButton: boolean;
   readonly onChange: (text: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
-}): ReactElement | null {
-  if (`${props.title}${props.text}`.trim() === "") {
-    return null;
-  }
+}): ReactElement {
   return (
     <div className="capture-more">
       <textarea
-        aria-label="New Description"
+        aria-label={props.label}
         placeholder="Add a description"
         rows={1}
         value={props.text}
