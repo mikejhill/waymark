@@ -13,7 +13,7 @@ import type { Task } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
 
 /** How long a completed task stays, as long as its animation in the stylesheet. */
-const LEAVE_MS = 500;
+const LEAVE_MS = 300;
 
 /** The tasks on their way out, as they were before. */
 export type LeavingTasks = ReadonlyMap<string, Task>;
@@ -29,7 +29,7 @@ export function useIsLeaving(taskId: string): boolean {
 }
 
 /** Whether the reader wants no movement, in Waymark or on the whole device. */
-function isStill(): boolean {
+export function isStill(): boolean {
   return (
     document.documentElement.dataset["motion"] === "off" ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches

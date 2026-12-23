@@ -833,16 +833,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           </LeavingContext.Provider>
         </Screen>
         {openTask === undefined ? null : (
-          <TaskPanel
-            key={openTask.id}
-            task={openTask}
-            state={state}
-            now={now}
-            selectedId={selectedId}
-            onClose={() => {
-              setOpenId(null);
-            }}
-          />
+          <div className="panel-frame">
+            <TaskPanel
+              key={openTask.id}
+              task={openTask}
+              state={state}
+              now={now}
+              selectedId={selectedId}
+              onClose={() => {
+                setOpenId(null);
+              }}
+            />
+          </div>
         )}
       </div>
       {marked.length === 0 ? null : (

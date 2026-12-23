@@ -48,9 +48,10 @@ or a panel beside the list. There are no modal dialogs.
 
 ### G7. Movement Explains
 
-Movement shows what happened to a thing, in at most 600 ms, and never delays the next action: a
-completed task is struck through, then fades. It follows the system's reduced motion setting and
-can be turned off in Settings.
+Movement shows what happened to a thing, in at most 500 ms, and never delays the next action: a
+completed task is struck through, then fades, and those under it slide up. A moved task slides to
+its new place. What opens comes from where it belongs, in under 200 ms; what closes is gone at
+once. It follows the system's reduced motion setting and can be turned off in Settings.
 
 ### G8. One Axis, Two Heights
 

@@ -23,6 +23,7 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { SectionHeading, useSectionDrops } from "./section-heading.js";
+import { Shuffle } from "./shuffle.js";
 import { DRAG_TYPE, TaskRow } from "./task-row.js";
 
 /** Group list settings. */
@@ -296,28 +297,34 @@ export function Groups(props: GroupsProps): ReactElement {
       onDrop={onDrop(group)}
     />
   ));
+  const order = JSON.stringify(
+    groups.map((group) => [
+      group.key,
+      ...group.nodes.map((node) => node.task.id),
+    ]),
+  );
   // One element, wherever it goes, so typing goes on while tasks arrive around it.
   const line = <Fragment key="add-line">{props.addLine}</Fragment>;
   if (props.layout === "board") {
     return (
       <>
-        <div className="board" {...sectionDrops}>
+        <Shuffle className="board" order={order} drops={sectionDrops}>
           {shown}
-        </div>
+        </Shuffle>
         {line}
       </>
     );
   }
   const end = endOfLoose(groups);
   return (
-    <div className="groups" {...sectionDrops}>
+    <Shuffle className="groups" order={order} drops={sectionDrops}>
       {nothing && groups.length === 0 && view.count === 0 ? (
         <p key="empty" className="empty">
           {emptyMessage(props.viewRef, props.addLine !== null)}
         </p>
       ) : null}
       {[...shown.slice(0, end), line, ...shown.slice(end)]}
-    </div>
+    </Shuffle>
   );
 }
 
