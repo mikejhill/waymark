@@ -3982,7 +3982,9 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
   expect(await scrolled()).toBe(0);
 
   await page.keyboard.press("m");
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Favorite", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("button", { name: "Set as home" })).toBeFocused();
   await page.keyboard.press("Escape");
