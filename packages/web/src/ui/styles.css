@@ -58,6 +58,8 @@
   --sidebar: 272px;
   --radius: 6px;
   --radius-card: 10px;
+  --quick: 0.1s;
+  --settle: cubic-bezier(0.2, 0, 0, 1);
   --shadow: 0 8px 28px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 55%));
   --font-body:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -2150,6 +2152,13 @@ button.quiet.add-button {
 
 /* Task panel */
 
+/* Stays while one task after another is shown in it */
+.panel-frame {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
 .panel {
   border-inline-start: 1px solid var(--rule);
   padding: var(--space-4) var(--space-6) var(--space-6);
@@ -2908,7 +2917,7 @@ button.icon-button.quick-close {
     padding-top: var(--space-4);
   }
 
-  .panel {
+  .panel-frame {
     position: fixed;
     inset: 0;
     z-index: 5;
@@ -3064,7 +3073,7 @@ button.bulk-action:hover,
 /* A task on its way out: crossed out, then gone. As long as LEAVE_MS in leaving.ts. */
 .leaving {
   pointer-events: none;
-  animation: leave 0.5s ease-in forwards;
+  animation: leave 0.3s ease-in forwards;
 }
 
 @keyframes leave {
@@ -4064,4 +4073,91 @@ ul.left-out li {
   justify-content: space-between;
   gap: var(--space-2);
   padding-block: var(--space-1);
+}
+
+/*
+ * Movement (G7). What opens comes from where it belongs, in the time of a blink; what closes is
+ * gone at once, so nothing is waited for.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  .task,
+  input,
+  select,
+  textarea {
+    transition:
+      background-color var(--quick) ease-out,
+      border-color var(--quick) ease-out,
+      color var(--quick) ease-out;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .view {
+    animation: appear 0.12s ease-out;
+  }
+
+  .menu-card,
+  .suggestions {
+    animation: drop 0.12s var(--settle);
+  }
+
+  .menu-card.up,
+  .toast {
+    animation: rise 0.16s var(--settle);
+  }
+
+  .palette,
+  .quick-add {
+    animation: drop 0.14s var(--settle);
+  }
+
+  .panel-frame {
+    animation: slide-in 0.16s var(--settle);
+  }
+
+  /* Centered by its own translate, which this leaves alone */
+  .bulk-bar {
+    animation: rise 0.16s var(--settle);
+  }
+
+  @media (width < 760px) {
+    .context-menu .menu-card {
+      animation: rise 0.18s var(--settle);
+    }
+
+    .sidebar:not(.folded) > :not(.brand) {
+      animation: drop 0.14s var(--settle);
+    }
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0.3;
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
 }

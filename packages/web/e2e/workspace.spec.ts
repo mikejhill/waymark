@@ -1011,6 +1011,11 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const later = page.getByRole("region", { name: "Later" });
   await expect(later).toHaveClass(/column/);
+  // Columns stand side by side.
+  const first = await page.locator(".column").first().boundingBox();
+  const second = await later.boundingBox();
+  expect(second?.y).toBe(first?.y);
+  expect(second?.x).toBeGreaterThan(first?.x ?? Number.POSITIVE_INFINITY);
   await body("Move two").dragTo(later);
   await expect(later.locator("li.task")).toHaveText(/Move two/);
 });
@@ -3779,4 +3784,46 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
   await expect(menuOf(page, "Place")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(row("Mend the net").locator(".task-body")).toBeFocused();
+});
+
+test("UX-94 what moves slides to its new place, unless animations are off", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Ebb Chart");
+  for (const title of ["Low water", "High water", "Slack water"]) {
+    await capture(page, title);
+  }
+  const main = page.getByRole("main", { name: "Ebb Chart" });
+  const rows = main.locator("li.task");
+  // Every slide that starts from here on, by what slides.
+  await page.evaluate(() => {
+    const slid: string[] = [];
+    const animate = Reflect.get<Element, "animate">(
+      Element.prototype,
+      "animate",
+    );
+    Element.prototype.animate = function (frames, options) {
+      if (JSON.stringify(frames).includes("translate(")) {
+        slid.push(this.querySelector(".task-title")?.textContent ?? "");
+      }
+      return animate.call(this, frames, options);
+    };
+    Object.assign(window, { slid });
+  });
+  const slid = async (): Promise<unknown> =>
+    page.evaluate(() => Reflect.get(window, "slid") as unknown);
+  const toTop = async (from: number): Promise<void> => {
+    await rows.nth(from).dragTo(rows.first(), {
+      targetPosition: { x: 60, y: 3 },
+    });
+  };
+  await toTop(2);
+  await expect(rows.first()).toContainText("Slack water");
+  await expect.poll(slid).toEqual(["Slack water", "Low water", "High water"]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toTop(2);
+  await expect(rows.first()).toContainText("High water");
+  expect(await slid()).toHaveLength(3);
 });

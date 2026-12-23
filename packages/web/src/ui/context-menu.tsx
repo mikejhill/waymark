@@ -261,7 +261,7 @@ function Card(props: {
     if (element === null) {
       return;
     }
-    const { width, height } = element.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = element;
     const keep = (at: number, size: number, all: number): string =>
       `${String(Math.max(8, Math.min(at, all - size - 8)))}px`;
     element.style.setProperty("--x", keep(opened.x, width, window.innerWidth));
