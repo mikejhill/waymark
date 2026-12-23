@@ -17,12 +17,12 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import {
   dropTasks,
-  trash,
   type ResolvedView,
   type TaskGroup,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { SectionHeading, useSectionDrops } from "./section-heading.js";
 import { DRAG_TYPE, TaskRow } from "./task-row.js";
 
 /** Group list settings. */
@@ -73,36 +73,25 @@ function beforeIdOf(event: DragEvent, group: TaskGroup): string | null {
   return next?.task.id ?? null;
 }
 
-/** A group heading, with section actions for project sections. */
+/** A group's heading; a section's can be changed. */
 function GroupHeading(props: {
   readonly group: TaskGroup;
   readonly board: boolean;
+  readonly state: WorkspaceState;
 }): ReactElement | null {
-  const controller = useController();
-  const { group } = props;
+  const { group, state } = props;
   if (group.title === null && !props.board) {
     return null;
   }
-  const sectionId = group.sectionId;
-  return (
+  const count = group.nodes.length;
+  const section = state.section.get(group.sectionId ?? "");
+  return section === undefined ? (
     <h2 className="group-heading">
       <span>{group.title ?? "No Section"}</span>
-      <span className="count">{String(group.nodes.length)}</span>
-      {sectionId === null ? null : (
-        <button
-          type="button"
-          className="quiet small"
-          onClick={() => {
-            controller.run(
-              trash(controller.context(), "section", sectionId),
-              `Deleted ${group.title ?? "section"}`,
-            );
-          }}
-        >
-          Delete Section
-        </button>
-      )}
+      <span className="count">{String(count)}</span>
     </h2>
+  ) : (
+    <SectionHeading section={section} count={count} state={state} />
   );
 }
 
@@ -204,10 +193,11 @@ function Group(
     <section
       className={`group${board ? " column" : ""}${atEnd ? " drop-end" : ""}`}
       data-leg={group.key}
+      data-section-group={group.sectionId ?? undefined}
       aria-label={group.title ?? props.view.title}
       {...dragProps}
     >
-      <GroupHeading group={group} board={board} />
+      <GroupHeading group={group} board={board} state={props.state} />
       <ul className="tasks">
         {nodes.map((node) => (
           <TaskRow
@@ -259,6 +249,7 @@ export function Groups(props: GroupsProps): ReactElement {
       window.removeEventListener("dragend", clear);
     };
   }, []);
+  const sectionDrops = useSectionDrops(props.layout === "board");
   const { view } = props;
   // Completed tasks are not counted, but they are still something to show.
   const nothing = view.groups.every((group) => group.nodes.length === 0);
@@ -310,14 +301,16 @@ export function Groups(props: GroupsProps): ReactElement {
   if (props.layout === "board") {
     return (
       <>
-        <div className="board">{shown}</div>
+        <div className="board" {...sectionDrops}>
+          {shown}
+        </div>
         {line}
       </>
     );
   }
   const end = endOfLoose(groups);
   return (
-    <div className="groups">
+    <div className="groups" {...sectionDrops}>
       {nothing && groups.length === 0 && view.count === 0 ? (
         <p key="empty" className="empty">
           {emptyMessage(props.viewRef, props.addLine !== null)}

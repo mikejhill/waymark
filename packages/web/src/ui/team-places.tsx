@@ -52,8 +52,11 @@ function TeamPlaces(
   const itemProps = (
     kind: PlaceItem["kind"],
     id: string,
-  ): { item?: PlaceItem; grip?: boolean } =>
-    mine ? { item: { kind, id }, grip: props.browsing === true } : {};
+  ): { item: PlaceItem; grip: boolean; fixed: boolean } => ({
+    item: { kind, id },
+    grip: mine && props.browsing === true,
+    fixed: !mine,
+  });
   const { loose, shelves, labels, views } = contentsOfTeam(
     props.state,
     props.teamId,

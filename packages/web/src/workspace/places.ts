@@ -10,6 +10,8 @@ export interface Place {
   readonly key: string;
   readonly ref: ViewRef;
   readonly label: string;
+  /** The label it is, as a team and the user can both have one with its name. */
+  readonly labelId?: string;
 }
 
 /** Live entities sorted by their manual order. */
@@ -80,6 +82,7 @@ export function favoritesOf(state: WorkspaceState): Place[] {
     key: `label/${label.id}`,
     ref: { kind: "label", name: label.name } as const,
     label: `@${label.name}`,
+    labelId: label.id,
   }));
   const views = ordered(state.view).map((view) => ({
     key: `view/${view.id}`,

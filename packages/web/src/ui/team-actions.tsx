@@ -21,6 +21,7 @@ import {
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { leaveView } from "./leave-view.js";
 
 /** Go to the team that some commands just created. */
 export function openTeam(
@@ -92,6 +93,7 @@ export function TeamItems(props: {
 
 /** Delete a team, for its owner. */
 export function DeleteTeam(props: {
+  readonly close: () => void;
   readonly teamId: string;
   readonly state: WorkspaceState;
 }): ReactElement | null {
@@ -112,8 +114,9 @@ export function DeleteTeam(props: {
               `Deleted ${team.name} and everything in it`,
             )
           ) {
-            controller.navigate({ kind: "builtin", id: "inbox" });
+            leaveView(controller, { kind: "team", id: team.id });
           }
+          props.close();
         }}
       >
         Delete team

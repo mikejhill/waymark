@@ -1,0 +1,279 @@
+/** @file The menu of a task, or of all the selected ones: what is done to it most, without opening it. */
+
+import type { ReactElement } from "react";
+
+import { addDays, formatIsoDate, type Task } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+
+import {
+  acceptsTasks,
+  bulkComplete,
+  bulkDelete,
+  bulkDue,
+  bulkMove,
+  bulkPriority,
+  duplicateTask,
+  hashOf,
+  localDate,
+  mayEdit,
+  mayRestore,
+  PRIORITIES,
+  projectChoices,
+  restore,
+  toggleComplete,
+  type ActionContext,
+  type BulkResult,
+  type DateChange,
+} from "../workspace/index.js";
+import { useController } from "./controller.js";
+
+/** Menu settings. */
+interface TaskMenuProps {
+  readonly tasks: readonly Task[];
+  readonly state: WorkspaceState;
+  readonly close: () => void;
+}
+
+/** One thing to do. */
+function Item(props: {
+  readonly text: string;
+  readonly danger?: boolean;
+  readonly onPress: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className={props.danger === true ? "menu-item danger" : "menu-item"}
+      onClick={props.onPress}
+    >
+      {props.text}
+    </button>
+  );
+}
+
+/** The days a task is most often put off to. */
+function daysFrom(context: ActionContext): readonly [string, DateChange][] {
+  const today = localDate(context.state, context.now);
+  const day = (away: number): DateChange => ({
+    kind: "day",
+    date: formatIsoDate(addDays(today, away)),
+  });
+  return [
+    ["Due today", day(0)],
+    ["Due tomorrow", day(1)],
+    ["Due in a week", day(7)],
+  ];
+}
+
+/** Change when tasks are due, how much they matter, and where they are. */
+function Changes(
+  props: TaskMenuProps & {
+    readonly apply: (build: (context: ActionContext) => BulkResult) => void;
+  },
+): ReactElement {
+  const controller = useController();
+  const { tasks, state, apply } = props;
+  const [first] = tasks;
+  const same = <T,>(of: (task: Task) => T): T | null =>
+    first !== undefined && tasks.every((task) => of(task) === of(first))
+      ? of(first)
+      : null;
+  const priority = same((task) => task.priority);
+  const projectId = same((task) => task.projectId);
+  return (
+    <>
+      <div className="menu-part">
+        {daysFrom(controller.context()).map(([text, change]) => (
+          <Item
+            key={text}
+            text={text}
+            onPress={() => {
+              apply((context) => bulkDue(context, tasks, change));
+            }}
+          />
+        ))}
+        {tasks.some((task) => task.due !== null) ? (
+          <Item
+            text="Remove due date"
+            onPress={() => {
+              apply((context) => bulkDue(context, tasks, { kind: "none" }));
+            }}
+          />
+        ) : null}
+      </div>
+      <div className="menu-part">
+        <div className="menu-row" role="group" aria-label="Priority">
+          {PRIORITIES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={`priority-choice p${String(value)}`}
+              aria-pressed={value === priority}
+              aria-label={`Priority ${String(value)}`}
+              title={`Priority ${String(value)}`}
+              onClick={() => {
+                apply((context) => bulkPriority(context, tasks, value));
+              }}
+            >
+              P{value}
+            </button>
+          ))}
+        </div>
+        <select
+          className="place"
+          aria-label="Project"
+          title="The project to move to"
+          value={projectId ?? ""}
+          onChange={(event) => {
+            const id = event.target.value;
+            apply((context) => bulkMove(context, tasks, id));
+          }}
+        >
+          {projectId === null ? (
+            <option value="" disabled>
+              Several projects
+            </option>
+          ) : null}
+          {projectChoices(state).map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}
+
+/** What only makes sense for one task. */
+function OneTask(
+  props: Omit<TaskMenuProps, "tasks"> & {
+    readonly task: Task;
+    readonly editable: boolean;
+  },
+): ReactElement {
+  const controller = useController();
+  const { task, state, close, editable } = props;
+  return (
+    <div className="menu-part">
+      <Item
+        text="Open"
+        onPress={() => {
+          close();
+          controller.openTask(task.id);
+        }}
+      />
+      {editable && !task.uncompletable ? (
+        <Item
+          text={task.completedAt === null ? "Complete" : "Reopen"}
+          onPress={() => {
+            close();
+            controller.run(
+              toggleComplete(controller.context(), task),
+              task.completedAt === null ? "Completed task" : "Reopened task",
+            );
+          }}
+        />
+      ) : null}
+      {acceptsTasks(state, task.projectId) ? (
+        <Item
+          text="Duplicate"
+          onPress={() => {
+            close();
+            controller.run(
+              duplicateTask(controller.context(), task),
+              "Duplicated task",
+            );
+          }}
+        />
+      ) : null}
+      <a
+        className="menu-item"
+        href={hashOf({ kind: "history", of: "task", id: task.id })}
+        onClick={close}
+      >
+        History
+      </a>
+    </div>
+  );
+}
+
+/** The menu of tasks that are not in the trash. */
+function LiveItems(props: TaskMenuProps): ReactElement {
+  const controller = useController();
+  const { tasks, state, close } = props;
+  const [only, another] = tasks;
+  const editable = tasks.every((task) => mayEdit(state, task.projectId));
+  const apply = (build: (context: ActionContext) => BulkResult): void => {
+    const result = build(controller.context());
+    close();
+    if (result.ok) {
+      controller.run(result.commands, result.label);
+    } else {
+      controller.notify(result.error);
+    }
+  };
+  return (
+    <>
+      {only !== undefined && another === undefined ? (
+        <OneTask task={only} state={state} close={close} editable={editable} />
+      ) : (
+        <div className="menu-part">
+          <p className="menu-heading">{String(tasks.length)} Selected</p>
+          {editable ? (
+            <Item
+              text="Complete"
+              onPress={() => {
+                apply((context) => bulkComplete(context, tasks));
+              }}
+            />
+          ) : null}
+        </div>
+      )}
+      {editable ? (
+        <>
+          <Changes {...props} apply={apply} />
+          <div className="menu-part">
+            <Item
+              text="Delete"
+              danger
+              onPress={() => {
+                apply((context) => bulkDelete(context, tasks));
+              }}
+            />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** What can be done with a task in the trash, or null when nothing can. */
+function restoreItem(
+  props: TaskMenuProps,
+  onPress: () => void,
+): ReactElement | null {
+  const [task] = props.tasks;
+  return task !== undefined &&
+    mayRestore(props.state, { kind: "task", id: task.id }) ? (
+    <Item text="Restore" onPress={onPress} />
+  ) : null;
+}
+
+/** The menu of one task, or of several selected ones. */
+export function TaskMenu(props: TaskMenuProps): ReactElement | null {
+  const controller = useController();
+  const { tasks, close } = props;
+  const trashed = tasks.find((task) => task.deletedAt !== null);
+  return trashed === undefined ? (
+    <LiveItems {...props} />
+  ) : (
+    restoreItem(props, () => {
+      close();
+      controller.run(
+        restore(controller.context(), "task", trashed.id),
+        "Restored task",
+      );
+    })
+  );
+}

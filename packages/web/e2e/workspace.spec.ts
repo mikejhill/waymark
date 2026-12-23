@@ -3598,3 +3598,178 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
     browse.getByRole("button", { name: "Move Knot Two" }),
   ).toBeFocused();
 });
+
+/** An open menu of something right-clicked or held. */
+function menuOf(page: Page, name: "Task" | "Section" | "Place"): Locator {
+  return page.getByRole("group", { name, exact: true });
+}
+
+test("UX-90 a right click, or a held finger, opens the menu of a place", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await newFilter(page, "Lamp Oil", "@lampoil");
+  await newProject(page, "Lamp Room");
+  await page.goto("/#/inbox");
+  const filters = page.getByRole("navigation", { name: "Filters" });
+  await filters.getByRole("link", { name: "Lamp Oil" }).click({
+    button: "right",
+  });
+  const menu = menuOf(page, "Place");
+  await menu.getByRole("button", { name: "Rename" }).click();
+  await menu.getByRole("textbox", { name: "Rename" }).fill("Lamp Wicks");
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await filters.getByRole("link", { name: "Lamp Wicks" }).click({
+    button: "right",
+  });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  // Deleting something that is not on screen leaves the view as it is.
+  await filters.getByRole("link", { name: "Lamp Wicks" }).click({
+    button: "right",
+  });
+  await menu.getByRole("button", { name: "Delete filter" }).click();
+  await expect(filters.getByRole("link", { name: "Lamp Wicks" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeVisible();
+  await synced(page);
+
+  // On a phone, with a finger.
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/browse");
+  const projects = phone
+    .getByRole("main", { name: "Browse" })
+    .getByRole("region", { name: "Projects" });
+  await hold(phone, projects.getByRole("link", { name: "Lamp Room" }));
+  await menuOf(phone, "Place").getByRole("button", { name: "Archive" }).click();
+  await expect(
+    phone
+      .getByRole("region", { name: "Archived Projects" })
+      .getByRole("link", { name: "Lamp Room" }),
+  ).toBeVisible();
+  await expect(phone).toHaveURL(/browse/);
+  await close();
+});
+
+test("UX-91 a section is renamed by its name, dragged by it, and has a menu", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Boat House");
+  for (const name of ["Hull", "Mast", "Sails"]) {
+    await more(page, "Add section");
+    await page.getByRole("textbox", { name: "Add section" }).fill(name);
+    await page.keyboard.press("Enter");
+  }
+  const main = page.getByRole("main", { name: "Boat House" });
+  const names = main.locator(".heading-name");
+  await expect(names).toHaveText(["Hull", "Mast", "Sails"]);
+  await main.getByRole("button", { name: "Mast", exact: true }).click();
+  await main.getByRole("textbox", { name: "Section Name" }).fill("Masts");
+  await page.keyboard.press("Enter");
+  await expect(names).toHaveText(["Hull", "Masts", "Sails"]);
+  await expect(
+    main.getByRole("button", { name: "Masts", exact: true }),
+  ).toBeFocused();
+
+  await main
+    .getByRole("button", { name: "Sails", exact: true })
+    .dragTo(main.getByRole("region", { name: "Hull" }), {
+      targetPosition: { x: 60, y: 6 },
+    });
+  await expect(names).toHaveText(["Sails", "Hull", "Masts"]);
+
+  // The same without dragging, for a finger or the keyboard.
+  await main.getByRole("button", { name: "More for Sails" }).click();
+  await main.getByRole("button", { name: "Move down" }).click();
+  await expect(names).toHaveText(["Hull", "Sails", "Masts"]);
+
+  await main
+    .getByRole("button", { name: "Hull", exact: true })
+    .click({ button: "right" });
+  await menuOf(page, "Section")
+    .getByRole("button", { name: "Delete section" })
+    .click();
+  await expect(names).toHaveText(["Sails", "Masts"]);
+});
+
+test("UX-92 a label is renamed and deleted along with its name on tasks", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Oil the hinges @squeaky");
+  await capture(page, "Wax the runners @smooth");
+  const task = page.locator("main li.task", { hasText: "Oil the hinges" });
+  await page.goto("/#/browse");
+  const labels = page
+    .getByRole("main", { name: "Browse" })
+    .getByRole("region", { name: "Labels" });
+  await labels.getByRole("link", { name: "@squeaky" }).click();
+  // Two labels cannot have one name.
+  await more(page, "Rename");
+  await page.getByRole("textbox", { name: "Rename" }).fill("Smooth");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".toast")).toContainText("already a label");
+  await page.keyboard.press("Escape");
+
+  await more(page, "Rename");
+  await page.getByRole("textbox", { name: "Rename" }).fill("creaky");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "@creaky" }),
+  ).toBeVisible();
+  await expect(task).toContainText("@creaky");
+
+  await more(page, "Delete label");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeVisible();
+  await expect(task).toHaveCount(1);
+  await expect(task).not.toContainText("@");
+  // One press brings back the label and its tasks' names for it.
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(task).toContainText("@creaky");
+});
+
+test("UX-93 a right click on a task changes it, or all the selected ones", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Net Loft");
+  await capture(page, "Mend the net");
+  await capture(page, "Coil the rope");
+  const row = (title: string): Locator =>
+    page.locator("main li.task", { hasText: title });
+  const menu = menuOf(page, "Task");
+  await row("Mend the net").click({ button: "right" });
+  await menu.getByRole("button", { name: "Due tomorrow" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(row("Mend the net")).toContainText("Tomorrow");
+  await expect(row("Coil the rope")).not.toContainText("Tomorrow");
+
+  await row("Mend the net")
+    .locator(".task-body")
+    .click({ modifiers: ["Control"] });
+  await row("Coil the rope")
+    .locator(".task-body")
+    .click({ modifiers: ["Control"] });
+  await row("Coil the rope").click({ button: "right" });
+  await expect(menu).toContainText("2 Selected");
+  await menu.getByRole("button", { name: "Priority 1" }).click();
+  await expect(page.locator("main li.task.prio-1")).toHaveCount(2);
+
+  // By keyboard: the menu key, then the arrows.
+  await row("Mend the net").locator(".task-body").focus();
+  await page.keyboard.press("Shift+F10");
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("button", { name: "Complete" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(row("Mend the net").locator(".task-body")).toBeFocused();
+});

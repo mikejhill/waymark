@@ -1,8 +1,15 @@
 /** @file A button that opens a card of choices under it, such as Display or More. */
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 
 import type { TaskField } from "../workspace/index.js";
+import { useDismiss } from "./dismiss.js";
 import { Icon, type IconName } from "./icons.js";
 
 /** Menu settings. */
@@ -61,44 +68,16 @@ function cardClass({ wide, up }: MenuProps): string {
 export function Menu(props: MenuProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const shut = (): void => {
+  const shut = useCallback(() => {
     setOpen(false);
-  };
+  }, []);
+  useDismiss(root, open, shut);
   useEffect(() => {
     if (!open) {
       return;
     }
-    const onPress = (event: PointerEvent): void => {
-      if (
-        event.target instanceof Node &&
-        root.current?.contains(event.target) === false
-      ) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
-    // Tabbing out of the card closes it, so no key is meant for a menu out of reach.
-    const onFocusOut = (event: FocusEvent): void => {
-      if (
-        event.relatedTarget instanceof Node &&
-        root.current?.contains(event.relatedTarget) === false
-      ) {
-        setOpen(false);
-      }
-    };
     const menu = root.current;
-    window.addEventListener("pointerdown", onPress);
-    menu?.addEventListener("keydown", onKeyDown);
-    menu?.addEventListener("focusout", onFocusOut);
     return () => {
-      window.removeEventListener("pointerdown", onPress);
-      menu?.removeEventListener("keydown", onKeyDown);
-      menu?.removeEventListener("focusout", onFocusOut);
       // What had the focus went with the card, so it goes back to the button, once the key
       // that closed the card is done: otherwise Enter would press the button too.
       setTimeout(() => {

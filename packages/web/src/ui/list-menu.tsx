@@ -156,15 +156,17 @@ export function FromTemplate(
 /** The items that change the project. */
 function Additions(props: {
   readonly projectId: string;
-  readonly onTemplate: () => void;
+  readonly onTemplate: (() => void) | undefined;
   readonly onDone: () => void;
 }): ReactElement {
   const controller = useController();
   return (
     <>
-      <button type="button" className="menu-item" onClick={props.onTemplate}>
-        Add from template
-      </button>
+      {props.onTemplate === undefined ? null : (
+        <button type="button" className="menu-item" onClick={props.onTemplate}>
+          Add from template
+        </button>
+      )}
       <label className="menu-item">
         Import CSV
         <input
@@ -188,11 +190,11 @@ function Additions(props: {
 export function ListItems(
   props: ListMenuProps & {
     readonly close: () => void;
-    readonly onTemplate: () => void;
+    readonly onTemplate: (() => void) | undefined;
   },
 ): ReactElement {
   const controller = useController();
-  const { project, state, close } = props;
+  const { project, state, close, onTemplate } = props;
   return (
     <>
       <InlineInput
@@ -218,10 +220,14 @@ export function ListItems(
       {acceptsTasks(state, project.id) ? (
         <Additions
           projectId={project.id}
-          onTemplate={() => {
-            close();
-            props.onTemplate();
-          }}
+          onTemplate={
+            onTemplate === undefined
+              ? undefined
+              : () => {
+                  close();
+                  onTemplate();
+                }
+          }
           onDone={close}
         />
       ) : null}
