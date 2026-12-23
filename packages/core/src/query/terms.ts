@@ -30,9 +30,21 @@ export interface QueryContext {
 /** A date comparison: on the date, before it, or after it. */
 export type DateOp = "on" | "before" | "after";
 
+/** One change that makes a task match a term. */
+export type Wish =
+  | { readonly kind: "due"; readonly date: string | null }
+  | { readonly kind: "deadline"; readonly date: string | null }
+  | { readonly kind: "priority"; readonly priority: Priority }
+  | { readonly kind: "project"; readonly name: string }
+  | { readonly kind: "label"; readonly name: string }
+  | { readonly kind: "unlabel"; readonly name: string | null }
+  | { readonly kind: "unassign" };
+
 /** A compiled filter term: a name for display and the test it applies. */
 export interface Term {
   readonly type: string;
+  /** What makes a task match, where the term says so plainly. */
+  readonly wish?: Wish | undefined;
   /** True when the task matches. */
   test(task: Task, context: QueryContext): boolean;
 }
@@ -51,8 +63,14 @@ function compareIso(value: string, op: DateOp, date: PlainDate): boolean {
 }
 
 /** Build a term from its type and test. */
-function term(type: string, test: Term["test"]): Term {
-  return { type, test };
+function term(type: string, test: Term["test"], wish?: Wish): Term {
+  return { type, test, wish };
+}
+
+/** The one name a pattern stands for, or undefined when it has wildcards. */
+function plainName(raw: string): string | undefined {
+  const name = raw.trim().replace(/^"(.*)"$/, "$1");
+  return name === "" || name.includes("*") ? undefined : name;
 }
 
 /** Matches every task. */
@@ -68,15 +86,21 @@ export function dueTerm(
   time: number | null,
 ): Term {
   const iso = formatIsoDate(date);
-  return term("due", (task) => {
-    if (task.due === null) {
-      return false;
-    }
-    if (time === null || task.due.date !== iso) {
-      return compareIso(task.due.date, op, date);
-    }
-    return task.due.time !== null && byOp(parseTime(task.due.time) - time, op);
-  });
+  return term(
+    "due",
+    (task) => {
+      if (task.due === null) {
+        return false;
+      }
+      if (time === null || task.due.date !== iso) {
+        return compareIso(task.due.date, op, date);
+      }
+      return (
+        task.due.time !== null && byOp(parseTime(task.due.time) - time, op)
+      );
+    },
+    op === "on" && time === null ? { kind: "due", date: iso } : undefined,
+  );
 }
 
 /** Due inside `[from, to]`; an open start includes overdue tasks. */
@@ -99,7 +123,10 @@ export const overdueTerm: Term = term(
 );
 
 /** No due date. */
-export const noDateTerm: Term = term("noDate", (task) => task.due === null);
+export const noDateTerm: Term = term("noDate", (task) => task.due === null, {
+  kind: "due",
+  date: null,
+});
 
 /** A due date without a time. */
 export const noTimeTerm: Term = term(
@@ -112,6 +139,7 @@ export function deadlineTerm(op: DateOp, date: PlainDate): Term {
   return term(
     "deadline",
     (task) => task.deadline !== null && compareIso(task.deadline, op, date),
+    op === "on" ? { kind: "deadline", date: formatIsoDate(date) } : undefined,
   );
 }
 
@@ -119,6 +147,7 @@ export function deadlineTerm(op: DateOp, date: PlainDate): Term {
 export const noDeadlineTerm: Term = term(
   "noDeadline",
   (task) => task.deadline === null,
+  { kind: "deadline", date: null },
 );
 
 /** Created on, before, or after a date, by the day it was for the account. */
@@ -130,13 +159,19 @@ export function createdTerm(op: DateOp, date: PlainDate): Term {
 
 /** A priority. */
 export function priorityTerm(value: Priority): Term {
-  return term("priority", (task) => task.priority === value);
+  return term("priority", (task) => task.priority === value, {
+    kind: "priority",
+    priority: value,
+  });
 }
 
-/** Has a label matching the pattern. */
-export function labelTerm(pattern: RegExp): Term {
-  return term("label", (task) =>
-    task.labels.some((label) => pattern.test(label)),
+/** Has a label matching the pattern, which was written as `raw`. */
+export function labelTerm(pattern: RegExp, raw: string): Term {
+  const name = plainName(raw);
+  return term(
+    "label",
+    (task) => task.labels.some((label) => pattern.test(label)),
+    name === undefined ? undefined : { kind: "label", name },
   );
 }
 
@@ -144,6 +179,7 @@ export function labelTerm(pattern: RegExp): Term {
 export const noLabelsTerm: Term = term(
   "noLabels",
   (task) => task.labels.length === 0,
+  { kind: "unlabel", name: null },
 );
 
 /** Assigned to someone whose name matches the pattern, or with null, to the user. */
@@ -168,6 +204,7 @@ export const assignedTerm: Term = term(
 export const unassignedTerm: Term = term(
   "unassigned",
   (task) => (task.assigneeId ?? null) === null,
+  { kind: "unassign" },
 );
 
 /** Not assigned to someone else. */
@@ -185,9 +222,17 @@ export function teamTerm(pattern: RegExp): Term {
   });
 }
 
-/** In a project matching the pattern, or with `withChildren`, in any of its sub-projects. */
-export function projectTerm(pattern: RegExp, withChildren: boolean): Term {
-  return term("project", (task, { projects }) => {
+/**
+ * In a project matching the pattern, which was written as `raw`, or with `withChildren`, in
+ * any of its sub-projects.
+ */
+export function projectTerm(
+  pattern: RegExp,
+  withChildren: boolean,
+  raw: string,
+): Term {
+  const name = plainName(raw);
+  const test: Term["test"] = (task, { projects }) => {
     let project = projects.get(task.projectId);
     for (let depth = 0; project !== undefined && depth < 32; depth++) {
       if (pattern.test(project.name)) {
@@ -199,7 +244,12 @@ export function projectTerm(pattern: RegExp, withChildren: boolean): Term {
           : undefined;
     }
     return false;
-  });
+  };
+  return term(
+    "project",
+    test,
+    name === undefined ? undefined : { kind: "project", name },
+  );
 }
 
 /** In a section matching the pattern. */

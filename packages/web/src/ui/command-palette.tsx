@@ -55,6 +55,7 @@ function viewItems(
     go("inbox", "Inbox", { kind: "builtin", id: "inbox" }),
     go("today", "Today", { kind: "builtin", id: "today" }),
     go("upcoming", "Upcoming", { kind: "builtin", id: "upcoming" }),
+    go("everything", "Everything", { kind: "builtin", id: "everything" }),
     ...[...state.project.values()]
       .filter((project) => project.deletedAt === null && !project.isInbox)
       .map((project) =>

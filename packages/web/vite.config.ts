@@ -3,7 +3,12 @@
 import path from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig, type ProxyOptions, type ServerOptions } from "vite";
+import {
+  defineConfig,
+  type Plugin,
+  type ProxyOptions,
+  type ServerOptions,
+} from "vite";
 
 import { systemClock } from "../server/src/shared/clock.js";
 import { loadConfig } from "../server/src/shared/config.js";
@@ -28,8 +33,29 @@ function devServer(): ServerOptions {
   };
 }
 
+/**
+ * Name the files that come later in the page, so the browser gets them when it has time, and
+ * the service worker, which keeps all a page names, has them without a connection.
+ */
+function nameLaterFiles(): Plugin {
+  return {
+    name: "waymark-later-files",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_html, { bundle }) =>
+        Object.values(bundle ?? {})
+          .filter((file) => file.type === "chunk" && file.isDynamicEntry)
+          .map(({ fileName }) => ({
+            tag: "link",
+            attrs: { rel: "prefetch", href: `/${fileName}` },
+            injectTo: "head" as const,
+          })),
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
+  plugins: [react(), nameLaterFiles()],
   define: { "import.meta.env.APP_VERSION": JSON.stringify(metadata.version) },
   resolve: { conditions: ["@waymark/source"] },
   ...(command === "serve" ? { server: devServer() } : {}),

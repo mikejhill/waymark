@@ -238,13 +238,13 @@ function withinTerm(lower: string, context: DateContext): Term | null {
 /** Parse a term that starts with a sigil: `@label`, `#project`, `##project`, `/section`, `+person`. */
 function sigilTerm(raw: string): Term | null {
   if (raw.startsWith("##")) {
-    return projectTerm(namePattern(raw.slice(2)), true);
+    return projectTerm(namePattern(raw.slice(2)), true, raw.slice(2));
   }
   if (raw.startsWith("#")) {
-    return projectTerm(namePattern(raw.slice(1)), false);
+    return projectTerm(namePattern(raw.slice(1)), false, raw.slice(1));
   }
   if (raw.startsWith("@")) {
-    return labelTerm(namePattern(raw.slice(1)));
+    return labelTerm(namePattern(raw.slice(1)), raw.slice(1));
   }
   if (raw.startsWith("/")) {
     return sectionTerm(namePattern(raw.slice(1)));

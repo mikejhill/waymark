@@ -121,6 +121,7 @@ export function viewOf(hash: string): ViewRef {
   switch (kind) {
     case "inbox":
     case "upcoming":
+    case "everything":
       return { kind: "builtin", id: kind };
     default:
       return (

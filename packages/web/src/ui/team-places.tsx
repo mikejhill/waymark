@@ -14,6 +14,7 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import type { PlaceItem } from "./place-drops.js";
 import { FoldMark, NavLink, type PlacesProps } from "./place-lists.js";
 
 /** A button that folds or unfolds a team or folder. */
@@ -46,6 +47,13 @@ function TeamPlaces(
   props: PlacesProps & { readonly teamId: string },
 ): ReactElement {
   const { current } = props;
+  // Everyone in a team sees one order, which its editors choose.
+  const mine = mayEdit(props.state, props.teamId);
+  const itemProps = (
+    kind: PlaceItem["kind"],
+    id: string,
+  ): { item?: PlaceItem; grip?: boolean } =>
+    mine ? { item: { kind, id }, grip: props.browsing === true } : {};
   const { loose, shelves, labels, views } = contentsOfTeam(
     props.state,
     props.teamId,
@@ -57,6 +65,7 @@ function TeamPlaces(
       current={current}
       label={project.name}
       depth={depth}
+      {...itemProps("project", project.id)}
     />
   );
   return (
@@ -81,6 +90,7 @@ function TeamPlaces(
           to={{ kind: "saved", id: view.id }}
           current={current}
           label={view.name}
+          {...itemProps("view", view.id)}
         />
       ))}
       {labels.map((label) => (
@@ -89,6 +99,7 @@ function TeamPlaces(
           to={{ kind: "label", name: label.name }}
           current={current}
           label={`@${label.name}`}
+          {...itemProps("label", label.id)}
         />
       ))}
     </ul>

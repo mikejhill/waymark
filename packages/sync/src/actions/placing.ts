@@ -31,27 +31,33 @@ export function siblingsAt(
     .sort((a, b) => compareKeys(a.order, b.order) || compareKeys(a.id, b.id));
 }
 
+/** Something with a place among its siblings. */
+export interface Ordered {
+  readonly id: string;
+  readonly order: string;
+}
+
 /**
- * An order key that puts a task right before another sibling, or last, and new keys for the
- * siblings after it that have the same key as the one before, as two devices can give them.
+ * An order key that puts an item right before one of its siblings, or last, and new keys for
+ * the siblings after it that have the same key as the one before, as two devices can give them.
  */
-export function keyBefore(
-  siblings: readonly Task[],
+export function keyBefore<T extends Ordered>(
+  siblings: readonly T[],
   beforeId: string | null,
-): { order: string; moved: { task: Task; order: string }[] } {
+): { order: string; moved: { item: T; order: string }[] } {
   const index =
     beforeId === null
       ? siblings.length
-      : siblings.findIndex((task) => task.id === beforeId);
+      : siblings.findIndex(({ id }) => id === beforeId);
   const at = index === -1 ? siblings.length : index;
   const lower = siblings[at - 1]?.order ?? null;
   const tied = siblings
     .slice(at)
-    .filter((task) => lower !== null && task.order <= lower);
+    .filter((item) => lower !== null && item.order <= lower);
   const upper = siblings[at + tied.length]?.order ?? null;
   const [order = "", ...rest] = keysBetween(lower, upper, tied.length + 1);
-  const moved = tied.map((task, place) => ({
-    task,
+  const moved = tied.map((item, place) => ({
+    item,
     order: rest[place] ?? order,
   }));
   return { order, moved };
@@ -60,10 +66,10 @@ export function keyBefore(
 /** Commands giving siblings new keys. */
 export function makeRoom(
   context: ActionContext,
-  moved: ReturnType<typeof keyBefore>["moved"],
+  moved: ReturnType<typeof keyBefore<Task>>["moved"],
 ): Command[] {
-  return moved.flatMap(({ task, order }) =>
-    updateTask(context, task, { order }),
+  return moved.flatMap(({ item, order }) =>
+    updateTask(context, item, { order }),
   );
 }
 

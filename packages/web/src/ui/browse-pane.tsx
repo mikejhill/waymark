@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { teamsOf, type ViewRef } from "../workspace/index.js";
+import { usePlaceDrops } from "./place-drops.js";
 import {
   ArchivedProjects,
   Filters,
@@ -24,12 +25,13 @@ export function BrowsePane(props: {
     current: props.viewRef,
     browsing: true,
   };
+  const drops = usePlaceDrops();
   return (
     <main className="view" aria-label="Browse">
       <header className="view-header">
         <h1>Browse</h1>
       </header>
-      <div className="browse">
+      <div className="browse" {...drops}>
         <Projects {...places} />
         <Filters {...places} />
         <Labels {...places} />

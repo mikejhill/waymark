@@ -508,9 +508,69 @@ kbd {
   overflow-wrap: anywhere;
   min-height: var(--control);
   padding: 6px var(--space-3);
+  padding-inline-start: var(--indent, var(--space-3));
   border-radius: 6px;
   color: inherit;
   text-decoration: none;
+}
+
+.place-row {
+  position: relative;
+}
+
+.place-row:has(> .grip) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+/* Tasks land on a place; a place lands between two others, at the depth it will have. */
+.place-row[data-landing="into"] > .nav-link {
+  background: var(--tint-strong);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.place-row[data-landing="before"]::after,
+.place-row[data-landing="after"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--landing-indent, 0) 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.place-row[data-landing="before"]::after {
+  top: -1px;
+}
+
+.place-row[data-landing="after"]::after {
+  bottom: -1px;
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  color: var(--ink);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.grip .icon {
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
 
 .nav-link:hover {
@@ -956,6 +1016,13 @@ select.place option {
 
 .menu-part {
   display: grid;
+}
+
+.menu-heading {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--type-small);
 }
 
 .menu-part + .menu-part {
@@ -3823,8 +3890,13 @@ button.reaction[aria-pressed="true"] {
   }
 
   .nav-link,
+  .grip,
   .menu-item {
     min-height: 44px;
+  }
+
+  .grip {
+    width: 44px;
   }
 }
 
