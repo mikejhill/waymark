@@ -31,8 +31,8 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
   {
     kind: "due",
     type: "tomorrow 9am",
-    word: "due",
-    meaning: "Set when it is due: a day, a time, or both",
+    word: "date",
+    meaning: "Set when to do it: a day, a time, or both",
     examples: [
       "Call Sam friday",
       "Water plants in 3 days",
@@ -68,7 +68,7 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
     kind: "reminder",
     type: "!30m",
     word: "reminder",
-    meaning: "Remind you before it is due, or at a set time",
+    meaning: "Remind you before it starts, or at a set time",
     examples: ["Dentist tomorrow 3pm !1h", "Book flights !friday 6pm"],
   },
   {
@@ -118,19 +118,23 @@ export const FILTER_GUIDE: readonly FilterGroup[] = [
   {
     title: "Dates",
     rows: [
-      { query: "today", meaning: "Due today" },
-      { query: "tomorrow", also: ["yesterday"], meaning: "Due on that day" },
-      { query: "overdue", also: ["od"], meaning: "Due before today" },
+      { query: "today", meaning: "Planned for today" },
+      {
+        query: "tomorrow",
+        also: ["yesterday"],
+        meaning: "Planned for that day",
+      },
+      { query: "overdue", also: ["od"], meaning: "Planned for before today" },
       {
         query: "next 7 days",
         also: ["7 days"],
-        meaning: "Due within that many days, or overdue",
+        meaning: "Planned within that many days, or overdue",
       },
-      { query: "-7 days", meaning: "Due in that many days before today" },
+      { query: "-7 days", meaning: "Planned in that many days before today" },
       {
         query: "date: friday",
         also: ["date before: aug 1", "date after: in 3 days"],
-        meaning: "Due on, before, or after a day, or a time on it",
+        meaning: "Planned on, before, or after a day, or a time on it",
       },
       {
         query: "due: friday",

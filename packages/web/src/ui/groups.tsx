@@ -122,7 +122,7 @@ const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
 export function emptyMessage(ref: ViewRef, takes: boolean): string {
   const text =
     ref.kind === "builtin" && ref.id === "today"
-      ? "Nothing due today."
+      ? "Nothing planned for today."
       : EMPTY[ref.kind];
   return takes ? `${text} Add a task below.` : text;
 }

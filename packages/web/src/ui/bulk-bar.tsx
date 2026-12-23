@@ -144,15 +144,16 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           label="Schedule"
           title="Schedule"
           field="due"
-          tip="Give them all a due date. Key: D"
+          tip="Give them all a date, or a repeat. Key: D"
           wide
         >
           {() => (
             <DatePicker
-              label="Due Date"
+              label="Date"
               value={marked.find((task) => task.due !== null)?.due ?? null}
               timed={false}
               repeats
+              atOnce
               none="No Date"
               onPick={(change) => {
                 apply((context) => bulkDue(context, marked, change));

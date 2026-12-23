@@ -52,7 +52,7 @@ function placeText(state: WorkspaceState, defaults: AddDefaults): string {
       : state.project.get(defaults.projectId);
   return [
     project?.name ?? "Inbox",
-    ...(defaults.due === "today" ? ["due today"] : []),
+    ...(defaults.due === "today" ? ["for today"] : []),
     ...defaults.labels.map((label) => `@${label}`),
   ].join(", ");
 }

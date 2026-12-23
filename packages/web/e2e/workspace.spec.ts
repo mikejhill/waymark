@@ -75,7 +75,7 @@ test("UX-02 one typed line becomes a task with its date, project, label, and pri
   const input = page.getByRole("textbox", { name: "Add Task" });
   await input.fill("Pay rent tomorrow 9am #Home p1 @bills");
   const chips = page.getByRole("list", { name: "Recognized Details" });
-  await expect(chips).toContainText("Due: tomorrow 9am");
+  await expect(chips).toContainText("Date: tomorrow 9am");
   await expect(chips).toContainText("Project: #Home");
   await input.press("Enter");
   await page.getByRole("link", { name: "Home", exact: true }).click();
@@ -91,7 +91,7 @@ test("UX-03 pressing a recognized part keeps it as plain text", async ({
   await signIn(page);
   const input = page.getByRole("textbox", { name: "Add Task" });
   await input.fill("Read Monday Morning Memo");
-  await page.getByRole("button", { name: /Due: Monday/ }).click();
+  await page.getByRole("button", { name: /Date: Monday/ }).click();
   await input.press("Enter");
   await expect(
     page.locator("li.task", { hasText: "Read Monday Morning Memo" }),
@@ -363,6 +363,13 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   await page.goto("/#/help");
   await expect(page.getByRole("main", { name: "Help" })).toBeVisible();
   await page.goto("/#/inbox");
+  await page.locator("li.task", { hasText: "Written on land" }).click();
+  await page.keyboard.press("d");
+  await expect(
+    page.getByRole("textbox", { name: "Type a Date" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await capture(page, "Written at sea");
   // It shows before the device has written it down, which a reload at once would interrupt.
   await page.waitForFunction(
@@ -1410,7 +1417,7 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   const table = page.getByRole("table", { name: "Ledger" });
   await expect(table.getByRole("columnheader")).toHaveText([
     "Task",
-    "Due",
+    "Date",
     "Priority",
     "Duration",
     "Labels",
@@ -1475,7 +1482,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await guest.getByLabel("Password").fill("robin-password-123");
   await guest.getByRole("button", { name: "Create Account" }).click();
   await synced(guest);
-  await expect(guest.getByText("Nothing due today.")).toBeVisible();
+  await expect(guest.getByText("Nothing planned for today.")).toBeVisible();
   await capture(guest, "Robin only");
   await synced(guest);
 
@@ -2242,16 +2249,14 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await title.press("Escape");
   await expect(title).toHaveValue("Oil the skiff tomorrow");
 
-  await panel.getByRole("button", { name: /^Due Date/ }).click();
-  const due = panel.getByRole("group", { name: "Pick a Due Date" });
-  await due
-    .getByRole("textbox", { name: "Type a Due Date" })
-    .fill("1/27/2031 4pm");
+  await panel.getByRole("button", { name: /^Date/ }).click();
+  const due = panel.getByRole("group", { name: "Pick a Date" });
+  await due.getByRole("textbox", { name: "Type a Date" }).fill("1/27/2031 4pm");
   await expect(due.getByRole("status")).toContainText("Mon, Jan 27, 4pm");
   await page.keyboard.press("Enter");
   await expect(due).toHaveCount(0);
   await expect(row.locator(".due")).toHaveText("Jan 27, 2031 4pm");
-  await panel.getByRole("button", { name: /^Due Date/ }).click();
+  await panel.getByRole("button", { name: /^Date/ }).click();
   await due.getByRole("button", { name: "27, Jan 27, 2031" }).focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowUp");
@@ -2260,9 +2265,9 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await expect(next).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(row.locator(".due")).toHaveText("Jan 28, 2031 4pm");
-  await panel.getByRole("button", { name: /^Due Date/ }).click();
   await due.getByLabel("Time").fill("09:30");
   await expect(row.locator(".due")).toHaveText("Jan 28, 2031 9:30am");
+  await due.getByLabel("Duration").selectOption("1 hour 30 minutes");
   await page.keyboard.press("Escape");
   await expect(due).toHaveCount(0);
   await expect(panel).toBeVisible();
@@ -2273,7 +2278,6 @@ test("UX-59 every detail of a task has a control of its own", async ({
 
   await panel.getByLabel("Priority").selectOption("Priority 2");
   await expect(row).toHaveClass(/prio-2/);
-  await panel.getByLabel("Duration").selectOption("1 hour 30 minutes");
   await panel.getByLabel("Section").selectOption("Slipway");
   await expect(
     page
@@ -3028,7 +3032,7 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await page.keyboard.press("d");
   await page.keyboard.type("tomorrow");
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("button", { name: /^Due Date/ })).toContainText(
+  await expect(panel.getByRole("button", { name: /^Date/ })).toContainText(
     "Tomorrow",
   );
   await page.keyboard.press("Shift+D");
@@ -3064,7 +3068,7 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await page.keyboard.press("Escape");
 
   for (const [name, says] of [
-    ["Due Date", /The day you plan to do it/],
+    ["Date", /When you plan to do it/],
     ["Deadline", /The last day it can be done/],
   ] as const) {
     await expect(
@@ -3767,7 +3771,7 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
     page.locator("main li.task", { hasText: title });
   const menu = menuOf(page, "Task");
   await row("Mend the net").click({ button: "right" });
-  await menu.getByRole("button", { name: "Due tomorrow" }).click();
+  await menu.getByRole("button", { name: "Do tomorrow" }).click();
   await expect(menu).toHaveCount(0);
   await expect(row("Mend the net")).toContainText("Tomorrow");
   await expect(row("Coil the rope")).not.toContainText("Tomorrow");
@@ -4186,12 +4190,34 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await expect(page.getByRole("group", { name: "Place" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(names.first()).toBeFocused();
+  // A new name that the search does not find leaves the keys at the search.
+  await page.keyboard.press("e");
+  await page.keyboard.type("Bollard");
+  await page.keyboard.press("Enter");
+  await expect(names).toHaveCount(0);
+  await expect(list.getByRole("searchbox")).toBeFocused();
+  await list.getByRole("searchbox").fill("Bollard");
+  await names.first().focus();
+  await page.keyboard.press("e");
+  await page.keyboard.type("Windlass Crew");
+  await page.keyboard.press("Enter");
   await list.getByRole("searchbox").fill("");
+  await names.filter({ hasText: "Windlass Crew" }).focus();
+  // What is inside a deleted project goes too, so the keys go on to the row after both.
+  await page.keyboard.press(".");
+  await page
+    .getByRole("group", { name: "Place" })
+    .getByText("Add a project inside")
+    .click();
+  await page.keyboard.type("Winch");
+  await page.keyboard.press("Enter");
+  await expect(row("Winch")).toBeVisible();
   await names.filter({ hasText: "Windlass Crew" }).focus();
   await page.keyboard.press("Control+ArrowUp");
   await expect(own.last()).toHaveText("Capstan");
   await page.keyboard.press("Delete");
   await expect(row("Windlass Crew")).toHaveCount(0);
+  await expect(row("Winch")).toHaveCount(0);
   await expect(own.last()).toBeFocused();
 
   await command("New Label");
@@ -4230,4 +4256,88 @@ test("UX-103 a long list scrolls under the tools that change it", async ({
       (tools?.y ?? 0) + (tools?.height ?? 0) - 1,
     );
   }
+});
+
+test("UX-104 one Date field holds the day, time, duration, and how a task repeats", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.goto("/#/inbox");
+  await capture(page, "Wind the clock");
+  const row = page.locator("li.task", { hasText: "Wind the clock" });
+  await row.getByText("Wind the clock").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  const field = panel.getByRole("button", { name: /^Date:/ });
+  await field.click();
+  const card = panel.getByRole("group", { name: "Pick a Date" });
+  const repeat = card.getByLabel("Repeat", { exact: true });
+  // A time needs a day, and a duration needs a time.
+  await expect(card.getByLabel("Time")).toHaveCount(0);
+  await card.getByRole("textbox", { name: "Type a Date" }).fill("jan 27 2031");
+  await page.keyboard.press("Enter");
+  await field.click();
+  await expect(card.getByLabel("Duration")).toHaveCount(0);
+  await card.getByLabel("Time").fill("09:00");
+  await card.getByLabel("Duration").selectOption("45 minutes");
+  await repeat.selectOption("Every week on Monday");
+  await expect(field).toContainText("9am, 45 minutes, every week on Monday");
+
+  await repeat.selectOption("Custom");
+  const custom = card.getByRole("group", { name: "Custom Repeat" });
+  await custom.getByLabel("Repeat Every").fill("2");
+  await custom.getByRole("button", { name: "Friday" }).click();
+  await expect(field).toContainText("every 2 weeks on Monday and Friday");
+  await custom.getByLabel("Unit").selectOption("month");
+  await custom.getByLabel("Day of the Month").selectOption("The 4th Monday");
+  await custom.getByLabel("Repeat Until").fill("2032-01-01");
+  await expect(field).toContainText(
+    "every 2 months on the 4th Monday until Jan 1, 2032",
+  );
+  // What cannot be is not taken: no gap at all, or an end before the start.
+  const gap = custom.getByLabel("Repeat Every");
+  await gap.fill("0");
+  await gap.press("Tab");
+  await expect(gap).toHaveValue("2");
+  await card.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(row.locator(".due")).toContainText("↻");
+
+  // For several tasks, a custom repeat is put together before it is set.
+  await capture(page, "Oil the hands jan 5 2031");
+  await capture(page, "Dust the case jan 5 2031");
+  for (const title of ["Oil the hands", "Dust the case"]) {
+    await page
+      .locator("li.task", { hasText: title })
+      .locator(".task-body")
+      .click({ modifiers: ["Shift"] });
+  }
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await bar.getByRole("button", { name: "Schedule" }).click();
+  await bar.getByLabel("Repeat", { exact: true }).selectOption("Custom");
+  await bar.getByLabel("Unit").selectOption("month");
+  await bar.getByLabel("Repeat Every").fill("3");
+  await expect(bar).toContainText("2 Selected");
+  await bar.getByRole("button", { name: "Set Repeat" }).click();
+  await expect(bar).toHaveCount(0);
+  await page.getByText("Dust the case").click();
+  await expect(field).toContainText("every 3 months on the 5th");
+  await synced(page);
+
+  // Taken away again with a finger, which leaves the date.
+  const { phone, close } = await openPhone(browser);
+  await phone.goto("/#/inbox");
+  await phone.getByText("Wind the clock").tap();
+  await phone.getByRole("button", { name: /^Date:/ }).tap();
+  await phone
+    .getByLabel("Repeat", { exact: true })
+    .selectOption("Does Not Repeat");
+  await phone.getByRole("button", { name: "Done", exact: true }).tap();
+  await expect(phone.getByRole("button", { name: /^Date:/ })).toContainText(
+    "Jan 27, 2031, 9am, 45 minutes",
+  );
+  await expect(phone.getByRole("button", { name: /^Date:/ })).not.toContainText(
+    "every",
+  );
+  await close();
 });

@@ -1,14 +1,12 @@
-/** @file A task's fields, one to a row, each with a control of its own (P1, P4): where it belongs, then when it is due. */
+/** @file A task's fields, one to a row, each with a control of its own (P1, P4): where it belongs, then when it is planned. */
 
 import type { ReactElement, ReactNode } from "react";
 
 import {
   compareDates,
-  formatRecurrence,
   formatTimeShort,
   parseIsoDate,
   parseTime,
-  type Due,
   type PlainDate,
   type Priority,
   type Task,
@@ -20,7 +18,6 @@ import {
   assigneeName,
   changeDeadline,
   changeDue,
-  DURATIONS,
   fieldTip,
   lengthText,
   moveToProject,
@@ -28,6 +25,7 @@ import {
   PRIORITIES,
   projectChoices,
   reminderText,
+  repeatText,
   sectionChoices,
   setPriority,
   toggleLabel,
@@ -108,15 +106,17 @@ function Choice(props: {
   );
 }
 
-/** When a task is due, in full: "Tomorrow · Sat, Dec 19, 9am", with how it repeats. */
-function dueInFull(due: Due, dates: DateText, today: PlainDate): string {
-  const day = dates.heading(parseIsoDate(due.date), today);
-  if (due.recurrence !== null) {
-    return `${day}, ${formatRecurrence(due.recurrence, due)}`;
-  }
-  return due.time === null
-    ? day
-    : `${day}, ${formatTimeShort(parseTime(due.time))}`;
+/** When a task is planned, in full: "Tomorrow · Sat, Dec 19, 9am, 1 hour, every week on Saturday". */
+function dateInFull(task: Task, dates: DateText, today: PlainDate): string {
+  const { due, durationMinutes: length } = task;
+  const time = due?.time ?? null;
+  const parts = [
+    due === null ? null : dates.heading(parseIsoDate(due.date), today),
+    time === null ? null : formatTimeShort(parseTime(time)),
+    length === null ? null : lengthText(length),
+    due?.recurrence ? repeatText(due.recurrence, dates) : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? "None" : parts.join(", ");
 }
 
 /** Whether an open task's date has passed. */
@@ -132,44 +132,59 @@ function isPast(
   );
 }
 
-/** When the task is due. */
-function DueField(props: FieldProps): ReactElement {
+/** When the task is planned: its day, time, and length, and how it repeats. */
+function DateField(props: FieldProps): ReactElement {
   const controller = useController();
   const dates = useDates();
   const { task, today } = props;
-  const text = task.due === null ? "None" : dueInFull(task.due, dates, today);
+  const text = dateInFull(task, dates, today);
   const late = isPast(task, task.due?.date, today) ? " tone-overdue" : "";
   if (!props.editable) {
     return (
-      <Row field="due" name="Due Date">
+      <Row field="due" name="Date">
         <span className={`prop-text${late}`}>{text}</span>
       </Row>
     );
   }
   return (
-    <Row field="due" name="Due Date">
+    <Row field="due" name="Date">
       <Menu
         className={`value${late}`}
-        about="Due Date"
+        about="Date"
         field="due"
         tip={fieldTip("due")}
         label={text}
-        title="Pick a Due Date"
+        title="Pick a Date"
         wide
       >
         {(close) => (
           <DatePicker
-            label="Due Date"
+            label="Date"
             value={task.due}
             timed
             repeats
             none="No Date"
+            length={{
+              minutes: task.durationMinutes,
+              onChange: (durationMinutes) => {
+                controller.run(
+                  updateTask(controller.context(), task, { durationMinutes }),
+                  "Changed the duration",
+                  { silent: true },
+                );
+              },
+            }}
+            onDone={close}
             onPick={(change) => {
+              // A day is often only the start; what is typed says it all.
+              const done = change.kind === "due" || change.kind === "none";
+              // While the card is open it shows the change, and a message would be in its way.
               controller.run(
                 changeDue(controller.context(), task, change),
-                "Changed the due date",
+                "Changed the date",
+                { silent: !done },
               );
-              if (change.kind !== "time") {
+              if (done) {
                 close();
               }
             }}
@@ -452,41 +467,6 @@ function RemindersField(props: FieldProps): ReactElement {
   );
 }
 
-/** How long the task takes. Only a task with a time of day needs to say, as only a calendar shows it. */
-function DurationField(props: FieldProps): ReactElement | null {
-  const controller = useController();
-  const { task } = props;
-  const current = task.durationMinutes;
-  if (current === null && (task.due?.time ?? null) === null) {
-    return null;
-  }
-  const lengths = [
-    ...new Set([...DURATIONS, ...(current === null ? [] : [current])]),
-  ].sort((a, b) => a - b);
-  return (
-    <Choice
-      field="duration"
-      name="Duration"
-      value={current === null ? "" : String(current)}
-      options={[
-        ["", "None"],
-        ...lengths.map(
-          (minutes) => [String(minutes), lengthText(minutes)] as const,
-        ),
-      ]}
-      editable={props.editable}
-      onChoose={(value) => {
-        controller.run(
-          updateTask(controller.context(), task, {
-            durationMinutes: value === "" ? null : Number(value),
-          }),
-          "Changed the duration",
-        );
-      }}
-    />
-  );
-}
-
 /** Who the task is for; shown only in a shared project. */
 function AssigneeField(props: FieldProps): ReactElement | null {
   const controller = useController();
@@ -523,10 +503,9 @@ export function TaskFields(props: FieldProps): ReactElement {
       <PlaceFields {...props} />
       <PriorityField {...props} />
       <AssigneeField {...props} />
-      <DueField {...props} />
+      <DateField {...props} />
       <DeadlineField {...props} />
       <RemindersField {...props} />
-      <DurationField {...props} />
       <LabelsField {...props} />
     </div>
   );

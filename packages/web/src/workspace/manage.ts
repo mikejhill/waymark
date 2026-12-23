@@ -140,9 +140,23 @@ function filterPlace(state: WorkspaceState, view: SavedView): ManagedPlace {
   };
 }
 
+/** Projects that are out of the way, under a heading of their own. */
+function archivedGroup(
+  state: WorkspaceState,
+  projects: readonly Project[],
+): ManagedGroup {
+  return {
+    title: "Archived Projects",
+    places: projects.map((project) => projectPlace(state, project)),
+  };
+}
+
 /** What a team has: its projects, folder by folder, then its filters and labels. */
 function teamGroups(state: WorkspaceState, teamId: string): ManagedGroup[] {
   const { loose, shelves, labels, views } = contentsOfTeam(state, teamId);
+  const archived = archivedProjects(state).filter(
+    (project) => project.teamId === teamId,
+  );
   return [
     { title: null, places: loose.map((each) => projectPlace(state, each)) },
     ...shelves.map(({ folder, projects }) => ({
@@ -157,6 +171,7 @@ function teamGroups(state: WorkspaceState, teamId: string): ManagedGroup[] {
       title: "Labels",
       places: labels.map((label) => labelPlace(state, label)),
     },
+    archivedGroup(state, archived),
   ];
 }
 
@@ -189,12 +204,13 @@ function groupsOf(state: WorkspaceState, part: string): ManagedGroup[] {
             projectPlace(state, project, depth),
           ),
         },
-        {
-          title: "Archived Projects",
-          places: archivedProjects(state).map((project) =>
-            projectPlace(state, project),
+        // A team's are on the page of the team.
+        archivedGroup(
+          state,
+          archivedProjects(state).filter(
+            ({ teamId }) => (teamId ?? null) === null,
           ),
-        },
+        ),
       ];
   }
 }
@@ -294,6 +310,19 @@ export function namesOf(places: readonly ManagedPlace[]): string {
   return `${String(places.length)} ${isOneKind ? NOUNS[first.kind][1] : "places"}`;
 }
 
+/** What went to the trash inside the deleted projects without being picked: ", with 2 projects inside". */
+function alongText(
+  before: WorkspaceState,
+  after: WorkspaceState,
+  picked: readonly ManagedPlace[],
+): string {
+  const gone = live(before.project).length - live(after.project).length;
+  const along = gone - picked.filter(({ kind }) => kind === "project").length;
+  return along > 0
+    ? `, with ${String(along)} ${NOUNS.project[along === 1 ? 0 : 1]} inside`
+    : "";
+}
+
 /** Change several places at once, leaving out those it does not fit. */
 export function changePlaces(
   context: ActionContext,
@@ -312,7 +341,11 @@ export function changePlaces(
   });
   return commands.length === 0
     ? { ok: false, error: "This cannot be changed here." }
-    : { ok: true, commands, label: `${DONE[change]} ${namesOf(fitting)}` };
+    : {
+        ok: true,
+        commands,
+        label: `${DONE[change]} ${namesOf(fitting)}${change === "delete" ? alongText(context.state, state, fitting) : ""}`,
+      };
 }
 
 /** Whether another label has a name, the user's own or a team's. Tasks would mix up the two. */

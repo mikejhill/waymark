@@ -59,9 +59,9 @@ function daysFrom(context: ActionContext): readonly [string, DateChange][] {
     date: formatIsoDate(addDays(today, away)),
   });
   return [
-    ["Due today", day(0)],
-    ["Due tomorrow", day(1)],
-    ["Due in a week", day(7)],
+    ["Do today", day(0)],
+    ["Do tomorrow", day(1)],
+    ["Do in a week", day(7)],
   ];
 }
 
@@ -94,7 +94,7 @@ function Changes(
         ))}
         {tasks.some((task) => task.due !== null) ? (
           <Item
-            text="Remove due date"
+            text="Remove date"
             onPress={() => {
               apply((context) => bulkDue(context, tasks, { kind: "none" }));
             }}

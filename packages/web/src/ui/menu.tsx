@@ -19,7 +19,7 @@ export interface MenuProps {
   readonly label: string;
   /** What the open card is called. */
   readonly title: string;
-  /** What the button is about, for a button that shows a value: "Due Date". */
+  /** What the button is about, for a button that shows a value: "Deadline". */
   readonly about?: string;
   /** What the button's tooltip says, when its name is not enough. */
   readonly tip?: string;

@@ -147,7 +147,7 @@ describe("words for lengths and reminders", () => {
 
   it.each<[Reminder, string]>([
     [{ kind: "before", minutes: 30 }, "30 minutes before"],
-    [{ kind: "before", minutes: 0 }, "When it is due"],
+    [{ kind: "before", minutes: 0 }, "When it starts"],
     [
       {
         kind: "at",

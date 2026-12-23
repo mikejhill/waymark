@@ -3,7 +3,7 @@
 import type { LineToken, TokenKind } from "@waymark/core";
 
 const NAMES: Readonly<Record<TokenKind, string>> = {
-  due: "Due",
+  due: "Date",
   priority: "Priority",
   project: "Project",
   section: "Section",
@@ -15,7 +15,7 @@ const NAMES: Readonly<Record<TokenKind, string>> = {
   uncompletable: "Note",
 };
 
-/** "Due: tomorrow 9am", "Project: #Work". */
+/** "Date: tomorrow 9am", "Project: #Work". */
 export function tokenLabel(token: LineToken): string {
   return token.kind === "uncompletable"
     ? NAMES.uncompletable

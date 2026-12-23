@@ -12,8 +12,7 @@ export type TaskField =
   | "labels"
   | "due"
   | "deadline"
-  | "reminders"
-  | "duration";
+  | "reminders";
 
 /** A field's purpose, and its key when it has one. */
 interface FieldHelp {
@@ -37,13 +36,15 @@ const FIELD_HELP: Readonly<Record<TaskField, FieldHelp>> = {
     hint: "Words that group tasks across projects, such as errands.",
     key: "L",
   },
-  due: { hint: "The day you plan to do it.", key: "D" },
+  due: {
+    hint: "When you plan to do it, for how long, and whether it repeats.",
+    key: "D",
+  },
   deadline: {
     hint: "The last day it can be done, whenever you plan to do it.",
     key: "Shift D",
   },
   reminders: { hint: "When Waymark tells you about it.", key: "R" },
-  duration: { hint: "How long it takes, which a calendar shows." },
 };
 
 /** What a field's tooltip says: its purpose, then its key. */
