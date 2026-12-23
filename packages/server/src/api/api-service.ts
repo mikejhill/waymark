@@ -19,6 +19,7 @@ import {
   addTask,
   CommandError,
   editComment,
+  deleteLabel,
   ensureLabels,
   inboxOf,
   isActiveTask,
@@ -252,7 +253,10 @@ export class ApiService {
   remove(userId: string, kind: Kind, id: string): void {
     this.#act(userId, (context) => {
       found(context.state, kind, id);
-      return trash(context, kind, id);
+      const label = kind === "label" ? context.state.label.get(id) : undefined;
+      return label === undefined
+        ? trash(context, kind, id)
+        : deleteLabel(context, label);
     });
   }
 

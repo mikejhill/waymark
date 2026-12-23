@@ -1010,6 +1010,58 @@ select.place option {
   box-shadow: var(--shadow);
 }
 
+/* The menu of what is right-clicked or held, where the pointer is; on a phone, in reach of a thumb. */
+.context-menu .menu-card {
+  position: fixed;
+  inset: var(--y) auto auto var(--x);
+  z-index: 30;
+  width: 240px;
+  max-height: calc(100dvh - 16px);
+  outline: none;
+}
+
+@media (width < 760px) {
+  .context-menu .menu-card {
+    inset: auto var(--space-2)
+      calc(var(--space-2) + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 70dvh;
+  }
+}
+
+/* A finger held on a place opens its menu, not the browser's. */
+.place-row > a,
+.team-heading > a,
+.heading-name {
+  -webkit-touch-callout: none;
+}
+
+.menu-row {
+  display: flex;
+  gap: var(--space-1);
+  padding: 2px var(--space-1);
+}
+
+.priority-choice {
+  flex: 1;
+  min-height: var(--control);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.priority-choice:hover {
+  background: var(--hover);
+}
+
+.priority-choice[aria-pressed="true"] {
+  background: var(--tint-strong);
+  border-color: var(--edge);
+}
+
 .menu-options {
   padding: 0 var(--space-3) var(--space-3);
 }
@@ -1382,8 +1434,68 @@ button.quiet.add-button {
   font-weight: 650;
 }
 
-.group-heading button {
+.group-heading > button:not(.heading-name),
+.group-heading > .menu {
   margin-inline-start: auto;
+}
+
+.group-heading .menu-card {
+  font-size: var(--type-body);
+  font-weight: 400;
+}
+
+/* A section's name is a button that looks like the name it is. */
+.heading-name {
+  min-height: var(--control-small);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: grab;
+}
+
+.heading-name:hover {
+  background: var(--hover);
+}
+
+.group {
+  position: relative;
+}
+
+.group[data-landing]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.group[data-landing="before"]::after {
+  top: -4px;
+}
+
+.group[data-landing="after"]::after {
+  bottom: -4px;
+}
+
+.group.column[data-landing]::after {
+  inset: 0 auto;
+  width: 2px;
+  height: auto;
+}
+
+.group.column[data-landing="before"]::after {
+  inset-inline-start: -7px;
+}
+
+.group.column[data-landing="after"]::after {
+  inset-inline-end: -7px;
 }
 
 .group[data-leg="overdue"] .group-heading > span:first-child {

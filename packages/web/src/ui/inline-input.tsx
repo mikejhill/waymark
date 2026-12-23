@@ -3,7 +3,9 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
+  type DragEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -30,6 +32,8 @@ export interface InlineInputProps {
   readonly wrong?: QueryProblem | null;
   /** Whether the value it opened with is already in use, so entering it again changes nothing. */
   readonly inUse?: boolean;
+  /** Told when the button is dragged; without it, it cannot be. */
+  readonly onDragStart?: (event: DragEvent) => void;
   /** Called with the trimmed, non-empty value. */
   readonly onSubmit: (value: string) => void;
 }
@@ -38,15 +42,19 @@ export interface InlineInputProps {
 export function InlineInput(props: InlineInputProps): ReactElement {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(props.initial ?? "");
+  const button = useRef<HTMLButtonElement>(null);
   if (!editing) {
     return (
       <button
+        ref={button}
         type="button"
         className={props.className ?? "quiet"}
         aria-label={props.face === undefined ? undefined : props.label}
         title={
           props.tip ?? (props.face === undefined ? undefined : props.label)
         }
+        draggable={props.onDragStart !== undefined}
+        onDragStart={props.onDragStart}
         onClick={() => {
           setValue(props.initial ?? "");
           setEditing(true);
@@ -63,6 +71,13 @@ export function InlineInput(props: InlineInputProps): ReactElement {
       onChange={setValue}
       onDone={() => {
         setEditing(false);
+        // The focus went with the input, so it goes back to the button, once the key that ended
+        // the typing is done; a press elsewhere has moved it on already.
+        setTimeout(() => {
+          if (document.activeElement === document.body) {
+            button.current?.focus({ preventScroll: true });
+          }
+        });
       }}
     />
   );

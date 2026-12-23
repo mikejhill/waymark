@@ -42,10 +42,27 @@ interface NavLinkProps {
   readonly label: string;
   readonly count?: number;
   readonly depth?: number;
-  /** What it is, where its place in the list is the user's to choose. */
+  /** What it is, for a list whose order people choose. */
   readonly item?: PlaceItem;
+  /** Whether its place in the list is not for this user to change. */
+  readonly fixed?: boolean;
   /** Whether it has a grip to move it by, as well as being dragged by itself. */
   readonly grip?: boolean;
+}
+
+/** What a row says it is, for dragging it and for its menu. */
+function markOf({
+  item,
+  fixed,
+}: NavLinkProps): Record<string, string | undefined> {
+  if (item === undefined) {
+    return {};
+  }
+  const { kind, id } = item;
+  return {
+    "data-item": fixed === true ? undefined : `${kind}/${id}`,
+    "data-label": kind === "label" ? id : undefined,
+  };
 }
 
 /** A navigation link to a view. */
@@ -57,7 +74,7 @@ export function NavLink(props: NavLinkProps): ReactElement {
     <li
       className="place-row"
       data-depth={depth}
-      data-item={item === undefined ? undefined : `${item.kind}/${item.id}`}
+      {...markOf(props)}
       style={
         {
           "--indent": `${String(12 + depth * 14)}px`,
@@ -211,6 +228,9 @@ export function Favorites(props: PlacesProps): ReactElement | null {
             to={place.ref}
             current={props.current}
             label={place.label}
+            {...(place.labelId === undefined
+              ? {}
+              : { item: { kind: "label", id: place.labelId }, fixed: true })}
           />
         ))}
       </ul>

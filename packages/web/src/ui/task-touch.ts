@@ -185,7 +185,7 @@ export function useTaskTouch(
       },
       onContextMenu: (event) => {
         // A long press selects; it does not also open the browser's menu.
-        if (touch.current) {
+        if (press.current !== null) {
           event.preventDefault();
         }
       },

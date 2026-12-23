@@ -17,6 +17,7 @@ export * from "./moves.js";
 export * from "./ordering.js";
 export * from "./palettes.js";
 export * from "./progress.js";
+export * from "./sections.js";
 export * from "./settings.js";
 export * from "./tallies.js";
 export * from "./notifications.js";
@@ -48,6 +49,7 @@ export {
   assigneeIn,
   base,
   commentTextByTask,
+  deleteLabel,
   describeProject,
   duplicateTask,
   editComment,
@@ -64,6 +66,7 @@ export {
   queryContextFor,
   removeComment,
   rename,
+  renameLabel,
   restore,
   setArchived,
   setPriority,

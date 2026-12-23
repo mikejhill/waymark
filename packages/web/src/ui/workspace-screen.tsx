@@ -63,6 +63,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { BrowsePane } from "./browse-pane.js";
+import { ContextMenu } from "./context-menu.js";
 import {
   ChangesPane,
   HelpPane,
@@ -855,6 +856,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onClear={clearMarks}
         />
       )}
+      <ContextMenu state={state} />
       {palette ? (
         <CommandPalette
           state={state}
