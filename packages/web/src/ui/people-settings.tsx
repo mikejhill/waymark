@@ -7,6 +7,7 @@ import { addTeam } from "../workspace/index.js";
 import { problemText, useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
+import { EndButton } from "./integration-parts.js";
 import { openTeam } from "./team-actions.js";
 
 /** One person, whom the owner can remove after a second press. */
@@ -15,6 +16,7 @@ function PersonRow(props: {
   readonly self: boolean;
   readonly removable: boolean;
   readonly onRemove: () => Promise<void>;
+  readonly onEndTwoStep: () => Promise<void>;
   readonly onError: (error: unknown) => void;
 }): ReactElement {
   const [asking, setAsking] = useState(false);
@@ -54,16 +56,28 @@ function PersonRow(props: {
             </button>
           </span>
         ) : props.removable ? (
-          <button
-            type="button"
-            className="quiet small"
-            aria-label={`Remove ${person.name}…`}
-            onClick={() => {
-              setAsking(true);
-            }}
-          >
-            Remove…
-          </button>
+          <span className="person-confirm">
+            {person.twoStep === true ? (
+              <EndButton
+                verb="Turn Off"
+                name={`Two-Step Sign-In for ${person.name}`}
+                shown="Turn Off Two-Step Sign-In"
+                onEnd={() => {
+                  confirmed(props.onEndTwoStep).catch(props.onError);
+                }}
+              />
+            ) : null}
+            <button
+              type="button"
+              className="quiet small"
+              aria-label={`Remove ${person.name}…`}
+              onClick={() => {
+                setAsking(true);
+              }}
+            >
+              Remove…
+            </button>
+          </span>
         ) : null)}
     </li>
   );
@@ -133,7 +147,7 @@ function NewTeam(): ReactElement {
 
 /** Everyone with an account on this server. */
 export function PeopleSettings(): ReactElement {
-  const { user, people } = useController();
+  const { user, people, notify } = useController();
   const { confirmed, form } = useConfirmation();
   const [list, setList] = useState<readonly Person[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +167,11 @@ export function PeopleSettings(): ReactElement {
             person={person}
             self={person.id === user.id}
             removable={user.owner && !person.owner}
+            onEndTwoStep={async () => {
+              await people.turnOffTwoStep(person.id);
+              notify(`Two-step sign-in is off for ${person.name}`);
+              load();
+            }}
             onRemove={() => people.remove(person.id).then(load)}
             onError={fail}
           />

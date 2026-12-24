@@ -15,7 +15,9 @@ import { PushDevice } from "../push/index.js";
 import {
   findSession,
   newId,
+  ServerError,
   SyncEngine,
+  type CodeNeeded,
   type NewSession,
   type SessionUser,
   type SnapshotStorage,
@@ -25,6 +27,7 @@ import {
   type WebhookAction,
 } from "../sync/index.js";
 import { AuthScreen } from "./auth-screen.js";
+import { CodeScreen } from "./code-screen.js";
 import { WorkspaceScreen } from "./workspace-screen.js";
 import { EngineContext, useSyncStatus } from "./workspace-store.js";
 
@@ -40,7 +43,9 @@ type Phase =
   | { readonly kind: "loading" }
   | { readonly kind: "unreachable"; readonly message: string }
   | { readonly kind: "setup" }
-  | { readonly kind: "signIn" }
+  /** What went wrong before, if anything did. */
+  | { readonly kind: "signIn"; readonly problem?: string }
+  | { readonly kind: "code"; readonly challenge: string }
   | { readonly kind: "join"; readonly token: string }
   | { readonly kind: "ready"; readonly user: SessionUser };
 
@@ -67,7 +72,7 @@ async function enter(
   phase: Phase,
   name: string,
   password: string,
-): Promise<NewSession> {
+): Promise<NewSession | CodeNeeded> {
   if (phase.kind === "setup") {
     return transport.setup(name, password);
   }
@@ -135,14 +140,38 @@ export function App(props: AppProps): ReactElement {
     };
   }, [unreachable, load]);
 
+  const begin = (session: NewSession): void => {
+    memory.keep(session);
+    setPhase({ kind: "ready", user: session.user });
+  };
+
+  /** Finish signing in with a code. */
+  const answer = async (
+    challenge: string,
+    code: string,
+  ): Promise<string | null> => {
+    try {
+      begin(await transport.signInWithCode(challenge, code));
+      return null;
+    } catch (error: unknown) {
+      if (error instanceof ServerError && error.code === "signInAgain") {
+        setPhase({ kind: "signIn", problem: error.message });
+      }
+      return messageOf(error);
+    }
+  };
+
   const authenticate = async (
     name: string,
     password: string,
   ): Promise<string | null> => {
     try {
-      const session = await enter(transport, phase, name, password);
-      memory.keep(session);
-      setPhase({ kind: "ready", user: session.user });
+      const next = await enter(transport, phase, name, password);
+      if ("challenge" in next) {
+        setPhase({ kind: "code", challenge: next.challenge });
+      } else {
+        begin(next);
+      }
       return null;
     } catch (error: unknown) {
       return messageOf(error);
@@ -166,8 +195,24 @@ export function App(props: AppProps): ReactElement {
       );
     case "setup":
     case "join":
-    case "signIn":
       return <AuthScreen mode={phase.kind} onSubmit={authenticate} />;
+    case "signIn":
+      return (
+        <AuthScreen
+          mode="signIn"
+          problem={phase.problem ?? null}
+          onSubmit={authenticate}
+        />
+      );
+    case "code":
+      return (
+        <CodeScreen
+          onSubmit={(code) => answer(phase.challenge, code)}
+          onBack={() => {
+            setPhase({ kind: "signIn" });
+          }}
+        />
+      );
     case "ready":
       return (
         <SignedIn
@@ -294,6 +339,10 @@ function SignedIn(
       confirm: (password: string) => transport.confirmPassword(password),
       changePassword: (current: string, next: string) =>
         transport.changePassword(current, next),
+      startTwoStep: () => transport.startTwoStep(),
+      turnOnTwoStep: (code: string) => transport.turnOnTwoStep(code),
+      renewRecoveryCodes: () => transport.renewRecoveryCodes(),
+      turnOffTwoStep: () => transport.turnOffTwoStep(),
       endSession: (id: string) => transport.endSession(id),
       endOthers: () => transport.endOtherSessions(),
     }),
@@ -304,6 +353,7 @@ function SignedIn(
     () => ({
       list: () => transport.people(),
       invite: () => transport.invite(),
+      turnOffTwoStep: (id: string) => transport.turnOffTwoStepFor(id),
       remove: (id: string) => transport.removePerson(id),
     }),
     [transport],

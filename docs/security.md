@@ -35,6 +35,31 @@ Without it, everyone seems to come from the proxy and shares its waits.
 
 Refused sign-ins are in the server's log with the address they came from, as `Sign-in refused`.
 
+## Two-Step Sign-In
+
+With two-step sign-in, signing in also takes a code from an authenticator app, so a stolen password
+is not enough. Any app that makes time-based codes works, and most password managers do too.
+
+1. In Settings under Security, select **Turn On Two-Step Sign-In**.
+2. Scan the QR code with the app. On a phone that has the app, open the link instead.
+3. Enter the code the app shows.
+4. Save the ten recovery codes somewhere other than your phone. They are shown once.
+
+Each recovery code signs you in once without the app. If you run low, make new ones, which ends the
+old ones. Without the app and the codes, the owner of the server can turn two-step sign-in off for
+you in Settings under People.
+
+A code works for half a minute before and after its time, and only once. If codes are refused, check
+that the clocks of the server and your phone are right.
+
+Someone who has your password cannot keep guessing codes: after five wrong ones the next has to
+wait, for the whole account. You can still use a recovery code then, and you get an alert.
+
+The server has to keep the secret that makes the codes, so whoever can read its data folder or a
+backup can make them too. Keep both as safe as the server itself.
+
+API tokens, webhooks, and calendar links do not ask for a code.
+
 ## Devices
 
 Devices lists where you are signed in, when each was last used, and from which address. Sign one
@@ -62,6 +87,9 @@ about:
 - A sign-in from a new device or address
 - Repeated wrong passwords, once an hour at most
 - A changed password
+- A wrong code after the right password
+- A sign-in with a recovery code
+- Two-step sign-in turned on or off
 - A new API token
 
 ## What Goes On After a Password Change

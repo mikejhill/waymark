@@ -15,6 +15,7 @@ import { useDates } from "./dates.js";
 import { useFocusOnMount } from "./focus.js";
 import { EndButton, IntegrationSection } from "./integration-parts.js";
 import { PASSWORD_HINT, PasswordField } from "./password-field.js";
+import { TwoStepSettings } from "./two-step-settings.js";
 
 /** What each event is called. */
 const EVENTS: ReadonlyMap<string, string> = new Map([
@@ -22,6 +23,11 @@ const EVENTS: ReadonlyMap<string, string> = new Map([
   ["signedIn", "Signed in"],
   ["guessed", "Wrong passwords tried"],
   ["passwordChanged", "Password changed"],
+  ["codeWrong", "Right password, wrong code"],
+  ["recoveryUsed", "Signed in with a recovery code"],
+  ["twoStepOn", "Two-step sign-in turned on"],
+  ["twoStepOff", "Two-step sign-in turned off"],
+  ["codesMade", "New recovery codes made"],
   ["deviceEnded", "Device signed out"],
   ["othersEnded", "Signed out everywhere else"],
   ["tokenMade", "API token made"],
@@ -219,6 +225,16 @@ export function SecuritySettings(): ReactElement {
           </button>
         )}
       </IntegrationSection>
+      {report === null ? null : (
+        <TwoStepSettings
+          status={report.twoStep}
+          onChange={(twoStep) => {
+            // Right also when the server cannot be asked just now.
+            setReport({ ...report, twoStep });
+            load();
+          }}
+        />
+      )}
       <IntegrationSection
         title="Devices"
         error={error}
@@ -249,7 +265,7 @@ export function SecuritySettings(): ReactElement {
           <EndButton
             verb="Sign Out"
             name="Everywhere Else"
-            whole
+            shown="Sign Out Everywhere Else"
             onEnd={() => {
               security.endOthers().then((ended) => {
                 notify(

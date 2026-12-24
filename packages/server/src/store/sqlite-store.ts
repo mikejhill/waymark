@@ -109,6 +109,15 @@ export interface PushRecord {
   readonly auth: string;
 }
 
+/** A user's authenticator app. */
+export interface TwoStepRecord {
+  readonly secret: string;
+  /** False until a code showed that the app works. */
+  readonly enabled: boolean;
+  /** The time step of the last code that was used, so that none works twice. */
+  readonly lastStep: number;
+}
+
 /** The session of a device that was told that its session is over. */
 const TOLD = "told";
 
@@ -314,6 +323,17 @@ const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX security_events_by_user ON security_events (user_id, seq);
    CREATE INDEX security_events_by_time ON security_events (at);`,
+  `CREATE TABLE two_step (
+     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+     secret TEXT NOT NULL,
+     enabled INTEGER NOT NULL DEFAULT 0,
+     last_step INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE recovery_codes (
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     hash TEXT NOT NULL,
+     PRIMARY KEY (user_id, hash)
+   );`,
 ];
 
 /** Read a string column. */
@@ -703,6 +723,92 @@ export class SqliteStore {
     this.#db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
   }
 
+  // ------------------------------------------------------------ two-step sign-in
+
+  /** A user's authenticator app, or null. */
+  findTwoStep(userId: string): TwoStepRecord | null {
+    const row = this.#db
+      .prepare(
+        "SELECT secret, enabled, last_step FROM two_step WHERE user_id = ?",
+      )
+      .get(userId);
+    return row === undefined
+      ? null
+      : {
+          secret: text(row, "secret"),
+          enabled: integer(row, "enabled") === 1,
+          lastStep: integer(row, "last_step"),
+        };
+  }
+
+  /** Remember an authenticator app that has not shown yet that it works. */
+  putTwoStep(userId: string, secret: string): void {
+    this.#db
+      .prepare(
+        "INSERT OR REPLACE INTO two_step (user_id, secret) VALUES (?, ?)",
+      )
+      .run(userId, secret);
+  }
+
+  /**
+   * Ask for codes from now on, and take none up to this time step any more.
+   * @returns False when one of this step or later was used already.
+   */
+  useTwoStepCode(userId: string, step: number): boolean {
+    return (
+      this.#db
+        .prepare(
+          "UPDATE two_step SET enabled = 1, last_step = ? WHERE user_id = ? AND last_step < ?",
+        )
+        .run(step, userId, step).changes === 1
+    );
+  }
+
+  /** Forget a user's authenticator app and recovery codes. */
+  deleteTwoStep(userId: string): void {
+    this.#db.prepare("DELETE FROM two_step WHERE user_id = ?").run(userId);
+    this.replaceRecoveryCodes(userId, []);
+  }
+
+  /** Replace a user's recovery codes, given as hashes. */
+  replaceRecoveryCodes(userId: string, hashes: readonly string[]): void {
+    this.#db
+      .prepare("DELETE FROM recovery_codes WHERE user_id = ?")
+      .run(userId);
+    const insert = this.#db.prepare(
+      "INSERT INTO recovery_codes (user_id, hash) VALUES (?, ?)",
+    );
+    for (const hash of hashes) {
+      insert.run(userId, hash);
+    }
+  }
+
+  /** How many recovery codes a user has left. */
+  countRecoveryCodes(userId: string): number {
+    const row = this.#db
+      .prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ?")
+      .get(userId);
+    return row === undefined ? 0 : integer(row, "n");
+  }
+
+  /** Whether a recovery code can be used. */
+  hasRecoveryCode(userId: string, hash: string): boolean {
+    return (
+      this.#db
+        .prepare("SELECT 1 FROM recovery_codes WHERE user_id = ? AND hash = ?")
+        .get(userId, hash) !== undefined
+    );
+  }
+
+  /** Use a recovery code up; returns whether it was there. */
+  deleteRecoveryCode(userId: string, hash: string): boolean {
+    return (
+      this.#db
+        .prepare("DELETE FROM recovery_codes WHERE user_id = ? AND hash = ?")
+        .run(userId, hash).changes === 1
+    );
+  }
+
   // ------------------------------------------------------------ security events
 
   /** Record something that happened to an account's security. */
@@ -729,30 +835,21 @@ export class SqliteStore {
       }));
   }
 
-  /** When something last happened to an account's security, or null. */
-  lastSecurityEvent(userId: string, event: string): string | null {
-    const row = this.#db
-      .prepare(
-        "SELECT at FROM security_events WHERE user_id = ? AND event = ? ORDER BY seq DESC LIMIT 1",
-      )
-      .get(userId, event);
-    return row === undefined ? null : text(row, "at");
-  }
-
-  /** Whether something ever happened to an account from an address with a device. */
-  hasSecurityEvent(
+  /** When something last happened to an account's security, from anywhere or one place, or null. */
+  lastSecurityEvent(
     userId: string,
     event: string,
-    { address, device }: Pick<SecurityEventRecord, "address" | "device">,
-  ): boolean {
-    return (
-      this.#db
-        .prepare(
-          `SELECT 1 FROM security_events
-           WHERE user_id = ? AND event = ? AND address = ? AND device = ? LIMIT 1`,
-        )
-        .get(userId, event, address, device) !== undefined
-    );
+    place: Pick<SecurityEventRecord, "address" | "device"> | null,
+  ): string | null {
+    const row = this.#db
+      .prepare(
+        `SELECT at FROM security_events
+         WHERE user_id = ?1 AND event = ?2 AND address = ifnull(?3, address)
+           AND device = ifnull(?4, device)
+         ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(userId, event, place?.address ?? null, place?.device ?? null);
+    return row === undefined ? null : text(row, "at");
   }
 
   /** Remove what happened before a time. */

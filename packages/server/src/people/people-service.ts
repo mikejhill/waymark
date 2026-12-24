@@ -17,6 +17,8 @@ export interface Person {
   readonly name: string;
   /** The owner set the server up, and is the only one who can invite and remove people. */
   readonly owner: boolean;
+  /** Whether they sign in with a code too, which only the owner is told. */
+  readonly twoStep?: boolean;
 }
 
 /** Lists, invites, and removes people. */
@@ -42,10 +44,16 @@ export class PeopleService {
   }
 
   /** Everyone with an account, in the order they joined. */
-  list(): Person[] {
-    return this.#store
-      .users()
-      .map(({ id, name, owner }) => ({ id, name, owner }));
+  list(userId: string): Person[] {
+    const isOwner = this.#store.findUser({ id: userId })?.owner === true;
+    return this.#store.users().map(({ id, name, owner }) => ({
+      id,
+      name,
+      owner,
+      ...(isOwner
+        ? { twoStep: this.#store.findTwoStep(id)?.enabled === true }
+        : {}),
+    }));
   }
 
   /**

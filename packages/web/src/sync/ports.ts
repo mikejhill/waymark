@@ -20,7 +20,10 @@ export interface SessionUser {
 }
 
 /** Someone with an account on the server. */
-export type Person = SessionUser;
+export interface Person extends SessionUser {
+  /** Whether they sign in with a code too, which only the owner is told. */
+  readonly twoStep?: boolean;
+}
 
 /** A device that is signed in. */
 export interface Device {
@@ -43,8 +46,22 @@ export interface SecurityEvent {
   readonly address: string;
 }
 
+/** Whether signing in also asks for a code. */
+export interface TwoStepStatus {
+  readonly on: boolean;
+  readonly codesLeft: number;
+}
+
+/** What an authenticator app needs to make codes. */
+export interface TwoStepSetup {
+  readonly secret: string;
+  /** Opens an authenticator app, also from a QR code. */
+  readonly address: string;
+}
+
 /** What the Security screen shows. */
 export interface SecurityReport {
+  readonly twoStep: TwoStepStatus;
   /** This one first, then the last used. */
   readonly devices: readonly Device[];
   /** Newest first. */
@@ -203,8 +220,10 @@ export interface Transport {
   setup(name: string, password: string): Promise<NewSession>;
   /** Create an account with an invite. */
   join(token: string, name: string, password: string): Promise<NewSession>;
-  /** Sign in. */
-  signIn(name: string, password: string): Promise<NewSession>;
+  /** Sign in, or find out that a code is needed too. */
+  signIn(name: string, password: string): Promise<NewSession | CodeNeeded>;
+  /** Finish signing in with a code. */
+  signInWithCode(challenge: string, code: string): Promise<NewSession>;
   /** Sign out. */
   signOut(): Promise<void>;
   /** Fetch changes this device has not seen. */
@@ -239,6 +258,16 @@ export interface Transport {
   confirmPassword(password: string): Promise<void>;
   /** Change the password; returns how many other devices that signed out. */
   changePassword(current: string, next: string): Promise<number>;
+  /** Make a secret for an authenticator app, which a code then has to prove. */
+  startTwoStep(): Promise<TwoStepSetup>;
+  /** Ask for a code from now on; returns the recovery codes. */
+  turnOnTwoStep(code: string): Promise<readonly string[]>;
+  /** Replace the recovery codes; returns the new ones. */
+  renewRecoveryCodes(): Promise<readonly string[]>;
+  /** Stop asking for a code. */
+  turnOffTwoStep(): Promise<void>;
+  /** Stop asking someone else for a code; only for the owner. */
+  turnOffTwoStepFor(id: string): Promise<void>;
   /** Sign another device out. */
   endSession(id: string): Promise<void>;
   /** Sign out everywhere else; returns how many devices that were. */
@@ -285,6 +314,11 @@ export interface Transport {
   setRole(projectId: string, userId: string, role: Role): Promise<void>;
   /** Take a project away from someone, or leave it. */
   removeMember(projectId: string, userId: string): Promise<void>;
+}
+
+/** The password was right, and the account also asks for a code: what to send that with. */
+export interface CodeNeeded {
+  readonly challenge: string;
 }
 
 /** What is kept on the device between visits. */

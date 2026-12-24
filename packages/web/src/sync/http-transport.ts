@@ -16,7 +16,9 @@ import {
   type NewSession,
   type Person,
   type PushRegistration,
+  type CodeNeeded,
   type SecurityReport,
+  type TwoStepSetup,
   type Seen,
   type SendResult,
   type SessionInfo,
@@ -171,10 +173,23 @@ export class HttpTransport implements Transport {
     );
   }
 
-  /** Sign in. */
-  async signIn(name: string, password: string): Promise<NewSession> {
+  /** Sign in, or find out that a code is needed too. */
+  async signIn(
+    name: string,
+    password: string,
+  ): Promise<NewSession | CodeNeeded> {
+    const next = await this.#request<NewSession | CodeNeeded>(
+      "POST",
+      "/api/sign-in",
+      { name, password },
+    );
+    return "challenge" in next ? next : this.#signedInAs(next);
+  }
+
+  /** Finish signing in with a code. */
+  async signInWithCode(challenge: string, code: string): Promise<NewSession> {
     return this.#signedInAs(
-      await this.#request("POST", "/api/sign-in", { name, password }),
+      await this.#request("POST", "/api/sign-in/code", { challenge, code }),
     );
   }
 
@@ -291,6 +306,43 @@ export class HttpTransport implements Transport {
         next,
       })
     ).ended;
+  }
+
+  /** Make a secret for an authenticator app. */
+  startTwoStep(): Promise<TwoStepSetup> {
+    return this.#request("POST", "/api/account/two-step/start", {});
+  }
+
+  /** Ask for a code from now on; returns the recovery codes. */
+  async turnOnTwoStep(code: string): Promise<readonly string[]> {
+    return (
+      await this.#request<{ codes: string[] }>(
+        "POST",
+        "/api/account/two-step/on",
+        { code },
+      )
+    ).codes;
+  }
+
+  /** Replace the recovery codes; returns the new ones. */
+  async renewRecoveryCodes(): Promise<readonly string[]> {
+    return (
+      await this.#request<{ codes: string[] }>(
+        "POST",
+        "/api/account/two-step/codes",
+        {},
+      )
+    ).codes;
+  }
+
+  /** Stop asking for a code. */
+  async turnOffTwoStep(): Promise<void> {
+    await this.#request("POST", "/api/account/two-step/off", {});
+  }
+
+  /** Stop asking someone else for a code. */
+  async turnOffTwoStepFor(id: string): Promise<void> {
+    await this.#request("POST", "/api/people/two-step-off", { id });
   }
 
   /** Sign another device out. */

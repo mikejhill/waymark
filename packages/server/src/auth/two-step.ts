@@ -1,0 +1,248 @@
+/** @file Two-step sign-in: a code from an authenticator app, or a recovery code, after the password. */
+
+import { randomBytes } from "node:crypto";
+
+import type { Clock } from "../shared/clock.js";
+import { HttpError } from "../shared/errors.js";
+import { hashSecret, newSecret } from "../shared/secret.js";
+import type { SqliteStore, UserRecord } from "../store/index.js";
+
+import { base32, newTotpSecret, stepOf, totpAddress } from "./totp.js";
+
+const CODES = 10;
+/** How long someone has for the second step, and how many tries. */
+const CHALLENGE_MS = 5 * 60 * 1000;
+const CHALLENGE_TRIES = 5;
+/** How many people can be between the steps; the one that began first makes room. */
+const MAX_CHALLENGES = 1000;
+
+/** Whether an account asks for a code, and how many recovery codes are left. */
+export interface TwoStepStatus {
+  readonly on: boolean;
+  readonly codesLeft: number;
+}
+
+/** What an authenticator app needs to make codes. */
+export interface TwoStepSetup {
+  readonly secret: string;
+  /** Opens an authenticator app, also from a QR code. */
+  readonly address: string;
+}
+
+/** A right code. */
+export interface RightCode {
+  readonly kind: "app" | "recovery";
+  /** Uses the code up, or throws when it was used already. */
+  readonly use: () => void;
+}
+
+/** What someone who gave the right password still has to finish. */
+interface Challenge {
+  readonly userId: string;
+  /** The hash that the password fitted: a change of it in between ends this. */
+  readonly passwordHash: string;
+  /** The app's secret: turning two-step sign-in off and on again ends this too. */
+  readonly secret: string;
+  /** When the password was given. */
+  readonly confirmedAt: Date;
+  readonly expires: number;
+  readonly tries: number;
+}
+
+/** Someone at their second step. */
+export interface Answering {
+  readonly user: UserRecord;
+  readonly confirmedAt: Date;
+}
+
+/** Throw when a code was used up. */
+function requireUnused(unused: boolean): void {
+  if (!unused) {
+    throw new HttpError(
+      401,
+      "unauthorized",
+      "That code was used already; wait for the next one",
+    );
+  }
+}
+
+/** A recovery code without what people type between its letters. */
+function plain(code: string): string {
+  return code.replaceAll(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
+
+/** Whether something typed is meant as a recovery code rather than one from an app. */
+export function isRecoveryCode(code: string): boolean {
+  return /[A-Za-z]/.test(code) || plain(code).length > 6;
+}
+
+/** New recovery codes, each of 50 random bits. */
+function newCodes(): string[] {
+  return Array.from({ length: CODES }, () => {
+    const code = base32(randomBytes(7)).slice(0, 10);
+    return `${code.slice(0, 5)}-${code.slice(5)}`;
+  });
+}
+
+/** Turns two-step sign-in on and off, and checks codes. */
+export class TwoStep {
+  readonly #store: SqliteStore;
+  readonly #clock: Clock;
+  readonly #challenges = new Map<string, Challenge>();
+
+  constructor(store: SqliteStore, clock: Clock) {
+    this.#store = store;
+    this.#clock = clock;
+  }
+
+  /** Whether an account asks for a code, and how many recovery codes are left. */
+  status(userId: string): TwoStepStatus {
+    return {
+      on: this.#store.findTwoStep(userId)?.enabled ?? false,
+      codesLeft: this.#store.countRecoveryCodes(userId),
+    };
+  }
+
+  /**
+   * Make a secret for an authenticator app. Nothing changes until a code shows that it works.
+   * @throws HttpError when two-step sign-in is on already.
+   */
+  start(userId: string, name: string): TwoStepSetup {
+    if (this.status(userId).on) {
+      throw new HttpError(
+        409,
+        "conflict",
+        "Two-step sign-in is on already; turn it off first to use another app",
+      );
+    }
+    const secret = newTotpSecret();
+    this.#store.putTwoStep(userId, secret);
+    return { secret, address: totpAddress(name, secret) };
+  }
+
+  /**
+   * Turn it on with a code from the app.
+   * @returns The recovery codes, which cannot be read back later.
+   * @throws HttpError when the code is not right or nothing was started.
+   */
+  enable(userId: string, code: string): string[] {
+    const found = this.#store.findTwoStep(userId);
+    if (found === null || found.enabled) {
+      throw new HttpError(
+        409,
+        "conflict",
+        "Start again from Security settings",
+      );
+    }
+    const step = stepOf(found.secret, plain(code), this.#clock.now());
+    if (step === null) {
+      throw new HttpError(
+        400,
+        "badRequest",
+        "That code is not right; check that the time on both devices is",
+      );
+    }
+    this.#store.useTwoStepCode(userId, step);
+    return this.renewCodes(userId);
+  }
+
+  /** Replace the recovery codes; returns the new ones, which cannot be read back later. */
+  renewCodes(userId: string): string[] {
+    const codes = newCodes();
+    this.#store.replaceRecoveryCodes(
+      userId,
+      codes.map((code) => hashSecret(plain(code))),
+    );
+    return codes;
+  }
+
+  /** Turn it off, and forget the secret and the recovery codes. */
+  disable(userId: string): void {
+    this.#store.deleteTwoStep(userId);
+  }
+
+  /**
+   * Check a code for signing in, without using it up yet.
+   * @returns Null when it is not right.
+   */
+  check(userId: string, code: string): RightCode | null {
+    if (isRecoveryCode(code)) {
+      const hash = hashSecret(plain(code));
+      return this.#store.hasRecoveryCode(userId, hash)
+        ? {
+            kind: "recovery",
+            use: () => {
+              requireUnused(this.#store.deleteRecoveryCode(userId, hash));
+            },
+          }
+        : null;
+    }
+    const found = this.#store.findTwoStep(userId);
+    const step =
+      found === null
+        ? null
+        : stepOf(found.secret, plain(code), this.#clock.now());
+    return step === null
+      ? null
+      : {
+          kind: "app",
+          use: () => {
+            requireUnused(this.#store.useTwoStepCode(userId, step));
+          },
+        };
+  }
+
+  /** Remember that someone gave the right password; returns the secret to go on with. */
+  challenge({ id, passwordHash }: UserRecord): string {
+    const token = newSecret();
+    const now = this.#clock.now();
+    this.#challenges.set(hashSecret(token), {
+      userId: id,
+      passwordHash,
+      secret: this.#store.findTwoStep(id)?.secret ?? "",
+      confirmedAt: now,
+      expires: now.getTime() + CHALLENGE_MS,
+      tries: 0,
+    });
+    const [oldest] = this.#challenges.keys();
+    if (this.#challenges.size > MAX_CHALLENGES && oldest !== undefined) {
+      this.#challenges.delete(oldest);
+    }
+    return token;
+  }
+
+  /** Whose second step a secret is for, counting a try; null when it is over. */
+  answering(token: string): Answering | null {
+    const key = hashSecret(token);
+    const found = this.#challenges.get(key);
+    const user =
+      found === undefined ? null : this.#store.findUser({ id: found.userId });
+    if (
+      found === undefined ||
+      found.expires <= this.#clock.now().getTime() ||
+      found.tries >= CHALLENGE_TRIES ||
+      user?.passwordHash !== found.passwordHash ||
+      this.#store.findTwoStep(user.id)?.secret !== found.secret
+    ) {
+      this.#challenges.delete(key);
+      return null;
+    }
+    this.#challenges.set(key, { ...found, tries: found.tries + 1 });
+    return { user, confirmedAt: found.confirmedAt };
+  }
+
+  /** End a second step that was finished. */
+  finish(token: string): void {
+    this.#challenges.delete(hashSecret(token));
+  }
+
+  /** Forget second steps that nobody finished. */
+  cleanUp(): void {
+    const now = this.#clock.now().getTime();
+    for (const [key, { expires }] of this.#challenges) {
+      if (expires <= now) {
+        this.#challenges.delete(key);
+      }
+    }
+  }
+}

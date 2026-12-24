@@ -18,6 +18,7 @@ import type {
   Person,
   SecurityReport,
   SessionUser,
+  TwoStepSetup,
   TokenAccess,
   MailAddresses,
   Webhook,
@@ -90,6 +91,14 @@ export interface SecurityActions {
   readonly confirm: (password: string) => Promise<void>;
   /** Change the password; returns how many other devices that signed out. */
   readonly changePassword: (current: string, next: string) => Promise<number>;
+  /** Make a secret for an authenticator app, which a code then has to prove. */
+  readonly startTwoStep: () => Promise<TwoStepSetup>;
+  /** Ask for a code from now on; returns the recovery codes. */
+  readonly turnOnTwoStep: (code: string) => Promise<readonly string[]>;
+  /** Replace the recovery codes; returns the new ones. */
+  readonly renewRecoveryCodes: () => Promise<readonly string[]>;
+  /** Stop asking for a code. */
+  readonly turnOffTwoStep: () => Promise<void>;
   /** Sign another device out. */
   readonly endSession: (id: string) => Promise<void>;
   /** Sign out everywhere else; returns how many devices that were. */
@@ -102,6 +111,8 @@ export interface PeopleActions {
   readonly list: () => Promise<readonly Person[]>;
   /** Make an invite; returns its secret. */
   readonly invite: () => Promise<string>;
+  /** Stop asking someone for a code when they sign in, as they lost what makes it. */
+  readonly turnOffTwoStep: (id: string) => Promise<void>;
   /** Remove a person and everything in their account. */
   readonly remove: (id: string) => Promise<void>;
 }

@@ -22,6 +22,12 @@ import {
   type SendAlert,
 } from "./security-log.js";
 import { Sessions, type Device, type SessionToken } from "./sessions.js";
+import {
+  isRecoveryCode,
+  TwoStep,
+  type TwoStepSetup,
+  type TwoStepStatus,
+} from "./two-step.js";
 
 /** A signed-in user's public details. */
 export interface SessionUser {
@@ -42,8 +48,14 @@ export interface SignedIn {
   readonly session: SessionRecord;
 }
 
+/** The right password for an account that also asks for a code: what to send the code with. */
+export interface CodeNeeded {
+  readonly challenge: string;
+}
+
 /** What an account's Security page shows. */
 export interface SecurityReport {
+  readonly twoStep: TwoStepStatus;
   readonly devices: readonly Device[];
   readonly events: readonly SecurityEventRecord[];
 }
@@ -75,6 +87,7 @@ export class AuthService {
   readonly #passwords = new PasswordHasher();
   readonly #sessions: Sessions;
   readonly #log: SecurityLog;
+  readonly #twoStep: TwoStep;
   /** Wrong passwords for one name from one network: a person mistyping, or a simple attack. */
   readonly #byPair: Attempts;
   /** Wrong passwords from one network for any name: one password tried on everybody. */
@@ -83,6 +96,8 @@ export class AuthService {
   readonly #byName: Attempts;
   /** Wrong passwords given in a session that is signed in. */
   readonly #bySession: Attempts;
+  /** Wrong codes for one account, from someone who has its password. */
+  readonly #byCode: Attempts;
 
   constructor(store: SqliteStore, clock: Clock, options: AuthOptions) {
     this.#store = store;
@@ -90,6 +105,11 @@ export class AuthService {
     this.#initialize = options.initialize;
     this.#sessions = new Sessions(store, clock, options.overHttps);
     this.#log = new SecurityLog(store, clock, options.sendAlert);
+    this.#twoStep = new TwoStep(store, clock);
+    this.#byCode = new Attempts(clock, {
+      free: 5,
+      firstWaitMs: 30 * SECOND_MS,
+    });
     this.#byPair = new Attempts(clock, {
       free: 5,
       firstWaitMs: 30 * SECOND_MS,
@@ -203,14 +223,14 @@ export class AuthService {
   }
 
   /**
-   * Check a name and password and start a session.
+   * Check a name and password, and start a session unless the account also asks for a code.
    * @throws HttpError when the details are wrong or there were too many recent failures.
    */
   async signIn(
     name: string,
     password: string,
     place: Place,
-  ): Promise<NewSession> {
+  ): Promise<NewSession | CodeNeeded> {
     // Names are at most 60 characters, so a longer one only takes up room.
     const account = name.trim().toLowerCase().slice(0, 60);
     const network = networkOf(place.address);
@@ -246,7 +266,46 @@ export class AuthService {
       );
     }
     this.#byPair.clear(pair);
-    return this.#begin(user, place, "signedIn");
+    return this.#twoStep.status(user.id).on
+      ? { challenge: this.#twoStep.challenge(user) }
+      : this.#begin(user, place, "signedIn");
+  }
+
+  /**
+   * Finish signing in with a code from the authenticator app, or a recovery code.
+   * @throws HttpError when it is wrong, there were too many wrong ones, or it is too late.
+   */
+  signInWithCode(challenge: string, code: string, place: Place): NewSession {
+    const answering = this.#twoStep.answering(challenge);
+    if (answering === null) {
+      throw new HttpError(
+        401,
+        "signInAgain",
+        "That took too long or too many tries; enter your password again",
+      );
+    }
+    const { user, confirmedAt } = answering;
+    // Not for recovery codes, which nobody can guess: whoever has the password would keep the owner out.
+    if (!isRecoveryCode(code)) {
+      requireNoWait(this.#byCode.wait(user.id));
+    }
+    const right = this.#twoStep.check(user.id, code);
+    if (right === null) {
+      this.#byCode.open(user.id);
+      this.#byCode.close(user.id, true);
+      this.#log.record(user.id, "codeWrong", place);
+      throw new HttpError(401, "unauthorized", "That code is not right");
+    }
+    const session = this.#begin(
+      user,
+      place,
+      right.kind === "recovery" ? "recoveryUsed" : "signedIn",
+      right.use,
+      confirmedAt,
+    );
+    this.#twoStep.finish(challenge);
+    this.#byCode.clear(user.id);
+    return session;
   }
 
   /** Check a password as a guess that counts, unless it is right or could not be checked. */
@@ -314,13 +373,14 @@ export class AuthService {
   #begin(
     user: UserRecord,
     place: Place,
-    event: "accountMade" | "signedIn",
+    event: "accountMade" | "signedIn" | "recoveryUsed",
     before?: () => void,
+    confirmedAt?: Date,
   ): NewSession {
     return this.#noting(user.id, event, place, () => {
       before?.();
       return {
-        ...this.#sessions.begin(user.id, place),
+        ...this.#sessions.begin(user.id, place, confirmedAt),
         user: sessionUser(user),
       };
     });
@@ -363,22 +423,27 @@ export class AuthService {
   /** What the account's Security page shows. */
   report({ user, session }: SignedIn): SecurityReport {
     return {
+      twoStep: this.#twoStep.status(user.id),
       devices: this.#sessions.list(session),
       events: this.#log.list(user.id),
     };
   }
 
   /**
-   * Do something that gives lasting access, and note it, or do neither.
+   * Do something that gives lasting access or changes how the account is protected, and note it,
+   * or do neither. Does nothing when the session ended while the request was read.
    * @param work - Must not begin a transaction of its own.
    */
   noting<T>(
-    { user }: SignedIn,
+    { user, session }: SignedIn,
     event: SecurityEvent,
     place: Place,
     work: () => T,
   ): T {
-    return this.#noting(user.id, event, place, work);
+    return this.#noting(user.id, event, place, () => {
+      this.#requireStillThere(session);
+      return work();
+    });
   }
 
   /**
@@ -451,6 +516,57 @@ export class AuthService {
     });
   }
 
+  /** Make a secret for an authenticator app, which `turnOnTwoStep` then puts to use. */
+  startTwoStep({ user, session }: SignedIn): TwoStepSetup {
+    return this.#store.transaction(() => {
+      this.#requireStillThere(session);
+      return this.#twoStep.start(user.id, user.name);
+    });
+  }
+
+  /** Ask for a code from now on; returns the recovery codes. */
+  turnOnTwoStep(signedIn: SignedIn, code: string, place: Place): string[] {
+    return this.noting(signedIn, "twoStepOn", place, () =>
+      this.#twoStep.enable(signedIn.user.id, code),
+    );
+  }
+
+  /** Replace the recovery codes; returns the new ones. */
+  renewRecoveryCodes(signedIn: SignedIn, place: Place): string[] {
+    const { user } = signedIn;
+    if (!this.#twoStep.status(user.id).on) {
+      throw new HttpError(409, "conflict", "Two-step sign-in is off");
+    }
+    return this.noting(signedIn, "codesMade", place, () =>
+      this.#twoStep.renewCodes(user.id),
+    );
+  }
+
+  /**
+   * Stop asking for a code, for one's own account or, as the owner, for someone who lost theirs.
+   * @throws HttpError when it is someone else's and the user is not the owner.
+   */
+  turnOffTwoStep(
+    { user, session }: SignedIn,
+    userId: string,
+    place: Place,
+  ): void {
+    if (userId !== user.id && !user.owner) {
+      throw new HttpError(
+        403,
+        "forbidden",
+        "Only the owner can do that for someone else",
+      );
+    }
+    if (!this.#twoStep.status(userId).on) {
+      throw new HttpError(409, "conflict", "Two-step sign-in is off already");
+    }
+    this.#noting(userId, "twoStepOff", place, () => {
+      this.#requireStillThere(session);
+      this.#twoStep.disable(userId);
+    });
+  }
+
   /** Throw when a session ended while something slow was going on in it. */
   #requireStillThere({ userId, id }: SessionRecord): void {
     const now = this.#clock.now().toISOString();
@@ -486,9 +602,11 @@ export class AuthService {
       this.#byNetwork,
       this.#byName,
       this.#bySession,
+      this.#byCode,
     ]) {
       attempts.cleanUp();
     }
+    this.#twoStep.cleanUp();
     this.#sessions.cleanUp();
     this.#log.cleanUp();
   }

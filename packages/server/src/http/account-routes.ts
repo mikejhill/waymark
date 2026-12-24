@@ -6,6 +6,8 @@ import { jsonBody, stringField, type App, type AppContext } from "./request.js";
 
 /** Where these routes are. */
 export const ACCOUNT_PATH = "/api/account";
+/** Where two-step sign-in is turned on and off; all of it needs the password again. */
+export const TWO_STEP_PATH = `${ACCOUNT_PATH}/two-step`;
 
 /** Add the routes that show and change how an account is protected. */
 export function accountRoutes(
@@ -33,6 +35,36 @@ export function accountRoutes(
     );
     setSession(context, session);
     return context.json({ ended: session.ended });
+  });
+
+  app.post(`${TWO_STEP_PATH}/start`, (context) =>
+    context.json(auth.startTwoStep(context.get("signedIn"))),
+  );
+
+  app.post(`${TWO_STEP_PATH}/on`, async (context) => {
+    const code = stringField(await jsonBody(context), "code");
+    return context.json({
+      codes: auth.turnOnTwoStep(
+        context.get("signedIn"),
+        code,
+        context.get("place"),
+      ),
+    });
+  });
+
+  app.post(`${TWO_STEP_PATH}/codes`, (context) =>
+    context.json({
+      codes: auth.renewRecoveryCodes(
+        context.get("signedIn"),
+        context.get("place"),
+      ),
+    }),
+  );
+
+  app.post(`${TWO_STEP_PATH}/off`, (context) => {
+    const signedIn = context.get("signedIn");
+    auth.turnOffTwoStep(signedIn, signedIn.user.id, context.get("place"));
+    return context.json({ on: false });
   });
 
   app.post(`${ACCOUNT_PATH}/sessions/end`, async (context) => {

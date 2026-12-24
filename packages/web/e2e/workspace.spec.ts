@@ -17,6 +17,7 @@ import {
   blur,
   capture,
   carry,
+  codeFor,
   GUEST_PASSWORD,
   hold,
   invite,
@@ -3184,7 +3185,10 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
 /** A phone: a narrow screen worked with a finger. */
 async function openPhone(
   browser: Browser,
-  account: { readonly name: string; readonly password: string } = ACCOUNT,
+  account: {
+    readonly name: string;
+    readonly password: string;
+  } | null = ACCOUNT,
 ): Promise<{ readonly phone: Page; readonly close: () => Promise<void> }> {
   const context = await browser.newContext({
     hasTouch: true,
@@ -3194,7 +3198,9 @@ async function openPhone(
       "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
   });
   const phone = await context.newPage();
-  await signIn(phone, account);
+  if (account !== null) {
+    await signIn(phone, account);
+  }
   return {
     phone,
     close: async () => {
@@ -4535,4 +4541,134 @@ test("UX-107 a step that gives lasting access asks for the password in its place
   await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
   await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
   await expect(tokens.getByText("Kitchen display")).toHaveCount(0);
+});
+
+test("UX-109 two-step sign-in is turned on in its place, and then asks for a code", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Finch");
+  const security = await settings(guest, "Security");
+  const twoStep = security.getByRole("region", { name: "Two-Step Sign-In" });
+  await twoStep
+    .getByRole("button", { name: "Turn On Two-Step Sign-In" })
+    .press("Enter");
+  await expect(twoStep.getByLabel("Code", { exact: true })).toBeFocused();
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
+  await expect(twoStep.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await guest.keyboard.press("Escape");
+  await expect(twoStep.getByRole("img", { name: /QR code/ })).toHaveCount(0);
+
+  await twoStep
+    .getByRole("button", { name: "Turn On Two-Step Sign-In" })
+    .click();
+  const key = await twoStep.getByLabel("Setup Key").inputValue();
+  await expect(
+    twoStep.getByRole("link", { name: "open the app on this device" }),
+  ).toHaveAttribute("href", new RegExp(`^otpauth://.*secret=${key}`));
+  await twoStep.getByLabel("Code", { exact: true }).fill("12345");
+  await guest.keyboard.press("Enter");
+  await expect(twoStep.getByRole("alert")).toContainText("not right");
+  await twoStep.getByLabel("Code", { exact: true }).fill(codeFor(key));
+  await guest.keyboard.press("Enter");
+  const codes = twoStep.getByLabel("Recovery Codes");
+  await expect(codes).toBeFocused();
+  const [first = "", second = ""] = (await codes.inputValue()).split("\n");
+  const saved = guest.waitForEvent("download");
+  await twoStep.getByRole("button", { name: "Save as File" }).click();
+  expect((await saved).suggestedFilename()).toBe("Waymark recovery codes.txt");
+  await twoStep.getByRole("button", { name: "Done" }).click();
+  await expect(twoStep).toContainText("10 recovery codes are left.");
+
+  // A phone with the app: a wrong code, then the next one.
+  const { phone, close } = await openPhone(browser, null);
+  await phone.goto("/#/inbox");
+  await phone.getByLabel("Name").fill("Finch");
+  await phone.getByLabel("Password").fill(GUEST_PASSWORD);
+  await phone.getByRole("button", { name: "Sign In" }).tap();
+  const code = phone.getByLabel("Code", { exact: true });
+  await expect(code).toBeFocused();
+  await expect(code).toHaveAttribute("inputmode", "numeric");
+  await code.fill("12345");
+  await phone.getByRole("button", { name: "Sign In" }).tap();
+  await expect(phone.getByRole("alert")).toContainText("not right");
+  await code.fill(codeFor(key, 1));
+  await phone.getByRole("button", { name: "Sign In" }).tap();
+  await synced(phone);
+  await close();
+
+  // Without the app: a recovery code, with the keyboard.
+  const other = await browser.newContext();
+  const laptop = await other.newPage();
+  const password = async (): Promise<void> => {
+    await laptop.getByLabel("Name").fill("Finch");
+    await laptop.getByLabel("Password").fill(GUEST_PASSWORD);
+    await laptop.keyboard.press("Enter");
+  };
+  await laptop.goto("/#/inbox");
+  await password();
+  await laptop.getByRole("button", { name: "Back" }).press("Enter");
+  await password();
+  await laptop
+    .getByRole("button", { name: "Use a Recovery Code" })
+    .press("Enter");
+  await expect(laptop.getByLabel("Recovery Code")).toBeFocused();
+  await laptop.keyboard.type(first.toLowerCase());
+  await laptop.keyboard.press("Enter");
+  await synced(laptop);
+  await other.close();
+
+  await guest.reload();
+  await expect(twoStep).toContainText("9 recovery codes are left.");
+  await twoStep
+    .getByRole("button", { name: "Make New Recovery Codes" })
+    .click();
+  await expect(codes).toBeVisible();
+  expect(await codes.inputValue()).not.toContain(second);
+  await twoStep.getByRole("button", { name: "Done" }).click();
+  await twoStep
+    .getByRole("button", { name: "Turn Off Two-Step Sign-In" })
+    .click();
+  await twoStep
+    .getByRole("button", { name: "Turn Off Two-Step Sign-In" })
+    .click();
+  await expect(
+    twoStep.getByRole("button", { name: "Turn On Two-Step Sign-In" }),
+  ).toBeVisible();
+  await context.close();
+});
+
+test("UX-110 the owner lets someone in who lost their authenticator app", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Heron");
+  const security = await settings(guest, "Security");
+  const twoStep = security.getByRole("region", { name: "Two-Step Sign-In" });
+  await twoStep
+    .getByRole("button", { name: "Turn On Two-Step Sign-In" })
+    .click();
+  const key = await twoStep.getByLabel("Setup Key").inputValue();
+  await twoStep.getByLabel("Code", { exact: true }).fill(codeFor(key));
+  await twoStep.getByRole("button", { name: "Turn On" }).click();
+  await expect(twoStep.getByLabel("Recovery Codes")).toBeVisible();
+
+  await page.reload();
+  const people = await settings(page, "People");
+  const off = people.getByRole("button", {
+    name: "Turn Off Two-Step Sign-In for Heron",
+  });
+  await off.click();
+  await off.click();
+  await expect(off).toHaveCount(0);
+
+  const { phone, close } = await openPhone(browser, {
+    name: "Heron",
+    password: GUEST_PASSWORD,
+  });
+  await synced(phone);
+  await close();
+  await context.close();
 });
