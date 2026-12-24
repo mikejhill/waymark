@@ -193,6 +193,25 @@ export class HttpTransport implements Transport {
     );
   }
 
+  /** Ask for a link that sets a new password. */
+  async askForReset(name: string): Promise<void> {
+    await this.#request("POST", "/api/reset/ask", { name });
+  }
+
+  /** The name of the account whose password a link sets. */
+  async resetName(token: string): Promise<string> {
+    return (
+      await this.#request<{ name: string }>("POST", "/api/reset/check", {
+        token,
+      })
+    ).name;
+  }
+
+  /** Set a new password with a link. */
+  async resetPassword(token: string, password: string): Promise<void> {
+    await this.#request("POST", "/api/reset", { token, password });
+  }
+
   /** Sign out. */
   async signOut(): Promise<void> {
     await this.#request("POST", "/api/sign-out", {});
@@ -345,6 +364,29 @@ export class HttpTransport implements Transport {
     await this.#request("POST", "/api/people/two-step-off", { id });
   }
 
+  /** Send a code to an address that is to get links that set a new password. */
+  async proposeRecoveryEmail(address: string): Promise<void> {
+    await this.#request("POST", "/api/account/recovery-email/propose", {
+      address,
+    });
+  }
+
+  /** Give that code back; returns the address. */
+  async acceptRecoveryEmail(code: string): Promise<string> {
+    return (
+      await this.#request<{ address: string }>(
+        "POST",
+        "/api/account/recovery-email/accept",
+        { code },
+      )
+    ).address;
+  }
+
+  /** Send no more links by email. */
+  async removeRecoveryEmail(): Promise<void> {
+    await this.#request("POST", "/api/account/recovery-email/remove", {});
+  }
+
   /** Sign another device out. */
   async endSession(id: string): Promise<void> {
     await this.#request("POST", "/api/account/sessions/end", { id });
@@ -368,11 +410,16 @@ export class HttpTransport implements Transport {
   }
 
   /** Make an API token; returns its secret. */
-  async createToken(name: string, access: TokenAccess): Promise<string> {
+  async createToken(
+    name: string,
+    access: TokenAccess,
+    days: number | null,
+  ): Promise<string> {
     return (
       await this.#request<{ secret: string }>("POST", "/api/tokens", {
         name,
         access,
+        days,
       })
     ).secret;
   }
@@ -456,6 +503,15 @@ export class HttpTransport implements Transport {
   async invite(): Promise<string> {
     return (
       await this.#request<{ token: string }>("POST", "/api/people/invite", {})
+    ).token;
+  }
+
+  /** Make a link that sets someone's password; returns its secret. */
+  async makeReset(id: string): Promise<string> {
+    return (
+      await this.#request<{ token: string }>("POST", "/api/people/reset", {
+        id,
+      })
     ).token;
   }
 

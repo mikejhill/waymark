@@ -15,6 +15,7 @@ import { useDates } from "./dates.js";
 import { useFocusOnMount } from "./focus.js";
 import { EndButton, IntegrationSection } from "./integration-parts.js";
 import { PASSWORD_HINT, PasswordField } from "./password-field.js";
+import { RecoveryEmail } from "./recovery-email.js";
 import { TwoStepSettings } from "./two-step-settings.js";
 
 /** What each event is called. */
@@ -23,6 +24,11 @@ const EVENTS: ReadonlyMap<string, string> = new Map([
   ["signedIn", "Signed in"],
   ["guessed", "Wrong passwords tried"],
   ["passwordChanged", "Password changed"],
+  ["resetSent", "Password link sent by email"],
+  ["resetMade", "Password link made by the owner"],
+  ["passwordReset", "Password set with a link"],
+  ["recoveryEmailSet", "Recovery email changed"],
+  ["recoveryEmailRemoved", "Recovery email removed"],
   ["codeWrong", "Right password, wrong code"],
   ["recoveryUsed", "Signed in with a recovery code"],
   ["twoStepOn", "Two-step sign-in turned on"],
@@ -158,7 +164,8 @@ function Activity(props: {
                 {EVENTS.get(event) ?? "Something else"}
               </span>
               <p className="hint">
-                {dates.moment(new Date(at))} · {deviceText(device)} · {address}
+                {dates.moment(new Date(at))} · {deviceText(device)}
+                {address === "" ? "" : ` · ${address}`}
               </p>
             </div>
           </li>
@@ -226,14 +233,23 @@ export function SecuritySettings(): ReactElement {
         )}
       </IntegrationSection>
       {report === null ? null : (
-        <TwoStepSettings
-          status={report.twoStep}
-          onChange={(twoStep) => {
-            // Right also when the server cannot be asked just now.
-            setReport({ ...report, twoStep });
-            load();
-          }}
-        />
+        <>
+          <TwoStepSettings
+            status={report.twoStep}
+            onChange={(twoStep) => {
+              // Right also when the server cannot be asked just now.
+              setReport({ ...report, twoStep });
+              load();
+            }}
+          />
+          <RecoveryEmail
+            status={report.recoveryEmail}
+            onChange={(recoveryEmail) => {
+              setReport({ ...report, recoveryEmail });
+              load();
+            }}
+          />
+        </>
       )}
       <IntegrationSection
         title="Devices"

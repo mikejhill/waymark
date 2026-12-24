@@ -13,6 +13,7 @@ export {
   type Person,
   type SecurityEvent,
   type SecurityReport,
+  type RecoveryEmailStatus,
   type TwoStepSetup,
   type TwoStepStatus,
   type PushRegistration,

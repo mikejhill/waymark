@@ -115,7 +115,7 @@ integration outside the tests.
 - Done: changing the password, seeing and ending sessions, waits after wrong passwords,
   a record of what happened, and alerts.
 - Done: two-step sign-in with an authenticator app.
-- Password resets, and API tokens that end.
+- Done: password resets, and API tokens that end.
 
 ## Phase 11: Assisted Capture (Future)
 

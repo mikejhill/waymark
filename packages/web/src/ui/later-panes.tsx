@@ -87,10 +87,12 @@ function later<P extends object>(
 
 export const ChangesPane = later((panes) => panes.ChangesPane);
 export const FeedSettings = later((panes) => panes.FeedSettings, FIELD);
+export const ForgotScreen = later((panes) => panes.ForgotScreen);
 export const HelpPane = later((panes) => panes.HelpPane);
 export const HistoryPane = later((panes) => panes.HistoryPane);
 export const ManagePane = later((panes) => panes.ManagePane);
 export const ProgressPane = later((panes) => panes.ProgressPane);
 export const RepeatField = later((panes) => panes.RepeatField, FIELD);
+export const ResetScreen = later((panes) => panes.ResetScreen);
 export const SettingsPane = later((panes) => panes.SettingsPane);
 export const TemplatesPane = later((panes) => panes.TemplatesPane);

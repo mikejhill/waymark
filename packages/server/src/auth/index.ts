@@ -10,6 +10,8 @@ export {
   type SignedIn,
   type UserInitializer,
 } from "./auth-service.js";
+export { resetFromHost } from "./host-command.js";
+export type { RecoveryMail } from "./password-resets.js";
 export { Attempts, requireNoWait } from "./attempts.js";
 export { PasswordHasher, WorkQueue } from "./password.js";
 export { requireGoodPassword } from "./password-rules.js";

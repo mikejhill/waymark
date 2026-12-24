@@ -91,15 +91,74 @@ export class MailService {
     });
   }
 
-  /** Email an alert about the account's security, if it has an address. */
-  async alert(userId: string, title: string, body: string): Promise<boolean> {
-    const to = emailOf(this.#workspace.state(userId));
-    return this.#sender === null || to === null
+  /**
+   * Email an alert about the account's security.
+   * @param userId - Whose account it is.
+   * @param title - What happened.
+   * @param body - The rest, and what to do.
+   * @param recovery - Where links that set a new password go, which is told too, or null.
+   */
+  async alert(
+    userId: string,
+    title: string,
+    body: string,
+    recovery: string | null = null,
+  ): Promise<void> {
+    const sender = this.#sender;
+    const addresses = [
+      ...new Set([emailOf(this.#workspace.state(userId)), recovery]),
+    ].filter((address) => address !== null);
+    if (sender === null) {
+      return;
+    }
+    const text = this.#body([title, body], "#/settings/security");
+    await Promise.all(
+      addresses.map((to) => this.#send(sender, { to, subject: title, text })),
+    );
+  }
+
+  /** Whether links that set a new password can be emailed: they need this server's address. */
+  get available(): boolean {
+    return this.#sender !== null && this.#publicUrl !== null;
+  }
+
+  /** Send the code that shows that a recovery address is theirs. */
+  async code(to: string, code: string): Promise<boolean> {
+    return this.#recovery(to, `${code} is your Waymark code`, [
+      `Enter ${code} in Waymark to use this address when you forget your password.`,
+      "\nIf you did not ask for this, there is nothing to do.",
+    ]);
+  }
+
+  /** Send a link that sets a new password. */
+  async link(to: string, name: string, token: string): Promise<boolean> {
+    return this.#recovery(to, "Set a new Waymark password", [
+      `Someone asked for a new password for the account ${name}. To set one, open this link within 1 hour:`,
+      `\n${this.#publicUrl ?? ""}/#/reset/${token}`,
+      "\nIf that was not you, there is nothing to do: your password still works.",
+    ]);
+  }
+
+  /** Tell an address that it no longer gets those links. */
+  async replaced(to: string, name: string): Promise<boolean> {
+    return this.#recovery(to, "Your Waymark recovery email was changed", [
+      `This address no longer gets links that set a new password for the account ${name}.`,
+      "\nIf this was not you, change your password now, and then the address, in Settings under Security.",
+    ]);
+  }
+
+  /** Send a message about getting back into an account. */
+  async #recovery(
+    to: string,
+    subject: string,
+    lines: readonly string[],
+  ): Promise<boolean> {
+    return this.#sender === null
       ? false
       : this.#send(this.#sender, {
           to,
-          subject: title,
-          text: this.#body([title, body], "#/settings/security"),
+          subject,
+          text: `${lines.join("\n")}\n`,
         });
   }
 

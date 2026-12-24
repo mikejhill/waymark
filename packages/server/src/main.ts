@@ -135,24 +135,29 @@ const backups = new BackupService(
     });
   },
 );
+/** Log what went wrong with an alert or a recovery email. */
+const alertFailed = (error: unknown): void => {
+  logger.log("error", "Could not send an alert", {
+    error: error instanceof Error ? error.message : String(error),
+  });
+};
 const auth = new AuthService(store, systemClock, {
   initialize: (userId) => {
     workspace.initialize(userId);
   },
   overHttps: config.secureCookies,
-  sendAlert: (userId, { title, body }) => {
-    const failed = (error: unknown): void => {
-      logger.log("error", "Could not send an alert", {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    };
+  recoveryMail: mail,
+  onError: alertFailed,
+  sendAlert: (userId, { title, body }, devices) => {
     push
-      .send(userId, { title, body, taskId: null, tag: title })
+      .send(userId, { title, body, taskId: null, tag: title }, devices)
       .then((failures) => {
-        failures.forEach(failed);
+        failures.forEach(alertFailed);
       })
-      .catch(failed);
-    mail.alert(userId, title, body).catch(failed);
+      .catch(alertFailed);
+    mail
+      .alert(userId, title, body, store.recoveryAddress(userId))
+      .catch(alertFailed);
   },
 });
 

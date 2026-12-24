@@ -11,6 +11,10 @@ import type { SqliteStore, TokenRecord } from "../store/index.js";
 const PREFIX = "waymark_";
 const MAX_TOKENS = 50;
 const MAX_NAME = 60;
+const MAX_DAYS = 3650;
+/** How long a token works when nobody says. */
+const USUAL_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** How exactly the last use is known; writing it on every request would be waste. */
 const USE_STEP_MS = 60 * 1000;
 
@@ -18,6 +22,21 @@ const USE_STEP_MS = 60 * 1000;
 export interface Bearer {
   readonly userId: string;
   readonly canWrite: boolean;
+}
+
+/** When a token that lasts some days ends, or null for one that goes on. */
+function endAfter(now: Date, days: number | null): string | null {
+  if (days === null) {
+    return null;
+  }
+  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
+    throw new HttpError(
+      400,
+      "badRequest",
+      `A token can last from 1 to ${String(MAX_DAYS)} days`,
+    );
+  }
+  return new Date(now.getTime() + days * DAY_MS).toISOString();
 }
 
 /** Makes, lists, checks, and revokes tokens. */
@@ -37,9 +56,18 @@ export class TokenService {
 
   /**
    * Make a token; returns its secret, which cannot be read back later.
-   * @throws HttpError when it has no usable name or kind of access, or there are too many.
+   * @param userId - Whose it is.
+   * @param name - What it is for.
+   * @param access - `read` or `write`.
+   * @param days - How long it works, or null to go on.
+   * @throws HttpError when one of these is not usable, or there are too many tokens.
    */
-  create(userId: string, name: string, access: string): string {
+  create(
+    userId: string,
+    name: string,
+    access: string,
+    days: number | null = USUAL_DAYS,
+  ): string {
     const cleanName = name.trim();
     if (cleanName === "" || cleanName.length > MAX_NAME) {
       throw new HttpError(
@@ -58,13 +86,16 @@ export class TokenService {
         "Revoke a token you no longer use first",
       );
     }
+    const now = this.#clock.now();
+    const expiresAt = endAfter(now, days);
     const secret = `${PREFIX}${newSecret()}`;
     this.#store.insertToken(userId, hashSecret(secret), {
       id: randomUUID(),
       name: cleanName,
       access,
-      createdAt: this.#clock.now().toISOString(),
+      createdAt: now.toISOString(),
       lastUsedAt: null,
+      expiresAt,
     });
     return secret;
   }
@@ -93,6 +124,13 @@ export class TokenService {
     }
     const { userId, token } = found;
     const now = this.#clock.now();
+    if (token.expiresAt !== null && token.expiresAt <= now.toISOString()) {
+      throw new HttpError(
+        401,
+        "unauthorized",
+        "This token has expired; make a new one in Settings, under Integrations",
+      );
+    }
     const last = token.lastUsedAt;
     if (
       last === null ||

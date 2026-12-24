@@ -59,9 +59,17 @@ export interface TwoStepSetup {
   readonly address: string;
 }
 
+/** Where a link that sets a new password can be emailed. */
+export interface RecoveryEmailStatus {
+  /** Whether the server can send such links at all. */
+  readonly available: boolean;
+  readonly address: string | null;
+}
+
 /** What the Security screen shows. */
 export interface SecurityReport {
   readonly twoStep: TwoStepStatus;
+  readonly recoveryEmail: RecoveryEmailStatus;
   /** This one first, then the last used. */
   readonly devices: readonly Device[];
   /** Newest first. */
@@ -78,6 +86,8 @@ export interface ApiToken {
   readonly access: TokenAccess;
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
+  /** When it stops working, or null when it goes on. */
+  readonly expiresAt: string | null;
 }
 
 /** The addresses that turn email into tasks. */
@@ -142,6 +152,8 @@ export interface BackupReport {
 /** The server's view of the current session. */
 export interface SessionInfo {
   readonly setupRequired: boolean;
+  /** Whether a link that sets a new password can be asked for by email. */
+  readonly resetsByEmail: boolean;
   readonly user: SessionUser | null;
   /** When the session ends; null when nobody is signed in. */
   readonly expiresAt: string | null;
@@ -224,6 +236,12 @@ export interface Transport {
   signIn(name: string, password: string): Promise<NewSession | CodeNeeded>;
   /** Finish signing in with a code. */
   signInWithCode(challenge: string, code: string): Promise<NewSession>;
+  /** Ask for a link that sets a new password; whether one is sent is not told. */
+  askForReset(name: string): Promise<void>;
+  /** The name of the account whose password a link sets. */
+  resetName(token: string): Promise<string>;
+  /** Set a new password with a link. */
+  resetPassword(token: string, password: string): Promise<void>;
   /** Sign out. */
   signOut(): Promise<void>;
   /** Fetch changes this device has not seen. */
@@ -268,14 +286,24 @@ export interface Transport {
   turnOffTwoStep(): Promise<void>;
   /** Stop asking someone else for a code; only for the owner. */
   turnOffTwoStepFor(id: string): Promise<void>;
+  /** Send a code to an address that is to get links that set a new password. */
+  proposeRecoveryEmail(address: string): Promise<void>;
+  /** Give that code back; returns the address, which is in use from then on. */
+  acceptRecoveryEmail(code: string): Promise<string>;
+  /** Send no more links by email. */
+  removeRecoveryEmail(): Promise<void>;
   /** Sign another device out. */
   endSession(id: string): Promise<void>;
   /** Sign out everywhere else; returns how many devices that were. */
   endOtherSessions(): Promise<number>;
   /** The account's API tokens, oldest first. */
   tokens(): Promise<readonly ApiToken[]>;
-  /** Make an API token; returns its secret. */
-  createToken(name: string, access: TokenAccess): Promise<string>;
+  /** Make an API token that works for some days, or goes on; returns its secret. */
+  createToken(
+    name: string,
+    access: TokenAccess,
+    days: number | null,
+  ): Promise<string>;
   /** Stop an API token from working. */
   revokeToken(id: string): Promise<void>;
   /** The addresses that turn email into tasks. */
@@ -300,6 +328,8 @@ export interface Transport {
   people(): Promise<readonly Person[]>;
   /** Make an invite; returns its secret. */
   invite(): Promise<string>;
+  /** Make a link that sets someone's password; returns its secret. */
+  makeReset(id: string): Promise<string>;
   /** Remove a person and everything in their account. */
   removePerson(id: string): Promise<void>;
   /** Add everything in an export to the account. */

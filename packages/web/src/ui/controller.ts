@@ -56,7 +56,11 @@ export interface TokenActions {
   /** The account's tokens, oldest first. */
   readonly list: () => Promise<readonly ApiToken[]>;
   /** Make a token; returns its secret. */
-  readonly create: (name: string, access: TokenAccess) => Promise<string>;
+  readonly create: (
+    name: string,
+    access: TokenAccess,
+    days: number | null,
+  ) => Promise<string>;
   /** Stop a token from working. */
   readonly revoke: (id: string) => Promise<void>;
 }
@@ -99,6 +103,12 @@ export interface SecurityActions {
   readonly renewRecoveryCodes: () => Promise<readonly string[]>;
   /** Stop asking for a code. */
   readonly turnOffTwoStep: () => Promise<void>;
+  /** Send a code to an address that is to get links that set a new password. */
+  readonly proposeRecoveryEmail: (address: string) => Promise<void>;
+  /** Give that code back; returns the address, which is in use from then on. */
+  readonly acceptRecoveryEmail: (code: string) => Promise<string>;
+  /** Send no more links by email. */
+  readonly removeRecoveryEmail: () => Promise<void>;
   /** Sign another device out. */
   readonly endSession: (id: string) => Promise<void>;
   /** Sign out everywhere else; returns how many devices that were. */
@@ -113,6 +123,8 @@ export interface PeopleActions {
   readonly invite: () => Promise<string>;
   /** Stop asking someone for a code when they sign in, as they lost what makes it. */
   readonly turnOffTwoStep: (id: string) => Promise<void>;
+  /** Make a link that sets someone's password; returns its secret. */
+  readonly makeReset: (id: string) => Promise<string>;
   /** Remove a person and everything in their account. */
   readonly remove: (id: string) => Promise<void>;
 }

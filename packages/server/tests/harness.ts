@@ -120,7 +120,13 @@ export interface Harness {
   /** Notifications handed over for delivery. */
   readonly delivered: Notification[];
   /** Security alerts handed over for delivery. */
-  readonly alerts: { userId: string; title: string; body: string }[];
+  readonly alerts: {
+    userId: string;
+    title: string;
+    body: string;
+    /** How many devices get it. */
+    devices: number;
+  }[];
   readonly pushSender: FakePushSender;
   readonly mailSender: FakeMailSender;
   readonly webhooks: WebhookService;
@@ -134,19 +140,32 @@ export interface Harness {
 export function harness(
   webDir: string | null = null,
   imapUrl: string | null = null,
+  publicUrl: string | null = null,
 ): Harness {
   const clock = new FakeClock();
   const store = new SqliteStore(":memory:");
   const workspace = new WorkspaceService(store, clock);
   const files = new FileService(store, new MemoryBlobs(), clock);
-  const alerts: { userId: string; title: string; body: string }[] = [];
+  const alerts: Harness["alerts"] = [];
+  const mailSender = new FakeMailSender();
+  const mail = new MailService(
+    mailSender,
+    workspace,
+    clock,
+    publicUrl,
+    () => undefined,
+  );
   const auth = new AuthService(store, clock, {
+    recoveryMail: mail,
+    onError: (error) => {
+      throw error;
+    },
     initialize: (userId) => {
       workspace.initialize(userId);
     },
     overHttps: false,
-    sendAlert: (userId, alert) => {
-      alerts.push({ userId, ...alert });
+    sendAlert: (userId, alert, devices) => {
+      alerts.push({ userId, ...alert, devices: devices.length });
     },
   });
   const webhookSender = new FakeWebhookSender();
@@ -166,14 +185,6 @@ export function harness(
   );
   const pushSender = new FakePushSender();
   const push = new PushService(store, pushSender, clock);
-  const mailSender = new FakeMailSender();
-  const mail = new MailService(
-    mailSender,
-    workspace,
-    clock,
-    null,
-    () => undefined,
-  );
   const logs: string[] = [];
   const logger = new Logger({ write: (text: string) => logs.push(text) }, () =>
     clock.now(),
