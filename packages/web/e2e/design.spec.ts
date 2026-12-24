@@ -25,6 +25,7 @@ const PLACES = [
   "settings/general",
   "settings/appearance",
   "settings/notifications",
+  "settings/security",
   "settings/people",
   "settings/data",
   "settings/integrations",

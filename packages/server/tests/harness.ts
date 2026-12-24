@@ -110,6 +110,7 @@ export class FakeMailSender implements MailSender {
 export interface Harness {
   readonly app: ReturnType<typeof createApp>;
   readonly store: SqliteStore;
+  readonly auth: AuthService;
   readonly workspace: WorkspaceService;
   readonly files: FileService;
   readonly api: ApiService;
@@ -118,6 +119,8 @@ export interface Harness {
   readonly people: PeopleService;
   /** Notifications handed over for delivery. */
   readonly delivered: Notification[];
+  /** Security alerts handed over for delivery. */
+  readonly alerts: { userId: string; title: string; body: string }[];
   readonly pushSender: FakePushSender;
   readonly mailSender: FakeMailSender;
   readonly webhooks: WebhookService;
@@ -136,14 +139,16 @@ export function harness(
   const store = new SqliteStore(":memory:");
   const workspace = new WorkspaceService(store, clock);
   const files = new FileService(store, new MemoryBlobs(), clock);
-  const auth = new AuthService(
-    store,
-    clock,
-    (userId) => {
+  const alerts: { userId: string; title: string; body: string }[] = [];
+  const auth = new AuthService(store, clock, {
+    initialize: (userId) => {
       workspace.initialize(userId);
     },
-    false,
-  );
+    overHttps: false,
+    sendAlert: (userId, alert) => {
+      alerts.push({ userId, ...alert });
+    },
+  });
   const webhookSender = new FakeWebhookSender();
   const webhooks = new WebhookService(store, workspace, webhookSender, clock);
   workspace.onActivity((actorId, entries) => {
@@ -220,6 +225,7 @@ export function harness(
   return {
     app,
     store,
+    auth,
     workspace,
     files,
     api,
@@ -227,6 +233,7 @@ export function harness(
     sharing,
     people,
     delivered,
+    alerts,
     pushSender,
     mailSender,
     webhooks,
@@ -244,10 +251,12 @@ export async function send(
   url: string,
   body?: unknown,
   cookie?: string,
+  more: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   const headers: Record<string, string> = {
     "content-type": "application/json",
     "x-waymark-client": "test",
+    ...more,
   };
   if (cookie !== undefined) {
     headers["cookie"] = cookie;

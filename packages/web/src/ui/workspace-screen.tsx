@@ -83,6 +83,7 @@ import {
   type ReadHistory,
   type MailActions,
   type PeopleActions,
+  type SecurityActions,
   type SharingActions,
   type RunOptions,
   type TokenActions,
@@ -121,6 +122,8 @@ import {
 /** Workspace screen settings. */
 export interface WorkspaceScreenProps {
   readonly user: SessionUser;
+  /** What protects the account. */
+  readonly security: SecurityActions;
   /** The people on this server. */
   readonly people: PeopleActions;
   /** Taking everything out, and putting it back. */
@@ -700,6 +703,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       history: props.history,
       completions: props.completions,
       user: props.user,
+      security: props.security,
       people: props.people,
       sharing: props.sharing,
       drafts,
@@ -720,6 +724,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       props.history,
       props.completions,
       props.user,
+      props.security,
       props.people,
       props.sharing,
       drafts,

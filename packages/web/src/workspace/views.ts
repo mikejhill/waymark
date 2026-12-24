@@ -38,6 +38,7 @@ export const SETTINGS_SECTIONS = [
   ["general", "General"],
   ["appearance", "Appearance"],
   ["notifications", "Notifications"],
+  ["security", "Security"],
   ["people", "People"],
   ["data", "Your Data"],
   ["integrations", "Integrations"],

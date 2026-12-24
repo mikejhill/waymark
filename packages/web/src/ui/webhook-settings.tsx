@@ -4,6 +4,7 @@ import { useState, type ReactElement, type SubmitEvent } from "react";
 
 import type { Webhook, WebhookAction } from "../sync/index.js";
 import type { DateText } from "../workspace/index.js";
+import { useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 import { useDates } from "./dates.js";
 import {
@@ -121,10 +122,11 @@ export function WebhookSettings(): ReactElement {
   const { webhooks, notify } = useController();
   const dates = useDates();
   const { items, error, run } = useServerList(webhooks.list);
+  const { confirmed, form } = useConfirmation();
   const [secret, setSecret] = useState<string | null>(null);
   const create = (url: string, topics: readonly string[]): Promise<boolean> =>
     run(async () => {
-      setSecret(await webhooks.create(url, topics));
+      setSecret(await confirmed(() => webhooks.create(url, topics)));
     });
   const act = async (
     { id, url }: Webhook,
@@ -188,6 +190,7 @@ export function WebhookSettings(): ReactElement {
         a message to its address.
       </p>
       <NewWebhook onCreate={create} />
+      {form}
       {secret === null ? null : (
         <SecretField
           label="Signing Secret"

@@ -110,7 +110,14 @@ integration outside the tests.
 - Push, email, calendar feeds, and imports tried against real services.
 - Done: mutation testing of the core and sync packages, as a weekly report.
 
-## Phase 10: Assisted Capture (Future)
+## Phase 10: Account Security
+
+- Done: changing the password, seeing and ending sessions, waits after wrong passwords,
+  a record of what happened, and alerts.
+- Two-step sign-in with an authenticator app.
+- Password resets, and API tokens that end.
+
+## Phase 11: Assisted Capture (Future)
 
 - Voice capture of several tasks at once.
 - Capturing tasks from pasted text, images, and documents.

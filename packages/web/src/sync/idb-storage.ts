@@ -186,15 +186,23 @@ export class IdbStorage implements SnapshotStorage {
     });
   }
 
-  /** Remove an account's data, unless changes from any tab still wait here. */
-  async clear(userId: string): Promise<void> {
+  /** Remove an account's copy, or everyone's; changes that wait are kept by themselves. */
+  async clear(userId: string | null): Promise<void> {
     await this.#write((store) => {
-      const waiting = store.count(allOf("queue", userId));
-      waiting.onsuccess = () => {
-        if (waiting.result === 0) {
-          store.delete(["snapshot", userId]);
-        }
-      };
+      store.delete(
+        userId === null
+          ? IDBKeyRange.bound(["snapshot"], ["snapshot", []])
+          : ["snapshot", userId],
+      );
+      if (userId === null) {
+        const old = store.get(OLD_KEY) as IDBRequest<Saved | undefined>;
+        old.onsuccess = () => {
+          if (old.result !== undefined) {
+            this.#queue(store, old.result.userId, old.result.pending);
+            store.delete(OLD_KEY);
+          }
+        };
+      }
     });
   }
 }

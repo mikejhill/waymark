@@ -1,13 +1,27 @@
-/** @file Owner setup, sign-in, sessions, and sign-in throttling. */
+/** @file Accounts and how people prove who they are: setup, invites, sign-in, and changing the password. */
 
 import { randomUUID } from "node:crypto";
 
-import { HttpError } from "../shared/errors.js";
 import type { Clock } from "../shared/clock.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SqliteStore, UserRecord } from "../store/index.js";
+import { HttpError } from "../shared/errors.js";
+import { hashSecret } from "../shared/secret.js";
+import type {
+  SecurityEventRecord,
+  SessionRecord,
+  SqliteStore,
+  UserRecord,
+} from "../store/index.js";
 
-import { hashPassword, verifyPassword } from "./password.js";
+import { Attempts, requireNoWait } from "./attempts.js";
+import { requireGoodPassword } from "./password-rules.js";
+import { PasswordHasher } from "./password.js";
+import { networkOf, type Place } from "./place.js";
+import {
+  SecurityLog,
+  type SecurityEvent,
+  type SendAlert,
+} from "./security-log.js";
+import { Sessions, type Device, type SessionToken } from "./sessions.js";
 
 /** A signed-in user's public details. */
 export interface SessionUser {
@@ -18,46 +32,74 @@ export interface SessionUser {
 }
 
 /** A new session: the token goes in a cookie, and is stored only as a hash. */
-export interface NewSession {
-  readonly token: string;
-  readonly expiresAt: Date;
+export interface NewSession extends SessionToken {
   readonly user: SessionUser;
+}
+
+/** A session in use, and whose it is. */
+export interface SignedIn {
+  readonly user: SessionUser;
+  readonly session: SessionRecord;
+}
+
+/** What an account's Security page shows. */
+export interface SecurityReport {
+  readonly devices: readonly Device[];
+  readonly events: readonly SecurityEventRecord[];
 }
 
 /** Called inside the transaction that creates a user, to seed their workspace. */
 export type UserInitializer = (userId: string) => void;
 
-const SESSION_DAYS = 30;
-const MIN_PASSWORD = 10;
-const MAX_FAILURES = 10;
-/** How many names and places to remember wrong passwords for. */
-const MAX_TRACKED = 10_000;
-const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+/** What the service is told about the server it runs in. */
+export interface AuthOptions {
+  readonly initialize: UserInitializer;
+  /** Whether browsers reach this server over HTTPS only. */
+  readonly overHttps: boolean;
+  readonly sendAlert: SendAlert;
+}
+
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
 
 /** What a session tells the client about its user. */
 function sessionUser({ id, name, owner }: UserRecord): SessionUser {
   return { id, name, owner };
 }
 
-/** Sign-in and sessions for one instance. */
+/** Accounts, sign-in, and sessions for one instance. */
 export class AuthService {
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #initialize: UserInitializer;
-  readonly #overHttps: boolean;
-  readonly #failures = new Map<string, number[]>();
+  readonly #passwords = new PasswordHasher();
+  readonly #sessions: Sessions;
+  readonly #log: SecurityLog;
+  /** Wrong passwords for one name from one network: a person mistyping, or a simple attack. */
+  readonly #byPair: Attempts;
+  /** Wrong passwords from one network for any name: one password tried on everybody. */
+  readonly #byNetwork: Attempts;
+  /** Wrong passwords for one name from anywhere: many machines against one account. */
+  readonly #byName: Attempts;
+  /** Wrong passwords given in a session that is signed in. */
+  readonly #bySession: Attempts;
 
-  /** @param overHttps - Whether browsers reach this server over HTTPS only. */
-  constructor(
-    store: SqliteStore,
-    clock: Clock,
-    initialize: UserInitializer,
-    overHttps: boolean,
-  ) {
+  constructor(store: SqliteStore, clock: Clock, options: AuthOptions) {
     this.#store = store;
     this.#clock = clock;
-    this.#initialize = initialize;
-    this.#overHttps = overHttps;
+    this.#initialize = options.initialize;
+    this.#sessions = new Sessions(store, clock, options.overHttps);
+    this.#log = new SecurityLog(store, clock, options.sendAlert);
+    this.#byPair = new Attempts(clock, {
+      free: 5,
+      firstWaitMs: 30 * SECOND_MS,
+    });
+    this.#byNetwork = new Attempts(clock, { free: 30, firstWaitMs: MINUTE_MS });
+    this.#byName = new Attempts(clock, { free: 50, firstWaitMs: MINUTE_MS });
+    this.#bySession = new Attempts(clock, {
+      free: 5,
+      firstWaitMs: 30 * SECOND_MS,
+    });
   }
 
   /** True until the first user (the owner) exists. */
@@ -69,20 +111,30 @@ export class AuthService {
    * Create the owner account and sign in. Only allowed while no user exists.
    * @throws HttpError when setup is already done or the details are not acceptable.
    */
-  async setup(name: string, password: string): Promise<NewSession> {
+  async setup(
+    name: string,
+    password: string,
+    place: Place,
+  ): Promise<NewSession> {
+    // Checked before the slow password hash, and again when the account is made.
+    this.#requireSetup();
     const user = await this.#newUser(name, password, true);
-    this.#store.transaction(() => {
-      if (!this.setupRequired()) {
-        throw new HttpError(
-          409,
-          "conflict",
-          "This server already has an owner; sign in instead",
-        );
-      }
+    return this.#begin(user, place, "accountMade", () => {
+      this.#requireSetup();
       this.#store.insertUser(user);
       this.#initialize(user.id);
     });
-    return this.#createSession(user);
+  }
+
+  /** Throw unless the server still has no account. */
+  #requireSetup(): void {
+    if (!this.setupRequired()) {
+      throw new HttpError(
+        409,
+        "conflict",
+        "This server already has an owner; sign in instead",
+      );
+    }
   }
 
   /**
@@ -93,12 +145,13 @@ export class AuthService {
     invite: string,
     name: string,
     password: string,
+    place: Place,
   ): Promise<NewSession> {
     const hash = hashSecret(invite);
     // Checked before the slow password hash, and again when the invite is used.
     this.#requireInvite(hash);
     const user = await this.#newUser(name, password, false);
-    this.#store.transaction(() => {
+    return this.#begin(user, place, "accountMade", () => {
       this.#requireInvite(hash);
       if (this.#store.findUser({ name: user.name }) !== null) {
         throw new HttpError(
@@ -111,7 +164,6 @@ export class AuthService {
       this.#store.insertUser(user);
       this.#initialize(user.id);
     });
-    return this.#createSession(user);
   }
 
   /** Throw unless the invite can be used now. */
@@ -139,17 +191,11 @@ export class AuthService {
         "Enter a name of 1 to 60 characters",
       );
     }
-    if (password.length < MIN_PASSWORD) {
-      throw new HttpError(
-        400,
-        "badRequest",
-        `Use a password of at least ${String(MIN_PASSWORD)} characters`,
-      );
-    }
+    requireGoodPassword(password, trimmed);
     return {
       id: randomUUID(),
       name: trimmed,
-      passwordHash: await hashPassword(password),
+      passwordHash: await this.#passwords.hash(password),
       createdAt: this.#clock.now().toISOString(),
       rev: 0,
       owner,
@@ -163,120 +209,287 @@ export class AuthService {
   async signIn(
     name: string,
     password: string,
-    client: string,
+    place: Place,
   ): Promise<NewSession> {
     // Names are at most 60 characters, so a longer one only takes up room.
     const account = name.trim().toLowerCase().slice(0, 60);
-    const key = `${account}|${client.slice(0, 60)}`;
-    if (this.#recentFailures(key) >= MAX_FAILURES) {
-      throw new HttpError(
-        429,
-        "tooManyRequests",
-        "Too many failed sign-ins; wait 15 minutes and try again",
+    const network = networkOf(place.address);
+    const pair = `${account}|${network}`;
+    const known = this.#store.findUser({ name: name.trim() });
+    requireNoWait(
+      Math.max(
+        this.#byPair.wait(pair),
+        this.#byNetwork.wait(network),
+        // Not where the account is in use, or a stranger's guesses would keep its owner out.
+        known !== null && this.#isFamiliar(known.id, network)
+          ? 0
+          : this.#byName.wait(account),
+      ),
+    );
+    const counted = [
+      [this.#byPair, pair],
+      [this.#byNetwork, network],
+      [this.#byName, account],
+    ] as const;
+    const user = await this.#guess(counted, { name: name.trim() }, password);
+    if (user === null) {
+      const mustWait = counted.some(
+        ([attempts, key]) => attempts.wait(key) > 0,
       );
-    }
-    // Counted before the slow check, so that guesses sent all at once count too.
-    this.#countFailure(key);
-    const user = this.#store.findUser({ name: name.trim() });
-    const valid =
-      user !== null && (await verifyPassword(password, user.passwordHash));
-    if (user === null || !valid) {
+      if (mustWait && known !== null) {
+        this.#log.record(known.id, "guessed", place);
+      }
       throw new HttpError(
         401,
         "unauthorized",
         "The name or password is not right",
       );
     }
-    this.#failures.delete(key);
-    return this.#createSession(user);
+    this.#byPair.clear(pair);
+    return this.#begin(user, place, "signedIn");
   }
 
-  /** Failures for a key inside the throttling window. */
-  #recentFailures(key: string): number {
-    const since = this.#clock.now().getTime() - FAILURE_WINDOW_MS;
-    const recent = (this.#failures.get(key) ?? []).filter(
-      (time) => time > since,
-    );
-    if (recent.length === 0) {
-      this.#failures.delete(key);
-    } else {
-      this.#failures.set(key, recent);
+  /** Check a password as a guess that counts, unless it is right or could not be checked. */
+  async #guess(
+    counted: readonly (readonly [Attempts, string])[],
+    by: { id: string } | { name: string },
+    password: string,
+  ): Promise<UserRecord | null> {
+    let isWrong = false;
+    for (const [attempts, key] of counted) {
+      attempts.open(key);
     }
-    return recent.length;
-  }
-
-  /** Remember a failure, forgetting the oldest name and place when there are too many. */
-  #countFailure(key: string): void {
-    const times = this.#failures.get(key) ?? [];
-    this.#failures.delete(key);
-    this.#failures.set(key, [...times, this.#clock.now().getTime()]);
-    const [oldest] = this.#failures.keys();
-    if (this.#failures.size > MAX_TRACKED && oldest !== undefined) {
-      this.#failures.delete(oldest);
+    try {
+      const user = await this.#withPassword(by, password);
+      isWrong = user === null;
+      return user;
+    } finally {
+      for (const [attempts, key] of counted) {
+        attempts.close(key, isWrong);
+      }
     }
   }
 
-  /** Store a new session for a user. */
-  #createSession(user: UserRecord): NewSession {
-    const token = newSecret();
-    const now = this.#clock.now();
-    const expiresAt = new Date(
-      now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000,
+  /** Whether a user is signed in somewhere on a network. */
+  #isFamiliar(userId: string, network: string): boolean {
+    return this.#store
+      .sessions(userId, this.#clock.now().toISOString())
+      .some(({ address }) => networkOf(address) === network);
+  }
+
+  /** The user with this password, or null. An old hash is replaced on the way. */
+  async #withPassword(
+    by: { id: string } | { name: string },
+    password: string,
+  ): Promise<UserRecord | null> {
+    const before = this.#store.findUser(by);
+    const right = await this.#passwords.verify(
+      password,
+      before?.passwordHash ?? null,
     );
-    this.#store.insertSession(
-      this.#sessionHash(token),
-      user.id,
-      now.toISOString(),
-      expiresAt.toISOString(),
+    if (before === null || !right) {
+      return null;
+    }
+    // The password may have been changed while it was checked, or while it was hashed again.
+    return (await this.#isKept(before, password))
+      ? this.#store.findUser({ id: before.id })
+      : this.#withPassword(by, password);
+  }
+
+  /** Bring a hash up to date; returns whether it was still the user's until then. */
+  async #isKept(
+    { id, passwordHash }: UserRecord,
+    password: string,
+  ): Promise<boolean> {
+    return this.#store.replacePassword(
+      id,
+      passwordHash,
+      this.#passwords.isOutdated(passwordHash)
+        ? await this.#passwords.hash(password)
+        : passwordHash,
     );
-    return { token, expiresAt, user: sessionUser(user) };
+  }
+
+  /** Start a session and note it, after what has to happen before it, or do none of it. */
+  #begin(
+    user: UserRecord,
+    place: Place,
+    event: "accountMade" | "signedIn",
+    before?: () => void,
+  ): NewSession {
+    return this.#noting(user.id, event, place, () => {
+      before?.();
+      return {
+        ...this.#sessions.begin(user.id, place),
+        user: sessionUser(user),
+      };
+    });
+  }
+
+  /** Do something and note it, both or neither, and send the alert for it afterwards. */
+  #noting<T>(
+    userId: string,
+    event: SecurityEvent,
+    place: Place,
+    work: () => T,
+  ): T {
+    const { result, alert } = this.#store.transaction(() => ({
+      result: work(),
+      alert: this.#log.note(userId, event, place),
+    }));
+    if (alert !== null) {
+      this.#log.tell(userId, alert);
+    }
+    return result;
+  }
+
+  /** Whose session a token is, or null when it is unknown or expired. */
+  authenticate(token: string | undefined, place: Place): SignedIn | null {
+    const session = this.#sessions.find(token, place);
+    const user =
+      session === null ? null : this.#store.findUser({ id: session.userId });
+    return session === null || user === null
+      ? null
+      : { user: sessionUser(user), session };
+  }
+
+  /** End the session of the device that asks. */
+  signOut(token: string | undefined): void {
+    if (token !== undefined) {
+      this.#sessions.signOut(token);
+    }
+  }
+
+  /** What the account's Security page shows. */
+  report({ user, session }: SignedIn): SecurityReport {
+    return {
+      devices: this.#sessions.list(session),
+      events: this.#log.list(user.id),
+    };
   }
 
   /**
-   * What a session is stored under. One that began on plain HTTP may have been overheard, so over
-   * HTTPS its token is worth nothing.
+   * Do something that gives lasting access, and note it, or do neither.
+   * @param work - Must not begin a transaction of its own.
    */
-  #sessionHash(token: string): string {
-    return hashSecret(this.#overHttps ? `https ${token}` : token);
+  noting<T>(
+    { user }: SignedIn,
+    event: SecurityEvent,
+    place: Place,
+    work: () => T,
+  ): T {
+    return this.#noting(user.id, event, place, work);
   }
 
-  /** The user a session token belongs to, or null when it is unknown or expired. */
-  authenticate(token: string | undefined): SessionUser | null {
-    return this.session(token)?.user ?? null;
-  }
-
-  /** Whose session a token is and when it ends, or null when it is unknown or expired. */
-  session(
-    token: string | undefined,
-  ): { readonly user: SessionUser; readonly expiresAt: string } | null {
-    if (token === undefined || token === "") {
-      return null;
+  /**
+   * Take the password again, before a step that needs it.
+   * @returns The hash it fits.
+   * @throws HttpError when it is wrong, or there were too many wrong ones.
+   */
+  async confirm(
+    { user, session }: SignedIn,
+    password: string,
+  ): Promise<string> {
+    requireNoWait(this.#bySession.wait(session.id));
+    const counted = [[this.#bySession, session.id]] as const;
+    const found = await this.#guess(counted, { id: user.id }, password);
+    if (found === null) {
+      // Not 401, which would mean that the session is over.
+      throw new HttpError(403, "forbidden", "That is not your password");
     }
-    const session = this.#store.findSession(this.#sessionHash(token));
-    if (
-      session === null ||
-      session.expiresAt < this.#clock.now().toISOString()
-    ) {
-      return null;
-    }
-    const user = this.#store.findUser({ id: session.userId });
-    return user === null
-      ? null
-      : { user: sessionUser(user), expiresAt: session.expiresAt };
+    this.#bySession.clear(session.id);
+    this.#sessions.confirm(session.id);
+    return found.passwordHash;
   }
 
-  /** End a session. */
-  signOut(token: string | undefined): void {
-    if (token !== undefined) {
-      this.#store.deleteSession(this.#sessionHash(token));
+  /**
+   * Throw unless the password was given lately in this session.
+   * @throws HttpError with a code that makes the app ask for it.
+   */
+  requireConfirmed({ session }: SignedIn): void {
+    if (!this.#sessions.isConfirmed(session)) {
+      throw new HttpError(
+        403,
+        "confirmPassword",
+        "Enter your password to go on",
+      );
     }
   }
 
-  /** Remove expired sessions, and failures too old to count. */
+  /**
+   * Change the password, and sign out everywhere else.
+   * @returns The session to go on with, and how many others ended.
+   * @throws HttpError when the current one is wrong or the new one is not acceptable.
+   */
+  async changePassword(
+    signedIn: SignedIn,
+    current: string,
+    next: string,
+    place: Place,
+  ): Promise<NewSession & { readonly ended: number }> {
+    const { user, session } = signedIn;
+    const before = await this.confirm(signedIn, current);
+    if (next.normalize("NFC") === current.normalize("NFC")) {
+      throw new HttpError(
+        400,
+        "badRequest",
+        "The new password is the same as the current one",
+      );
+    }
+    requireGoodPassword(next, user.name);
+    const hash = await this.#passwords.hash(next);
+    return this.#noting(user.id, "passwordChanged", place, () => {
+      this.#requireStillThere(session);
+      if (!this.#store.replacePassword(user.id, before, hash)) {
+        throw new HttpError(
+          409,
+          "conflict",
+          "The password was changed somewhere else just now",
+        );
+      }
+      return { ...this.#sessions.endOthers(session), user };
+    });
+  }
+
+  /** Throw when a session ended while something slow was going on in it. */
+  #requireStillThere({ userId, id }: SessionRecord): void {
+    const now = this.#clock.now().toISOString();
+    if (!this.#store.sessions(userId, now).some((one) => one.id === id)) {
+      throw new HttpError(401, "unauthorized", "Sign in to continue");
+    }
+  }
+
+  /** Sign another device out. */
+  endDevice({ user }: SignedIn, id: string): void {
+    // Its own name, not that of the one that ended it, is what the list has to say.
+    const place = this.#sessions.placeOf(user.id, id);
+    this.#noting(user.id, "deviceEnded", place, () => {
+      this.#sessions.end(user.id, id);
+    });
+  }
+
+  /** Sign out everywhere but here; returns the session to go on with. */
+  endOthers(
+    { user, session }: SignedIn,
+    place: Place,
+  ): NewSession & { readonly ended: number } {
+    return this.#noting(user.id, "othersEnded", place, () => ({
+      ...this.#sessions.endOthers(session),
+      user,
+    }));
+  }
+
+  /** Remove expired sessions, and failures and events too old to count. */
   cleanUp(): void {
-    for (const key of [...this.#failures.keys()]) {
-      this.#recentFailures(key);
+    for (const attempts of [
+      this.#byPair,
+      this.#byNetwork,
+      this.#byName,
+      this.#bySession,
+    ]) {
+      attempts.cleanUp();
     }
-    this.#store.deleteExpiredSessions(this.#clock.now().toISOString());
+    this.#sessions.cleanUp();
+    this.#log.cleanUp();
   }
 }

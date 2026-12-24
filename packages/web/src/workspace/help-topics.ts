@@ -1,0 +1,92 @@
+/** @file What the Help page explains, which only that page needs. */
+
+/** A part of Help about one feature. */
+export interface HelpTopic {
+  readonly id: string;
+  readonly title: string;
+  readonly points: readonly string[];
+}
+
+/** What Waymark does, besides the task line, filters, and keys. */
+export const HELP_TOPICS: readonly HelpTopic[] = [
+  {
+    id: "tasks",
+    title: "Working with Tasks",
+    points: [
+      "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
+      "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
+      "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
+      "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
+      "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
+      "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
+    ],
+  },
+  {
+    id: "organizing",
+    title: "Projects, Sections, and Labels",
+    points: [
+      "A project holds tasks and can have sections. It can also hold other projects: choose Add a project inside under More, or Inside to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
+      "Labels cut across projects. Press one in Manage to see every task that has it.",
+      "Manage has every project, filter, and label, one list at a time. Add, rename, and arrange them there, mark favorites with the star, or select several to favorite, archive, or delete them together. A box over each list puts it in the sidebar.",
+      "The library, in Manage, has finished and deleted tasks, history, and templates.",
+      "The headings in the sidebar fold away what is under them.",
+      "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
+      "Edit as text, also under More, changes a whole list line by line. Pasting several lines where you add a task adds them all.",
+    ],
+  },
+  {
+    id: "views",
+    title: "Views and Layouts",
+    points: [
+      "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
+      "Drag a task to reorder it, or into another section, day, or column.",
+      "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
+      "The Inbox, Today, Upcoming, Everything, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
+    ],
+  },
+  {
+    id: "reminders",
+    title: "Reminders and Notifications",
+    points: [
+      "A task with a time reminds you 30 minutes before. Change that or turn it off in Settings, under Notifications.",
+      "That is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
+      "A reminder can be snoozed, and stays in the list until you dismiss it.",
+    ],
+  },
+  {
+    id: "sharing",
+    title: "Sharing and Teams",
+    points: [
+      "The owner of this server invites people in Settings, under People.",
+      "Share, at the top of a project, lets someone edit, comment, or only look.",
+      "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
+    ],
+  },
+  {
+    id: "more",
+    title: "Templates, History, and Progress",
+    points: [
+      "Templates start a project from a list you use often. Their dates count from the first day you choose.",
+      "History shows who did what and when, for everything or for one project or task.",
+      "Progress counts what you finish against goals, if you want it. It stays hidden until you turn it on: press Search and choose Progress.",
+    ],
+  },
+  {
+    id: "security",
+    title: "Your Account",
+    points: [
+      "Settings has a Security part: change your password, see every device that is signed in, and sign out the ones you no longer use.",
+      "Recent Activity lists sign-ins and wrong passwords. A sign-in from somewhere new is also sent to your other devices and your email address.",
+      "Making a token, webhook, calendar link, or invite asks for your password again if you have not given it lately.",
+    ],
+  },
+  {
+    id: "data",
+    title: "Your Data and Other Programs",
+    points: [
+      "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
+      "Your Data, in Settings, has an export of everything, imports from other task managers, and the server's daily backups.",
+      "Integrations, in Settings, has API tokens, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
+    ],
+  },
+];

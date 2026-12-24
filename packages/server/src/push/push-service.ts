@@ -4,7 +4,7 @@ import { isIP } from "node:net";
 
 import type { Clock } from "../shared/clock.js";
 import { HttpError } from "../shared/errors.js";
-import type { SqliteStore } from "../store/index.js";
+import type { SessionRecord, SqliteStore } from "../store/index.js";
 
 /** Where a browser asked for pushes to go, and the keys that encrypt them. */
 export interface PushSubscription {
@@ -46,8 +46,19 @@ export interface PushSender {
 
 const KEYS = "push.keys";
 
+/** What a device gets instead of a reminder once its session is over, so that they do not just stop. */
+const SIGNED_OUT: PushMessage = {
+  title: "Open Waymark to Keep Getting Reminders",
+  body: "This device is signed out.",
+  taskId: null,
+  tag: "signed-out",
+};
+
 /** The most devices one user can register. */
 const MAX_DEVICES = 20;
+
+/** The session a device signed in with: when it ends, so do its pushes. */
+type PushOwner = Pick<SessionRecord, "id" | "userId">;
 
 /** True for an https address on a public-looking host name, which every push service uses. */
 function isPushEndpoint(endpoint: string): boolean {
@@ -112,12 +123,12 @@ export class PushService {
    * Register a device, or update it if it is already known.
    * @throws HttpError when the address is not a push service or there are too many devices.
    */
-  subscribe(userId: string, subscription: PushSubscription): void {
+  subscribe({ id, userId }: PushOwner, subscription: PushSubscription): void {
     if (!isPushEndpoint(subscription.endpoint)) {
       throw new HttpError(400, "badRequest", "Not a push service address");
     }
     const others = this.#store
-      .pushSubscriptions(userId)
+      .pushSubscriptions(userId, this.#clock.now().toISOString())
       .filter((known) => known.endpoint !== subscription.endpoint);
     if (others.length >= MAX_DEVICES) {
       throw new HttpError(
@@ -128,9 +139,23 @@ export class PushService {
     }
     this.#store.putPushSubscription(
       userId,
+      id,
       subscription,
       this.#clock.now().toISOString(),
     );
+  }
+
+  /**
+   * Register a browser that has notifications on already, after someone signed in on it.
+   * @returns False when they were not turned on for this person, as far as the server knows.
+   */
+  renew(owner: PushOwner, subscription: PushSubscription): boolean {
+    const user = this.#store.pushUser(subscription.endpoint);
+    if (user !== owner.userId) {
+      return false;
+    }
+    this.subscribe(owner, subscription);
+    return true;
   }
 
   /** Forget a user's device. */
@@ -139,21 +164,32 @@ export class PushService {
   }
 
   /**
-   * Push a message to every device of a user, forgetting devices that are gone.
+   * Push a message to every device of a user, forgetting devices that are gone. One whose session
+   * is over gets nothing but a last word that says so.
    * @returns The failures, as messages that never include the device's address.
    */
   async send(userId: string, message: PushMessage): Promise<string[]> {
-    const devices = this.#store.pushSubscriptions(userId);
+    const devices = this.#store.pushSubscriptions(
+      userId,
+      this.#clock.now().toISOString(),
+    );
     if (devices.length === 0) {
       return [];
     }
     const keys = this.#keys();
-    const payload = JSON.stringify(message);
     const results = await Promise.allSettled(
       devices.map(async (device) => {
-        const outcome = await this.#sender.send(device, payload, keys);
+        const { endpoint, p256dh, auth, signedIn } = device;
+        const payload = JSON.stringify(signedIn ? message : SIGNED_OUT);
+        const outcome = await this.#sender.send(
+          { endpoint, p256dh, auth },
+          payload,
+          keys,
+        );
         if (outcome === "gone") {
-          this.unsubscribe(userId, device.endpoint);
+          this.#store.deleteStaleSubscription(device);
+        } else if (!signedIn) {
+          this.#store.silenceSubscription(device);
         }
       }),
     );

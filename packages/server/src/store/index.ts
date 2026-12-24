@@ -10,6 +10,7 @@ export {
   type MailAddressRecord,
   type PushRecord,
   type EntityRow,
+  type SecurityEventRecord,
   type SessionRecord,
   type TokenRecord,
   type WebhookRecord,

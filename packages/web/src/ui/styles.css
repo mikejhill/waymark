@@ -4320,3 +4320,43 @@ ul.left-out li {
     transform: translateX(20px);
   }
 }
+
+/* A password: the button that shows it sits in the end of the field. */
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  width: 100%;
+  padding-inline-end: 64px;
+}
+
+.password-field button {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  height: var(--control);
+}
+
+.confirm-password {
+  max-width: 420px;
+  margin-block: var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--accent);
+}
+
+.confirm-password p {
+  margin: 0;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+/* In Settings a list starts where the text above it does. */
+.settings .templates {
+  padding-inline-start: 0;
+}

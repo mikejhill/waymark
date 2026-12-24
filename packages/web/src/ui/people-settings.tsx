@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.js";
 import { addTeam } from "../workspace/index.js";
+import { problemText, useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { openTeam } from "./team-actions.js";
@@ -13,9 +14,12 @@ function PersonRow(props: {
   readonly person: Person;
   readonly self: boolean;
   readonly removable: boolean;
-  readonly onRemove: () => void;
+  readonly onRemove: () => Promise<void>;
+  readonly onError: (error: unknown) => void;
 }): ReactElement {
   const [asking, setAsking] = useState(false);
+  // Its own, so that the password that is asked for can only be for this person.
+  const { confirmed, form } = useConfirmation();
   const { person } = props;
   return (
     <li>
@@ -24,40 +28,43 @@ function PersonRow(props: {
         {props.self ? <span className="hint"> (You)</span> : null}
         {person.owner ? <span className="hint"> Owner</span> : null}
       </span>
-      {asking ? (
-        <span className="person-confirm">
-          <span className="hint">
-            This deletes their account and tasks for good.
+      {form ??
+        (asking ? (
+          <span className="person-confirm">
+            <span className="hint">
+              This deletes their account and tasks for good.
+            </span>
+            <button
+              type="button"
+              className="quiet small"
+              onClick={() => {
+                setAsking(false);
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="small danger"
+              onClick={() => {
+                confirmed(props.onRemove).catch(props.onError);
+              }}
+            >
+              Remove {person.name}
+            </button>
           </span>
+        ) : props.removable ? (
           <button
             type="button"
             className="quiet small"
+            aria-label={`Remove ${person.name}…`}
             onClick={() => {
-              setAsking(false);
+              setAsking(true);
             }}
           >
-            Cancel
+            Remove…
           </button>
-          <button
-            type="button"
-            className="small danger"
-            onClick={props.onRemove}
-          >
-            Remove {person.name}
-          </button>
-        </span>
-      ) : props.removable ? (
-        <button
-          type="button"
-          className="quiet small"
-          aria-label={`Remove ${person.name}…`}
-          onClick={() => {
-            setAsking(true);
-          }}
-        >
-          Remove…
-        </button>
-      ) : null}
+        ) : null)}
     </li>
   );
 }
@@ -127,10 +134,11 @@ function NewTeam(): ReactElement {
 /** Everyone with an account on this server. */
 export function PeopleSettings(): ReactElement {
   const { user, people } = useController();
+  const { confirmed, form } = useConfirmation();
   const [list, setList] = useState<readonly Person[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fail = useCallback((problem: unknown) => {
-    setError(problem instanceof Error ? problem.message : "Try again.");
+    setError(problemText(problem));
   }, []);
   const load = useCallback(() => {
     people.list().then(setList, fail);
@@ -145,14 +153,16 @@ export function PeopleSettings(): ReactElement {
             person={person}
             self={person.id === user.id}
             removable={user.owner && !person.owner}
-            onRemove={() => {
-              people.remove(person.id).then(load, fail);
-            }}
+            onRemove={() => people.remove(person.id).then(load)}
+            onError={fail}
           />
         ))}
       </ul>
       {user.owner ? (
-        <Invite invite={people.invite} onError={fail} />
+        <>
+          {form}
+          <Invite invite={() => confirmed(people.invite)} onError={fail} />
+        </>
       ) : (
         <p className="hint">The owner can invite more people.</p>
       )}

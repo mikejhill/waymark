@@ -135,14 +135,26 @@ const backups = new BackupService(
     });
   },
 );
-const auth = new AuthService(
-  store,
-  systemClock,
-  (userId) => {
+const auth = new AuthService(store, systemClock, {
+  initialize: (userId) => {
     workspace.initialize(userId);
   },
-  config.secureCookies,
-);
+  overHttps: config.secureCookies,
+  sendAlert: (userId, { title, body }) => {
+    const failed = (error: unknown): void => {
+      logger.log("error", "Could not send an alert", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    };
+    push
+      .send(userId, { title, body, taskId: null, tag: title })
+      .then((failures) => {
+        failures.forEach(failed);
+      })
+      .catch(failed);
+    mail.alert(userId, title, body).catch(failed);
+  },
+});
 
 const housekeeping = (): void => {
   auth.cleanUp();

@@ -1,5 +1,6 @@
 /** @file Unit tests for configuration, passwords, logging, and persistent storage. */
 
+import { scryptSync } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,16 +8,26 @@ import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  AuthService,
-  hashPassword,
-  verifyPassword,
-} from "../src/auth/index.js";
+import { AuthService } from "../src/auth/index.js";
 import { DiskBlobs } from "../src/files/index.js";
 import { ConfigError, loadConfig } from "../src/shared/config.js";
 import { HttpError } from "../src/shared/errors.js";
 import { Logger } from "../src/shared/logger.js";
 import { SqliteStore } from "../src/store/index.js";
+
+const HERE = { address: "192.0.2.1", device: "Firefox on Linux" };
+
+/** Takes back what the update to 1.7 added to the database. */
+const UNDO_SECURITY = `
+  DROP INDEX sessions_by_id;
+  DROP INDEX sessions_by_user;
+  ALTER TABLE sessions DROP COLUMN id;
+  ALTER TABLE sessions DROP COLUMN last_seen_at;
+  ALTER TABLE sessions DROP COLUMN confirmed_at;
+  ALTER TABLE sessions DROP COLUMN address;
+  ALTER TABLE sessions DROP COLUMN device;
+  ALTER TABLE push_subscriptions DROP COLUMN session_id;
+  DROP TABLE security_events;`;
 
 describe("configuration", () => {
   it("uses defaults", () => {
@@ -127,16 +138,6 @@ describe("configuration", () => {
   });
 });
 
-describe("passwords", () => {
-  it("verifies the right password only", async () => {
-    const hash = await hashPassword("correct horse battery");
-    expect(hash).toMatch(/^scrypt\$32768\$8\$1\$/);
-    expect(await verifyPassword("correct horse battery", hash)).toBe(true);
-    expect(await verifyPassword("wrong", hash)).toBe(false);
-    expect(await verifyPassword("anything", "md5$abc")).toBe(false);
-  });
-});
-
 describe("logging and errors", () => {
   it("writes one JSON line per event", () => {
     const lines: string[] = [];
@@ -194,15 +195,13 @@ describe("storage", () => {
     first.putEntity("u1", { kind: "label", id: "l1", rev: 1, data: null }, now);
     first.close();
     const db = new DatabaseSync(path.join(dir, "waymark.db"));
-    const version = Number(
-      db.prepare("PRAGMA user_version").get()?.["user_version"],
-    );
-    db.exec(`DROP INDEX commands_by_time;
+    db.exec(`${UNDO_SECURITY}
+      DROP INDEX commands_by_time;
       DROP INDEX entities_by_removal;
       ALTER TABLE commands DROP COLUMN at;
       ALTER TABLE entities DROP COLUMN removed_at;
       ALTER TABLE users DROP COLUMN forgotten_rev;
-      PRAGMA user_version = ${String(version - 1)};`);
+      PRAGMA user_version = 12;`);
     db.close();
 
     const second = new SqliteStore(dir);
@@ -214,6 +213,81 @@ describe("storage", () => {
       second.forgetBefore(new Date(Date.now() + 60_000).toISOString()),
     ).toBe(2);
     expect(second.forgottenRev("u1")).toBe(1);
+    second.close();
+  });
+
+  it("keeps people signed in and their passwords working across the update to 1.7", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
+    const clock = { now: () => new Date("2026-12-17T09:00:00.000Z") };
+    const service = (store: SqliteStore): AuthService =>
+      new AuthService(store, clock, {
+        initialize: () => undefined,
+        overHttps: true,
+        sendAlert: () => undefined,
+      });
+    const first = new SqliteStore(dir);
+    const { token, user } = await service(first).setup(
+      "Mika",
+      "correct horse battery",
+      HERE,
+    );
+    first.close();
+    // As version 1.6 left it: an scrypt hash, and none of what 1.7 added.
+    const salt = Buffer.from("0123456789abcdef");
+    const key = scryptSync("short pass", salt, 32, {
+      N: 32_768,
+      r: 8,
+      p: 1,
+      maxmem: 128 * 1024 * 1024,
+    });
+    const db = new DatabaseSync(path.join(dir, "waymark.db"));
+    db.exec(`${UNDO_SECURITY} PRAGMA user_version = 13;`);
+    db.prepare(
+      "INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES ('e', ?, 'k', 'a', '')",
+    ).run(user.id);
+    db.prepare("UPDATE users SET password_hash = ?").run(
+      `scrypt$32768$8$1$${salt.toString("base64url")}$${key.toString("base64url")}`,
+    );
+    db.close();
+
+    const second = new SqliteStore(dir);
+    const auth = service(second);
+    const session = auth.authenticate(token, HERE);
+    expect(session?.user).toEqual(user);
+    // Nothing says when the password was last given in it.
+    expect(() => {
+      if (session !== null) {
+        auth.requireConfirmed(session);
+      }
+    }).toThrow("Enter your password to go on");
+    expect(second.sessions(user.id, "2026-12-17")).toMatchObject([
+      { ...HERE, lastSeenAt: "2026-12-17T09:00:00.000Z" },
+    ]);
+    await expect(auth.signIn("Mika", "wrong pass", HERE)).rejects.toThrow();
+    expect(second.findUser({ name: "Mika" })?.passwordHash).toMatch(/^scrypt/);
+    // Shorter than a new one may be, but it was fine then.
+    await auth.signIn("Mika", "short pass", HERE);
+    expect(second.findUser({ name: "Mika" })?.passwordHash).toMatch(
+      /^argon2id\$65536\$3\$4\$/,
+    );
+    const again = await auth.signIn("Mika", "short pass", HERE);
+
+    // Reminders go on, until a device is signed out that may be the one they go to.
+    const reached = (): boolean[] =>
+      second
+        .pushSubscriptions(user.id, "2026-12-17")
+        .map(({ signedIn }) => signedIn);
+    expect(reached()).toEqual([true]);
+    expect(
+      second
+        .pushSubscriptions(user.id, "2028-01-01")
+        .map((one) => one.signedIn),
+    ).toEqual([false]);
+    const here = auth.authenticate(again.token, HERE);
+    if (here !== null && session !== null) {
+      auth.endDevice(here, session.session.id);
+    }
+    expect(reached()).toEqual([false]);
     second.close();
   });
 
@@ -257,10 +331,18 @@ describe("sessions", () => {
     const store = new SqliteStore(":memory:");
     const clock = { now: () => new Date("2026-12-17T12:00:00Z") };
     const service = (overHttps: boolean): AuthService =>
-      new AuthService(store, clock, () => undefined, overHttps);
-    const { token } = await service(false).setup("Mika", "a long password");
-    expect(service(false).authenticate(token)?.name).toBe("Mika");
-    expect(service(true).authenticate(token)).toBeNull();
+      new AuthService(store, clock, {
+        initialize: () => undefined,
+        overHttps,
+        sendAlert: () => undefined,
+      });
+    const { token } = await service(false).setup(
+      "Mika",
+      "correct horse battery",
+      HERE,
+    );
+    expect(service(false).authenticate(token, HERE)?.user.name).toBe("Mika");
+    expect(service(true).authenticate(token, HERE)).toBeNull();
     store.close();
   });
 });

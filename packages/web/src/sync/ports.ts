@@ -22,6 +22,35 @@ export interface SessionUser {
 /** Someone with an account on the server. */
 export type Person = SessionUser;
 
+/** A device that is signed in. */
+export interface Device {
+  readonly id: string;
+  /** The browser and system, such as "Firefox on Windows"; empty when they are not known. */
+  readonly device: string;
+  /** Where it was last used from; empty when that is not known. */
+  readonly address: string;
+  readonly createdAt: string;
+  readonly lastSeenAt: string;
+  /** True for this one. */
+  readonly current: boolean;
+}
+
+/** Something that happened to the account's security. */
+export interface SecurityEvent {
+  readonly at: string;
+  readonly event: string;
+  readonly device: string;
+  readonly address: string;
+}
+
+/** What the Security screen shows. */
+export interface SecurityReport {
+  /** This one first, then the last used. */
+  readonly devices: readonly Device[];
+  /** Newest first. */
+  readonly events: readonly SecurityEvent[];
+}
+
 /** What a token may do. */
 export type TokenAccess = "read" | "write";
 
@@ -166,6 +195,8 @@ export interface PushRegistration {
 export interface Transport {
   /** Who is signed in, and whether the server needs setup. Gives up after `patience` milliseconds. */
   session(patience: number): Promise<SessionInfo>;
+  /** Whether the account of this tab is still the one that is signed in. */
+  isSignedIn(): Promise<boolean>;
   /** Go on as someone who was signed in, without asking the server. */
   resume(user: SessionUser): void;
   /** Create the owner account. */
@@ -186,6 +217,8 @@ export interface Transport {
   pushKey(): Promise<string>;
   /** Send this account's reminders to a device. */
   pushSubscribe(registration: PushRegistration): Promise<void>;
+  /** Go on sending to a device whose notifications are on; returns false when they are someone else's. */
+  pushRenew(registration: PushRegistration): Promise<boolean>;
   /** Stop sending to a device. */
   pushUnsubscribe(endpoint: string): Promise<void>;
   /** Push a test message to the account's devices. */
@@ -200,6 +233,16 @@ export interface Transport {
   feedCreate(): Promise<string>;
   /** Stop the feed link from working. */
   feedRemove(): Promise<void>;
+  /** The devices that are signed in, and what happened lately. */
+  security(): Promise<SecurityReport>;
+  /** Give the password again, before a step that needs it. */
+  confirmPassword(password: string): Promise<void>;
+  /** Change the password; returns how many other devices that signed out. */
+  changePassword(current: string, next: string): Promise<number>;
+  /** Sign another device out. */
+  endSession(id: string): Promise<void>;
+  /** Sign out everywhere else; returns how many devices that were. */
+  endOtherSessions(): Promise<number>;
   /** The account's API tokens, oldest first. */
   tokens(): Promise<readonly ApiToken[]>;
   /** Make an API token; returns its secret. */
@@ -278,10 +321,10 @@ export interface SnapshotStorage {
   /** Forget lost changes that the user has seen. */
   forget(userId: string, ids: readonly string[]): Promise<void>;
   /**
-   * Remove what the account has here, unless changes still wait, such as ones made in another
-   * tab: then it stays until the account signs in again.
+   * Remove an account's copy of the server's data, or everyone's when given null. Changes that
+   * still wait, such as ones made in another tab, stay until the account signs in again.
    */
-  clear(userId: string): Promise<void>;
+  clear(userId: string | null): Promise<void>;
 }
 
 /** Remembers on the device who is signed in, for opening without a connection. */

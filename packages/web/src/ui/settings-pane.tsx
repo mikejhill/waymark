@@ -15,6 +15,7 @@ import { GeneralSettings } from "./general-settings.js";
 import { MailInSettings } from "./mail-in-settings.js";
 import { PeopleSettings } from "./people-settings.js";
 import { ReminderSettings } from "./reminder-settings.js";
+import { SecuritySettings } from "./security-settings.js";
 import { TokenSettings } from "./token-settings.js";
 import { WebhookSettings } from "./webhook-settings.js";
 
@@ -37,6 +38,8 @@ function Content(props: SettingsPaneProps): ReactElement {
       return <AppearanceSettings state={state} />;
     case "notifications":
       return <ReminderSettings state={state} />;
+    case "security":
+      return <SecuritySettings />;
     case "people":
       return <PeopleSettings />;
     case "data":
