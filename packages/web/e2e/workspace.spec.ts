@@ -4016,30 +4016,38 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
   ).toBeVisible();
   const scrolled = (): Promise<number> =>
     page.evaluate(() => document.querySelector("main.view")?.scrollTop ?? 0);
+  await expect(page.getByText("Sow Fennel")).toBeAttached();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("PageDown");
-  expect(await scrolled()).toBeGreaterThan(0);
+  await expect.poll(scrolled).toBeGreaterThan(0);
   await page.keyboard.press("PageUp");
   await page.keyboard.press("Home");
-  expect(await scrolled()).toBe(0);
+  await expect.poll(scrolled).toBe(0);
 
   await page.keyboard.press("m");
   await expect(
     page.getByRole("button", { name: "Favorite", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("button", { name: "Set as home" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await blur(page);
+  const home = page.getByRole("button", { name: "Set as home" });
+  await expect(home).toBeFocused();
+  // A closed menu gives the focus back to its button a moment later.
+  const close = async (card: Locator): Promise<void> => {
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(page.locator("button:focus")).toHaveCount(1);
+    await blur(page);
+  };
+  await close(home);
   await page.keyboard.press("v");
-  await expect(
-    page.getByRole("group", { name: "Display Options" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await blur(page);
+  const display = page.getByRole("group", { name: "Display Options" });
+  await expect(display).toBeVisible();
+  await close(display);
   await page.keyboard.press("j");
+  await expect(page.locator(".view [aria-current=true]")).toHaveCount(1);
   await page.keyboard.press(".");
   const menu = page.getByRole("group", { name: "Task", exact: true });
-  await expect(menu).toBeVisible();
+  await expect(menu).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(menu.getByRole("button", { name: "Delete" })).toBeFocused();
   await page.keyboard.press("Enter");
