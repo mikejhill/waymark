@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.0](https://github.com/mikejhill/waymark/compare/v1.6.0...v1.7.0) (2026-12-24)
+
+
+### Features
+
+* add password resets and expiring tokens ([#92](https://github.com/mikejhill/waymark/issues/92)) ([2bd6ef4](https://github.com/mikejhill/waymark/commit/2bd6ef4dd0b305b314c3d83ad04d23ed9c3cfa4d))
+* add two-step sign-in ([#91](https://github.com/mikejhill/waymark/issues/91)) ([aecd8d7](https://github.com/mikejhill/waymark/commit/aecd8d779d513f030b4258f755b854665ca7a618))
+* protect accounts and show their devices ([#89](https://github.com/mikejhill/waymark/issues/89)) ([a21e585](https://github.com/mikejhill/waymark/commit/a21e585ae34e6ef5fb4c82db8d89a00ba7696157))
+
 ## [1.6.0](https://github.com/mikejhill/waymark/compare/v1.5.0...v1.6.0) (2026-12-23)
 
 
