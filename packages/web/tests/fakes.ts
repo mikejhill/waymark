@@ -17,6 +17,7 @@ import {
   type ChangeSet,
   type Seen,
   type PushRegistration,
+  type SecurityReport,
   type SendResult,
   type NewSession,
   type SessionInfo,
@@ -143,6 +144,42 @@ export class FakeServer implements Transport {
       user: { id: "u1", name: "Sam", owner: true },
       expiresAt: "2099-01-01T00:00:00.000Z",
     });
+  }
+
+  /** Whether the session is still there. */
+  isSignedIn(): Promise<boolean> {
+    return Promise.resolve(!this.signedOut);
+  }
+
+  /** The device that asks, and nothing that happened. */
+  security(): Promise<SecurityReport> {
+    return Promise.resolve({ devices: [], events: [] });
+  }
+
+  /** Any password is right. */
+  confirmPassword(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Nobody else is signed in. */
+  changePassword(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
+  /** Nobody else is signed in. */
+  endSession(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Nobody else is signed in. */
+  endOtherSessions(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
+  /** Remember a device again. */
+  async pushRenew(registration: PushRegistration): Promise<boolean> {
+    await this.pushSubscribe(registration);
+    return true;
   }
 
   /** The session is always the same. */

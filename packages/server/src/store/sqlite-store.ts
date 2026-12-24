@@ -18,10 +18,27 @@ export interface UserRecord {
   readonly owner: boolean;
 }
 
-/** A stored session. */
+/** A stored session: one device that is signed in. The token is stored only as a hash. */
 export interface SessionRecord {
+  readonly id: string;
   readonly userId: string;
+  readonly createdAt: string;
   readonly expiresAt: string;
+  readonly lastSeenAt: string;
+  /** When the password was last given in it; empty when that was before this was kept. */
+  readonly confirmedAt: string;
+  /** Where it was last used from; empty until it is used after an update from before 1.7. */
+  readonly address: string;
+  /** The browser and system, in words. */
+  readonly device: string;
+}
+
+/** Something that happened to an account's security; the auth feature has the names. */
+export interface SecurityEventRecord {
+  readonly at: string;
+  readonly event: string;
+  readonly address: string;
+  readonly device: string;
 }
 
 /** A stored API token, without its secret. */
@@ -90,6 +107,17 @@ export interface PushRecord {
   readonly endpoint: string;
   readonly p256dh: string;
   readonly auth: string;
+}
+
+/** The session of a device that was told that its session is over. */
+const TOLD = "told";
+
+/** A device that push notifications can go to. */
+export interface SubscriptionRecord extends PushRecord {
+  /** Null when it was subscribed before sessions were remembered with it. */
+  readonly sessionId: string | null;
+  /** Whether the session it belongs to goes on. */
+  readonly signedIn: boolean;
 }
 
 /** A stored history entry; its event and kind are text the history service wrote. */
@@ -266,6 +294,26 @@ const MIGRATIONS: readonly string[] = [
    UPDATE entities SET removed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE data IS NULL;
    CREATE INDEX entities_by_removal ON entities (removed_at) WHERE removed_at IS NOT NULL;
    ALTER TABLE users ADD COLUMN forgotten_rev INTEGER NOT NULL DEFAULT 0;`,
+  // Sessions from before go on; they learn their device and address when they are next used.
+  `ALTER TABLE sessions ADD COLUMN id TEXT NOT NULL DEFAULT '';
+   ALTER TABLE sessions ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT '';
+   ALTER TABLE sessions ADD COLUMN confirmed_at TEXT NOT NULL DEFAULT '';
+   ALTER TABLE sessions ADD COLUMN address TEXT NOT NULL DEFAULT '';
+   ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT '';
+   UPDATE sessions SET id = lower(hex(randomblob(16))), last_seen_at = created_at;
+   CREATE UNIQUE INDEX sessions_by_id ON sessions (id);
+   CREATE INDEX sessions_by_user ON sessions (user_id);
+   ALTER TABLE push_subscriptions ADD COLUMN session_id TEXT;
+   CREATE TABLE security_events (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     at TEXT NOT NULL,
+     event TEXT NOT NULL,
+     address TEXT NOT NULL,
+     device TEXT NOT NULL
+   );
+   CREATE INDEX security_events_by_user ON security_events (user_id, seq);
+   CREATE INDEX security_events_by_time ON security_events (at);`,
 ];
 
 /** Read a string column. */
@@ -297,6 +345,20 @@ function userOf(row: Record<string, SQLOutputValue>): UserRecord {
     createdAt: text(row, "created_at"),
     rev: integer(row, "rev"),
     owner: integer(row, "owner") === 1,
+  };
+}
+
+/** Read a session. */
+function sessionOf(row: Record<string, SQLOutputValue>): SessionRecord {
+  return {
+    id: text(row, "id"),
+    userId: text(row, "user_id"),
+    createdAt: text(row, "created_at"),
+    expiresAt: text(row, "expires_at"),
+    lastSeenAt: text(row, "last_seen_at"),
+    confirmedAt: text(row, "confirmed_at"),
+    address: text(row, "address"),
+    device: text(row, "device"),
   };
 }
 
@@ -352,7 +414,8 @@ export class SqliteStore {
     if (dataDir === ":memory:") {
       this.#db = new DatabaseSync(":memory:");
     } else {
-      mkdirSync(dataDir, { recursive: true });
+      // Password hashes and everyone's tasks are in there, so a new one is for its owner only.
+      mkdirSync(dataDir, { recursive: true, mode: 0o700 });
       this.#db = new DatabaseSync(path.join(dataDir, "waymark.db"));
       this.#db.exec("PRAGMA journal_mode = WAL");
     }
@@ -470,6 +533,16 @@ export class SqliteStore {
     return row === undefined ? null : userOf(row);
   }
 
+  /** Replace a user's password hash unless it changed meanwhile; returns whether it did not. */
+  replacePassword(userId: string, from: string, to: string): boolean {
+    const { changes } = this.#db
+      .prepare(
+        "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?",
+      )
+      .run(to, userId, from);
+    return Number(changes) > 0;
+  }
+
   /** Set a user's current revision. */
   setUserRev(userId: string, rev: number): void {
     this.#db.prepare("UPDATE users SET rev = ? WHERE id = ?").run(rev, userId);
@@ -523,39 +596,168 @@ export class SqliteStore {
   // ------------------------------------------------------------ sessions
 
   /** Store a session by the hash of its token. */
-  insertSession(
-    tokenHash: string,
-    userId: string,
-    createdAt: string,
-    expiresAt: string,
-  ): void {
+  insertSession(tokenHash: string, session: SessionRecord): void {
     this.#db
       .prepare(
-        "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+        `INSERT INTO sessions (token_hash, id, user_id, created_at, expires_at,
+           last_seen_at, confirmed_at, address, device)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(tokenHash, userId, createdAt, expiresAt);
+      .run(
+        tokenHash,
+        session.id,
+        session.userId,
+        session.createdAt,
+        session.expiresAt,
+        session.lastSeenAt,
+        session.confirmedAt,
+        session.address,
+        session.device,
+      );
   }
 
   /** Find a session by the hash of its token. */
   findSession(tokenHash: string): SessionRecord | null {
     const row = this.#db
-      .prepare("SELECT user_id, expires_at FROM sessions WHERE token_hash = ?")
+      .prepare("SELECT * FROM sessions WHERE token_hash = ?")
       .get(tokenHash);
-    return row === undefined
-      ? null
-      : { userId: text(row, "user_id"), expiresAt: text(row, "expires_at") };
+    return row === undefined ? null : sessionOf(row);
   }
 
-  /** Remove a session. */
-  deleteSession(tokenHash: string): void {
+  /** A user's sessions that are not over at `now`, last used first. */
+  sessions(userId: string, now: string): SessionRecord[] {
+    return this.#db
+      .prepare(
+        `SELECT * FROM sessions WHERE user_id = ? AND expires_at >= ?
+         ORDER BY last_seen_at DESC, rowid DESC`,
+      )
+      .all(userId, now)
+      .map(sessionOf);
+  }
+
+  /** Record when and from where a session was used. */
+  setSessionSeen(
+    id: string,
+    at: string,
+    { address, device }: Pick<SessionRecord, "address" | "device">,
+  ): void {
     this.#db
-      .prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .run(tokenHash);
+      .prepare(
+        "UPDATE sessions SET last_seen_at = ?, address = ?, device = ? WHERE id = ?",
+      )
+      .run(at, address, device, id);
+  }
+
+  /** Record when the password was given in a session. */
+  setSessionConfirmed(id: string, at: string): void {
+    this.#db
+      .prepare("UPDATE sessions SET confirmed_at = ? WHERE id = ?")
+      .run(at, id);
+  }
+
+  /** Give a session another token, by its hash. */
+  setSessionToken(id: string, tokenHash: string): void {
+    this.#db
+      .prepare("UPDATE sessions SET token_hash = ? WHERE id = ?")
+      .run(tokenHash, id);
+  }
+
+  /** Remove one of a user's sessions, and the notifications its device gets. */
+  deleteSession(userId: string, id: string): void {
+    this.#db
+      .prepare(
+        "DELETE FROM push_subscriptions WHERE user_id = ? AND session_id = ?",
+      )
+      .run(userId, id);
+    // One from before devices were told apart may be this one's. It is asked to open Waymark
+    // instead of getting reminders, which puts it right if it is another's.
+    this.#db
+      .prepare(
+        "UPDATE push_subscriptions SET session_id = '' WHERE user_id = ? AND session_id IS NULL",
+      )
+      .run(userId);
+    this.#db
+      .prepare("DELETE FROM sessions WHERE user_id = ? AND id = ?")
+      .run(userId, id);
+  }
+
+  /**
+   * Remove all of a user's sessions but one, and the notifications of every other device.
+   * @returns How many that were not over at `now` went.
+   */
+  deleteOtherSessions(userId: string, keepId: string, now: string): number {
+    this.#db
+      .prepare(
+        "DELETE FROM push_subscriptions WHERE user_id = ? AND session_id IS NOT ?",
+      )
+      .run(userId, keepId);
+    const live = this.sessions(userId, now).filter(({ id }) => id !== keepId);
+    this.#db
+      .prepare("DELETE FROM sessions WHERE user_id = ? AND id <> ?")
+      .run(userId, keepId);
+    return live.length;
   }
 
   /** Remove sessions that expired before `now`. */
   deleteExpiredSessions(now: string): void {
     this.#db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  }
+
+  // ------------------------------------------------------------ security events
+
+  /** Record something that happened to an account's security. */
+  insertSecurityEvent(userId: string, event: SecurityEventRecord): void {
+    this.#db
+      .prepare(
+        "INSERT INTO security_events (user_id, at, event, address, device) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(userId, event.at, event.event, event.address, event.device);
+  }
+
+  /** What happened to an account's security, newest first. */
+  securityEvents(userId: string, limit: number): SecurityEventRecord[] {
+    return this.#db
+      .prepare(
+        "SELECT * FROM security_events WHERE user_id = ? ORDER BY seq DESC LIMIT ?",
+      )
+      .all(userId, limit)
+      .map((row) => ({
+        at: text(row, "at"),
+        event: text(row, "event"),
+        address: text(row, "address"),
+        device: text(row, "device"),
+      }));
+  }
+
+  /** When something last happened to an account's security, or null. */
+  lastSecurityEvent(userId: string, event: string): string | null {
+    const row = this.#db
+      .prepare(
+        "SELECT at FROM security_events WHERE user_id = ? AND event = ? ORDER BY seq DESC LIMIT 1",
+      )
+      .get(userId, event);
+    return row === undefined ? null : text(row, "at");
+  }
+
+  /** Whether something ever happened to an account from an address with a device. */
+  hasSecurityEvent(
+    userId: string,
+    event: string,
+    { address, device }: Pick<SecurityEventRecord, "address" | "device">,
+  ): boolean {
+    return (
+      this.#db
+        .prepare(
+          `SELECT 1 FROM security_events
+           WHERE user_id = ? AND event = ? AND address = ? AND device = ? LIMIT 1`,
+        )
+        .get(userId, event, address, device) !== undefined
+    );
+  }
+
+  /** Remove what happened before a time. */
+  deleteSecurityEvents(before: string): void {
+    this.#db.prepare("DELETE FROM security_events WHERE at < ?").run(before);
   }
 
   // ------------------------------------------------------------ entities
@@ -834,30 +1036,56 @@ export class SqliteStore {
       .run(key, value);
   }
 
-  /** The devices of a user that get push notifications. */
-  pushSubscriptions(userId: string): PushRecord[] {
+  /**
+   * The devices of a user that get push notifications, and whether their session goes on at
+   * `now`. One without a session counts as signed in while its user is anywhere. Leaves out
+   * those that were told that theirs is over.
+   */
+  pushSubscriptions(userId: string, now: string): SubscriptionRecord[] {
     return this.#db
       .prepare(
-        "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
+        `SELECT endpoint, p256dh, auth, session_id, EXISTS (
+           SELECT 1 FROM sessions
+           WHERE sessions.user_id = subscribed.user_id AND expires_at >= ?
+             AND (id = session_id OR session_id IS NULL)
+         ) AS signed_in
+         FROM push_subscriptions AS subscribed
+         WHERE user_id = ? AND session_id IS NOT '${TOLD}'`,
       )
-      .all(userId)
+      .all(now, userId)
       .map((row) => ({
+        sessionId: nullableText(row, "session_id"),
+        signedIn: integer(row, "signed_in") === 1,
         endpoint: text(row, "endpoint"),
         p256dh: text(row, "p256dh"),
         auth: text(row, "auth"),
       }));
   }
 
-  /** Record a device; a device belongs to whoever subscribed on it last. */
-  putPushSubscription(userId: string, device: PushRecord, at: string): void {
+  /** Whose device this is, or null when it is not known. */
+  pushUser(endpoint: string): string | null {
+    const row = this.#db
+      .prepare("SELECT user_id FROM push_subscriptions WHERE endpoint = ?")
+      .get(endpoint);
+    return row === undefined ? null : text(row, "user_id");
+  }
+
+  /** Record a device and its session; a device belongs to whoever subscribed on it last. */
+  putPushSubscription(
+    userId: string,
+    sessionId: string,
+    device: PushRecord,
+    at: string,
+  ): void {
     this.#db
       .prepare(
-        `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO push_subscriptions (endpoint, user_id, session_id, p256dh, auth, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (endpoint) DO UPDATE SET
-           user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
+           user_id = excluded.user_id, session_id = excluded.session_id,
+           p256dh = excluded.p256dh, auth = excluded.auth`,
       )
-      .run(device.endpoint, userId, device.p256dh, device.auth, at);
+      .run(device.endpoint, userId, sessionId, device.p256dh, device.auth, at);
   }
 
   /** Forget a user's device. */
@@ -867,6 +1095,24 @@ export class SqliteStore {
         "DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?",
       )
       .run(userId, endpoint);
+  }
+
+  /** Send nothing more to a device, but remember whose it is, so that signing in there renews it. */
+  silenceSubscription({ endpoint, sessionId }: SubscriptionRecord): void {
+    this.#db
+      .prepare(
+        "UPDATE push_subscriptions SET session_id = ? WHERE endpoint = ? AND session_id IS ?",
+      )
+      .run(TOLD, endpoint, sessionId);
+  }
+
+  /** Forget a device, unless it was subscribed again with another session since it was read. */
+  deleteStaleSubscription({ endpoint, sessionId }: SubscriptionRecord): void {
+    this.#db
+      .prepare(
+        "DELETE FROM push_subscriptions WHERE endpoint = ? AND session_id IS ?",
+      )
+      .run(endpoint, sessionId);
   }
 
   // ------------------------------------------------------------ feeds

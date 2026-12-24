@@ -1,5 +1,7 @@
 # Security Policy
 
+To protect your own account, see [account security](docs/security.md).
+
 Report vulnerabilities privately through GitHub. Do not open a public issue, discussion, or pull request for a suspected vulnerability.
 
 ## Reporting a Vulnerability

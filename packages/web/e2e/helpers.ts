@@ -9,7 +9,13 @@ import {
 } from "@playwright/test";
 
 /** The test account; created by the first test that needs it on the fresh server. */
-export const ACCOUNT = { name: "e2e", password: "e2e-password-123" } as const;
+export const ACCOUNT = {
+  name: "e2e",
+  password: "quiet river lantern",
+} as const;
+
+/** The password of everyone who is invited. */
+export const GUEST_PASSWORD = "guest harbor window";
 
 /** The port of the server under test; mail and plain HTTP have the ones after it. */
 export const PORT = Number(process.env["WAYMARK_E2E_PORT"] ?? "8787");
@@ -25,7 +31,10 @@ export async function synced(page: Page): Promise<void> {
 const PLANNED_TODAY = /Write report|Lunch walk|High water|Slack water/;
 
 /** Create the account on a fresh server, or sign in to it, and wait for the workspace. */
-export async function signIn(page: Page): Promise<void> {
+export async function signIn(
+  page: Page,
+  account: { readonly name: string; readonly password: string } = ACCOUNT,
+): Promise<void> {
   const due = page
     .getByRole("alert")
     .filter({ hasText: "Reminder" })
@@ -34,8 +43,8 @@ export async function signIn(page: Page): Promise<void> {
     await due.getByRole("button", { name: "Dismiss" }).click();
   });
   await page.goto("/#/inbox");
-  await page.getByLabel("Name").fill(ACCOUNT.name);
-  await page.getByLabel("Password").fill(ACCOUNT.password);
+  await page.getByLabel("Name").fill(account.name);
+  await page.getByLabel("Password").fill(account.password);
   await page
     .getByRole("button", { name: /^(Create Account|Sign In)$/ })
     .click();
@@ -65,7 +74,7 @@ export async function invite(
   const guest = await context.newPage();
   await guest.goto(link);
   await guest.getByLabel("Name").fill(name);
-  await guest.getByLabel("Password").fill("guest-password-123");
+  await guest.getByLabel("Password").fill(GUEST_PASSWORD);
   await guest.getByRole("button", { name: "Create Account" }).click();
   await synced(guest);
   return { context, guest };
@@ -78,6 +87,7 @@ export async function settings(
     | "General"
     | "Appearance"
     | "Notifications"
+    | "Security"
     | "People"
     | "Your Data"
     | "Integrations",

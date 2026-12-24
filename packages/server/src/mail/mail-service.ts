@@ -91,6 +91,18 @@ export class MailService {
     });
   }
 
+  /** Email an alert about the account's security, if it has an address. */
+  async alert(userId: string, title: string, body: string): Promise<boolean> {
+    const to = emailOf(this.#workspace.state(userId));
+    return this.#sender === null || to === null
+      ? false
+      : this.#send(this.#sender, {
+          to,
+          subject: title,
+          text: this.#body([title, body], "#/settings/security"),
+        });
+  }
+
   /** How a message's subject starts, and its body. */
   #content(
     state: WorkspaceState,

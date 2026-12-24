@@ -16,6 +16,7 @@ import type { PushDevice } from "../push/index.js";
 import type {
   ApiToken,
   Person,
+  SecurityReport,
   SessionUser,
   TokenAccess,
   MailAddresses,
@@ -79,6 +80,20 @@ export interface WebhookActions {
   readonly create: (url: string, topics: readonly string[]) => Promise<string>;
   /** Remove a webhook, turn it back on, or post a test message to it. */
   readonly act: (id: string, action: WebhookAction) => Promise<void>;
+}
+
+/** What the app can do to protect the account. */
+export interface SecurityActions {
+  /** The devices that are signed in, and what happened lately. */
+  readonly report: () => Promise<SecurityReport>;
+  /** Give the password again, before a step that needs it. */
+  readonly confirm: (password: string) => Promise<void>;
+  /** Change the password; returns how many other devices that signed out. */
+  readonly changePassword: (current: string, next: string) => Promise<number>;
+  /** Sign another device out. */
+  readonly endSession: (id: string) => Promise<void>;
+  /** Sign out everywhere else; returns how many devices that were. */
+  readonly endOthers: () => Promise<number>;
 }
 
 /** What the app can do with the people on the server. */
@@ -155,6 +170,8 @@ export interface Controller {
   readonly completions: ReadCompletions;
   /** Who is signed in. */
   readonly user: SessionUser;
+  /** What protects the account. */
+  readonly security: SecurityActions;
   /** The people on this server. */
   readonly people: PeopleActions;
   /** Lines left unfinished. */

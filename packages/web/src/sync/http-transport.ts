@@ -16,6 +16,7 @@ import {
   type NewSession,
   type Person,
   type PushRegistration,
+  type SecurityReport,
   type Seen,
   type SendResult,
   type SessionInfo,
@@ -134,6 +135,13 @@ export class HttpTransport implements Transport {
     return session;
   }
 
+  /** Whether the account of this tab is still the one that is signed in. */
+  async isSignedIn(): Promise<boolean> {
+    // Not `session`, after which this tab would speak for whoever that says.
+    const { user } = await this.#request<SessionInfo>("GET", "/api/session");
+    return user?.id === this.#userId;
+  }
+
   /** Go on as someone; the server still checks the session cookie. */
   resume(user: SessionUser): void {
     this.#userId = user.id;
@@ -216,6 +224,17 @@ export class HttpTransport implements Transport {
     await this.#request("POST", "/api/push/subscribe", registration);
   }
 
+  /** Go on sending to a device whose notifications are on. */
+  async pushRenew(registration: PushRegistration): Promise<boolean> {
+    return (
+      await this.#request<{ subscribed: boolean }>(
+        "POST",
+        "/api/push/renew",
+        registration,
+      )
+    ).subscribed;
+  }
+
   /** Stop sending to a device. */
   async pushUnsubscribe(endpoint: string): Promise<void> {
     await this.#request("POST", "/api/push/unsubscribe", { endpoint });
@@ -252,6 +271,42 @@ export class HttpTransport implements Transport {
   /** Stop the feed link from working. */
   async feedRemove(): Promise<void> {
     await this.#request("POST", "/api/feed/remove", {});
+  }
+
+  /** The devices that are signed in, and what happened lately. */
+  security(): Promise<SecurityReport> {
+    return this.#request("GET", "/api/account/security");
+  }
+
+  /** Give the password again, before a step that needs it. */
+  async confirmPassword(password: string): Promise<void> {
+    await this.#request("POST", "/api/account/confirm", { password });
+  }
+
+  /** Change the password; returns how many other devices that signed out. */
+  async changePassword(current: string, next: string): Promise<number> {
+    return (
+      await this.#request<{ ended: number }>("POST", "/api/account/password", {
+        current,
+        next,
+      })
+    ).ended;
+  }
+
+  /** Sign another device out. */
+  async endSession(id: string): Promise<void> {
+    await this.#request("POST", "/api/account/sessions/end", { id });
+  }
+
+  /** Sign out everywhere else; returns how many devices that were. */
+  async endOtherSessions(): Promise<number> {
+    return (
+      await this.#request<{ ended: number }>(
+        "POST",
+        "/api/account/sessions/end-others",
+        {},
+      )
+    ).ended;
   }
 
   /** The account's API tokens, oldest first. */

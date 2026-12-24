@@ -3,7 +3,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { isActivityEvent, type ActivityEvent } from "@waymark/core";
 import { decodeCommand, type Command } from "@waymark/sync";
@@ -13,7 +12,12 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 
 import { API_PATH, publicApi, type ApiService } from "../api/index.js";
-import type { AuthService, NewSession, SessionUser } from "../auth/index.js";
+import type {
+  AuthService,
+  NewSession,
+  SecurityEvent,
+  SessionUser,
+} from "../auth/index.js";
 import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.js";
 import type { BackupService } from "../backups/index.js";
 import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
@@ -22,13 +26,24 @@ import type { InboundService } from "../inbound/index.js";
 import type { HistoryService } from "../history/index.js";
 import type { MailService } from "../mail/index.js";
 import type { PeopleService } from "../people/index.js";
-import type { PushService } from "../push/index.js";
+import type { PushService, PushSubscription } from "../push/index.js";
 import { HttpError } from "../shared/errors.js";
 import type { SharingService } from "../sharing/index.js";
 import type { Logger } from "../shared/logger.js";
 import type { TokenService } from "../tokens/index.js";
 import type { WebhookService } from "../webhooks/index.js";
 import type { CommandResult, WorkspaceService } from "../workspace/index.js";
+
+import { ACCOUNT_PATH, accountRoutes } from "./account-routes.js";
+import {
+  jsonBody,
+  listField,
+  placeOf,
+  stringField,
+  type App,
+  type AppContext,
+  type Variables,
+} from "./request.js";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
@@ -56,14 +71,6 @@ export interface AppDependencies {
   readonly behindProxy: boolean;
   readonly version: string;
 }
-
-/** Request-scoped values set by middleware. */
-interface Variables {
-  user: SessionUser;
-}
-
-/** The Hono app type. */
-type App = Hono<{ Variables: Variables }>;
 
 /**
  * The name of the session cookie. Browsers take a `__Host-` cookie only over HTTPS and only from this
@@ -135,38 +142,6 @@ function isMeant(context: Context, user: SessionUser | null): boolean {
   return meant === undefined || user === null || meant === user.id;
 }
 
-/**
- * Where a request comes from, to count wrong passwords by. Anyone can send the forwarding
- * header, so it counts only when the server is known to be behind a proxy, and then only the
- * part that proxy added.
- */
-function clientOf(context: Context, behindProxy: boolean): string {
-  const forwarded = context.req.header("x-forwarded-for")?.split(",").at(-1);
-  return behindProxy && forwarded !== undefined
-    ? forwarded.trim()
-    : connectionOf(context);
-}
-
-/** The address at the other end of the connection. */
-function connectionOf(context: Context): string {
-  try {
-    return getConnInfo(context).remote.address ?? "unknown";
-  } catch {
-    // Called without a connection, as tests do.
-    return "unknown";
-  }
-}
-
-/** Read a JSON body as unknown. */
-async function jsonBody(context: Context): Promise<unknown> {
-  try {
-    const body: unknown = await context.req.json();
-    return body;
-  } catch {
-    throw new HttpError(400, "badRequest", "Send a JSON body");
-  }
-}
-
 /** Read `name` and `password` strings from a credentials body. */
 function credentials(body: unknown): { name: string; password: string } {
   if (
@@ -182,33 +157,6 @@ function credentials(body: unknown): { name: string; password: string } {
     throw new HttpError(400, "badRequest", "Send a name and a password");
   }
   return { name, password };
-}
-
-/** Read one non-empty string field from a JSON object. */
-function stringField(body: unknown, name: string): string {
-  const value: unknown =
-    typeof body === "object" && body !== null
-      ? new Map<string, unknown>(Object.entries(body)).get(name)
-      : undefined;
-  if (typeof value !== "string" || value === "") {
-    throw new HttpError(400, "badRequest", `Send ${name} as text`);
-  }
-  return value;
-}
-
-/** Read a list of strings from a request body. */
-function listField(body: unknown, name: string): string[] {
-  const value: unknown =
-    typeof body === "object" && body !== null
-      ? new Map<string, unknown>(Object.entries(body)).get(name)
-      : undefined;
-  if (
-    !Array.isArray(value) ||
-    !value.every((item): item is string => typeof item === "string")
-  ) {
-    throw new HttpError(400, "badRequest", `Send ${name} as a list of text`);
-  }
-  return value;
 }
 
 /** A command as it was sent: decoded, or why it cannot be. */
@@ -286,18 +234,35 @@ function revisionParam(value: string | undefined): number {
 
 /** Add the routes that manage push notifications for a device. */
 function pushRoutes(app: App, push: PushService): void {
+  /** The browser subscription in a request. */
+  const subscriptionIn = async (
+    context: AppContext,
+  ): Promise<PushSubscription> => {
+    const body = await jsonBody(context);
+    return {
+      endpoint: stringField(body, "endpoint"),
+      p256dh: stringField(body, "p256dh"),
+      auth: stringField(body, "auth"),
+    };
+  };
+
   app.get(PUSH_PATH, (context) =>
     context.json({ publicKey: push.publicKey() }),
   );
 
   app.post(`${PUSH_PATH}/subscribe`, async (context) => {
-    const body = await jsonBody(context);
-    push.subscribe(context.get("user").id, {
-      endpoint: stringField(body, "endpoint"),
-      p256dh: stringField(body, "p256dh"),
-      auth: stringField(body, "auth"),
-    });
+    const subscription = await subscriptionIn(context);
+    push.subscribe(context.get("signedIn").session, subscription);
     return context.json({ subscribed: true });
+  });
+
+  app.post(`${PUSH_PATH}/renew`, async (context) => {
+    const subscription = await subscriptionIn(context);
+    const subscribed = push.renew(
+      context.get("signedIn").session,
+      subscription,
+    );
+    return context.json({ subscribed });
   });
 
   app.post(`${PUSH_PATH}/unsubscribe`, async (context) => {
@@ -332,15 +297,32 @@ function mailRoutes(app: App, mail: MailService): void {
   });
 }
 
+/** Do something that gives lasting access, and note it with the account, or do neither. */
+function noted<T>(
+  context: AppContext,
+  auth: AuthService,
+  event: SecurityEvent,
+  work: () => T,
+): T {
+  return auth.noting(
+    context.get("signedIn"),
+    event,
+    context.get("place"),
+    work,
+  );
+}
+
 /** Add the routes that manage the calendar feed, and the one calendar apps read. */
-function feedRoutes(app: App, feed: FeedService): void {
+function feedRoutes(app: App, feed: FeedService, auth: AuthService): void {
   app.get(FEED_PATH, (context) =>
     context.json({ active: feed.active(context.get("user").id) }),
   );
 
   app.post(FEED_PATH, (context) =>
     context.json({
-      path: `/feeds/${feed.create(context.get("user").id)}.ics`,
+      path: `/feeds/${noted(context, auth, "feedMade", () =>
+        feed.create(context.get("user").id),
+      )}.ics`,
     }),
   );
 
@@ -484,17 +466,19 @@ function archiveRoutes(app: App, archive: ArchiveService): void {
 }
 
 /** Add the routes that manage the tokens other programs use. */
-function tokenRoutes(app: App, tokens: TokenService): void {
+function tokenRoutes(app: App, tokens: TokenService, auth: AuthService): void {
   app.get(TOKENS_PATH, (context) =>
     context.json({ tokens: tokens.list(context.get("user").id) }),
   );
 
   app.post(TOKENS_PATH, async (context) => {
     const body = await jsonBody(context);
-    const secret = tokens.create(
-      context.get("user").id,
-      stringField(body, "name"),
-      stringField(body, "access"),
+    const secret = noted(context, auth, "tokenMade", () =>
+      tokens.create(
+        context.get("user").id,
+        stringField(body, "name"),
+        stringField(body, "access"),
+      ),
     );
     return context.json({ secret });
   });
@@ -507,17 +491,23 @@ function tokenRoutes(app: App, tokens: TokenService): void {
 }
 
 /** Add the routes that manage webhooks. */
-function webhookRoutes(app: App, webhooks: WebhookService): void {
+function webhookRoutes(
+  app: App,
+  webhooks: WebhookService,
+  auth: AuthService,
+): void {
   app.get(WEBHOOKS_PATH, (context) =>
     context.json({ webhooks: webhooks.list(context.get("user").id) }),
   );
 
   app.post(WEBHOOKS_PATH, async (context) => {
     const body = await jsonBody(context);
-    const secret = webhooks.create(
-      context.get("user").id,
-      stringField(body, "url"),
-      listField(body, "topics"),
+    const secret = noted(context, auth, "webhookMade", () =>
+      webhooks.create(
+        context.get("user").id,
+        stringField(body, "url"),
+        listField(body, "topics"),
+      ),
     );
     return context.json({ secret });
   });
@@ -604,7 +594,7 @@ function backupRoutes(app: App, backups: BackupService): void {
 
 /** Add the API routes. */
 function apiRoutes(app: App, deps: AppDependencies): void {
-  const startSession = (context: Context, session: NewSession): Response => {
+  const setSession = (context: Context, session: NewSession): void => {
     setCookie(context, sessionCookie(deps), session.token, {
       httpOnly: true,
       sameSite: "Strict",
@@ -612,6 +602,9 @@ function apiRoutes(app: App, deps: AppDependencies): void {
       path: "/",
       expires: session.expiresAt,
     });
+  };
+  const startSession = (context: Context, session: NewSession): Response => {
+    setSession(context, session);
     return context.json({
       user: session.user,
       expiresAt: session.expiresAt.toISOString(),
@@ -622,42 +615,63 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     context.json({ status: "ok", version: deps.version }),
   );
 
+  app.use("/api/*", async (context: AppContext, next) => {
+    context.set("place", placeOf(context, deps.behindProxy));
+    await next();
+  });
+
   app.get("/api/session", (context) => {
-    const session = deps.auth.session(getCookie(context, sessionCookie(deps)));
+    const token = getCookie(context, sessionCookie(deps));
+    const signedIn = deps.auth.authenticate(token, context.get("place"));
     return context.json({
       setupRequired: deps.auth.setupRequired(),
-      user: session?.user ?? null,
-      expiresAt: session?.expiresAt ?? null,
+      user: signedIn?.user ?? null,
+      expiresAt: signedIn?.session.expiresAt ?? null,
     });
   });
 
   app.post("/api/setup", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
-    return startSession(context, await deps.auth.setup(name, password));
+    return startSession(
+      context,
+      await deps.auth.setup(name, password, context.get("place")),
+    );
   });
 
   app.post("/api/join", async (context) => {
     const body = await jsonBody(context);
     const { name, password } = credentials(body);
     const token = stringField(body, "token");
-    return startSession(context, await deps.auth.join(token, name, password));
+    return startSession(
+      context,
+      await deps.auth.join(token, name, password, context.get("place")),
+    );
   });
 
   app.post("/api/sign-in", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
-    return startSession(
-      context,
-      await deps.auth.signIn(
-        name,
-        password,
-        clientOf(context, deps.behindProxy),
-      ),
-    );
+    const place = context.get("place");
+    try {
+      return startSession(
+        context,
+        await deps.auth.signIn(name, password, place),
+      );
+    } catch (error: unknown) {
+      if (error instanceof HttpError) {
+        // Not the name: people type their password there by mistake.
+        deps.logger.log("warn", "Sign-in refused", {
+          address: place.address,
+          status: error.status,
+        });
+      }
+      throw error;
+    }
   });
 
   app.post("/api/sign-out", (context) => {
     const token = getCookie(context, sessionCookie(deps));
-    if (isMeant(context, deps.auth.authenticate(token))) {
+    const signedIn = deps.auth.authenticate(token, context.get("place"));
+    if (isMeant(context, signedIn?.user ?? null)) {
       deps.auth.signOut(token);
       deleteCookie(context, sessionCookie(deps), {
         path: "/",
@@ -671,18 +685,32 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     context: Context<{ Variables: Variables }>,
     next: () => Promise<void>,
   ): Promise<void> => {
-    const user = deps.auth.authenticate(
+    const found = deps.auth.authenticate(
       getCookie(context, sessionCookie(deps)),
+      context.get("place"),
     );
-    if (user === null) {
+    if (found === null) {
       throw new HttpError(401, "unauthorized", "Sign in to continue");
     }
-    if (!isMeant(context, user)) {
+    if (!isMeant(context, found.user)) {
       throw new HttpError(401, "unauthorized", "Someone else signed in");
     }
-    context.set("user", user);
+    context.set("user", found.user);
+    context.set("signedIn", found);
     await next();
   };
+  /** For steps that give lasting access: the password must have been given lately. */
+  const confirmed = async (
+    context: AppContext,
+    next: () => Promise<void>,
+  ): Promise<void> => {
+    if (context.req.method === "POST") {
+      deps.auth.requireConfirmed(context.get("signedIn"));
+    }
+    await next();
+  };
+  app.use(`${ACCOUNT_PATH}/*`, signedIn);
+  accountRoutes(app, deps.auth, setSession);
   app.use("/api/sync/*", signedIn, async (context, next) => {
     // A page from before the server was updated does not say whose changes it sends. It keeps
     // them, and shows this.
@@ -707,11 +735,11 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.use(MAIL_PATH, signedIn);
   app.use(`${MAIL_PATH}/*`, signedIn);
   mailRoutes(app, deps.mail);
-  app.use(FEED_PATH, signedIn);
+  app.use(FEED_PATH, signedIn, confirmed);
   app.use(`${FEED_PATH}/*`, signedIn);
-  feedRoutes(app, deps.feed);
+  feedRoutes(app, deps.feed, deps.auth);
   app.use(PEOPLE_PATH, signedIn);
-  app.use(`${PEOPLE_PATH}/*`, signedIn);
+  app.use(`${PEOPLE_PATH}/*`, signedIn, confirmed);
   peopleRoutes(app, deps.people);
   app.use(`${MEMBERS_PATH}/*`, signedIn);
   sharingRoutes(app, deps.sharing);
@@ -724,12 +752,12 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   archiveRoutes(app, deps.archive);
   app.use(BACKUPS_PATH, signedIn);
   backupRoutes(app, deps.backups);
-  app.use(TOKENS_PATH, signedIn);
+  app.use(TOKENS_PATH, signedIn, confirmed);
   app.use(`${TOKENS_PATH}/*`, signedIn);
-  tokenRoutes(app, deps.tokens);
-  app.use(WEBHOOKS_PATH, signedIn);
+  tokenRoutes(app, deps.tokens, deps.auth);
+  app.use(WEBHOOKS_PATH, signedIn, confirmed);
   app.use(`${WEBHOOKS_PATH}/*`, signedIn);
-  webhookRoutes(app, deps.webhooks);
+  webhookRoutes(app, deps.webhooks, deps.auth);
   app.use(INBOUND_PATH, signedIn);
   app.use(`${INBOUND_PATH}/*`, signedIn);
   inboundRoutes(app, deps.inbound);
@@ -823,9 +851,24 @@ export function createApp(deps: AppDependencies): App {
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+      permissionsPolicy: {
+        camera: [],
+        geolocation: [],
+        microphone: [],
+        payment: [],
+        usb: [],
       },
     }),
   );
+  app.use("/api/*", async (context, next) => {
+    await next();
+    // Answers are someone's own, so nothing on the way or on the disk keeps them.
+    if (!context.res.headers.has("cache-control")) {
+      context.header("cache-control", "no-store");
+    }
+  });
   const smallBodies = bodyLimit({ maxSize: 2 * 1024 * 1024 });
   const fileBodies = bodyLimit({ maxSize: MAX_FILE_BYTES });
   const archiveBodies = bodyLimit({ maxSize: MAX_ARCHIVE_BYTES });
@@ -859,6 +902,9 @@ export function createApp(deps: AppDependencies): App {
 
   app.onError((error, context) => {
     if (error instanceof HttpError) {
+      if (error.retryAfter !== null) {
+        context.header("retry-after", String(error.retryAfter));
+      }
       return context.json(
         { error: { code: error.code, message: error.message } },
         error.status,

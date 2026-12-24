@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
+import { CanceledError, useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 
 /** Make, copy, replace, or turn off the feed link. */
 export function FeedSettings(): ReactElement | null {
   const { feed, notify } = useController();
+  const { confirmed, form } = useConfirmation();
   const [active, setActive] = useState<boolean | null>(null);
   const [link, setLink] = useState<string | null>(null);
   useEffect(() => {
@@ -21,6 +23,9 @@ export function FeedSettings(): ReactElement | null {
         setActive(path !== null);
       },
       (error: unknown) => {
+        if (error instanceof CanceledError) {
+          return;
+        }
         notify(
           `Couldn't change the feed: ${error instanceof Error ? error.message : "try again"}`,
         );
@@ -58,7 +63,7 @@ export function FeedSettings(): ReactElement | null {
           type="button"
           className="small"
           onClick={() => {
-            run(feed.create());
+            run(confirmed(feed.create));
           }}
         >
           {active ? "Replace Link" : "Make Link"}
@@ -75,6 +80,7 @@ export function FeedSettings(): ReactElement | null {
           </button>
         ) : null}
       </div>
+      {form}
     </details>
   );
 }

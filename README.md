@@ -85,6 +85,7 @@ such as `today & @home | overdue`.
 - [API](docs/api.md)
 - [Webhooks](docs/webhooks.md)
 - [Email to tasks](docs/email.md)
+- [Account security](docs/security.md)
 - [Backups and exports](docs/data.md)
 - [Releasing](docs/releasing.md)
 - [Contributing](CONTRIBUTING.md)

@@ -100,6 +100,12 @@ export function App(props: AppProps): ReactElement {
     });
     found.then(
       (session) => {
+        if (session.user === null) {
+          // Signed out from elsewhere, or a session that ended, while Waymark was closed.
+          storage.clear(null).catch(() => {
+            // There is nothing to clear where the browser keeps nothing.
+          });
+        }
         setPhase(
           session.user !== null
             ? { kind: "ready", user: session.user }
@@ -110,7 +116,7 @@ export function App(props: AppProps): ReactElement {
         setPhase({ kind: "unreachable", message: messageOf(error) });
       },
     );
-  }, [transport, memory]);
+  }, [transport, storage, memory]);
 
   useEffect(load, [load]);
 
@@ -211,12 +217,21 @@ function SignedIn(
     };
   }, [engine]);
 
+  const push = useMemo(
+    () => new PushDevice(transport, user.id),
+    [transport, user.id],
+  );
+  useEffect(() => {
+    push.renew().catch(() => {
+      // Without a connection there is another chance the next time Waymark opens.
+    });
+  }, [push]);
+
   const upload = useCallback(
     (file: File): Promise<Attachment> => transport.upload(file, file.name),
     [transport],
   );
 
-  const push = useMemo(() => new PushDevice(transport), [transport]);
   const mail = useMemo(
     () => ({
       configured: () => transport.mailConfigured(),
@@ -272,6 +287,18 @@ function SignedIn(
   );
 
   const completions = useCallback(() => transport.completions(), [transport]);
+
+  const security = useMemo(
+    () => ({
+      report: () => transport.security(),
+      confirm: (password: string) => transport.confirmPassword(password),
+      changePassword: (current: string, next: string) =>
+        transport.changePassword(current, next),
+      endSession: (id: string) => transport.endSession(id),
+      endOthers: () => transport.endOtherSessions(),
+    }),
+    [transport],
+  );
 
   const people = useMemo(
     () => ({
@@ -335,11 +362,32 @@ function SignedIn(
     return null;
   }, [engine, push, transport, storage, user.id, onSignedOut]);
 
+  /** The server refused this device: find out whether it is signed out, and then keep nothing. */
+  const refused = useCallback(() => {
+    void transport
+      .isSignedIn()
+      // Out of reach, the next sync finds out.
+      .catch(() => true)
+      .then(async (still) => {
+        if (still) {
+          // Another tab got a new session while a request with the old one was on its way.
+          await engine.sync();
+          return;
+        }
+        engine.stop();
+        // Changes that never reached the server stay for when the account signs in again.
+        await Promise.allSettled([storage.clear(user.id)]);
+        window.history.replaceState(null, "", "/");
+        onSignedOut();
+      });
+  }, [transport, engine, storage, user.id, onSignedOut]);
+
   return (
     <EngineContext.Provider value={engine}>
-      <SignedOutWatcher onSignedOut={onSignedOut} />
+      <SignedOutWatcher onRefused={refused} />
       <WorkspaceScreen
         user={user}
+        security={security}
         people={people}
         data={data}
         sharing={sharing}
@@ -358,14 +406,14 @@ function SignedIn(
   );
 }
 
-/** Return to sign in when the server says the session ended. */
-function SignedOutWatcher(props: { readonly onSignedOut: () => void }): null {
+/** Notices when the server says that the session ended. */
+function SignedOutWatcher(props: { readonly onRefused: () => void }): null {
   const status = useSyncStatus();
-  const { onSignedOut } = props;
+  const { onRefused } = props;
   useEffect(() => {
     if (status.state === "signedOut") {
-      onSignedOut();
+      onRefused();
     }
-  }, [status.state, onSignedOut]);
+  }, [status.state, onRefused]);
   return null;
 }

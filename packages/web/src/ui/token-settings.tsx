@@ -3,6 +3,7 @@
 import { useState, type ReactElement, type SubmitEvent } from "react";
 
 import type { TokenAccess } from "../sync/index.js";
+import { useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 import { useDates } from "./dates.js";
 import {
@@ -14,7 +15,7 @@ import {
 
 /** The form that makes a token. */
 function NewToken(props: {
-  readonly onCreate: (name: string, access: TokenAccess) => Promise<void>;
+  readonly onCreate: (name: string, access: TokenAccess) => Promise<boolean>;
 }): ReactElement {
   const [name, setName] = useState("");
   const [access, setAccess] = useState<TokenAccess>("read");
@@ -25,9 +26,11 @@ function NewToken(props: {
       return;
     }
     setBusy(true);
-    void props.onCreate(name, access).finally(() => {
+    void props.onCreate(name, access).then((made) => {
       setBusy(false);
-      setName("");
+      if (made) {
+        setName("");
+      }
     });
   };
   return (
@@ -67,12 +70,12 @@ export function TokenSettings(): ReactElement {
   const { tokens, notify } = useController();
   const dates = useDates();
   const { items, error, run } = useServerList(tokens.list);
+  const { confirmed, form } = useConfirmation();
   const [secret, setSecret] = useState<string | null>(null);
-  const create = async (name: string, access: TokenAccess): Promise<void> => {
-    await run(async () => {
-      setSecret(await tokens.create(name, access));
+  const create = (name: string, access: TokenAccess): Promise<boolean> =>
+    run(async () => {
+      setSecret(await confirmed(() => tokens.create(name, access)));
     });
-  };
   const revoke = async (id: string, name: string): Promise<void> => {
     const worked = await run(() => tokens.revoke(id));
     if (worked) {
@@ -116,6 +119,7 @@ export function TokenSettings(): ReactElement {
         <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>.
       </p>
       <NewToken onCreate={create} />
+      {form}
       {secret === null ? null : (
         <SecretField
           label="New Token"

@@ -8,10 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-/** A problem in words. */
-function problemText(problem: unknown): string {
-  return problem instanceof Error ? problem.message : "Try again.";
-}
+import { problemText } from "./confirm-password.js";
 
 /** A list kept on the server. */
 export interface ServerList<T> {
@@ -36,16 +33,18 @@ export function useServerList<T>(
   }, [read]);
   const run = useCallback(
     async (work: () => Promise<void>): Promise<boolean> => {
+      let worked = true;
       let problem: string | null = null;
       try {
         await work();
       } catch (thrown: unknown) {
+        worked = false;
         problem = problemText(thrown);
       }
       setError(problem);
       // Even after a failure: a failed test, say, may have changed something.
       await read().then(setItems, () => undefined);
-      return problem === null;
+      return worked;
     },
     [read],
   );
@@ -105,13 +104,22 @@ export function SecretField(props: {
 export function EndButton(props: {
   readonly verb: string;
   readonly name: string;
+  /** Whether it says the name before it asks too, where nothing beside it does. */
+  readonly whole?: boolean;
   readonly onEnd: () => void;
 }): ReactElement {
-  const { verb, name, onEnd } = props;
+  const { verb, name, whole = false, onEnd } = props;
   const [asking, setAsking] = useState(false);
   return asking ? (
     <>
-      <button type="button" className="danger small" onClick={onEnd}>
+      <button
+        type="button"
+        className="danger small"
+        onClick={() => {
+          setAsking(false);
+          onEnd();
+        }}
+      >
         {verb} {name}
       </button>
       <button
@@ -133,7 +141,7 @@ export function EndButton(props: {
         setAsking(true);
       }}
     >
-      {verb}
+      {whole ? `${verb} ${name}` : verb}
     </button>
   );
 }

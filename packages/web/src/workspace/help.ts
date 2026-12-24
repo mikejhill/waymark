@@ -299,6 +299,15 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     ],
   },
   {
+    id: "security",
+    title: "Your Account",
+    points: [
+      "Settings has a Security part: change your password, see every device that is signed in, and sign out the ones you no longer use.",
+      "Recent Activity lists sign-ins and wrong passwords. A sign-in from somewhere new is also sent to your other devices and your email address.",
+      "Making a token, webhook, calendar link, or invite asks for your password again if you have not given it lately.",
+    ],
+  },
+  {
     id: "data",
     title: "Your Data and Other Programs",
     points: [

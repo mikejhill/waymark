@@ -141,10 +141,10 @@ describe("setup and sign-in", () => {
     expect(sessionCookie(right)).toMatch(/^waymark_session=/);
   });
 
-  it("throttles repeated failures for 15 minutes", async () => {
+  it("makes each try after five wrong ones wait", async () => {
     const h = harness();
     await signedIn(h);
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       await send(h, "POST", "/api/sign-in", {
         name: "Mika",
         password: "nope nope nope",
@@ -155,7 +155,11 @@ describe("setup and sign-in", () => {
       password: "correct horse battery",
     });
     expect(blocked.status).toBe(429);
-    h.clock.advance(16 * 60 * 1000);
+    expect(blocked.headers.get("retry-after")).toBe("30");
+    expect(JSON.stringify(await json(blocked))).toContain(
+      "try again in 30 seconds",
+    );
+    h.clock.advance(30 * 1000);
     const allowed = await send(h, "POST", "/api/sign-in", {
       name: "Mika",
       password: "correct horse battery",
@@ -179,12 +183,12 @@ describe("setup and sign-in", () => {
         }),
       );
     const answers = await Promise.all(
-      Array.from({ length: 12 }, (_, i) =>
+      Array.from({ length: 7 }, (_, i) =>
         attempt(`198.51.100.${String(i)}, 203.0.113.9`),
       ),
     );
     expect(answers.map(({ status }) => status)).toEqual([
-      ...Array.from({ length: 10 }, () => 401),
+      ...Array.from({ length: 5 }, () => 401),
       429,
       429,
     ]);

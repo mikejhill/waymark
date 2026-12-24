@@ -13,9 +13,11 @@ import {
 } from "@playwright/test";
 
 import {
+  ACCOUNT,
   blur,
   capture,
   carry,
+  GUEST_PASSWORD,
   hold,
   invite,
   library,
@@ -856,6 +858,7 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
     "General",
     "Appearance",
     "Notifications",
+    "Security",
     "People",
     "Your Data",
     "Integrations",
@@ -1479,7 +1482,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
     guest.getByRole("heading", { name: "Join Waymark" }),
   ).toBeVisible();
   await guest.getByLabel("Name").fill("Robin");
-  await guest.getByLabel("Password").fill("robin-password-123");
+  await guest.getByLabel("Password").fill("robin garden whistle");
   await guest.getByRole("button", { name: "Create Account" }).click();
   await synced(guest);
   await expect(guest.getByText("Nothing planned for today.")).toBeVisible();
@@ -1491,6 +1494,24 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await settings(page, "People");
   await page.reload();
   await people.getByRole("button", { name: "Remove Robin…" }).click();
+  // As after a quarter of an hour: giving no password removes nobody.
+  await page.route(
+    "**/api/people/remove",
+    (route) =>
+      route.fulfill({
+        status: 403,
+        json: { error: { code: "confirmPassword", message: "" } },
+      }),
+    { times: 1 },
+  );
+  await people
+    .getByRole("button", { name: "Remove Robin", exact: true })
+    .click();
+  const ask = people.getByRole("form", { name: "Confirm Password" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(people.getByRole("alert")).toHaveCount(0);
   await people
     .getByRole("button", { name: "Remove Robin", exact: true })
     .click();
@@ -3163,14 +3184,17 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
 /** A phone: a narrow screen worked with a finger. */
 async function openPhone(
   browser: Browser,
+  account: { readonly name: string; readonly password: string } = ACCOUNT,
 ): Promise<{ readonly phone: Page; readonly close: () => Promise<void> }> {
   const context = await browser.newContext({
     hasTouch: true,
     isMobile: true,
     viewport: { width: 375, height: 740 },
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
   });
   const phone = await context.newPage();
-  await signIn(phone);
+  await signIn(phone, account);
   return {
     phone,
     close: async () => {
@@ -4340,4 +4364,175 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
     "every",
   );
   await close();
+});
+
+test("UX-105 Security shows every device that is signed in, and signs any of them out", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Wren");
+  const { phone } = await openPhone(browser, {
+    name: "Wren",
+    password: GUEST_PASSWORD,
+  });
+  await capture(phone, "Kept on the phone");
+  await synced(phone);
+  await phone.context().setOffline(true);
+  await capture(phone, "Never sent");
+
+  const security = await settings(guest, "Security");
+  const devices = security.getByRole("list", { name: "Devices" });
+  await expect(devices.getByRole("listitem")).toHaveCount(2);
+  await expect(devices.getByRole("listitem").first()).toContainText(
+    "This device",
+  );
+  const other = devices.getByRole("listitem").nth(1);
+  await expect(other).toContainText("Chrome on Android");
+  await expect(other).toContainText("Last used");
+  await other.getByRole("button", { name: /^Sign Out/ }).click();
+  await other.getByRole("button", { name: /^Sign Out .+ on/ }).click();
+  await expect(devices.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    security.getByRole("list", { name: "Recent Activity" }),
+  ).toContainText("Device signed out");
+
+  // The phone finds out by itself, and keeps only what it could not send.
+  await phone.context().setOffline(false);
+  await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(phone.getByRole("button", { name: "Sign In" })).toBeVisible();
+  const kept = await phone.evaluate(async () => {
+    const [database] = await indexedDB.databases();
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(database?.name ?? "");
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(new Error("Could not open the database"));
+      };
+    });
+    const all = await Promise.all(
+      [...db.objectStoreNames].map(
+        (name) =>
+          new Promise<unknown>((resolve) => {
+            const request = db.transaction(name).objectStore(name).getAll();
+            request.onsuccess = () => {
+              resolve(request.result);
+            };
+          }),
+      ),
+    );
+    db.close();
+    return JSON.stringify(all);
+  });
+  expect(kept).not.toContain("Kept on the phone");
+  expect(kept).toContain("Never sent");
+  await signIn(phone, { name: "Wren", password: GUEST_PASSWORD });
+  await expect(phone.getByText("Never sent")).toBeVisible();
+  await expect(phone.getByText("Kept on the phone")).toBeVisible();
+  await phone.context().close();
+  await context.close();
+});
+
+test("UX-106 the password is changed with the keyboard alone, which signs out everywhere else", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Lark");
+  const { phone, close } = await openPhone(browser, {
+    name: "Lark",
+    password: GUEST_PASSWORD,
+  });
+  const security = await settings(guest, "Security");
+  await security.getByRole("button", { name: "Change Password" }).focus();
+  await guest.keyboard.press("Enter");
+  await expect(security.getByLabel("Current Password")).toBeFocused();
+  await guest.keyboard.press("Escape");
+  await expect(security.getByLabel("Current Password")).toHaveCount(0);
+  await security.getByRole("button", { name: "Change Password" }).click();
+
+  const fill = async (current: string, next: string): Promise<void> => {
+    await security.getByLabel("Current Password").fill(current);
+    await security.getByLabel("New Password").fill(next);
+    await guest.keyboard.press("Enter");
+  };
+  await fill("not the password", "marble kitchen satellite");
+  await expect(security.getByRole("alert")).toContainText(
+    "That is not your password",
+  );
+  await fill(GUEST_PASSWORD, "passwordpassword");
+  await expect(security.getByRole("alert")).toContainText("easy to guess");
+  await fill(GUEST_PASSWORD, "marble kitchen satellite");
+  await expect(
+    guest.getByText("Changed your password and signed out 1 other device"),
+  ).toBeVisible();
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
+  await guest.goto("/#/inbox");
+  await capture(guest, "Still signed in");
+  await synced(guest);
+
+  await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await phone.getByLabel("Name").fill("Lark");
+  await phone.getByLabel("Password").fill(GUEST_PASSWORD);
+  await phone.getByRole("button", { name: "Sign In" }).tap();
+  await expect(phone.getByRole("alert")).toContainText("not right");
+  await phone.getByLabel("Password").fill("marble kitchen satellite");
+  await phone.getByRole("button", { name: "Show What You Typed" }).tap();
+  await expect(phone.getByLabel("Password")).toHaveAttribute("type", "text");
+  await phone.getByRole("button", { name: "Sign In" }).tap();
+  await synced(phone);
+  await close();
+  await context.close();
+});
+
+test("UX-107 a step that gives lasting access asks for the password in its place", async ({
+  page,
+}) => {
+  await signIn(page);
+  // As after a quarter of an hour.
+  let stale = true;
+  await page.route("**/api/tokens", async (route) => {
+    if (route.request().method() === "POST" && stale) {
+      await route.fulfill({
+        status: 403,
+        json: {
+          error: {
+            code: "confirmPassword",
+            message: "Enter your password to go on",
+          },
+        },
+      });
+      return;
+    }
+    await route.continue();
+  });
+  const integrations = await settings(page, "Integrations");
+  const tokens = integrations.getByRole("region", { name: "API Tokens" });
+  const ask = tokens.getByRole("form", { name: "Confirm Password" });
+  await tokens.getByLabel("Name").fill("Kitchen display");
+  await tokens.getByLabel("Name").press("Enter");
+  await expect(ask.getByLabel("Password")).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(tokens.getByRole("alert")).toHaveCount(0);
+  await expect(tokens.getByLabel("Name")).toHaveValue("Kitchen display");
+
+  await tokens.getByRole("button", { name: "Make Token" }).click();
+  await ask.getByLabel("Password").fill("not the password");
+  await page.keyboard.press("Enter");
+  await expect(ask.getByRole("alert")).toContainText(
+    "That is not your password",
+  );
+  stale = false;
+  await ask.getByLabel("Password").fill(ACCOUNT.password);
+  await page.keyboard.press("Enter");
+  await expect(tokens.getByRole("textbox", { name: "New Token" })).toHaveValue(
+    /^waymark_/,
+  );
+  await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
+  await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
+  await expect(tokens.getByText("Kitchen display")).toHaveCount(0);
 });

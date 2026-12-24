@@ -6,6 +6,7 @@ import { useFocusOnMount } from "./focus.js";
 
 import { paletteOf } from "../workspace/index.js";
 import { Logo } from "./logo.js";
+import { PASSWORD_HINT, PasswordField } from "./password-field.js";
 import { readLook } from "./theme.js";
 
 /** Setting up the server, joining by invite, or signing in. */
@@ -73,20 +74,13 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
             }}
           />
         </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
-            autoComplete={creating ? "new-password" : "current-password"}
-            value={password}
-            required
-            minLength={creating ? 10 : 1}
-            onChange={(event) => {
-              setPassword(event.target.value);
-            }}
-          />
-        </label>
-        {creating ? <p className="hint">Use at least 10 characters.</p> : null}
+        <PasswordField
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          isNew={creating}
+        />
+        {creating ? <p className="hint">{PASSWORD_HINT}</p> : null}
         {error === null ? null : (
           <p className="error" role="alert">
             {error}
