@@ -11,6 +11,7 @@ export * from "./filters.js";
 export * from "./field-help.js";
 export * from "./fields.js";
 export * from "./help.js";
+export * from "./help-topics.js";
 export * from "./history.js";
 export * from "./look.js";
 export * from "./manage.js";

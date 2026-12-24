@@ -54,7 +54,7 @@ import {
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
 import { useController } from "./controller.js";
-import { FeedSettings } from "./feed-settings.js";
+import { FeedSettings } from "./later-panes.js";
 import { useIsLeaving } from "./leaving.js";
 import { Check, DRAG_TYPE, showDragCount } from "./task-row.js";
 import { useUnfinished } from "./unfinished.js";
