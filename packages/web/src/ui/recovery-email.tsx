@@ -83,6 +83,16 @@ function StepForm(props: {
   );
 }
 
+/** Where a link goes, in words. */
+function statusText({ available, address }: RecoveryEmailStatus): string {
+  if (address === null) {
+    return "If you forget your password, a link that sets a new one can go to your email.";
+  }
+  return available
+    ? `If you forget your password, a link that sets a new one goes to ${address}.`
+    : `This server cannot send email now. When it can, a link that sets a new password goes to ${address}.`;
+}
+
 /** Set, change, or remove the address. */
 export function RecoveryEmail(props: {
   readonly status: RecoveryEmailStatus;
@@ -125,11 +135,7 @@ export function RecoveryEmail(props: {
       {form}
       {step.kind === "none" ? (
         <>
-          <p className="hint">
-            {address === null
-              ? "If you forget your password, a link that sets a new one can go to your email."
-              : `If you forget your password, a link that sets a new one goes to ${address}.`}
-          </p>
+          <p className="hint">{statusText(status)}</p>
           <div className="form-actions">
             {status.available ? (
               <button

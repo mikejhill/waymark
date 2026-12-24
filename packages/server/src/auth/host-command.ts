@@ -23,8 +23,8 @@ Makes a link that sets a new password for an account, to use within 1 hour.
 export interface HostCommand {
   readonly store: SqliteStore;
   readonly clock: Clock;
-  /** Where people reach this server. */
-  readonly address: string;
+  /** Where people reach this server, or null when nobody told it. */
+  readonly address: string | null;
   readonly write: (text: string) => void;
 }
 
@@ -86,8 +86,13 @@ export function resetFromHost(
     endsTwoStep: asked.endTwoStep,
   });
   const also = asked.endTwoStep ? " and turn two-step sign-in off" : "";
+  // A guess would be wrong behind a proxy, or for someone who runs this from another computer.
+  const how =
+    address === null
+      ? "add this to the address where you open Waymark, after its last /"
+      : "open this link";
   write(
-    `Open this link within 1 hour to set a new password for ${user.name}${also}:\n\n${address}/#/reset/${token}\n`,
+    `To set a new password for ${user.name}${also}, ${how}, within 1 hour:\n\n${address === null ? "" : `${address}/`}#/reset/${token}\n`,
   );
   return 0;
 }

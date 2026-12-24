@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -163,6 +164,13 @@ export function ResetScreen(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useFocusOnMount<HTMLInputElement>();
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   useEffect(() => {
     transport.resetName(token).then(setName, (problem: unknown) => {
       setError(problemText(problem));
@@ -173,7 +181,10 @@ export function ResetScreen(props: {
     setBusy(true);
     transport.resetPassword(token, password).then(
       () => {
-        onLeave("Your new password is set. Sign in with it.");
+        // Whoever went back meanwhile is somewhere else by now.
+        if (!left.current) {
+          onLeave("Your new password is set. Sign in with it.");
+        }
       },
       (problem: unknown) => {
         setError(problemText(problem));

@@ -81,7 +81,8 @@ WAYMARK_PUBLIC_URL=https://waymark.example:8443
 Settings under People, and sends you the link. It works for a day, and you are told that it was made.
 
 **On the server itself.** This is for an owner who is locked out. Run the command where Waymark runs,
-with the same data folder, and open the link that it prints within an hour:
+with the same data folder, and open the link that it prints within an hour. Without
+`WAYMARK_PUBLIC_URL`, it prints the end of the link, to add to the address where you open Waymark:
 
 ```sh
 docker exec waymark node dist/reset-password.js "Your Name"

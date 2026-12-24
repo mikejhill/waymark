@@ -268,6 +268,9 @@ describe("storage", () => {
     db.prepare(
       "INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES ('e', ?, 'k', 'a', '')",
     ).run(user.id);
+    db.prepare(
+      "INSERT INTO tokens (id, token_hash, user_id, name, access, created_at) VALUES ('t', 'h', ?, 'Old', 'read', '')",
+    ).run(user.id);
     db.prepare("UPDATE users SET password_hash = ?").run(
       `scrypt$32768$8$1$${salt.toString("base64url")}$${key.toString("base64url")}`,
     );
@@ -277,6 +280,10 @@ describe("storage", () => {
     const auth = service(second);
     const session = auth.authenticate(token, HERE);
     expect(session?.user).toEqual(user);
+    // Tokens go on as they did.
+    expect(second.tokens(user.id)).toMatchObject([
+      { name: "Old", expiresAt: null },
+    ]);
     // Nothing says when the password was last given in it.
     expect(() => {
       if (session !== null) {

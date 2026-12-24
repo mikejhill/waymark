@@ -17,7 +17,7 @@ import {
 const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
   ["30 Days", 30],
   ["90 Days", 90],
-  ["1 Year", 365],
+  ["365 Days", 365],
   ["Until Revoked", null],
 ];
 

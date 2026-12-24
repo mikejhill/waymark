@@ -21,6 +21,7 @@ function PersonRow(props: {
   readonly onError: (error: unknown) => void;
 }): ReactElement {
   const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
   // Its own, so that the password that is asked for can only be for this person.
   const { confirmed, form } = useConfirmation();
   const { person } = props;
@@ -62,8 +63,15 @@ function PersonRow(props: {
               type="button"
               className="quiet small"
               aria-label={`Make Password Link for ${person.name}`}
+              disabled={busy}
               onClick={() => {
-                confirmed(props.onReset).catch(props.onError);
+                // Each link ends the one before, so two at once could show the wrong one.
+                setBusy(true);
+                confirmed(props.onReset)
+                  .catch(props.onError)
+                  .finally(() => {
+                    setBusy(false);
+                  });
               }}
             >
               Make Password Link
@@ -191,6 +199,7 @@ export function PeopleSettings(): ReactElement {
               load();
             }}
             onReset={async () => {
+              setReset(null);
               const token = await people.makeReset(person.id);
               setReset({ name: person.name, token });
             }}

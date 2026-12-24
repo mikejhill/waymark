@@ -156,8 +156,13 @@ describe("a link from the owner", () => {
     const first = await linkFor(h, owner, id);
     const second = await linkFor(h, owner, id);
     expect(await reset(h, first)).toBe(403);
-    h.clock.advance(24 * HOUR);
-    expect(await reset(h, second)).toBe(403);
+    h.clock.advance(24 * HOUR - 1);
+    const path = "/api/reset/check";
+    const check = async (): Promise<number> =>
+      (await send(h, "POST", path, { token: second })).status;
+    expect(await check()).toBe(200);
+    h.clock.advance(1);
+    expect(await check()).toBe(403);
   });
 
   it("ends when the password is changed", async () => {
@@ -435,6 +440,21 @@ describe("the command on the server", () => {
       password: NEXT,
     });
     expect(signed.headers.get("set-cookie")).not.toBeNull();
+  });
+
+  it("prints the end of the link when it does not know its address", async () => {
+    const h = harness();
+    await signedIn(h);
+    let text = "";
+    resetFromHost(["Mika"], {
+      store: h.store,
+      clock: h.clock,
+      address: null,
+      write: (more) => {
+        text += more;
+      },
+    });
+    expect(text).toMatch(/after its last \/, within 1 hour:\n\n#\/reset\//);
   });
 
   it("makes a link that ends after an hour", async () => {

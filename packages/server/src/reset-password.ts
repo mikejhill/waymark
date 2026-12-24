@@ -12,9 +12,7 @@ try {
   process.exitCode = resetFromHost(process.argv.slice(2), {
     store,
     clock: systemClock,
-    address:
-      config.publicUrl ??
-      `${config.tls === null ? "http" : "https"}://localhost:${String(config.port)}`,
+    address: config.publicUrl,
     write: (text) => process.stdout.write(text),
   });
 } finally {
