@@ -15,6 +15,11 @@ import type {
 import { Attempts, requireNoWait } from "./attempts.js";
 import { requireGoodPassword } from "./password-rules.js";
 import { PasswordHasher } from "./password.js";
+import {
+  PasswordResets,
+  type RecoveryEmailStatus,
+  type RecoveryMail,
+} from "./password-resets.js";
 import { networkOf, type Place } from "./place.js";
 import {
   SecurityLog,
@@ -56,6 +61,7 @@ export interface CodeNeeded {
 /** What an account's Security page shows. */
 export interface SecurityReport {
   readonly twoStep: TwoStepStatus;
+  readonly recoveryEmail: RecoveryEmailStatus;
   readonly devices: readonly Device[];
   readonly events: readonly SecurityEventRecord[];
 }
@@ -69,6 +75,9 @@ export interface AuthOptions {
   /** Whether browsers reach this server over HTTPS only. */
   readonly overHttps: boolean;
   readonly sendAlert: SendAlert;
+  readonly recoveryMail: RecoveryMail;
+  /** Told what went wrong after a request was answered. */
+  readonly onError: (error: unknown) => void;
 }
 
 const SECOND_MS = 1000;
@@ -88,6 +97,7 @@ export class AuthService {
   readonly #sessions: Sessions;
   readonly #log: SecurityLog;
   readonly #twoStep: TwoStep;
+  readonly #resets: PasswordResets;
   /** Wrong passwords for one name from one network: a person mistyping, or a simple attack. */
   readonly #byPair: Attempts;
   /** Wrong passwords from one network for any name: one password tried on everybody. */
@@ -106,6 +116,15 @@ export class AuthService {
     this.#sessions = new Sessions(store, clock, options.overHttps);
     this.#log = new SecurityLog(store, clock, options.sendAlert);
     this.#twoStep = new TwoStep(store, clock);
+    this.#resets = new PasswordResets({
+      store,
+      clock,
+      passwords: this.#passwords,
+      sessions: this.#sessions,
+      log: this.#log,
+      mail: options.recoveryMail,
+      onError: options.onError,
+    });
     this.#byCode = new Attempts(clock, {
       free: 5,
       firstWaitMs: 30 * SECOND_MS,
@@ -377,30 +396,13 @@ export class AuthService {
     before?: () => void,
     confirmedAt?: Date,
   ): NewSession {
-    return this.#noting(user.id, event, place, () => {
+    return this.#log.noting(user.id, event, place, () => {
       before?.();
       return {
         ...this.#sessions.begin(user.id, place, confirmedAt),
         user: sessionUser(user),
       };
     });
-  }
-
-  /** Do something and note it, both or neither, and send the alert for it afterwards. */
-  #noting<T>(
-    userId: string,
-    event: SecurityEvent,
-    place: Place,
-    work: () => T,
-  ): T {
-    const { result, alert } = this.#store.transaction(() => ({
-      result: work(),
-      alert: this.#log.note(userId, event, place),
-    }));
-    if (alert !== null) {
-      this.#log.tell(userId, alert);
-    }
-    return result;
   }
 
   /** Whose session a token is, or null when it is unknown or expired. */
@@ -424,6 +426,7 @@ export class AuthService {
   report({ user, session }: SignedIn): SecurityReport {
     return {
       twoStep: this.#twoStep.status(user.id),
+      recoveryEmail: this.#resets.status(user.id),
       devices: this.#sessions.list(session),
       events: this.#log.list(user.id),
     };
@@ -440,8 +443,8 @@ export class AuthService {
     place: Place,
     work: () => T,
   ): T {
-    return this.#noting(user.id, event, place, () => {
-      this.#requireStillThere(session);
+    return this.#log.noting(user.id, event, place, () => {
+      this.#sessions.requireStillThere(session);
       return work();
     });
   }
@@ -503,8 +506,7 @@ export class AuthService {
     }
     requireGoodPassword(next, user.name);
     const hash = await this.#passwords.hash(next);
-    return this.#noting(user.id, "passwordChanged", place, () => {
-      this.#requireStillThere(session);
+    return this.#log.noting(user.id, "passwordChanged", place, () => {
       if (!this.#store.replacePassword(user.id, before, hash)) {
         throw new HttpError(
           409,
@@ -512,6 +514,8 @@ export class AuthService {
           "The password was changed somewhere else just now",
         );
       }
+      this.#sessions.requireStillThere(session);
+      this.#resets.end(user.id);
       return { ...this.#sessions.endOthers(session), user };
     });
   }
@@ -519,7 +523,7 @@ export class AuthService {
   /** Make a secret for an authenticator app, which `turnOnTwoStep` then puts to use. */
   startTwoStep({ user, session }: SignedIn): TwoStepSetup {
     return this.#store.transaction(() => {
-      this.#requireStillThere(session);
+      this.#sessions.requireStillThere(session);
       return this.#twoStep.start(user.id, user.name);
     });
   }
@@ -561,25 +565,104 @@ export class AuthService {
     if (!this.#twoStep.status(userId).on) {
       throw new HttpError(409, "conflict", "Two-step sign-in is off already");
     }
-    this.#noting(userId, "twoStepOff", place, () => {
-      this.#requireStillThere(session);
+    this.#log.noting(userId, "twoStepOff", place, () => {
+      this.#sessions.requireStillThere(session);
       this.#twoStep.disable(userId);
     });
   }
 
-  /** Throw when a session ended while something slow was going on in it. */
-  #requireStillThere({ userId, id }: SessionRecord): void {
-    const now = this.#clock.now().toISOString();
-    if (!this.#store.sessions(userId, now).some((one) => one.id === id)) {
-      throw new HttpError(401, "unauthorized", "Sign in to continue");
+  /** Whether people can get a link that sets a new password by email. */
+  get resetsByEmail(): boolean {
+    return this.#resets.byEmail;
+  }
+
+  /** Email a link that sets a new password, if the name has an address for it; does not tell. */
+  askForReset(name: string, place: Place): void {
+    this.#resets.ask(name, place);
+  }
+
+  /**
+   * The name of the account whose password a link sets.
+   * @throws HttpError when the link was used or is over.
+   */
+  resetName(token: string): string {
+    return this.#resets.whose(token).name;
+  }
+
+  /**
+   * Set a new password with a link. Signing in with it is up to the person, code and all.
+   * @throws HttpError when the link is over or the password is not acceptable.
+   */
+  async resetPassword(
+    token: string,
+    password: string,
+    place: Place,
+  ): Promise<void> {
+    const { name } = await this.#resets.use(token, password, place);
+    // Whoever forgot a password has tried a few.
+    const account = name.toLowerCase();
+    this.#byName.clear(account);
+    this.#byPair.clear(`${account}|${networkOf(place.address)}`);
+  }
+
+  /**
+   * As the owner, make a link that sets a new password for someone else.
+   * @returns Its secret, which cannot be read back later.
+   * @throws HttpError when the user is not the owner, or names themselves or nobody.
+   */
+  makeReset(
+    { user, session }: SignedIn,
+    personId: string,
+    place: Place,
+  ): string {
+    if (!user.owner) {
+      throw new HttpError(
+        403,
+        "forbidden",
+        "Only the owner can do that for someone else",
+      );
     }
+    if (personId === user.id) {
+      throw new HttpError(
+        400,
+        "badRequest",
+        "Change your own password under Security",
+      );
+    }
+    if (this.#store.findUser({ id: personId }) === null) {
+      throw new HttpError(404, "notFound", "No such person");
+    }
+    return this.#resets.make(personId, place, {
+      before: () => {
+        this.#sessions.requireStillThere(session);
+      },
+    });
+  }
+
+  /** Send a code to an address that is to get links that set a new password. */
+  proposeRecoveryEmail({ session }: SignedIn, address: string): Promise<void> {
+    return this.#resets.propose(session, address);
+  }
+
+  /** Take that code; returns the address, which is in use from now on. */
+  acceptRecoveryEmail(
+    { session }: SignedIn,
+    code: string,
+    place: Place,
+  ): string {
+    return this.#resets.accept(session, code, place);
+  }
+
+  /** Send no more links by email. */
+  removeRecoveryEmail({ session }: SignedIn, place: Place): void {
+    this.#resets.forget(session, place);
   }
 
   /** Sign another device out. */
   endDevice({ user }: SignedIn, id: string): void {
     // Its own name, not that of the one that ended it, is what the list has to say.
     const place = this.#sessions.placeOf(user.id, id);
-    this.#noting(user.id, "deviceEnded", place, () => {
+    this.#log.noting(user.id, "deviceEnded", place, () => {
       this.#sessions.end(user.id, id);
     });
   }
@@ -589,7 +672,7 @@ export class AuthService {
     { user, session }: SignedIn,
     place: Place,
   ): NewSession & { readonly ended: number } {
-    return this.#noting(user.id, "othersEnded", place, () => ({
+    return this.#log.noting(user.id, "othersEnded", place, () => ({
       ...this.#sessions.endOthers(session),
       user,
     }));
@@ -607,6 +690,7 @@ export class AuthService {
       attempts.cleanUp();
     }
     this.#twoStep.cleanUp();
+    this.#resets.cleanUp();
     this.#sessions.cleanUp();
     this.#log.cleanUp();
   }

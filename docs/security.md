@@ -60,6 +60,39 @@ backup can make them too. Keep both as safe as the server itself.
 
 API tokens, webhooks, and calendar links do not ask for a code.
 
+## If You Forget Your Password
+
+There are three ways back in. Each gives a link that sets a new password once and signs out every
+device. A link does not get around [two-step sign-in](#two-step-sign-in): that is still asked for.
+
+**By email.** Select **Forgot Your Password?** where you sign in. If you gave a recovery email in
+Settings under Security, a link goes there that works for an hour. The address is proven with a code
+when you set it, and is apart from the one for notifications. Whoever reads that mailbox can set your
+password, so protect it well. The page says the same whether or not a link was sent, so it does not
+tell who has an account. An account is sent a link every 15 minutes at most, and five in a day.
+
+The server has to be able to send [email](email.md), and to know its own address for the link:
+
+```sh
+WAYMARK_PUBLIC_URL=https://waymark.example:8443
+```
+
+**From the owner.** The owner of the server selects **Make Password Link** next to your name in
+Settings under People, and sends you the link. It works for a day, and you are told that it was made.
+
+**On the server itself.** This is for an owner who is locked out. Run the command where Waymark runs,
+with the same data folder, and open the link that it prints within an hour:
+
+```sh
+docker exec waymark node dist/reset-password.js "Your Name"
+```
+
+Add `--turn-off-two-step` if your authenticator app and recovery codes are gone, too. Two-step sign-in
+is then turned off when the link is used.
+
+A changed password or recovery email ends every link made before, and so does a link from the owner or
+the server itself. A link by email ends those that were emailed before it.
+
 ## Devices
 
 Devices lists where you are signed in, when each was last used, and from which address. Sign one
@@ -73,7 +106,7 @@ sign in again to keep getting them.
 ## Asking Again
 
 Some steps give access that outlasts the session: making an API token, a webhook, a calendar link,
-or an invite, and removing a person. They ask for your password again unless you gave it in the last
+an invite, or a password link, changing the recovery email, and removing a person. They ask for your password again unless you gave it in the last
 15 minutes, so a device left unlocked is not enough.
 
 ## Recent Activity and Alerts
@@ -90,6 +123,8 @@ about:
 - A wrong code after the right password
 - A sign-in with a recovery code
 - Two-step sign-in turned on or off
+- A password link made by the owner, and a password set with a link
+- A changed or removed recovery email
 - A new API token
 
 ## What Goes On After a Password Change
@@ -98,4 +133,7 @@ If someone else had your account, also look at what they can have made:
 
 1. In Settings under Integrations, revoke API tokens and remove webhooks you do not know.
 2. Open a view as a calendar and, under Calendar Feed, turn the feed off or replace its link.
-3. In Settings under Notifications, check the email address.
+3. In Settings under Notifications, check the email address, and under Security, the recovery email.
+
+A new API token stops working after 90 days unless you choose another time when you make it. Tokens
+from before version 1.7 go on until you revoke them.

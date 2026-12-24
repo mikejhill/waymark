@@ -93,7 +93,7 @@ export class LocalUserMemory implements UserMemory {
 export async function findSession(
   transport: Pick<Transport, "session" | "resume">,
   memory: UserMemory,
-): Promise<Pick<SessionInfo, "setupRequired" | "user">> {
+): Promise<Pick<SessionInfo, "setupRequired" | "resetsByEmail" | "user">> {
   const before = memory.read();
   try {
     const session = await transport.session(
@@ -112,6 +112,6 @@ export async function findSession(
       throw error;
     }
     transport.resume(last);
-    return { setupRequired: false, user: last };
+    return { setupRequired: false, resetsByEmail: false, user: last };
   }
 }

@@ -1,7 +1,11 @@
 /** @file What happened to an account's security: kept for its owner to read, and sent to them when it matters. */
 
 import type { Clock } from "../shared/clock.js";
-import type { SecurityEventRecord, SqliteStore } from "../store/index.js";
+import type {
+  SecurityEventRecord,
+  SqliteStore,
+  SubscriptionRecord,
+} from "../store/index.js";
 
 import type { Place } from "./place.js";
 
@@ -11,6 +15,11 @@ export type SecurityEvent =
   | "signedIn"
   | "guessed"
   | "passwordChanged"
+  | "resetSent"
+  | "resetMade"
+  | "passwordReset"
+  | "recoveryEmailSet"
+  | "recoveryEmailRemoved"
   | "codeWrong"
   | "recoveryUsed"
   | "twoStepOn"
@@ -28,8 +37,15 @@ export interface Alert {
   readonly body: string;
 }
 
-/** Sends an alert to a user's devices and email. */
-export type SendAlert = (userId: string, alert: Alert) => void;
+/**
+ * Sends an alert to a user's email, and to the devices they had before it happened: some may have
+ * been signed out by it.
+ */
+export type SendAlert = (
+  userId: string,
+  alert: Alert,
+  devices: readonly SubscriptionRecord[],
+) => void;
 
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 /** Guessing goes on for as long as someone likes, so it is noted once in a while. */
@@ -49,6 +65,22 @@ const ALERTS: Readonly<Partial<Record<SecurityEvent, Alert>>> = {
   passwordChanged: {
     title: "Your Waymark password was changed",
     body: "If this was not you, ask the owner of this server for help.",
+  },
+  resetMade: {
+    title: "The owner of this server can set your Waymark password",
+    body: "They made a link for that. If you did not ask for one, talk to them.",
+  },
+  passwordReset: {
+    title: "Your Waymark password was reset",
+    body: "Every device was signed out. If this was not you, ask the owner of this server for help.",
+  },
+  recoveryEmailSet: {
+    title: "Your Waymark recovery email was changed",
+    body: "Links that set a new password go there now. If this was not you, change your password and then the address, in Settings under Security.",
+  },
+  recoveryEmailRemoved: {
+    title: "Your Waymark recovery email was removed",
+    body: CHANGE_IT,
   },
   codeWrong: {
     title: "Someone has your Waymark password",
@@ -85,6 +117,34 @@ export class SecurityLog {
     this.#store = store;
     this.#clock = clock;
     this.#send = send;
+  }
+
+  /** Do something and note it, both or neither, and send the alert for it afterwards. */
+  noting<T>(
+    userId: string,
+    events: SecurityEvent | readonly SecurityEvent[],
+    place: Place,
+    work: () => T,
+  ): T {
+    const { devices, result, alerts } = this.#store.transaction(() => ({
+      devices: this.#devices(userId),
+      result: work(),
+      alerts: [events].flat().map((event) => this.note(userId, event, place)),
+    }));
+    for (const alert of alerts) {
+      if (alert !== null) {
+        this.#send(userId, alert, devices);
+      }
+    }
+    return result;
+  }
+
+  /** Where a user gets notifications now. */
+  #devices(userId: string): SubscriptionRecord[] {
+    return this.#store.pushSubscriptions(
+      userId,
+      this.#clock.now().toISOString(),
+    );
   }
 
   /** Note an event, and tell its user when they should know at once. */
@@ -128,7 +188,7 @@ export class SecurityLog {
 
   /** Send an alert. */
   tell(userId: string, alert: Alert): void {
-    this.#send(userId, alert);
+    this.#send(userId, alert, this.#devices(userId));
   }
 
   /** Signing in again where one has signed in before is nothing to be told about. */

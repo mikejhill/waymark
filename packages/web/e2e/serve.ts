@@ -22,6 +22,9 @@ process.env["WAYMARK_SMTP_URL"] = await sink.listen(
   Number(process.env["WAYMARK_PORT"]) + 1,
 );
 process.env["WAYMARK_MAIL_FROM"] = "waymark@example.com";
+// Links that set a new password are emailed, so they need to know where this is.
+process.env["WAYMARK_PUBLIC_URL"] =
+  `https://127.0.0.1:${process.env["WAYMARK_PORT"]}`;
 
 // Whatever is sent through it lands in the mailbox that tasks are added from.
 process.env["WAYMARK_IMAP_URL"] = await new ImapSource(() =>

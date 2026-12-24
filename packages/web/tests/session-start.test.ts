@@ -19,6 +19,7 @@ const UNTIL = "2027-02-01T00:00:00.000Z";
 function session(user: SessionUser | null): SessionInfo {
   return {
     setupRequired: false,
+    resetsByEmail: false,
     user,
     expiresAt: user === null ? null : UNTIL,
   };
@@ -93,6 +94,7 @@ describe("opening Waymark", () => {
     const server = new Server(null);
     expect(await findSession(server, memoryOf(SAM))).toEqual({
       setupRequired: false,
+      resetsByEmail: false,
       user: SAM,
     });
     expect(server.resumed).toEqual(SAM);

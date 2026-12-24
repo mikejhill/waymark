@@ -116,6 +116,7 @@ describe("tokens", () => {
           access: "write",
           createdAt: "2026-12-17T09:00:00.000Z",
           lastUsedAt: "2026-12-17T09:00:00.000Z",
+          expiresAt: "2027-03-17T09:00:00.000Z",
         },
       ],
     });
@@ -150,6 +151,8 @@ describe("tokens", () => {
 
   it.each([
     [{ name: " ", access: "read" }, "Name the token"],
+    [{ name: "Gauge", access: "read", days: 0 }, "from 1 to 3650 days"],
+    [{ name: "Gauge", access: "read", days: "30" }, "days as a number"],
     [{ name: "x", access: "admin" }, "read or write"],
   ])("are turned down for %j", async (body, message) => {
     const { h, cookie } = await connected();

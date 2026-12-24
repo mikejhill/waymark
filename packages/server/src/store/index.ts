@@ -12,6 +12,8 @@ export {
   type EntityRow,
   type SecurityEventRecord,
   type SessionRecord,
+  type SubscriptionRecord,
+  type PasswordResetRecord,
   type TokenRecord,
   type WebhookRecord,
   type UserRecord,

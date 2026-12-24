@@ -79,6 +79,7 @@ describe("setup and sign-in", () => {
     const h = harness();
     expect(await json(await send(h, "GET", "/api/session"))).toEqual({
       setupRequired: true,
+      resetsByEmail: false,
       user: null,
       expiresAt: null,
     });

@@ -2,6 +2,7 @@
 
 export { ChangesPane } from "./changes-pane.js";
 export { FeedSettings } from "./feed-settings.js";
+export { ForgotScreen, ResetScreen } from "./reset-screens.js";
 export { HelpPane } from "./help-pane.js";
 export { HistoryPane } from "./history-pane.js";
 export { ManagePane } from "./manage-pane.js";

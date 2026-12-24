@@ -7,7 +7,7 @@ import { addTeam } from "../workspace/index.js";
 import { problemText, useConfirmation } from "./confirm-password.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
-import { EndButton } from "./integration-parts.js";
+import { EndButton, SecretField } from "./integration-parts.js";
 import { openTeam } from "./team-actions.js";
 
 /** One person, whom the owner can remove after a second press. */
@@ -17,6 +17,7 @@ function PersonRow(props: {
   readonly removable: boolean;
   readonly onRemove: () => Promise<void>;
   readonly onEndTwoStep: () => Promise<void>;
+  readonly onReset: () => Promise<void>;
   readonly onError: (error: unknown) => void;
 }): ReactElement {
   const [asking, setAsking] = useState(false);
@@ -57,6 +58,16 @@ function PersonRow(props: {
           </span>
         ) : props.removable ? (
           <span className="person-confirm">
+            <button
+              type="button"
+              className="quiet small"
+              aria-label={`Make Password Link for ${person.name}`}
+              onClick={() => {
+                confirmed(props.onReset).catch(props.onError);
+              }}
+            >
+              Make Password Link
+            </button>
             {person.twoStep === true ? (
               <EndButton
                 verb="Turn Off"
@@ -81,6 +92,12 @@ function PersonRow(props: {
         ) : null)}
     </li>
   );
+}
+
+/** A link that sets someone's password, shown once. */
+interface ResetLink {
+  readonly name: string;
+  readonly token: string;
 }
 
 /** Make an invite link and show it once. */
@@ -150,6 +167,7 @@ export function PeopleSettings(): ReactElement {
   const { user, people, notify } = useController();
   const { confirmed, form } = useConfirmation();
   const [list, setList] = useState<readonly Person[]>([]);
+  const [reset, setReset] = useState<ResetLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fail = useCallback((problem: unknown) => {
     setError(problemText(problem));
@@ -172,11 +190,23 @@ export function PeopleSettings(): ReactElement {
               notify(`Two-step sign-in is off for ${person.name}`);
               load();
             }}
+            onReset={async () => {
+              const token = await people.makeReset(person.id);
+              setReset({ name: person.name, token });
+            }}
             onRemove={() => people.remove(person.id).then(load)}
             onError={fail}
           />
         ))}
       </ul>
+      {reset === null ? null : (
+        <SecretField
+          key={reset.token}
+          label={`Password Link for ${reset.name}`}
+          value={`${window.location.origin}/#/reset/${reset.token}`}
+          hint={`Send this link to ${reset.name} alone: whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`}
+        />
+      )}
       {user.owner ? (
         <>
           {form}

@@ -33,7 +33,11 @@ const WORDS: Readonly<
 export interface AuthScreenProps {
   readonly mode: AuthMode;
   /** What went wrong before, to say at the start. */
-  readonly problem?: string | null;
+  readonly problem?: string | undefined;
+  /** What was done before, to say at the start. */
+  readonly notice?: string | undefined;
+  /** Called by someone who forgot their password. */
+  readonly onForgot?: () => void;
   /** Resolves with an error message, or null on success. */
   readonly onSubmit: (name: string, password: string) => Promise<string | null>;
 }
@@ -63,6 +67,9 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
         <Logo palette={paletteOf(readLook().palette)} size={48} />
         <h1>{words.title}</h1>
         {words.hint === null ? null : <p className="hint">{words.hint}</p>}
+        {props.notice === undefined ? null : (
+          <p role="status">{props.notice}</p>
+        )}
         <label className="field">
           <span>Name</span>
           <input
@@ -91,6 +98,16 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
         <button type="submit" className="primary" disabled={busy}>
           {words.action}
         </button>
+        {props.onForgot === undefined ? null : (
+          <button
+            type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={props.onForgot}
+          >
+            Forgot Your Password?
+          </button>
+        )}
       </form>
     </main>
   );

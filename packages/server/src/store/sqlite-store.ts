@@ -21,6 +21,8 @@ export interface UserRecord {
 /** A stored session: one device that is signed in. The token is stored only as a hash. */
 export interface SessionRecord {
   readonly id: string;
+  /** The hash of the token in the cookie, which a change of the password replaces. */
+  readonly tokenHash: string;
   readonly userId: string;
   readonly createdAt: string;
   readonly expiresAt: string;
@@ -48,6 +50,19 @@ export interface TokenRecord {
   readonly access: "read" | "write";
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
+  /** When it stops working, or null when it goes on. */
+  readonly expiresAt: string | null;
+}
+
+/** A link that sets a new password. */
+export interface PasswordResetRecord {
+  readonly userId: string;
+  /** Whether the person asked for it, rather than the server's owner. */
+  readonly byEmail: boolean;
+  /** Whether using it also turns two-step sign-in off. */
+  readonly endsTwoStep: boolean;
+  readonly createdAt: string;
+  readonly expiresAt: string;
 }
 
 /** A stored webhook. */
@@ -334,6 +349,20 @@ const MIGRATIONS: readonly string[] = [
      hash TEXT NOT NULL,
      PRIMARY KEY (user_id, hash)
    );`,
+  `CREATE TABLE password_resets (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     by_email INTEGER NOT NULL,
+     ends_two_step INTEGER NOT NULL,
+     created_at TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );
+   CREATE INDEX password_resets_by_user ON password_resets (user_id);
+   CREATE TABLE recovery_addresses (
+     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+     address TEXT NOT NULL
+   );
+   ALTER TABLE tokens ADD COLUMN expires_at TEXT;`,
 ];
 
 /** Read a string column. */
@@ -372,6 +401,7 @@ function userOf(row: Record<string, SQLOutputValue>): UserRecord {
 function sessionOf(row: Record<string, SQLOutputValue>): SessionRecord {
   return {
     id: text(row, "id"),
+    tokenHash: text(row, "token_hash"),
     userId: text(row, "user_id"),
     createdAt: text(row, "created_at"),
     expiresAt: text(row, "expires_at"),
@@ -390,6 +420,18 @@ function tokenOf(row: Record<string, SQLOutputValue>): TokenRecord {
     access: text(row, "access") === "write" ? "write" : "read",
     createdAt: text(row, "created_at"),
     lastUsedAt: nullableText(row, "last_used_at"),
+    expiresAt: nullableText(row, "expires_at"),
+  };
+}
+
+/** Read a link that sets a new password. */
+function resetOf(row: Record<string, SQLOutputValue>): PasswordResetRecord {
+  return {
+    userId: text(row, "user_id"),
+    byEmail: integer(row, "by_email") === 1,
+    endsTwoStep: integer(row, "ends_two_step") === 1,
+    createdAt: text(row, "created_at"),
+    expiresAt: text(row, "expires_at"),
   };
 }
 
@@ -616,7 +658,7 @@ export class SqliteStore {
   // ------------------------------------------------------------ sessions
 
   /** Store a session by the hash of its token. */
-  insertSession(tokenHash: string, session: SessionRecord): void {
+  insertSession(session: SessionRecord): void {
     this.#db
       .prepare(
         `INSERT INTO sessions (token_hash, id, user_id, created_at, expires_at,
@@ -624,7 +666,7 @@ export class SqliteStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
-        tokenHash,
+        session.tokenHash,
         session.id,
         session.userId,
         session.createdAt,
@@ -721,6 +763,95 @@ export class SqliteStore {
   /** Remove sessions that expired before `now`. */
   deleteExpiredSessions(now: string): void {
     this.#db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  }
+
+  // ------------------------------------------------------------ password resets
+
+  /** Store a link that sets a new password, by the hash of its secret. */
+  insertPasswordReset(tokenHash: string, reset: PasswordResetRecord): void {
+    this.#db
+      .prepare(
+        `INSERT INTO password_resets (token_hash, user_id, by_email, ends_two_step, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        tokenHash,
+        reset.userId,
+        reset.byEmail ? 1 : 0,
+        reset.endsTwoStep ? 1 : 0,
+        reset.createdAt,
+        reset.expiresAt,
+      );
+  }
+
+  /** Find a link that sets a new password by the hash of its secret, also one that is over. */
+  findPasswordReset(tokenHash: string): PasswordResetRecord | null {
+    const row = this.#db
+      .prepare("SELECT * FROM password_resets WHERE token_hash = ?")
+      .get(tokenHash);
+    return row === undefined ? null : resetOf(row);
+  }
+
+  /** The links made for a user, newest first. */
+  passwordResets(userId: string): PasswordResetRecord[] {
+    return this.#db
+      .prepare(
+        "SELECT * FROM password_resets WHERE user_id = ? ORDER BY created_at DESC",
+      )
+      .all(userId)
+      .map(resetOf);
+  }
+
+  /**
+   * End the links made for a user, which still count towards how many were emailed.
+   * @param userId - Whose links.
+   * @param now - The time.
+   * @param emailedBut - Leave this one, and those that were not emailed.
+   */
+  endPasswordResets(userId: string, now: string, emailedBut?: string): void {
+    this.#db
+      .prepare(
+        `UPDATE password_resets SET expires_at = MIN(expires_at, ?)
+         WHERE user_id = ? AND by_email >= ? AND token_hash <> ?`,
+      )
+      .run(now, userId, emailedBut === undefined ? 0 : 1, emailedBut ?? "");
+  }
+
+  /** Forget one link. */
+  deletePasswordReset(tokenHash: string): void {
+    this.#db
+      .prepare("DELETE FROM password_resets WHERE token_hash = ?")
+      .run(tokenHash);
+  }
+
+  /** Remove links that ended before a time. */
+  deleteOldPasswordResets(before: string): void {
+    this.#db
+      .prepare("DELETE FROM password_resets WHERE expires_at < ?")
+      .run(before);
+  }
+
+  /** Where a user gets links that set a new password, or null. */
+  recoveryAddress(userId: string): string | null {
+    const row = this.#db
+      .prepare("SELECT address FROM recovery_addresses WHERE user_id = ?")
+      .get(userId);
+    return row === undefined ? null : text(row, "address");
+  }
+
+  /** Change or remove where a user gets links that set a new password. */
+  setRecoveryAddress(userId: string, address: string | null): void {
+    if (address === null) {
+      this.#db
+        .prepare("DELETE FROM recovery_addresses WHERE user_id = ?")
+        .run(userId);
+    } else {
+      this.#db
+        .prepare(
+          "INSERT OR REPLACE INTO recovery_addresses (user_id, address) VALUES (?, ?)",
+        )
+        .run(userId, address);
+    }
   }
 
   // ------------------------------------------------------------ two-step sign-in
@@ -1262,8 +1393,8 @@ export class SqliteStore {
   insertToken(userId: string, tokenHash: string, token: TokenRecord): void {
     this.#db
       .prepare(
-        `INSERT INTO tokens (id, user_id, token_hash, name, access, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO tokens (id, user_id, token_hash, name, access, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         token.id,
@@ -1272,6 +1403,7 @@ export class SqliteStore {
         token.name,
         token.access,
         token.createdAt,
+        token.expiresAt,
       );
   }
 

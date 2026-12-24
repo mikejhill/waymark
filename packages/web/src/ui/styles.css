@@ -3007,6 +3007,10 @@ button.icon-button.quick-close {
   box-shadow: var(--shadow);
 }
 
+.auth-card a {
+  color: inherit;
+}
+
 .auth-card h1 {
   font-weight: 650;
   font-size: var(--type-title);

@@ -38,12 +38,15 @@ function inWords(ms: number): string {
  * Throw when there is still time to wait.
  * @throws HttpError that says how long.
  */
-export function requireNoWait(ms: number): void {
+export function requireNoWait(
+  ms: number,
+  what: "wrong tries" | "requests" = "wrong tries",
+): void {
   if (ms > 0) {
     throw new HttpError(
       429,
       "tooManyRequests",
-      `Too many wrong tries; try again in ${inWords(ms)}`,
+      `Too many ${what}; try again in ${inWords(ms)}`,
       Math.ceil(ms / 1000),
     );
   }

@@ -76,6 +76,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     title: "Your Account",
     points: [
       "Settings has a Security part: change your password, see every device that is signed in, and sign out the ones you no longer use.",
+      "Add a Recovery Email there, and a link that sets a new password can reach you when you forget yours. The owner of the server can make one for you, too.",
       "Two-Step Sign-In, also there, asks for a code from an app on your phone each time you sign in.",
       "Recent Activity lists sign-ins and wrong passwords. A sign-in from somewhere new is also sent to your other devices and your email address.",
       "Making a token, webhook, calendar link, or invite asks for your password again if you have not given it lately.",

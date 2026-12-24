@@ -142,6 +142,7 @@ export class FakeServer implements Transport {
   session(): Promise<SessionInfo> {
     return Promise.resolve({
       setupRequired: false,
+      resetsByEmail: false,
       user: { id: "u1", name: "Sam", owner: true },
       expiresAt: "2099-01-01T00:00:00.000Z",
     });
@@ -156,9 +157,45 @@ export class FakeServer implements Transport {
   security(): Promise<SecurityReport> {
     return Promise.resolve({
       twoStep: { on: false, codesLeft: 0 },
+      recoveryEmail: { available: false, address: null },
       devices: [],
       events: [],
     });
+  }
+
+  /** Nobody forgets anything here. */
+  askForReset(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Every link is Sam's. */
+  resetName(): Promise<string> {
+    return Promise.resolve("Sam");
+  }
+
+  /** Any password will do. */
+  resetPassword(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** One link is enough. */
+  makeReset(): Promise<string> {
+    return Promise.resolve("reset");
+  }
+
+  /** No mail server. */
+  proposeRecoveryEmail(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** Any code is right. */
+  acceptRecoveryEmail(): Promise<string> {
+    return Promise.resolve("sam@example.com");
+  }
+
+  /** There is none. */
+  removeRecoveryEmail(): Promise<void> {
+    return Promise.resolve();
   }
 
   /** A secret that no app has. */

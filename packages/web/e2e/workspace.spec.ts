@@ -2005,7 +2005,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   await expect(secret).toHaveValue(/^waymark_/);
   const headers = { authorization: `Bearer ${await secret.inputValue()}` };
   await expect(
-    page.getByText(/Read and Change · Made .*never used/),
+    page.getByText(/Read and Change · Made .*never used · Expires/),
   ).toBeVisible();
 
   // What a program adds shows up in the app, here as soon as the window is used again.
@@ -4670,5 +4670,118 @@ test("UX-110 the owner lets someone in who lost their authenticator app", async 
   });
   await synced(phone);
   await close();
+  await context.close();
+});
+
+/** Look for new email, and give the task that a message became. */
+async function mailed(page: Page, title: RegExp): Promise<Locator> {
+  await settings(page, "Integrations");
+  await page.getByRole("button", { name: "Check for Email Now" }).click();
+  await page.goto("/#/inbox");
+  await synced(page);
+  const row = page.locator("li.task", { hasText: title });
+  await expect(row).toHaveCount(1);
+  return row;
+}
+
+test("UX-111 someone who forgot their password sets a new one with a link from their email", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Dunnock");
+  // Their mailbox is one that turns email into tasks, so that the test can read it.
+  await settings(guest, "Integrations");
+  await guest.getByRole("button", { name: "Make Address" }).click();
+  const address = await guest
+    .getByText(/^tasks\+\S+@example\.com$/)
+    .first()
+    .innerText();
+
+  const security = await settings(guest, "Security");
+  const recovery = security.getByRole("region", { name: "Recovery Email" });
+  await recovery
+    .getByRole("button", { name: "Add Recovery Email" })
+    .press("Enter");
+  await expect(recovery.getByLabel("Email Address")).toBeFocused();
+  await guest.keyboard.press("Escape");
+  await expect(
+    recovery.getByRole("button", { name: "Add Recovery Email" }),
+  ).toBeFocused();
+  await guest.keyboard.press("Enter");
+  await guest.keyboard.type(address);
+  await guest.keyboard.press("Enter");
+  await expect(recovery.getByLabel("Code")).toBeFocused();
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
+  // The mailbox is read in another tab, as people do.
+  const mailbox = await context.newPage();
+  const letter = await mailed(mailbox, /is your Waymark code/);
+  const code = /\d{6}/.exec(await letter.innerText())?.[0] ?? "";
+  await guest.keyboard.type(code);
+  await guest.keyboard.press("Enter");
+  await expect(recovery).toContainText(`goes to ${address}`);
+
+  const { phone, close } = await openPhone(browser, null);
+  await phone.goto("/#/inbox");
+  await phone.getByRole("button", { name: "Forgot Your Password?" }).tap();
+  await phone.getByLabel("Name").fill("Dunnock");
+  await phone.getByRole("button", { name: "Send Link" }).tap();
+  await expect(phone.getByRole("status")).toContainText("is on its way");
+  await mailed(mailbox, /Set a new Waymark password/);
+  // The whole message, of which the list shows a line.
+  const kept = await mailbox.request.get("/api/sync/changes?since=0");
+  const link =
+    /https:[^\s"\\]+#\/reset\/[\w-]+/.exec(await kept.text())?.[0] ?? "";
+  await phone.goto(link);
+  await expect(phone.getByText("For the account Dunnock.")).toBeVisible();
+  await phone.getByLabel("New Password").fill("nine copper kettles");
+  await phone.getByRole("button", { name: "Set Password" }).tap();
+  await expect(phone.getByRole("status")).toContainText("Sign in with it");
+  await phone.getByLabel("Name").fill("Dunnock");
+  await phone.getByLabel("Password").fill("nine copper kettles");
+  await phone.getByRole("button", { name: "Sign In", exact: true }).tap();
+  await synced(phone);
+
+  // Everyone who was in is out, and the link is used up.
+  await guest.reload();
+  await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
+  await guest.goto(link);
+  await expect(guest.getByRole("alert")).toContainText("was used");
+  await close();
+  await context.close();
+});
+
+test("UX-112 the owner makes a link that lets someone set a new password", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const { context, guest } = await invite(page, browser, "Plover");
+  await page.reload();
+  const people = await settings(page, "People");
+  await people
+    .getByRole("button", { name: "Make Password Link for Plover" })
+    .press("Enter");
+  const link = await people
+    .getByRole("textbox", { name: "Password Link for Plover" })
+    .inputValue();
+
+  // In a tab that shows Waymark already, with the keyboard alone.
+  await guest.goto(link);
+  await expect(guest.getByLabel("New Password")).toBeFocused();
+  await guest.goBack();
+  await synced(guest);
+  await guest.goto(link);
+  await expect(guest.getByLabel("New Password")).toBeFocused();
+  await guest.keyboard.type("password1234");
+  await guest.keyboard.press("Enter");
+  await expect(guest.getByRole("alert")).toContainText("easy to guess");
+  await guest.getByLabel("New Password").fill("nine copper kettles");
+  await guest.keyboard.press("Enter");
+  await expect(guest.getByRole("status")).toContainText("Sign in with it");
+  await signIn(guest, { name: "Plover", password: "nine copper kettles" });
+  const activity = await settings(guest, "Security");
+  await expect(activity).toContainText("Password set with a link");
+  await expect(activity).toContainText("Password link made by the owner");
   await context.close();
 });

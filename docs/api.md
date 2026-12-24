@@ -6,7 +6,7 @@ server, and does what the app does, with the same task lines and queries.
 ## Quick Start
 
 1. In Settings, open Integrations and make a token. Choose Read Only unless the program
-   changes things. Copy the token; it is shown once.
+   changes things, and how long it works. Copy the token; it is shown once.
 2. Send it with every request:
 
 ```sh
@@ -79,7 +79,7 @@ An error has a status and a body that says what to do:
 | Status | Meaning                                                                |
 | ------ | ---------------------------------------------------------------------- |
 | 400    | Something in the request is wrong. Nothing was changed.                |
-| 401    | The token is missing, mistyped, or revoked.                            |
+| 401    | The token is missing, mistyped, expired, or revoked.                   |
 | 403    | The token can only read.                                               |
 | 404    | There is nothing with that id that you can see, or it is in the trash. |
 

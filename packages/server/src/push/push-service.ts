@@ -4,7 +4,11 @@ import { isIP } from "node:net";
 
 import type { Clock } from "../shared/clock.js";
 import { HttpError } from "../shared/errors.js";
-import type { SessionRecord, SqliteStore } from "../store/index.js";
+import type {
+  SessionRecord,
+  SqliteStore,
+  SubscriptionRecord,
+} from "../store/index.js";
 
 /** Where a browser asked for pushes to go, and the keys that encrypt them. */
 export interface PushSubscription {
@@ -166,13 +170,19 @@ export class PushService {
   /**
    * Push a message to every device of a user, forgetting devices that are gone. One whose session
    * is over gets nothing but a last word that says so.
+   * @param userId - Whose devices.
+   * @param message - What to say.
+   * @param devices - Which devices, if not those they have now.
    * @returns The failures, as messages that never include the device's address.
    */
-  async send(userId: string, message: PushMessage): Promise<string[]> {
-    const devices = this.#store.pushSubscriptions(
+  async send(
+    userId: string,
+    message: PushMessage,
+    devices: readonly SubscriptionRecord[] = this.#store.pushSubscriptions(
       userId,
       this.#clock.now().toISOString(),
-    );
+    ),
+  ): Promise<string[]> {
     if (devices.length === 0) {
       return [];
     }

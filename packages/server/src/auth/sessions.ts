@@ -62,8 +62,9 @@ export class Sessions {
     const token = newSecret();
     const now = this.#clock.now();
     const expiresAt = new Date(now.getTime() + SESSION_MS);
-    this.#store.insertSession(this.#hash(token), {
+    this.#store.insertSession({
       id: randomUUID(),
+      tokenHash: this.#hash(token),
       userId,
       createdAt: now.toISOString(),
       expiresAt: expiresAt.toISOString(),
@@ -137,6 +138,28 @@ export class Sessions {
       throw new HttpError(404, "notFound", "That device is signed out already");
     }
     return { address: session.address, device: session.device };
+  }
+
+  /**
+   * Throw when a session ended while something slow was going on in it, or its token was replaced
+   * because the password changed: whoever copied that token is out.
+   * @throws HttpError that signs the device out.
+   */
+  requireStillThere({ tokenHash }: SessionRecord): void {
+    const now = this.#clock.now().toISOString();
+    const session = this.#store.findSession(tokenHash);
+    if (session === null || session.expiresAt < now) {
+      throw new HttpError(401, "unauthorized", "Sign in to continue");
+    }
+  }
+
+  /** End all of a user's sessions, with their notifications. */
+  endAll(userId: string): void {
+    this.#store.deleteOtherSessions(
+      userId,
+      "",
+      this.#clock.now().toISOString(),
+    );
   }
 
   /** End one of a user's sessions, with its notifications. */

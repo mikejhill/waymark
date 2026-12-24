@@ -28,6 +28,7 @@ import {
 } from "../sync/index.js";
 import { AuthScreen } from "./auth-screen.js";
 import { CodeScreen } from "./code-screen.js";
+import { ForgotScreen, ResetScreen } from "./later-panes.js";
 import { WorkspaceScreen } from "./workspace-screen.js";
 import { EngineContext, useSyncStatus } from "./workspace-store.js";
 
@@ -43,20 +44,33 @@ type Phase =
   | { readonly kind: "loading" }
   | { readonly kind: "unreachable"; readonly message: string }
   | { readonly kind: "setup" }
-  /** What went wrong before, if anything did. */
-  | { readonly kind: "signIn"; readonly problem?: string }
+  /** What went wrong or was done before, if anything was. */
+  | {
+      readonly kind: "signIn";
+      readonly problem?: string;
+      readonly notice?: string;
+    }
+  | { readonly kind: "forgot" }
+  | { readonly kind: "reset"; readonly token: string }
   | { readonly kind: "code"; readonly challenge: string }
   | { readonly kind: "join"; readonly token: string }
   | { readonly kind: "ready"; readonly user: SessionUser };
 
-/** The screen for someone who is not signed in. */
-function signedOutPhase(setupRequired: boolean): Phase {
+/** The screen for someone who is not signed in, with what they did just now. */
+function signedOutPhase(setupRequired: boolean, done: string | null): Phase {
   if (setupRequired) {
     return { kind: "setup" };
   }
   // The secret follows the #, so it never reaches the server's logs.
   const token = /^#\/join\/([\w-]+)$/.exec(window.location.hash)?.[1];
-  return token === undefined ? { kind: "signIn" } : { kind: "join", token };
+  return token === undefined
+    ? { kind: "signIn", ...(done === null ? {} : { notice: done }) }
+    : { kind: "join", token };
+}
+
+/** The secret of a link that sets a new password, when that is what was opened. */
+function resetToken(): string | null {
+  return /^#\/reset\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
 }
 
 /** The message for a failed sign in or setup. */
@@ -91,6 +105,9 @@ const RETRY_MS = 5_000;
 export function App(props: AppProps): ReactElement {
   const { transport, storage, memory } = props;
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  const [resetsByEmail, setResetsByEmail] = useState(false);
+  /** What was done just now, for the sign-in screen to say. */
+  const done = useRef<string | null>(null);
 
   const finding = useRef(false);
 
@@ -111,11 +128,18 @@ export function App(props: AppProps): ReactElement {
             // There is nothing to clear where the browser keeps nothing.
           });
         }
+        setResetsByEmail(session.resetsByEmail);
+        const token = resetToken();
+        if (token !== null) {
+          setPhase({ kind: "reset", token });
+          return;
+        }
         setPhase(
           session.user !== null
             ? { kind: "ready", user: session.user }
-            : signedOutPhase(session.setupRequired),
+            : signedOutPhase(session.setupRequired, done.current),
         );
+        done.current = null;
       },
       (error: unknown) => {
         setPhase({ kind: "unreachable", message: messageOf(error) });
@@ -139,6 +163,23 @@ export function App(props: AppProps): ReactElement {
       window.removeEventListener("online", load);
     };
   }, [unreachable, load]);
+
+  const isReset = phase.kind === "reset";
+  useEffect(() => {
+    // A link that is opened in a tab that shows Waymark already, and going back from it.
+    const onLink = (): void => {
+      const token = resetToken();
+      if (token !== null) {
+        setPhase({ kind: "reset", token });
+      } else if (isReset) {
+        load();
+      }
+    };
+    window.addEventListener("hashchange", onLink);
+    return () => {
+      window.removeEventListener("hashchange", onLink);
+    };
+  }, [isReset, load]);
 
   const begin = (session: NewSession): void => {
     memory.keep(session);
@@ -200,8 +241,36 @@ export function App(props: AppProps): ReactElement {
       return (
         <AuthScreen
           mode="signIn"
-          problem={phase.problem ?? null}
+          problem={phase.problem}
+          notice={phase.notice}
+          onForgot={() => {
+            setPhase({ kind: "forgot" });
+          }}
           onSubmit={authenticate}
+        />
+      );
+    case "forgot":
+      return (
+        <ForgotScreen
+          byEmail={resetsByEmail}
+          ask={(name) => transport.askForReset(name)}
+          onBack={() => {
+            setPhase({ kind: "signIn" });
+          }}
+        />
+      );
+    case "reset":
+      return (
+        <ResetScreen
+          key={phase.token}
+          token={phase.token}
+          transport={transport}
+          onLeave={(notice) => {
+            window.history.replaceState(null, "", "/");
+            // Someone else may be signed in here, who goes on.
+            done.current = notice;
+            load();
+          }}
         />
       );
     case "code":
@@ -296,8 +365,8 @@ function SignedIn(
   const tokens = useMemo(
     () => ({
       list: () => transport.tokens(),
-      create: (name: string, access: TokenAccess) =>
-        transport.createToken(name, access),
+      create: (name: string, access: TokenAccess, days: number | null) =>
+        transport.createToken(name, access, days),
       revoke: (id: string) => transport.revokeToken(id),
     }),
     [transport],
@@ -343,6 +412,11 @@ function SignedIn(
       turnOnTwoStep: (code: string) => transport.turnOnTwoStep(code),
       renewRecoveryCodes: () => transport.renewRecoveryCodes(),
       turnOffTwoStep: () => transport.turnOffTwoStep(),
+      proposeRecoveryEmail: (address: string) =>
+        transport.proposeRecoveryEmail(address),
+      acceptRecoveryEmail: (code: string) =>
+        transport.acceptRecoveryEmail(code),
+      removeRecoveryEmail: () => transport.removeRecoveryEmail(),
       endSession: (id: string) => transport.endSession(id),
       endOthers: () => transport.endOtherSessions(),
     }),
@@ -354,6 +428,7 @@ function SignedIn(
       list: () => transport.people(),
       invite: () => transport.invite(),
       turnOffTwoStep: (id: string) => transport.turnOffTwoStepFor(id),
+      makeReset: (id: string) => transport.makeReset(id),
       remove: (id: string) => transport.removePerson(id),
     }),
     [transport],

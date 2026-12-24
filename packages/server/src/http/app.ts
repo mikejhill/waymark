@@ -38,6 +38,8 @@ import type { CommandResult, WorkspaceService } from "../workspace/index.js";
 import {
   ACCOUNT_PATH,
   accountRoutes,
+  RECOVERY_EMAIL_PATH,
+  resetRoutes,
   TWO_STEP_PATH,
 } from "./account-routes.js";
 import {
@@ -364,6 +366,13 @@ function peopleRoutes(
     return context.json({ on: false });
   });
 
+  app.post(`${PEOPLE_PATH}/reset`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    return context.json({
+      token: auth.makeReset(context.get("signedIn"), id, context.get("place")),
+    });
+  });
+
   app.post(`${PEOPLE_PATH}/invite`, (context) =>
     context.json({ token: people.invite(context.get("user").id) }),
   );
@@ -482,6 +491,18 @@ function archiveRoutes(app: App, archive: ArchiveService): void {
   });
 }
 
+/** Read how many days a token is to work: null when it goes on, undefined when it is not said. */
+function daysField(body: unknown): number | null | undefined {
+  const days =
+    typeof body === "object" && body !== null && "days" in body
+      ? body.days
+      : undefined;
+  if (days !== undefined && days !== null && typeof days !== "number") {
+    throw new HttpError(400, "badRequest", "Send days as a number");
+  }
+  return days;
+}
+
 /** Add the routes that manage the tokens other programs use. */
 function tokenRoutes(app: App, tokens: TokenService, auth: AuthService): void {
   app.get(TOKENS_PATH, (context) =>
@@ -495,6 +516,7 @@ function tokenRoutes(app: App, tokens: TokenService, auth: AuthService): void {
         context.get("user").id,
         stringField(body, "name"),
         stringField(body, "access"),
+        daysField(body),
       ),
     );
     return context.json({ secret });
@@ -661,6 +683,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     const signedIn = deps.auth.authenticate(token, context.get("place"));
     return context.json({
       setupRequired: deps.auth.setupRequired(),
+      resetsByEmail: deps.auth.resetsByEmail,
       user: signedIn?.user ?? null,
       expiresAt: signedIn?.session.expiresAt ?? null,
     });
@@ -708,6 +731,8 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     );
   });
 
+  resetRoutes(app, deps.auth);
+
   app.post("/api/sign-out", (context) => {
     const token = getCookie(context, sessionCookie(deps));
     const signedIn = deps.auth.authenticate(token, context.get("place"));
@@ -751,6 +776,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   };
   app.use(`${ACCOUNT_PATH}/*`, signedIn);
   app.use(`${TWO_STEP_PATH}/*`, confirmed);
+  app.use(`${RECOVERY_EMAIL_PATH}/*`, confirmed);
   accountRoutes(app, deps.auth, setSession);
   app.use("/api/sync/*", signedIn, async (context, next) => {
     // A page from before the server was updated does not say whose changes it sends. It keeps

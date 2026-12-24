@@ -13,12 +13,25 @@ import {
   useServerList,
 } from "./integration-parts.js";
 
+/** How long a new token works, and in how many days that is over. */
+const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
+  ["30 Days", 30],
+  ["90 Days", 90],
+  ["1 Year", 365],
+  ["Until Revoked", null],
+];
+
 /** The form that makes a token. */
 function NewToken(props: {
-  readonly onCreate: (name: string, access: TokenAccess) => Promise<boolean>;
+  readonly onCreate: (
+    name: string,
+    access: TokenAccess,
+    days: number | null,
+  ) => Promise<boolean>;
 }): ReactElement {
   const [name, setName] = useState("");
   const [access, setAccess] = useState<TokenAccess>("read");
+  const [length, setLength] = useState("90 Days");
   const [busy, setBusy] = useState(false);
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
@@ -26,7 +39,8 @@ function NewToken(props: {
       return;
     }
     setBusy(true);
-    void props.onCreate(name, access).then((made) => {
+    const days = LENGTHS.find(([label]) => label === length)?.[1] ?? null;
+    void props.onCreate(name, access, days).then((made) => {
       setBusy(false);
       if (made) {
         setName("");
@@ -58,6 +72,19 @@ function NewToken(props: {
           <option value="write">Read and Change</option>
         </select>
       </label>
+      <label className="field">
+        <span>Works For</span>
+        <select
+          value={length}
+          onChange={(event) => {
+            setLength(event.currentTarget.value);
+          }}
+        >
+          {LENGTHS.map(([label]) => (
+            <option key={label}>{label}</option>
+          ))}
+        </select>
+      </label>
       <button type="submit" className="primary" disabled={busy}>
         Make Token
       </button>
@@ -72,10 +99,22 @@ export function TokenSettings(): ReactElement {
   const { items, error, run } = useServerList(tokens.list);
   const { confirmed, form } = useConfirmation();
   const [secret, setSecret] = useState<string | null>(null);
-  const create = (name: string, access: TokenAccess): Promise<boolean> =>
+  const create = (
+    name: string,
+    access: TokenAccess,
+    days: number | null,
+  ): Promise<boolean> =>
     run(async () => {
-      setSecret(await confirmed(() => tokens.create(name, access)));
+      setSecret(await confirmed(() => tokens.create(name, access, days)));
     });
+  /** When a token ends, or that it has. */
+  const endText = (expiresAt: string | null): string => {
+    if (expiresAt === null) {
+      return "";
+    }
+    const end = new Date(expiresAt);
+    return ` · ${end <= new Date() ? "Expired" : "Expires"} ${dates.day(end)}`;
+  };
   const revoke = async (id: string, name: string): Promise<void> => {
     const worked = await run(() => tokens.revoke(id));
     if (worked) {
@@ -86,7 +125,7 @@ export function TokenSettings(): ReactElement {
   const list =
     items === null || items.length === 0 ? null : (
       <ul className="templates" aria-label="Tokens">
-        {items.map(({ id, name, access, createdAt, lastUsedAt }) => (
+        {items.map(({ id, name, access, createdAt, lastUsedAt, expiresAt }) => (
           <li key={id} className="template">
             <div className="integration">
               <span className="template-name">{name}</span>
@@ -96,6 +135,7 @@ export function TokenSettings(): ReactElement {
                 {lastUsedAt === null
                   ? `Made ${dates.day(new Date(createdAt))}, never used`
                   : `Last used ${dates.day(new Date(lastUsedAt))}`}
+                {endText(expiresAt)}
               </span>
             </div>
             <div className="template-actions">

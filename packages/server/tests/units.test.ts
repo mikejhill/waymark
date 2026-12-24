@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { AuthService } from "../src/auth/index.js";
 import { DiskBlobs } from "../src/files/index.js";
+import type { Clock } from "../src/shared/clock.js";
 import { ConfigError, loadConfig } from "../src/shared/config.js";
 import { HttpError } from "../src/shared/errors.js";
 import { Logger } from "../src/shared/logger.js";
@@ -29,7 +30,31 @@ const UNDO_SECURITY = `
   ALTER TABLE push_subscriptions DROP COLUMN session_id;
   DROP TABLE security_events;
   DROP TABLE two_step;
-  DROP TABLE recovery_codes;`;
+  DROP TABLE recovery_codes;
+  DROP TABLE password_resets;
+  DROP TABLE recovery_addresses;
+  ALTER TABLE tokens DROP COLUMN expires_at;`;
+
+/** A service for accounts that sends nothing. */
+function authFor(
+  store: SqliteStore,
+  clock: Clock,
+  overHttps: boolean,
+): AuthService {
+  const refuse = (): Promise<boolean> => Promise.resolve(false);
+  return new AuthService(store, clock, {
+    initialize: () => undefined,
+    overHttps,
+    sendAlert: () => undefined,
+    recoveryMail: {
+      available: false,
+      code: refuse,
+      link: refuse,
+      replaced: refuse,
+    },
+    onError: () => undefined,
+  });
+}
 
 describe("configuration", () => {
   it("uses defaults", () => {
@@ -222,11 +247,7 @@ describe("storage", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
     const clock = { now: () => new Date("2026-12-17T09:00:00.000Z") };
     const service = (store: SqliteStore): AuthService =>
-      new AuthService(store, clock, {
-        initialize: () => undefined,
-        overHttps: true,
-        sendAlert: () => undefined,
-      });
+      authFor(store, clock, true);
     const first = new SqliteStore(dir);
     const { token, user } = await service(first).setup(
       "Mika",
@@ -336,11 +357,7 @@ describe("sessions", () => {
     const store = new SqliteStore(":memory:");
     const clock = { now: () => new Date("2026-12-17T12:00:00Z") };
     const service = (overHttps: boolean): AuthService =>
-      new AuthService(store, clock, {
-        initialize: () => undefined,
-        overHttps,
-        sendAlert: () => undefined,
-      });
+      authFor(store, clock, overHttps);
     const { token } = await service(false).setup(
       "Mika",
       "correct horse battery",
