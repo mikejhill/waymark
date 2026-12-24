@@ -14,6 +14,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { API_PATH, publicApi, type ApiService } from "../api/index.js";
 import type {
   AuthService,
+  Place,
   NewSession,
   SecurityEvent,
   SessionUser,
@@ -34,7 +35,11 @@ import type { TokenService } from "../tokens/index.js";
 import type { WebhookService } from "../webhooks/index.js";
 import type { CommandResult, WorkspaceService } from "../workspace/index.js";
 
-import { ACCOUNT_PATH, accountRoutes } from "./account-routes.js";
+import {
+  ACCOUNT_PATH,
+  accountRoutes,
+  TWO_STEP_PATH,
+} from "./account-routes.js";
 import {
   jsonBody,
   listField,
@@ -344,8 +349,20 @@ function feedRoutes(app: App, feed: FeedService, auth: AuthService): void {
 }
 
 /** Add the routes that list, invite, and remove people. */
-function peopleRoutes(app: App, people: PeopleService): void {
-  app.get(PEOPLE_PATH, (context) => context.json({ people: people.list() }));
+function peopleRoutes(
+  app: App,
+  people: PeopleService,
+  auth: AuthService,
+): void {
+  app.get(PEOPLE_PATH, (context) =>
+    context.json({ people: people.list(context.get("user").id) }),
+  );
+
+  app.post(`${PEOPLE_PATH}/two-step-off`, async (context) => {
+    const id = stringField(await jsonBody(context), "id");
+    auth.turnOffTwoStep(context.get("signedIn"), id, context.get("place"));
+    return context.json({ on: false });
+  });
 
   app.post(`${PEOPLE_PATH}/invite`, (context) =>
     context.json({ token: people.invite(context.get("user").id) }),
@@ -611,6 +628,25 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     });
   };
 
+  /** Try to sign someone in, and log when that is refused. */
+  const loggingRefusals = async <T>(
+    { address }: Place,
+    work: () => T | Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await work();
+    } catch (error: unknown) {
+      if (error instanceof HttpError) {
+        // Not the name: people type their password there by mistake.
+        deps.logger.log("warn", "Sign-in refused", {
+          address,
+          status: error.status,
+        });
+      }
+      throw error;
+    }
+  };
+
   app.get("/api/health", (context) =>
     context.json({ status: "ok", version: deps.version }),
   );
@@ -651,21 +687,25 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.post("/api/sign-in", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
     const place = context.get("place");
-    try {
-      return startSession(
-        context,
-        await deps.auth.signIn(name, password, place),
-      );
-    } catch (error: unknown) {
-      if (error instanceof HttpError) {
-        // Not the name: people type their password there by mistake.
-        deps.logger.log("warn", "Sign-in refused", {
-          address: place.address,
-          status: error.status,
-        });
-      }
-      throw error;
-    }
+    const next = await loggingRefusals(place, () =>
+      deps.auth.signIn(name, password, place),
+    );
+    return "challenge" in next
+      ? context.json(next)
+      : startSession(context, next);
+  });
+
+  app.post("/api/sign-in/code", async (context) => {
+    const body = await jsonBody(context);
+    const challenge = stringField(body, "challenge");
+    const code = stringField(body, "code");
+    const place = context.get("place");
+    return startSession(
+      context,
+      await loggingRefusals(place, () =>
+        deps.auth.signInWithCode(challenge, code, place),
+      ),
+    );
   });
 
   app.post("/api/sign-out", (context) => {
@@ -710,6 +750,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
     await next();
   };
   app.use(`${ACCOUNT_PATH}/*`, signedIn);
+  app.use(`${TWO_STEP_PATH}/*`, confirmed);
   accountRoutes(app, deps.auth, setSession);
   app.use("/api/sync/*", signedIn, async (context, next) => {
     // A page from before the server was updated does not say whose changes it sends. It keeps
@@ -740,7 +781,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   feedRoutes(app, deps.feed, deps.auth);
   app.use(PEOPLE_PATH, signedIn);
   app.use(`${PEOPLE_PATH}/*`, signedIn, confirmed);
-  peopleRoutes(app, deps.people);
+  peopleRoutes(app, deps.people, deps.auth);
   app.use(`${MEMBERS_PATH}/*`, signedIn);
   sharingRoutes(app, deps.sharing);
   app.use(HISTORY_PATH, signedIn);

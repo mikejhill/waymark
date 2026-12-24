@@ -52,8 +52,13 @@ export class Sessions {
     return hashSecret(this.#overHttps ? `https ${token}` : token);
   }
 
-  /** Begin a session for someone who just proved who they are. */
-  begin(userId: string, place: Place): SessionToken {
+  /**
+   * Begin a session for someone who just proved who they are.
+   * @param userId - Who that is.
+   * @param place - Where they are.
+   * @param confirmedAt - When they gave the password; now, if left out.
+   */
+  begin(userId: string, place: Place, confirmedAt?: Date): SessionToken {
     const token = newSecret();
     const now = this.#clock.now();
     const expiresAt = new Date(now.getTime() + SESSION_MS);
@@ -63,7 +68,7 @@ export class Sessions {
       createdAt: now.toISOString(),
       expiresAt: expiresAt.toISOString(),
       lastSeenAt: now.toISOString(),
-      confirmedAt: now.toISOString(),
+      confirmedAt: (confirmedAt ?? now).toISOString(),
       ...place,
     });
     return { token, expiresAt };

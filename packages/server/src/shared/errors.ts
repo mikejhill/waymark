@@ -9,6 +9,8 @@ export type HttpErrorCode =
   | "forbidden"
   /** The account is right, but its password has to be given again for this. */
   | "confirmPassword"
+  /** The second step of signing in took too long or too many tries: begin with the password. */
+  | "signInAgain"
   | "notFound"
   | "conflict"
   | "tooManyRequests"

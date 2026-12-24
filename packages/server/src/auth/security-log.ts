@@ -11,6 +11,11 @@ export type SecurityEvent =
   | "signedIn"
   | "guessed"
   | "passwordChanged"
+  | "codeWrong"
+  | "recoveryUsed"
+  | "twoStepOn"
+  | "twoStepOff"
+  | "codesMade"
   | "deviceEnded"
   | "othersEnded"
   | "tokenMade"
@@ -28,6 +33,7 @@ export type SendAlert = (userId: string, alert: Alert) => void;
 
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 /** Guessing goes on for as long as someone likes, so it is noted once in a while. */
+const GUESSES: ReadonlySet<SecurityEvent> = new Set(["guessed", "codeWrong"]);
 const GUESSED_EVERY_MS = 60 * 60 * 1000;
 const SHOWN = 100;
 
@@ -43,6 +49,22 @@ const ALERTS: Readonly<Partial<Record<SecurityEvent, Alert>>> = {
   passwordChanged: {
     title: "Your Waymark password was changed",
     body: "If this was not you, ask the owner of this server for help.",
+  },
+  codeWrong: {
+    title: "Someone has your Waymark password",
+    body: `They gave a wrong code and did not get in. ${CHANGE_IT}`,
+  },
+  recoveryUsed: {
+    title: "A recovery code signed in to Waymark",
+    body: CHANGE_IT,
+  },
+  twoStepOn: {
+    title: "Two-step sign-in is on for your Waymark account",
+    body: CHANGE_IT,
+  },
+  twoStepOff: {
+    title: "Two-step sign-in is off for your Waymark account",
+    body: CHANGE_IT,
   },
   tokenMade: {
     title: "A new API token can use your Waymark account",
@@ -76,13 +98,19 @@ export class SecurityLog {
   /** Note an event; returns the alert to send once it is sure to have happened, or null. */
   note(userId: string, event: SecurityEvent, place: Place): Alert | null {
     const now = this.#clock.now();
-    if (event === "guessed") {
+    if (GUESSES.has(event)) {
       const since = new Date(now.getTime() - GUESSED_EVERY_MS).toISOString();
-      if ((this.#store.lastSecurityEvent(userId, event) ?? "") > since) {
+      // Wrong codes by place: the owner mistyping one must not hide someone who has the password.
+      const where = event === "codeWrong" ? place : null;
+      const last = this.#store.lastSecurityEvent(userId, event, where);
+      if ((last ?? "") > since) {
         return null;
       }
     }
-    const usual = event === "signedIn" && this.#isUsual(userId, place);
+    // Mistyping a code at home is nothing to worry about either.
+    const usual =
+      (event === "signedIn" || event === "codeWrong") &&
+      this.#isUsual(userId, place);
     this.#store.insertSecurityEvent(userId, {
       at: now.toISOString(),
       event,
@@ -105,8 +133,8 @@ export class SecurityLog {
 
   /** Signing in again where one has signed in before is nothing to be told about. */
   #isUsual(userId: string, place: Place): boolean {
-    return ["signedIn", "accountMade"].some((event) =>
-      this.#store.hasSecurityEvent(userId, event, place),
+    return ["signedIn", "recoveryUsed", "accountMade"].some(
+      (event) => this.#store.lastSecurityEvent(userId, event, place) !== null,
     );
   }
 

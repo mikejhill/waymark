@@ -4360,3 +4360,27 @@ ul.left-out li {
 .settings .templates {
   padding-inline-start: 0;
 }
+
+/* Two-step sign-in. The QR code stays black on white: cameras need it so in the dark too. */
+.qr-code {
+  display: block;
+  width: 200px;
+  margin-block: var(--space-3);
+  border-radius: var(--radius-card);
+}
+
+.code-field input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.settings .code-field,
+.recovery-codes .field {
+  max-width: 240px;
+}
+
+.recovery-codes textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  resize: none;
+}

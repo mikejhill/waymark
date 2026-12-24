@@ -1,5 +1,7 @@
 /** @file Shared steps for end-to-end tests: one account, signed in per test. */
 
+import { createHmac } from "node:crypto";
+
 import {
   expect,
   type Browser,
@@ -219,4 +221,22 @@ export async function hold(page: Page, target: Locator): Promise<void> {
     touchPoints: [],
   });
   await session.detach();
+}
+
+/** What an authenticator app shows for a setup key, now or some steps of 30 seconds later. */
+export function codeFor(key: string, later = 0): string {
+  const bits = Array.from(key, (char) =>
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+      .indexOf(char)
+      .toString(2)
+      .padStart(5, "0"),
+  ).join("");
+  const secret = Buffer.from(
+    (bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
+  );
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + later));
+  const mac = createHmac("sha1", secret).update(counter).digest();
+  const number = mac.readUInt32BE(mac.readUInt8(19) & 0xf) & 0x7fffffff;
+  return String(number % 1_000_000).padStart(6, "0");
 }

@@ -27,7 +27,9 @@ const UNDO_SECURITY = `
   ALTER TABLE sessions DROP COLUMN address;
   ALTER TABLE sessions DROP COLUMN device;
   ALTER TABLE push_subscriptions DROP COLUMN session_id;
-  DROP TABLE security_events;`;
+  DROP TABLE security_events;
+  DROP TABLE two_step;
+  DROP TABLE recovery_codes;`;
 
 describe("configuration", () => {
   it("uses defaults", () => {
@@ -283,7 +285,10 @@ describe("storage", () => {
         .pushSubscriptions(user.id, "2028-01-01")
         .map((one) => one.signedIn),
     ).toEqual([false]);
-    const here = auth.authenticate(again.token, HERE);
+    const here = auth.authenticate(
+      "token" in again ? again.token : undefined,
+      HERE,
+    );
     if (here !== null && session !== null) {
       auth.endDevice(here, session.session.id);
     }

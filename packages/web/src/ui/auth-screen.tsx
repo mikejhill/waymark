@@ -32,6 +32,8 @@ const WORDS: Readonly<
 /** Auth screen settings. */
 export interface AuthScreenProps {
   readonly mode: AuthMode;
+  /** What went wrong before, to say at the start. */
+  readonly problem?: string | null;
   /** Resolves with an error message, or null on success. */
   readonly onSubmit: (name: string, password: string) => Promise<string | null>;
 }
@@ -40,7 +42,7 @@ export interface AuthScreenProps {
 export function AuthScreen(props: AuthScreenProps): ReactElement {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(props.problem ?? null);
   const [busy, setBusy] = useState(false);
   const words = WORDS[props.mode];
   const creating = props.mode !== "signIn";

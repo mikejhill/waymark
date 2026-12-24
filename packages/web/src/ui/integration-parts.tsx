@@ -104,11 +104,11 @@ export function SecretField(props: {
 export function EndButton(props: {
   readonly verb: string;
   readonly name: string;
-  /** Whether it says the name before it asks too, where nothing beside it does. */
-  readonly whole?: boolean;
+  /** What it says before it asks, where the verb is not enough. */
+  readonly shown?: string;
   readonly onEnd: () => void;
 }): ReactElement {
-  const { verb, name, whole = false, onEnd } = props;
+  const { verb, name, shown = verb, onEnd } = props;
   const [asking, setAsking] = useState(false);
   return asking ? (
     <>
@@ -141,7 +141,7 @@ export function EndButton(props: {
         setAsking(true);
       }}
     >
-      {whole ? `${verb} ${name}` : verb}
+      {shown}
     </button>
   );
 }

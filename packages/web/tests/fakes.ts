@@ -18,6 +18,7 @@ import {
   type Seen,
   type PushRegistration,
   type SecurityReport,
+  type TwoStepSetup,
   type SendResult,
   type NewSession,
   type SessionInfo,
@@ -153,7 +154,36 @@ export class FakeServer implements Transport {
 
   /** The device that asks, and nothing that happened. */
   security(): Promise<SecurityReport> {
-    return Promise.resolve({ devices: [], events: [] });
+    return Promise.resolve({
+      twoStep: { on: false, codesLeft: 0 },
+      devices: [],
+      events: [],
+    });
+  }
+
+  /** A secret that no app has. */
+  startTwoStep(): Promise<TwoStepSetup> {
+    return Promise.resolve({ secret: "AAAA", address: "otpauth://totp/x" });
+  }
+
+  /** Any code is right. */
+  turnOnTwoStep(): Promise<readonly string[]> {
+    return this.renewRecoveryCodes();
+  }
+
+  /** One code is enough. */
+  renewRecoveryCodes(): Promise<readonly string[]> {
+    return Promise.resolve(["AAAAA-BBBBB"]);
+  }
+
+  /** It was never on. */
+  turnOffTwoStep(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** It was never on. */
+  turnOffTwoStepFor(): Promise<void> {
+    return Promise.resolve();
   }
 
   /** Any password is right. */
@@ -200,6 +230,11 @@ export class FakeServer implements Transport {
   /**
    *
    */
+  signInWithCode(): Promise<NewSession> {
+    return this.signIn("Mika");
+  }
+
+  /** Any name and password are right, and no code is needed. */
   signIn(name: string): Promise<NewSession> {
     return Promise.resolve({
       user: { id: "u1", name, owner: true },
