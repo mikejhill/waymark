@@ -268,29 +268,40 @@ describe("waits", () => {
   });
 });
 
-describe("sign-in", () => {
-  it("counts one password tried on many names from one place", async () => {
-    const h = harness();
-    await signedIn(h);
-    for (let i = 0; i < 30; i++) {
-      await signIn(h, "nope nope nope", PHONE, `name ${String(i)}`);
-    }
-    expect((await signIn(h)).status).toBe(429);
-    expect((await signIn(h, PASSWORD, {})).status).toBe(200);
-  });
+/** Dozens of hashes that are slow on purpose take a while on a small machine. */
+const SLOW = { timeout: 60_000 };
 
-  it("counts tries on one name from many places, but not where it is in use", async () => {
-    const h = harness();
-    await signedIn(h);
-    for (let i = 0; i < 50; i++) {
-      await signIn(h, "nope nope nope", {
-        "x-forwarded-for": `203.0.113.${String(i)}`,
-      });
-    }
-    expect((await signIn(h)).status).toBe(429);
-    // The owner's own network, where they set the server up.
-    expect((await signIn(h, PASSWORD, {})).status).toBe(200);
-  });
+describe("sign-in", () => {
+  it(
+    "counts one password tried on many names from one place",
+    SLOW,
+    async () => {
+      const h = harness();
+      await signedIn(h);
+      for (let i = 0; i < 30; i++) {
+        await signIn(h, "nope nope nope", PHONE, `name ${String(i)}`);
+      }
+      expect((await signIn(h)).status).toBe(429);
+      expect((await signIn(h, PASSWORD, {})).status).toBe(200);
+    },
+  );
+
+  it(
+    "counts tries on one name from many places, but not where it is in use",
+    SLOW,
+    async () => {
+      const h = harness();
+      await signedIn(h);
+      for (let i = 0; i < 50; i++) {
+        await signIn(h, "nope nope nope", {
+          "x-forwarded-for": `203.0.113.${String(i)}`,
+        });
+      }
+      expect((await signIn(h)).status).toBe(429);
+      // The owner's own network, where they set the server up.
+      expect((await signIn(h, PASSWORD, {})).status).toBe(200);
+    },
+  );
 
   it("logs a refusal without what was typed", async () => {
     const h = harness();
