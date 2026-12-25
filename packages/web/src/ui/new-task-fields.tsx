@@ -1,6 +1,14 @@
 /** @file The fields under a new task: each shows what it will be and what to type for it, and can be picked instead (P1). */
 
-import type { ReactElement, ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import {
   parseIsoDate,
@@ -14,6 +22,7 @@ import {
   assigneeName,
   changeDeadline,
   changeDue,
+  typingExample,
   typingTip,
   hashOf,
   lengthText,
@@ -29,9 +38,10 @@ import {
 import { useController } from "./controller.js";
 import { DatePicker } from "./date-picker.js";
 import { useDates } from "./dates.js";
-import { Icon } from "./icons.js";
+import { Icon, type IconName } from "./icons.js";
 import { LabelPicker } from "./label-picker.js";
 import { Menu } from "./menu.js";
+import { PickList } from "./pick-list.js";
 import { ReminderPicker } from "./reminder-picker.js";
 
 /** Settings of the fields. */
@@ -40,14 +50,16 @@ export interface NewTaskFieldsProps {
   readonly task: Task;
   /** What its line says. */
   readonly tokens: readonly LineToken[];
+  /** Where the words begin that picking a field wrote. */
+  readonly written: readonly number[];
   readonly picks: Picks;
   readonly onPick: (change: Picks) => void;
   /** Keeps parts of the line as plain text. */
   readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
+  /** Takes parts out of the line. */
+  readonly onTakeOut: (tokens: readonly LineToken[]) => void;
   /** Called when the reader goes to Help. */
   readonly onFollow?: () => void;
-  /** What else stands at the end of the row. */
-  readonly end?: ReactNode;
 }
 
 /** The parts of the line that say something of a kind. */
@@ -58,62 +70,88 @@ function saying(
   return tokens.filter(({ kind }) => kinds.includes(kind));
 }
 
-/** One field: its button, and for what was typed, a way to have the words back. */
+/** What to do with the words that say a field. */
+type Words = Some<"written" | "onKeepAsText" | "onTakeOut">;
+
+/** One field: its button, and for what the line says, a way to have the words back or be rid of them. */
 function Pick(props: {
   readonly children: ReactNode;
   /** Whether it says something that is not simply the usual. */
   readonly set: boolean;
   readonly typed?: readonly LineToken[];
-  readonly onKeepAsText?: NewTaskFieldsProps["onKeepAsText"];
+  readonly words?: Words;
 }): ReactElement {
-  const { typed = [], onKeepAsText } = props;
-  const words = typed.map(({ text }) => text.trim()).join(" ");
+  const { typed = [], words } = props;
+  const said = typed.map(({ text }) => text.trim()).join(" ");
+  // Someone typed them, so they may be meant as words; those that a pick wrote never are.
+  const isOwn = typed.some(({ start }) => words?.written.includes(start));
+  const name = isOwn ? `Remove ${said}` : `Keep “${said}” as Text`;
   return (
     <span className={`pick${props.set ? " set" : ""}`}>
       {props.children}
-      {words === "" ? null : (
+      {said === "" ? null : (
         <button
           type="button"
           className="pick-end"
-          aria-label={`Keep “${words}” as Text`}
-          title="Keep as Text"
+          aria-label={name}
+          title={isOwn ? "Remove" : "Keep as Text"}
           onClick={() => {
-            onKeepAsText?.(typed);
+            (isOwn ? words?.onTakeOut : words?.onKeepAsText)?.(typed);
           }}
         >
-          ×
+          <Icon name="close" />
         </button>
       )}
     </span>
   );
 }
 
-/** A field with a fixed set of values: the system's own list, under a face that shows the sign. */
-function Choice(
-  props: Some<"tokens" | "onKeepAsText"> & {
-    readonly field: TaskField;
-    readonly name: string;
-    readonly sign: string;
-    /** What it shows; its name where it says nothing yet. */
-    readonly text: string;
-    readonly set: boolean;
-    readonly value: string;
-    readonly options: readonly (readonly [string, string])[];
-    readonly onChoose: (value: string) => void;
-  },
-): ReactElement {
-  const { field, name } = props;
+/** What a field shows: its icon, and its value, or its name with an example of what to type. */
+function Face(props: {
+  readonly icon: IconName;
+  readonly text: string;
+  readonly example: string;
+  readonly set: boolean;
+}): ReactElement {
   return (
-    <Pick
-      set={props.set}
-      typed={props.tokens}
-      onKeepAsText={props.onKeepAsText}
-    >
+    <>
+      <Icon name={props.icon} />
+      <span className="menu-label" aria-hidden="true">
+        {props.text}
+      </span>
+      {props.set ? null : (
+        <i className="example" aria-hidden="true">
+          {props.example}
+        </i>
+      )}
+    </>
+  );
+}
+
+/** A field with a fixed set of values: the system's own list, under a face that shows what it is. */
+function Choice(props: {
+  readonly tokens: readonly LineToken[];
+  readonly words: Words;
+  readonly field: TaskField;
+  readonly name: string;
+  readonly icon: IconName;
+  /** What it shows; its name where it says nothing yet. */
+  readonly text: string;
+  readonly set: boolean;
+  readonly value: string;
+  readonly options: readonly (readonly [string, string])[];
+  readonly onChoose: (value: string) => void;
+}): ReactElement {
+  const { field, name, icon, text, set } = props;
+  return (
+    <Pick set={set} typed={props.tokens} words={props.words}>
       <span className="pick-face">
-        <span className="sign" aria-hidden="true">
-          {props.sign}
-        </span>
-        <span aria-hidden="true">{props.text}</span>
+        <Face
+          icon={icon}
+          text={text}
+          set={set}
+          example={typingExample(field)}
+        />
         <select
           aria-label={name}
           title={typingTip(field)}
@@ -134,6 +172,39 @@ function Choice(
   );
 }
 
+/** A field whose values can be many: a list with a field that finds the rest. */
+function PlaceChoice(
+  props: ComponentProps<typeof Choice> & { readonly find: string },
+): ReactElement {
+  const { field, name, icon, text, set } = props;
+  return (
+    <Pick set={set} typed={props.tokens} words={props.words}>
+      <Menu
+        {...(set ? { about: name } : { example: typingExample(field) })}
+        icon={icon}
+        className="pick-face"
+        field={field}
+        tip={typingTip(field)}
+        label={text}
+        title={`Pick a ${name}`}
+        free
+      >
+        {(close) => (
+          <PickList
+            label={props.find}
+            items={props.options}
+            chosen={[props.value]}
+            onChoose={(id) => {
+              props.onChoose(id);
+              close();
+            }}
+          />
+        )}
+      </Menu>
+    </Pick>
+  );
+}
+
 /** Some of the settings of the fields. */
 type Some<Name extends keyof NewTaskFieldsProps> = {
   readonly [Each in Name]: NewTaskFieldsProps[Each];
@@ -142,20 +213,24 @@ type Some<Name extends keyof NewTaskFieldsProps> = {
 /** The project and section it goes to. */
 function PlacePicks(props: NewTaskFieldsProps): ReactElement {
   const { state } = useController().context();
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   const projects = projectChoices(state);
   const sections = sectionChoices(state, task.projectId);
   const section = sections.find(({ id }) => id === task.sectionId);
   return (
     <>
-      <Choice
+      <PlaceChoice
+        find="Find a Project"
         field="project"
         name="Project"
-        sign="#"
+        icon="folder"
         text={state.project.get(task.projectId)?.name ?? "Inbox"}
         set
-        tokens={saying(tokens, "project")}
-        onKeepAsText={onKeepAsText}
+        tokens={saying(tokens, "project").filter(
+          // It always goes somewhere, so there is nothing to take away.
+          ({ start }) => !props.written.includes(start),
+        )}
+        words={props}
         value={task.projectId}
         options={projects.map(({ id, name }) => [id, name])}
         onChoose={(projectId) => {
@@ -163,14 +238,15 @@ function PlacePicks(props: NewTaskFieldsProps): ReactElement {
         }}
       />
       {sections.length === 0 ? null : (
-        <Choice
+        <PlaceChoice
+          find="Find a Section"
           field="section"
           name="Section"
-          sign="/"
+          icon="rows"
           text={section?.name ?? "Section"}
           set={section !== undefined}
           tokens={saying(tokens, "section")}
-          onKeepAsText={onKeepAsText}
+          words={props}
           value={section?.id ?? ""}
           options={[
             ["", "No Section"],
@@ -187,16 +263,18 @@ function PlacePicks(props: NewTaskFieldsProps): ReactElement {
 
 /** How much it matters. */
 function PriorityPick(props: NewTaskFieldsProps): ReactElement {
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   return (
     <Choice
       field="priority"
       name="Priority"
-      sign={`p${String(task.priority)}`}
-      text="Priority"
+      icon="flag"
+      text={
+        task.priority < 4 ? `Priority ${String(task.priority)}` : "Priority"
+      }
       set={task.priority < 4}
       tokens={saying(tokens, "priority")}
-      onKeepAsText={onKeepAsText}
+      words={props}
       value={String(task.priority)}
       options={PRIORITIES.map((value) => [
         String(value),
@@ -214,7 +292,7 @@ function PriorityPick(props: NewTaskFieldsProps): ReactElement {
 /** Who it is for, in a project with other people. */
 function AssigneePick(props: NewTaskFieldsProps): ReactElement | null {
   const { state } = useController().context();
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   const members = membersOf(state, task.projectId);
   if (members.length === 0) {
     return null;
@@ -223,11 +301,11 @@ function AssigneePick(props: NewTaskFieldsProps): ReactElement | null {
     <Choice
       field="assignee"
       name="Assignee"
-      sign="+"
+      icon="person"
       text={assigneeName(state, task) ?? "Assignee"}
       set={task.assigneeId !== null}
       tokens={saying(tokens, "assignee")}
-      onKeepAsText={onKeepAsText}
+      words={props}
       value={task.assigneeId ?? ""}
       options={[
         ["", "Anyone"],
@@ -256,16 +334,19 @@ function planned(task: Task, dates: DateText, now: Date): string | null {
 function DatePick(props: NewTaskFieldsProps): ReactElement {
   const context = useController().context();
   const dates = useDates();
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   const text = planned(task, dates, context.now);
   return (
     <Pick
       set={text !== null}
       typed={saying(tokens, "due", "duration")}
-      onKeepAsText={onKeepAsText}
+      words={props}
     >
       <Menu
-        {...(text === null ? { sign: "fri 9am" } : { about: "Date" })}
+        {...(text === null
+          ? { example: typingExample("due") }
+          : { about: "Date" })}
+        icon="calendar"
         className="pick-face"
         field="due"
         tip={typingTip("due")}
@@ -306,17 +387,19 @@ function DatePick(props: NewTaskFieldsProps): ReactElement {
 function DeadlinePick(props: NewTaskFieldsProps): ReactElement {
   const context = useController().context();
   const dates = useDates();
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   const { deadline } = task;
   return (
     <Pick
       set={deadline !== null}
       typed={saying(tokens, "deadline")}
-      onKeepAsText={onKeepAsText}
+      words={props}
     >
       <Menu
-        {...(deadline === null ? {} : { about: "Deadline" })}
-        sign="{ }"
+        {...(deadline === null
+          ? { example: typingExample("deadline") }
+          : { about: "Deadline" })}
+        icon="hourglass"
         className="pick-face"
         field="deadline"
         tip={typingTip("deadline")}
@@ -352,22 +435,18 @@ function DeadlinePick(props: NewTaskFieldsProps): ReactElement {
 
 /** One of several values, which can be taken away. */
 function Value(props: {
-  readonly sign: string;
+  readonly icon: IconName;
   readonly text: string;
   readonly typed: LineToken | undefined;
-  readonly onKeepAsText: NewTaskFieldsProps["onKeepAsText"];
+  readonly words: Words;
   readonly onRemove: () => void;
 }): ReactElement {
-  const { sign, text, typed } = props;
+  const { icon, text, typed } = props;
   return (
-    <Pick
-      set
-      typed={typed === undefined ? [] : [typed]}
-      onKeepAsText={props.onKeepAsText}
-    >
+    <Pick set typed={typed === undefined ? [] : [typed]} words={props.words}>
       <span className="pick-face">
-        <span className="sign">{sign}</span>
-        {text}
+        <Icon name={icon} />
+        <span className="menu-label">{text}</span>
       </span>
       {typed === undefined ? (
         <button
@@ -377,7 +456,7 @@ function Value(props: {
           title="Remove"
           onClick={props.onRemove}
         >
-          ×
+          <Icon name="close" />
         </button>
       ) : null}
     </Pick>
@@ -387,7 +466,7 @@ function Value(props: {
 /** When to be reminded: each reminder, then a button for one more. */
 function ReminderPicks(props: NewTaskFieldsProps): ReactElement {
   const dates = useDates();
-  const { task, tokens, picks, onPick, onKeepAsText } = props;
+  const { task, tokens, picks, onPick } = props;
   const reminders = task.reminders ?? [];
   const typed = saying(tokens, "reminder");
   // Those that were picked come first.
@@ -397,10 +476,10 @@ function ReminderPicks(props: NewTaskFieldsProps): ReactElement {
       {reminders.map((reminder, index) => (
         <Value
           key={index}
-          sign="!"
+          icon="bell"
           text={reminderText(reminder, dates)}
           typed={typed[index - own]}
-          onKeepAsText={onKeepAsText}
+          words={props}
           onRemove={() => {
             onPick({ reminders: reminders.toSpliced(index, 1) });
           }}
@@ -408,7 +487,8 @@ function ReminderPicks(props: NewTaskFieldsProps): ReactElement {
       ))}
       <Pick set={false}>
         <Menu
-          sign="!"
+          icon="bell"
+          example={typingExample("reminders")}
           className="pick-face"
           label="Reminder"
           field="reminders"
@@ -435,7 +515,7 @@ function ReminderPicks(props: NewTaskFieldsProps): ReactElement {
 /** Its labels, then a button for one more. */
 function LabelPicks(props: NewTaskFieldsProps): ReactElement {
   const { state } = useController().context();
-  const { task, tokens, onPick, onKeepAsText } = props;
+  const { task, tokens, onPick } = props;
   const typed = saying(tokens, "label");
   const toggle = (name: string): void => {
     const lower = name.toLowerCase();
@@ -449,12 +529,12 @@ function LabelPicks(props: NewTaskFieldsProps): ReactElement {
       {task.labels.map((name) => (
         <Value
           key={name}
-          sign="@"
+          icon="tag"
           text={name}
           typed={typed.find(
             ({ text }) => text.toLowerCase() === `@${name.toLowerCase()}`,
           )}
-          onKeepAsText={onKeepAsText}
+          words={props}
           onRemove={() => {
             toggle(name);
           }}
@@ -462,7 +542,8 @@ function LabelPicks(props: NewTaskFieldsProps): ReactElement {
       ))}
       <Pick set={false}>
         <Menu
-          sign="@"
+          icon="tag"
+          example={typingExample("labels")}
           className="pick-face"
           label="Label"
           field="labels"
@@ -480,19 +561,55 @@ function LabelPicks(props: NewTaskFieldsProps): ReactElement {
   );
 }
 
+/** The least that a row of fields shows: all of it, no examples, and then only the icons of what is not set. */
+const FITS = ["all", "names", "icons"] as const;
+
+/** Show as much of a row as there is room for. */
+function fit(row: HTMLElement | null): void {
+  if (row === null) {
+    return;
+  }
+  for (const each of FITS) {
+    row.dataset["fit"] = each;
+    if (row.scrollWidth <= row.clientWidth) {
+      return;
+    }
+  }
+  // Several labels or reminders can take more than a row, and are all shown.
+  row.dataset["fit"] = "rows";
+}
+
+/** Keep the fields on one row, by saying less of those that are not set where there is no room. */
+function useFit(row: RefObject<HTMLDivElement | null>): void {
+  useLayoutEffect(() => {
+    fit(row.current);
+  });
+  useEffect(() => {
+    const element = row.current;
+    const watcher = new ResizeObserver(() => {
+      fit(element);
+    });
+    if (element !== null) {
+      watcher.observe(element);
+    }
+    return () => {
+      watcher.disconnect();
+    };
+  }, [row]);
+}
+
 /** Every field of a new task, in the order its details have later. */
 export function NewTaskFields(props: NewTaskFieldsProps): ReactElement {
-  const { task, tokens, onKeepAsText } = props;
+  const { task, tokens, onFollow } = props;
+  const row = useRef<HTMLDivElement>(null);
+  useFit(row);
   return (
-    <div className="picks" role="group" aria-label="New Task Details">
+    <div className="picks" role="group" aria-label="New Task Details" ref={row}>
       {task.uncompletable ? (
-        <Pick
-          set
-          typed={saying(tokens, "uncompletable")}
-          onKeepAsText={onKeepAsText}
-        >
+        <Pick set typed={saying(tokens, "uncompletable")} words={props}>
           <span className="pick-face">
-            <span className="sign">*</span>Note
+            <Icon name="text" />
+            <span className="menu-label">Note</span>
           </span>
         </Pick>
       ) : null}
@@ -503,18 +620,15 @@ export function NewTaskFields(props: NewTaskFieldsProps): ReactElement {
       <DeadlinePick {...props} />
       <ReminderPicks {...props} />
       <LabelPicks {...props} />
-      <span className="picks-end">
-        <a
-          className="icon-button"
-          href={hashOf({ kind: "help" })}
-          aria-label="More Ways to Type"
-          title="More Ways to Type"
-          onClick={props.onFollow}
-        >
-          <Icon name="help" />
-        </a>
-        {props.end}
-      </span>
+      <a
+        className="icon-button picks-end"
+        href={hashOf({ kind: "help" })}
+        aria-label="More Ways to Type"
+        title="More Ways to Type"
+        onClick={onFollow}
+      >
+        <Icon name="help" />
+      </a>
     </div>
   );
 }

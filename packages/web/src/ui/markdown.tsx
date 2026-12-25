@@ -1,7 +1,9 @@
 /** @file Markdown drawn as elements: nothing in a text is ever used as HTML, so none of it can run (P5). */
 
 import {
+  createContext,
   Fragment,
+  useContext,
   useMemo,
   type HTMLAttributes,
   type ReactElement,
@@ -9,6 +11,8 @@ import {
 } from "react";
 
 import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
+
+import { boxCount } from "../workspace/index.js";
 
 /** A text longer than this is shown as it is, so that a page of it cannot hold up the app. */
 const LONGEST = 50_000;
@@ -159,14 +163,7 @@ function draw(token: Token, depth: number): ReactNode {
     case "br":
       return <br />;
     case "checkbox":
-      return (
-        <input
-          type="checkbox"
-          checked={token.checked}
-          disabled
-          aria-label="Done"
-        />
-      );
+      return <Box token={token} />;
     case "code":
       return (
         <pre>
@@ -232,13 +229,66 @@ function partsOf(text: string): readonly Token[] | null {
   }
 }
 
-/** A text with its Markdown. */
-export function Markdown(props: { readonly text: string }): ReactElement {
-  const { text } = props;
-  const parts = useMemo(() => partsOf(text), [text]);
+/** What ticking the boxes of a text needs: which one each is, and what to do. */
+interface Ticking {
+  readonly boxes: readonly Token[];
+  readonly onTick: (index: number) => void;
+}
+
+const TickingContext = createContext<Ticking | null>(null);
+
+/** A box of a checklist, which can be ticked where the text can be changed. */
+function Box(props: { readonly token: Tokens.Checkbox }): ReactElement {
+  const ticking = useContext(TickingContext);
+  const index = ticking?.boxes.indexOf(props.token) ?? -1;
   return (
-    <div className={parts === null ? "markdown plain" : "markdown"}>
-      {parts === null ? text : drawAll(parts, 0)}
-    </div>
+    <input
+      type="checkbox"
+      checked={props.token.checked}
+      disabled={index === -1}
+      aria-label="Done"
+      onChange={() => {
+        ticking?.onTick(index);
+      }}
+    />
+  );
+}
+
+/** The boxes among some tokens, in the order they are drawn. */
+function boxesOf(tokens: readonly Token[]): Token[] {
+  return tokens.flatMap((token) => {
+    if (!isKnown(token)) {
+      return [];
+    }
+    if (token.type === "checkbox") {
+      return [token];
+    }
+    if (token.type === "list") {
+      return token.items.flatMap((item) => boxesOf(item.tokens));
+    }
+    return "tokens" in token ? boxesOf(token.tokens ?? []) : [];
+  });
+}
+
+/** A text with its Markdown. */
+export function Markdown(props: {
+  readonly text: string;
+  /** Called with a box that is ticked, counted from the first. */
+  readonly onTick?: (index: number) => void;
+}): ReactElement {
+  const { text, onTick } = props;
+  const parts = useMemo(() => partsOf(text), [text]);
+  const boxes = useMemo(() => boxesOf(parts ?? []), [parts]);
+  // Where the text cannot be told to have the same ones, none of them is for ticking.
+  const ticking =
+    onTick === undefined || boxes.length !== boxCount(text)
+      ? null
+      : { boxes, onTick };
+  return (
+    <TickingContext value={ticking}>
+      <div className={parts === null ? "markdown plain" : "markdown"}>
+        {parts === null ? text : drawAll(parts, 0)}
+      </div>
+    </TickingContext>
   );
 }

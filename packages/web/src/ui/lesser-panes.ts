@@ -8,6 +8,8 @@ export { FeedSettings } from "./feed-settings.js";
 export { ForgotScreen, ResetScreen } from "./reset-screens.js";
 export { HelpPane } from "./help-pane.js";
 export { HistoryPane } from "./history-pane.js";
+export { FromTemplate, ListItems } from "./list-menu.js";
+export { ListText } from "./list-text.js";
 export { ManagePane } from "./manage-pane.js";
 export { ProgressPane } from "./progress-pane.js";
 export { RepeatField } from "./repeat-field.js";

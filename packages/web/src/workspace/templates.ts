@@ -37,7 +37,7 @@ import {
 } from "@waymark/sync";
 
 import { assigneeName } from "./people.js";
-import { lineText, matchLines, parseListText } from "./text-mode.js";
+import { readList, writeList } from "./list-lines.js";
 
 /** The user's templates and their teams', in order. */
 export function templatesOf(state: WorkspaceState): Template[] {
@@ -164,48 +164,30 @@ export function addTemplate(
   name: string,
   text: string,
 ): Command[] {
-  return newTemplate(context, name, rowsFromText([], text));
+  return newTemplate(context, name, rowsFromText(text));
 }
 
 /** A template's rows as list text. */
 export function templateText(rows: readonly TemplateRow[]): string {
-  return rows
-    .map((row) =>
-      lineText(
-        row.kind === "section"
-          ? row
-          : { kind: "task", depth: row.depth, text: row.line },
-      ),
-    )
-    .join("\n");
+  return writeList(
+    rows.map((row) =>
+      row.kind === "section" ? row : { ...row, text: row.line },
+    ),
+  );
 }
 
-/** Rows from list text. Lines that were there before keep their descriptions. */
-export function rowsFromText(
-  before: readonly TemplateRow[],
-  text: string,
-): TemplateRow[] {
-  const lines = parseListText(text).filter(
-    (line) => line.kind === "section" || line.text !== "",
+/** Rows from list text, which says all there is to say. */
+export function rowsFromText(text: string): TemplateRow[] {
+  return readList(text).lines.map((line): TemplateRow =>
+    line.kind === "section"
+      ? { kind: "section", name: line.name }
+      : {
+          kind: "task",
+          depth: line.depth,
+          line: line.text,
+          description: line.description,
+        },
   );
-  const old = before.map((row) => templateText([row]));
-  const { matches } = matchLines(old, lines.map(lineText));
-  return lines.map((line, index): TemplateRow => {
-    if (line.kind === "section") {
-      return line;
-    }
-    const match = matches[index];
-    const from =
-      match === undefined || match.kind === "added"
-        ? undefined
-        : before[match.from];
-    return {
-      kind: "task",
-      depth: line.depth,
-      line: line.text,
-      description: from?.kind === "task" ? from.description : "",
-    };
-  });
 }
 
 /** Commands rewriting a template from list text. */
@@ -218,7 +200,7 @@ export function editTemplate(
     updateCommand(context, {
       kind: "template",
       id: template.id,
-      changes: { rows: rowsFromText(template.rows, text) },
+      changes: { rows: rowsFromText(text) },
     }),
   ];
 }
@@ -375,11 +357,10 @@ export const STARTERS: readonly Starter[] = [
   {
     name: "Weekly Review",
     rows: rowsFromText(
-      [],
-      `Look back:
+      `## Look back
 Finish or move what is overdue today
 Note what went well today
-Look ahead:
+## Look ahead
 Read through next week's calendar today
 Choose three things that matter most today p1
 Empty the inbox today`,
@@ -388,18 +369,17 @@ Empty the inbox today`,
   {
     name: "Trip",
     rows: rowsFromText(
-      [],
-      `Plan:
+      `## Plan
 Choose dates and a budget today p1
 Book transport in 3 days
 Book a place to stay in 3 days
 Check passports and visas in 7 days
-Pack:
+## Pack
 Make a packing list in 14 days
   Chargers and adapters
   Medicine
   Documents
-Leave:
+## Leave
 Water the plants in 21 days
 Check in for the journey in 21 days at 9am`,
     ),
@@ -407,22 +387,21 @@ Check in for the journey in 21 days at 9am`,
   {
     name: "Moving House",
     rows: rowsFromText(
-      [],
-      `Eight Weeks Before:
+      `## Eight Weeks Before
 Compare three moving companies today p1
 Give notice on the old place in 3 days p1
 Sort what to keep, sell, and give away in 7 days
-Four Weeks Before:
+## Four Weeks Before
 Order boxes and tape in 28 days
 Tell people the new address in 30 days
   Bank
   Employer
   Post office
 Move electricity, water, and internet in 35 days
-Last Week:
+## Last Week
 Pack a bag for the first night in 50 days
 Read the meters in 55 days
-Moving Day:
+## Moving Day
 Walk through the old place in 56 days
 Hand over the keys in 56 days`,
     ),
@@ -430,18 +409,17 @@ Hand over the keys in 56 days`,
   {
     name: "Event",
     rows: rowsFromText(
-      [],
-      `Decide:
+      `## Decide
 Agree on the date, place, and budget today p1
 Write the guest list in 2 days
-Prepare:
+## Prepare
 Book the place in 5 days
 Send the invitations in 7 days
 Plan food and drinks in 14 days
 Confirm who is coming in 21 days
-On the Day:
+## On the Day
 Set up in 30 days at 10am
-Afterwards:
+## Afterwards
 Send thank-you notes in 32 days`,
     ),
   },

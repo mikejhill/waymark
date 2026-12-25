@@ -28,6 +28,7 @@ import {
 import type { PushDevice } from "../push/index.js";
 import { newId, type SessionUser } from "../sync/index.js";
 import {
+  isFolded,
   acceptsTasks,
   addTeam,
   actionFor,
@@ -99,6 +100,7 @@ import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
 import { noteRecent, recentKeys } from "./recents.js";
 import { scrollPage } from "./page-keys.js";
+import { enterPanel } from "./panel-keys.js";
 import {
   reachField,
   reachHeader,
@@ -212,6 +214,8 @@ function pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
   const inList = event.target.closest("[data-task-id]") !== null;
   return (
     event.target.closest("a, button, summary") !== null &&
+    // Enter on a task's row is for the task: it opens it, and then goes into it.
+    !event.target.matches(".task-body, .table-title") &&
     !(inList && pointing.taskId !== null)
   );
 }
@@ -512,7 +516,9 @@ function tasksOnScreen(
 ): Task[] {
   const { layout } = display;
   if (layout === "list" || layout === "board" || layout === "table") {
-    const nodes = view.groups.flatMap((group) => group.nodes);
+    const nodes = view.groups.flatMap((group) =>
+      isFolded(state, group) ? [] : group.nodes,
+    );
     // A board shows sub-tasks only as a number on their parent.
     const shown =
       layout === "board" ? nodes.filter(({ depth }) => depth === 0) : nodes;
@@ -861,6 +867,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onSearch={() => {
             setPalette(true);
           }}
+          onShortcuts={keyboard.help}
+          onSignOut={signOut}
         />
         <Screen
           viewRef={viewRef}
@@ -1112,6 +1120,17 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       }
       return pointed;
     };
+    // The task whose row Tab went to, unless the pointer has been on another since.
+    const focusedTask = (): Task | undefined => {
+      const row =
+        document.activeElement?.closest<HTMLElement>("[data-task-id]");
+      const id = row?.dataset["taskId"];
+      if (id === undefined || pointing.taskId !== null) {
+        return undefined;
+      }
+      controller.selectTask(id);
+      return controller.context().state.task.get(id);
+    };
     // The open task, for keys that change one of its fields when nothing is selected.
     const openToChange = (): Task | undefined => {
       const task =
@@ -1236,11 +1255,23 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         }
       },
       open: () => {
-        const task = take();
-        if (task?.id === openId) {
-          reachField(".panel", "title");
-        } else if (task !== undefined) {
+        const task = focusedTask() ?? take();
+        if (task === undefined) {
+          return;
+        }
+        if (task.id === openId) {
+          enterPanel();
+        } else {
           setOpenId(task.id);
+        }
+      },
+      editTitle: () => {
+        const task = focusedTask() ?? fieldTarget();
+        if (task !== undefined) {
+          flushSync(() => {
+            setOpenId(task.id);
+          });
+          reachField(".panel", "title");
         }
       },
       complete: onTargets(bulkComplete, true),

@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactElement,
 } from "react";
@@ -36,6 +37,8 @@ interface RowActions {
   /** Handle Enter, an arrow, or Backspace in an empty row; true when it did something. */
   readonly onKey: (key: string) => boolean;
   readonly onRemove: () => void;
+  /** Move it by so many places. */
+  readonly onMove: (by: number) => void;
 }
 
 /** One sub-task's line. */
@@ -66,12 +69,22 @@ function Row(
       props.onText(line);
     },
   });
-  const takes = (event: KeyboardEvent<HTMLInputElement>): boolean => {
+  const takesWithCtrl = (event: KeyboardEvent<HTMLInputElement>): boolean => {
     if (isSave(event)) {
       props.onSubmit();
       return true;
     }
-    if (event.shiftKey || event.ctrlKey || event.altKey) {
+    if (/^Arrow(Up|Down)$/.test(event.key) && !event.shiftKey) {
+      props.onMove(event.key === "ArrowUp" ? -1 : 1);
+      return true;
+    }
+    return false;
+  };
+  const takes = (event: KeyboardEvent<HTMLInputElement>): boolean => {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return takesWithCtrl(event);
+    }
+    if (event.shiftKey) {
       return false;
     }
     if (event.key === "Escape" && !suggesting.takesKey(event.key)) {
@@ -140,6 +153,7 @@ function Row(
           }
         }}
       />
+      {last ? null : <SubTaskGrip index={index} onMove={props.onMove} />}
       {last ? null : (
         <button
           type="button"
@@ -155,6 +169,64 @@ function Row(
       )}
       {suggesting.list}
     </div>
+  );
+}
+
+/** What a sub-task is moved by: dragged with a mouse or a finger. The keys for it work in the line itself. */
+function SubTaskGrip(props: {
+  readonly index: number;
+  readonly onMove: (by: number) => void;
+}): ReactElement {
+  const { index, onMove } = props;
+  const from = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="icon-button sub-grip"
+      aria-label={`Move Sub-Task ${String(index + 1)}`}
+      title="Drag to move. Keys: Alt ↑ and Alt ↓"
+      onPointerDown={(event) => {
+        // The line keeps the caret, and a phone its keyboard.
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        from.current = event.clientY;
+        setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        const row = event.currentTarget.closest<HTMLElement>(".sub-line");
+        if (from.current === null || row === null) {
+          return;
+        }
+        const offset = event.clientY - from.current;
+        row.style.translate = `0 ${String(offset)}px`;
+      }}
+      onPointerUp={(event) => {
+        const row = event.currentTarget.closest<HTMLElement>(".sub-line");
+        if (from.current !== null && row !== null) {
+          const by = Math.round(
+            (event.clientY - from.current) / row.offsetHeight,
+          );
+          row.style.translate = "";
+          if (by !== 0) {
+            onMove(by);
+          }
+        }
+        from.current = null;
+        setDragging(false);
+      }}
+      onPointerCancel={(event) => {
+        event.currentTarget
+          .closest<HTMLElement>(".sub-line")
+          ?.style.removeProperty("translate");
+        from.current = null;
+        setDragging(false);
+      }}
+      aria-pressed={dragging}
+    >
+      <Icon name="grip" />
+    </button>
   );
 }
 
@@ -230,6 +302,15 @@ export function NewSubTasks(props: NewSubTasksProps): ReactElement {
             );
           }}
           onKey={(key) => onKey(key, index)}
+          onMove={(by) => {
+            // The empty one stays at the end.
+            const most = rows.length - 2;
+            const to = Math.max(0, Math.min(most, index + by));
+            if (index <= most && to !== index) {
+              const rest = rows.toSpliced(index, 1);
+              change(rest.toSpliced(to, 0, text), to);
+            }
+          }}
           onRemove={() => {
             change(rows.toSpliced(index, 1), index);
           }}

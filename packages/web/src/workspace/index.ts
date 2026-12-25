@@ -16,6 +16,7 @@ export * from "./help-topics.js";
 export * from "./history.js";
 export * from "./look.js";
 export * from "./manage.js";
+export * from "./markdown-edit.js";
 export * from "./markdown-text.js";
 export * from "./moves.js";
 export * from "./new-task.js";
@@ -39,7 +40,8 @@ export * from "./repeats.js";
 export * from "./routes.js";
 export * from "./shortcuts.js";
 export * from "./sidebar-parts.js";
-export * from "./text-mode.js";
+export * from "./list-changes.js";
+export * from "./list-lines.js";
 export {
   type ActionContext,
   type AddDefaults,

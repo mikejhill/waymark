@@ -11,11 +11,13 @@ import {
   moveSection,
   placeSection,
   rename,
+  toggleFold,
   trash,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { Menu } from "./menu.js";
+import { FoldMark } from "./place-lists.js";
 
 /** The type of a dragged section. */
 const SECTION_TYPE = "application/x-waymark-section";
@@ -132,6 +134,28 @@ function SectionName(props: {
   );
 }
 
+/** The button that folds a section's tasks away, for the reader alone. */
+export function SectionFold(props: {
+  readonly section: Section;
+}): ReactElement {
+  const controller = useController();
+  const { id, name, collapsed } = props.section;
+  return (
+    <button
+      type="button"
+      className="icon-button section-fold"
+      aria-expanded={!collapsed}
+      aria-label={`Show Tasks in ${name}`}
+      title={collapsed ? "Show Tasks" : "Hide Tasks"}
+      onClick={() => {
+        controller.run(toggleFold(controller.context(), "section", id), null);
+      }}
+    >
+      <FoldMark folded={collapsed} />
+    </button>
+  );
+}
+
 /** A section's heading: its name, how many tasks it has, and its menu for those who may change it. */
 export function SectionHeading(props: {
   readonly section: Section;
@@ -143,6 +167,7 @@ export function SectionHeading(props: {
   const editable = acceptsTasks(state, projectId);
   return (
     <h2 className="group-heading" data-section={editable ? id : undefined}>
+      <SectionFold section={props.section} />
       {editable ? <SectionName id={id} name={name} /> : <span>{name}</span>}
       <span className="count">{String(props.count)}</span>
       {editable ? <SectionMenu id={id} name={name} state={state} /> : null}

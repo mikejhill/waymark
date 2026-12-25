@@ -7,24 +7,6 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import { mayEdit, type KeyedField } from "../workspace/index.js";
 
-/** Show a list of choices. Once one is taken, the keys are for the task again. */
-function openChoices(select: HTMLSelectElement): void {
-  select.focus();
-  try {
-    select.showPicker();
-  } catch {
-    // Not every browser can; the arrows change it just as well.
-    return;
-  }
-  select.addEventListener(
-    "change",
-    () => {
-      select.blur();
-    },
-    { once: true },
-  );
-}
-
 /** Open a menu and go into it, so that the next key is for its choices and not for the task. */
 function openMenu(menu: HTMLElement, button: HTMLElement): void {
   if (button.getAttribute("aria-expanded") === "false") {
@@ -92,10 +74,6 @@ export function reachField(root: string, field: KeyedField | "title"): boolean {
     return false;
   }
   found.scrollIntoView({ block: "nearest" });
-  if (found instanceof HTMLSelectElement) {
-    openChoices(found);
-    return true;
-  }
   const button = found.querySelector<HTMLElement>(":scope > button");
   if (button === null) {
     found.focus();

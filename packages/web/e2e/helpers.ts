@@ -112,6 +112,35 @@ export async function more(page: Page, name: string): Promise<void> {
     .click();
 }
 
+/** Where something begins and ends across the page. */
+export async function across(
+  what: Locator,
+): Promise<{ readonly start: number; readonly end: number }> {
+  const box = await what.boundingBox();
+  if (box === null) {
+    throw new Error("What is measured is not on the page");
+  }
+  return { start: box.x, end: box.x + box.width };
+}
+
+/** Pick one of the names a field of a task offers. */
+export async function choose(
+  scope: Locator,
+  field: string,
+  name: string,
+): Promise<void> {
+  await scope.getByRole("button", { name: new RegExp(`^${field}`) }).click();
+  const card = scope.locator(".menu-card");
+  const item = card.getByRole("button", { name, exact: true });
+  await expect(card).toBeVisible();
+  // Only so many are shown at once; the rest are found by name.
+  const find = card.getByRole("textbox");
+  if ((await find.count()) > 0) {
+    await find.fill(name);
+  }
+  await item.click();
+}
+
 /** Add a project from the sidebar and open it. */
 export async function newProject(page: Page, name: string): Promise<void> {
   const projects = page.getByRole("navigation", { name: "Projects" });

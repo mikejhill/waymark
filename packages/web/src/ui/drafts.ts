@@ -2,12 +2,14 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { ListEntry, ListTarget, Picks } from "../workspace/index.js";
+import type { ListTarget, Picks, ViewRef } from "../workspace/index.js";
 
 /** A line as it was left: its text, and the offsets of words kept as text. */
 export interface UnfinishedLine {
   readonly text: string;
   readonly disabled: readonly number[];
+  /** Where the words begin that picking a field wrote. */
+  readonly written?: readonly number[];
   /** What was typed in the description of the new task. */
   readonly description?: string;
   /** The fields that were picked beside it. */
@@ -43,12 +45,16 @@ export interface UnfinishedText {
   readonly kind: "edit" | "add";
   /** The name of the list. */
   readonly list: string;
-  readonly text: string;
-  /** The tasks as they were when the text was opened: what others change meanwhile is not an edit. */
-  readonly entries: readonly ListEntry[];
+  /** Null while it is as it was opened. */
+  readonly text: string | null;
+  readonly viewRef: ViewRef;
   readonly target: ListTarget;
-  /** Everything as it was then, as a line's `#Project` means the one it named when it was written. */
+  /**
+   * Everything as it was when the text was opened: what others change meanwhile is not an edit,
+   * and a line's `#Project` means the one it named when it was written.
+   */
   readonly opened: WorkspaceState;
+  readonly openedAt: Date;
 }
 
 /** Keeps what was left in each add line until the app is closed. */

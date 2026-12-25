@@ -3,16 +3,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addComment,
   addProject,
   addSection,
   addTask,
   applyListText,
-  lineText,
+  commentsOn,
   listEntries,
-  matchLines,
-  parseListText,
-  resolveView,
+  readList,
+  trash,
   updateTask,
+  writeList,
+  type ListChange,
+  type ListEntry,
   type ListTarget,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
@@ -43,259 +46,465 @@ function seeded(): { ws: Workspace; target: ListTarget } {
   };
 }
 
-/** The project's rows as text mode shows them. */
-function shown(ws: Workspace, projectId: string): string[] {
-  const view = resolveView(
-    ws.state,
-    { kind: "project", id: projectId },
-    ws.now,
-  );
-  return listEntries(view, ws.context()).map((entry) => entry.line);
+/** What is in a project, as its text is opened with. */
+function opened(ws: Workspace, projectId: string): ListEntry[] {
+  return listEntries({ kind: "project", id: projectId }, ws.context());
 }
 
-/** Apply text to the Home project and return the counts. */
-function save(
-  ws: Workspace,
-  target: ListTarget,
-  text: string,
-): { added: number; changed: number; removed: number } {
-  const view = resolveView(
-    ws.state,
-    { kind: "project", id: target.projectId },
-    ws.now,
+/** The lines of a project's text, without their numbers. */
+function shown(ws: Workspace, projectId: string): string[] {
+  return textOf(ws, projectId)
+    .split("\n")
+    .map((line) => line.replace(/\[\d+\] /, ""));
+}
+
+/** A project's text. */
+function textOf(ws: Workspace, projectId: string): string {
+  return writeList(opened(ws, projectId));
+}
+
+/** What a text changes, each change on a line. */
+function editsOf({ edits }: ListChange): string[] {
+  return edits.map(({ kind, name, detail }) =>
+    [kind, name, detail].filter((part) => part !== "").join(" | "),
   );
+}
+
+/** Save the text of a project and return what it changed. */
+function save(ws: Workspace, target: ListTarget, lines: string[]): string[] {
   const change = applyListText(
     ws.context(),
     target,
-    listEntries(view, ws.context()),
-    text,
+    opened(ws, target.projectId),
+    lines.join("\n"),
   );
+  expect(change.problems).toEqual([]);
   ws.run(change.commands);
-  return {
-    added: change.added,
-    changed: change.changed,
-    removed: change.removed,
-  };
+  return editsOf(change);
 }
 
-describe("parseListText", () => {
-  it("reads indentation, bullets, and section lines, skipping blanks", () => {
-    const lines = parseListText(
-      "Errands:\n- Buy milk\n\n\t[ ] Oat milk\n      Too deep\nSecond",
+describe("readList", () => {
+  it("tells by how a line begins what it is, and never by how it ends", () => {
+    const { lines, problems } = readList(
+      "Pack:\n- Buy milk\n\n\t[ ] Oat milk\n      Too deep\n## Errands\nSecond\n> Notes\n>\n  > More",
     );
-    expect(lines.map(lineText)).toEqual([
-      "Errands:",
-      "Buy milk",
-      "  Oat milk",
-      "    Too deep",
-      "Second",
-    ]);
-    expect(parseListText("    Starts deep")).toEqual([
-      { kind: "task", depth: 0, text: "Starts deep" },
-    ]);
-  });
-});
-
-describe("matchLines", () => {
-  it("keeps equal rows, pairs changed rows as edits, and lists the rest", () => {
-    const { matches, removed } = matchLines(
-      ["a", "b", "c", "S:"],
-      ["a", "b2", "d", "S:"],
+    expect(problems).toEqual([]);
+    expect(
+      writeList(
+        lines.map((line) =>
+          line.kind === "task"
+            ? {
+                kind: "task",
+                depth: line.depth,
+                text: line.text,
+                description: line.description,
+              }
+            : { kind: "section", name: line.name },
+        ),
+      ),
+    ).toBe(
+      "Pack:\nBuy milk\n  Oat milk\n    Too deep\n## Errands\nSecond\n  > Notes\n  >\n  > More",
     );
-    expect(matches).toEqual([
-      { kind: "kept", from: 0 },
-      { kind: "edited", from: 1 },
-      { kind: "edited", from: 2 },
-      { kind: "kept", from: 3 },
+    expect(lines.map(({ at }) => at)).toEqual([1, 2, 4, 5, 6, 7]);
+  });
+
+  it("reads the number in front of a line, and nothing else from it", () => {
+    const { lines } = readList("[7] [ ] is no box here\n## [2] Home\n[x] New");
+    expect(lines).toMatchObject([
+      { number: 7, text: "[ ] is no box here" },
+      { number: 2, name: "Home" },
+      { number: null, text: "New" },
     ]);
-    expect(removed).toEqual([]);
-    expect(matchLines(["a", "S:"], ["T:", "b"]).removed).toEqual([]);
-    expect(matchLines(["a", "b"], ["a"]).removed).toEqual([1]);
   });
 
-  it("finds a row that moved past others, rather than taking it for another", () => {
-    const before = ["a", "b", "c", "d", "e"];
-    const after = ["b", "c", "x", "e", "a"];
-    const { matches, removed } = matchLines(before, after);
-    expect(matches[4]).toEqual({ kind: "edited", from: 0 });
-    expect(matches[2]).toEqual({ kind: "edited", from: 3 });
-    expect(removed).toEqual([]);
+  it("says which line cannot be read, and why", () => {
+    const { problems } = readList("> Nobody's\n## \nTask");
+    expect(problems.map(({ at }) => at)).toEqual([1, 2]);
   });
 
-  it("compares a long list with one change at once", () => {
-    const before = Array.from({ length: 20_000 }, (_, i) => `row ${String(i)}`);
-    const after = before.with(10_000, "changed");
-    const { matches, removed } = matchLines(before, after);
-    expect(matches[10_000]).toEqual({ kind: "edited", from: 10_000 });
-    expect(matches[19_999]).toEqual({ kind: "kept", from: 19_999 });
-    expect(removed).toEqual([]);
+  it("writes text that reads back the same, whatever a line begins with", () => {
+    const rows = [
+      "# of guests",
+      "> 5 kg",
+      "[1] first",
+      "- 3 degrees",
+      "[x] marks it",
+    ].map((text) => ({
+      kind: "task" as const,
+      depth: 0,
+      text,
+      description: "",
+    }));
+    const again = readList(writeList(rows)).lines;
+    expect(again.map((line) => ("text" in line ? line.text : ""))).toEqual(
+      rows.map(({ text }) => `\\${text}`),
+    );
+    const section = [{ kind: "section" as const, name: "[1] First" }];
+    expect(readList(writeList(section)).lines[0]).toMatchObject({
+      name: "[1] First",
+      number: null,
+    });
   });
 });
 
 describe("text mode", () => {
-  it("shows a project as task lines with sub-tasks indented and sections as headings", () => {
+  it("numbers what is there, and shows sections, sub-tasks, and descriptions", () => {
     const { ws, target } = seeded();
-    expect(shown(ws, target.projectId)).toEqual([
-      "Fix gate p2",
-      "  Measure post",
-      "Buy hinges",
-      "Garden:",
-      "Water roses",
+    const description = "By the road.\n\n- left post";
+    ws.run(updateTask(ws.context(), ws.task("Fix gate"), { description }));
+    expect(textOf(ws, target.projectId).split("\n")).toEqual([
+      "[1] Fix gate p2",
+      "  > By the road.",
+      "  >",
+      "  > - left post",
+      "  [2] Measure post",
+      "[3] Buy hinges",
+      "## [4] Garden",
+      "[5] Water roses",
     ]);
   });
 
   it("changes nothing when the text is saved as shown", () => {
     const { ws, target } = seeded();
-    const text = shown(ws, target.projectId).join("\n");
-    const view = resolveView(
-      ws.state,
-      { kind: "project", id: target.projectId },
-      ws.now,
-    );
-    const change = applyListText(
-      ws.context(),
-      target,
-      listEntries(view, ws.context()),
-      text,
-    );
-    expect(change.commands).toEqual([]);
+    const text = textOf(ws, target.projectId);
+    const entries = opened(ws, target.projectId);
+    const change = applyListText(ws.context(), target, entries, text);
+    expect(change).toEqual({ commands: [], edits: [], problems: [] });
+  });
+
+  it("keeps what a line stands for, however its words change and wherever it goes", () => {
+    const { ws, target } = seeded();
+    const gate = ws.task("Fix gate").id;
+    const hinges = ws.task("Buy hinges").id;
+    expect(
+      save(ws, target, [
+        "[3] Fix gate",
+        "## [4] Yard",
+        "[5] Water roses",
+        "[1] Buy hinges p2",
+        "  [2] Measure post",
+      ]),
+    ).toEqual([
+      "changed | Garden | section, now Yard",
+      "changed | Buy hinges | title",
+      "changed | Fix gate | title",
+      "moved | Buy hinges | to Yard",
+    ]);
+    expect(ws.task("Fix gate").id).toBe(hinges);
+    expect(ws.task("Buy hinges").id).toBe(gate);
+    expect(shown(ws, target.projectId)).toEqual([
+      "Fix gate",
+      "## Yard",
+      "Water roses",
+      "Buy hinges p2",
+      "  Measure post",
+    ]);
   });
 
   it("edits, adds, nests, moves between sections, and removes in one pass", () => {
     const { ws, target } = seeded();
-    const counts = save(
-      ws,
-      target,
-      [
-        "Fix gate p1 @tools",
-        "  Measure post",
+    expect(
+      save(ws, target, [
+        "[1] Fix gate p1 @tools",
         "  Buy screws",
-        "Garden:",
-        "Water roses",
-        "Buy hinges",
-        "Shed:",
-        "Paint shed",
-      ].join("\n"),
-    );
-    expect(counts).toEqual({ added: 3, changed: 2, removed: 0 });
+        "## [4] Garden",
+        "[5] Water roses",
+        "[3] Buy hinges",
+        "## Shed",
+        "Paint shed: twice",
+        "> Green",
+      ]),
+    ).toEqual([
+      "added | Shed | section",
+      "changed | Fix gate | priority, labels",
+      "added | Buy screws | sub-task",
+      "moved | Buy hinges | to Garden",
+      "added | Paint shed: twice",
+      "deleted | Measure post",
+    ]);
     expect(shown(ws, target.projectId)).toEqual([
       "Fix gate p1 @tools",
-      "  Measure post",
       "  Buy screws",
-      "Garden:",
+      "## Garden",
       "Water roses",
       "Buy hinges",
-      "Shed:",
-      "Paint shed",
+      "## Shed",
+      "Paint shed: twice",
+      "  > Green",
     ]);
-    expect(ws.task("Fix gate").priority).toBe(1);
+  });
+
+  it("puts sections in the order written, with their tasks", () => {
+    const { ws, target } = seeded();
+    ws.run(addSection(ws.context(), target.projectId, "Shed"));
+    ws.run(addSection(ws.context(), target.projectId, "Porch"));
+    const changes = save(ws, target, [
+      "[3] Buy hinges",
+      "[1] Fix gate p2",
+      "  [2] Measure post",
+      "## [7] Porch",
+      "## [4] Garden",
+      "[5] Water roses",
+      "## Attic",
+      "## [6] Shed",
+    ]);
+    expect(changes).toEqual([
+      "moved | Porch | section",
+      "added | Attic | section",
+      "moved | Buy hinges",
+    ]);
+    expect(shown(ws, target.projectId)).toEqual([
+      "Buy hinges",
+      "Fix gate p2",
+      "  Measure post",
+      "## Porch",
+      "## Garden",
+      "Water roses",
+      "## Attic",
+      "## Shed",
+    ]);
+  });
+
+  it("writes a description, and clears one whose lines are gone", () => {
+    const { ws, target } = seeded();
+    const roses = ws.task("Water roses");
+    ws.run(updateTask(ws.context(), roses, { description: "Twice a week" }));
+    const lines = textOf(ws, target.projectId).split("\n");
+    expect(
+      save(ws, target, [
+        lines[0] ?? "",
+        "  > By the road",
+        ...lines.slice(1, -1),
+      ]),
+    ).toEqual([
+      "changed | Fix gate | description",
+      "changed | Water roses | description",
+    ]);
+    expect(ws.task("Fix gate").description).toBe("By the road");
+    expect(ws.task("Water roses").description).toBe("");
+  });
+
+  it("keeps comments with their task, and says when they go with it", () => {
+    const { ws, target } = seeded();
+    const owner = { kind: "task", id: ws.task("Buy hinges").id } as const;
+    ws.run(addComment(ws.context(), owner, "Brass ones", []));
+    save(ws, target, [
+      "[1] Fix gate p2",
+      "  [2] Measure post",
+      "## [4] Garden",
+      "[5] Water roses",
+      "[3] Buy brass hinges",
+    ]);
+    const moved = { kind: "task", id: ws.task("Buy brass hinges").id } as const;
+    expect(commentsOn(ws.state, moved)).toHaveLength(1);
+    expect(
+      save(ws, target, [
+        "[1] Fix gate p2",
+        "  [2] Measure post",
+        "## [3] Garden",
+      ]),
+    ).toEqual([
+      "deleted | Water roses",
+      "deleted | Buy brass hinges | with 1 comment",
+    ]);
+  });
+
+  it("deletes a section whose line is gone, and keeps the tasks that are still written", () => {
+    const { ws, target } = seeded();
+    expect(
+      save(ws, target, [
+        "[1] Fix gate p2",
+        "  [2] Measure post",
+        "[3] Buy hinges",
+        "[5] Water roses",
+      ]),
+    ).toEqual([
+      "moved | Water roses | above the sections",
+      "deleted | Garden | section",
+    ]);
+    expect(shown(ws, target.projectId).at(-1)).toBe("Water roses");
+    expect(ws.task("Water roses").deletedAt).toBeNull();
+  });
+
+  it("takes the second line with a number for a new task", () => {
+    const { ws, target } = seeded();
+    const lines = textOf(ws, target.projectId).split("\n");
+    expect(save(ws, target, [...lines, "[5] Water roses again"])).toEqual([
+      "added | Water roses again",
+    ]);
+  });
+
+  it("saves nothing while a number or a line makes no sense", () => {
+    const { ws, target } = seeded();
+    const change = applyListText(
+      ws.context(),
+      target,
+      opened(ws, target.projectId),
+      "> Nobody's\n[9] Fix gate\n## [1] Garden\n[4] Buy hinges\n[5] p1\nNew",
+    );
+    expect(change.commands).toEqual([]);
+    expect(change.problems.map(({ at }) => at)).toEqual([1, 2, 3, 4, 5]);
+    const deep = applyListText(
+      ws.context(),
+      target,
+      [],
+      "a\n b\n  c\n    d\n      e\n        f\n          g",
+    );
+    expect(deep.problems.map(({ at }) => at)).toEqual([7]);
   });
 
   it("leaves alone what someone else changed while the text was open", () => {
     const { ws, target } = seeded();
-    const entries = listEntries(
-      resolveView(ws.state, { kind: "project", id: target.projectId }, ws.now),
-      ws.context(),
-    );
+    const entries = opened(ws, target.projectId);
     const change = { title: "Mend gate", priority: 3 } as const;
     ws.run(updateTask(ws.context(), ws.task("Fix gate"), change));
     ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { priority: 1 }));
     const text = [
-      "Buy steel hinges",
-      "Garden:",
-      "Water roses",
-      "Fix gate p2",
-      "  Measure post",
+      "[3] Buy steel hinges",
+      "## [4] Garden",
+      "[5] Water roses",
+      "[1] Fix gate p2",
+      "  [2] Measure post",
     ].join("\n");
     ws.run(applyListText(ws.context(), target, entries, text).commands);
     expect(shown(ws, target.projectId)).toEqual([
       "Buy steel hinges p1",
-      "Garden:",
+      "## Garden",
       "Water roses",
       "Mend gate p3",
       "  Measure post",
     ]);
   });
 
-  it("leaves a task where someone else put it while the text was open", () => {
+  it("leaves a task where someone else put it, or in the trash, while the text was open", () => {
     const { ws, target } = seeded();
-    const entries = listEntries(
-      resolveView(ws.state, { kind: "project", id: target.projectId }, ws.now),
-      ws.context(),
-    );
+    const entries = opened(ws, target.projectId);
     const parentId = ws.task("Fix gate").id;
     ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { parentId }));
-    const text = entries
-      .map(({ line }) => line.replace("Water", "Feed"))
-      .join("\n");
+    ws.run(trash(ws.context(), "task", ws.task("Measure post").id));
+    const text = writeList(entries).replace("Water", "Feed");
     ws.run(applyListText(ws.context(), target, entries, text).commands);
     expect(ws.task("Feed roses").deletedAt).toBeNull();
     expect(ws.task("Buy hinges").parentId).toBe(parentId);
+    expect(ws.task("Measure post").deletedAt).not.toBeNull();
   });
 
-  it("removes deleted rows to the trash and lifts a sub-task out by unindenting", () => {
+  it("removes a task to the trash and lifts its sub-task out by unindenting", () => {
     const { ws, target } = seeded();
-    const counts = save(
-      ws,
-      target,
-      ["Measure post", "Buy hinges", "Garden:", "Water roses"].join("\n"),
-    );
-    expect(counts.removed).toBe(1);
+    save(ws, target, [
+      "[2] Measure post",
+      "[3] Buy hinges",
+      "## [4] Garden",
+      "[5] Water roses",
+    ]);
     expect(ws.task("Fix gate").deletedAt).not.toBeNull();
     expect(ws.task("Measure post").deletedAt).toBeNull();
     expect(ws.task("Measure post").parentId).toBeNull();
   });
 
-  it("reorders rows", () => {
+  it("deletes a task with its sub-tasks as one, so that they come back as one", () => {
     const { ws, target } = seeded();
-    save(
-      ws,
+    const text = "[3] Buy hinges\n## [4] Garden\n[5] Water roses";
+    const { commands, edits } = applyListText(
+      ws.context(),
       target,
-      [
-        "Buy hinges",
-        "Fix gate p2",
-        "  Measure post",
-        "Garden:",
-        "Water roses",
-      ].join("\n"),
+      opened(ws, target.projectId),
+      text,
     );
-    expect(shown(ws, target.projectId).slice(0, 3)).toEqual([
-      "Buy hinges",
-      "Fix gate p2",
-      "  Measure post",
-    ]);
+    expect(commands).toHaveLength(1);
+    expect(edits).toHaveLength(2);
+    ws.run(commands);
+    expect(ws.task("Measure post").deletedAt).not.toBeNull();
   });
 
-  it("renames a section by editing its heading", () => {
+  it("keeps a task that has a line, though someone put it in one that has none", () => {
     const { ws, target } = seeded();
-    save(
-      ws,
-      target,
-      [
-        "Fix gate p2",
-        "  Measure post",
-        "Buy hinges",
-        "Yard:",
-        "Water roses",
-      ].join("\n"),
+    const entries = opened(ws, target.projectId);
+    const parentId = ws.task("Fix gate").id;
+    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { parentId }));
+    const text = "[3] Buy hinges\n## [4] Garden\n[5] Water roses";
+    ws.run(applyListText(ws.context(), target, entries, text).commands);
+    expect(ws.task("Fix gate").deletedAt).not.toBeNull();
+    expect(ws.task("Buy hinges").deletedAt).toBeNull();
+    expect(ws.task("Buy hinges").parentId).toBeNull();
+  });
+
+  it("deletes a sub-task whose task leaves the section that is deleted", () => {
+    const { ws, target } = seeded();
+    const defaults = { ...NO_DEFAULTS, projectId: target.projectId };
+    const parentId = ws.task("Water roses").id;
+    ws.run(addTask(ws.context(), ws.draft("Fill can"), defaults, { parentId }));
+    save(ws, target, [
+      "[1] Fix gate p2",
+      "  [2] Measure post",
+      "[3] Buy hinges",
+      "[5] Water roses",
+    ]);
+    expect(ws.task("Water roses").deletedAt).toBeNull();
+    expect(ws.task("Water roses").sectionId).toBeNull();
+    expect(ws.task("Fill can").deletedAt).not.toBeNull();
+  });
+
+  it("shows sub-tasks that are folded away, and counts what else goes with a task", () => {
+    const { ws, target } = seeded();
+    const gate = ws.task("Fix gate");
+    ws.run(updateTask(ws.context(), gate, { collapsed: true }));
+    const entries = opened(ws, target.projectId);
+    expect(writeList(entries)).toContain("  [2] Measure post");
+    const defaults = { ...NO_DEFAULTS, projectId: target.projectId };
+    ws.run(
+      addTask(ws.context(), ws.draft("Ask Sam"), defaults, {
+        parentId: gate.id,
+      }),
     );
-    expect([...ws.state.section.values()].map((s) => s.name)).toEqual(["Yard"]);
+    const text = "[3] Buy hinges\n## [4] Garden\n[5] Water roses";
+    expect(editsOf(applyListText(ws.context(), target, entries, text))).toEqual(
+      [
+        "deleted | Fix gate | with 1 task added since",
+        "deleted | Measure post",
+      ],
+    );
+  });
+
+  it("does not put a task in a section that the text deletes", () => {
+    const { ws, target } = seeded();
+    const { commands, problems } = applyListText(
+      ws.context(),
+      target,
+      opened(ws, target.projectId),
+      "[1] Fix gate p2\n  [2] Measure post\n[3] Buy hinges /Garden",
+    );
+    expect(commands).toEqual([]);
+    expect(problems.map(({ at }) => at)).toEqual([3]);
+  });
+
+  it("puts a task between two that have the same key", () => {
+    const { ws, target } = seeded();
+    const { order } = ws.task("Fix gate");
+    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { order }));
+    const lines = textOf(ws, target.projectId).split("\n");
+    const at = lines.findIndex(
+      (line, index) => index > 0 && line.startsWith("["),
+    );
+    const wanted = lines.toSpliced(at, 0, "Oil it");
+    save(ws, target, wanted);
+    expect(shown(ws, target.projectId)).toEqual(
+      wanted.map((line) => line.replace(/\[\d+\] /, "")),
+    );
   });
 
   it("sends a row to another project it names, with its sub-tasks", () => {
     const { ws, target } = seeded();
     ws.run(addProject(ws.context(), "Work", null));
-    save(
-      ws,
-      target,
-      [
-        "Fix gate p2 #Work",
-        "  Measure post",
-        "Buy hinges",
-        "Garden:",
-        "Water roses",
-      ].join("\n"),
-    );
+    expect(
+      save(ws, target, [
+        "[1] Fix gate p2 #Work",
+        "  [2] Measure post",
+        "[3] Buy hinges /Garden",
+        "## [4] Garden",
+        "[5] Water roses",
+      ]),
+    ).toEqual(["moved | Fix gate | to Work", "moved | Buy hinges | to Garden"]);
     const work = ws.projectId("Work");
     expect(ws.task("Fix gate").projectId).toBe(work);
     expect(ws.task("Measure post").projectId).toBe(work);
@@ -308,10 +517,10 @@ describe("text mode", () => {
       ws.context(),
       { projectId: inbox, sectionId: null, dueToday: true, labels: ["home"] },
       [],
-      "Pack bags\n  Socks\nCall taxi tomorrow",
+      "Pack bags\n  Socks\n[12] Call taxi tomorrow",
     );
     ws.run(change.commands);
-    expect(change.added).toBe(3);
+    expect(change.edits).toHaveLength(3);
     expect(ws.task("Pack bags").due?.text).toBe("today");
     expect(ws.task("Pack bags").labels).toEqual(["home"]);
     expect(ws.task("Socks").due).toBeNull();
@@ -319,18 +528,35 @@ describe("text mode", () => {
     expect(ws.task("Call taxi").due?.text).toBe("tomorrow");
   });
 
-  it("puts pasted rows after the tasks already in the list", () => {
+  it("puts pasted rows after the tasks already in the list, or in the section they name", () => {
     const { ws, target } = seeded();
-    ws.run(
-      applyListText(ws.context(), target, [], "Oil hinges\nSweep porch")
-        .commands,
-    );
-    expect(shown(ws, target.projectId).slice(0, 5)).toEqual([
+    const text = "Oil hinges\nSweep porch\n## garden\nRake leaves";
+    ws.run(applyListText(ws.context(), target, [], text).commands);
+    expect(shown(ws, target.projectId)).toEqual([
       "Fix gate p2",
       "  Measure post",
       "Buy hinges",
       "Oil hinges",
       "Sweep porch",
+      "## Garden",
+      "Water roses",
+      "Rake leaves",
     ]);
+  });
+
+  it("reads a list of thousands of lines at once", () => {
+    const { ws, target } = seeded();
+    const many = Array.from({ length: 2000 }, (_, i) => `Task ${String(i)}`);
+    ws.run(applyListText(ws.context(), target, [], many.join("\n")).commands);
+    const lines = textOf(ws, target.projectId).split("\n");
+    const start = performance.now();
+    const change = applyListText(
+      ws.context(),
+      target,
+      opened(ws, target.projectId),
+      [...lines.slice(-2), ...lines.slice(0, -2)].join("\n"),
+    );
+    expect(performance.now() - start).toBeLessThan(3000);
+    expect(change.problems).toEqual([]);
   });
 });

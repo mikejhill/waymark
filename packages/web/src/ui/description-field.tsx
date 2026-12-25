@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
-import { mayHoldMarkdown } from "../workspace/index.js";
+import { mayHoldMarkdown, tickBox } from "../workspace/index.js";
 import { useFieldDraft } from "./field-draft.js";
 import { Markdown } from "./later-panes.js";
+import { MarkdownBox } from "./markdown-box.js";
 import { isSave } from "./save-key.js";
 
 /** Description settings. */
 export interface DescriptionFieldProps {
+  /** Whether what it stands in says already that this is the description. */
+  readonly isNamed?: boolean;
   /** What it describes, the same each time it is shown. */
   readonly draftKey: string;
   readonly text: string;
@@ -60,8 +63,8 @@ function DescriptionText(
     }
   }, [asked]);
   return (
-    <textarea
-      ref={field}
+    <MarkdownBox
+      box={field}
       className="description-field"
       aria-label="Description"
       title={props.tip}
@@ -69,9 +72,9 @@ function DescriptionText(
       rows={1}
       readOnly={!props.editable}
       placeholder="Add a description"
-      onChange={(event) => {
+      onText={(text) => {
         kept.current = null;
-        props.setDraft(event.target.value);
+        props.setDraft(text);
       }}
       onBlur={() => {
         save();
@@ -125,8 +128,9 @@ export function DescriptionField(props: DescriptionFieldProps): ReactElement {
   return (
     <div
       className={`description-view${editable ? " editable" : ""}`}
-      role="group"
-      aria-label="Description"
+      {...(props.isNamed === true
+        ? {}
+        : { role: "group", "aria-label": "Description" })}
       title={props.tip}
     >
       <div
@@ -135,13 +139,22 @@ export function DescriptionField(props: DescriptionFieldProps): ReactElement {
         onClick={(event) => {
           const onLink =
             event.target instanceof Element &&
-            event.target.closest("a") !== null;
+            event.target.closest("a, input") !== null;
           if (editable && !onLink && window.getSelection()?.type !== "Range") {
             edit();
           }
         }}
       >
-        <Markdown text={text} />
+        <Markdown
+          text={text}
+          {...(editable
+            ? {
+                onTick: (index: number) => {
+                  props.onSave(tickBox(text, index));
+                },
+              }
+            : {})}
+        />
       </div>
       {editable ? (
         <button type="button" className="quiet small edit" onClick={edit}>

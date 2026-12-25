@@ -20,7 +20,9 @@ import {
 import { Connection } from "./connection.js";
 import { Icon, type IconName } from "./icons.js";
 import { Logo } from "./logo.js";
+import { Menu } from "./menu.js";
 import { usePlaceDrops } from "./place-drops.js";
+import { iconOf } from "./place-icons.js";
 import {
   Favorites,
   Filters,
@@ -41,6 +43,8 @@ export interface SidebarProps {
   readonly userName: string;
   readonly onAdd: () => void;
   readonly onSearch: () => void;
+  readonly onShortcuts: () => void;
+  readonly onSignOut: () => void;
 }
 
 /** The views everyone has. */
@@ -126,18 +130,73 @@ function Bell(props: SidebarProps): ReactElement {
   );
 }
 
+/** What concerns the account, and the way out of it. */
+function AccountItems(
+  props: SidebarProps & { readonly close: () => void },
+): ReactElement {
+  const { close } = props;
+  const places: readonly (readonly [string, ViewRef])[] = [
+    ["Account settings", { kind: "settings", section: "general" }],
+    ["Password and security", { kind: "settings", section: "security" }],
+    ["Your data", { kind: "settings", section: "data" }],
+  ];
+  return (
+    <>
+      <div className="menu-part">
+        {places.map(([text, ref]) => (
+          <a
+            key={text}
+            className="menu-item"
+            href={hashOf(ref)}
+            onClick={close}
+          >
+            <Icon name={iconOf(ref)} />
+            {text}
+          </a>
+        ))}
+        <button
+          type="button"
+          className="menu-item"
+          onClick={() => {
+            close();
+            props.onShortcuts();
+          }}
+        >
+          <Icon name="keyboard" />
+          Keyboard shortcuts
+        </button>
+      </div>
+      <div className="menu-part">
+        <button
+          type="button"
+          className="menu-item"
+          onClick={() => {
+            close();
+            props.onSignOut();
+          }}
+        >
+          <Icon name="out" />
+          Sign out
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** Who is signed in, the version, Help, and Settings. */
 function Footer(props: SidebarProps): ReactElement {
   const { current } = props;
   return (
     <div className="sidebar-footer">
-      <a
+      <Menu
         className="account"
-        href={hashOf({ kind: "settings", section: "general" })}
-        title="Account and settings"
+        label={props.userName}
+        title="Account"
+        tip="Account"
+        up
       >
-        {props.userName}
-      </a>
+        {(close) => <AccountItems {...props} close={close} />}
+      </Menu>
       <a
         className="count version"
         href={hashOf({ kind: "changes" })}

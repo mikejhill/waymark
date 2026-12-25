@@ -434,6 +434,11 @@ export function headingOf(
   return group.title ?? (divided ? LOOSE : null);
 }
 
+/** Whether a group is a section whose tasks the reader has folded away. */
+export function isFolded(state: WorkspaceState, group: TaskGroup): boolean {
+  return state.section.get(group.sectionId ?? "")?.collapsed === true;
+}
+
 /** How many tasks groups list, without the sub-tasks shown under one of them. */
 function countOf(groups: readonly TaskGroup[]): number {
   return groups.reduce((sum, group) => sum + topCount(group), 0);

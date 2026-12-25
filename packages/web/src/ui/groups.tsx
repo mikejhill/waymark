@@ -18,9 +18,11 @@ import type { WorkspaceState } from "@waymark/sync";
 import {
   dropTasks,
   headingOf,
+  isFolded,
   topCount,
   type ResolvedView,
   type TaskGroup,
+  type TaskNode,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
@@ -139,6 +141,24 @@ function draggable({ kind }: ViewRef): boolean {
   return kind !== "trash" && kind !== "completed";
 }
 
+/** The tasks a group shows: none while it is folded, and on a board no sub-tasks. */
+function nodesShown(
+  { state, layout }: Pick<GroupsProps, "state" | "layout">,
+  group: TaskGroup,
+): readonly TaskNode[] {
+  if (isFolded(state, group)) {
+    return [];
+  }
+  return layout === "board"
+    ? group.nodes.filter((node) => node.depth === 0)
+    : group.nodes;
+}
+
+/** A group's classes: how it is laid out, whether it is folded, and where a drop would land. */
+function groupClass(board: boolean, folded: boolean, atEnd: boolean): string {
+  return `group${board ? " column" : ""}${folded ? " folded" : ""}${atEnd ? " drop-end" : ""}`;
+}
+
 /** One group: its heading and its tasks, taking drops when it stands for something. */
 function Group(
   props: GroupsProps & {
@@ -156,9 +176,8 @@ function Group(
 ): ReactElement {
   const { group, title, hint } = props;
   const board = props.layout === "board";
-  const nodes = board
-    ? group.nodes.filter((node) => node.depth === 0)
-    : group.nodes;
+  const folded = isFolded(props.state, group);
+  const nodes = nodesShown(props, group);
   const accepts = group.drop !== undefined;
   const dragProps = accepts
     ? {
@@ -196,7 +215,7 @@ function Group(
   const atEnd = hint?.groupKey === group.key && hint.beforeId === null;
   return (
     <section
-      className={`group${board ? " column" : ""}${atEnd ? " drop-end" : ""}`}
+      className={groupClass(board, folded, atEnd)}
       data-leg={group.key}
       data-section-group={group.sectionId ?? undefined}
       aria-label={title ?? props.view.title}
@@ -227,7 +246,9 @@ function Group(
           />
         ))}
       </ul>
-      {group.sectionId === null ? null : props.sectionEnd(group.sectionId)}
+      {group.sectionId === null || folded
+        ? null
+        : props.sectionEnd(group.sectionId)}
     </section>
   );
 }

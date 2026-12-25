@@ -36,8 +36,10 @@ import {
 import { useController } from "./controller.js";
 import { DatePicker } from "./date-picker.js";
 import { useDates } from "./dates.js";
+import { Icon, type IconName } from "./icons.js";
 import { LabelPicker } from "./label-picker.js";
 import { Menu } from "./menu.js";
+import { PickList, type PickItem } from "./pick-list.js";
 import { ReminderPicker } from "./reminder-picker.js";
 
 /** What every field needs. */
@@ -48,15 +50,31 @@ export interface FieldProps {
   readonly editable: boolean;
 }
 
+/** The icon of each field, the same as in the list and while adding a task. */
+const FIELD_ICONS: Readonly<
+  Record<Exclude<TaskField, "title" | "description" | "duration">, IconName>
+> = {
+  project: "folder",
+  section: "rows",
+  priority: "flag",
+  assignee: "person",
+  due: "calendar",
+  deadline: "hourglass",
+  reminders: "bell",
+  labels: "tag",
+  parent: "steps",
+};
+
 /** A field's name, and its control beside it. */
 function Row(props: {
-  readonly field: TaskField;
+  readonly field: keyof typeof FIELD_ICONS;
   readonly name: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <div className="prop">
       <span className="prop-name" title={fieldTip(props.field)}>
+        <Icon name={FIELD_ICONS[props.field]} />
         {props.name}
       </span>
       <div className="prop-value">{props.children}</div>
@@ -64,12 +82,14 @@ function Row(props: {
   );
 }
 
-/** A field with a fixed set of values, or only its value for someone who may not change it. */
+/** A field with a set of values to pick from, or only its value for someone who may not change it. */
 function Choice(props: {
-  readonly field: TaskField;
+  readonly field: keyof typeof FIELD_ICONS;
   readonly name: string;
+  /** What the field that finds one among many is called. */
+  readonly find: string;
   readonly value: string;
-  readonly options: readonly (readonly [string, string])[];
+  readonly options: readonly PickItem[];
   readonly editable: boolean;
   readonly onChoose: (value: string) => void;
 }): ReactElement {
@@ -78,27 +98,28 @@ function Choice(props: {
   return (
     <Row field={field} name={name}>
       {props.editable ? (
-        <select
-          aria-label={name}
-          title={fieldTip(field)}
-          data-field={field}
-          value={value}
-          onChange={(event) => {
-            props.onChoose(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            // So that the keys are for the task again.
-            if (event.key === "Escape") {
-              event.currentTarget.blur();
-            }
-          }}
+        <Menu
+          className="value"
+          about={name}
+          field={field}
+          tip={fieldTip(field)}
+          label={text}
+          title={`Pick ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name}`}
         >
-          {options.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+          {(close) => (
+            <PickList
+              label={props.find}
+              items={options}
+              chosen={[value]}
+              onChoose={(id) => {
+                close();
+                if (id !== value) {
+                  props.onChoose(id);
+                }
+              }}
+            />
+          )}
+        </Menu>
       ) : (
         <span className="prop-text">{text}</span>
       )}
@@ -253,6 +274,7 @@ function PriorityField(props: FieldProps): ReactElement {
     <Choice
       field="priority"
       name="Priority"
+      find="Find a Priority"
       value={String(task.priority)}
       options={PRIORITIES.map((value: Priority) => [
         String(value),
@@ -309,6 +331,7 @@ function PlaceFields(props: FieldProps): ReactElement {
   return (
     <>
       <Choice
+        find="Find a Project"
         field="project"
         name="Project"
         value={task.projectId}
@@ -323,6 +346,7 @@ function PlaceFields(props: FieldProps): ReactElement {
       />
       {sections.length === 0 ? null : (
         <Choice
+          find="Find a Section"
           field="section"
           name="Section"
           value={task.sectionId ?? ""}
@@ -480,6 +504,7 @@ function AssigneeField(props: FieldProps): ReactElement | null {
     <Choice
       field="assignee"
       name="Assignee"
+      find="Find a Person"
       value={named === null ? "" : (task.assigneeId ?? "")}
       options={[
         ["", "Anyone"],

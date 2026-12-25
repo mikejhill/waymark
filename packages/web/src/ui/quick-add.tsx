@@ -2,17 +2,20 @@
 
 import { useMemo, useState, type ReactElement } from "react";
 
+import { parseTaskLine } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
+  beginLine,
   lineContextFor,
   newTask,
+  newTaskSoFar,
   NO_DEFAULTS,
   takesTasks,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
-import { CaptureLine } from "./capture-line.js";
+import { CaptureLine, readerOf } from "./capture-line.js";
 import { useController } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
@@ -58,17 +61,24 @@ export function QuickAdd(props: {
   const defaults = takesTasks(state, viewRef, view)
     ? view.defaults
     : NO_DEFAULTS;
-  const { projectId } = defaults;
   const context = useMemo(
-    () => lineContextFor(state, now, [], projectId),
-    [state, now, projectId],
+    () => lineContextFor(state, now, [], null),
+    [state, now],
   );
+  // The line says where the task goes and when, so taking the words out takes that away.
+  const [begin] = useState(() => {
+    const all = controller.context();
+    const read = readerOf(all, context, NO_DEFAULTS);
+    const given = newTaskSoFar(all, parseTaskLine("", context), defaults, {});
+    return beginLine(read, given, { ...all, context });
+  });
   return (
     <Overlay onClose={onClose}>
       <div className="quick-add" role="dialog" aria-label="New Task">
         <CaptureLine
           context={context}
-          projectId={projectId}
+          projectId={null}
+          begin={begin}
           label="New Task"
           placeholder="What needs doing?"
           inputRef={input}
@@ -76,30 +86,30 @@ export function QuickAdd(props: {
           divisible
           addName="Add Task"
           fields={{
-            defaults,
+            defaults: NO_DEFAULTS,
             shown: true,
             onFollow: onClose,
-            end: (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Keep Open"
-                aria-pressed={keepOpen}
-                title="Keep Open"
-                onClick={() => {
-                  setKeepOpen(!keepOpen);
-                  keepOpenChosen(!keepOpen);
-                }}
-              >
-                <Icon name="pin" />
-              </button>
-            ),
           }}
+          beside={
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Keep Open"
+              aria-pressed={keepOpen}
+              title="Keep Open"
+              onClick={() => {
+                setKeepOpen(!keepOpen);
+                keepOpenChosen(!keepOpen);
+              }}
+            >
+              <Icon name="pin" />
+            </button>
+          }
           {...useUnfinished(DRAFT)}
           onCancel={onClose}
           onSubmit={(draft, { more, ...extra }) => {
             const done = controller.run(
-              newTask(controller.context(), draft, defaults, extra),
+              newTask(controller.context(), draft, NO_DEFAULTS, extra),
               "Added task",
             );
             if (done && !more && !keepOpen) {

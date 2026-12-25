@@ -8,6 +8,7 @@ import {
   useState,
   type ComponentProps,
   type ReactElement,
+  type ReactNode,
 } from "react";
 
 import { compareKeys, parseTaskLine, type Task } from "@waymark/core";
@@ -43,6 +44,7 @@ import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
 import { Comments } from "./later-panes.js";
 import { Menu } from "./menu.js";
+import { onPanelKey } from "./panel-keys.js";
 import { TaskFields } from "./task-fields.js";
 import { Check, TaskRow } from "./task-row.js";
 import { useUnfinished } from "./unfinished.js";
@@ -328,6 +330,7 @@ function Description(props: {
   const { task, editable } = props;
   return (
     <DescriptionField
+      isNamed
       draftKey={`notes/${task.id}`}
       text={task.description}
       editable={editable}
@@ -448,15 +451,48 @@ function SubTaskLine(
   );
 }
 
+/** What the arrow keys stop at for a part with a box of text, which Enter then goes into. */
+function Stop(props: {
+  readonly name: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div
+      className="stop"
+      data-stop
+      tabIndex={-1}
+      role="group"
+      aria-label={props.name}
+    >
+      {props.children}
+    </div>
+  );
+}
+
 /** The panel for one task. */
 export function TaskPanel(props: TaskPanelProps): ReactElement {
+  const controller = useController();
   const { task, state, now, onAsText } = props;
   const editable = task.deletedAt === null && mayEdit(state, task.projectId);
   // An archived project's name cannot be written in a line, so the line would move the task.
   const accepts = editable && acceptsTasks(state, task.projectId);
   const asText = props.asText && accepts;
   return (
-    <aside className="panel" aria-label="Task Details" data-open-task={task.id}>
+    // The keys that no control in it takes go through its fields.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <aside
+      className="panel"
+      aria-label="Task Details"
+      data-open-task={task.id}
+      onKeyDown={(event) => {
+        onPanelKey(event, () => {
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+          controller.selectTask(task.id);
+        });
+      }}
+    >
       <div className="panel-head">
         <h2>Task Details</h2>
         <PanelMenu
@@ -488,14 +524,20 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
         />
       ) : (
         <div className="panel-top">
-          {editable && !task.uncompletable ? <Check task={task} /> : null}
-          <Title task={task} editable={editable} />
+          {editable && !task.uncompletable ? (
+            <Check task={task} tabbable />
+          ) : null}
+          <Stop name="Title">
+            <Title task={task} editable={editable} />
+          </Stop>
         </div>
       )}
       {/* The line holds all of these, and would write over what they change meanwhile. */}
       {asText ? null : (
         <>
-          <Description task={task} editable={editable} />
+          <Stop name="Description">
+            <Description task={task} editable={editable} />
+          </Stop>
           <TaskFields
             task={task}
             state={state}
@@ -505,11 +547,13 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
         </>
       )}
       <SubTasks {...props} />
-      <Comments
-        owner={{ kind: "task", id: task.id }}
-        state={state}
-        editable={task.deletedAt === null}
-      />
+      <Stop name="Comments">
+        <Comments
+          owner={{ kind: "task", id: task.id }}
+          state={state}
+          editable={task.deletedAt === null}
+        />
+      </Stop>
     </aside>
   );
 }

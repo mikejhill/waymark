@@ -30,8 +30,8 @@ export interface MenuProps {
   readonly name?: string;
   /** An icon in front of the text. */
   readonly icon?: IconName;
-  /** What can be typed for the same, in front of the text. */
-  readonly sign?: string;
+  /** An example of what can be typed for the same, after the text. */
+  readonly example?: string;
   /** Whether the button is only its icon. */
   readonly bare?: boolean;
   /** The button's look. */
@@ -59,13 +59,15 @@ function Face(props: MenuProps): ReactElement {
   return (
     <>
       {props.icon === undefined ? null : <Icon name={props.icon} />}
-      {props.sign === undefined ? null : (
-        <span className="sign" aria-hidden="true">
-          {props.sign}
-        </span>
+      {props.bare === true ? null : (
+        <span className="menu-label">{props.label}</span>
       )}
-      {props.bare === true ? null : props.label}
-      {(props.icon ?? props.about ?? props.sign) === undefined ? (
+      {props.example === undefined ? null : (
+        <i className="example" aria-hidden="true">
+          {props.example}
+        </i>
+      )}
+      {(props.icon ?? props.about) === undefined ? (
         <span className="chevron" aria-hidden="true" />
       ) : null}
     </>

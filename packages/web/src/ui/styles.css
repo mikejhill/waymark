@@ -40,22 +40,22 @@
   --space-8: 32px;
 
   /* Type: in rem, so that a larger size set in the browser enlarges all of it. */
-  --type-small: 0.84375rem;
-  --type-detail: 0.90625rem;
-  --type-body: 0.96875rem;
-  --type-section: 1.09375rem;
-  --type-lead: 1.1875rem;
-  --type-title: 1.5625rem;
+  --type-small: 0.78125rem;
+  --type-detail: 0.84375rem;
+  --type-body: 0.90625rem;
+  --type-section: 1rem;
+  --type-lead: 1.09375rem;
+  --type-title: 1.4375rem;
 
   /* One axis for every list: checkboxes center on it, and text starts at the lane. */
-  --route: 18px;
-  --lane: 40px;
-  --check: 20px;
+  --route: 17px;
+  --lane: 36px;
+  --check: 18px;
 
   /* Every control is one of two heights, so a row of them lines up. */
-  --control: 38px;
-  --control-small: 34px;
-  --sidebar: 272px;
+  --control: 34px;
+  --control-small: 30px;
+  --sidebar: 256px;
   --radius: 6px;
   --radius-card: 10px;
   --quick: 0.1s;
@@ -280,6 +280,7 @@ select {
 }
 
 .chevron {
+  flex: none;
   width: 6px;
   height: 6px;
   margin-top: -3px;
@@ -290,8 +291,8 @@ select {
 
 .icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.5;
@@ -383,8 +384,9 @@ kbd {
   padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .sidebar ul {
@@ -449,7 +451,7 @@ kbd {
   font-weight: 600;
   color: var(--ink-2);
   min-height: 24px;
-  margin: var(--space-3) var(--space-3) 2px;
+  margin: var(--space-2) var(--space-3) 0;
 }
 
 /* The plus ends where the counts under it do. */
@@ -505,12 +507,11 @@ kbd {
 .nav-link {
   position: relative;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   overflow-wrap: anywhere;
-  min-height: var(--control);
-  padding: 6px var(--space-3);
+  min-height: 28px;
+  padding: 3px var(--space-3);
   padding-inline-start: var(--indent, var(--space-3));
   border-radius: 6px;
   color: inherit;
@@ -571,6 +572,18 @@ kbd {
   stroke-linecap: round;
 }
 
+.nav-link .icon {
+  color: var(--ink-3);
+}
+
+.nav-link.active .icon {
+  color: var(--accent);
+}
+
+.nav-name {
+  flex: 1;
+}
+
 .nav-link:hover {
   background: var(--hover);
 }
@@ -592,9 +605,9 @@ button.nav-link {
   content: "";
   position: absolute;
   inset-inline-start: 0;
-  top: 8px;
+  top: 6px;
   width: 3px;
-  height: calc(100% - 16px);
+  height: calc(100% - 12px);
   background: var(--accent);
 }
 
@@ -879,23 +892,42 @@ button.nav-link {
   align-items: center;
   gap: 2px;
   margin: auto calc(var(--space-3) * -1) calc(var(--space-4) * -1);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-6);
   border-top: 1px solid var(--rule);
   background: var(--tint);
 }
 
-.account {
+.sidebar-footer > .menu {
   flex: 1;
   min-width: 0;
+}
+
+button.account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--control-small);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  font-weight: 400;
+}
+
+.account:hover {
+  background: var(--hover);
+}
+
+.account .menu-label {
   overflow: hidden;
-  color: inherit;
-  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.account:hover {
-  text-decoration: underline;
+.sidebar-footer .menu-card {
+  inset-inline: calc(-1 * var(--space-3)) auto;
+  width: 224px;
 }
 
 .icon-button.active {
@@ -1256,11 +1288,11 @@ code.query-chip {
 /* The add line: a plus on the checkbox axis, and one line of text (P1). */
 
 .add-line {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-4);
 }
 
 .group + .add-line {
-  margin-top: calc(var(--space-6) * -1);
+  margin-top: calc(var(--space-4) * -1);
 }
 
 /* A button where a line will be, so its words start where a task's would. */
@@ -1275,7 +1307,7 @@ button.quiet.add-button {
 /* The plus sits where the new task's checkbox will. */
 .add-button .icon {
   position: absolute;
-  inset-inline-start: calc(var(--route) - 9px);
+  inset-inline-start: calc(var(--route) - 8px);
   color: var(--accent);
 }
 
@@ -1287,7 +1319,7 @@ button.quiet.add-button {
   content: "";
   position: absolute;
   inset-inline-start: calc(var(--route) - 10px);
-  top: 12px;
+  top: 8px;
   width: 20px;
   height: 20px;
   /* Two strokes rather than a letter, which no font centers. */
@@ -1302,7 +1334,7 @@ button.quiet.add-button {
   font: inherit;
   font-size: var(--type-body);
   letter-spacing: normal;
-  padding: 10px var(--space-2) 10px var(--lane);
+  padding: 7px var(--space-2) 7px var(--lane);
   border: none;
   border-bottom: 1px solid transparent;
   white-space: pre;
@@ -1409,16 +1441,44 @@ button.quiet.add-button {
   position: relative;
 }
 
-.with-add > .capture-field:first-child .capture-input,
+.with-add {
+  --end: calc(var(--control-small) + var(--space-2));
+}
+
+.with-two {
+  --end: calc(2 * var(--control-small) + var(--space-3));
+}
+
+.with-add > .capture-field:first-child .capture-input {
+  width: calc(100% - var(--end));
+}
+
 .with-add > .capture-field:first-child .capture-layer {
-  padding-inline-end: calc(var(--control-small) + var(--space-2));
+  inset-inline-end: var(--end);
+}
+
+/* The next to the last thing is first in the page, so that Tab goes to the button that adds. */
+.capture-end {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-1);
+}
+
+.capture-end [aria-pressed="true"] {
+  background: var(--tint-strong);
+  color: var(--accent);
+}
+
+/* What to type, in front of the words a line begins with. */
+.ghost {
+  color: var(--ink-3);
 }
 
 button.capture-add {
-  position: absolute;
-  z-index: 1;
-  top: 4px;
-  inset-inline-end: 0;
   width: var(--control-small);
   min-height: var(--control-small);
   padding: 0;
@@ -1467,18 +1527,60 @@ button.capture-add {
   background: none;
 }
 
+/* What a sub-task is dragged by, up and down. */
+.sub-grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sub-line.dragging {
+  z-index: 2;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
 .sub-line .icon-button .icon {
   width: 14px;
   height: 14px;
 }
 
-/* The fields of a new task: the sign to type, then the value. One that says something is filled. */
+/*
+ * The fields of a new task, in one row: an icon, then the value, which fills the field, or its
+ * name with an example of what to type. The examples go first when there is no room for all of
+ * it, then the names; only values that still do not fit take another row.
+ */
 .picks {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-top: var(--space-2);
+}
+
+.picks > * {
+  flex-shrink: 0;
+}
+
+.picks[data-fit="rows"] {
+  flex-wrap: wrap;
+}
+
+.picks:not([data-fit="all"]) .example {
+  display: none;
+}
+
+/* Still the name of the button for a screen reader. */
+.picks:is([data-fit="icons"], [data-fit="rows"]) .pick:not(.set) .menu-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.example {
+  color: var(--ink-3);
+  font-style: italic;
 }
 
 .pick {
@@ -1486,15 +1588,15 @@ button.capture-add {
   display: inline-flex;
   align-items: stretch;
   max-width: 100%;
-  min-height: 30px;
-  border: 1px solid var(--rule);
+  min-height: 28px;
+  border: 1px dashed var(--rule);
   border-radius: var(--radius);
   color: var(--ink-2);
   font-size: var(--type-small);
 }
 
 .pick.set {
-  border-color: transparent;
+  border: 1px solid transparent;
   background: var(--tint-strong);
   color: var(--ink);
 }
@@ -1520,12 +1622,17 @@ button.capture-add {
   white-space: nowrap;
 }
 
-.pick .pick-face > span:not(.sign) {
+.pick .menu-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pick .sign {
+.pick .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pick.set .icon {
   color: var(--accent);
 }
 
@@ -1578,15 +1685,8 @@ button.capture-add {
 }
 
 .picks-end {
-  display: inline-flex;
-  align-items: center;
   margin-block: -4px;
   margin-inline-start: auto;
-}
-
-.picks-end [aria-pressed="true"] {
-  background: var(--tint-strong);
-  color: var(--accent);
 }
 
 @media (pointer: coarse) {
@@ -1598,7 +1698,7 @@ button.capture-add {
     min-width: 34px;
   }
 
-  .picks-end .icon-button {
+  .icon-button.picks-end {
     width: 32px;
     min-width: 0;
     padding: 0;
@@ -1634,7 +1734,7 @@ button.capture-add {
   inset-inline-start: calc(var(--lane) - var(--space-3));
   top: calc(100% + 4px);
   width: min(340px, calc(100% - var(--lane) + var(--space-3)));
-  max-height: 280px;
+  max-height: min(360px, 50dvh);
   padding: var(--space-1);
   overflow-y: auto;
   border: 1px solid var(--edge);
@@ -1689,7 +1789,11 @@ button.capture-add {
 /* Groups: a heading over a hairline, then rows without lines between them. */
 
 .group {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.group.folded {
+  margin-bottom: var(--space-2);
 }
 
 .group-heading {
@@ -1697,14 +1801,25 @@ button.capture-add {
   align-items: center;
   gap: var(--space-2);
   min-height: var(--control);
-  margin: 0 0 var(--space-1);
+  margin: 0 0 2px;
   padding-inline: var(--space-2);
   border-bottom: 2px solid var(--tint-strong);
   font-size: var(--type-body);
   font-weight: 650;
 }
 
-.group-heading > button:not(.heading-name),
+/* The mark that folds a section is on the axis of the checkboxes, and its name on that of the titles. */
+.icon-button.section-fold {
+  width: 24px;
+  min-height: 24px;
+  margin-inline: -3px -1px;
+}
+
+.section-fold .fold-mark {
+  margin: 0;
+}
+
+.group-heading > button:not(.heading-name, .section-fold),
 .group-heading > .menu {
   margin-inline-start: auto;
 }
@@ -1782,8 +1897,8 @@ button.capture-add {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  padding: 9px var(--space-6) 9px var(--space-2);
+  gap: 10px;
+  padding: 5px var(--space-6) 5px var(--space-2);
   cursor: default;
 }
 
@@ -1847,23 +1962,23 @@ button.capture-add {
 .bar {
   position: absolute;
   inset-inline-end: var(--space-2);
-  top: 12px;
+  top: 7px;
   width: 4px;
   border-radius: 2px;
 }
 
 .prio-1 .bar {
-  height: 24px;
+  height: 20px;
   background: var(--p1);
 }
 
 .prio-2 .bar {
-  height: 16px;
+  height: 13px;
   background: var(--p2);
 }
 
 .prio-3 .bar {
-  height: 8px;
+  height: 7px;
   background: var(--p3);
 }
 
@@ -1873,7 +1988,7 @@ button.capture-add {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
+  gap: 0;
   text-align: start;
   border: none;
   border-radius: 0;
@@ -1902,10 +2017,21 @@ button.capture-add {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  font-size: var(--type-detail);
+  row-gap: 0;
+  font-size: var(--type-small);
   color: var(--ink-2);
-  margin-top: 1px;
   font-variant-numeric: tabular-nums;
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.fact .icon {
+  width: 13px;
+  height: 13px;
 }
 
 /* Dates are words in ink; only overdue is painted. */
@@ -2333,6 +2459,7 @@ button.capture-add {
 .menu-item {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--control);
   padding: 0 var(--space-2);
@@ -2565,7 +2692,7 @@ button.capture-add {
 
 .description-field {
   width: calc(100% + 2 * var(--space-2));
-  min-height: 52px;
+  min-height: 34px;
   margin: var(--space-1) calc(var(--space-2) * -1) var(--space-3);
 }
 
@@ -2628,6 +2755,61 @@ textarea.description-field:focus {
   opacity: 1;
 }
 
+/* Where the arrow keys are in a task's details. */
+.stop:focus-visible {
+  border-radius: var(--radius);
+}
+
+.panel-top .stop {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A box for Markdown: its buttons show while it is written in, and keep their place after. */
+.markdown-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.markdown-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: var(--space-1);
+}
+
+.markdown-box:not(:focus-within) .markdown-tools {
+  visibility: hidden;
+}
+
+.markdown-tools button {
+  color: var(--ink-2);
+}
+
+.markdown-tools > :last-child {
+  margin-inline-start: auto;
+}
+
+/* The field stays under its preview, with the focus and the caret. */
+.previewing > textarea {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.markdown-preview {
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+}
+
+.description-field + .markdown-preview {
+  margin: var(--space-1) calc(var(--space-2) * -1) var(--space-3);
+}
+
 .markdown {
   overflow-wrap: anywhere;
 }
@@ -2651,9 +2833,12 @@ textarea.description-field:focus {
 }
 
 .prop-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control);
   color: var(--ink-2);
   font-size: var(--type-detail);
-  line-height: var(--control);
 }
 
 /* Cards open under the field, as wide as the panel. */
@@ -2671,14 +2856,14 @@ textarea.description-field:focus {
 .prop-text {
   width: 100%;
   min-height: var(--control);
-  padding: 6px var(--space-2);
+  padding: 4px var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   font-size: var(--type-body);
   font-weight: 400;
-  line-height: 24px;
+  line-height: 22px;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -2726,13 +2911,24 @@ textarea.description-field:focus {
 
 /* Picking a date */
 .date-picker,
-.label-picker {
+.pick-list {
   display: grid;
+}
+
+.date-picker {
   gap: var(--space-2);
 }
 
+.pick-list input {
+  margin-bottom: var(--space-1);
+}
+
+.pick-list .hint {
+  margin: var(--space-1) var(--space-2);
+}
+
 .phrase input,
-.label-picker input,
+.pick-list input,
 .picker-row input,
 .picker-row select {
   width: 100%;
@@ -2748,7 +2944,18 @@ textarea.description-field:focus {
   margin: var(--space-1) 0 0;
 }
 
-.near-days,
+/* One row, however many there are. */
+.near-days {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.near-days button {
+  flex: 1 0 auto;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
 .before {
   display: flex;
   flex-wrap: wrap;
@@ -3164,8 +3371,10 @@ button.day[aria-pressed="true"] {
   overflow: visible;
 }
 
+/* Wide enough for the names of all fields with their examples. */
 .quick-add {
   position: relative;
+  width: min(900px, 94vw);
 }
 
 .quick-add .capture {
@@ -3199,26 +3408,6 @@ button.icon-button.quick-close {
   margin: 0;
   font-size: var(--type-section);
   font-weight: 650;
-}
-
-/* Text mode: the list as lines */
-.text-mode textarea {
-  width: 100%;
-  font-family: var(--font-mono);
-  font-size: var(--type-body);
-  line-height: 1.6;
-  tab-size: 2;
-  padding: var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--paper);
-  color: var(--ink);
-  resize: vertical;
-}
-
-.text-mode textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .dialog-actions {
@@ -4370,10 +4559,40 @@ button.reaction[aria-pressed="true"] {
     --control-small: 40px;
   }
 
-  .nav-link,
   .grip,
   .menu-item {
     min-height: 44px;
+  }
+
+  .nav-link {
+    min-height: 40px;
+  }
+
+  .task {
+    padding-block: 8px;
+  }
+
+  .bar {
+    top: 10px;
+  }
+
+  .capture-end {
+    top: 0;
+    gap: 0;
+  }
+
+  .capture-end .icon-button {
+    width: 34px;
+  }
+
+  .with-two {
+    --end: 82px;
+  }
+
+  .icon-button.section-fold {
+    width: 32px;
+    min-height: 40px;
+    margin-inline: -7px -5px;
   }
 
   .grip {

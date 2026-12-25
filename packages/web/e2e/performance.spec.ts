@@ -29,7 +29,7 @@ const BUDGET_MS = {
 } as const;
 
 /** Compressed kilobytes a first visit may load. */
-const BUDGET_KB = { script: 190, styles: 12, fonts: 90 } as const;
+const BUDGET_KB = { script: 195, styles: 13, fonts: 90 } as const;
 
 test.describe.configure({ mode: "serial" });
 

@@ -254,3 +254,64 @@
   border: 1px solid var(--rule);
   text-align: start;
 }
+
+/* A list as text: its lines, what their signs mean, and what saving will do */
+.text-mode textarea {
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+  line-height: 1.6;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.text-mode textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.text-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.text-legend > div {
+  display: flex;
+  gap: 6px;
+}
+
+.text-legend dt {
+  color: var(--accent);
+  font-family: var(--font-mono);
+}
+
+.text-legend dd {
+  margin: 0;
+}
+
+.text-review {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-detail);
+}
+
+.text-review li {
+  display: flex;
+  gap: var(--space-2);
+  padding-block: 2px;
+}
+
+.text-review [data-kind="deleted"] b,
+.text-review [data-kind="deleted"] strong {
+  color: var(--overdue);
+}

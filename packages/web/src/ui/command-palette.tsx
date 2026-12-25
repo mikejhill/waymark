@@ -20,13 +20,13 @@ import {
   searchQuery,
   type Findable,
   type FindCommand,
-  type FindKind,
   type FoundGroup,
   type ViewRef,
 } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon, type IconName } from "./icons.js";
 import { Overlay } from "./overlays.js";
+import { COMMAND_ICONS, iconOf } from "./place-icons.js";
 
 /** What the search can do, by the names its commands have. */
 export type Commands = Readonly<Record<FindCommand, () => void>>;
@@ -57,21 +57,17 @@ interface PaletteGroup {
   readonly rows: readonly PaletteRow[];
 }
 
-/** The sign or icon in front of each kind of result: the signs are those to type. */
-const MARKS: Readonly<
-  Record<
-    Exclude<FindKind, "task">,
-    { readonly sign: string } | { readonly icon: IconName }
-  >
-> = {
-  project: { sign: "#" },
-  label: { sign: "@" },
-  command: { sign: ">" },
-  team: { icon: "folder" },
-  filter: { icon: "filter" },
-  page: { icon: "right" },
-  setting: { icon: "gear" },
-};
+/** The icon of a result: that of the place or command itself, and a plus for what adds something. */
+function iconFor({ kind, target }: Findable): IconName {
+  switch (target.type) {
+    case "place":
+      return kind === "command" ? "plus" : iconOf(target.ref);
+    case "command":
+      return COMMAND_ICONS[target.id];
+    case "task":
+      return "check";
+  }
+}
 
 /** What stands in front of a result. */
 function Mark(props: { readonly item: Findable }): ReactElement {
@@ -83,10 +79,9 @@ function Mark(props: { readonly item: Findable }): ReactElement {
       </span>
     );
   }
-  const mark = MARKS[kind];
   return (
     <span className="find-mark" aria-hidden="true">
-      {"sign" in mark ? mark.sign : <Icon name={mark.icon} />}
+      <Icon name={iconFor(props.item)} />
     </span>
   );
 }

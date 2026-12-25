@@ -1,5 +1,6 @@
 /** @file The capture line: type a whole task in one line and see what each part sets (P1, P8). */
 
+import { flushSync } from "react-dom";
 import {
   useEffect,
   useMemo,
@@ -26,15 +27,22 @@ import {
   pick,
   projectIdFor,
   subTaskContext,
+  overridden,
+  settle,
+  without,
   wordOffsets,
   type ActionContext,
   type AddDefaults,
+  type beginLine,
+  type LineText,
   type Picks,
+  type ReadLine,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import type { UnfinishedLine } from "./drafts.js";
+import { isEmptyLine, NOTHING, type UnfinishedLine } from "./drafts.js";
 import { Icon } from "./icons.js";
 import { LineLayer } from "./line-layer.js";
+import { MarkdownBox } from "./markdown-box.js";
 import { NewSubTasks } from "./new-sub-tasks.js";
 import { NewTaskFields } from "./new-task-fields.js";
 import { isSave } from "./save-key.js";
@@ -60,9 +68,10 @@ export interface LineFields {
   readonly shown: boolean;
   /** Called when the reader goes to Help. */
   readonly onFollow?: () => void;
-  /** What stands at the end of them. */
-  readonly end?: ReactNode;
 }
+
+/** A line as it begins: words that say what the view gives, and what no words can say. */
+export type BegunLine = ReturnType<typeof beginLine>;
 
 /** Capture line settings. */
 export interface CaptureLineProps {
@@ -74,6 +83,8 @@ export interface CaptureLineProps {
   readonly placeholder: string;
   /** What the line starts as; when it changes, a line nobody has touched follows. */
   readonly initial?: string;
+  /** What every new line starts with, such as the project it is for. */
+  readonly begin?: BegunLine;
   /** A line left unfinished earlier, to go on with. */
   readonly unfinished?: UnfinishedLine;
   readonly label: string;
@@ -87,6 +98,8 @@ export interface CaptureLineProps {
   readonly fields?: LineFields;
   /** What the button that adds the task is called. */
   readonly addName?: string;
+  /** What stands beside that button. */
+  readonly beside?: ReactNode;
   /** What the description starts as, for a task that has one. */
   readonly described?: string;
   readonly onCancel?: () => void;
@@ -102,12 +115,9 @@ export interface CaptureLineProps {
 }
 
 /** The text of a line, and the words and description that go with it. */
-interface Line {
-  readonly text: string;
-  readonly setText: (text: string) => void;
-  /** The offsets of words kept as text. */
-  readonly disabled: readonly number[];
-  readonly setDisabled: (offsets: readonly number[]) => void;
+interface Line extends Required<LineText> {
+  /** Put other text in its place, with the offsets that go with it. */
+  readonly write: (line: LineText) => void;
   readonly description: string;
   readonly setDescription: (description: string) => void;
   readonly picks: Picks;
@@ -121,44 +131,84 @@ interface Line {
   readonly touch: () => void;
 }
 
+/** A line that starts empty. */
+const FROM_NOTHING: BegunLine = {
+  line: { text: "", disabled: [] },
+  picks: {},
+};
+
+/** An unfinished line with a value for everything. */
+type WholeLine = Required<Omit<UnfinishedLine, "opened">>;
+
+/** What a line starts as when nothing was left in it: what it is given. */
+function freshLine(
+  { initial = "", described = "" }: CaptureLineProps,
+  begin: BegunLine | undefined,
+): WholeLine {
+  return {
+    text: initial,
+    disabled: [],
+    written: [],
+    ...begin?.line,
+    picks: begin?.picks ?? {},
+    description: described,
+    subTasks: [],
+  };
+}
+
+/** What a line starts as: what was left in it, or what it is given. */
+function startOf(
+  props: CaptureLineProps,
+  begin: BegunLine | undefined,
+): WholeLine {
+  const { unfinished } = props;
+  const fresh = freshLine(props, begin);
+  if (unfinished === undefined) {
+    return fresh;
+  }
+  return begin !== undefined && isEmptyLine(unfinished)
+    ? fresh
+    : { ...fresh, written: [], picks: {}, ...unfinished };
+}
+
 /** What is typed in a line. It follows what it started as until it is touched, and is kept as it changes. */
-function useLine({
-  initial = "",
-  described = "",
-  unfinished,
-  onKeep,
-}: Pick<
-  CaptureLineProps,
-  "initial" | "described" | "unfinished" | "onKeep"
->): Line {
-  const begun: UnfinishedLine = unfinished ?? { text: initial, disabled: [] };
-  const [text, setText] = useState(begun.text);
-  const [disabled, setDisabled] = useState(begun.disabled);
-  const [description, setDescription] = useState(
-    unfinished?.description ?? described,
-  );
-  const [picks, setPicks] = useState<Picks>(begun.picks ?? {});
-  const [subTasks, setSubTasks] = useState(begun.subTasks ?? []);
+function useLine(props: CaptureLineProps): Line {
+  const { initial = "", onKeep, begin } = props;
+  const [start] = useState(() => startOf(props, begin));
+  const [typed, write] = useState<LineText>(start);
+  const [description, setDescription] = useState(start.description);
+  const [picks, setPicks] = useState<Picks>(start.picks);
+  const [subTasks, setSubTasks] = useState(start.subTasks);
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
   const [followed, setFollowed] = useState(initial);
+  // What a new line starts with stays as it was when this one was opened.
+  const [fresh] = useState(begin ?? FROM_NOTHING);
+  const { text, disabled, written = [] } = typed;
   if (initial !== followed) {
     setFollowed(initial);
     if (text === untouched) {
-      setText(initial);
-      setDisabled([]);
+      write({ text: initial, disabled: [] });
       setUntouched(initial);
     }
   }
   // At every change, as a line that takes this one's place reads it before this one goes.
   useEffect(() => {
-    onKeep?.({ text, disabled, description, picks, subTasks });
-  }, [text, disabled, description, picks, subTasks, onKeep]);
+    const line = typed.text === fresh.line.text ? NOTHING : typed;
+    onKeep?.({
+      text: line.text,
+      disabled: line.disabled,
+      written: line.written ?? [],
+      description,
+      picks: line === NOTHING && picks === fresh.picks ? {} : picks,
+      subTasks,
+    });
+  }, [typed, fresh, description, picks, subTasks, onKeep]);
   return {
     text,
-    setText,
     disabled,
-    setDisabled,
+    written,
+    write,
     description,
     setDescription,
     picks,
@@ -166,11 +216,10 @@ function useLine({
     subTasks,
     setSubTasks,
     clear: () => {
-      setText("");
+      write(fresh.line);
       setDescription("");
-      setPicks({});
+      setPicks(fresh.picks);
       setSubTasks([]);
-      setDisabled([]);
     },
     touch: () => {
       setUntouched(text);
@@ -210,6 +259,8 @@ interface Reading {
   /** What the line of a sub-task is read with, and the project it goes to. */
   readonly subContext: LineContext;
   readonly projectId: string;
+  /** Read other words the same way. */
+  readonly read: (line: LineText) => TaskDraft;
 }
 
 /** What a line is read with. Once a project is picked, its sections and people are the ones that can be named. */
@@ -227,19 +278,27 @@ function contextWith(
 function useReading(props: CaptureLineProps, line: Line): Reading {
   const controller = useController();
   const { state, now } = controller.context();
-  const { text, disabled, picks } = line;
+  const { text, disabled, written, picks } = line;
   const picked = picks.projectId;
   const given = props.context;
-  const context = useMemo(
-    () => ({
-      ...contextWith(given, picks, { state, now }),
-      disabled,
-    }),
+  const [context, draft, read] = useMemo(
+    () => {
+      const base = contextWith(given, picks, { state, now });
+      const readLine = (each: LineText): TaskDraft =>
+        parseTaskLine(each.text, { ...base, disabled: each.disabled });
+      const shown = { text, disabled, written };
+      const beaten = overridden(shown, (each) => readLine(each).tokens);
+      const all = [...disabled, ...beaten.flatMap(wordOffsets)];
+      return [
+        { ...base, disabled: all },
+        readLine({ text, disabled: all }),
+        readLine,
+      ] as const;
+    },
     // The moment is only for "in 2 hours", so it need not follow the clock.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [given, picked, disabled, state],
+    [given, picked, text, disabled, written, state],
   );
-  const draft = useMemo(() => parseTaskLine(text, context), [text, context]);
   const projectId = projectIdFor(
     state,
     draft.projectName,
@@ -250,7 +309,24 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state, projectId],
   );
-  return { context, draft, subContext, projectId };
+  return { context, draft, subContext, projectId, read };
+}
+
+/** Write a line that is not quite as it was typed, with the caret where it was among its words. */
+function writeWithCaret(
+  input: HTMLInputElement,
+  settled: ReturnType<typeof settle>,
+  write: (line: LineText) => void,
+): void {
+  const { line, caret } = settled;
+  if (line.text === input.value) {
+    write(line);
+    return;
+  }
+  flushSync(() => {
+    write(line);
+  });
+  input.setSelectionRange(caret, caret);
 }
 
 /** What keeps a line from being added, or null. */
@@ -272,17 +348,32 @@ function addNameOf({ footer, addName }: CaptureLineProps): string | null {
   return footer === undefined ? (addName ?? "Add") : null;
 }
 
+/** The line's look: how much room it leaves for what stands at its end. */
+function captureClass(addName: string | null, beside: ReactNode): string {
+  if (addName === null) {
+    return "capture";
+  }
+  return beside === undefined
+    ? "capture with-add"
+    : "capture with-add with-two";
+}
+
 /** A single-line task editor with live token highlights, and under it what they set. */
 export function CaptureLine(props: CaptureLineProps): ReactElement {
   const { inputRef, onSubmit, onCancel, described } = props;
   const line = useLine(props);
-  const { text, setText, disabled, setDisabled, description, picks } = line;
+  const { text, disabled, written, write, description, picks } = line;
   const [hint, setHint] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   useEscapeFromButtons(form, onCancel);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const { context, draft, subContext, projectId } = useReading(props, line);
+  const { context, draft, subContext, projectId, read } = useReading(
+    props,
+    line,
+  );
+  const settled = (each: LineText, caret?: number): ReturnType<typeof settle> =>
+    settle(each, (words) => read(words).tokens, caret);
   const suggesting = useSuggesting({
     text,
     context,
@@ -291,8 +382,11 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     projectId: picks.projectId ?? props.projectId,
     atHand: props.atHand,
     onEdit: (edit) => {
-      setText(edit.line);
-      setDisabled(edit.disabled);
+      write({
+        text: edit.line,
+        disabled: edit.disabled,
+        written: offsetsAfterEdit(text, edit.line, edit.caret, written),
+      });
     },
   });
   const submit = (more: boolean): void => {
@@ -303,7 +397,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       return;
     }
     if (
-      onSubmit(draft, {
+      onSubmit(read(settled(line).line), {
         description: description.trim() === "" ? "" : description,
         picks,
         subTasks,
@@ -322,7 +416,11 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   };
   const keepAsText = (tokens: readonly LineToken[]): void => {
     // Every word of them, or the rest would be read on its own.
-    setDisabled([...disabled, ...tokens.flatMap(wordOffsets)]);
+    write({
+      text,
+      disabled: [...disabled, ...tokens.flatMap(wordOffsets)],
+      written,
+    });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -354,7 +452,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     <>
       {/* A form, so that the Enter key of a phone's keyboard, and a submit button, save the line too. */}
       <form
-        className={addName === null ? "capture" : "capture with-add"}
+        className={captureClass(addName, props.beside)}
         onSubmit={(event) => {
           event.preventDefault();
           suggesting.offerAt(null);
@@ -363,7 +461,14 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         ref={form}
       >
         <div className="capture-field" ref={root}>
-          <LineLayer text={text} tokens={draft.tokens} layerRef={layer} />
+          <LineLayer
+            text={text}
+            tokens={draft.tokens}
+            layerRef={layer}
+            ghost={
+              text !== "" && draft.title.trim() === "" ? props.placeholder : ""
+            }
+          />
           <input
             ref={inputRef}
             className="capture-input"
@@ -376,17 +481,21 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
             {...suggesting.aria}
             onChange={(event) => {
               const { value, selectionStart } = event.target;
-              setText(value);
+              const caret = selectionStart ?? value.length;
+              const next = {
+                text: value,
+                disabled: offsetsAfterEdit(text, value, caret, disabled),
+                written: offsetsAfterEdit(text, value, caret, written),
+              };
+              writeWithCaret(event.target, settled(next, caret), write);
               suggesting.offerAt(selectionStart);
               setHint(null);
-              setDisabled(
-                offsetsAfterEdit(
-                  text,
-                  value,
-                  selectionStart ?? value.length,
-                  disabled,
-                ),
-              );
+            }}
+            onFocus={(event) => {
+              // The title goes in front of what the line begins with.
+              if (props.begin !== undefined && draft.title.trim() === "") {
+                event.currentTarget.setSelectionRange(0, 0);
+              }
             }}
             onScroll={(event) => {
               if (layer.current !== null) {
@@ -424,6 +533,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
             context={subContext}
             projectId={projectId}
             addName={addName}
+            beside={props.beside}
             onSubmit={submitAndStay}
             onCancel={onCancel}
           />
@@ -468,7 +578,7 @@ function Fields(
   },
 ): ReactElement | null {
   const controller = useController();
-  const { line, given, draft, defaults, shown, onFollow, end } = props;
+  const { line, given, draft, defaults, shown, onFollow } = props;
   const isShown = shown || Object.keys(line.picks).length > 0;
   const task = isShown
     ? newTaskSoFar(controller.context(), draft, defaults, line.picks)
@@ -480,28 +590,46 @@ function Fields(
     <NewTaskFields
       task={task}
       tokens={draft.tokens}
+      written={line.written}
       picks={line.picks}
       onPick={(change) => {
+        const context = controller.context();
+        const read = readerOf(context, given, defaults);
         const next = pick(
-          line,
-          ({ text, disabled }, picks) =>
-            parseTaskLine(text, {
-              ...contextWith(given, picks, controller.context()),
-              disabled,
-            }).tokens,
+          settle(line, (each) => read(each, line.picks).tokens).line,
           line.picks,
-          task,
           change,
+          read,
+          { ...context, context: contextWith(given, line.picks, context) },
         );
-        line.setText(next.line.text);
-        line.setDisabled(next.line.disabled);
+        line.write(next.line);
         line.setPicks(next.picks);
       }}
       onKeepAsText={props.onKeepAsText}
+      onTakeOut={(tokens) => {
+        line.write(without(line, tokens));
+      }}
       {...(onFollow === undefined ? {} : { onFollow })}
-      end={end}
     />
   );
+}
+
+/** Reads a line as it would be with other words or other picks. */
+export function readerOf(
+  context: ActionContext,
+  given: LineContext,
+  defaults: AddDefaults,
+): ReadLine {
+  return ({ text, disabled }, picks) => {
+    const draft = parseTaskLine(text, {
+      ...contextWith(given, picks, context),
+      disabled,
+    });
+    return {
+      tokens: draft.tokens,
+      task: newTaskSoFar(context, draft, defaults, picks),
+    };
+  };
 }
 
 /** Whether the description shows, given what is typed so far. */
@@ -524,6 +652,7 @@ function More(props: {
   readonly projectId: string;
   /** The button's name, or null where other buttons do its work. */
   readonly addName: string | null;
+  readonly beside: ReactNode;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
 }): ReactElement {
@@ -548,14 +677,17 @@ function More(props: {
         />
       ) : null}
       {addName === null ? null : (
-        <button
-          type="submit"
-          className="primary capture-add"
-          aria-label={addName}
-          title={`${addName}. Key: Enter`}
-        >
-          <Icon name="plus" />
-        </button>
+        <div className="capture-end">
+          <button
+            type="submit"
+            className="primary capture-add"
+            aria-label={addName}
+            title={`${addName}. Key: Enter`}
+          >
+            <Icon name="plus" />
+          </button>
+          {props.beside}
+        </div>
       )}
     </>
   );
@@ -574,18 +706,13 @@ function NewDescription(props: {
 }): ReactElement {
   return (
     <div className="capture-more">
-      <textarea
+      <MarkdownBox
         aria-label={props.label}
         placeholder="Add a description"
         rows={1}
         value={props.text}
-        onChange={(event) => {
-          props.onChange(event.target.value);
-        }}
+        onText={props.onChange}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) {
-            return;
-          }
           if (isSave(event)) {
             event.preventDefault();
             props.onSubmit();

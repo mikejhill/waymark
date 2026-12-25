@@ -1,22 +1,18 @@
 /** @file Picking labels: press those there are, or type one to find or make it. */
 
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import { compareKeys } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { labelName } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { useFocusForKeys } from "./focus.js";
+import { PickList } from "./pick-list.js";
 
-/** The names of labels that hold what was typed, in the account's order. */
-function labelsLike(state: WorkspaceState, typed: string): string[] {
-  const needle = typed.trim().replace(/^@/, "").toLowerCase();
+/** The names of the labels, in the account's order. */
+function labelNames(state: WorkspaceState): string[] {
   return [...state.label.values()]
-    .filter(
-      (label) =>
-        label.deletedAt === null && label.name.toLowerCase().includes(needle),
-    )
+    .filter((label) => label.deletedAt === null)
     .sort((a, b) => compareKeys(a.order, b.order))
     .map((label) => label.name);
 }
@@ -29,9 +25,7 @@ export function LabelPicker(props: {
   readonly onToggle: (name: string) => void;
 }): ReactElement {
   const controller = useController();
-  const input = useFocusForKeys<HTMLInputElement>();
-  const [text, setText] = useState("");
-  const found = labelsLike(props.state, text);
+  const names = labelNames(props.state);
   const choose = (typed: string): void => {
     const name = labelName(typed);
     if (name === null) {
@@ -39,40 +33,17 @@ export function LabelPicker(props: {
       return;
     }
     props.onToggle(
-      found.find((label) => label.toLowerCase() === name.toLowerCase()) ?? name,
+      names.find((label) => label.toLowerCase() === name.toLowerCase()) ?? name,
     );
-    setText("");
   };
   return (
-    <div className="label-picker">
-      <input
-        ref={input}
-        aria-label="Find or Make a Label"
-        placeholder="Find or make a label"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && text.trim() !== "") {
-            event.preventDefault();
-            choose(text);
-          }
-        }}
-      />
-      {found.map((name) => (
-        <button
-          key={name}
-          type="button"
-          className="menu-item"
-          aria-pressed={props.chosen.includes(name)}
-          onClick={() => {
-            choose(name);
-          }}
-        >
-          @{name}
-        </button>
-      ))}
-    </div>
+    <PickList
+      label="Find or Make a Label"
+      items={names.map((name) => [name, `@${name}`])}
+      chosen={props.chosen}
+      searchable
+      onChoose={choose}
+      onEnter={choose}
+    />
   );
 }
