@@ -35,8 +35,8 @@ no corners at all, so a selection of neighbors reads as one block.
 
 ### G5. Icons for the Familiar, Words for the Rest
 
-An icon stands alone only when nearly everyone knows it: search, bell, gear, close, plus, and
-three dots. It always has a name for assistive technology and a tooltip. Anything else has a word, with
+An icon stands alone only when nearly everyone knows it: search, bell, gear, close, plus, help, a pin
+that keeps something open, and three dots. It always has a name for assistive technology and a tooltip. Anything else has a word, with
 or without an icon beside it.
 
 ### G6. Stay on the Page
@@ -86,15 +86,15 @@ light and a dark side. All text meets WCAG AA (4.5:1) on every surface it appear
 **Type.** The system's sans-serif throughout. Monospace only for what is typed as code: queries,
 tokens, and addresses.
 
-| Role          | Size  | Weight |
-| ------------- | ----- | ------ |
-| Page title    | 26 px | 650    |
-| Section title | 18 px | 650    |
-| Body          | 16 px | 400    |
-| Detail        | 15 px | 400    |
-| Label         | 14 px | 400    |
+| Role          | Size    | Weight |
+| ------------- | ------- | ------ |
+| Page title    | 25 px   | 650    |
+| Section title | 17.5 px | 650    |
+| Body          | 15.5 px | 400    |
+| Detail        | 14.5 px | 400    |
+| Label         | 13.5 px | 400    |
 
-Sizes are written in rem, so a larger size set in the browser enlarges all of it.
+Fields to type in are 16 px for a finger, as phones zoom in on smaller ones. Sizes are written in rem, so a larger size set in the browser enlarges all of it.
 
 **Space.** 4, 8, 12, 16, 24, 32, and 48 px.
 
@@ -112,7 +112,11 @@ Sizes are written in rem, so a larger size set in the browser enlarges all of it
 | Task row      | Checkbox, title, then one quiet line of details, with a hairline between neighbors. Hover tints it; selected rows have the accent tint and a straight edge. The selected row the keys act on has an accent outline and a stronger tint. A finger pulls a row aside, and the gap names what letting go does, filling with the accent once it will. |
 | Checkbox      | A 20 px square with a faint check; its outline carries the priority.                                                                                                                                                                                                                                                                              |
 | Group heading | Bold text over a hairline, with its count. Days read "Today", then the date in the reader's format.                                                                                                                                                                                                                                               |
-| Add line      | The last row of a list. While it has the focus, the signs that can be typed are listed below it.                                                                                                                                                                                                                                                  |
+| Add line      | The last row of a list. While it has the focus, the fields of the new task are below it.                                                                                                                                                                                                                                                          |
+| New task      | The title, with a plus at its end that adds it; the description; sub-tasks, one line each; then the fields. A field shows the sign to type and the value, filled once it says something. Typing and picking set the same value, and what is typed last counts.                                                                                    |
+| Picker card   | Opens under its button, moved to stay on the screen; from the bottom of the screen on a phone.                                                                                                                                                                                                                                                    |
+| Description   | Shows its Markdown until it is pressed, and then it is text to edit. Nothing in it runs or loads from elsewhere.                                                                                                                                                                                                                                  |
+| Search        | Results under headings, the closest fit first, each with its sign or icon in front and its place or keys at the end. Before anything is typed: recent, pages, favorites, and commands.                                                                                                                                                            |
 | Bulk bar      | A floating card at the bottom: the count, then labeled icons in three groups: complete; schedule, priority, move, and label; delete.                                                                                                                                                                                                              |
 | Sidebar       | Brand, bell, search, and New Task; Inbox, Today, Upcoming, Everything, and Manage; favorites; then the lists chosen for it, projects and filters at first; then the account, the version, Help, and Settings. Lists fold under their headings. What is added is typed on a line under its heading.                                                |
 | Manage        | Projects, filters, labels, each team, and the library, one list at a time. The tools over a list stay in reach as it scrolls: add, find, show in the sidebar, select all, and what can be done with what is selected. A row has a box, a star, a menu, and a grip. Archived projects stand under the others.                                      |

@@ -26,6 +26,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
+import { fitOf } from "./fit.js";
 import { trashOf } from "./trash.js";
 import { dateTextOf, type DateText } from "./date-text.js";
 import { problemFrom, type QueryProblem } from "./filters.js";
@@ -249,18 +250,6 @@ export function acceptsTasks(
     project.archivedAt === null &&
     mayEdit(state, projectId)
   );
-}
-
-/** How well a title fits what was typed: at its start, at starts of words, or anywhere; null for no fit. */
-function fitOf(title: string, words: readonly string[]): number | null {
-  const text = title.toLowerCase();
-  if (!words.every((word) => text.includes(word))) {
-    return null;
-  }
-  if (text.startsWith(words.join(" "))) {
-    return 0;
-  }
-  return words.every((word) => ` ${text}`.includes(` ${word}`)) ? 1 : 2;
 }
 
 /** Open tasks whose titles hold every word typed, the closest first. */

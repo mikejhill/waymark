@@ -1,6 +1,7 @@
-/** @file The command palette: jump to any view, search tasks, run a query, or run a command (P5). */
+/** @file The search: find a task or place, or run a command, from one field (P5). */
 
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -12,146 +13,232 @@ import {
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  findTasks,
-  manageParts,
+  find,
+  FIND_SCOPES,
+  markedParts,
+  scopeOf,
   searchQuery,
-  SETTINGS_SECTIONS,
-  teamsOf,
+  type Findable,
+  type FindCommand,
+  type FindKind,
+  type FoundGroup,
   type ViewRef,
 } from "../workspace/index.js";
 import { useFocusOnMount } from "./focus.js";
+import { Icon, type IconName } from "./icons.js";
 import { Overlay } from "./overlays.js";
 
-/** One palette entry. */
-export interface PaletteItem {
-  readonly id: string;
-  readonly title: string;
-  readonly hint: string;
-  readonly run: () => void;
-}
+/** What the search can do, by the names its commands have. */
+export type Commands = Readonly<Record<FindCommand, () => void>>;
 
 /** Palette settings. */
 export interface CommandPaletteProps {
   readonly state: WorkspaceState;
-  readonly commands: readonly PaletteItem[];
+  readonly commands: Commands;
+  /** What was opened before, the latest first, without what is open now. */
+  readonly recent: readonly string[];
   readonly navigate: (ref: ViewRef) => void;
   readonly openTask: (taskId: string) => void;
   readonly onClose: () => void;
 }
 
-/** What can be added on the Manage page, and the list it is added to. */
-const NEW_PLACES = [
-  ["projects", "New Project"],
-  ["filters", "New Filter"],
-  ["labels", "New Label"],
-] as const;
-
-/** Every view the user can jump to. */
-function viewItems(
-  state: WorkspaceState,
-  navigate: (ref: ViewRef) => void,
-): PaletteItem[] {
-  const go = (id: string, title: string, ref: ViewRef): PaletteItem => ({
-    id,
-    title,
-    hint: "Go To",
-    run: () => {
-      navigate(ref);
-    },
-  });
-  return [
-    go("inbox", "Inbox", { kind: "builtin", id: "inbox" }),
-    go("today", "Today", { kind: "builtin", id: "today" }),
-    go("upcoming", "Upcoming", { kind: "builtin", id: "upcoming" }),
-    go("everything", "Everything", { kind: "builtin", id: "everything" }),
-    ...[...state.project.values()]
-      .filter((project) => project.deletedAt === null && !project.isInbox)
-      .map((project) =>
-        go(project.id, project.name, { kind: "project", id: project.id }),
-      ),
-    ...teamsOf(state).map((team) =>
-      go(team.id, team.name, { kind: "team", id: team.id }),
-    ),
-    ...[...state.label.values()]
-      .filter((label) => label.deletedAt === null)
-      .map((label) =>
-        go(label.id, `@${label.name}`, { kind: "label", name: label.name }),
-      ),
-    ...[...state.view.values()]
-      .filter((view) => view.deletedAt === null)
-      .map((view) => go(view.id, view.name, { kind: "saved", id: view.id })),
-    go("manage", "Manage", { kind: "manage" }),
-    ...manageParts(state).map(([part, name]) =>
-      go(`manage-${part}`, `Manage: ${name}`, { kind: "manage", part }),
-    ),
-    go("completed", "Completed", { kind: "completed" }),
-    go("history", "History", { kind: "history", of: "all", id: "" }),
-    go("progress", "Progress", { kind: "progress" }),
-    go("templates", "Templates", { kind: "templates" }),
-    go("notifications", "Notifications", { kind: "notifications" }),
-    ...SETTINGS_SECTIONS.map(([section, name]) =>
-      go(`settings-${section}`, `Settings: ${name}`, {
-        kind: "settings",
-        section,
-      }),
-    ),
-    go("help", "Help", { kind: "help" }),
-    go("changes", "What Is New", { kind: "changes" }),
-    go("trash", "Trash", { kind: "trash" }),
-    ...NEW_PLACES.map(([part, title]) => ({
-      ...go(`new-${part}`, title, { kind: "manage", part, adding: true }),
-      hint: "Command",
-    })),
-  ];
+/** One row: a result, or a way to go on. */
+interface PaletteRow {
+  readonly key: string;
+  readonly face: ReactElement;
+  /** Whether choosing it leaves the search open. */
+  readonly stays: boolean;
+  readonly run: () => void;
 }
 
-/** How many tasks to offer; the rest are behind Search. */
-const TASKS_SHOWN = 8;
-
-/** Open tasks that fit what was typed, each opening where the reader is. */
-function taskItems(typed: string, props: CommandPaletteProps): PaletteItem[] {
-  return findTasks(props.state, typed, TASKS_SHOWN).map((task) => ({
-    id: task.id,
-    title: task.title,
-    hint: props.state.project.get(task.projectId)?.name ?? "",
-    run: () => {
-      props.openTask(task.id);
-    },
-  }));
+/** Rows under a heading, or without one. */
+interface PaletteGroup {
+  readonly title: string | null;
+  readonly rows: readonly PaletteRow[];
 }
 
-/** Items for what the user typed: what matches, then a search of everything and a query. */
-function itemsFor(text: string, props: CommandPaletteProps): PaletteItem[] {
-  const needle = text.trim().toLowerCase();
-  const all = [...viewItems(props.state, props.navigate), ...props.commands];
-  if (needle === "") {
-    return all;
+/** The sign or icon in front of each kind of result: the signs are those to type. */
+const MARKS: Readonly<
+  Record<
+    Exclude<FindKind, "task">,
+    { readonly sign: string } | { readonly icon: IconName }
+  >
+> = {
+  project: { sign: "#" },
+  label: { sign: "@" },
+  command: { sign: ">" },
+  team: { icon: "folder" },
+  filter: { icon: "filter" },
+  page: { icon: "right" },
+  setting: { icon: "gear" },
+};
+
+/** What stands in front of a result. */
+function Mark(props: { readonly item: Findable }): ReactElement {
+  const { kind, priority = 4 } = props.item;
+  if (kind === "task") {
+    return (
+      <span className="find-mark" aria-hidden="true">
+        <span className={`find-box p${String(priority)}`} />
+      </span>
+    );
   }
-  const matching = all.filter((item) =>
-    item.title.toLowerCase().includes(needle),
+  const mark = MARKS[kind];
+  return (
+    <span className="find-mark" aria-hidden="true">
+      {"sign" in mark ? mark.sign : <Icon name={mark.icon} />}
+    </span>
   );
-  // A place typed in full is meant; otherwise tasks come first, as there are most of them.
-  const exact = matching.filter((item) => item.title.toLowerCase() === needle);
-  const typed = text.trim();
+}
+
+/** Keys, each on its own cap: "G then I". */
+function Keys(props: { readonly keys: string }): ReactElement {
+  return (
+    <span className="find-keys" aria-hidden="true">
+      {props.keys.split(" ").map((part, index) => (
+        <Fragment key={index}>
+          {part === "then" ? <span>then</span> : <kbd>{part}</kbd>}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** A result, with the part of its title that fits set off. */
+function Face(props: {
+  readonly item: Findable;
+  readonly typed: string;
+  /** What it stands under, which need not be said again. */
+  readonly heading: string;
+}): ReactElement {
+  const { item, typed, heading } = props;
+  return (
+    <>
+      <Mark item={item} />
+      <span className="find-title">
+        {markedParts(item.title, typed).map(({ text, found }, index) =>
+          found ? (
+            <b key={index}>{text}</b>
+          ) : (
+            <Fragment key={index}>{text}</Fragment>
+          ),
+        )}
+      </span>
+      {item.context === undefined || item.context === heading ? null : (
+        <span className="hint">{item.context}</span>
+      )}
+      {item.keys === undefined ? null : <Keys keys={item.keys} />}
+    </>
+  );
+}
+
+/** Do what a result stands for. */
+function choose({ target }: Findable, props: CommandPaletteProps): void {
+  switch (target.type) {
+    case "place":
+      props.navigate(target.ref);
+      return;
+    case "task":
+      props.openTask(target.id);
+      return;
+    case "command":
+      props.commands[target.id]();
+  }
+}
+
+/** A row that is not a result: an icon and what it does. */
+function plainRow(
+  key: string,
+  icon: IconName,
+  text: string,
+  run: () => void,
+  more: { readonly hint?: string; readonly stays?: boolean } = {},
+): PaletteRow {
+  const { hint, stays = false } = more;
+  return {
+    key,
+    stays,
+    run,
+    face: (
+      <>
+        <span className="find-mark" aria-hidden="true">
+          <Icon name={icon} />
+        </span>
+        <span className="find-title">{text}</span>
+        {hint === undefined ? null : <span className="hint">{hint}</span>}
+      </>
+    ),
+  };
+}
+
+/** The rows of a heading, with one for the results that are left out. */
+function groupRows(
+  { title, items, total }: FoundGroup,
+  typed: string,
+  props: CommandPaletteProps,
+  showAll: (title: string) => void,
+): PaletteGroup {
+  return {
+    title,
+    rows: [
+      ...items.map((item): PaletteRow => ({
+        key: `${title}/${item.key}`,
+        stays: false,
+        run: () => {
+          choose(item, props);
+        },
+        face: <Face item={item} typed={typed} heading={title} />,
+      })),
+      ...(items.length === total
+        ? []
+        : [
+            plainRow(
+              `${title}/all`,
+              "dots",
+              `Show all ${String(total)}`,
+              () => {
+                showAll(title);
+              },
+              { stays: true },
+            ),
+          ]),
+    ],
+  };
+}
+
+/** The ways to go on with what is typed: through everything, or as a filter. */
+function searches(
+  typed: string,
+  navigate: CommandPaletteProps["navigate"],
+): PaletteGroup[] {
+  const { scope, text } = scopeOf(typed);
+  if (text === "" || scope?.sign === ">") {
+    return [];
+  }
+  const query = typed.trim();
   return [
-    ...exact,
-    ...taskItems(typed, props),
-    ...matching.filter((item) => !exact.includes(item)),
     {
-      id: "search",
-      title: `Search everything for "${typed}"`,
-      hint: "Titles, Notes, and Comments",
-      run: () => {
-        props.navigate({ kind: "query", query: searchQuery(typed) });
-      },
-    },
-    {
-      id: "query",
-      title: typed,
-      hint: "Run as Filter",
-      run: () => {
-        props.navigate({ kind: "query", query: typed });
-      },
+      title: null,
+      rows: [
+        plainRow(
+          "search",
+          "search",
+          `Search everything for "${text}"`,
+          () => {
+            navigate({ kind: "query", query: searchQuery(text) });
+          },
+          { hint: "Titles, Notes, and Comments" },
+        ),
+        plainRow(
+          "query",
+          "filter",
+          query,
+          () => {
+            navigate({ kind: "query", query });
+          },
+          { hint: "Run as Filter" },
+        ),
+      ],
     },
   ];
 }
@@ -161,23 +248,79 @@ const MOVES = new Map([
   ["ArrowUp", -1],
 ]);
 
+/** The signs that keep the search to one kind, to press or to type. */
+function Scopes(props: {
+  readonly typed: string;
+  readonly onChange: (typed: string) => void;
+}): ReactElement {
+  const { scope, text } = scopeOf(props.typed);
+  return (
+    <div className="find-scopes" role="group" aria-label="Search Only">
+      {FIND_SCOPES.map(({ sign, title }) => {
+        const isOn = scope?.sign === sign;
+        return (
+          <button
+            key={sign}
+            type="button"
+            aria-pressed={isOn}
+            title={`Type ${sign} first for the same`}
+            onClick={() => {
+              props.onChange(isOn ? text : `${sign}${text}`);
+            }}
+          >
+            <span className="sign" aria-hidden="true">
+              {sign}
+            </span>
+            {title}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The palette. */
 export function CommandPalette(props: CommandPaletteProps): ReactElement {
-  const [text, setText] = useState("");
+  const { state, recent } = props;
+  const [typed, setTyped] = useState("");
   const [active, setActive] = useState(0);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
   const input = useFocusOnMount<HTMLInputElement>();
-  const items = useMemo(() => itemsFor(text, props), [text, props]);
-  const list = useRef<HTMLUListElement>(null);
+  const found = useMemo(
+    () => find({ state, typed, recent, whole }),
+    [state, typed, recent, whole],
+  );
+  const groups = [
+    ...found.map((group) =>
+      groupRows(group, typed, props, (title) => {
+        setWhole(new Set([...whole, title]));
+      }),
+    ),
+    ...searches(typed, props.navigate),
+  ];
+  const rows = groups.flatMap((group) => group.rows);
+  const places = new Map(rows.map((row, index) => [row, index]));
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current
       ?.querySelector("[aria-current=true]")
       ?.scrollIntoView({ block: "nearest" });
-  }, [active, items]);
-  const choose = (item: PaletteItem | undefined): void => {
-    if (item !== undefined) {
-      props.onClose();
-      item.run();
+  }, [active, found]);
+  const change = (next: string): void => {
+    setTyped(next);
+    setActive(0);
+    setWhole(new Set());
+    if (list.current !== null) {
+      list.current.scrollTop = 0;
     }
+  };
+  const run = (row: PaletteRow | undefined): void => {
+    if (row?.stays === false) {
+      props.onClose();
+    } else {
+      input.current?.focus();
+    }
+    row?.run();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.nativeEvent.isComposing) {
@@ -187,12 +330,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     if (move !== undefined) {
       event.preventDefault();
       setActive(
-        (current) =>
-          (current + move + items.length) % Math.max(items.length, 1),
+        (current) => (current + move + rows.length) % Math.max(rows.length, 1),
       );
     } else if (event.key === "Enter") {
       event.preventDefault();
-      choose(items[active]);
+      run(rows[active]);
     } else if (event.key === "Escape") {
       props.onClose();
     }
@@ -204,34 +346,55 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
           ref={input}
           aria-label="Search or Run a Command"
           placeholder="Find a task or place, or run a command"
-          value={text}
+          value={typed}
+          enterKeyHint="go"
+          autoComplete="off"
+          spellCheck={false}
           onChange={(event) => {
-            setText(event.target.value);
-            setActive(0);
+            change(event.target.value);
           }}
           onKeyDown={onKeyDown}
         />
-        <ul aria-label="Results" ref={list}>
-          {items.map((item, index) => (
-            <li key={`${item.hint}:${item.id}`}>
-              <button
-                type="button"
-                tabIndex={-1}
-                className={index === active ? "active" : ""}
-                aria-current={index === active}
-                onMouseEnter={() => {
-                  setActive(index);
-                }}
-                onClick={() => {
-                  choose(item);
-                }}
-              >
-                <span>{item.title}</span>
-                <span className="hint">{item.hint}</span>
-              </button>
-            </li>
+        <Scopes
+          typed={typed}
+          onChange={(next) => {
+            change(next);
+            input.current?.focus();
+          }}
+        />
+        <div className="found" role="group" aria-label="Results" ref={list}>
+          {rows.length === 0 ? (
+            <p className="empty">Nothing here has that name.</p>
+          ) : null}
+          {groups.map(({ title, rows: own }) => (
+            <section key={title ?? ""} aria-label={title ?? "Go On"}>
+              {title === null ? null : <h2>{title}</h2>}
+              <ul>
+                {own.map((row) => {
+                  const index = places.get(row) ?? 0;
+                  return (
+                    <li key={row.key}>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        className={index === active ? "active" : ""}
+                        aria-current={index === active}
+                        onMouseEnter={() => {
+                          setActive(index);
+                        }}
+                        onClick={() => {
+                          run(row);
+                        }}
+                      >
+                        {row.face}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </div>
     </Overlay>
   );

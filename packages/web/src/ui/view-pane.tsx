@@ -27,19 +27,17 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { AddLine, AddToSection, type AddPlace } from "./add-line.js";
-import { Calendar } from "./calendar.js";
-import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { DescriptionField } from "./description-field.js";
 import { InlineInput } from "./inline-input.js";
 import { MarkedQuery } from "./marked-query.js";
 import type { UnfinishedText } from "./drafts.js";
+import { Calendar } from "./later-calendar.js";
+import { Comments, TaskTable, TrashedThings } from "./later-panes.js";
 import { ListText, textOfList, textToAdd } from "./list-text.js";
 import { FromTemplate } from "./list-menu.js";
 import { emptyMessage, Groups } from "./groups.js";
-import { TaskTable } from "./task-table.js";
 import { TeamFolders } from "./team-actions.js";
-import { TrashedThings } from "./trashed-things.js";
 import { ViewActions } from "./view-actions.js";
 
 /** View pane settings. */

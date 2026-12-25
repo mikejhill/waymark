@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -29,6 +30,8 @@ export interface MenuProps {
   readonly name?: string;
   /** An icon in front of the text. */
   readonly icon?: IconName;
+  /** What can be typed for the same, in front of the text. */
+  readonly sign?: string;
   /** Whether the button is only its icon. */
   readonly bare?: boolean;
   /** The button's look. */
@@ -37,6 +40,8 @@ export interface MenuProps {
   readonly wide?: boolean;
   /** Where the card opens: under the button, or over it at the bottom of the screen. */
   readonly up?: boolean;
+  /** Whether the card may leave what it is in, which can be a small panel or a narrow column. */
+  readonly free?: boolean;
   /** The card's content; `close` shuts the menu. */
   readonly children: (close: () => void) => ReactElement;
 }
@@ -54,8 +59,13 @@ function Face(props: MenuProps): ReactElement {
   return (
     <>
       {props.icon === undefined ? null : <Icon name={props.icon} />}
+      {props.sign === undefined ? null : (
+        <span className="sign" aria-hidden="true">
+          {props.sign}
+        </span>
+      )}
       {props.bare === true ? null : props.label}
-      {props.icon === undefined && props.about === undefined ? (
+      {(props.icon ?? props.about ?? props.sign) === undefined ? (
         <span className="chevron" aria-hidden="true" />
       ) : null}
     </>
@@ -63,8 +73,33 @@ function Face(props: MenuProps): ReactElement {
 }
 
 /** The card's look: its width, and which way it opens. */
-function cardClass({ wide, up }: MenuProps): string {
-  return `menu-card${wide === true ? " wide" : ""}${up === true ? " up" : ""}`;
+function cardClass({ wide, up, free }: MenuProps): string {
+  return [
+    "menu-card",
+    ...(wide === true ? ["wide"] : []),
+    ...(up === true ? ["up"] : []),
+    ...(free === true ? ["free"] : []),
+  ].join(" ");
+}
+
+/** The room a card keeps from the edges of the screen. */
+const EDGE = 8;
+
+/** Put a free card under its button, moved as far as it takes for all of it to be on the screen. */
+function placeCard(menu: HTMLElement): void {
+  const card = menu.querySelector<HTMLElement>(".menu-card.free");
+  if (card === null) {
+    return;
+  }
+  const { left, bottom } = menu.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = card;
+  const x = Math.max(EDGE, Math.min(left, window.innerWidth - width - EDGE));
+  const y = Math.max(
+    EDGE,
+    Math.min(bottom + EDGE / 2, window.innerHeight - height - EDGE),
+  );
+  card.style.setProperty("--x", `${String(x)}px`);
+  card.style.setProperty("--y", `${String(y)}px`);
 }
 
 /** A menu that shuts with its button, Escape, or a press anywhere else. */
@@ -75,6 +110,11 @@ export function Menu(props: MenuProps): ReactElement {
     setOpen(false);
   }, []);
   useDismiss(root, open, shut);
+  useLayoutEffect(() => {
+    if (open && root.current !== null) {
+      placeCard(root.current);
+    }
+  }, [open]);
   useEffect(() => {
     if (!open) {
       return;

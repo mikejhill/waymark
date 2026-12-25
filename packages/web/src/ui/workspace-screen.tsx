@@ -62,6 +62,7 @@ import {
   calendarDays,
   calendarTray,
   type ViewRef,
+  taskFindKey,
 } from "../workspace/index.js";
 import { ContextMenu } from "./context-menu.js";
 import {
@@ -74,7 +75,7 @@ import {
   TemplatesPane,
 } from "./later-panes.js";
 import { BulkBar } from "./bulk-bar.js";
-import { CommandPalette, type PaletteItem } from "./command-palette.js";
+import { CommandPalette, type Commands } from "./command-palette.js";
 import {
   ControllerContext,
   type Controller,
@@ -96,6 +97,7 @@ import { NotificationsPane, ReminderAlert } from "./notifications.js";
 import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
 import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
+import { noteRecent, recentKeys } from "./recents.js";
 import { scrollPage } from "./page-keys.js";
 import {
   reachField,
@@ -231,6 +233,35 @@ function selectedOf(
     task?.deletedAt === null &&
     task.completedAt === null;
   return visible.find((each) => each.id === id) ?? (inPanel ? task : undefined);
+}
+
+/** Remember what is opened, and give what was opened before it while the search is open. */
+function useRecent(
+  userId: string,
+  viewRef: ViewRef,
+  openId: string | null,
+  searching: boolean,
+): readonly string[] {
+  const place = hashOf(viewRef);
+  const task = openId === null ? null : taskFindKey(openId);
+  useEffect(() => {
+    // What was searched for is not a place to go back to.
+    if (viewRef.kind !== "query") {
+      noteRecent(userId, place);
+    }
+  }, [userId, viewRef.kind, place]);
+  useEffect(() => {
+    if (task !== null) {
+      noteRecent(userId, task);
+    }
+  }, [userId, task]);
+  return useMemo(
+    () =>
+      searching
+        ? recentKeys(userId).filter((key) => key !== place && key !== task)
+        : [],
+    [searching, userId, place, task],
+  );
 }
 
 /**
@@ -773,6 +804,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
 
+  const recent = useRecent(props.user.id, viewRef, openId, palette);
+
   const panelOpen = [palette, adding, listingKeys].includes(true);
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
@@ -799,28 +832,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   }, [keyboard, panelOpen, pointing]);
 
   const openTask = openId === null ? undefined : state.task.get(openId);
-  const commands: PaletteItem[] = [
-    { id: "add", title: "Add a Task", hint: "Command", run: keyboard.addTask },
-    { id: "undo", title: "Undo", hint: "Command", run: undo },
-    {
-      id: "shortcuts",
-      title: "Keyboard Shortcuts",
-      hint: "Command",
-      run: keyboard.help,
+  const commands: Commands = {
+    add: keyboard.addTask,
+    undo,
+    shortcuts: keyboard.help,
+    team: () => {
+      const added = addTeam(controller.context(), "New Team");
+      if (controller.run(added, "Added a team; rename it above")) {
+        openTeam(controller, added);
+      }
     },
-    {
-      id: "team",
-      title: "New Team",
-      hint: "Command",
-      run: () => {
-        const commands = addTeam(controller.context(), "New Team");
-        if (controller.run(commands, "Added a team; rename it above")) {
-          openTeam(controller, commands);
-        }
-      },
-    },
-    { id: "signout", title: "Sign Out", hint: "Command", run: signOut },
-  ];
+    signout: signOut,
+  };
 
   return (
     <ControllerContext.Provider value={controller}>
@@ -898,6 +921,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         <CommandPalette
           state={state}
           commands={commands}
+          recent={recent}
           navigate={controller.navigate}
           openTask={(id) => {
             // The keys act on the task just found, not on one chosen before.

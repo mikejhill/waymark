@@ -72,7 +72,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     title: "New Task",
     shortcuts: [
-      { keys: "Tab", description: "Write a Description" },
+      { keys: "Tab", description: "Description, Then Sub-Tasks" },
       { keys: "Enter", description: "Add the Task" },
       { keys: "Ctrl Enter", description: "Add It, and Stay Open" },
     ],
@@ -128,6 +128,14 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
 ];
+
+/** The keys for what a shortcut is described as, the first where there are several; null for none. */
+export function keysFor(description: string): string | null {
+  const found = SHORTCUT_GROUPS.flatMap(({ shortcuts }) => shortcuts).find(
+    (shortcut) => shortcut.description === description,
+  );
+  return found?.keys.split(" or ")[0] ?? null;
+}
 
 const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["n", "addTask"],

@@ -2,14 +2,13 @@
 
 import { useMemo, useState, type ReactElement } from "react";
 
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  addTask,
   lineContextFor,
+  newTask,
   NO_DEFAULTS,
   takesTasks,
-  type AddDefaults,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
@@ -18,7 +17,6 @@ import { useController } from "./controller.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
 import { Overlay } from "./overlays.js";
-import { SyntaxLegend } from "./syntax.js";
 import { useUnfinished } from "./unfinished.js";
 
 const DRAFT = "quick-add";
@@ -42,19 +40,6 @@ function keepOpenChosen(keep: boolean): void {
   } catch {
     return;
   }
-}
-
-/** Where a line that says nothing of its own puts a task. */
-function placeText(state: WorkspaceState, defaults: AddDefaults): string {
-  const project =
-    defaults.projectId === null
-      ? inboxOf(state)
-      : state.project.get(defaults.projectId);
-  return [
-    project?.name ?? "Inbox",
-    ...(defaults.due === "today" ? ["for today"] : []),
-    ...defaults.labels.map((label) => `@${label}`),
-  ].join(", ");
 }
 
 /** The panel. A view that takes tasks gives its project, day, and labels; others give the Inbox. */
@@ -88,29 +73,33 @@ export function QuickAdd(props: {
           placeholder="What needs doing?"
           inputRef={input}
           describable="always"
+          divisible
+          addName="Add Task"
+          fields={{
+            defaults,
+            shown: true,
+            onFollow: onClose,
+            end: (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Keep Open"
+                aria-pressed={keepOpen}
+                title="Keep Open"
+                onClick={() => {
+                  setKeepOpen(!keepOpen);
+                  keepOpenChosen(!keepOpen);
+                }}
+              >
+                <Icon name="pin" />
+              </button>
+            ),
+          }}
           {...useUnfinished(DRAFT)}
           onCancel={onClose}
-          footer={
-            <div className="line-actions">
-              <label className="keep-open">
-                <input
-                  type="checkbox"
-                  checked={keepOpen}
-                  onChange={(event) => {
-                    setKeepOpen(event.target.checked);
-                    keepOpenChosen(event.target.checked);
-                  }}
-                />
-                Keep Open
-              </label>
-              <button type="submit" className="primary">
-                Add Task
-              </button>
-            </div>
-          }
-          onSubmit={(draft, { description, more }) => {
+          onSubmit={(draft, { more, ...extra }) => {
             const done = controller.run(
-              addTask(controller.context(), draft, defaults, { description }),
+              newTask(controller.context(), draft, defaults, extra),
               "Added task",
             );
             if (done && !more && !keepOpen) {
@@ -124,10 +113,6 @@ export function QuickAdd(props: {
             return done;
           }}
         />
-        <p className="hint">
-          Goes to {placeText(state, defaults)}, unless you type another place.
-        </p>
-        <SyntaxLegend shared={state.member.size > 0} onFollow={onClose} />
         <button
           type="button"
           className="icon-button quick-close"

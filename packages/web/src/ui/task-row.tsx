@@ -11,6 +11,7 @@ import {
   commentCountOf,
   dateTextOf,
   mayRestore,
+  plainFirstLine,
   restore,
   subTaskCount,
   SWIPE_ACTIONS,
@@ -363,7 +364,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
         <span className="task-title">{task.title}</span>
         {task.description === "" ? null : (
           <span className="task-description">
-            {task.description.split("\n")[0]}
+            {plainFirstLine(task.description)}
           </span>
         )}
         <Meta {...props} />

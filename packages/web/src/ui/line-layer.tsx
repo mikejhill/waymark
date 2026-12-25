@@ -1,0 +1,49 @@
+/** @file The marks behind a task line: each part it understands is underlined as it is typed (P1). */
+
+import type { ReactElement, Ref } from "react";
+
+import type { LineToken } from "@waymark/core";
+
+/** The line split into plain text and recognized tokens. */
+function segments(
+  text: string,
+  tokens: readonly LineToken[],
+): { text: string; kind: string | null }[] {
+  const sorted = [...tokens].sort((a, b) => a.start - b.start);
+  const parts: { text: string; kind: string | null }[] = [];
+  let at = 0;
+  for (const token of sorted) {
+    parts.push(
+      { text: text.slice(at, token.start), kind: null },
+      { text: text.slice(token.start, token.end), kind: token.kind },
+    );
+    at = token.end;
+  }
+  parts.push({ text: text.slice(at), kind: null });
+  return parts;
+}
+
+/** The layer; the field over it holds the same text in the same place. */
+export function LineLayer({
+  text,
+  tokens,
+  layerRef,
+}: {
+  readonly text: string;
+  readonly tokens: readonly LineToken[];
+  readonly layerRef: Ref<HTMLDivElement>;
+}): ReactElement {
+  return (
+    <div className="capture-layer" ref={layerRef} aria-hidden="true">
+      {segments(text, tokens).map((part, index) =>
+        part.kind === null ? (
+          <span key={index}>{part.text}</span>
+        ) : (
+          <mark key={index} className={`tok tok-${part.kind}`}>
+            {part.text}
+          </mark>
+        ),
+      )}
+    </div>
+  );
+}

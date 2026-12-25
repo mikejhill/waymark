@@ -80,14 +80,22 @@ interface Scan {
   readonly tokens: LineToken[];
 }
 
+/** The words of a line. One the user reverted reads as if it had a backslash, so no phrase goes on over it. */
+function wordsOf(line: string, { disabled = [] }: LineContext): Word[] {
+  return splitWords(line).map((word) =>
+    disabled.includes(word.start)
+      ? { ...word, text: `\\${word.text}`, lower: `\\${word.lower}` }
+      : word,
+  );
+}
+
 /** True when the word may start a token: not consumed, not reverted by the user. */
 function available(scan: Scan, index: number): boolean {
   const word = scan.words[index];
   return (
     word !== undefined &&
     !word.text.startsWith("\\") &&
-    scan.used[index] !== true &&
-    !(scan.context.disabled ?? []).includes(word.start)
+    scan.used[index] !== true
   );
 }
 
@@ -121,6 +129,15 @@ function claim(
   return text;
 }
 
+/** Whether a word between two offsets, after the one at the first, was kept as text. */
+function keepsText(
+  { disabled = [] }: LineContext,
+  start: number,
+  end: number,
+): boolean {
+  return disabled.some((offset) => offset > start && offset < end);
+}
+
 /** Find a known name that the text after the sigil at `word` starts with, longest first. */
 function knownName(
   scan: Scan,
@@ -136,8 +153,12 @@ function knownName(
   for (const name of sorted) {
     const lower = name.toLowerCase();
     const boundary = rest.charAt(lower.length);
-    if (rest.startsWith(lower) && (boundary === "" || /\s/.test(boundary))) {
-      const endOffset = word.start + 1 + lower.length;
+    const endOffset = word.start + 1 + lower.length;
+    if (
+      rest.startsWith(lower) &&
+      (boundary === "" || /\s/.test(boundary)) &&
+      !keepsText(scan.context, word.start, endOffset)
+    ) {
       const end = scan.words.findIndex((w) => w.start >= endOffset);
       return { value: name, end: end === -1 ? scan.words.length : end };
     }
@@ -436,7 +457,7 @@ function namesIn(
  * stay plain text; the backslash is dropped from the title.
  */
 export function parseTaskLine(line: string, context: LineContext): TaskDraft {
-  const words = splitWords(line);
+  const words = wordsOf(line, context);
   const scan: Scan = {
     line,
     words,

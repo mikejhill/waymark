@@ -7,7 +7,7 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import { labelName } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
+import { useFocusForKeys } from "./focus.js";
 
 /** The names of labels that hold what was typed, in the account's order. */
 function labelsLike(state: WorkspaceState, typed: string): string[] {
@@ -29,7 +29,7 @@ export function LabelPicker(props: {
   readonly onToggle: (name: string) => void;
 }): ReactElement {
   const controller = useController();
-  const input = useFocusOnMount<HTMLInputElement>();
+  const input = useFocusForKeys<HTMLInputElement>();
   const [text, setText] = useState("");
   const found = labelsLike(props.state, text);
   const choose = (typed: string): void => {

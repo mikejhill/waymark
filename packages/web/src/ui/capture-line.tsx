@@ -20,7 +20,23 @@ import {
   type TaskDraft,
 } from "@waymark/core";
 
+import {
+  lineContextFor,
+  newTaskSoFar,
+  pick,
+  projectIdFor,
+  subTaskContext,
+  wordOffsets,
+  type ActionContext,
+  type AddDefaults,
+  type Picks,
+} from "../workspace/index.js";
+import { useController } from "./controller.js";
 import type { UnfinishedLine } from "./drafts.js";
+import { Icon } from "./icons.js";
+import { LineLayer } from "./line-layer.js";
+import { NewSubTasks } from "./new-sub-tasks.js";
+import { NewTaskFields } from "./new-task-fields.js";
 import { isSave } from "./save-key.js";
 import { useSuggesting } from "./suggest.js";
 import { tokenLabel } from "./token-label.js";
@@ -28,8 +44,24 @@ import { tokenLabel } from "./token-label.js";
 /** What is said about a line besides its text. */
 export interface LineExtra {
   readonly description: string;
+  /** The fields that were picked beside it. */
+  readonly picks: Picks;
+  /** The lines of its sub-tasks, without empty ones. */
+  readonly subTasks: readonly string[];
   /** Whether Ctrl asked for more to follow. */
   readonly more: boolean;
+}
+
+/** The fields under a line, which show what the task will be. */
+export interface LineFields {
+  /** What a task gets where its line says nothing. */
+  readonly defaults: AddDefaults;
+  /** Whether they show now; those that were picked keep them there. */
+  readonly shown: boolean;
+  /** Called when the reader goes to Help. */
+  readonly onFollow?: () => void;
+  /** What stands at the end of them. */
+  readonly end?: ReactNode;
 }
 
 /** Capture line settings. */
@@ -49,6 +81,12 @@ export interface CaptureLineProps {
   readonly onSubmit: (draft: TaskDraft, extra: LineExtra) => boolean;
   /** Whether a description can be written with it: once there is a title, or always. */
   readonly describable?: boolean | "always";
+  /** Whether sub-tasks can be written after the description; not for a sub-task itself. */
+  readonly divisible?: boolean;
+  /** The fields that show under the line instead of what it recognized. */
+  readonly fields?: LineFields;
+  /** What the button that adds the task is called. */
+  readonly addName?: string;
   /** What the description starts as, for a task that has one. */
   readonly described?: string;
   readonly onCancel?: () => void;
@@ -63,30 +101,6 @@ export interface CaptureLineProps {
   readonly footer?: ReactNode;
 }
 
-/** The offsets of the words in a token. */
-function wordOffsets({ start, text }: LineToken): number[] {
-  return [...text.matchAll(/[^\s,]+/g)].map((word) => start + word.index);
-}
-
-/** The line split into plain text and recognized tokens, for the highlight layer. */
-function segments(
-  text: string,
-  tokens: readonly LineToken[],
-): { text: string; kind: string | null }[] {
-  const sorted = [...tokens].sort((a, b) => a.start - b.start);
-  const parts: { text: string; kind: string | null }[] = [];
-  let at = 0;
-  for (const token of sorted) {
-    parts.push(
-      { text: text.slice(at, token.start), kind: null },
-      { text: text.slice(token.start, token.end), kind: token.kind },
-    );
-    at = token.end;
-  }
-  parts.push({ text: text.slice(at), kind: null });
-  return parts;
-}
-
 /** The text of a line, and the words and description that go with it. */
 interface Line {
   readonly text: string;
@@ -96,6 +110,11 @@ interface Line {
   readonly setDisabled: (offsets: readonly number[]) => void;
   readonly description: string;
   readonly setDescription: (description: string) => void;
+  readonly picks: Picks;
+  readonly setPicks: (picks: Picks) => void;
+  /** The lines of the sub-tasks, as they are typed. */
+  readonly subTasks: readonly string[];
+  readonly setSubTasks: (lines: readonly string[]) => void;
   /** Empty all of it, once it is saved. */
   readonly clear: () => void;
   /** Go on from the text as it is now, until someone types in it. */
@@ -112,12 +131,14 @@ function useLine({
   CaptureLineProps,
   "initial" | "described" | "unfinished" | "onKeep"
 >): Line {
-  const begun = unfinished ?? { text: initial, disabled: [] };
+  const begun: UnfinishedLine = unfinished ?? { text: initial, disabled: [] };
   const [text, setText] = useState(begun.text);
   const [disabled, setDisabled] = useState(begun.disabled);
   const [description, setDescription] = useState(
     unfinished?.description ?? described,
   );
+  const [picks, setPicks] = useState<Picks>(begun.picks ?? {});
+  const [subTasks, setSubTasks] = useState(begun.subTasks ?? []);
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
   const [followed, setFollowed] = useState(initial);
@@ -131,8 +152,8 @@ function useLine({
   }
   // At every change, as a line that takes this one's place reads it before this one goes.
   useEffect(() => {
-    onKeep?.({ text, disabled, description });
-  }, [text, disabled, description, onKeep]);
+    onKeep?.({ text, disabled, description, picks, subTasks });
+  }, [text, disabled, description, picks, subTasks, onKeep]);
   return {
     text,
     setText,
@@ -140,9 +161,15 @@ function useLine({
     setDisabled,
     description,
     setDescription,
+    picks,
+    setPicks,
+    subTasks,
+    setSubTasks,
     clear: () => {
       setText("");
       setDescription("");
+      setPicks({});
+      setSubTasks([]);
       setDisabled([]);
     },
     touch: () => {
@@ -176,27 +203,92 @@ function useEscapeFromButtons(
   }, [form, onCancel]);
 }
 
-/** A single-line task editor with live token highlights and chips that turn a token back into text. */
+/** What the line means now, with what was picked beside it. */
+interface Reading {
+  readonly context: LineContext;
+  readonly draft: TaskDraft;
+  /** What the line of a sub-task is read with, and the project it goes to. */
+  readonly subContext: LineContext;
+  readonly projectId: string;
+}
+
+/** What a line is read with. Once a project is picked, its sections and people are the ones that can be named. */
+function contextWith(
+  given: LineContext,
+  { projectId }: Picks,
+  { state, now }: Pick<ActionContext, "state" | "now">,
+): LineContext {
+  return projectId === undefined
+    ? given
+    : lineContextFor(state, now, [], projectId);
+}
+
+/** Read a line. */
+function useReading(props: CaptureLineProps, line: Line): Reading {
+  const controller = useController();
+  const { state, now } = controller.context();
+  const { text, disabled, picks } = line;
+  const picked = picks.projectId;
+  const given = props.context;
+  const context = useMemo(
+    () => ({
+      ...contextWith(given, picks, { state, now }),
+      disabled,
+    }),
+    // The moment is only for "in 2 hours", so it need not follow the clock.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [given, picked, disabled, state],
+  );
+  const draft = useMemo(() => parseTaskLine(text, context), [text, context]);
+  const projectId = projectIdFor(
+    state,
+    draft.projectName,
+    picked ?? props.projectId ?? null,
+  );
+  const subContext = useMemo(
+    () => subTaskContext({ state, now }, projectId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, projectId],
+  );
+  return { context, draft, subContext, projectId };
+}
+
+/** What keeps a line from being added, or null. */
+function problemOf(
+  draft: TaskDraft,
+  subTasks: readonly string[],
+  subContext: LineContext,
+): string | null {
+  if (draft.title.trim() === "") {
+    return "Add a title before the details.";
+  }
+  return subTasks.some((text) => parseTaskLine(text, subContext).title === "")
+    ? "Give every sub-task a title."
+    : null;
+}
+
+/** The name of the button that adds the task; null where other buttons do its work. */
+function addNameOf({ footer, addName }: CaptureLineProps): string | null {
+  return footer === undefined ? (addName ?? "Add") : null;
+}
+
+/** A single-line task editor with live token highlights, and under it what they set. */
 export function CaptureLine(props: CaptureLineProps): ReactElement {
   const { inputRef, onSubmit, onCancel, described } = props;
   const line = useLine(props);
-  const { text, setText, disabled, setDisabled, description } = line;
+  const { text, setText, disabled, setDisabled, description, picks } = line;
   const [hint, setHint] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   useEscapeFromButtons(form, onCancel);
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const context = useMemo(
-    () => ({ ...props.context, disabled }),
-    [props.context, disabled],
-  );
-  const draft = useMemo(() => parseTaskLine(text, context), [text, context]);
+  const { context, draft, subContext, projectId } = useReading(props, line);
   const suggesting = useSuggesting({
     text,
     context,
     root,
     fixedPlace: props.fixedPlace === true,
-    projectId: props.projectId,
+    projectId: picks.projectId ?? props.projectId,
     atHand: props.atHand,
     onEdit: (edit) => {
       setText(edit.line);
@@ -204,13 +296,17 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     },
   });
   const submit = (more: boolean): void => {
-    if (draft.title.trim() === "") {
-      setHint("Add a title before the details.");
+    const subTasks = line.subTasks.filter((each) => each.trim() !== "");
+    const problem = problemOf(draft, subTasks, subContext);
+    setHint(problem);
+    if (problem !== null) {
       return;
     }
     if (
       onSubmit(draft, {
         description: description.trim() === "" ? "" : description,
+        picks,
+        subTasks,
         more,
       })
     ) {
@@ -218,7 +314,15 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     } else {
       line.touch();
     }
-    setHint(null);
+  };
+  const submitAndStay = (): void => {
+    submit(false);
+    // Ready for the next task, where the line is still there.
+    root.current?.querySelector("input")?.focus();
+  };
+  const keepAsText = (tokens: readonly LineToken[]): void => {
+    // Every word of them, or the rest would be read on its own.
+    setDisabled([...disabled, ...tokens.flatMap(wordOffsets)]);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -240,110 +344,163 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       event.currentTarget.blur();
     }
   };
+  const isOpen = isDescribable(
+    props.describable,
+    `${text}${description}${line.subTasks.join("")}`,
+  );
+  const addName = isOpen ? addNameOf(props) : null;
 
   return (
-    // A form, so that the Enter key of a phone's keyboard, and a submit button, save the line too.
-    <form
-      className="capture"
-      onSubmit={(event) => {
-        event.preventDefault();
-        suggesting.offerAt(null);
-        submit(false);
-      }}
-      ref={form}
-    >
-      <div className="capture-field" ref={root}>
-        <div className="capture-layer" ref={layer} aria-hidden="true">
-          {segments(text, draft.tokens).map((part, index) =>
-            part.kind === null ? (
-              <span key={index}>{part.text}</span>
-            ) : (
-              <mark key={index} className={`tok tok-${part.kind}`}>
-                {part.text}
-              </mark>
-            ),
-          )}
-        </div>
-        <input
-          ref={inputRef}
-          className="capture-input"
-          aria-label={props.label}
-          placeholder={props.placeholder}
-          value={text}
-          spellCheck={false}
-          autoComplete="off"
-          aria-autocomplete="list"
-          {...suggesting.aria}
-          onChange={(event) => {
-            const { value, selectionStart } = event.target;
-            setText(value);
-            suggesting.offerAt(selectionStart);
-            setHint(null);
-            setDisabled(
-              offsetsAfterEdit(
-                text,
-                value,
-                selectionStart ?? value.length,
-                disabled,
-              ),
-            );
-          }}
-          onScroll={(event) => {
-            if (layer.current !== null) {
-              layer.current.scrollLeft = event.currentTarget.scrollLeft;
-            }
-          }}
-          onKeyDown={onKeyDown}
-          onKeyUp={(event) => {
-            // The list follows the caret in and out of a name.
-            if (/^(ArrowLeft|ArrowRight|Home|End)$/.test(event.key)) {
-              suggesting.offerAt(event.currentTarget.selectionStart);
-            }
-          }}
-          onBlur={() => {
-            suggesting.offerAt(null);
-          }}
-          onPaste={(event) => {
-            const pasted = event.clipboardData.getData("text");
-            if (
-              props.onPasteLines !== undefined &&
-              /\r?\n\s*\S/.test(pasted.trim())
-            ) {
-              event.preventDefault();
-              props.onPasteLines(pasted);
-            }
-          }}
-        />
-        {suggesting.list}
-      </div>
-      {isDescribable(props.describable, `${text}${description}`) ? (
-        <NewDescription
-          label={described === undefined ? "New Description" : "Description"}
-          text={description}
-          withButton={props.footer === undefined}
-          onChange={line.setDescription}
-          onSubmit={() => {
-            submit(false);
-            // Ready for the next task, where the line is still there.
-            root.current?.querySelector("input")?.focus();
-          }}
-          onCancel={onCancel}
-        />
-      ) : null}
-      <TokenChips
-        tokens={draft.tokens}
-        onRevert={(token) => {
-          // Every word of it, or the rest would be read on its own.
-          setDisabled([...disabled, ...wordOffsets(token)]);
+    <>
+      {/* A form, so that the Enter key of a phone's keyboard, and a submit button, save the line too. */}
+      <form
+        className={addName === null ? "capture" : "capture with-add"}
+        onSubmit={(event) => {
+          event.preventDefault();
+          suggesting.offerAt(null);
+          submit(false);
         }}
-      />
-      {hint === null ? null : (
-        <p className="capture-hint" role="alert">
-          {hint}
-        </p>
+        ref={form}
+      >
+        <div className="capture-field" ref={root}>
+          <LineLayer text={text} tokens={draft.tokens} layerRef={layer} />
+          <input
+            ref={inputRef}
+            className="capture-input"
+            aria-label={props.label}
+            placeholder={props.placeholder}
+            value={text}
+            spellCheck={false}
+            autoComplete="off"
+            aria-autocomplete="list"
+            {...suggesting.aria}
+            onChange={(event) => {
+              const { value, selectionStart } = event.target;
+              setText(value);
+              suggesting.offerAt(selectionStart);
+              setHint(null);
+              setDisabled(
+                offsetsAfterEdit(
+                  text,
+                  value,
+                  selectionStart ?? value.length,
+                  disabled,
+                ),
+              );
+            }}
+            onScroll={(event) => {
+              if (layer.current !== null) {
+                layer.current.scrollLeft = event.currentTarget.scrollLeft;
+              }
+            }}
+            onKeyDown={onKeyDown}
+            onKeyUp={(event) => {
+              // The list follows the caret in and out of a name.
+              if (/^(ArrowLeft|ArrowRight|Home|End)$/.test(event.key)) {
+                suggesting.offerAt(event.currentTarget.selectionStart);
+              }
+            }}
+            onBlur={() => {
+              suggesting.offerAt(null);
+            }}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text");
+              if (
+                props.onPasteLines !== undefined &&
+                /\r?\n\s*\S/.test(pasted.trim())
+              ) {
+                event.preventDefault();
+                props.onPasteLines(pasted);
+              }
+            }}
+          />
+          {suggesting.list}
+        </div>
+        {isOpen ? (
+          <More
+            label={described === undefined ? "New Description" : "Description"}
+            line={line}
+            divisible={props.divisible === true}
+            context={subContext}
+            projectId={projectId}
+            addName={addName}
+            onSubmit={submitAndStay}
+            onCancel={onCancel}
+          />
+        ) : null}
+        {props.fields === undefined ? (
+          <TokenChips
+            tokens={draft.tokens}
+            onRevert={(token) => {
+              keepAsText([token]);
+            }}
+          />
+        ) : null}
+        {hint === null ? null : (
+          <p className="capture-hint" role="alert">
+            {hint}
+          </p>
+        )}
+        {props.footer}
+      </form>
+      {/* Beside the form: Enter in a card of theirs is not for the line. */}
+      {props.fields === undefined ? null : (
+        <Fields
+          {...props.fields}
+          line={line}
+          given={props.context}
+          draft={draft}
+          onKeepAsText={keepAsText}
+        />
       )}
-      {props.footer}
-    </form>
+    </>
+  );
+}
+
+/** The fields under a line, while they are of use. */
+function Fields(
+  props: LineFields & {
+    readonly line: Line;
+    /** What the line is read with while no project is picked. */
+    readonly given: LineContext;
+    readonly draft: TaskDraft;
+    readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
+  },
+): ReactElement | null {
+  const controller = useController();
+  const { line, given, draft, defaults, shown, onFollow, end } = props;
+  const isShown = shown || Object.keys(line.picks).length > 0;
+  const task = isShown
+    ? newTaskSoFar(controller.context(), draft, defaults, line.picks)
+    : null;
+  if (task === null) {
+    return null;
+  }
+  return (
+    <NewTaskFields
+      task={task}
+      tokens={draft.tokens}
+      picks={line.picks}
+      onPick={(change) => {
+        const next = pick(
+          line,
+          ({ text, disabled }, picks) =>
+            parseTaskLine(text, {
+              ...contextWith(given, picks, controller.context()),
+              disabled,
+            }).tokens,
+          line.picks,
+          task,
+          change,
+        );
+        line.setText(next.line.text);
+        line.setDisabled(next.line.disabled);
+        line.setPicks(next.picks);
+      }}
+      onKeepAsText={props.onKeepAsText}
+      {...(onFollow === undefined ? {} : { onFollow })}
+      end={end}
+    />
   );
 }
 
@@ -357,6 +514,53 @@ function isDescribable(
   );
 }
 
+/** What comes after the line, each a Tab further: the description, the sub-tasks, and the button that adds it all. */
+function More(props: {
+  readonly label: string;
+  readonly line: Line;
+  readonly divisible: boolean;
+  /** What the line of a sub-task is read with. */
+  readonly context: LineContext;
+  readonly projectId: string;
+  /** The button's name, or null where other buttons do its work. */
+  readonly addName: string | null;
+  readonly onSubmit: () => void;
+  readonly onCancel: (() => void) | undefined;
+}): ReactElement {
+  const { line, addName, onSubmit, onCancel } = props;
+  return (
+    <>
+      <NewDescription
+        label={props.label}
+        text={line.description}
+        onChange={line.setDescription}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+      />
+      {props.divisible ? (
+        <NewSubTasks
+          lines={line.subTasks}
+          context={props.context}
+          projectId={props.projectId}
+          onChange={line.setSubTasks}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+        />
+      ) : null}
+      {addName === null ? null : (
+        <button
+          type="submit"
+          className="primary capture-add"
+          aria-label={addName}
+          title={`${addName}. Key: Enter`}
+        >
+          <Icon name="plus" />
+        </button>
+      )}
+    </>
+  );
+}
+
 /**
  * The description of the task being typed. Tab goes from the line to it, and Ctrl Enter saves the
  * task.
@@ -364,8 +568,6 @@ function isDescribable(
 function NewDescription(props: {
   readonly label: string;
   readonly text: string;
-  /** Whether to end in a button that adds the task, where nothing else has one. */
-  readonly withButton: boolean;
   readonly onChange: (text: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
@@ -394,11 +596,6 @@ function NewDescription(props: {
           }
         }}
       />
-      {props.withButton ? (
-        <button type="submit" className="primary small">
-          Add
-        </button>
-      ) : null}
     </div>
   );
 }

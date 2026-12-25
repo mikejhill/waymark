@@ -45,7 +45,13 @@ function nameLaterFiles(): Plugin {
       handler: (_html, { bundle }) =>
         Object.values(bundle ?? {})
           .filter((file) => file.type === "chunk" && file.isDynamicEntry)
-          .map(({ fileName }) => ({
+          .flatMap((file) => [
+            file.fileName,
+            ...(file.type === "chunk"
+              ? (file.viteMetadata?.importedCss ?? [])
+              : []),
+          ])
+          .map((fileName) => ({
             tag: "link",
             attrs: { rel: "prefetch", href: `/${fileName}` },
             injectTo: "head" as const,

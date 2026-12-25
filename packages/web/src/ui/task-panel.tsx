@@ -30,7 +30,6 @@ import {
   type AddDefaults,
 } from "../workspace/index.js";
 import { CaptureLine } from "./capture-line.js";
-import { Comments } from "./comments.js";
 import { useController } from "./controller.js";
 import { DescriptionField } from "./description-field.js";
 import {
@@ -42,6 +41,7 @@ import {
 import { useFieldDraft } from "./field-draft.js";
 import { useFocusOnMount } from "./focus.js";
 import { Icon } from "./icons.js";
+import { Comments } from "./later-panes.js";
 import { Menu } from "./menu.js";
 import { TaskFields } from "./task-fields.js";
 import { Check, TaskRow } from "./task-row.js";

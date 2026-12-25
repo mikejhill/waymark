@@ -40,12 +40,12 @@
   --space-8: 32px;
 
   /* Type: in rem, so that a larger size set in the browser enlarges all of it. */
-  --type-small: 0.875rem;
-  --type-detail: 0.9375rem;
-  --type-body: 1rem;
-  --type-section: 1.125rem;
-  --type-lead: 1.25rem;
-  --type-title: 1.625rem;
+  --type-small: 0.84375rem;
+  --type-detail: 0.90625rem;
+  --type-body: 0.96875rem;
+  --type-section: 1.09375rem;
+  --type-lead: 1.1875rem;
+  --type-title: 1.5625rem;
 
   /* One axis for every list: checkboxes center on it, and text starts at the lane. */
   --route: 18px;
@@ -88,6 +88,7 @@
 
 body {
   margin: 0;
+  font-size: var(--type-body);
 }
 
 button,
@@ -954,8 +955,7 @@ button.icon-button.add:hover {
 }
 
 /* Settings have no checkboxes to leave room for. */
-.settings .integration-body,
-.quick-add .syntax {
+.settings .integration-body {
   padding-inline-start: 0;
 }
 
@@ -1367,18 +1367,6 @@ button.quiet.add-button {
   --paint: var(--p1);
 }
 
-/* What can be typed: each sign, then what it means. Shown while the line is in use. */
-
-.syntax {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--space-3);
-  margin: var(--space-2) 0 0;
-  padding-inline-start: var(--lane);
-  color: var(--ink-3);
-  font-size: var(--type-small);
-}
-
 /* A description for a new task: there once the line has a title. */
 .capture-more {
   display: flex;
@@ -1411,12 +1399,214 @@ button.quiet.add-button {
   outline: none;
 }
 
-.capture-more button {
-  min-height: var(--control);
+.add-line .chips,
+.add-line .picks {
+  padding-inline-start: var(--lane);
 }
 
-.add-line .chips {
-  padding-inline-start: var(--lane);
+/* The button that adds the task sits at the end of its title. */
+.capture {
+  position: relative;
+}
+
+.with-add > .capture-field:first-child .capture-input,
+.with-add > .capture-field:first-child .capture-layer {
+  padding-inline-end: calc(var(--control-small) + var(--space-2));
+}
+
+button.capture-add {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  inset-inline-end: 0;
+  width: var(--control-small);
+  min-height: var(--control-small);
+  padding: 0;
+}
+
+/* Sub-tasks of a new task: a lane further in, each with the box it will have. */
+.sub-lines {
+  padding-inline-start: calc(var(--lane) - var(--space-1));
+}
+
+.panel .sub-lines,
+.quick-add .sub-lines {
+  padding-inline-start: 0;
+}
+
+.sub-line {
+  display: flex;
+  align-items: center;
+}
+
+.sub-line .capture-input,
+.sub-line .capture-layer {
+  padding: 6px var(--space-2) 6px 28px;
+  border-bottom-color: transparent;
+  font-size: var(--type-detail);
+}
+
+.quick-add .sub-line .capture-input,
+.quick-add .sub-line .capture-layer {
+  padding-inline-start: 28px;
+}
+
+.sub-line .capture-input:focus {
+  border-bottom-color: var(--accent);
+}
+
+.sub-line.capture-field::before,
+.quick-add .sub-line.capture-field::before {
+  display: block;
+  inset-inline-start: 3px;
+  top: calc(50% - 8px);
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  background: none;
+}
+
+.sub-line .icon-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* The fields of a new task: the sign to type, then the value. One that says something is filled. */
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.pick {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-height: 30px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.pick.set {
+  border-color: transparent;
+  background: var(--tint-strong);
+  color: var(--ink);
+}
+
+.pick:hover {
+  border-color: var(--edge);
+}
+
+.pick .pick-face {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.pick .pick-face > span:not(.sign) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pick .sign {
+  color: var(--accent);
+}
+
+/* The system's own list opens from anywhere on the field. */
+.pick-face select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pick .menu-card {
+  color: var(--ink);
+  font-size: var(--type-body);
+}
+
+.menu-card.free {
+  position: fixed;
+  inset: var(--y, 0) auto auto var(--x, 0);
+  z-index: 30;
+  max-height: calc(100dvh - var(--y, 0px) - var(--space-2));
+}
+
+/* On a phone it comes up from the bottom, as the menu of a task does. */
+@media (width < 760px) {
+  .menu-card.free {
+    inset: auto var(--space-2)
+      calc(var(--space-2) + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 80dvh;
+  }
+}
+
+.pick-end {
+  min-width: 26px;
+  min-height: 0;
+  margin-inline-start: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--type-body);
+}
+
+.picks-end {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.picks-end [aria-pressed="true"] {
+  background: var(--tint-strong);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .pick {
+    min-height: 38px;
+  }
+
+  .pick-end {
+    min-width: 34px;
+  }
+
+  .picks-end .icon-button {
+    width: 34px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  /* A phone zooms in on a field with smaller text, and the page is then out of place. */
+  :root :is(input, textarea:not(.panel-title), .capture-layer) {
+    font-size: 1rem;
+  }
 }
 
 .panel .capture-more,
@@ -1429,18 +1619,10 @@ button.quiet.add-button {
   margin-inline-start: calc(-1 * var(--space-2) - 1px);
 }
 
-.syntax > span {
-  white-space: nowrap;
-}
-
 .sign {
   color: var(--ink);
   font-family: inherit;
   font-weight: 600;
-}
-
-.syntax a {
-  color: var(--ink-2);
 }
 
 /* Names to pick, under the line they go in. */
@@ -2346,15 +2528,6 @@ button.quiet.add-button {
   margin-top: var(--space-2);
 }
 
-.keep-open {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-end: auto;
-  font-size: var(--type-body);
-  color: var(--ink-2);
-}
-
 .panel-top {
   display: flex;
   align-items: flex-start;
@@ -2417,6 +2590,49 @@ textarea.panel-title:focus,
 textarea.description-field:focus {
   border-color: var(--accent);
   outline: none;
+}
+
+/* A description with Markdown, in the place of the field it turns into. */
+.description-view {
+  position: relative;
+  margin: var(--space-1) calc(var(--space-2) * -1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.description-view.editable {
+  cursor: text;
+}
+
+.description-view.editable:hover {
+  border-color: var(--rule);
+}
+
+.project-description .description-view {
+  margin-block: 0;
+  color: var(--ink-2);
+}
+
+.description-view .edit {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.description-view:hover .edit,
+.description-view .edit:focus-visible {
+  opacity: 1;
+}
+
+.markdown {
+  overflow-wrap: anywhere;
+}
+
+.markdown.plain {
+  white-space: pre-wrap;
 }
 
 /* A task's fields: the name on the left, what it is set to on the right. */
@@ -2681,7 +2897,7 @@ button.day[aria-pressed="true"] {
 
 .palette,
 .quick-add {
-  width: min(580px, 92vw);
+  width: min(620px, 92vw);
   background: var(--card);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
@@ -2699,21 +2915,45 @@ button.day[aria-pressed="true"] {
   outline: none;
 }
 
+.found {
+  max-height: min(56dvh, 520px);
+  padding: 0 var(--space-1) var(--space-1);
+  overflow-y: auto;
+}
+
+.found section + section {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--rule);
+}
+
+.found h2 {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+  font-weight: 650;
+}
+
+.found .empty {
+  margin: 0;
+  padding: var(--space-3);
+}
+
 .palette ul {
   list-style: none;
   margin: 0;
-  padding: var(--space-1);
-  max-height: 50vh;
-  overflow-y: auto;
+  padding: 0;
 }
 
 .palette li button {
   position: relative;
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   width: 100%;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -2727,7 +2967,120 @@ button.day[aria-pressed="true"] {
 }
 
 .palette .hint {
+  flex: none;
+  max-width: 40%;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a phone, what is searched for needs the room of what is searched through. */
+@media (width < 760px) {
+  .found section[aria-label="Go On"] li:first-child .hint {
+    display: none;
+  }
+}
+
+/* What a result is: the sign that is typed for it, or an icon. */
+.find-mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 18px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.find-mark .icon {
+  color: var(--ink-2);
+}
+
+.find-box {
+  --paint: var(--ink-3);
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--paint);
+  border-radius: 4px;
+}
+
+.find-box.p1 {
+  --paint: var(--p1);
+}
+
+.find-box.p2 {
+  --paint: var(--p2);
+}
+
+.find-box.p3 {
+  --paint: var(--p3);
+}
+
+.find-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-title b {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.find-keys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.find-scopes {
+  display: flex;
+  gap: 6px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.find-scopes button {
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--type-small);
+}
+
+.find-scopes button:hover {
+  border-color: var(--edge);
+}
+
+.find-scopes button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--tint-strong);
+  color: var(--ink);
+}
+
+.find-scopes .sign {
+  color: var(--accent);
+}
+
+/* Fingers need more room, and have no keys to learn. */
+@media (pointer: coarse) {
+  .palette li button {
+    min-height: 44px;
+  }
+
+  .find-scopes button {
+    min-height: 38px;
+  }
+
+  .find-keys {
+    display: none;
+  }
 }
 
 /* The keys, by what they are for: two columns where there is room */
@@ -2820,7 +3173,7 @@ button.day[aria-pressed="true"] {
 
 button.icon-button.quick-close {
   position: absolute;
-  top: var(--space-3);
+  top: var(--space-4);
   inset-inline-end: var(--space-3);
 }
 
@@ -2831,10 +3184,6 @@ button.icon-button.quick-close {
 .quick-add .capture-layer,
 .quick-add .capture-input {
   padding-inline: 0;
-}
-
-.quick-add .hint {
-  margin: var(--space-3) 0 var(--space-2);
 }
 
 /* What takes the place of a list, or sits above it, while it is filled in. */
@@ -3595,6 +3944,15 @@ button.bulk-action:hover,
   font-variant-numeric: tabular-nums;
 }
 
+/* A narrow month has the number under the weekday, so neighbors do not run together. */
+@media (width < 760px) {
+  .cal-cell .cal-day-name {
+    width: min-content;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
 .today > .cal-day-name {
   color: var(--ink);
   font-weight: 700;
@@ -3786,162 +4144,6 @@ button.bulk-action:hover,
   }
 }
 
-/* Table: ruled for comparing details */
-/* Theme: a palette is chosen by seeing it. */
-
-.modes,
-.palettes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  border: 0;
-}
-
-.palettes {
-  gap: var(--space-2);
-}
-
-.modes legend,
-.palettes legend {
-  margin-bottom: var(--space-1);
-  padding: 0;
-  color: var(--ink-2);
-  font-size: var(--type-small);
-  font-weight: 650;
-}
-
-.palette-choice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-
-.palette-choice:hover {
-  background: var(--hover);
-}
-
-.palette-choice:has(:checked) {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.palette-choice:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.palette-name {
-  flex: 1;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.palette-name .hint {
-  display: block;
-  margin: 0;
-  font-weight: 400;
-}
-
-.sample {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: 64px;
-  height: 32px;
-  padding-inline-end: var(--space-2);
-  overflow: hidden;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-}
-
-.sample > span {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-}
-
-.sample > span:first-child {
-  width: 12px;
-  height: 100%;
-  border-radius: 0;
-}
-
-/* Help */
-
-.help section {
-  margin-bottom: var(--space-8);
-  scroll-margin-top: var(--space-4);
-}
-
-.help h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--type-section);
-  font-weight: 650;
-}
-
-.help section > p,
-.help ul {
-  max-width: 68ch;
-  margin: 0 0 var(--space-3);
-}
-
-.help ul {
-  padding-inline-start: var(--space-4);
-}
-
-.help li {
-  margin-bottom: var(--space-1);
-}
-
-.help a {
-  color: var(--accent);
-}
-
-.help code {
-  font-family: var(--font-mono);
-  font-size: var(--type-detail);
-}
-
-.help-parts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-}
-
-.help-table {
-  width: 100%;
-  margin-bottom: var(--space-3);
-  border-collapse: collapse;
-  font-size: var(--type-body);
-}
-
-.help-table th {
-  color: var(--ink-2);
-  font-size: var(--type-detail);
-  font-weight: 600;
-  text-align: start;
-}
-
-.help-table th,
-.help-table td {
-  padding: var(--space-2) var(--space-4) var(--space-2) 0;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-
-.help-table .example {
-  display: block;
-  width: fit-content;
-}
-
 /* A choice in a menu with its name in front, where the values alone do not say what they are. */
 .menu-field {
   display: flex;
@@ -3953,12 +4155,6 @@ button.bulk-action:hover,
 .menu-field select {
   flex: 1;
   min-width: 0;
-}
-
-.help-table .help-group {
-  padding-top: var(--space-6);
-  color: var(--ink);
-  font-size: var(--type-body);
 }
 
 .columns {

@@ -10,3 +10,14 @@ export function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
   }, []);
   return ref;
 }
+
+/** The same for a field that is one way of several to answer: a finger does not want the keyboard over the others. */
+export function useFocusForKeys<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) {
+      ref.current?.focus();
+    }
+  }, []);
+  return ref;
+}
