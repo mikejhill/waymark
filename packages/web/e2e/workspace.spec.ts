@@ -715,7 +715,7 @@ test("UX-54 tasks are added at the end of the list or section", async ({
   await page.keyboard.press("ControlOrMeta+v");
   await page.getByRole("button", { name: "Add 2 tasks" }).click();
   await expect(section.getByText("Pasted two")).toBeVisible();
-  await inSection.press("Escape");
+  // Its line is empty and no longer in use, so it goes by itself.
   await expect(inSection).toHaveCount(0);
 
   // The button answers to Enter, like any button.
