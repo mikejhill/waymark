@@ -379,7 +379,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
                         tabIndex={-1}
                         className={index === active ? "active" : ""}
                         aria-current={index === active}
-                        onMouseEnter={() => {
+                        // Only a pointer that moves chooses, not one at rest while the list scrolls.
+                        onMouseMove={() => {
                           setActive(index);
                         }}
                         onClick={() => {
