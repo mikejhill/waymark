@@ -3223,7 +3223,10 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   // A menu opened with a key takes the keys after it, and the list of keys covers the bar.
   await page.keyboard.press("p");
   const bar = page.locator(".bulk-bar");
-  await expect(bar.locator(".menu-card button").first()).toBeFocused();
+  // The search field, or the first name when all fit.
+  await expect(
+    bar.locator(".menu-card :is(input, button)").first(),
+  ).toBeFocused();
   await page.keyboard.press("c");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
@@ -4930,6 +4933,7 @@ test("UX-113 a new task's fields show what it will be, and set it without typing
     await expect(card).toHaveCount(0);
   }
   await panel.getByRole("button", { name: "Label", exact: true }).tap();
+  await phone.locator(".menu-card").getByRole("textbox").fill("spring");
   await phone.getByRole("button", { name: "@spring", exact: true }).tap();
   await phone.keyboard.press("Escape");
   await panel.getByRole("button", { name: "Add Task" }).tap();
