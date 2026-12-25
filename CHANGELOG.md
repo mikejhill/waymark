@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/mikejhill/waymark/compare/v1.8.0...v1.9.0) (2026-12-25)
+
+
+### Features
+
+* add a denser look and predictable editing ([#97](https://github.com/mikejhill/waymark/issues/97)) ([2be208d](https://github.com/mikejhill/waymark/commit/2be208d25f10d0bb9556ad1a1f59981e14b47ab1))
+
 ## [1.8.0](https://github.com/mikejhill/waymark/compare/v1.7.0...v1.8.0) (2026-12-25)
 
 
