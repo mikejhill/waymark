@@ -44,11 +44,13 @@ describe("plainFirstLine", () => {
   it.each(["[", "*a", "_a", "`", "\n", " "])(
     "takes no time over a long text of %j",
     (part) => {
-      const text = part.repeat(16_000 / part.length);
+      // Long enough that work growing with the square of it takes seconds,
+      // with room for a slow machine.
+      const text = part.repeat(64_000 / part.length);
       const begin = performance.now();
       plainFirstLine(text);
       mayHoldMarkdown(text);
-      expect(performance.now() - begin).toBeLessThan(50);
+      expect(performance.now() - begin).toBeLessThan(500);
     },
   );
 });

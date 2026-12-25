@@ -15,6 +15,9 @@ export function mayHoldMarkdown(text: string): boolean {
 /** The first line that says something, without the marks that only shape it: for one line in a list. */
 export function plainFirstLine(text: string): string {
   for (const line of text.split("\n")) {
+    if (line.trim() === "") {
+      continue;
+    }
     const plain = line
       .slice(0, MOST)
       .replace(/^\s*(?:(?:#{1,6}|>|[-*+]|\d+[.)])\s+)+/, "")
