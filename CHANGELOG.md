@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.8.0](https://github.com/mikejhill/waymark/compare/v1.7.0...v1.8.0) (2026-12-25)
+
+
+### Features
+
+* add sub-tasks while adding a task ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+* group and rank what search finds, starting from recent things ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+* make the text a little smaller ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+* show and pick every detail of a new task under its line ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+* show Markdown in descriptions ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+
+
+### Bug Fixes
+
+* end a date or name before a word that is kept as text ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+* keep the days of a month apart on a phone ([cd0e6ee](https://github.com/mikejhill/waymark/commit/cd0e6ee74e0a4242b205d3f40ac3e13840447351))
+
 ## [1.7.0](https://github.com/mikejhill/waymark/compare/v1.6.0...v1.7.0) (2026-12-24)
 
 
