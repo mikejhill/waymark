@@ -42,8 +42,8 @@ function Typing(): ReactElement {
       <p>
         Type a task the way you would say it, with its details in the same line:{" "}
         <code>Pay rent tomorrow 9am #Home p1 @bills</code>. What Waymark
-        understands is underlined as you type and listed below the line. Press a
-        detail there to keep it as plain text instead.
+        understands is underlined as you type and shown in the fields below the
+        line. The × there keeps it as plain text instead.
       </p>
       <p>
         After <code>#</code>, <code>@</code>, <code>/</code>, or <code>+</code>,
@@ -81,6 +81,17 @@ function Typing(): ReactElement {
         To keep a word from being read as a detail, put a backslash before it:{" "}
         <code>Call about the \friday meeting</code>.
       </p>
+      <p>
+        Every detail can also be picked in the fields under the line, which show
+        what the task will be. Tab goes on to its description, and then to its
+        sub-tasks, whose lines read the same details.
+      </p>
+      <p>
+        Descriptions show Markdown: <code>**bold**</code>, <code>*italic*</code>
+        , <code>`code`</code>, <code># Heading</code>, <code>- list</code>,{" "}
+        <code>1. list</code>, <code>- [ ] box</code>, <code>&gt; quote</code>,
+        and <code>[name](https://…)</code>. Press one to edit it.
+      </p>
     </Part>
   );
 }
@@ -90,10 +101,11 @@ function Finding(): ReactElement {
   return (
     <Part id="finding">
       <p>
-        Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. It also
-        runs filters. This is everything a filter can say. Press one to try it,
-        and keep it with Save as Filter, or write a new one in{" "}
-        <a href="#/manage/filters">Manage</a>.
+        Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. Begin
+        with <code>#</code> for projects only, <code>@</code> for labels, or{" "}
+        <code>&gt;</code> for commands. It also runs filters. This is everything
+        a filter can say. Press one to try it, and keep it with Save as Filter,
+        or write a new one in <a href="#/manage/filters">Manage</a>.
       </p>
       <table className="help-table">
         <thead>

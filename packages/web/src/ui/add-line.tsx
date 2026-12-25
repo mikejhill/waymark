@@ -6,9 +6,9 @@ import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  addTask,
   lineContextFor,
   hashOf,
+  newTask,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.js";
@@ -18,7 +18,6 @@ import { useController } from "./controller.js";
 import { isEmptyLine } from "./drafts.js";
 import { useFocusOnMount } from "./focus.js";
 import { useInUse } from "./in-use.js";
-import { SyntaxLegend } from "./syntax.js";
 import { useUnfinished } from "./unfinished.js";
 
 /** What every add line needs to know about where it is. */
@@ -38,7 +37,7 @@ function draftKey(viewRef: ViewRef, section: Section | undefined): string {
     : `section/${section.id}`;
 }
 
-/** A capture line with the signs it understands under it while it is in use. */
+/** A capture line with the fields of the new task under it while it is in use. */
 export function AddLine(
   props: AddPlace & {
     readonly label: string;
@@ -51,6 +50,10 @@ export function AddLine(
   const { view, state, now, section, inputRef, onCancel } = props;
   const key = draftKey(props.viewRef, section);
   const { projectId } = view.defaults;
+  const defaults =
+    section === undefined
+      ? view.defaults
+      : { ...view.defaults, sectionId: section.id };
   const context = useMemo(
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],
@@ -71,28 +74,22 @@ export function AddLine(
         label={props.label}
         placeholder="Add a task"
         describable
+        divisible
+        fields={{ defaults, shown: inUse }}
         {...(inputRef === undefined ? {} : { inputRef })}
         {...useUnfinished(key)}
         {...(onCancel === undefined ? {} : { onCancel })}
         onPasteLines={(text) => {
           props.onPasteLines(text, section?.id ?? null);
         }}
-        onSubmit={(draft, { description }) =>
+        onSubmit={(draft, extra) =>
           controller.run(
-            addTask(
-              controller.context(),
-              draft,
-              section === undefined
-                ? view.defaults
-                : { ...view.defaults, sectionId: section.id },
-              { description },
-            ),
+            newTask(controller.context(), draft, defaults, extra),
             "Added task",
             { silent: true },
           )
         }
       />
-      {inUse ? <SyntaxLegend shared={state.member.size > 0} /> : null}
     </div>
   );
 }

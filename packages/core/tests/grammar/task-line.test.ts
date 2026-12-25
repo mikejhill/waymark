@@ -324,6 +324,19 @@ describe("reverting and escaping", () => {
     expect(draft.title).toBe(line);
   });
 
+  it("ends a phrase or a name before a word that is kept as text", () => {
+    const line = "Call Sam tomorrow 9am #Home Garden";
+    const draft = parse(line, {
+      disabled: [line.indexOf("9am"), line.indexOf("Garden")],
+      projects: ["Home", "Home Garden"],
+    });
+    expect(draft).toMatchObject({
+      title: "Call Sam 9am Garden",
+      projectName: "Home",
+      due: { time: null, text: "tomorrow" },
+    });
+  });
+
   it("treats backslash-prefixed words as text and drops the backslash", () => {
     const draft = parse("Call \\tom about \\p1");
     expect(draft.due).toBeNull();

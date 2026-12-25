@@ -20,6 +20,7 @@
   "dependencies": {
     "@waymark/core": "workspace:*",
     "@waymark/sync": "workspace:*",
+    "marked": "18.4.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "uqr": "0.1.3"

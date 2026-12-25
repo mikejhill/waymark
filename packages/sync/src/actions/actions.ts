@@ -31,7 +31,7 @@ export interface ActionContext {
 export interface AddDefaults {
   readonly projectId: string | null;
   readonly sectionId: string | null;
-  readonly due: "today" | null;
+  readonly due: "today" | Due | null;
   readonly labels: readonly string[];
 }
 
@@ -153,7 +153,7 @@ function destination(
   };
 }
 
-/** The due date for a new task: the line's, or today in the Today view. */
+/** The due date for a new task: the line's, or else the view's. */
 function dueFor(
   context: ActionContext,
   draft: TaskDraft,
@@ -161,6 +161,9 @@ function dueFor(
 ): Due | null {
   if (draft.due !== null || defaults.due === null) {
     return draft.due;
+  }
+  if (defaults.due !== "today") {
+    return defaults.due;
   }
   return {
     date: formatIsoDate(localDate(context.state, context.now)),

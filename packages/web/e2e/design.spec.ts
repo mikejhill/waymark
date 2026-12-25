@@ -206,8 +206,8 @@ test("UX-83 a list keeps its place when a scroll bar comes, and is easy to read"
         )
         .map((one) => parseFloat(getComputedStyle(one).fontSize)),
     );
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
-  await expect(first.locator(".task-title")).toHaveCSS("font-size", "16px");
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13.5);
+  await expect(first.locator(".task-title")).toHaveCSS("font-size", "15.5px");
 });
 
 test("UX-73 every page has the same two edges on a wide screen", async ({

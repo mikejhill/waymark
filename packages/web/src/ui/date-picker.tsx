@@ -35,7 +35,7 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { useDates } from "./dates.js";
-import { useFocusOnMount } from "./focus.js";
+import { useFocusForKeys } from "./focus.js";
 import { Icon } from "./icons.js";
 import { RepeatField } from "./later-panes.js";
 
@@ -78,7 +78,7 @@ function meaning(due: Due, dates: DateText): string {
 function Phrase(props: DatePickerProps): ReactElement {
   const controller = useController();
   const dates = useDates();
-  const input = useFocusOnMount<HTMLInputElement>();
+  const input = useFocusForKeys<HTMLInputElement>();
   const [text, setText] = useState("");
   const read = dueFromPhrase(controller.context(), text);
   const due = props.repeats || read?.recurrence === null ? read : null;

@@ -1,0 +1,190 @@
+/** @file Tests for what a search finds, and in which order. */
+
+import { describe, expect, it } from "vitest";
+
+import {
+  addLabel,
+  addProject,
+  addTask,
+  addView,
+  find,
+  hashOf,
+  markedParts,
+  scopeOf,
+  setArchived,
+  taskFindKey,
+  toggleFavorite,
+  type FindRequest,
+} from "../src/workspace/index.js";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+
+/** A workspace with a few of everything. */
+function filled(): Workspace {
+  const ws = new Workspace();
+  for (const name of ["Garden", "House", "Old Shed"]) {
+    ws.run(addProject(ws.context(), name, null));
+  }
+  for (const name of ["calls", "garden-tools", "home"]) {
+    ws.run(addLabel(ws.context(), name));
+  }
+  ws.run(addView(ws.context(), "Garden This Week", "#Garden & 7 days"));
+  for (const line of ["Rake the garden", "Garden chairs", "Pay rent p1"]) {
+    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+  }
+  ws.run(setArchived(ws.context(), ws.projectId("Old Shed"), true));
+  return ws;
+}
+
+/** What a search shows, as headings with titles. */
+function shown(
+  ws: Workspace,
+  typed: string,
+  more: Partial<FindRequest> = {},
+): Record<string, string[]> {
+  const groups = find({
+    state: ws.state,
+    typed,
+    recent: [],
+    whole: new Set(),
+    ...more,
+  });
+  return Object.fromEntries(
+    groups.map(({ title, items }) => [title, items.map((each) => each.title)]),
+  );
+}
+
+describe("find", () => {
+  it("begins with what was open lately, pages, favorites, and commands", () => {
+    const ws = filled();
+    ws.run(toggleFavorite(ws.context(), "project", ws.projectId("House")));
+    const rent = ws.task("Pay rent");
+    const recent = [
+      hashOf({ kind: "builtin", id: "today" }),
+      taskFindKey(rent.id),
+      "#/project/gone",
+      hashOf({ kind: "project", id: ws.projectId("Garden") }),
+    ];
+    const groups = shown(ws, "", { recent });
+    expect(Object.keys(groups)).toEqual([
+      "Recent",
+      "Go To",
+      "Favorites",
+      "Commands",
+    ]);
+    expect(groups["Recent"]).toEqual(["Pay rent", "Garden"]);
+    expect(groups["Favorites"]).toEqual(["House"]);
+    expect(groups["Go To"]).toContain("Today");
+  });
+
+  it("shows the keys that do the same", () => {
+    const groups = find({
+      state: filled().state,
+      typed: "",
+      recent: [],
+      whole: new Set(),
+    });
+    const keys = groups.flatMap(({ items }) =>
+      items.map((each) => [each.title, each.keys]),
+    );
+    expect(keys).toContainEqual(["Inbox", "G then I"]);
+    expect(keys).toContainEqual(["Add a Task", "N"]);
+    expect(keys).toContainEqual(["Keyboard Shortcuts", "?"]);
+  });
+
+  it("puts the heading with the closest fit first, and tasks among equals", () => {
+    const ws = filled();
+    expect(Object.keys(shown(ws, "garden"))).toEqual([
+      "Projects",
+      "Tasks",
+      "Labels",
+      "Filters",
+    ]);
+    expect(shown(ws, "garden")["Tasks"]).toEqual([
+      "Garden chairs",
+      "Rake the garden",
+    ]);
+    expect(Object.keys(shown(ws, "gard"))[0]).toBe("Tasks");
+  });
+
+  it("puts what was open lately first among equals", () => {
+    const ws = filled();
+    ws.run(addProject(ws.context(), "Garage", null));
+    const recent = [hashOf({ kind: "project", id: ws.projectId("Garage") })];
+    expect(shown(ws, "gar")["Projects"]).toEqual(["Garden", "Garage"]);
+    expect(shown(ws, "gar", { recent })["Projects"]).toEqual([
+      "Garage",
+      "Garden",
+    ]);
+  });
+
+  it("finds a setting by where it is", () => {
+    const groups = shown(filled(), "settings data");
+    expect(Object.entries(groups)).toEqual([["Settings", ["Your Data"]]]);
+  });
+
+  it("finds a phrase in quotes", () => {
+    const groups = shown(filled(), '"rake the"');
+    expect(Object.entries(groups)).toEqual([["Tasks", ["Rake the garden"]]]);
+  });
+
+  it("keeps to one kind after its sign, and lists all of it", () => {
+    const ws = filled();
+    expect(Object.entries(shown(ws, "#"))).toEqual([
+      ["Projects", ["Garden", "House", "Old Shed"]],
+    ]);
+    expect(Object.entries(shown(ws, "@ga"))).toEqual([
+      ["Labels", ["garden-tools"]],
+    ]);
+    expect(shown(ws, "> new")["Commands"]).toEqual([
+      "New Project",
+      "New Filter",
+      "New Label",
+      "New Team",
+    ]);
+    expect(shown(ws, "#nothing")).toEqual({});
+  });
+
+  it("shows the first of many, and all when asked", () => {
+    const ws = new Workspace();
+    for (const number of [1, 2, 3, 4, 5, 6, 7]) {
+      ws.run(addProject(ws.context(), `Trip ${String(number)}`, null));
+    }
+    const first = find({
+      state: ws.state,
+      typed: "trip",
+      recent: [],
+      whole: new Set(),
+    });
+    expect(first[0]).toMatchObject({ title: "Projects", total: 7 });
+    expect(first[0]?.items).toHaveLength(5);
+    const all = shown(ws, "trip", { whole: new Set(["Projects"]) });
+    expect(all["Projects"]).toHaveLength(7);
+  });
+});
+
+describe("scopeOf", () => {
+  it("takes the sign off", () => {
+    expect(scopeOf(" # gar ")).toMatchObject({
+      scope: { title: "Projects" },
+      text: "gar",
+    });
+    expect(scopeOf("a # b")).toEqual({ scope: null, text: "a # b" });
+  });
+});
+
+describe("markedParts", () => {
+  it("marks each word where one starts, or else where it is", () => {
+    expect(markedParts("Unpaint, then paint it", "paint THEN")).toEqual([
+      { text: "Unpaint, ", found: false },
+      { text: "then", found: true },
+      { text: " ", found: false },
+      { text: "paint", found: true },
+      { text: " it", found: false },
+    ]);
+    expect(markedParts("Garden", "#den")).toEqual([
+      { text: "Gar", found: false },
+      { text: "den", found: true },
+    ]);
+    expect(markedParts("Plain", "")).toEqual([{ text: "Plain", found: false }]);
+  });
+});

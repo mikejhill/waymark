@@ -28,7 +28,7 @@ import {
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
-  addTask,
+  newTask,
   calendarDates,
   calendarDays,
   calendarTray,
@@ -537,11 +537,14 @@ function AddAt(props: {
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],
   );
-  const due = {
-    date: formatIsoDate(slot.date),
-    time: slot.minutes === null ? null : formatTime(slot.minutes),
-    recurrence: null,
-    text: "",
+  const defaults = {
+    ...view.defaults,
+    due: {
+      date: formatIsoDate(slot.date),
+      time: slot.minutes === null ? null : formatTime(slot.minutes),
+      recurrence: null,
+      text: "",
+    },
   };
   const when = `${dateTextOf(state).weekday(slot.date)}${slot.minutes === null ? "" : ` at ${formatTimeShort(slot.minutes)}`}`;
   return (
@@ -553,16 +556,13 @@ function AddAt(props: {
         placeholder={`Add a task on ${when}`}
         inputRef={input}
         describable
+        divisible
+        fields={{ defaults, shown: true }}
         {...useUnfinished(props.draftKey)}
         onCancel={onClose}
-        onSubmit={(draft, { description }) => {
+        onSubmit={(draft, extra) => {
           const added = controller.run(
-            addTask(
-              controller.context(),
-              { ...draft, due: draft.due ?? due },
-              view.defaults,
-              { description },
-            ),
+            newTask(controller.context(), draft, defaults, extra),
             "Added task",
             { silent: true },
           );

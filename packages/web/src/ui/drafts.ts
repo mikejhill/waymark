@@ -2,7 +2,7 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { ListEntry, ListTarget } from "../workspace/index.js";
+import type { ListEntry, ListTarget, Picks } from "../workspace/index.js";
 
 /** A line as it was left: its text, and the offsets of words kept as text. */
 export interface UnfinishedLine {
@@ -10,16 +10,22 @@ export interface UnfinishedLine {
   readonly disabled: readonly number[];
   /** What was typed in the description of the new task. */
   readonly description?: string;
+  /** The fields that were picked beside it. */
+  readonly picks?: Picks;
+  /** The lines of its sub-tasks. */
+  readonly subTasks?: readonly string[];
   /** For a task already there: what the line and the description were when it was opened. */
   readonly opened?: { readonly text: string; readonly description: string };
 }
 
-/** Whether nothing is typed in a line or in the description that goes with it. Emptying a task's own line is an edit. */
+/** Whether nothing is typed in a line, its description, or its sub-tasks, or picked beside it. Emptying a task's own line is an edit. */
 export function isEmptyLine(line: UnfinishedLine): boolean {
   return (
     line.opened === undefined &&
     line.text === "" &&
-    (line.description ?? "") === ""
+    (line.description ?? "") === "" &&
+    Object.keys(line.picks ?? {}).length === 0 &&
+    (line.subTasks ?? []).every((subTask) => subTask.trim() === "")
   );
 }
 

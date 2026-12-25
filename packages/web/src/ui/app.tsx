@@ -30,6 +30,7 @@ import { AuthScreen } from "./auth-screen.js";
 import { CodeScreen } from "./code-screen.js";
 import { ForgotScreen, ResetScreen } from "./later-panes.js";
 import { WorkspaceScreen } from "./workspace-screen.js";
+import { forgetRecents } from "./recents.js";
 import { EngineContext, useSyncStatus } from "./workspace-store.js";
 
 /** App settings: the collaborators the browser provides. */
@@ -127,6 +128,7 @@ export function App(props: AppProps): ReactElement {
           storage.clear(null).catch(() => {
             // There is nothing to clear where the browser keeps nothing.
           });
+          forgetRecents(null);
         }
         setResetsByEmail(session.resetsByEmail);
         const token = resetToken();
@@ -481,6 +483,7 @@ function SignedIn(
       return `Couldn't sign out: ${messageOf(error)}`;
     }
     await Promise.allSettled([storage.clear(user.id)]);
+    forgetRecents(user.id);
     // The address can say what was searched for.
     window.history.replaceState(null, "", "/");
     onSignedOut();
@@ -502,6 +505,7 @@ function SignedIn(
         engine.stop();
         // Changes that never reached the server stay for when the account signs in again.
         await Promise.allSettled([storage.clear(user.id)]);
+        forgetRecents(user.id);
         window.history.replaceState(null, "", "/");
         onSignedOut();
       });
