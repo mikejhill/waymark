@@ -29,9 +29,9 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { ListItems } from "./later-panes.js";
 import { InlineInput } from "./inline-input.js";
 import { isHere, leaveView } from "./leave-view.js";
-import { ListItems } from "./list-menu.js";
 import {
   DeleteTeam,
   OfferSelect,

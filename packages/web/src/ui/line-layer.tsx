@@ -28,10 +28,13 @@ export function LineLayer({
   text,
   tokens,
   layerRef,
+  ghost = "",
 }: {
   readonly text: string;
   readonly tokens: readonly LineToken[];
   readonly layerRef: Ref<HTMLDivElement>;
+  /** What to write there, after the text, while it only says where the task goes. */
+  readonly ghost?: string;
 }): ReactElement {
   return (
     <div className="capture-layer" ref={layerRef} aria-hidden="true">
@@ -44,6 +47,7 @@ export function LineLayer({
           </mark>
         ),
       )}
+      {ghost === "" ? null : <span className="ghost">{ghost}</span>}
     </div>
   );
 }

@@ -15,6 +15,7 @@ export type ShortcutAction =
   | "next"
   | "previous"
   | "open"
+  | "editTitle"
   | "complete"
   | "mark"
   | "moveUp"
@@ -75,6 +76,17 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: "Tab", description: "Description, Then Sub-Tasks" },
       { keys: "Enter", description: "Add the Task" },
       { keys: "Ctrl Enter", description: "Add It, and Stay Open" },
+      { keys: "Alt ↑ / ↓", description: "Move a Sub-Task Up or Down" },
+    ],
+  },
+  {
+    title: "Description",
+    shortcuts: [
+      { keys: "Enter", description: "Go On with a List" },
+      { keys: "Tab or Shift Tab", description: "Move a List Item In or Out" },
+      { keys: "Ctrl B", description: "Bold" },
+      { keys: "Ctrl I", description: "Italic" },
+      { keys: "Ctrl Shift P", description: "Preview, or Write Again" },
     ],
   },
   {
@@ -105,6 +117,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: "Tasks",
     shortcuts: [
       { keys: "J / K or ↓ / ↑", description: "Next or Previous Task" },
+      { keys: "Enter", description: "Open the Task, Then Go to Its Fields" },
       { keys: "X or Shift Click", description: "Select a Task, or Several" },
       { keys: "C", description: "Complete the Selected Tasks" },
       { keys: "Delete", description: "Delete the Selected Tasks" },
@@ -115,7 +128,10 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     title: "Task Details",
     shortcuts: [
-      { keys: "Enter or E", description: "Open, Then Edit the Title" },
+      { keys: "J / K or ↓ / ↑", description: "Next or Previous Field" },
+      { keys: "Enter", description: "Edit the Field" },
+      { keys: "Esc", description: "Stop Editing, Then Back to the List" },
+      { keys: "E", description: "Edit the Title" },
       { keys: "T", description: "Edit as Text" },
       { keys: "P", description: "Project" },
       { keys: "S", description: "Section" },
@@ -146,7 +162,7 @@ const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["k", "previous"],
   ["ArrowUp", "previous"],
   ["Enter", "open"],
-  ["e", "open"],
+  ["e", "editTitle"],
   ["c", "complete"],
   ["x", "mark"],
   ["Delete", "delete"],

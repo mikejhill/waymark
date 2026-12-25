@@ -1,6 +1,6 @@
 /** @file The menu of a task, or of all the selected ones: what is done to it most, without opening it. */
 
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
 import { addDays, formatIsoDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -26,6 +26,7 @@ import {
   type DateChange,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { PickList } from "./pick-list.js";
 
 /** Menu settings. */
 interface TaskMenuProps {
@@ -74,6 +75,7 @@ function Changes(
   const controller = useController();
   const { tasks, state, apply } = props;
   const [first] = tasks;
+  const [moving, setMoving] = useState(false);
   const same = <T,>(of: (task: Task) => T): T | null =>
     first !== undefined && tasks.every((task) => of(task) === of(first))
       ? of(first)
@@ -119,27 +121,25 @@ function Changes(
             </button>
           ))}
         </div>
-        <select
-          className="place"
-          aria-label="Project"
-          title="The project to move to"
-          value={projectId ?? ""}
-          onChange={(event) => {
-            const id = event.target.value;
-            apply((context) => bulkMove(context, tasks, id));
-          }}
-        >
-          {projectId === null ? (
-            <option value="" disabled>
-              Several projects
-            </option>
-          ) : null}
-          {projectChoices(state).map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        {moving ? (
+          <div role="group" aria-label="Project">
+            <PickList
+              label="Find a Project"
+              items={projectChoices(state).map(({ id, name }) => [id, name])}
+              chosen={projectId === null ? [] : [projectId]}
+              onChoose={(id) => {
+                apply((context) => bulkMove(context, tasks, id));
+              }}
+            />
+          </div>
+        ) : (
+          <Item
+            text="Move to…"
+            onPress={() => {
+              setMoving(true);
+            }}
+          />
+        )}
       </div>
     </>
   );

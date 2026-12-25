@@ -22,9 +22,12 @@ export const ChangesPane = lesser((panes) => panes.ChangesPane);
 export const Comments = lesser((panes) => panes.Comments, FIELD);
 export const FeedSettings = lesser((panes) => panes.FeedSettings, FIELD);
 export const ForgotScreen = lesser((panes) => panes.ForgotScreen);
+export const FromTemplate = lesser((panes) => panes.FromTemplate, LAYOUT);
 export const HelpPane = lesser((panes) => panes.HelpPane);
 export const HistoryPane = lesser((panes) => panes.HistoryPane);
 export const ManagePane = lesser((panes) => panes.ManagePane);
+export const ListItems = lesser((panes) => panes.ListItems, LAYOUT);
+export const ListText = lesser((panes) => panes.ListText, LAYOUT);
 export const Markdown = lesser((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,

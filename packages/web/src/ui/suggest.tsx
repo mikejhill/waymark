@@ -29,6 +29,7 @@ import {
   projectIdFor,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
+import { SHOWN } from "./pick-list.js";
 
 /** What each kind is called, its sigil, and its list. */
 const KINDS: Readonly<
@@ -53,7 +54,7 @@ function choicesOf(suggestions: Suggestions | null): readonly Choice[] {
   }
   const { names, create } = suggestions;
   return [
-    ...names.map((name) => ({ name, isNew: false })),
+    ...names.slice(0, SHOWN).map((name) => ({ name, isNew: false })),
     ...(create === null ? [] : [{ name: create, isNew: true }]),
   ];
 }
@@ -65,6 +66,8 @@ function SuggestionList(props: {
   readonly choices: readonly Choice[];
   /** The active row, or -1. */
   readonly active: number;
+  /** How many names there are besides these. */
+  readonly more: number;
   readonly onChoose: (choice: Choice) => void;
 }): ReactElement {
   const { id, choices, active, onChoose } = props;
@@ -108,6 +111,9 @@ function SuggestionList(props: {
           </span>
         </button>
       ))}
+      {props.more > 0 ? (
+        <p className="hint">{String(props.more)} more. Type to find them.</p>
+      ) : null}
     </div>
   );
 }
@@ -287,6 +293,7 @@ export function useSuggesting(line: SuggestingLine): Suggesting {
         kind={suggestions.kind}
         choices={choices}
         active={active}
+        more={Math.max(0, suggestions.names.length - SHOWN)}
         onChoose={choose}
       />
     ),

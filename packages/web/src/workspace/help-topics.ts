@@ -15,6 +15,8 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     points: [
       "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
       "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
+      "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, to the list, and then the task closes.",
+      "Descriptions are written in Markdown: lists, checkboxes, links, bold, and more. Enter goes on with a list, Tab indents it, and Preview shows how it will look.",
       "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
       "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
       "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
@@ -31,7 +33,18 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "The library, in Manage, has finished and deleted tasks, history, and templates.",
       "The headings in the sidebar fold away what is under them.",
       "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
-      "Edit as text, also under More, changes a whole list line by line. Pasting several lines where you add a task adds them all.",
+      "The arrow before a section's name folds it away, for you alone.",
+      "Pasting several lines where you add a task adds them all.",
+    ],
+  },
+  {
+    id: "text",
+    title: "Editing a List as Text",
+    points: [
+      "Edit as text, under More at the top of a project or the Inbox, shows the whole list as lines. What saving will do is listed under them first.",
+      "A line that starts with a number, such as [3], is already in the list. Reword it, indent it, or move it anywhere: it stays the same task, with its comments, files, and history.",
+      "A line without a number is a new task. When a line with a number is gone, its task goes to the Trash, along with what is under it.",
+      "## starts a section, > starts a line of the description of the task above, and two spaces or Tab make a sub-task. A colon has no meaning.",
     ],
   },
   {

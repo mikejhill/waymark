@@ -27,9 +27,11 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
+import { Icon } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { NewFilter } from "./new-filter.js";
 import type { PlaceItem } from "./place-drops.js";
+import { iconOf } from "./place-icons.js";
 
 /** Link settings. */
 interface NavLinkProps {
@@ -79,8 +81,12 @@ export function NavLink(props: NavLinkProps): ReactElement {
         href={href}
         className={`nav-link${active ? " active" : ""}`}
         aria-current={active ? "page" : undefined}
+        aria-label={to.kind === "label" ? props.label : undefined}
       >
-        <span>{props.label}</span>
+        <Icon name={iconOf(to)} />
+        <span className="nav-name">
+          {to.kind === "label" ? props.label.replace(/^@/, "") : props.label}
+        </span>
         {count === 0 ? null : <span className="count">{String(count)}</span>}
       </a>
     </li>

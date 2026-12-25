@@ -1,75 +1,35 @@
 /** @file Text mode for a list: edit a project as text, or add pasted lines as tasks. */
 
-import type { ReactElement } from "react";
+import { useMemo, type ReactElement } from "react";
 
 import { parseTaskLine, type Project } from "@waymark/core";
-import {
-  inboxOf,
-  projectNamed,
-  type Command,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { projectNamed, type Command, type WorkspaceState } from "@waymark/sync";
 
 import {
   acceptsTasks,
   applyListText,
   countOf,
-  lineContextFor,
   listEntries,
-  parseListText,
-  resolveView,
+  readList,
+  rowContext,
+  writeList,
   type ActionContext,
-  type ListTarget,
-  type ResolvedView,
-  type ViewRef,
+  type ListEntry,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import type { UnfinishedText } from "./drafts.js";
 import { TextEditor } from "./text-editor.js";
 
-/** Where new rows go for a view: its defaults, or the Inbox. */
-function targetOf(view: ResolvedView, state: WorkspaceState): ListTarget {
-  return {
-    projectId: view.defaults.projectId ?? inboxOf(state)?.id ?? "",
-    sectionId: view.defaults.sectionId,
-    dueToday: view.defaults.due === "today",
-    labels: view.defaults.labels,
-  };
-}
-
-/** A project as text, in its own order and sections whatever the display options. */
-export function textOfList(
-  context: ActionContext,
-  viewRef: ViewRef,
-): UnfinishedText {
-  const source = resolveView(context.state, viewRef, context.now);
-  const entries = listEntries(source, context);
-  return {
-    kind: "edit",
-    list: source.title,
-    text: entries.map((entry) => entry.line).join("\n"),
-    entries,
-    target: targetOf(source, context.state),
-    opened: context.state,
-  };
-}
-
-/** Pasted lines to add to a view, or to the section they were pasted into. */
-export function textToAdd(
-  state: WorkspaceState,
-  view: ResolvedView,
-  text: string,
-  sectionId: string | null,
-): UnfinishedText {
-  const usual = targetOf(view, state);
-  return {
-    kind: "add",
-    list: view.title,
-    text,
-    entries: [],
-    target: sectionId === null ? usual : { ...usual, sectionId },
-    opened: state,
-  };
+/** What was in the list when its text was opened; nothing for lines to add. */
+function entriesOf({
+  kind,
+  viewRef,
+  opened,
+  openedAt,
+}: UnfinishedText): readonly ListEntry[] {
+  return kind === "add"
+    ? []
+    : listEntries(viewRef, { state: opened, now: openedAt });
 }
 
 /**
@@ -78,21 +38,24 @@ export function textToAdd(
  */
 function lostProject(
   context: ActionContext,
-  { opened, entries, target }: UnfinishedText,
+  { opened, target }: UnfinishedText,
+  entries: readonly ListEntry[],
   text: string,
 ): string | null {
-  const asShown = new Set(entries.map((entry) => entry.line.trim()));
+  const asShown = new Set(
+    entries.map((entry) => (entry.kind === "task" ? entry.text : "")),
+  );
   const named = (line: string, state: WorkspaceState): Project | null => {
     const { projectName } = parseTaskLine(
       line,
-      lineContextFor(state, context.now, [], target.projectId),
+      rowContext({ ...context, state }, target.projectId, 0),
     );
     return projectName === null
       ? null
       : (projectNamed(state, projectName, target.projectId) ?? null);
   };
-  for (const line of parseListText(text)) {
-    if (line.kind === "task" && !asShown.has(line.text)) {
+  for (const line of readList(text).lines) {
+    if (line.kind === "task" && line.depth === 0 && !asShown.has(line.text)) {
       const meant = named(line.text, opened);
       if (meant !== null && named(line.text, context.state)?.id !== meant.id) {
         return meant.name;
@@ -135,6 +98,11 @@ function destinationOf(state: WorkspaceState, command: Command): string | null {
     : projectId;
 }
 
+/** What to say of a text that was saved or added. */
+function labelOf(isEdit: boolean, list: string, added: number): string {
+  return isEdit ? `Edited ${list} as text` : `Added ${countOf(added)}`;
+}
+
 /** The text mode for a view. */
 export function ListText(props: {
   readonly unfinished: UnfinishedText;
@@ -143,37 +111,49 @@ export function ListText(props: {
 }): ReactElement {
   const controller = useController();
   const { unfinished } = props;
-  const { list, target, entries } = unfinished;
-  const editing = unfinished.kind === "edit";
+  const { list, target, kind, viewRef, opened, openedAt } = unfinished;
+  const entries = useMemo(
+    () =>
+      entriesOf({ kind, viewRef, opened, openedAt, list, target, text: null }),
+    [kind, viewRef, opened, openedAt, list, target],
+  );
+  const editing = kind === "edit";
   return (
     <TextEditor
       title={editing ? `Edit ${list} as Text` : "Add Tasks from Text"}
-      initial={unfinished.text}
+      initial={unfinished.text ?? writeList(entries)}
+      isNumbered={editing}
+      review={(text) =>
+        applyListText(controller.context(), target, entries, text)
+      }
       saveLabel={(rows) => (editing ? "Save" : `Add ${countOf(rows)}`)}
       onKeep={(text) => {
         props.onKeep({ ...unfinished, text });
       }}
       onSave={(text) => {
-        const change = applyListText(
-          controller.context(),
+        const context = controller.context();
+        const { commands, edits } = applyListText(
+          context,
           target,
           entries,
           text,
         );
-        const context = controller.context();
         const closed =
-          lostProject(context, unfinished, text) ??
-          closedTo(context.state, change.commands);
+          lostProject(context, unfinished, entries, text) ??
+          closedTo(context.state, commands);
         if (closed !== null) {
           controller.notify(
             `Not saved: a task would go to ${closed}, which takes no tasks now.`,
           );
           return false;
         }
-        const label = editing
-          ? `Edited ${list} as text`
-          : `Added ${countOf(change.added)}`;
-        return controller.run(change.commands, label);
+        const added = edits.filter(
+          (edit) => edit.kind === "added" && edit.detail !== "section",
+        ).length;
+        return (
+          commands.length === 0 ||
+          controller.run(commands, labelOf(editing, list, added))
+        );
       }}
       onClose={props.onClose}
     />

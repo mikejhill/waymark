@@ -54,7 +54,7 @@ export function base(context: ActionContext): {
 }
 
 /** Find a live section of a project by name, ignoring case; of several, the one at hand. */
-function sectionNamed(
+export function sectionNamed(
   state: WorkspaceState,
   projectId: string,
   name: string,

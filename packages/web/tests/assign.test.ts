@@ -14,6 +14,7 @@ import {
   editTaskLine,
   lineContextFor,
   listEntries,
+  writeList,
   localDate,
   mayComment,
   mayEdit,
@@ -54,12 +55,8 @@ describe("assigning", () => {
     expect(
       cellText("assignee", pack, ws.state, localDate(ws.state, ws.now)),
     ).toBe("Sam");
-    const view = resolveView(
-      ws.state,
-      { kind: "project", id: ws.projectId("Trip") },
-      ws.now,
-    );
-    const lines = listEntries(view, ws.context()).map(({ line }) => line);
+    const ref = { kind: "project", id: ws.projectId("Trip") } as const;
+    const lines = writeList(listEntries(ref, ws.context())).split("\n");
     expect(lines.filter((line) => line.includes("+Sam"))).toHaveLength(1);
   });
 

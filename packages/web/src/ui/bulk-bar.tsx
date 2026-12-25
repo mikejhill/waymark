@@ -24,6 +24,7 @@ import { DatePicker } from "./date-picker.js";
 import { Icon, type IconName } from "./icons.js";
 import { LabelPicker } from "./label-picker.js";
 import { Menu } from "./menu.js";
+import { PickList } from "./pick-list.js";
 
 /** Bulk bar settings. */
 export interface BulkBarProps {
@@ -193,8 +194,10 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         >
           {() => (
             <>
-              <Choices
+              <PickList
+                label="Find a Project"
                 items={projectChoices(state).map(({ id, name }) => [id, name])}
+                chosen={[]}
                 onChoose={(projectId) => {
                   apply((context) => bulkMove(context, marked, projectId));
                 }}

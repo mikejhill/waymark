@@ -12,13 +12,16 @@ import {
   nextSort,
   setDisplay,
   headingOf,
+  isFolded,
   topCount,
   type DisplayOptions,
   type ResolvedView,
+  type TaskGroup,
   type TaskNode,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { useIsLeaving } from "./leaving.js";
+import { SectionFold } from "./section-heading.js";
 import { Check } from "./task-row.js";
 
 /** Table settings. */
@@ -124,6 +127,15 @@ function Row(
   );
 }
 
+/** The button that folds a group away, for a group that is a section. */
+function GroupFold(props: {
+  readonly group: TaskGroup;
+  readonly state: WorkspaceState;
+}): ReactElement | null {
+  const section = props.state.section.get(props.group.sectionId ?? "");
+  return section === undefined ? null : <SectionFold section={section} />;
+}
+
 /** The table. */
 export function TaskTable(props: TaskTableProps): ReactElement {
   const { view, display, viewKey } = props;
@@ -151,14 +163,17 @@ export function TaskTable(props: TaskTableProps): ReactElement {
                 {headingOf(group, view.groups) === null ? null : (
                   <tr className="table-group" data-leg={group.key}>
                     <th scope="colgroup" colSpan={columns.length + 1}>
+                      <GroupFold group={group} state={props.state} />
                       {headingOf(group, view.groups)}{" "}
                       <span className="count">{String(topCount(group))}</span>
                     </th>
                   </tr>
                 )}
-                {group.nodes.map((node) => (
-                  <Row key={node.task.id} {...props} node={node} />
-                ))}
+                {(isFolded(props.state, group) ? [] : group.nodes).map(
+                  (node) => (
+                    <Row key={node.task.id} {...props} node={node} />
+                  ),
+                )}
               </Fragment>
             ))}
         </tbody>

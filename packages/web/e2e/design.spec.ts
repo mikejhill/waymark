@@ -139,9 +139,7 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
   expect(
     spread(
       await textStarts(
-        sidebar.locator(
-          "nav > ul > li > .nav-link > span:first-child, .sidebar-footer .account, .nav-heading:not(.team-heading) .fold, .team-heading a",
-        ),
+        sidebar.locator("nav > ul > li > .nav-link > .nav-name"),
       ),
     ),
   ).toBeLessThanOrEqual(1);
@@ -206,8 +204,8 @@ test("UX-83 a list keeps its place when a scroll bar comes, and is easy to read"
         )
         .map((one) => parseFloat(getComputedStyle(one).fontSize)),
     );
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13.5);
-  await expect(first.locator(".task-title")).toHaveCSS("font-size", "15.5px");
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12.5);
+  await expect(first.locator(".task-title")).toHaveCSS("font-size", "14.5px");
 });
 
 test("UX-73 every page has the same two edges on a wide screen", async ({

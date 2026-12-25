@@ -56,7 +56,7 @@ const FIELD_HELP: Readonly<Record<TaskField, FieldHelp>> = {
   deadline: {
     hint: "The last day it can be done, whenever you plan to do it.",
     key: "Shift D",
-    typed: "{friday}",
+    typed: "{fri}",
   },
   reminders: {
     hint: "When Waymark tells you about it.",
@@ -64,6 +64,11 @@ const FIELD_HELP: Readonly<Record<TaskField, FieldHelp>> = {
     typed: "!30m or !fri 9am",
   },
 };
+
+/** A short example of what to type for a field of a new task: "fri 9am". */
+export function typingExample(field: TaskField): string {
+  return FIELD_HELP[field].typed?.split(" or ")[0]?.split(" to ")[0] ?? "";
+}
 
 /** What a field's tooltip says: its purpose, then its key. */
 export function fieldTip(field: TaskField): string {

@@ -1,6 +1,6 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
-import type { ComponentProps, ReactElement } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { parseIsoDate, type PlainDate, type Task } from "@waymark/core";
@@ -21,6 +21,7 @@ import {
   type SwipeAction,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
+import { Icon, type IconName } from "./icons.js";
 import { useIsLeaving } from "./leaving.js";
 import { reachField } from "./reach-field.js";
 import { useTaskTouch, type SwipeSide, type TaskTouch } from "./task-touch.js";
@@ -49,7 +50,11 @@ export interface TaskRowProps {
 }
 
 /** The checkbox that completes a task: a square with a faint check, outlined in the priority paint. */
-export function Check(props: { readonly task: Task }): ReactElement | null {
+export function Check(props: {
+  readonly task: Task;
+  /** Whether Tab stops at it: not in a list, where a key completes the task the keys are on. */
+  readonly tabbable?: boolean;
+}): ReactElement | null {
   const controller = useController();
   const { task } = props;
   const leaving = useIsLeaving(task.id);
@@ -61,6 +66,7 @@ export function Check(props: { readonly task: Task }): ReactElement | null {
     <button
       type="button"
       role="checkbox"
+      tabIndex={props.tabbable === true ? undefined : -1}
       aria-checked={done}
       aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
       className={`check p${String(task.priority)}`}
@@ -82,6 +88,30 @@ export function Check(props: { readonly task: Task }): ReactElement | null {
   );
 }
 
+/** One detail under a title: an icon that says what it is, words for those who do not see it, and its value. */
+function Fact(props: {
+  readonly icon: IconName;
+  /** What it says in full, when pointed at. */
+  readonly tip: string;
+  readonly className?: string;
+  readonly before?: string;
+  readonly after?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <span className={`fact ${props.className ?? ""}`.trim()} title={props.tip}>
+      <Icon name={props.icon} />
+      {props.before === undefined ? null : (
+        <span className="visually-hidden">{props.before}</span>
+      )}
+      {props.children}
+      {props.after === undefined ? null : (
+        <span className="visually-hidden">{props.after}</span>
+      )}
+    </span>
+  );
+}
+
 /** How many comments a task has, as a meta part, or null for none. */
 function commentCount(
   state: TaskRowProps["state"],
@@ -92,9 +122,15 @@ function commentCount(
     return null;
   }
   return (
-    <span key="comments" className="comment-count">
-      {count === 1 ? "1 Comment" : `${String(count)} Comments`}
-    </span>
+    <Fact
+      key="comments"
+      className="comment-count"
+      icon="comment"
+      tip={count === 1 ? "1 comment" : `${String(count)} comments`}
+      after={count === 1 ? " Comment" : " Comments"}
+    >
+      {String(count)}
+    </Fact>
   );
 }
 
@@ -105,9 +141,14 @@ function reminderCount(task: Task): ReactElement | null {
     return null;
   }
   return (
-    <span key="reminders">
-      {count === 1 ? "1 Reminder" : `${String(count)} Reminders`}
-    </span>
+    <Fact
+      key="reminders"
+      icon="bell"
+      tip={count === 1 ? "1 reminder" : `${String(count)} reminders`}
+      after={count === 1 ? " Reminder" : " Reminders"}
+    >
+      {String(count)}
+    </Fact>
   );
 }
 
@@ -118,9 +159,15 @@ function assignee(
 ): ReactElement | null {
   const name = assigneeName(state, task);
   return name === null ? null : (
-    <span key="assignee" className="assignee">
-      +{name}
-    </span>
+    <Fact
+      key="assignee"
+      className="assignee"
+      icon="person"
+      tip={`Assigned to ${name}`}
+      before="Assignee "
+    >
+      {name}
+    </Fact>
   );
 }
 
@@ -135,20 +182,41 @@ function Meta(props: TaskRowProps): ReactElement | null {
   const due = task.due === null ? null : dates.due(task.due, today);
   const parts = [
     due === null ? null : (
-      <span key="due" className={`due tone-${due.tone}`}>
+      <Fact
+        key="due"
+        className={`due tone-${due.tone}`}
+        icon="calendar"
+        tip={due.recurring ? "Date, which repeats" : "Date"}
+      >
         {due.text}
-        {due.recurring ? " ↻" : ""}
-      </span>
+        {due.recurring ? (
+          <>
+            <span className="visually-hidden"> Repeats</span>
+            <Icon name="repeat" />
+          </>
+        ) : null}
+      </Fact>
     ),
     task.deadline === null ? null : (
-      <span key="deadline" className="deadline">
-        Deadline {dates.label(parseIsoDate(task.deadline), today)}
-      </span>
+      <Fact
+        key="deadline"
+        className="deadline"
+        icon="hourglass"
+        tip="Deadline"
+        before="Deadline "
+      >
+        {dates.label(parseIsoDate(task.deadline), today)}
+      </Fact>
     ),
     subTasks.all === 0 ? null : (
-      <span key="subtasks">
+      <Fact
+        key="subtasks"
+        icon="steps"
+        tip="Sub-tasks done"
+        before="Sub-Tasks "
+      >
         {String(subTasks.done)}/{String(subTasks.all)}
-      </span>
+      </Fact>
     ),
     assignee(state, task),
     reminderCount(task),

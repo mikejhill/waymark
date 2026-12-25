@@ -5,8 +5,12 @@ import { describe, expect, it } from "vitest";
 import { parseTaskLine, type Task, type TaskDraft } from "@waymark/core";
 
 import {
+  addLabel,
   addProject,
   addSection,
+  beginLine,
+  settle,
+  wordOffsets,
   changeDue,
   newTask,
   newTaskSoFar,
@@ -16,6 +20,8 @@ import {
   lineContextFor,
   type LineText,
   type Picks,
+  type ReadLine,
+  type Wording,
 } from "../src/workspace/index.js";
 import { INBOX } from "./fakes.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
@@ -54,21 +60,32 @@ function read(
   });
 }
 
-/** Pick a field beside a line. */
+/** What words are written with. */
+function wordingOf(ws: Workspace): Wording {
+  const { state, now } = ws.context();
+  return { state, now, context: lineContextFor(state, now, [], null) };
+}
+
+/** Reads lines as the add panel does. */
+function reader(ws: Workspace): ReadLine {
+  return (line, picks) => {
+    const draft = read(ws, line, picks);
+    return {
+      tokens: draft.tokens,
+      task: newTaskSoFar(ws.context(), draft, NO_DEFAULTS, picks),
+    };
+  };
+}
+
+/** Pick a field for a line. */
 function picked(
   ws: Workspace,
   text: string,
   change: Picks,
   picks: Picks = {},
 ): ReturnType<typeof pick> {
-  const draft = ws.draft(text);
-  return pick(
-    { text, disabled: [] },
-    (line, beside) => read(ws, line, beside).tokens,
-    picks,
-    soFar(ws, draft, picks),
-    change,
-  );
+  const line = { text, disabled: [] };
+  return pick(line, picks, change, reader(ws), wordingOf(ws));
 }
 
 describe("newTaskSoFar", () => {
@@ -135,12 +152,37 @@ describe("newTaskSoFar", () => {
 });
 
 describe("pick", () => {
-  it("takes what the line said of a field out of it", () => {
+  it("writes the value in the place where the line said another", () => {
     const { line, picks } = picked(home(), "Rake p1 the leaves", {
       priority: 3,
     });
+    expect(line.text).toBe("Rake p3 the leaves");
+    expect(picks).toEqual({});
+  });
+
+  it("writes the value at the end of a line that said nothing of it", () => {
+    const ws = home();
+    const { line, picks } = picked(ws, "Rake", {
+      projectId: ws.projectId("Home"),
+    });
+    expect(line).toMatchObject({ text: "Rake #Home ", written: [5] });
+    expect(picks).toEqual({});
+  });
+
+  it("takes the words away when the value is taken away", () => {
+    const { line } = picked(home(), "Rake tomorrow the leaves", { due: null });
     expect(line.text).toBe("Rake the leaves");
-    expect(picks).toEqual({ priority: 3 });
+  });
+
+  it("adds and takes out one label among others", () => {
+    const ws = home();
+    ws.run(addLabel(ws.context(), "yard"));
+    const more = picked(ws, "Rake @leaves today", {
+      labels: ["leaves", "yard"],
+    });
+    expect(more.line.text).toBe("Rake @leaves today @yard ");
+    const fewer = picked(ws, more.line.text, { labels: ["yard"] });
+    expect(fewer.line.text.trim()).toBe("Rake today @yard");
   });
 
   it("does not let a word count that meant nothing before the pick", () => {
@@ -157,11 +199,11 @@ describe("pick", () => {
   it("does not make a longer project name of words that come together", () => {
     const ws = home();
     ws.run(addProject(ws.context(), "Home Garden", null));
-    const { line, picks } = picked(ws, "Rake #Home p1 Garden", { priority: 3 });
+    const { line, picks } = picked(ws, "Rake #Home p1 Garden", { priority: 4 });
     expect(soFar(ws, read(ws, line, picks), picks)).toMatchObject({
       title: "Rake Garden",
       projectId: ws.projectId("Home"),
-      priority: 3,
+      priority: 4,
     });
   });
 
@@ -189,11 +231,12 @@ describe("pick", () => {
       changeDue(ws.context(), task, { kind: "day", date: "2026-12-21" }),
     );
     const { line, picks } = picked(ws, text, change);
-    expect(line.text).toBe("Call Sam");
-    expect(picks).toMatchObject({
+    expect(soFar(ws, read(ws, line, picks), picks)).toMatchObject({
+      title: "Call Sam",
       due: { date: "2026-12-21", time: "09:00" },
       durationMinutes: 30,
     });
+    expect(picks).toEqual({});
   });
 
   it("keeps the project a line named when a section of it is picked", () => {
@@ -201,22 +244,58 @@ describe("pick", () => {
     const { line, picks } = picked(ws, "Rake #Home", {
       sectionId: garden(ws),
     });
-    expect(line.text).toBe("Rake");
-    expect(picks).toEqual({
-      projectId: ws.projectId("Home"),
-      sectionId: garden(ws),
-    });
+    expect(line.text).toBe("Rake #Home /Garden ");
+    expect(picks).toEqual({});
   });
 
   it("leaves the section of the project before", () => {
     const ws = home();
-    const { picks } = picked(
-      ws,
-      "Rake",
-      { projectId: INBOX.id },
-      { projectId: ws.projectId("Home"), sectionId: garden(ws) },
+    ws.run(addProject(ws.context(), "Office", null));
+    const { line, picks } = picked(ws, "Rake #Home /Garden", {
+      projectId: ws.projectId("Office"),
+    });
+    expect(line.text.trim()).toBe("Rake #Office");
+    expect(picks).toEqual({});
+  });
+
+  it("keeps beside the line what no words can say", () => {
+    const ws = home();
+    ws.run(addProject(ws.context(), "Home", null));
+    const twins = [...ws.state.project.values()].filter(
+      ({ name }) => name === "Home",
     );
-    expect(picks).toEqual({ projectId: INBOX.id, sectionId: null });
+    const results = twins.map(({ id }) => {
+      const { line, picks } = picked(ws, "Rake", { projectId: id });
+      return soFar(ws, read(ws, line, picks), picks).projectId;
+    });
+    expect(results).toEqual(twins.map(({ id }) => id));
+  });
+});
+
+describe("beginLine", () => {
+  it("says the place, day, and labels a view gives", () => {
+    const ws = home();
+    const given = newTaskSoFar(
+      ws.context(),
+      ws.draft(""),
+      {
+        projectId: ws.projectId("Home"),
+        sectionId: garden(ws),
+        due: "today",
+        labels: ["chores"],
+      },
+      {},
+    );
+    const { line, picks } = beginLine(reader(ws), given, wordingOf(ws));
+    expect(line.text).toBe(" today #Home /Garden @chores ");
+    expect(picks).toEqual({});
+  });
+
+  it("names the Inbox too", () => {
+    const ws = home();
+    const given = newTaskSoFar(ws.context(), ws.draft(""), NO_DEFAULTS, {});
+    const { line } = beginLine(reader(ws), given, wordingOf(ws));
+    expect(line.text).toBe(" #Inbox ");
   });
 });
 
@@ -229,6 +308,7 @@ describe("without", () => {
     expect(without({ text, disabled: [8] }, taken)).toEqual({
       text: "Read Monday Memo",
       disabled: [5],
+      written: [],
     });
   });
 });
@@ -281,5 +361,72 @@ describe("newTask", () => {
       projectId: INBOX.id,
       sectionId: null,
     });
+  });
+});
+
+describe("settle", () => {
+  /** What stays of a line whose picked words are between brackets, once something is typed. */
+  const left = (marked: string, typing = false): string => {
+    const ws = home();
+    ws.run(addProject(ws.context(), "Office", null));
+    const written: number[] = [];
+    let text = "";
+    for (const part of marked.split(/(\[[^\]]*\])/)) {
+      const words = part.replace(/^\[|\]$/g, "");
+      if (words !== part) {
+        written.push(...wordOffsets({ start: text.length, text: words }));
+      }
+      text += words;
+    }
+    const line = { text, disabled: [], written };
+    const caret = typing ? text.indexOf(" today") : undefined;
+    return settle(line, (each) => read(ws, each, {}).tokens, caret).line.text;
+  };
+
+  it("lets a typed value take the place of the one a page gave", () => {
+    expect(left("Call Sam fri [today] ")).toBe("Call Sam fri ");
+    expect(left("[tomorrow] Call Sam today")).toBe("Call Sam today");
+    expect(left("Rake p1 [p3]")).toBe("Rake p1 ");
+  });
+
+  it("waits while a word that would count is being typed", () => {
+    expect(left("Buy fri [today] ", true)).toBe("Buy fri today ");
+  });
+
+  it("keeps the picked day for a time typed beside it, or apart from it", () => {
+    expect(left("Call Sam [tomorrow] at 5pm")).toBe("Call Sam tomorrow at 5pm");
+    expect(left("Call at 5pm with Sam [tomorrow] ")).toBe(
+      "Call at 5pm tomorrow with Sam ",
+    );
+  });
+
+  it("lets a day typed after that time take the place of the picked one", () => {
+    expect(left("Call Sam [tomorrow] at 5pm friday ")).toBe(
+      "Call Sam at 5pm friday ",
+    );
+  });
+
+  it("leaves the caret between the same words", () => {
+    const ws = home();
+    const text = "Call at 5pm w fri #Home";
+    const line = { text, disabled: [], written: [14] };
+    const { line: next, caret } = settle(
+      line,
+      (each) => read(ws, each, {}).tokens,
+      13,
+    );
+    expect(next.text).toBe("Call at 5pm fri w #Home");
+    expect(next.written).toEqual([12]);
+    expect(next.text.slice(0, caret)).toBe("Call at 5pm fri w");
+  });
+
+  it("takes the section along with its project", () => {
+    expect(left("Rake #Office [#Home] [/Garden] ")).toBe("Rake #Office ");
+  });
+
+  it("keeps what stands beside other values, and what nobody replaced", () => {
+    expect(left("Rake @leaves [@yard] [today]")).toBe(
+      "Rake @leaves @yard today",
+    );
   });
 });

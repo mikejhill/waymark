@@ -33,9 +33,14 @@ import { InlineInput } from "./inline-input.js";
 import { MarkedQuery } from "./marked-query.js";
 import type { UnfinishedText } from "./drafts.js";
 import { Calendar } from "./later-calendar.js";
-import { Comments, TaskTable, TrashedThings } from "./later-panes.js";
-import { ListText, textOfList, textToAdd } from "./list-text.js";
-import { FromTemplate } from "./list-menu.js";
+import {
+  Comments,
+  ListText,
+  TaskTable,
+  TrashedThings,
+  FromTemplate,
+} from "./later-panes.js";
+import { textOfList, textToAdd } from "./begin-text.js";
 import { emptyMessage, Groups } from "./groups.js";
 import { TeamFolders } from "./team-actions.js";
 import { ViewActions } from "./view-actions.js";
@@ -412,7 +417,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
           {...props}
           onPasteLines={(pasted, sectionId) => {
             if (unfinished === null) {
-              open(textToAdd(state, view, pasted, sectionId));
+              open(textToAdd(props, pasted, sectionId));
             } else {
               controller.notify(UNFINISHED);
             }

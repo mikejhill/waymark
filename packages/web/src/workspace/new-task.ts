@@ -1,8 +1,11 @@
 /** @file A task while it is being added: what its line says, what was picked beside it, and its sub-tasks (P1). */
 
 import {
+  formatDue,
+  formatReminder,
   offsetsAfterEdit,
   parseTaskLine,
+  type LineContext,
   type LineToken,
   type Task,
   type TaskDraft,
@@ -17,6 +20,8 @@ import {
   type AddDefaults,
   type Command,
 } from "@waymark/sync";
+
+import { wordsFor } from "./say.js";
 
 /** Fields picked by hand. One that is not there follows the line, and then the view. */
 export type Picks = {
@@ -224,6 +229,8 @@ function fieldsOf(change: Picks): (keyof Picks)[] {
 export interface LineText {
   readonly text: string;
   readonly disabled: readonly number[];
+  /** Where the words begin that picking a field wrote, rather than someone typing. */
+  readonly written?: readonly number[];
 }
 
 /** Take parts out of a line, with the space after each. */
@@ -233,18 +240,16 @@ export function without(
 ): LineText {
   return [...tokens]
     .sort((a, b) => b.start - a.start)
-    .reduce(({ text, disabled }, { start, end }): LineText => {
+    .reduce(({ text, disabled, written = [] }, { start, end }): LineText => {
       const before = text.slice(0, start);
       const after = text.slice(end).trimStart();
       const next = after === "" ? before.trimEnd() : `${before}${after}`;
+      const moved = (offsets: readonly number[]): readonly number[] =>
+        offsetsAfterEdit(text, next, Math.min(start, next.length), offsets);
       return {
         text: next,
-        disabled: offsetsAfterEdit(
-          text,
-          next,
-          Math.min(start, next.length),
-          disabled,
-        ),
+        disabled: moved(disabled),
+        written: moved(written),
       };
     }, line);
 }
@@ -257,8 +262,14 @@ export function wordOffsets({
   return [...text.matchAll(/[^\s,]+/g)].map((word) => start + word.index);
 }
 
+/** What a line says with some fields picked beside it, and the task it makes with them. */
+export interface LineReading {
+  readonly tokens: readonly LineToken[];
+  readonly task: Task | null;
+}
+
 /** Reads a line with what is picked beside it. */
-export type ReadLine = (line: LineText, picks: Picks) => readonly LineToken[];
+export type ReadLine = (line: LineText, picks: Picks) => LineReading;
 
 /** Take parts out of a line. Its words that meant nothing beside them still do not, whatever they are next to now. */
 function withoutParts(
@@ -289,33 +300,335 @@ function withoutParts(
   return next;
 }
 
+/** Whether two tasks that are being added say the same. */
+function saysTheSame(a: Task | null, b: Task | null): boolean {
+  const said = (task: Task | null): string =>
+    JSON.stringify(
+      task === null
+        ? null
+        : [
+            task.title,
+            task.projectId,
+            task.sectionId,
+            task.assigneeId ?? null,
+            task.priority,
+            [...task.labels].sort(),
+            task.due === null ? null : formatDue(task.due),
+            task.durationMinutes,
+            task.deadline,
+            (task.reminders ?? []).map((each) => formatReminder(each)).sort(),
+          ],
+    );
+  return said(a) === said(b);
+}
+
+/** Put words in place of a stretch of a line; the offsets after it move along. */
+function spliced(
+  { text, disabled, written = [] }: LineText,
+  start: number,
+  end: number,
+  words: string,
+): Required<LineText> {
+  const shift = words.length - (end - start);
+  const moved = (offsets: readonly number[]): readonly number[] =>
+    offsets
+      .filter((offset) => offset < start || offset >= end)
+      .map((offset) => (offset >= end ? offset + shift : offset));
+  return {
+    text: `${text.slice(0, start)}${words}${text.slice(end)}`,
+    disabled: moved(disabled),
+    written: [...moved(written), ...wordOffsets({ start, text: words })],
+  };
+}
+
+/** The order the words of new parts are added in. */
+const ORDER: readonly TokenKind[] = [
+  "due",
+  "duration",
+  "deadline",
+  "reminder",
+  "priority",
+  "project",
+  "section",
+  "assignee",
+  "label",
+];
+
+/** A line with other words for some of what it says: in the place of the old ones, or at the end. */
+function rewritten(
+  line: LineText,
+  tokens: readonly LineToken[],
+  kinds: ReadonlySet<TokenKind>,
+  words: Readonly<Record<TokenKind, readonly string[]>>,
+): LineText {
+  const left = new Map(ORDER.map((kind) => [kind, [...words[kind]]]));
+  const take = (kind: TokenKind, word: string | undefined): string => {
+    const rest = left.get(kind) ?? [];
+    const at = word === undefined ? 0 : rest.indexOf(word);
+    return at === -1 ? "" : (rest.splice(at, 1)[0] ?? "");
+  };
+  const mine = tokens.filter(({ kind }) => kinds.has(kind));
+  // What is there already stays; only then does a new value take an old one's place.
+  const stays = new Map(
+    mine.map((token) => [token, take(token.kind, token.text)]),
+  );
+  const isMany = (kind: TokenKind): boolean =>
+    kind === "label" || kind === "reminder";
+  const inPlace = mine
+    .map((token) => ({
+      ...token,
+      words:
+        stays.get(token) !== "" || isMany(token.kind)
+          ? (stays.get(token) ?? "")
+          : take(token.kind, undefined),
+    }))
+    .filter(({ text, words: next }) => next !== text)
+    .sort((a, b) => b.start - a.start)
+    .reduce(
+      (next, { start, end, words: word }) =>
+        word === ""
+          ? { ...next, ...gapless(next, start, end) }
+          : spliced(next, start, end, word),
+      line,
+    );
+  return ORDER.filter((kind) => kinds.has(kind))
+    .flatMap((kind) => left.get(kind) ?? [])
+    .reduce((next, word) => {
+      const from = next.text.trimEnd().length;
+      const begun = spliced(next, from, next.text.length, "  ");
+      const kept = { ...begun, written: next.written ?? [] };
+      return spliced(kept, from + 1, from + 1, word);
+    }, inPlace);
+}
+
+/** Take a stretch out of a line with the space after it. */
+function gapless(line: LineText, start: number, end: number): LineText {
+  const space = /^\s*/.exec(line.text.slice(end))?.[0].length ?? 0;
+  return spliced(line, start, end + space, "");
+}
+
+/** Kinds of parts of which a line has one at most. */
+const SINGLE: ReadonlySet<TokenKind> = new Set([
+  "due",
+  "duration",
+  "deadline",
+  "priority",
+  "project",
+  "section",
+  "assignee",
+]);
+
+/** A typed time that a picked day goes with, though they stand apart, or undefined. */
+function timeFor(
+  line: LineText,
+  day: LineToken,
+  read: (line: LineText) => readonly LineToken[],
+): LineToken | undefined {
+  const typed = read({
+    ...line,
+    disabled: [...line.disabled, ...wordOffsets(day)],
+  }).find(({ kind }) => kind === "due");
+  if (typed === undefined) {
+    return undefined;
+  }
+  const text = `${typed.text} ${day.text}`;
+  const [both] = read({ text, disabled: [] });
+  return both?.kind === "due" && both.text === text ? typed : undefined;
+}
+
 /**
- * Set a field by hand. What the line said of it goes, so that there is one answer, and what it
- * said along with it is kept.
+ * The words that a pick or a page wrote, and that something typed since says otherwise: what
+ * someone types counts.
+ * @param caret - Where someone is typing. A word that ends there may go on: "fri" can become "fries".
+ */
+export function overridden(
+  line: LineText,
+  read: (line: LineText) => readonly LineToken[],
+  caret?: number,
+): readonly LineToken[] {
+  const written = new Set(line.written);
+  if (written.size === 0) {
+    return [];
+  }
+  const readWithout = (offsets: readonly number[]): readonly LineToken[] =>
+    read({ ...line, disabled: [...line.disabled, ...offsets] });
+  const typed = wordOffsets({ start: 0, text: line.text }).filter(
+    (offset) => !written.has(offset),
+  );
+  const own = readWithout(typed).filter((token) => written.has(token.start));
+  // "at 5pm" typed beside a picked "tomorrow" is one time with it, until a day is typed too.
+  const whole = read(line);
+  const isShared = (token: LineToken): boolean =>
+    whole.some(
+      (each) =>
+        each.kind === token.kind &&
+        each.start <= token.start &&
+        each.end >= token.end &&
+        wordOffsets(each).some((offset) => !written.has(offset)),
+    ) && timeFor(line, token, read) !== undefined;
+  const gone = own.filter(
+    (token) =>
+      SINGLE.has(token.kind) &&
+      !isShared(token) &&
+      readWithout(wordOffsets(token)).some(
+        ({ kind, start, end }) =>
+          kind === token.kind && !written.has(start) && end !== caret,
+      ),
+  );
+  // Another project has other sections and other people.
+  return gone.some(({ kind }) => kind === "project")
+    ? own.filter(
+        (token) =>
+          gone.includes(token) ||
+          token.kind === "section" ||
+          token.kind === "assignee",
+      )
+    : gone;
+}
+
+/** A line without some of its parts, each with the space after it, and with what is around them as it was. */
+export function cutOut(
+  line: LineText,
+  tokens: readonly LineToken[],
+): Required<LineText> {
+  return [...tokens]
+    .sort((a, b) => b.start - a.start)
+    .reduce(
+      (next, { start, end }) => ({
+        written: [],
+        ...gapless(next, start, end),
+      }),
+      { written: [], ...line },
+    );
+}
+
+/**
+ * A line in which what was typed counts: the words it says otherwise are gone, and a picked day
+ * stands beside a time typed for it.
+ * @param caret - Where someone is typing, which stays between the same words.
+ */
+export function settle(
+  line: LineText,
+  read: (line: LineText) => readonly LineToken[],
+  caret?: number,
+): { readonly line: Required<LineText>; readonly caret: number } {
+  // The end is of use while there is no caret, and a day needs no waiting for its time.
+  const all = overridden(line, read);
+  const day = all.find(({ kind }) => kind === "due");
+  const time = day && timeFor(line, day, read);
+  const gone = overridden(line, read, caret).filter((token) =>
+    time === undefined ? true : token.start !== day?.start,
+  );
+  const cut = time === undefined || day === undefined ? gone : [...gone, day];
+  const at = caret ?? line.text.length;
+  const before = (offset: number): number =>
+    cutOut(
+      { text: line.text.slice(0, offset), disabled: [] },
+      cut.filter(({ end }) => end <= offset),
+    ).text.length;
+  const settled = cutOut(line, cut);
+  if (time === undefined || day === undefined) {
+    return { line: settled, caret: before(at) };
+  }
+  const to = before(time.end);
+  return {
+    line: spliced(settled, to, to, ` ${day.text}`),
+    caret: before(at) + (before(at) > to ? day.text.length + 1 : 0),
+  };
+}
+
+/** What to write a pick with: the names there are, and how a line is read. */
+export interface Wording {
+  readonly state: ActionContext["state"];
+  readonly now: Date;
+  readonly context: LineContext;
+}
+
+/**
+ * Set a field by hand. The line says it from then on, in the place where it said something else,
+ * or at its end, so that the line and its fields always agree. What no words can say, such as
+ * the second of two projects with one name, is kept beside the line instead.
  */
 export function pick(
   line: LineText,
-  read: ReadLine,
   picks: Picks,
-  soFar: Task,
   change: Picks,
+  read: ReadLine,
+  wording: Wording,
 ): { readonly line: LineText; readonly picks: Picks } {
+  const before = read(line, picks);
+  const { tokens } = before;
   const fields = fieldsOf(change);
   const kinds = new Set(fields.flatMap((field) => SAID_BY[field]));
   const kept = fields
     .flatMap((field) => TOGETHER[field] ?? [])
-    .reduce<Picks>((all, field) => ({ ...all, [field]: soFar[field] }), {});
+    .reduce<Picks>(
+      (all, field) => ({ ...all, [field]: before.task?.[field] }),
+      {},
+    );
   // Another project has other sections and other people.
   const moved: Picks =
     change.projectId === undefined ? {} : { sectionId: null };
   const next = { ...picks, ...kept, ...moved, ...change };
-  return {
+  const beside = {
     line: withoutParts(
       line,
-      read(line, picks),
+      tokens,
       ({ kind }) => kinds.has(kind),
-      (each) => read(each, next),
+      (each) => read(each, next).tokens,
     ),
     picks: next,
   };
+  const { task: wanted } = read(beside.line, next);
+  if (wanted === null) {
+    return beside;
+  }
+  const words = wordsFor(wording, wanted, wording.context);
+  const without = (names: readonly (keyof Picks)[]): Picks =>
+    Object.fromEntries(
+      Object.entries(picks).filter(
+        ([name]) => isPickable(name) && !names.includes(name),
+      ),
+    );
+  const all = [...fields, ...fields.flatMap((field) => TOGETHER[field] ?? [])];
+  // The project is only named where the line named it, unless it takes that to say the section.
+  const isNamed = tokens.some(({ kind }) => kind === "project");
+  const few = new Set(
+    [...kinds].filter(
+      (kind) => kind !== "project" || isNamed || change.projectId !== undefined,
+    ),
+  );
+  for (const some of [few, kinds]) {
+    for (const from of [line, beside.line]) {
+      const said = rewritten(from, from === line ? tokens : [], some, words);
+      const rest = without(all);
+      if (saysTheSame(read(said, rest).task, wanted)) {
+        return { line: said, picks: rest };
+      }
+    }
+  }
+  return beside;
+}
+
+/** The line a new task starts with where a view gives it a place, a day, or labels: it says all of them. */
+export function beginLine(
+  read: ReadLine,
+  given: Task | null,
+  wording: Wording,
+): { readonly line: LineText; readonly picks: Picks } {
+  const empty = { line: { text: "", disabled: [] }, picks: {} };
+  if (given === null) {
+    return empty;
+  }
+  const { projectId, sectionId, due, labels } = given;
+  const begun = [
+    ...(due === null ? [] : [{ due }]),
+    { projectId },
+    ...(sectionId === null ? [] : [{ sectionId }]),
+    ...(labels.length === 0 ? [] : [{ labels }]),
+  ].reduce<ReturnType<typeof pick>>(
+    ({ line, picks }, change) => pick(line, picks, change, read, wording),
+    empty,
+  );
+  return begun;
 }

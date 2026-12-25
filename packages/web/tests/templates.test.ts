@@ -48,16 +48,13 @@ function onlyTemplate(space: Workspace): Template {
 /** A project with a section, sub-tasks, and dates. */
 function trip(): { space: Workspace; projectId: string } {
   const space = new Workspace();
-  const rows = rowsFromText(
-    [],
-    `Look at the map in 3 days
-Before:
+  const rows = rowsFromText(`Look at the map in 3 days
+## Before
 Pack in 5 days at 9am {in 6 days} p1 @bag
   Socks
 Water the plants every mon
-After:
-Wash up in 10 days`,
-  );
+## After
+Wash up in 10 days`);
   const { projectId, commands } = startFromTemplate(space.context(), rows, {
     name: "Trip",
     start: "2026-12-17",
@@ -91,7 +88,7 @@ describe("starting from a template", () => {
   it("adds to a project under way, in the sections it already has", () => {
     const space = new Workspace();
     space.run(addSection(space.context(), "inbox", "Before"));
-    const rows = rowsFromText([], "BEFORE:\nPack\nAfter:\nRest tomorrow");
+    const rows = rowsFromText("## BEFORE\nPack\n## After\nRest tomorrow");
     space.run(addFromTemplate(space.context(), "inbox", rows, "2027-01-31"));
     expect(outline(space.state, "inbox")).toEqual([
       "Before:",
@@ -131,11 +128,11 @@ describe("saving a template", () => {
     space.run(saveAsTemplate(space.context(), projectId, "Trip"));
     expect(templateText(onlyTemplate(space).rows)).toBe(
       `Look at the map today
-Before:
+## Before
 Pack in 2 days at 9am {in 3 days} p1 @bag
   Socks
 Water the plants every mon
-After:`,
+## After`,
     );
   });
 
@@ -178,7 +175,6 @@ After:`,
     const started = startFromTemplate(
       space.context(),
       rowsFromText(
-        [],
         "Pay in 5 days {today}\nWater every day {in 2 days}\nRenew in 1500 days",
       ),
       { name: "Plan", start: "2026-12-18", teamId: null },
@@ -219,7 +215,7 @@ describe("CSV files", () => {
     const space = new Workspace();
     const { commands, projectId } = startFromTemplate(
       space.context(),
-      rowsFromText([], "a\n  b\n    c\n      d\n        e\n          f"),
+      rowsFromText("a\n  b\n    c\n      d\n        e\n          f"),
       { name: "Deep", start: "2026-12-18", teamId: null },
     );
     space.run(commands);
