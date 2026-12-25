@@ -17,13 +17,12 @@ import {
 
 /** A text whose selection is between two bars, or whose caret is at one. */
 function at(marked: string): Selection {
-  const start = marked.indexOf("|");
-  const rest = marked.replace("|", "");
-  const second = rest.indexOf("|");
+  const [before = "", chosen = "", after] = marked.split("|");
+  const start = before.length;
   return {
-    text: rest.replace("|", ""),
+    text: `${before}${chosen}${after ?? ""}`,
     start,
-    end: second === -1 ? start : second,
+    end: after === undefined ? start : start + chosen.length,
   };
 }
 
