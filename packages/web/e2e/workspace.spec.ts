@@ -5061,9 +5061,16 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
   await field.fill("settings");
   const settings = group("Settings").getByRole("listitem");
   await expect(settings).toHaveCount(6);
-  for (let step = 0; step < 5; step += 1) {
+  // Tasks of other tests may stand above, so go down to the row itself.
+  const chosen = search.locator("[aria-current=true]");
+  const rows = await search.getByRole("listitem").count();
+  for (let step = 0; step < rows; step += 1) {
+    if ((await chosen.textContent()) === "Show all 7") {
+      break;
+    }
     await page.keyboard.press("ArrowDown");
   }
+  await expect(chosen).toHaveText("Show all 7");
   await page.keyboard.press("Enter");
   await expect(settings).toHaveCount(7);
   await page.keyboard.press("Enter");
