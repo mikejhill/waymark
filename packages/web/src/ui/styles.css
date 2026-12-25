@@ -1580,6 +1580,7 @@ button.capture-add {
 .picks-end {
   display: inline-flex;
   align-items: center;
+  margin-block: -4px;
   margin-inline-start: auto;
 }
 
@@ -1598,7 +1599,7 @@ button.capture-add {
   }
 
   .picks-end .icon-button {
-    width: 34px;
+    width: 32px;
     min-width: 0;
     padding: 0;
   }
@@ -2897,7 +2898,7 @@ button.day[aria-pressed="true"] {
 
 .palette,
 .quick-add {
-  width: min(620px, 92vw);
+  width: min(700px, 92vw);
   background: var(--card);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
