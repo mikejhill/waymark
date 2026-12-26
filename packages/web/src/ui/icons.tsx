@@ -70,3 +70,13 @@ export function Icon(props: { readonly name: IconName }): ReactElement {
     </svg>
   );
 }
+
+/** The mark that says whether what is under a heading shows. */
+export function FoldMark(props: { readonly folded: boolean }): ReactElement {
+  return (
+    <span
+      className={`fold-mark${props.folded ? " folded" : ""}`}
+      aria-hidden="true"
+    />
+  );
+}

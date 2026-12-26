@@ -152,10 +152,10 @@ export function offerToTeam(
   return [updateCommand(context, { kind, id, changes: { teamId } })];
 }
 
-/** Commands folding or unfolding a team or folder in the legend, or a section in its project, for the user alone. */
+/** Commands folding or unfolding a team or folder in the sidebar, for the user alone. */
 export function toggleFold(
   context: ActionContext,
-  kind: "team" | "folder" | "section",
+  kind: "team" | "folder",
   id: string,
 ): Command[] {
   const collapsed = context.state[kind].get(id)?.collapsed !== true;

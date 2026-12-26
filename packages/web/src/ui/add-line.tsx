@@ -49,11 +49,15 @@ export function AddLine(
   const controller = useController();
   const { view, state, now, section, inputRef, onCancel } = props;
   const key = draftKey(props.viewRef, section);
-  const { projectId } = view.defaults;
   const defaults =
     section === undefined
       ? view.defaults
-      : { ...view.defaults, sectionId: section.id };
+      : {
+          ...view.defaults,
+          projectId: section.projectId,
+          sectionId: section.id,
+        };
+  const { projectId } = defaults;
   const context = useMemo(
     () => lineContextFor(state, now, [], projectId),
     [state, now, projectId],

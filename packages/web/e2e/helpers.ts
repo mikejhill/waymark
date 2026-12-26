@@ -182,6 +182,8 @@ export async function swipe(
   await target.evaluate((element) => {
     element.scrollIntoView({ block: "center" });
   });
+  // Rows slide up when one leaves the list; a finger waits for them to be still.
+  await target.hover({ trial: true });
   const box = await target.boundingBox();
   const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
   const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;

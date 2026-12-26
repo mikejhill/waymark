@@ -1,6 +1,6 @@
 /** @file A view as a table: one row per task and the columns chosen in the Display menu. */
 
-import { Fragment, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import type { Column, PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -12,7 +12,6 @@ import {
   nextSort,
   setDisplay,
   headingOf,
-  isFolded,
   topCount,
   type DisplayOptions,
   type ResolvedView,
@@ -21,8 +20,9 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { useIsLeaving } from "./leaving.js";
-import { SectionFold, useSectionStop } from "./section-heading.js";
-import { Check } from "./task-row.js";
+import { GroupFold, GroupName, useHeadingStop } from "./section-heading.js";
+import { isGroupShown } from "./section-keys.js";
+import { Check, TaskFold } from "./task-row.js";
 
 /** Table settings. */
 export interface TaskTableProps {
@@ -80,7 +80,7 @@ function Row(
   props: TaskTableProps & { readonly node: TaskNode },
 ): ReactElement {
   const controller = useController();
-  const { task, depth } = props.node;
+  const { task, depth, isParent } = props.node;
   const selected = task.id === props.selectedId;
   const marked = props.marked.has(task.id);
   const leaving = useIsLeaving(task.id);
@@ -113,6 +113,7 @@ function Row(
               <span className="visually-hidden">, selected</span>
             ) : null}
           </button>
+          <TaskFold task={task} isParent={isParent} />
         </div>
       </th>
       {props.display.columns.map((column) => (
@@ -127,24 +128,52 @@ function Row(
   );
 }
 
-/** The row with a group's name; that of a section folds it, and the keys stop at it. */
+/** The row with a group's name, which folds it and which the keys stop at. */
 function GroupRow(props: {
   readonly group: TaskGroup;
-  /** What it is under; null for the only group there is, which has no row. */
-  readonly title: string | null;
+  readonly title: string;
   readonly span: number;
   readonly state: WorkspaceState;
-}): ReactElement | null {
+}): ReactElement {
   const { group, title, span, state } = props;
-  const section = state.section.get(group.sectionId ?? "");
-  const stop = useSectionStop(section, state);
-  return title === null ? null : (
-    <tr className="table-group" data-leg={group.key} {...stop}>
+  const stop = useHeadingStop(group, state);
+  const place = group.within === undefined ? "" : " within";
+  return (
+    <tr className={`table-group${place}`} data-leg={group.key} {...stop}>
       <th scope="colgroup" colSpan={span}>
-        {section === undefined ? null : <SectionFold section={section} />}
-        {title} <span className="count">{String(topCount(group))}</span>
+        <GroupFold group={group} title={title} />
+        {group.projectId === undefined ? (
+          title
+        ) : (
+          <GroupName group={group} title={title} state={state} />
+        )}{" "}
+        <span className="count">{String(group.count ?? topCount(group))}</span>
       </th>
     </tr>
+  );
+}
+
+/** A group: the row with its name, and its tasks. */
+function Group(
+  props: TaskTableProps & { readonly group: TaskGroup },
+): ReactElement {
+  const { group } = props;
+  const title = headingOf(group, props.view.groups);
+  const nodes = group.fold?.folded === true ? [] : group.nodes;
+  return (
+    <>
+      {title === null ? null : (
+        <GroupRow
+          group={group}
+          title={title}
+          span={props.display.columns.length + 1}
+          state={props.state}
+        />
+      )}
+      {nodes.map((node) => (
+        <Row key={node.task.id} {...props} node={node} />
+      ))}
+    </>
   );
 }
 
@@ -169,21 +198,9 @@ export function TaskTable(props: TaskTableProps): ReactElement {
         </thead>
         <tbody>
           {view.groups
-            .filter((group) => group.nodes.length > 0)
+            .filter((group) => isGroupShown(group, "table"))
             .map((group) => (
-              <Fragment key={group.key}>
-                <GroupRow
-                  group={group}
-                  title={headingOf(group, view.groups)}
-                  span={columns.length + 1}
-                  state={props.state}
-                />
-                {(isFolded(props.state, group) ? [] : group.nodes).map(
-                  (node) => (
-                    <Row key={node.task.id} {...props} node={node} />
-                  ),
-                )}
-              </Fragment>
+              <Group key={group.key} {...props} group={group} />
             ))}
         </tbody>
       </table>

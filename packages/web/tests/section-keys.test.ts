@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 import { stopsIn } from "../src/ui/section-keys.js";
 import {
   addSection,
+  foldAway,
+  foldGroup,
   newTask,
   resolveView,
-  toggleFold,
+  type ResolvedView,
 } from "../src/workspace/index.js";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
 
@@ -29,20 +31,29 @@ function sail(): Workspace {
   return ws;
 }
 
+/** The Inbox as a list shows it. */
+function inboxOf(ws: Workspace): ResolvedView {
+  const { state, now } = ws.context();
+  return foldAway(
+    resolveView(state, { kind: "builtin", id: "inbox" }, now),
+    state,
+    "inbox",
+  );
+}
+
 /** The stops by name. */
 function names(ws: Workspace, layout: "list" | "board" | "table"): string[] {
-  const { state, now } = ws.context();
-  const view = resolveView(state, { kind: "builtin", id: "inbox" }, now);
-  return stopsIn(view, state, layout).map((stop) =>
+  return stopsIn(inboxOf(ws), layout).map((stop) =>
     stop.kind === "task"
       ? stop.task.title
-      : `/${state.section.get(stop.id)?.name ?? ""}`,
+      : `/${stop.group.title ?? "No Section"}`,
   );
 }
 
 describe("stopsIn", () => {
-  it("stops at each section before its tasks, empty ones too", () => {
+  it("stops at each heading before its tasks, empty ones too", () => {
     expect(names(sail(), "list")).toEqual([
+      "/No Section",
       "Sweep",
       "/Jibs",
       "Patch",
@@ -51,15 +62,23 @@ describe("stopsIn", () => {
   });
 
   it("leaves out what a table does not show", () => {
-    expect(names(sail(), "table")).toEqual(["Sweep", "/Jibs", "Patch"]);
+    expect(names(sail(), "table")).toEqual([
+      "/No Section",
+      "Sweep",
+      "/Jibs",
+      "Patch",
+    ]);
   });
 
   it("passes over folded tasks", () => {
     const ws = sail();
-    const id =
-      [...ws.state.section.values()].find(({ name }) => name === "Jibs")?.id ??
-      "";
-    ws.run(toggleFold(ws.context(), "section", id));
-    expect(names(ws, "list")).toEqual(["Sweep", "/Jibs", "/Spare"]);
+    const jibs = inboxOf(ws).groups.filter(({ title }) => title === "Jibs");
+    ws.run(jibs.flatMap((group) => foldGroup(ws.context(), group, true)));
+    expect(names(ws, "list")).toEqual([
+      "/No Section",
+      "Sweep",
+      "/Jibs",
+      "/Spare",
+    ]);
   });
 });

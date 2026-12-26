@@ -42,6 +42,7 @@ import {
 } from "./later-panes.js";
 import { textOfList, textToAdd } from "./begin-text.js";
 import { emptyMessage, Groups } from "./groups.js";
+import { isGroupShown } from "./section-keys.js";
 import { TeamFolders } from "./team-actions.js";
 import { ViewActions } from "./view-actions.js";
 
@@ -203,7 +204,8 @@ function ViewTasks(
         addLine={addLine}
         sectionEnd={(id) => {
           const section = state.section.get(id);
-          return takes && section !== undefined ? (
+          return section !== undefined &&
+            acceptsTasks(state, section.projectId) ? (
             <AddToSection {...place} section={section} />
           ) : null;
         }}
@@ -241,7 +243,7 @@ function WideLayout(
       />
     );
   }
-  return view.groups.every((group) => group.nodes.length === 0) ? (
+  return !view.groups.some((group) => isGroupShown(group, "table")) ? (
     <p className="empty">
       {emptyMessage(viewRef, takesTasks(state, viewRef, view))}
     </p>

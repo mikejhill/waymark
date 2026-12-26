@@ -14,6 +14,7 @@ import {
   type Priority,
   type Project,
   type QueryNode,
+  type Section,
   type Task,
   searchParts,
 } from "@waymark/core";
@@ -125,6 +126,8 @@ export function isRecord(ref: ViewRef): ref is RecordRef {
 export interface TaskNode {
   readonly task: Task;
   readonly depth: number;
+  /** Whether sub-tasks come after it in the tree, or would if it were not folded. */
+  readonly isParent?: boolean;
 }
 
 /** A titled group of tasks. */
@@ -136,6 +139,20 @@ export interface TaskGroup {
   readonly nodes: readonly TaskNode[];
   /** What dropping a task into this group changes; absent where a drop means nothing. */
   readonly drop?: DropTarget;
+  /** The project a heading stands for, among others in the view. */
+  readonly projectId?: string;
+  /** The key of the project's group that a section is under, where a view has several projects. */
+  readonly within?: string;
+  /** How many tasks are under the heading, also in what is under it. */
+  readonly count?: number;
+  /** Whether it is folded away and where that is kept; absent when it cannot be. */
+  readonly fold?: {
+    readonly place: {
+      readonly kind: "section" | "project" | "named";
+      readonly id: string;
+    };
+    readonly folded: boolean;
+  };
 }
 
 /** What a group stands for when a task is dragged into it. */
@@ -272,7 +289,7 @@ export function findTasks(
     .map(({ task }) => task);
 }
 
-/** Order tasks as a tree: each parent followed by its sub-tasks, by manual order. */
+/** Order tasks as a tree: each parent followed by its sub-tasks, by manual order, also when it is folded. */
 function asTree(tasks: readonly Task[]): TaskNode[] {
   const ids = new Set(tasks.map((task) => task.id));
   const children = new Map<string | null, Task[]>();
@@ -284,10 +301,8 @@ function asTree(tasks: readonly Task[]): TaskNode[] {
   const nodes: TaskNode[] = [];
   const visit = (parent: string | null, depth: number): void => {
     for (const task of sortTasks(children.get(parent) ?? [], "manual")) {
-      nodes.push({ task, depth });
-      if (!task.collapsed) {
-        visit(task.id, depth + 1);
-      }
+      nodes.push({ task, depth, isParent: children.has(task.id) });
+      visit(task.id, depth + 1);
     }
   };
   visit(null, 0);
@@ -299,34 +314,36 @@ function flat(tasks: readonly Task[]): TaskNode[] {
   return sortTasks(tasks, "smart").map((task) => ({ task, depth: 0 }));
 }
 
+/** Every section that is not put away, in order, by the project it is in. */
+function sectionsByProject(
+  state: WorkspaceState,
+): ReadonlyMap<string, readonly Section[]> {
+  const shown = [...state.section.values()]
+    .filter(({ deletedAt, archivedAt }) => (deletedAt ?? archivedAt) === null)
+    .sort((a, b) => compareKeys(a.order, b.order));
+  return Map.groupBy(shown, ({ projectId }) => projectId);
+}
+
 /** Group a project's tasks by section, the unsectioned ones first. */
 function bySection(
-  state: WorkspaceState,
   projectId: string,
+  sections: readonly Section[],
   tasks: readonly Task[],
 ): TaskGroup[] {
-  const sections = [...state.section.values()]
-    .filter(
-      (section) =>
-        section.projectId === projectId &&
-        section.deletedAt === null &&
-        section.archivedAt === null,
-    )
-    .sort((a, b) => compareKeys(a.order, b.order));
-  const loose = tasks.filter((task) => task.sectionId === null);
+  const kept = Map.groupBy(tasks, ({ sectionId }) => sectionId);
   return [
     {
       key: "none",
       title: null,
       sectionId: null,
-      nodes: asTree(loose),
+      nodes: asTree(kept.get(null) ?? []),
       drop: { kind: "section", projectId, sectionId: null },
     },
     ...sections.map((section) => ({
       key: section.id,
       title: section.name,
       sectionId: section.id,
-      nodes: asTree(tasks.filter((task) => task.sectionId === section.id)),
+      nodes: asTree(kept.get(section.id) ?? []),
       drop: { kind: "section", projectId, sectionId: section.id } as const,
     })),
   ];
@@ -430,13 +447,10 @@ export function headingOf(
   group: TaskGroup,
   groups: readonly TaskGroup[],
 ): string | null {
-  const divided = groups.some(({ sectionId }) => sectionId !== null);
-  return group.title ?? (divided ? LOOSE : null);
-}
-
-/** Whether a group is a section whose tasks the reader has folded away. */
-export function isFolded(state: WorkspaceState, group: TaskGroup): boolean {
-  return state.section.get(group.sectionId ?? "")?.collapsed === true;
+  if (group.title !== null) {
+    return group.title;
+  }
+  return groups.some(({ sectionId }) => sectionId !== null) ? LOOSE : null;
 }
 
 /** How many tasks groups list, without the sub-tasks shown under one of them. */
@@ -455,8 +469,9 @@ function projectsInOrder(state: WorkspaceState): Project[] {
   ];
 }
 
-/** Tasks under the name of the project each is in, for the projects that have any. */
+/** Tasks under the name of the project each is in, and there under its sections that have any. */
 function byProject(
+  state: WorkspaceState,
   projects: readonly Project[],
   tasks: readonly Task[],
 ): TaskGroup[] {
@@ -466,13 +481,23 @@ function byProject(
     list.push(task);
     kept.set(task.projectId, list);
   }
-  return projects.map((project) => ({
-    key: project.id,
-    title: project.name,
-    sectionId: null,
-    nodes: asTree(kept.get(project.id) ?? []),
-    drop: { kind: "project", projectId: project.id },
-  }));
+  const sections = sectionsByProject(state);
+  return projects.flatMap(({ id, name }) => {
+    const own = sections.get(id) ?? [];
+    const all = kept.get(id) ?? [];
+    const [loose, ...inside] = bySection(id, own, all);
+    // What is in a section that was put away shows here too, so that everything is everything.
+    const shown = new Set<string | null>(own.map((section) => section.id));
+    const nodes = asTree(all.filter(({ sectionId }) => !shown.has(sectionId)));
+    return loose === undefined
+      ? []
+      : [
+          { ...loose, key: id, title: name, projectId: id, nodes },
+          ...inside
+            .filter((section) => section.nodes.length > 0)
+            .map((section) => ({ ...section, within: id })),
+        ];
+  });
 }
 
 /** A built-in view's groups. */
@@ -489,7 +514,7 @@ function builtinGroups(
     case "overdueToday":
       return overdueAndToday(tasks, today, dateTextOf(state));
     case "project":
-      return byProject(projectsInOrder(state), tasks);
+      return byProject(state, projectsInOrder(state), tasks);
     case "none":
       return [];
   }
@@ -529,7 +554,13 @@ function projectView(state: WorkspaceState, projectId: string): ResolvedView {
   const project = state.project.get(projectId);
   const tasks = tasksIn(state, projectId, false);
   const groups =
-    project === undefined ? [] : bySection(state, projectId, tasks);
+    project === undefined
+      ? []
+      : bySection(
+          projectId,
+          sectionsByProject(state).get(projectId) ?? [],
+          tasks,
+        );
   return {
     title: project?.name ?? "Missing Project",
     query: `#${quoteName(project?.name ?? "")}`,
@@ -545,7 +576,7 @@ function projectView(state: WorkspaceState, projectId: string): ResolvedView {
 function teamView(state: WorkspaceState, teamId: string): ResolvedView {
   const name = state.team.get(teamId)?.name;
   const tasks = openTasks(state);
-  const groups = byProject(projectsOfTeam(state, teamId), tasks);
+  const groups = byProject(state, projectsOfTeam(state, teamId), tasks);
   return {
     title: name ?? "Missing Team",
     query: name === undefined ? "" : `team: ${quoteName(name)}`,

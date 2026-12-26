@@ -51,6 +51,8 @@ export const DEFAULT_DISPLAY: DisplayOptions = {
 /** Where one task falls when grouped: the group's key, title, and rank. */
 interface Slot {
   readonly key: string;
+  /** The project it stands for, if it does. */
+  readonly projectId?: string;
   readonly title: string;
   readonly rank: string;
   readonly drop?: DropTarget;
@@ -141,6 +143,7 @@ function projectSlot(task: Task, context: GroupContext): Slot {
   const project = context.state.project.get(task.projectId);
   return {
     key: task.projectId,
+    projectId: task.projectId,
     title: project?.name ?? "Missing Project",
     rank: project?.isInbox === true ? "0" : `1${project?.order ?? "~"}`,
     drop: { kind: "project", projectId: task.projectId },
@@ -236,6 +239,7 @@ function regroup(
       title: slot.title,
       sectionId: null,
       nodes: smart(list),
+      ...(slot.projectId === undefined ? {} : { projectId: slot.projectId }),
       ...(slot.drop === undefined ? {} : { drop: slot.drop }),
     }));
 }
@@ -255,6 +259,22 @@ function sortNodes(
   return options.descending ? sorted.reverse() : sorted;
 }
 
+/** Projects without their sections, for a board: a column for each, which takes tasks from the others. */
+function asColumns(groups: readonly TaskGroup[]): TaskGroup[] {
+  const inside = Map.groupBy(groups, ({ within }) => within);
+  return (inside.get(undefined) ?? []).map((group) =>
+    group.projectId === undefined
+      ? group
+      : {
+          ...group,
+          nodes: [group, ...(inside.get(group.key) ?? [])].flatMap(
+            ({ nodes }) => nodes,
+          ),
+          drop: { kind: "project", projectId: group.projectId },
+        },
+  );
+}
+
 /** Apply display options to a resolved view. */
 export function arrange(
   view: ResolvedView,
@@ -264,9 +284,11 @@ export function arrange(
 ): ResolvedView {
   const grouped =
     options.grouping === "default"
-      ? view.groups
+      ? options.layout === "board"
+        ? asColumns(view.groups)
+        : view.groups
       : regroup(tasksOf(view), options.grouping, context);
-  const groups = grouped.map((group) => ({
+  const groups: TaskGroup[] = grouped.map((group) => ({
     ...group,
     nodes: sortNodes(group.nodes, options),
   }));

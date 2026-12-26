@@ -15,6 +15,8 @@ export type ShortcutAction =
   | "next"
   | "previous"
   | "open"
+  | "fold"
+  | "unfold"
   | "editTitle"
   | "complete"
   | "mark"
@@ -74,6 +76,13 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: "Search",
+    shortcuts: [
+      { keys: "↓ / ↑", description: "Next or previous result" },
+      { keys: "Page Down / Up", description: "A page of results on or back" },
+    ],
+  },
+  {
     title: "New Task",
     shortcuts: [
       { keys: "Tab", description: "Description, then sub-tasks" },
@@ -121,9 +130,10 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       {
         keys: "J / K or ↓ / ↑",
-        description: "Next or previous task or section",
+        description: "Next or previous task or heading",
       },
       { keys: "Enter", description: "Open the task, then go to its fields" },
+      { keys: "← / →", description: "Hide or show its sub-tasks" },
       { keys: "X or Shift Click", description: "Select a task, or several" },
       { keys: "C", description: "Complete the selected tasks" },
       { keys: "Delete", description: "Delete the selected tasks" },
@@ -132,12 +142,13 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    title: "Sections",
+    title: "Headings",
     shortcuts: [
-      { keys: "Enter", description: "Fold it, or show its tasks" },
-      { keys: "E", description: "Rename it" },
-      { keys: "Ctrl ↑ / ↓", description: "Move it up or down" },
-      { keys: "Delete", description: "Delete it with its tasks" },
+      { keys: "← / →", description: "Hide or show its tasks" },
+      { keys: "Enter", description: "Hide its tasks, or show them again" },
+      { keys: "E", description: "Rename a section" },
+      { keys: "Ctrl ↑ / ↓", description: "Move a section up or down" },
+      { keys: "Delete", description: "Delete a section with its tasks" },
     ],
   },
   {
@@ -177,6 +188,8 @@ const SINGLE: ReadonlyMap<string, ShortcutAction> = new Map([
   ["k", "previous"],
   ["ArrowUp", "previous"],
   ["Enter", "open"],
+  ["ArrowLeft", "fold"],
+  ["ArrowRight", "unfold"],
   ["e", "editTitle"],
   ["c", "complete"],
   ["x", "mark"],
