@@ -1,6 +1,6 @@
 /** @file Events as React hands them on, for classes that are given one. */
 
-import type { DragEvent, KeyboardEvent } from "react";
+import type { DragEvent as Dragged, KeyboardEvent as Pressed } from "react";
 
 /** Makes events of React's kind around the browser's. */
 export class ReactEvents {
@@ -9,7 +9,7 @@ export class ReactEvents {
     target: HTMLElement,
     around: E,
     init: KeyboardEventInit,
-  ): KeyboardEvent<E> {
+  ): Pressed<E> {
     const native = new KeyboardEvent("keydown", {
       bubbles: true,
       cancelable: true,
@@ -33,7 +33,7 @@ export class ReactEvents {
       },
     };
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- this is all of it that the classes read
-    return event as unknown as KeyboardEvent<E>;
+    return event as unknown as Pressed<E>;
   }
 
   /** Drag something over an element. */
@@ -48,10 +48,10 @@ export class ReactEvents {
       readonly y?: number;
       readonly types?: readonly string[];
     },
-  ): DragEvent {
+  ): Dragged {
     const event = { target, clientX: x, clientY: y, dataTransfer: { types } };
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- this is all of it that the classes read
-    return event as unknown as DragEvent;
+    return event as unknown as Dragged;
   }
 
   /** Give an element a place on the page, as nothing is laid out in jsdom. */
