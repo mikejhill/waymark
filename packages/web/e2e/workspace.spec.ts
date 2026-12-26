@@ -5770,17 +5770,14 @@ test("UX-129 Everything shows projects with their sections, which fold and chang
   await page.keyboard.press("Enter");
   await expect(region("Keel").locator("li.task")).toHaveCount(2);
   await project.getByRole("link", { name: "Boat Shed" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Boat Shed", level: 1 }),
+  ).toBeVisible();
   await expect(region("Keel").locator("li.task")).toHaveCount(2);
 
   // In a table, a folded project keeps its row, also when it was the last thing there.
-  await blur(page);
-  await page.keyboard.press("v");
-  await page
-    .getByRole("group", { name: "Display" })
-    .getByLabel("Layout")
-    .selectOption("Table");
-  await page.keyboard.press("Escape");
   await page.goto("/#/everything");
+  await expect(project).toBeVisible();
   await page.keyboard.press("v");
   await page
     .getByRole("group", { name: "Display" })
