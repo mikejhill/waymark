@@ -2,11 +2,11 @@
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { get } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
+import { setDefaultCACertificates } from "node:tls";
 
 /** Runs the workspace's package scripts with the pnpm that started this one. */
 class PackageScripts {
@@ -68,9 +68,10 @@ class PackageScripts {
   }
 }
 
-/** Asks a server over HTTPS, trusting only the certificate it left on disk. */
+/** Asks a server over HTTPS, trusting the certificate it left on disk. */
 class Probe {
   readonly #certFile: string;
+  #isTrusted = false;
 
   constructor(certFile: string) {
     this.#certFile = certFile;
@@ -78,27 +79,30 @@ class Probe {
 
   /** The status of a page, or why there is none. */
   async ask(port: number, where: string): Promise<number | string> {
-    if (!existsSync(this.#certFile)) {
+    if (!this.#trust()) {
       return "no certificate yet";
     }
-    const options = {
-      host: "127.0.0.1",
-      port,
-      path: where,
-      ca: readFileSync(this.#certFile),
-      agent: false,
-      timeout: 5_000,
-    };
-    return new Promise((resolve) => {
-      const request = get(options, (response) => {
-        response.resume();
-        resolve(response.statusCode ?? "no status");
-      });
-      request.on("timeout", () => request.destroy(new Error("timed out")));
-      request.on("error", (error) => {
-        resolve(error.message);
-      });
-    });
+    try {
+      const response = await fetch(
+        `https://127.0.0.1:${String(port)}${where}`,
+        {
+          signal: AbortSignal.timeout(5_000),
+        },
+      );
+      await response.body?.cancel();
+      return response.status;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  /** Trust the server's certificate in this process, once there is one. */
+  #trust(): boolean {
+    if (!this.#isTrusted && existsSync(this.#certFile)) {
+      setDefaultCACertificates([readFileSync(this.#certFile, "utf8")]);
+      this.#isTrusted = true;
+    }
+    return this.#isTrusted;
   }
 }
 
