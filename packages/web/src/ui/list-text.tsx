@@ -1,6 +1,6 @@
 /** @file Text mode for a list: edit a project as text, or add pasted lines as tasks. */
 
-import { parseTaskLine, type Project } from "@waymark/core";
+import { TaskLineParser, type Project } from "@waymark/core";
 import { projectNamed, type Command, type WorkspaceState } from "@waymark/sync";
 import { useMemo, type ReactElement } from "react";
 
@@ -45,7 +45,7 @@ function lostProject(
     entries.map((entry) => (entry.kind === "task" ? entry.text : "")),
   );
   const named = (line: string, state: WorkspaceState): Project | null => {
-    const { projectName } = parseTaskLine(
+    const { projectName } = TaskLineParser.parse(
       line,
       rowContext({ ...context, state }, target.projectId, 0),
     );

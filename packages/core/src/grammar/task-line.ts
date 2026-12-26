@@ -1,56 +1,17 @@
 /** @file The task line parser: turns one line of text into a task draft and the tokens it recognized. */
 
-import { formatIsoDate, formatTime } from "../dates/index.ts";
+import { Dates } from "../dates/index.ts";
 import type { Due, Priority, Reminder } from "../model/index.ts";
 import {
-  parseDate,
-  parseDateTime,
-  type DateContext,
-  type TimeValue,
-} from "./date-phrase.ts";
-import { parseRecurrence } from "./recurrence-phrase.ts";
-import { splitWords, wordAt, type Match, type Word } from "./words.ts";
-
-/** What a recognized part of the line sets. */
-export type TokenKind =
-  | "due"
-  | "priority"
-  | "project"
-  | "section"
-  | "label"
-  | "assignee"
-  | "deadline"
-  | "duration"
-  | "reminder"
-  | "uncompletable";
-
-/** A recognized part of the line, by character offsets, for highlighting and revert. */
-export interface LineToken {
-  readonly kind: TokenKind;
-  readonly start: number;
-  readonly end: number;
-  readonly text: string;
-}
-
-/** Names the parser can match after `#` and `/`. */
-export interface NameContext {
-  /** Project names, matched case-insensitively. */
-  readonly projects: readonly string[];
-  /** Section names by lowercase project name; the empty key holds the default project's sections. */
-  readonly sections: ReadonlyMap<string, readonly string[]>;
-  /** Names a task can be assigned to after `+`, by project name in the same way. */
-  readonly people?: ReadonlyMap<string, readonly string[]> | undefined;
-  /** Labels to suggest after `@`; any other word after it is a new label. */
-  readonly labels?: readonly string[] | undefined;
-}
-
-/** Everything the parser needs besides the line. */
-export interface LineContext extends DateContext, NameContext {
-  /** Start offsets of tokens the user reverted to plain text. */
-  readonly disabled?: readonly number[];
-  /** Start offsets of words that were filled in: a name among them ends where they do. */
-  readonly written?: readonly number[] | undefined;
-}
+  ClaimedWords,
+  type TokenKind,
+  type LineToken,
+  type LineContext,
+} from "./claimed-words.ts";
+import { DatePhrases } from "./date-phrase.ts";
+import { DuePhrases, type DueMatch } from "./due-phrase.ts";
+import { DurationPhrases } from "./duration-phrase.ts";
+import { Words, type Match, type Word } from "./words.ts";
 
 /** The task a line describes. Null fields were not mentioned. */
 export interface TaskDraft {
@@ -68,441 +29,298 @@ export interface TaskDraft {
   readonly tokens: readonly LineToken[];
 }
 
-const PRIORITY = /^p([1-4])$/;
-const DURATION_PART = /^(\d+(?:\.\d+)?)(h|hr|hrs|hours?|m|min|mins|minutes?)$/;
-const UNCOMPLETABLE_PREFIX = "* ";
+/** Reads one task line, and keeps track of which words are taken. */
+export class TaskLineParser {
+  static readonly #priority = /^p([1-4])$/;
+  static readonly #uncompletablePrefix = "* ";
+  static readonly #priorities: readonly Priority[] = [1, 2, 3, 4];
 
-/** Mutable working state while scanning one line. */
-interface Scan {
-  readonly line: string;
-  readonly words: readonly Word[];
-  readonly context: LineContext;
-  readonly used: boolean[];
-  readonly tokens: LineToken[];
-}
+  readonly #line: string;
+  readonly #words: readonly Word[];
+  readonly #context: LineContext;
+  readonly #claimed: ClaimedWords;
+  readonly #due: DuePhrases;
 
-/** The words of a line. One the user reverted reads as if it had a backslash, so no phrase goes on over it. */
-function wordsOf(line: string, { disabled = [] }: LineContext): Word[] {
-  return splitWords(line).map((word) =>
-    disabled.includes(word.start)
-      ? { ...word, text: `\\${word.text}`, lower: `\\${word.lower}` }
-      : word,
-  );
-}
+  private constructor(line: string, context: LineContext) {
+    this.#line = line;
+    this.#words = TaskLineParser.#wordsOf(line, context);
+    this.#context = context;
+    this.#due = new DuePhrases(this.#words, context);
+    this.#claimed = new ClaimedWords(line, this.#words, context);
+  }
 
-/** True when the word may start a token: not consumed, not reverted by the user. */
-function available(scan: Scan, index: number): boolean {
-  const word = scan.words[index];
-  return (
-    word !== undefined &&
-    !word.text.startsWith("\\") &&
-    scan.used[index] !== true
-  );
-}
+  /**
+   * Parse one task line.
+   *
+   * Recognized parts become tokens and are removed from the title. Projects, sections, and
+   * people are recognized only when they exist; labels are always recognized. Words the user reverted (by
+   * start offset in `context.disabled`) and words written with a leading backslash (`\\tom`)
+   * stay plain text; the backslash is dropped from the title.
+   */
+  static parse(line: string, context: LineContext): TaskDraft {
+    return new TaskLineParser(line, context).#draft();
+  }
 
-/** True when every word in `[start, end)` is still unused. */
-function rangeFree(scan: Scan, start: number, end: number): boolean {
-  for (let index = start; index < end; index++) {
-    if (scan.used[index] === true) {
+  /** The task the line describes, claiming one part of it after another. */
+  #draft(): TaskDraft {
+    const uncompletable = this.#claimUncompletable();
+    const projectName = this.#claimName("#", "project", this.#context.projects);
+    const sections = TaskLineParser.#namesIn(
+      this.#context.sections,
+      projectName,
+    );
+    const sectionName = this.#claimName("/", "section", sections);
+    const people = TaskLineParser.#namesIn(this.#context.people, projectName);
+    const assigneeName = this.#claimName("+", "assignee", people);
+    const labels = this.#claimLabels();
+    const priority = this.#claimPriority();
+    const deadline = this.#claimDeadline();
+    const reminders = this.#claimReminders();
+    const duration = this.#claimDuration();
+    const due = this.#claimDue();
+    return {
+      title: ClaimedWords.titleWithout(this.#line, this.#claimed.tokens),
+      priority,
+      projectName,
+      sectionName,
+      labels,
+      assigneeName,
+      due: due?.due ?? null,
+      deadline,
+      durationMinutes: duration ?? due?.time?.durationMinutes ?? null,
+      reminders,
+      uncompletable,
+      tokens: [...this.#claimed.tokens].sort((a, b) => a.start - b.start),
+    };
+  }
+
+  /** The words of a line. One the user reverted reads as if it had a backslash, so no phrase goes on over it. */
+  static #wordsOf(line: string, { disabled = [] }: LineContext): Word[] {
+    return Words.split(line).map((word) =>
+      disabled.includes(word.start)
+        ? { ...word, text: `\\${word.text}`, lower: `\\${word.lower}` }
+        : word,
+    );
+  }
+
+  /** Whether a word between two offsets, after the one at the first, was kept as text. */
+  static #keepsText(
+    { disabled = [] }: LineContext,
+    start: number,
+    end: number,
+  ): boolean {
+    return disabled.some((offset) => offset > start && offset < end);
+  }
+
+  /** Find a known name that the text after the sigil at `word` starts with, longest first. */
+  #knownName(index: number, names: readonly string[]): Match<string> | null {
+    const word = this.#words[index];
+    if (word === undefined) {
+      return null;
+    }
+    const rest = this.#line.slice(word.start + 1).toLowerCase();
+    const sorted = [...names].sort((a, b) => b.length - a.length);
+    for (const name of sorted) {
+      const lower = name.toLowerCase();
+      const boundary = rest.charAt(lower.length);
+      const endOffset = word.start + 1 + lower.length;
+      if (
+        rest.startsWith(lower) &&
+        (boundary === "" || /\s/.test(boundary)) &&
+        !TaskLineParser.#keepsText(this.#context, word.start, endOffset) &&
+        !this.#claimed.runsOn(word.start, endOffset)
+      ) {
+        const end = this.#words.findIndex((w) => w.start >= endOffset);
+        return { value: name, end: end === -1 ? this.#words.length : end };
+      }
+    }
+    return null;
+  }
+
+  /** Claim the first `sigil`-prefixed known name, such as `#Home Improvement`. */
+  #claimName(
+    sigil: string,
+    kind: TokenKind,
+    names: readonly string[],
+  ): string | null {
+    for (let index = 0; index < this.#words.length; index++) {
+      const word = this.#words[index];
+      if (
+        word === undefined ||
+        !this.#claimed.available(index) ||
+        !word.text.startsWith(sigil)
+      ) {
+        continue;
+      }
+      const match = this.#knownName(index, names);
+      if (match !== null && this.#claimed.rangeFree(index, match.end)) {
+        this.#claimed.claim(kind, index, match.end);
+        return match.value;
+      }
+    }
+    return null;
+  }
+
+  /** Claim every `@label` word. */
+  #claimLabels(): string[] {
+    const labels: string[] = [];
+    this.#words.forEach((word, index) => {
+      const name = /^@([^\s@#{}]+)$/.exec(word.text)?.[1];
+      if (
+        name !== undefined &&
+        this.#claimed.available(index) &&
+        !labels.includes(name)
+      ) {
+        this.#claimed.claim("label", index, index + 1);
+        labels.push(name);
+      }
+    });
+    return labels;
+  }
+
+  /** Claim the first `p1`..`p4` word. */
+  #claimPriority(): Priority | null {
+    for (let index = 0; index < this.#words.length; index++) {
+      const match = TaskLineParser.#priority.exec(Words.at(this.#words, index));
+      const priority = TaskLineParser.#priorities.find(
+        (value) => value === Number(match?.[1]),
+      );
+      if (priority !== undefined && this.#claimed.available(index)) {
+        this.#claimed.claim("priority", index, index + 1);
+        return priority;
+      }
+    }
+    return null;
+  }
+
+  /** Claim `for 30m` style durations. */
+  #claimDuration(): number | null {
+    for (let index = 0; index < this.#words.length; index++) {
+      if (
+        Words.at(this.#words, index) !== "for" ||
+        !this.#claimed.available(index)
+      ) {
+        continue;
+      }
+      const match = DurationPhrases.durationAt(this.#words, index + 1);
+      if (match !== null && this.#claimed.rangeFree(index, match.end)) {
+        this.#claimed.claim("duration", index, match.end);
+        return match.value;
+      }
+    }
+    return null;
+  }
+
+  /** Claim a `{date}` deadline. */
+  #claimDeadline(): string | null {
+    const open = this.#words.findIndex(
+      (word, index) =>
+        word.text.startsWith("{") && this.#claimed.available(index),
+    );
+    if (open === -1) {
+      return null;
+    }
+    const close = this.#words.findIndex(
+      (word, index) => index >= open && word.text.endsWith("}"),
+    );
+    if (close === -1 || !this.#claimed.rangeFree(open, close + 1)) {
+      return null;
+    }
+    const first = this.#words[open];
+    const last = this.#words[close];
+    if (first === undefined || last === undefined) {
+      return null;
+    }
+    const inner = Words.split(this.#line.slice(first.start + 1, last.end - 1));
+    const date = new DatePhrases(inner, this.#context).dateAt(0);
+    if (date?.end !== inner.length) {
+      return null;
+    }
+    this.#claimed.claim("deadline", open, close + 1);
+    return Dates.format(date.value);
+  }
+
+  /** Claim the first due phrase in the line. */
+  #claimDue(): DueMatch | null {
+    for (let index = 0; index < this.#words.length; index++) {
+      if (!this.#claimed.available(index)) {
+        continue;
+      }
+      const match = this.#due.at(index);
+      if (match !== null && this.#claimed.rangeFree(index, match.end)) {
+        const text = this.#claimed.claim("due", index, match.end);
+        return { ...match.value, due: { ...match.value.due, text } };
+      }
+    }
+    return null;
+  }
+
+  /** Read `!30m`, `!0m`, or `!` with a date and time, at one word index. */
+  #reminderAt(index: number): Match<Reminder> | null {
+    const word = this.#words[index];
+    if (word === undefined || !/^![^!]/.test(word.text)) {
+      return null;
+    }
+    // The rest of the phrase reads like any date or duration once the sigil is gone.
+    const words = this.#words.with(index, {
+      ...word,
+      text: word.text.slice(1),
+      lower: word.lower.slice(1),
+    });
+    if (/^0(m|min|mins)$/.test(Words.at(words, index))) {
+      return { value: { kind: "before", minutes: 0 }, end: index + 1 };
+    }
+    const before = DurationPhrases.durationAt(words, index);
+    if (before !== null) {
+      return {
+        value: { kind: "before", minutes: before.value },
+        end: before.end,
+      };
+    }
+    const match = new DuePhrases(words, this.#context).at(index);
+    if (match === null || match.value.due.time === null) {
+      return null;
+    }
+    const last = words[match.end - 1];
+    const text = this.#line.slice(word.start + 1, last?.end);
+    return {
+      value: { kind: "at", due: { ...match.value.due, text } },
+      end: match.end,
+    };
+  }
+
+  /** Claim every `!` reminder. */
+  #claimReminders(): Reminder[] {
+    const reminders: Reminder[] = [];
+    for (let index = 0; index < this.#words.length; index++) {
+      const match = this.#claimed.available(index)
+        ? this.#reminderAt(index)
+        : null;
+      if (match !== null && this.#claimed.rangeFree(index, match.end)) {
+        this.#claimed.claim("reminder", index, match.end);
+        reminders.push(match.value);
+      }
+    }
+    return reminders;
+  }
+
+  /** Mark the uncompletable `* ` prefix, if present. */
+  #claimUncompletable(): boolean {
+    if (
+      !this.#line.startsWith(TaskLineParser.#uncompletablePrefix) ||
+      !this.#claimed.available(0)
+    ) {
       return false;
     }
+    this.#claimed.claim("uncompletable", 0, 1);
+    return true;
   }
-  return true;
-}
 
-/** Record a token covering words `[start, end)`; returns its text. */
-function claim(
-  scan: Scan,
-  kind: TokenKind,
-  start: number,
-  end: number,
-): string {
-  const first = scan.words[start];
-  const last = scan.words[end - 1];
-  if (first === undefined || last === undefined) {
-    return "";
+  /** The names known in a project, or with null, in the default one. */
+  static #namesIn(
+    names: ReadonlyMap<string, readonly string[]> | undefined,
+    projectName: string | null,
+  ): readonly string[] {
+    return names?.get(projectName?.toLowerCase() ?? "") ?? [];
   }
-  for (let index = start; index < end; index++) {
-    scan.used[index] = true;
-  }
-  const text = scan.line.slice(first.start, last.end);
-  scan.tokens.push({ kind, start: first.start, end: last.end, text });
-  return text;
-}
-
-/** Whether a word between two offsets, after the one at the first, was kept as text. */
-function keepsText(
-  { disabled = [] }: LineContext,
-  start: number,
-  end: number,
-): boolean {
-  return disabled.some((offset) => offset > start && offset < end);
-}
-
-/** Whether a name that was filled in would go on into words that were typed after it. */
-function runsOn(scan: Scan, start: number, end: number): boolean {
-  const { written = [] } = scan.context;
-  return (
-    written.includes(start) &&
-    scan.words.some(
-      (word) =>
-        word.start > start && word.start < end && !written.includes(word.start),
-    )
-  );
-}
-
-/** Find a known name that the text after the sigil at `word` starts with, longest first. */
-function knownName(
-  scan: Scan,
-  index: number,
-  names: readonly string[],
-): Match<string> | null {
-  const word = scan.words[index];
-  if (word === undefined) {
-    return null;
-  }
-  const rest = scan.line.slice(word.start + 1).toLowerCase();
-  const sorted = [...names].sort((a, b) => b.length - a.length);
-  for (const name of sorted) {
-    const lower = name.toLowerCase();
-    const boundary = rest.charAt(lower.length);
-    const endOffset = word.start + 1 + lower.length;
-    if (
-      rest.startsWith(lower) &&
-      (boundary === "" || /\s/.test(boundary)) &&
-      !keepsText(scan.context, word.start, endOffset) &&
-      !runsOn(scan, word.start, endOffset)
-    ) {
-      const end = scan.words.findIndex((w) => w.start >= endOffset);
-      return { value: name, end: end === -1 ? scan.words.length : end };
-    }
-  }
-  return null;
-}
-
-/** Claim the first `sigil`-prefixed known name, such as `#Home Improvement`. */
-function claimName(
-  scan: Scan,
-  sigil: string,
-  kind: TokenKind,
-  names: readonly string[],
-): string | null {
-  for (let index = 0; index < scan.words.length; index++) {
-    const word = scan.words[index];
-    if (
-      word === undefined ||
-      !available(scan, index) ||
-      !word.text.startsWith(sigil)
-    ) {
-      continue;
-    }
-    const match = knownName(scan, index, names);
-    if (match !== null && rangeFree(scan, index, match.end)) {
-      claim(scan, kind, index, match.end);
-      return match.value;
-    }
-  }
-  return null;
-}
-
-/** Claim every `@label` word. */
-function claimLabels(scan: Scan): string[] {
-  const labels: string[] = [];
-  scan.words.forEach((word, index) => {
-    const name = /^@([^\s@#{}]+)$/.exec(word.text)?.[1];
-    if (
-      name !== undefined &&
-      available(scan, index) &&
-      !labels.includes(name)
-    ) {
-      claim(scan, "label", index, index + 1);
-      labels.push(name);
-    }
-  });
-  return labels;
-}
-
-const PRIORITIES: readonly Priority[] = [1, 2, 3, 4];
-
-/** Claim the first `p1`..`p4` word. */
-function claimPriority(scan: Scan): Priority | null {
-  for (let index = 0; index < scan.words.length; index++) {
-    const match = PRIORITY.exec(wordAt(scan.words, index));
-    const priority = PRIORITIES.find((value) => value === Number(match?.[1]));
-    if (priority !== undefined && available(scan, index)) {
-      claim(scan, "priority", index, index + 1);
-      return priority;
-    }
-  }
-  return null;
-}
-
-/** Read `30m`, `1h`, `1.5 hours`, or `1h30m` as minutes. */
-function durationAt(
-  words: readonly Word[],
-  index: number,
-): Match<number> | null {
-  const word = wordAt(words, index);
-  const joined = /^(\d+)h(\d+)m$/.exec(word);
-  if (joined !== null) {
-    return {
-      value: Number(joined[1]) * 60 + Number(joined[2]),
-      end: index + 1,
-    };
-  }
-  const single = DURATION_PART.exec(word);
-  if (single !== null) {
-    return toMinutes(single, index + 1);
-  }
-  if (!/^\d+(\.\d+)?$/.test(word)) {
-    return null;
-  }
-  return toMinutes(
-    DURATION_PART.exec(`${word}${wordAt(words, index + 1)}`),
-    index + 2,
-  );
-}
-
-/** Convert a duration regex match to minutes. */
-function toMinutes(
-  match: RegExpExecArray | null,
-  end: number,
-): Match<number> | null {
-  if (match === null) {
-    return null;
-  }
-  const amount = Number(match[1]);
-  const minutes = (match[2] ?? "").startsWith("h") ? amount * 60 : amount;
-  return minutes > 0 ? { value: Math.round(minutes), end } : null;
-}
-
-/** Claim `for 30m` style durations. */
-function claimDuration(scan: Scan): number | null {
-  for (let index = 0; index < scan.words.length; index++) {
-    if (wordAt(scan.words, index) !== "for" || !available(scan, index)) {
-      continue;
-    }
-    const match = durationAt(scan.words, index + 1);
-    if (match !== null && rangeFree(scan, index, match.end)) {
-      claim(scan, "duration", index, match.end);
-      return match.value;
-    }
-  }
-  return null;
-}
-
-/** Claim a `{date}` deadline. */
-function claimDeadline(scan: Scan): string | null {
-  const open = scan.words.findIndex(
-    (word, index) => word.text.startsWith("{") && available(scan, index),
-  );
-  if (open === -1) {
-    return null;
-  }
-  const close = scan.words.findIndex(
-    (word, index) => index >= open && word.text.endsWith("}"),
-  );
-  if (close === -1 || !rangeFree(scan, open, close + 1)) {
-    return null;
-  }
-  const first = scan.words[open];
-  const last = scan.words[close];
-  if (first === undefined || last === undefined) {
-    return null;
-  }
-  const inner = splitWords(scan.line.slice(first.start + 1, last.end - 1));
-  const date = parseDate(inner, 0, scan.context);
-  if (date?.end !== inner.length) {
-    return null;
-  }
-  claim(scan, "deadline", open, close + 1);
-  return formatIsoDate(date.value);
-}
-
-/** A due date found in the line, before it is turned into a `Due`. */
-interface DueMatch {
-  readonly due: Due;
-  readonly time: TimeValue | null;
-}
-
-/** Try a recurrence, then a plain date or time, at one word index. */
-function dueAt(
-  words: readonly Word[],
-  index: number,
-  context: LineContext,
-): Match<DueMatch> | null {
-  const recurrence = parseRecurrence(words, index, context);
-  if (recurrence !== null) {
-    const { rule, first, time } = recurrence.value;
-    return {
-      value: {
-        due: {
-          date: formatIsoDate(first),
-          time: time === null ? null : formatTime(time.minutes),
-          recurrence: rule,
-          text: "",
-        },
-        time,
-      },
-      end: recurrence.end,
-    };
-  }
-  const dateTime = parseDateTime(words, index, context);
-  if (dateTime === null) {
-    return null;
-  }
-  const { date, time } = dateTime.value;
-  return {
-    value: {
-      due: {
-        date: formatIsoDate(date),
-        time: time === null ? null : formatTime(time.minutes),
-        recurrence: null,
-        text: "",
-      },
-      time,
-    },
-    end: dateTime.end,
-  };
-}
-
-/** Claim the first due phrase in the line. */
-function claimDue(scan: Scan): DueMatch | null {
-  for (let index = 0; index < scan.words.length; index++) {
-    if (!available(scan, index)) {
-      continue;
-    }
-    const match = dueAt(scan.words, index, scan.context);
-    if (match !== null && rangeFree(scan, index, match.end)) {
-      const text = claim(scan, "due", index, match.end);
-      return { ...match.value, due: { ...match.value.due, text } };
-    }
-  }
-  return null;
-}
-
-/** Read `!30m`, `!0m`, or `!` with a date and time, at one word index. */
-function reminderAt(scan: Scan, index: number): Match<Reminder> | null {
-  const word = scan.words[index];
-  if (word === undefined || !/^![^!]/.test(word.text)) {
-    return null;
-  }
-  // The rest of the phrase reads like any date or duration once the sigil is gone.
-  const words = scan.words.with(index, {
-    ...word,
-    text: word.text.slice(1),
-    lower: word.lower.slice(1),
-  });
-  if (/^0(m|min|mins)$/.test(wordAt(words, index))) {
-    return { value: { kind: "before", minutes: 0 }, end: index + 1 };
-  }
-  const before = durationAt(words, index);
-  if (before !== null) {
-    return {
-      value: { kind: "before", minutes: before.value },
-      end: before.end,
-    };
-  }
-  const match = dueAt(words, index, scan.context);
-  if (match === null || match.value.due.time === null) {
-    return null;
-  }
-  const last = words[match.end - 1];
-  const text = scan.line.slice(word.start + 1, last?.end);
-  return {
-    value: { kind: "at", due: { ...match.value.due, text } },
-    end: match.end,
-  };
-}
-
-/** Claim every `!` reminder. */
-function claimReminders(scan: Scan): Reminder[] {
-  const reminders: Reminder[] = [];
-  for (let index = 0; index < scan.words.length; index++) {
-    const match = available(scan, index) ? reminderAt(scan, index) : null;
-    if (match !== null && rangeFree(scan, index, match.end)) {
-      claim(scan, "reminder", index, match.end);
-      reminders.push(match.value);
-    }
-  }
-  return reminders;
-}
-
-/** Remove token text from the line and tidy the spacing left behind. */
-function titleWithout(line: string, tokens: readonly LineToken[]): string {
-  const sorted = [...tokens].sort((a, b) => b.start - a.start);
-  let title = line;
-  for (const token of sorted) {
-    title = `${title.slice(0, token.start)} ${title.slice(token.end)}`;
-  }
-  return (
-    title
-      .replace(/\s+/g, " ")
-      // Spaces are single after the line above, so one space before punctuation is enough.
-      .replace(/ ([,.;:!?])(?=\s|$)/g, "$1")
-      .replace(/(^|\s)\\(?=\S)/g, "$1")
-      .trim()
-  );
-}
-
-/** Mark the uncompletable `* ` prefix, if present. */
-function claimUncompletable(scan: Scan): boolean {
-  if (!scan.line.startsWith(UNCOMPLETABLE_PREFIX) || !available(scan, 0)) {
-    return false;
-  }
-  claim(scan, "uncompletable", 0, 1);
-  return true;
-}
-
-/** The names known in a project, or with null, in the default one. */
-function namesIn(
-  names: ReadonlyMap<string, readonly string[]> | undefined,
-  projectName: string | null,
-): readonly string[] {
-  return names?.get(projectName?.toLowerCase() ?? "") ?? [];
-}
-
-/**
- * Parse one task line.
- *
- * Recognized parts become tokens and are removed from the title. Projects, sections, and
- * people are recognized only when they exist; labels are always recognized. Words the user reverted (by
- * start offset in `context.disabled`) and words written with a leading backslash (`\\tom`)
- * stay plain text; the backslash is dropped from the title.
- */
-export function parseTaskLine(line: string, context: LineContext): TaskDraft {
-  const words = wordsOf(line, context);
-  const scan: Scan = {
-    line,
-    words,
-    context,
-    used: words.map(() => false),
-    tokens: [],
-  };
-  const uncompletable = claimUncompletable(scan);
-  const projectName = claimName(scan, "#", "project", context.projects);
-  const sections = namesIn(context.sections, projectName);
-  const sectionName = claimName(scan, "/", "section", sections);
-  const people = namesIn(context.people, projectName);
-  const assigneeName = claimName(scan, "+", "assignee", people);
-  const labels = claimLabels(scan);
-  const priority = claimPriority(scan);
-  const deadline = claimDeadline(scan);
-  const reminders = claimReminders(scan);
-  const duration = claimDuration(scan);
-  const due = claimDue(scan);
-  return {
-    title: titleWithout(line, scan.tokens),
-    priority,
-    projectName,
-    sectionName,
-    labels,
-    assigneeName,
-    due: due?.due ?? null,
-    deadline,
-    durationMinutes: duration ?? due?.time?.durationMinutes ?? null,
-    reminders,
-    uncompletable,
-    tokens: [...scan.tokens].sort((a, b) => a.start - b.start),
-  };
 }

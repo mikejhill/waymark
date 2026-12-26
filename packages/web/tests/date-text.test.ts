@@ -1,6 +1,6 @@
 /** @file Tests for how dates are written, and how the chosen format changes what is read. */
 
-import { DatePattern, plainDate } from "@waymark/core";
+import { DatePattern, Dates } from "@waymark/core";
 import { dateFormatOf, emptyState } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +14,7 @@ import {
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
-const TODAY = plainDate(2026, 12, 17);
+const TODAY = Dates.of(2026, 12, 17);
 const US = dateTextIn("month-first");
 
 /** A pattern that is known to be good. */
@@ -28,12 +28,12 @@ function pattern(text: string): DatePattern {
 
 describe("dates in a format", () => {
   it.each([
-    [plainDate(2026, 12, 17), "Today", "today"],
-    [plainDate(2026, 12, 18), "Tomorrow", "soon"],
-    [plainDate(2026, 12, 16), "Yesterday", "overdue"],
-    [plainDate(2026, 12, 21), "Monday", "soon"],
-    [plainDate(2027, 1, 2), "Jan 2, 2027", "later"],
-    [plainDate(2026, 12, 30), "Dec 30", "later"],
+    [Dates.of(2026, 12, 17), "Today", "today"],
+    [Dates.of(2026, 12, 18), "Tomorrow", "soon"],
+    [Dates.of(2026, 12, 16), "Yesterday", "overdue"],
+    [Dates.of(2026, 12, 21), "Monday", "soon"],
+    [Dates.of(2027, 1, 2), "Jan 2, 2027", "later"],
+    [Dates.of(2026, 12, 30), "Dec 30", "later"],
   ])("labels %j as %s with tone %s", (date, label, tone) => {
     expect(US.label(date, TODAY)).toBe(label);
     expect(dateTone(date, TODAY)).toBe(tone);
@@ -45,7 +45,7 @@ describe("dates in a format", () => {
     ["iso", "Today · Thurs 2026-12-17", "Sat 2027-01-02", "2027-01-02"],
   ] as const)("writes %s", (format, today, later, label) => {
     const dates = dateTextIn(format);
-    const next = plainDate(2027, 1, 2);
+    const next = Dates.of(2027, 1, 2);
     expect(dates.heading(TODAY, TODAY)).toBe(today);
     expect(dates.heading(next, TODAY)).toBe(later);
     expect(dates.label(next, TODAY)).toBe(label);
@@ -53,7 +53,7 @@ describe("dates in a format", () => {
 
   it("writes a format of one's own everywhere as it was spelled out", () => {
     const dates = dateTextIn(pattern("yyyy-mm-dd (ddd)"));
-    const next = plainDate(2027, 1, 2);
+    const next = Dates.of(2027, 1, 2);
     expect(dates.heading(TODAY, TODAY)).toBe("Today · 2026-12-17 (Thurs)");
     expect(dates.label(next, TODAY)).toBe("2027-01-02 (Sat)");
     expect(dates.weekStart).toBe(1);
@@ -61,7 +61,7 @@ describe("dates in a format", () => {
 
   it("adds the year a format leaves out, for a day of another year", () => {
     const dates = dateTextIn(pattern("ddd d.m."));
-    const next = plainDate(2027, 1, 2);
+    const next = Dates.of(2027, 1, 2);
     expect(dates.weekday(TODAY, 2026)).toBe("Thurs 17.12.");
     expect(dates.label(next, TODAY)).toBe("Sat 2.1. 2027");
     expect(dates.heading(next, TODAY)).toBe("Sat 2.1. 2027");

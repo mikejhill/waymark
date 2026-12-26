@@ -1,6 +1,6 @@
 /** @file What a search finds, in groups with the best fit first: tasks, places, settings, and commands (P5). */
 
-import { searchParts, type Priority } from "@waymark/core";
+import { Terms, type Priority } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { fitOf } from "./fit.ts";
@@ -79,7 +79,7 @@ export function scopeOf(typed: string): {
 
 /** The words typed, and each phrase in quotes as a whole, in lower case. */
 function wordsOf(text: string): readonly string[] {
-  return text === "" ? [] : searchParts(text);
+  return text === "" ? [] : Terms.searchParts(text);
 }
 
 /** What a search is asked. */

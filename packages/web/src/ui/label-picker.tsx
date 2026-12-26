@@ -1,6 +1,6 @@
 /** @file Picking labels: press those there are, or type one to find or make it. */
 
-import { compareKeys } from "@waymark/core";
+import { OrderKeys } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
@@ -12,7 +12,7 @@ import { PickList } from "./pick-list.tsx";
 function labelNames(state: WorkspaceState): string[] {
   return [...state.label.values()]
     .filter((label) => label.deletedAt === null)
-    .sort((a, b) => compareKeys(a.order, b.order))
+    .sort((a, b) => OrderKeys.compare(a.order, b.order))
     .map((label) => label.name);
 }
 

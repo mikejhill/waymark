@@ -1,8 +1,8 @@
 /** @file CSV files: a list written as an outline, or a table with every list in it. */
 
 import {
-  readCells,
-  readCsv,
+  CsvCells,
+  CsvReader,
   type LineContext,
   type OutlineRow,
   type Priority,
@@ -241,14 +241,14 @@ export function readTable(
   line: LineContext,
   zone: TimeZone,
 ): ForeignFile {
-  const lines = readCells(text);
+  const lines = CsvCells.cells(text);
   for (const [index, cells] of lines.slice(0, HEADING_WITHIN).entries()) {
     const columns = headingOf(cells);
     if (columns !== null) {
       return listsIn(lines.slice(index + 1), columns, name, zone);
     }
   }
-  const { rows, skipped } = readCsv(text, {
+  const { rows, skipped } = CsvReader.read(text, {
     ...line,
     // The file says where its tasks go, so # and / are plain text.
     projects: [],

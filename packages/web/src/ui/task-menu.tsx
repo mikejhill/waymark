@@ -1,6 +1,6 @@
 /** @file The menu of a task, or of all the selected ones: what is done to it most, without opening it. */
 
-import { addDays, formatIsoDate, type Task } from "@waymark/core";
+import { Dates, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useState, type ReactElement } from "react";
 
@@ -56,7 +56,7 @@ function daysFrom(context: ActionContext): readonly [string, DateChange][] {
   const today = localDate(context.state, context.now);
   const day = (away: number): DateChange => ({
     kind: "day",
-    date: formatIsoDate(addDays(today, away)),
+    date: Dates.format(Dates.addDays(today, away)),
   });
   return [
     ["Do today", day(0)],

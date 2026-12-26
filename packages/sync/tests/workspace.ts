@@ -1,6 +1,6 @@
 /** @file Build workspace states by running actions. */
 
-import { parseTaskLine, type Project, type Task } from "@waymark/core";
+import { TaskLineParser, type Project, type Task } from "@waymark/core";
 
 import {
   applyCommand,
@@ -60,8 +60,8 @@ export class Workspace {
   }
 
   /** Parse a task line against the current state. */
-  draft(line: string): ReturnType<typeof parseTaskLine> {
-    return parseTaskLine(line, lineContextFor(this.state, this.now));
+  draft(line: string): ReturnType<typeof TaskLineParser.parse> {
+    return TaskLineParser.parse(line, lineContextFor(this.state, this.now));
   }
 
   /** The live task with a title. */

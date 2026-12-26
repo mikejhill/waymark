@@ -16,25 +16,6 @@ export interface Match<T> {
   readonly end: number;
 }
 
-/** Split a line into words and standalone commas, keeping offsets. */
-export function splitWords(line: string): Word[] {
-  const words: Word[] = [];
-  for (const match of line.matchAll(/[^\s,]+|,/g)) {
-    words.push({
-      text: match[0],
-      lower: match[0].toLowerCase(),
-      start: match.index,
-      end: match.index + match[0].length,
-    });
-  }
-  return words;
-}
-
-/** The lowercase text of the word at `index`, or an empty string past the end. */
-export function wordAt(words: readonly Word[], index: number): string {
-  return words[index]?.lower ?? "";
-}
-
 /** Weekday names and abbreviations. */
 export const WEEKDAY_NAMES: ReadonlyMap<string, Weekday> = new Map<
   string,
@@ -111,30 +92,52 @@ export const UNIT_NAMES: ReadonlyMap<string, Unit> = new Map<string, Unit>([
   ["yrs", "year"],
 ]);
 
-const ORDINAL_WORDS: ReadonlyMap<string, number> = new Map([
-  ["first", 1],
-  ["second", 2],
-  ["third", 3],
-  ["fourth", 4],
-  ["fifth", 5],
-  ["last", -1],
-]);
+/** Splits a line into words and reads the ones that stand for numbers. */
+export class Words {
+  static readonly #ordinals: ReadonlyMap<string, number> = new Map([
+    ["first", 1],
+    ["second", 2],
+    ["third", 3],
+    ["fourth", 4],
+    ["fifth", 5],
+    ["last", -1],
+  ]);
 
-/** Parse `1st`, `22nd`, `first`, or `last` (-1). */
-export function parseOrdinal(word: string): number | null {
-  const named = ORDINAL_WORDS.get(word);
-  if (named !== undefined) {
-    return named;
+  /** Split a line into words and standalone commas, keeping offsets. */
+  static split(line: string): Word[] {
+    const words: Word[] = [];
+    for (const match of line.matchAll(/[^\s,]+|,/g)) {
+      words.push({
+        text: match[0],
+        lower: match[0].toLowerCase(),
+        start: match.index,
+        end: match.index + match[0].length,
+      });
+    }
+    return words;
   }
-  const match = /^(\d{1,2})(st|nd|rd|th)$/.exec(word);
-  return match === null ? null : Number(match[1]);
-}
 
-/** Parse a positive whole number up to `most`, or `a` / `an` as one. */
-export function parseCount(word: string, most = 999): number | null {
-  if (word === "a" || word === "an") {
-    return 1;
+  /** The lowercase text of the word at `index`, or an empty string past the end. */
+  static at(words: readonly Word[], index: number): string {
+    return words[index]?.lower ?? "";
   }
-  const count = /^\d{1,6}$/.test(word) ? Number(word) : 0;
-  return count > 0 && count <= most ? count : null;
+
+  /** Parse `1st`, `22nd`, `first`, or `last` (-1). */
+  static ordinal(word: string): number | null {
+    const named = Words.#ordinals.get(word);
+    if (named !== undefined) {
+      return named;
+    }
+    const match = /^(\d{1,2})(st|nd|rd|th)$/.exec(word);
+    return match === null ? null : Number(match[1]);
+  }
+
+  /** Parse a positive whole number up to `most`, or `a` / `an` as one. */
+  static count(word: string, most = 999): number | null {
+    if (word === "a" || word === "an") {
+      return 1;
+    }
+    const count = /^\d{1,6}$/.test(word) ? Number(word) : 0;
+    return count > 0 && count <= most ? count : null;
+  }
 }

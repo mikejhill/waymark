@@ -1,10 +1,10 @@
 /** @file Putting tasks in a place by hand: a project, Today, a label, or a filter that says plainly what is in it. */
 
 import {
-  formatIsoDate,
-  matches,
-  parseQuery,
-  waysToMatch,
+  Dates,
+  QueryMatcher,
+  QueryParser,
+  Wishes,
   type QueryContext,
   type QueryNode,
   type SavedView,
@@ -175,7 +175,7 @@ function soughtBy(
     ? null
     : {
         query: queryContextFor(context.state, context.now),
-        lists: parseQuery(
+        lists: QueryParser.parse(
           filter.query.replace(/[\r\n]/g, " "),
           lineContextFor(context.state, context.now),
         ),
@@ -193,7 +193,7 @@ function costOf(wishes: readonly Wish[]): number {
 /** The ways a task can match any of a filter's lists, the one that changes the least first. */
 function waysInto(task: Task, { lists, query }: Sought): (readonly Wish[])[] {
   return lists
-    .flatMap((list) => waysToMatch(task, list, query))
+    .flatMap((list) => Wishes.waysToMatch(task, list, query))
     .sort((a, b) => costOf(a) - costOf(b));
 }
 
@@ -204,7 +204,9 @@ function fit(context: ActionContext, task: Task, sought: Sought): Step | null {
     const after = step?.state.task.get(task.id);
     if (
       after !== undefined &&
-      sought.lists.some((list) => matches(after, list, sought.query))
+      sought.lists.some((list) =>
+        QueryMatcher.matches(after, list, sought.query),
+      )
     ) {
       return step;
     }
@@ -252,14 +254,15 @@ function inBuiltin(
   if (id === "today") {
     const own = soughtBy(context, { query: "mine" });
     const isOwn = (task: Task): boolean =>
-      own?.lists.some((list) => matches(task, list, own.query)) === true;
+      own?.lists.some((list) => QueryMatcher.matches(task, list, own.query)) ===
+      true;
     if (!tasks.every(isOwn)) {
       return {
         ok: false,
         error: "Today does not show tasks assigned to others.",
       };
     }
-    const today = formatIsoDate(localDate(context.state, context.now));
+    const today = Dates.format(localDate(context.state, context.now));
     const moving = tasks.filter((task) => task.due?.date !== today);
     return put(
       moving.flatMap((task) => dueOn(context, task, today)),

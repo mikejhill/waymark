@@ -1,6 +1,6 @@
 /** @file What is new in each version, from the changelog this copy of the app was built with. */
 
-import { parseIsoDate } from "@waymark/core";
+import { Dates } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
@@ -20,7 +20,7 @@ function Version(props: {
       <h2 className="group-heading">
         <span>{version}</span>
         <span className="count">
-          {dateTextOf(props.state).full(parseIsoDate(date))}
+          {dateTextOf(props.state).full(Dates.parse(date))}
           {version === VERSION ? " · In Use" : ""}
         </span>
       </h2>

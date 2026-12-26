@@ -1,6 +1,6 @@
 /** @file The places a person can go to or open the app in, and those the sidebar lists apart: favorites and archived projects. */
 
-import { compareKeys, type Project } from "@waymark/core";
+import { OrderKeys, type Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { ViewRef } from "./views.ts";
@@ -24,7 +24,7 @@ function ordered<
 >(map: ReadonlyMap<string, T>): T[] {
   return [...map.values()]
     .filter((entity) => entity.deletedAt === null && entity.favorite)
-    .sort((a, b) => compareKeys(a.order, b.order));
+    .sort((a, b) => OrderKeys.compare(a.order, b.order));
 }
 
 /** Everywhere the app can open: the built-in views, then projects, labels, and filters. */
@@ -36,7 +36,7 @@ export function placesOf(state: WorkspaceState): Place[] {
   ): T[] =>
     [...map.values()]
       .filter((entity) => entity.deletedAt === null)
-      .sort((a, b) => compareKeys(a.order, b.order));
+      .sort((a, b) => OrderKeys.compare(a.order, b.order));
   const builtins = [
     ["inbox", "Inbox"],
     ["today", "Today"],
@@ -100,6 +100,6 @@ export function archivedProjects(state: WorkspaceState): Project[] {
         ? [{ project, at: project.archivedAt }]
         : [],
     )
-    .sort((a, b) => compareKeys(b.at, a.at))
+    .sort((a, b) => OrderKeys.compare(b.at, a.at))
     .map((entry) => entry.project);
 }

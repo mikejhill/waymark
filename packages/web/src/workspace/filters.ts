@@ -1,6 +1,6 @@
 /** @file Filters: queries kept under a name, which the sidebar lists. */
 
-import { parseQuery, QueryError, type SavedView } from "@waymark/core";
+import { QueryParser, QueryError, type SavedView } from "@waymark/core";
 import {
   addView,
   lineContextFor,
@@ -64,7 +64,7 @@ export function queryProblem(
     };
   }
   try {
-    parseQuery(query, lineContextFor(context.state, context.now));
+    QueryParser.parse(query, lineContextFor(context.state, context.now));
     return null;
   } catch (error: unknown) {
     return problemFrom(error);

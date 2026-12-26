@@ -1,6 +1,6 @@
 /** @file The sub-tasks of a task that is being added: one line each, with an empty one at the end (P1). */
 
-import { parseTaskLine, type LineContext } from "@waymark/core";
+import { TaskLineParser, type LineContext } from "@waymark/core";
 import {
   useLayoutEffect,
   useMemo,
@@ -54,7 +54,7 @@ function Row(
   const root = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const { tokens } = useMemo(
-    () => parseTaskLine(text, context),
+    () => TaskLineParser.parse(text, context),
     [text, context],
   );
   const suggesting = useSuggesting({

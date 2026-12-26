@@ -1,6 +1,6 @@
 /** @file Putting a task somewhere: in a project, a section, or under another task, at a place among its siblings. */
 
-import { compareKeys, keysBetween, type Task } from "@waymark/core";
+import { OrderKeys, type Task } from "@waymark/core";
 
 import type { Command } from "../commands.ts";
 import { updateTask, type ActionContext } from "./actions.ts";
@@ -28,7 +28,10 @@ export function siblingsAt(
         task.sectionId === spot.sectionId &&
         task.parentId === spot.parentId,
     )
-    .sort((a, b) => compareKeys(a.order, b.order) || compareKeys(a.id, b.id));
+    .sort(
+      (a, b) =>
+        OrderKeys.compare(a.order, b.order) || OrderKeys.compare(a.id, b.id),
+    );
 }
 
 /** Something with a place among its siblings. */
@@ -55,7 +58,11 @@ export function keyBefore<T extends Ordered>(
     .slice(at)
     .filter((item) => lower !== null && item.order <= lower);
   const upper = siblings[at + tied.length]?.order ?? null;
-  const [order = "", ...rest] = keysBetween(lower, upper, tied.length + 1);
+  const [order = "", ...rest] = OrderKeys.manyBetween(
+    lower,
+    upper,
+    tied.length + 1,
+  );
   const moved = tied.map((item, place) => ({
     item,
     order: rest[place] ?? order,

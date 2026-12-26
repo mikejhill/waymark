@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
-import { isActivityEvent, type ActivityEvent } from "@waymark/core";
+import { ActivityText, type ActivityEvent } from "@waymark/core";
 import { decodeCommand, type Command } from "@waymark/sync";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -423,7 +423,7 @@ function eventParam(value: string | undefined): ActivityEvent | null {
   if (value === undefined) {
     return null;
   }
-  if (!isActivityEvent(value)) {
+  if (!ActivityText.isEvent(value)) {
     throw new HttpError(400, "badRequest", "No such event");
   }
   return value;

@@ -5,4 +5,4 @@ export {
   type BuiltinView,
   type BuiltinViewId,
 } from "./builtin.ts";
-export { sortTasks, type SortMode } from "./sort.ts";
+export { TaskSorter, type SortMode } from "./sort.ts";

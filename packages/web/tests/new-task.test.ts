@@ -1,6 +1,6 @@
 /** @file Tests for a task put together from its line, its fields, and its sub-tasks. */
 
-import { parseTaskLine, type Task, type TaskDraft } from "@waymark/core";
+import { TaskLineParser, type Task, type TaskDraft } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -53,7 +53,7 @@ function read(
   { text, disabled, written }: LineText,
   { projectId }: Picks,
 ): TaskDraft {
-  return parseTaskLine(text, {
+  return TaskLineParser.parse(text, {
     ...lineContextFor(ws.state, ws.context().now, [], projectId ?? null),
     disabled,
     written,

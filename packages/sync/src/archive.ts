@@ -1,8 +1,7 @@
 /** @file The open export format: everything in one workspace, and how it is added to another. */
 
 import {
-  compareKeys,
-  keyBetween,
+  OrderKeys,
   type Attachment,
   type Comment,
   type DisplaySettings,
@@ -142,7 +141,7 @@ function lastOrder(
   return (
     [...siblings]
       .map(({ order }) => order)
-      .sort(compareKeys)
+      .sort((a, b) => OrderKeys.compare(a, b))
       .at(-1) ?? null
   );
 }
@@ -154,9 +153,11 @@ function placedAfter<T extends { readonly id: string; readonly order: string }>(
 ): T[] {
   let last = lastOrder(existing);
   return [...incoming]
-    .sort((a, b) => compareKeys(a.order, b.order) || a.id.localeCompare(b.id))
+    .sort(
+      (a, b) => OrderKeys.compare(a.order, b.order) || a.id.localeCompare(b.id),
+    )
     .map((item) => {
-      last = keyBetween(last, null);
+      last = OrderKeys.between(last, null);
       return { ...item, order: last };
     });
 }
@@ -554,7 +555,7 @@ class Importer {
   #fitting(comments: readonly Comment[]): Comment[] {
     const last = new Map<string | null, number>();
     return [...comments]
-      .sort((a, b) => compareKeys(a.createdAt, b.createdAt))
+      .sort((a, b) => OrderKeys.compare(a.createdAt, b.createdAt))
       .flatMap((comment) => {
         const owner = comment.taskId ?? comment.projectId;
         const pieces = inPieces(comment.body, MAX_COMMENT);

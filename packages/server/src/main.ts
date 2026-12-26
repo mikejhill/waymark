@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 import { serve } from "@hono/node-server";
-import { newsText, type Notification } from "@waymark/core";
+import { NewsText, type Notification } from "@waymark/core";
 
 import { ApiService } from "./api/index.ts";
 import { ArchiveService } from "./archive/index.ts";
@@ -101,7 +101,7 @@ const deliver = async (
   notification: Notification,
 ): Promise<void> => {
   const { id, title, taskId } = notification;
-  const body = newsText(notification) ?? (taskId === null ? "" : "Reminder");
+  const body = NewsText.of(notification) ?? (taskId === null ? "" : "Reminder");
   const failures = await push.send(userId, { title, body, taskId, tag: id });
   for (const error of failures) {
     logger.log("error", "Could not push a notification", { error });

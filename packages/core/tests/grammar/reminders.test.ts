@@ -2,12 +2,16 @@
 
 import { describe, expect, it } from "vitest";
 
-import { formatReminder, parseTaskLine } from "../../src/index.ts";
-import { lineContext } from "../context.ts";
+import { TaskLineText, TaskLineParser } from "../../src/index.ts";
+import { Sample } from "../context.ts";
 
-/** Parse a line with the shared context. */
-const parse = (line: string): ReturnType<typeof parseTaskLine> =>
-  parseTaskLine(line, lineContext());
+/** Reads lines with the shared context. */
+class Lines {
+  /** Parse a line with the shared context. */
+  static parse(line: string): ReturnType<typeof TaskLineParser.parse> {
+    return TaskLineParser.parse(line, Sample.lineContext());
+  }
+}
 
 describe("reminders in the task line", () => {
   it.each([
@@ -16,13 +20,13 @@ describe("reminders in the task line", () => {
     ["Call mom 5pm !10 minutes", 10],
     ["Call mom 5pm !0m", 0],
   ])("reads the offset in %s", (line, minutes) => {
-    const draft = parse(line);
+    const draft = Lines.parse(line);
     expect(draft.title).toBe("Call mom");
     expect(draft.reminders).toStrictEqual([{ kind: "before", minutes }]);
   });
 
   it("reads a date and time without taking it for the due date", () => {
-    const draft = parse("Pack bags friday !tomorrow 9am");
+    const draft = Lines.parse("Pack bags friday !tomorrow 9am");
     expect(draft.due?.date).toBe("2026-12-18");
     expect(draft.due?.time).toBeNull();
     expect(draft.reminders).toStrictEqual([
@@ -39,7 +43,7 @@ describe("reminders in the task line", () => {
   });
 
   it("reads a repeating reminder", () => {
-    const [reminder] = parse("Drink water !every day at 9am").reminders;
+    const [reminder] = Lines.parse("Drink water !every day at 9am").reminders;
     expect(reminder).toMatchObject({
       kind: "at",
       due: { time: "09:00", recurrence: { frequency: "day" } },
@@ -47,7 +51,7 @@ describe("reminders in the task line", () => {
   });
 
   it("reads several reminders", () => {
-    expect(parse("Call mom 5pm !1h !10m").reminders).toHaveLength(2);
+    expect(Lines.parse("Call mom 5pm !1h !10m").reminders).toHaveLength(2);
   });
 
   it.each([
@@ -57,11 +61,13 @@ describe("reminders in the task line", () => {
     "Wait \\!30m",
     "Pack !tomorrow",
   ])("finds no reminder in %s", (line) => {
-    expect(parse(line).reminders).toStrictEqual([]);
+    expect(Lines.parse(line).reminders).toStrictEqual([]);
   });
 
   it("writes reminders back in their short form", () => {
-    expect(formatReminder({ kind: "before", minutes: 90 })).toBe("!1h30m");
-    expect(formatReminder({ kind: "before", minutes: 0 })).toBe("!0m");
+    expect(TaskLineText.reminder({ kind: "before", minutes: 90 })).toBe(
+      "!1h30m",
+    );
+    expect(TaskLineText.reminder({ kind: "before", minutes: 0 })).toBe("!0m");
   });
 });

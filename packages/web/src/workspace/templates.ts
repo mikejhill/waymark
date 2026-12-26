@@ -1,15 +1,12 @@
 /** @file Templates and CSV files: take a list out of a project as rows, and put rows into one. */
 
 import {
-  addDays,
-  compareKeys,
-  formatIsoDate,
-  parseIsoDate,
-  readCsv,
-  sortTasks,
-  templateLine,
-  templateRows,
-  writeCsv,
+  Dates,
+  OrderKeys,
+  CsvReader,
+  TaskSorter,
+  Templates,
+  CsvWriter,
   type CsvTask,
   type OutlineRow,
   type PlainDate,
@@ -41,7 +38,9 @@ import { assigneeName } from "./people.ts";
 
 /** The user's templates and their teams', in order. */
 export function templatesOf(state: WorkspaceState): Template[] {
-  return live(state.template).sort((a, b) => compareKeys(a.order, b.order));
+  return live(state.template).sort((a, b) =>
+    OrderKeys.compare(a.order, b.order),
+  );
 }
 
 /** A project's unarchived sections, in order. */
@@ -51,7 +50,7 @@ function sectionsOf(state: WorkspaceState, projectId: string): Section[] {
       (section) =>
         section.projectId === projectId && section.archivedAt === null,
     )
-    .sort((a, b) => compareKeys(a.order, b.order));
+    .sort((a, b) => OrderKeys.compare(a.order, b.order));
 }
 
 /** A project's sections and open tasks as rows, folded ones included. */
@@ -70,7 +69,7 @@ export function projectRows(
       : `in ${task.sectionId ?? ""}`;
   const places = Map.groupBy(open, placeOf);
   const under = (place: string, depth: number): CsvTask[] =>
-    sortTasks(places.get(place) ?? [], "manual").flatMap((task) => [
+    TaskSorter.sort(places.get(place) ?? [], "manual").flatMap((task) => [
       {
         kind: "task",
         depth,
@@ -94,7 +93,7 @@ export function projectRows(
 
 /** A project's open tasks as a CSV file. */
 export function projectCsv(state: WorkspaceState, projectId: string): string {
-  return writeCsv(projectRows(state, projectId));
+  return CsvWriter.write(projectRows(state, projectId));
 }
 
 /** The first day anything in a list is due, which a template counts from; today when nothing is. */
@@ -111,7 +110,7 @@ function firstDay(rows: readonly CsvTask[], today: PlainDate): PlainDate {
     ];
   });
   const [first] = days.filter((day) => day !== null).sort();
-  return first === undefined ? today : parseIsoDate(first);
+  return first === undefined ? today : Dates.parse(first);
 }
 
 /** The command creating a template from rows. */
@@ -148,7 +147,7 @@ export function saveAsTemplate(
         : {
             kind: "task",
             depth: row.depth,
-            line: templateLine(
+            line: Templates.line(
               { ...row.fields, projectName: null, sectionName: null },
               start,
             ),
@@ -279,7 +278,7 @@ export function startFromTemplate(
   const batch = new Batch(context);
   const { name, start, teamId } = options;
   const projectId = batch.add(addProject(context, name, null, teamId)) ?? "";
-  addRows(batch, projectId, templateRows(rows, parseIsoDate(start)));
+  addRows(batch, projectId, Templates.rows(rows, Dates.parse(start)));
   return { projectId, commands: batch.commands };
 }
 
@@ -291,7 +290,7 @@ export function addFromTemplate(
   start: string,
 ): Command[] {
   const batch = new Batch(context);
-  addRows(batch, projectId, templateRows(rows, parseIsoDate(start)));
+  addRows(batch, projectId, Templates.rows(rows, Dates.parse(start)));
   return batch.commands;
 }
 
@@ -312,7 +311,7 @@ export function importCsv(
   projectId: string,
   text: string,
 ): CsvImport {
-  const { rows, skipped } = readCsv(text, {
+  const { rows, skipped } = CsvReader.read(text, {
     ...lineContextFor(context.state, context.now, [], projectId),
     // A file's rows all go to this project, so # and / are plain text.
     projects: [],
@@ -343,7 +342,7 @@ export function usualStart({
   state,
   now,
 }: Pick<ActionContext, "state" | "now">): string {
-  return formatIsoDate(addDays(localDate(state, now), 1));
+  return Dates.format(Dates.addDays(localDate(state, now), 1));
 }
 
 /** A template that comes with the app. */

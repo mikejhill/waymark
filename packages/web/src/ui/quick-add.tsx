@@ -1,6 +1,6 @@
 /** @file Quick add: a small panel that takes a task from anywhere, without leaving the page (P1). */
 
-import { parseTaskLine } from "@waymark/core";
+import { TaskLineParser } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useMemo, useState, type ReactElement } from "react";
 
@@ -68,7 +68,12 @@ export function QuickAdd(props: {
   const [begin] = useState(() => {
     const all = controller.context();
     const read = readerOf(all, context, NO_DEFAULTS);
-    const given = newTaskSoFar(all, parseTaskLine("", context), defaults, {});
+    const given = newTaskSoFar(
+      all,
+      TaskLineParser.parse("", context),
+      defaults,
+      {},
+    );
     return beginLine(read, given, { ...all, context });
   });
   return (

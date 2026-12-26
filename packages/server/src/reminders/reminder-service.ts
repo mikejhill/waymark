@@ -3,9 +3,9 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
-  formatIsoDate,
-  parseTime,
-  reminderTimes,
+  Dates,
+  TimeOfDay,
+  ReminderTimes,
   type Notification,
 } from "@waymark/core";
 import {
@@ -184,15 +184,17 @@ export class ReminderService {
     return [...state.task.values()]
       .filter((task) => isActiveTask(state, task) && isMine(state, task))
       .flatMap((task) =>
-        reminderTimes(task, automatic, { after, until }, zone).map((instant) =>
-          notify(
-            stableId(task.id, instant),
-            task.id,
-            task.title,
-            instant,
-            until,
+        new ReminderTimes({ after, until }, zone)
+          .of(task, automatic)
+          .map((instant) =>
+            notify(
+              stableId(task.id, instant),
+              task.id,
+              task.title,
+              instant,
+              until,
+            ),
           ),
-        ),
       );
   }
 
@@ -204,14 +206,14 @@ export class ReminderService {
     }
     const zone = timeZoneOf(state);
     const { date } = zone.local(until);
-    const instant = zone.instant(date, parseTime(time));
+    const instant = zone.instant(date, TimeOfDay.parse(time));
     const plan = planFor(state, new Date(until));
     const empty = plan.today.length + plan.overdue.length === 0;
     return empty || instant <= after || instant > until
       ? []
       : [
           notify(
-            stableId("plan", formatIsoDate(date)),
+            stableId("plan", Dates.format(date)),
             null,
             planTitle(plan),
             instant,

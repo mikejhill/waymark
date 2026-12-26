@@ -3,24 +3,25 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  parseTaskLine,
-  plainDate,
-  templateContext,
-  templateLine,
-  templateRows,
+  TaskLineParser,
+  Dates,
+  Templates,
   type LineFields,
 } from "../../src/index.ts";
 
-const SAVED = plainDate(2026, 12, 18);
-const USED = plainDate(2027, 3, 1);
+const SAVED = Dates.of(2026, 12, 18);
+const USED = Dates.of(2027, 3, 1);
 
-/** A task's fields, read from a line on the day the template is saved. */
-function fields(line: string): LineFields {
-  const draft = parseTaskLine(line, templateContext(SAVED));
-  return { ...draft, priority: draft.priority ?? 4 };
+/** Reads lines on the day the template is saved. */
+class Saved {
+  /** A task's fields, read from a line on the day the template is saved. */
+  static fields(line: string): LineFields {
+    const draft = TaskLineParser.parse(line, Templates.context(SAVED));
+    return { ...draft, priority: draft.priority ?? 4 };
+  }
 }
 
-describe("templateLine", () => {
+describe("lines of a template", () => {
   it.each([
     ["Pack dec 18 2026", "Pack today"],
     ["Pack dec 19 2026 at 9am", "Pack tomorrow at 9am"],
@@ -33,31 +34,34 @@ describe("templateLine", () => {
     ["Water every day until dec 28 2026", "Water every day until in 10 days"],
     ["* Bring snacks", "* Bring snacks"],
   ])("writes %j as %j", (line, expected) => {
-    expect(templateLine(fields(line), SAVED)).toBe(expected);
+    expect(Templates.line(Saved.fields(line), SAVED)).toBe(expected);
   });
 
   it("leaves out the project, section, and person", () => {
     const task = {
-      ...fields("Pack"),
+      ...Saved.fields("Pack"),
       projectName: "Trip",
       sectionName: "Before",
       assigneeName: "Sam",
     };
-    expect(templateLine(task, SAVED)).toBe("Pack");
+    expect(Templates.line(task, SAVED)).toBe("Pack");
   });
 
   it("keeps words in a title that look like a date", () => {
-    const line = templateLine({ ...fields("x"), title: "Plan monday" }, SAVED);
-    expect(parseTaskLine(line, templateContext(USED))).toMatchObject({
+    const line = Templates.line(
+      { ...Saved.fields("x"), title: "Plan monday" },
+      SAVED,
+    );
+    expect(TaskLineParser.parse(line, Templates.context(USED))).toMatchObject({
       title: "Plan monday",
       due: null,
     });
   });
 });
 
-describe("templateRows", () => {
+describe("rows of a template", () => {
   it("counts dates from the day the template is used", () => {
-    const rows = templateRows(
+    const rows = Templates.rows(
       [
         { kind: "section", name: "Before" },
         {

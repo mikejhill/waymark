@@ -1,10 +1,9 @@
 /** @file Apply a view's saved display options: grouping, sorting, and completed tasks. */
 
 import {
-  compareKeys,
-  formatIsoDate,
-  parseIsoDate,
-  sortTasks,
+  OrderKeys,
+  Dates,
+  TaskSorter,
   type Column,
   type DisplaySettings,
   type Grouping,
@@ -117,7 +116,7 @@ export function displayOf(
 
 /** The day group a task's due date falls in. */
 function dateSlot(task: Task, context: GroupContext): Slot {
-  const todayIso = formatIsoDate(context.today);
+  const todayIso = Dates.format(context.today);
   const date = task.due?.date;
   if (date === undefined) {
     return {
@@ -132,7 +131,7 @@ function dateSlot(task: Task, context: GroupContext): Slot {
   }
   return {
     key: date,
-    title: dateTextOf(context.state).heading(parseIsoDate(date), context.today),
+    title: dateTextOf(context.state).heading(Dates.parse(date), context.today),
     rank: `1${date}`,
     drop: { kind: "date", date },
   };
@@ -212,7 +211,7 @@ export function tasksOf(view: ResolvedView): Task[] {
 
 /** Flat nodes in smart order. */
 function smart(tasks: readonly Task[]): TaskNode[] {
-  return sortTasks(tasks, "smart").map((task) => ({ task, depth: 0 }));
+  return TaskSorter.sort(tasks, "smart").map((task) => ({ task, depth: 0 }));
 }
 
 /** Group tasks by one of the chosen groupings. */
@@ -233,7 +232,7 @@ function regroup(
     }
   }
   return [...groups.values()]
-    .sort((a, b) => compareKeys(a.slot.rank, b.slot.rank))
+    .sort((a, b) => OrderKeys.compare(a.slot.rank, b.slot.rank))
     .map(({ slot, tasks: list }) => ({
       key: slot.key,
       title: slot.title,
@@ -252,7 +251,7 @@ function sortNodes(
   if (options.sorting === "default") {
     return [...nodes];
   }
-  const sorted = sortTasks(
+  const sorted = TaskSorter.sort(
     nodes.map((node) => node.task),
     options.sorting,
   ).map((task) => ({ task, depth: 0 }));

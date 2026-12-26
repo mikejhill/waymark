@@ -1,7 +1,7 @@
 /** @file The history screen: what happened, by day, narrowed by project, person, and kind of change. */
 
 import {
-  isActivityEvent,
+  ActivityText,
   type Activity,
   type ActivityEvent,
   type HistoryFilter,
@@ -311,7 +311,7 @@ export function HistoryPane(props: HistoryPaneProps): ReactElement {
             value={event ?? ""}
             options={EVENT_NAMES}
             onChange={(value) => {
-              setEvent(isActivityEvent(value) ? value : null);
+              setEvent(ActivityText.isEvent(value) ? value : null);
             }}
           />
         </div>

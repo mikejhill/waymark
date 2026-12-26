@@ -1,10 +1,10 @@
 /** @file Notifications and reminder settings: what to show, and the commands that read, snooze, and set them. */
 
 import {
-  parseIsoDate,
-  parseTaskLine,
-  parseTime,
-  reminderTimes,
+  Dates,
+  TaskLineParser,
+  TimeOfDay,
+  ReminderTimes,
   type NewsEvent,
   type Notification,
   type TimeZone,
@@ -95,7 +95,10 @@ export function snoozeUntil(
   now: Date,
   phrase: string,
 ): Date | null {
-  const draft = parseTaskLine(`!${phrase.trim()}`, lineContextFor(state, now));
+  const draft = TaskLineParser.parse(
+    `!${phrase.trim()}`,
+    lineContextFor(state, now),
+  );
   const [reminder] = draft.reminders;
   if (reminder === undefined || draft.title !== "") {
     return null;
@@ -109,7 +112,7 @@ export function snoozeUntil(
 
 /** The instant of a date and time in a zone. */
 function instantOf(date: string, time: string | null, zone: TimeZone): number {
-  return zone.instant(parseIsoDate(date), parseTime(time ?? "00:00"));
+  return zone.instant(Dates.parse(date), TimeOfDay.parse(time ?? "00:00"));
 }
 
 /** When the daily plan arrives on the day of `now`, or 0 when it is off. */
@@ -118,7 +121,7 @@ function planInstant(state: WorkspaceState, now: Date): number {
   const zone = timeZoneOf(state);
   return time === null
     ? 0
-    : zone.instant(zone.local(now.getTime()).date, parseTime(time));
+    : zone.instant(zone.local(now.getTime()).date, TimeOfDay.parse(time));
 }
 
 /** When the next reminder or daily plan goes off within `ms` from now, or null for none. */
@@ -137,7 +140,9 @@ export function nextReminder(
         task.deletedAt === null &&
         isMine(state, task),
     )
-    .flatMap((task) => reminderTimes(task, automatic, span, zone).slice(0, 1));
+    .flatMap((task) =>
+      new ReminderTimes(span, zone).of(task, automatic).slice(0, 1),
+    );
   const others = [...state.notification.values()]
     .map(({ snoozedUntil }) =>
       snoozedUntil === null ? 0 : Date.parse(snoozedUntil),

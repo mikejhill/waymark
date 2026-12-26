@@ -2,7 +2,7 @@
 
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { newsText, type Notification } from "@waymark/core";
+import { NewsText, type Notification } from "@waymark/core";
 
 import { taskView } from "../api/index.ts";
 import type { Clock } from "../shared/clock.ts";
@@ -221,7 +221,7 @@ export class WebhookService {
     const { task } = this.#workspace.state(userId);
     const due = notifications.flatMap((notification) => {
       const about = task.get(notification.taskId ?? "");
-      return newsText(notification) === null && about !== undefined
+      return NewsText.of(notification) === null && about !== undefined
         ? [{ at: notification.at, task: taskView(about) }]
         : [];
     });

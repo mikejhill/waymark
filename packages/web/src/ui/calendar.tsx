@@ -4,14 +4,7 @@
  * the task's line (P5, P8).
  */
 
-import {
-  formatIsoDate,
-  formatTime,
-  formatTimeShort,
-  sameDate,
-  type PlainDate,
-  type Task,
-} from "@waymark/core";
+import { Dates, TimeOfDay, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   createContext,
@@ -136,7 +129,7 @@ function usePlan(
     const ids = marked.has(taskId) ? [...marked] : [taskId];
     const tasks = ids.flatMap((id) => state.task.get(id) ?? []);
     const context = controller.context();
-    const date = slot === null ? null : formatIsoDate(slot.date);
+    const date = slot === null ? null : Dates.format(slot.date);
     const commands = tasks.flatMap((task) =>
       date === null || keepTime
         ? dueOn(context, task, date)
@@ -280,7 +273,7 @@ function Block(props: {
       <CalendarTask
         task={block.task}
         selected={props.selected}
-        time={formatTimeShort(block.start)}
+        time={TimeOfDay.formatShort(block.start)}
       />
       <ResizeHandle block={block} onPreview={setPreview} />
     </li>
@@ -295,7 +288,7 @@ function AllDay(
   },
 ): ReactElement {
   const { date, allDay } = props.day;
-  const isToday = sameDate(date, props.today);
+  const isToday = Dates.isSame(date, props.today);
   return (
     <section
       className={`cal-head${isToday ? " today" : ""}`}
@@ -352,7 +345,7 @@ function DayColumn(
           tabIndex={-1}
           className="cal-hour"
           disabled={props.onAdd === null}
-          aria-label={`Add Task on ${props.dates.weekday(date)} at ${formatTimeShort(hour * 60)}`}
+          aria-label={`Add Task on ${props.dates.weekday(date)} at ${TimeOfDay.formatShort(hour * 60)}`}
           onClick={() => {
             props.onAdd?.({ date, minutes: hour * 60 });
           }}
@@ -367,7 +360,7 @@ function DayColumn(
           />
         ))}
       </ul>
-      {sameDate(date, props.today) ? (
+      {Dates.isSame(date, props.today) ? (
         <span
           className="cal-now"
           aria-hidden="true"
@@ -402,7 +395,7 @@ function Hours(
       <div className="cal-row">
         <span className="cal-gutter" />
         {props.days.map((day) => (
-          <AllDay key={formatIsoDate(day.date)} {...props} day={day} />
+          <AllDay key={Dates.format(day.date)} {...props} day={day} />
         ))}
       </div>
       <div className="cal-scroll" ref={scroller}>
@@ -410,12 +403,12 @@ function Hours(
           <div className="cal-gutter" aria-hidden="true">
             {HOURS.map((hour) => (
               <span key={hour} className="cal-hour-name">
-                {formatTimeShort(hour * 60)}
+                {TimeOfDay.formatShort(hour * 60)}
               </span>
             ))}
           </div>
           {props.days.map((day) => (
-            <DayColumn key={formatIsoDate(day.date)} {...props} day={day} />
+            <DayColumn key={Dates.format(day.date)} {...props} day={day} />
           ))}
         </div>
       </div>
@@ -435,8 +428,8 @@ function Month(
     <div className="cal-month">
       {props.days.map(({ date, allDay, blocks }) => (
         <section
-          key={formatIsoDate(date)}
-          className={`cal-cell${sameDate(date, props.today) ? " today" : ""}${date.month === props.month ? "" : " outside"}`}
+          key={Dates.format(date)}
+          className={`cal-cell${Dates.isSame(date, props.today) ? " today" : ""}${date.month === props.month ? "" : " outside"}`}
           aria-label={props.dates.weekday(date)}
           {...dropProps((taskId) => {
             props.plan(taskId, { date, minutes: null }, true);
@@ -458,7 +451,7 @@ function Month(
               key={task.id}
               task={task}
               selected={task.id === props.selectedId}
-              time={formatTimeShort(start)}
+              time={TimeOfDay.formatShort(start)}
             />
           ))}
           {allDay.map((task) => (
@@ -539,13 +532,13 @@ function AddAt(props: {
   const defaults = {
     ...view.defaults,
     due: {
-      date: formatIsoDate(slot.date),
-      time: slot.minutes === null ? null : formatTime(slot.minutes),
+      date: Dates.format(slot.date),
+      time: slot.minutes === null ? null : TimeOfDay.format(slot.minutes),
       recurrence: null,
       text: "",
     },
   };
-  const when = `${dateTextOf(state).weekday(slot.date)}${slot.minutes === null ? "" : ` at ${formatTimeShort(slot.minutes)}`}`;
+  const when = `${dateTextOf(state).weekday(slot.date)}${slot.minutes === null ? "" : ` at ${TimeOfDay.formatShort(slot.minutes)}`}`;
   return (
     <div className="cal-add">
       <CaptureLine

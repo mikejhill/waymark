@@ -1,9 +1,7 @@
 /** @file Public surface of progress. */
 
 export {
-  goalOn,
-  isRestDay,
-  progressFor,
+  ProgressTracker,
   type Break,
   type DayTally,
   type Goal,

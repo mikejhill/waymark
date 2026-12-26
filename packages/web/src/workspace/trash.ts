@@ -1,6 +1,6 @@
 /** @file What is in the trash: each thing that was deleted, with what went along with it (P4). */
 
-import { compareKeys, type Comment, type Task } from "@waymark/core";
+import { OrderKeys, type Comment, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { isOwner, mayComment, mayEdit } from "./people.ts";
@@ -235,7 +235,7 @@ function latestFirst(
   a: { readonly deletedAt: string | null },
   b: { readonly deletedAt: string | null },
 ): number {
-  return compareKeys(b.deletedAt ?? "", a.deletedAt ?? "");
+  return OrderKeys.compare(b.deletedAt ?? "", a.deletedAt ?? "");
 }
 
 /** The things of a kind that went to the trash by themselves, without their tasks. */
@@ -273,7 +273,7 @@ export function trashOf(state: WorkspaceState): Trash {
   const below = (task: Task, depth: number): TrashedTask[] => [
     { task, depth },
     ...[...(held.get(`task:${task.id}`) ?? [])]
-      .sort((a, b) => compareKeys(a.order, b.order))
+      .sort((a, b) => OrderKeys.compare(a.order, b.order))
       .flatMap((child) => below(child, depth + 1)),
   ];
   const things = KINDS.flatMap((kind) => thingsOf(state, kind));

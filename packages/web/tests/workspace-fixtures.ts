@@ -1,6 +1,6 @@
 /** @file Build workspace states by running the same actions the UI runs. */
 
-import { parseTaskLine, type Member, type Task } from "@waymark/core";
+import { TaskLineParser, type Member, type Task } from "@waymark/core";
 import {
   applyCommand,
   emptyState,
@@ -56,8 +56,8 @@ export class Workspace {
   }
 
   /** Parse a task line against the current state. */
-  draft(line: string): ReturnType<typeof parseTaskLine> {
-    return parseTaskLine(line, lineContextFor(this.state, this.now));
+  draft(line: string): ReturnType<typeof TaskLineParser.parse> {
+    return TaskLineParser.parse(line, lineContextFor(this.state, this.now));
   }
 
   /** The live task with a title. */

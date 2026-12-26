@@ -3,9 +3,9 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  matches,
-  parseQuery,
-  parseTaskLine,
+  QueryMatcher,
+  QueryParser,
+  TaskLineParser,
   QueryError,
   type Due,
   type Task,
@@ -295,9 +295,13 @@ export class ApiService {
   #matcher(state: WorkspaceState, query: string): (task: Task) => boolean {
     const { now } = this.#context(state);
     try {
-      const lists = parseQuery(query, lineContextFor(state, now, [], null));
+      const lists = QueryParser.parse(
+        query,
+        lineContextFor(state, now, [], null),
+      );
       const context = queryContextFor(state, now);
-      return (task) => lists.some((list) => matches(task, list, context));
+      return (task) =>
+        lists.some((list) => QueryMatcher.matches(task, list, context));
     } catch (error: unknown) {
       throw error instanceof QueryError
         ? new HttpError(
@@ -320,7 +324,10 @@ export class ApiService {
     line: string,
     projectId: string | null,
   ): TaskDraft {
-    return parseTaskLine(line, lineContextFor(state, now, [], projectId));
+    return TaskLineParser.parse(
+      line,
+      lineContextFor(state, now, [], projectId),
+    );
   }
 
   /** Read a date in words; nothing when none was sent. */

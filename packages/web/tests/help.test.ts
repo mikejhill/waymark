@@ -1,6 +1,6 @@
 /** @file Tests that Help tells the truth: every example does what the text beside it says. */
 
-import { FILTER_WORDS, parseQuery, parseTaskLine } from "@waymark/core";
+import { TermParser, QueryParser, TaskLineParser } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -24,7 +24,7 @@ describe("Help", () => {
       examples.map((example) => ({ kind, word, example })),
     ),
   )("shows a $kind in: $example", ({ kind, word, example }) => {
-    const draft = parseTaskLine(example, context);
+    const draft = TaskLineParser.parse(example, context);
     expect(draft.tokens.map((token) => token.kind)).toContain(kind);
     // Everything after the title is recognized, so nothing is left behind in it.
     expect(draft.title).not.toMatch(/[#@/+!{}*]/);
@@ -38,11 +38,13 @@ describe("Help", () => {
   );
 
   it.each(written)("shows a filter that works: %s", (query) => {
-    expect(parseQuery(query, context).length).toBeGreaterThan(0);
+    expect(QueryParser.parse(query, context).length).toBeGreaterThan(0);
   });
 
   it("leaves out no word that filters know", () => {
-    expect(written).toStrictEqual(expect.arrayContaining([...FILTER_WORDS]));
+    expect(written).toStrictEqual(
+      expect.arrayContaining([...TermParser.words]),
+    );
   });
 
   it.each(

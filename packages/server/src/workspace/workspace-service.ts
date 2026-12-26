@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { formatIsoDate, keyBetween, type Notification } from "@waymark/core";
+import { Dates, OrderKeys, type Notification } from "@waymark/core";
 import {
   applyCommand,
   attachmentSchema,
@@ -223,7 +223,7 @@ export class WorkspaceService {
       description: "",
       color: "slate",
       parentId: null,
-      order: keyBetween(null, null),
+      order: OrderKeys.between(null, null),
       isInbox: true,
       favorite: false,
       archivedAt: null,
@@ -463,7 +463,7 @@ export class WorkspaceService {
   /** Today's date where the user is. */
   #today(state: WorkspaceState): string {
     const now = this.#clock.now().getTime();
-    return formatIsoDate(timeZoneOf(state).local(now).date);
+    return Dates.format(timeZoneOf(state).local(now).date);
   }
 
   /** Keep a command's changes: in the user's workspace, the history, and everyone else's copies. */

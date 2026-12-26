@@ -2,8 +2,8 @@
 
 import {
   COLUMNS,
-  formatDuration,
-  parseIsoDate,
+  TaskLineText,
+  Dates,
   type Column,
   type PlainDate,
   type Sorting,
@@ -48,14 +48,14 @@ const CELLS: Readonly<
   deadline: (task, state, today) =>
     task.deadline === null
       ? ""
-      : dateTextOf(state).label(parseIsoDate(task.deadline), today),
+      : dateTextOf(state).label(Dates.parse(task.deadline), today),
   priority: (task) => (task.priority === 4 ? "" : `P${String(task.priority)}`),
   assignee: (task, state) => assigneeName(state, task) ?? "",
   duration: (task) =>
     task.durationMinutes === null
       ? ""
       : // The heading already says what the "for" of the task line does.
-        formatDuration(task.durationMinutes).replace(/^for /, ""),
+        TaskLineText.duration(task.durationMinutes).replace(/^for /, ""),
   project: (task, state) => state.project.get(task.projectId)?.name ?? "",
   section: (task, state) => state.section.get(task.sectionId ?? "")?.name ?? "",
   labels: (task) => task.labels.map((label) => `@${label}`).join(" "),

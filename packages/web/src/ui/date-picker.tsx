@@ -1,13 +1,8 @@
 /** @file Picking a date: type it, press a near day, or find it on a month; then its time, its length, and how it repeats (P1). */
 
 import {
-  addDays,
-  formatIsoDate,
-  formatTimeShort,
-  parseIsoDate,
-  parseTime,
-  sameDate,
-  startOfWeek,
+  Dates,
+  TimeOfDay,
   type Due,
   type PlainDate,
   type RecurrenceRule,
@@ -69,8 +64,10 @@ export interface DatePickerProps {
 /** What a typed date means: "Fri, Dec 18, 9am ↻". */
 function meaning(due: Due, dates: DateText): string {
   const time =
-    due.time === null ? "" : `, ${formatTimeShort(parseTime(due.time))}`;
-  return `${dates.weekday(parseIsoDate(due.date))}${time}${due.recurrence === null ? "" : " ↻"}`;
+    due.time === null
+      ? ""
+      : `, ${TimeOfDay.formatShort(TimeOfDay.parse(due.time))}`;
+  return `${dates.weekday(Dates.parse(due.date))}${time}${due.recurrence === null ? "" : " ↻"}`;
 }
 
 /** The field that reads a date as it is typed. */
@@ -121,8 +118,8 @@ function NearDays(
   const { today, none, onPick } = props;
   const near = [
     ["Today", today],
-    ["Tomorrow", addDays(today, 1)],
-    ["Next Week", addDays(startOfWeek(today, 1), 7)],
+    ["Tomorrow", Dates.addDays(today, 1)],
+    ["Next Week", Dates.addDays(Dates.startOfWeek(today, 1), 7)],
   ] as const;
   return (
     <div className="near-days">
@@ -132,7 +129,7 @@ function NearDays(
           type="button"
           className="small"
           onClick={() => {
-            onPick({ kind: "day", date: formatIsoDate(date) });
+            onPick({ kind: "day", date: Dates.format(date) });
           }}
         >
           {name}
@@ -167,7 +164,7 @@ function MonthGrid(
 ): ReactElement {
   const dates = useDates();
   const { today, value, onPick } = props;
-  const picked = value === null ? null : parseIsoDate(value.date);
+  const picked = value === null ? null : Dates.parse(value.date);
   const [at, setAt] = useState(picked ?? today);
   const grid = useRef<HTMLDivElement>(null);
   const walked = useRef(false);
@@ -182,7 +179,7 @@ function MonthGrid(
     if (step !== undefined) {
       event.preventDefault();
       walked.current = true;
-      setAt(addDays(at, step));
+      setAt(Dates.addDays(at, step));
     }
   };
   const turn = (step: -1 | 1): void => {
@@ -215,21 +212,21 @@ function MonthGrid(
       </div>
       <div className="month-days" aria-hidden="true">
         {calendarDates("week", today, dates.weekStart).map((date) => (
-          <span key={formatIsoDate(date)}>{weekdayInitials(date)}</span>
+          <span key={Dates.format(date)}>{weekdayInitials(date)}</span>
         ))}
       </div>
       <div className="month-days" role="group" aria-label="Days" ref={grid}>
         {calendarDates("month", at, dates.weekStart).map((date) => (
           <button
-            key={formatIsoDate(date)}
+            key={Dates.format(date)}
             type="button"
-            className={`day${date.month === at.month ? "" : " outside"}${sameDate(date, today) ? " today" : ""}`}
-            tabIndex={sameDate(date, at) ? 0 : -1}
+            className={`day${date.month === at.month ? "" : " outside"}${Dates.isSame(date, today) ? " today" : ""}`}
+            tabIndex={Dates.isSame(date, at) ? 0 : -1}
             aria-label={`${String(date.day)}, ${dates.full(date)}`}
             onKeyDown={walk}
-            aria-pressed={picked !== null && sameDate(date, picked)}
+            aria-pressed={picked !== null && Dates.isSame(date, picked)}
             onClick={() => {
-              onPick({ kind: "day", date: formatIsoDate(date) });
+              onPick({ kind: "day", date: Dates.format(date) });
             }}
           >
             {String(date.day)}
