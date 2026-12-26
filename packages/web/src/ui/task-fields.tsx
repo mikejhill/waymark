@@ -1,10 +1,8 @@
 /** @file A task's fields, one to a row, each with a control of its own (P1, P4): where it belongs, then when it is planned. */
 
 import {
-  compareDates,
-  formatTimeShort,
-  parseIsoDate,
-  parseTime,
+  Dates,
+  TimeOfDay,
   type PlainDate,
   type Priority,
   type Task,
@@ -131,8 +129,8 @@ function dateInFull(task: Task, dates: DateText, today: PlainDate): string {
   const { due, durationMinutes: length } = task;
   const time = due?.time ?? null;
   const parts = [
-    due === null ? null : dates.heading(parseIsoDate(due.date), today),
-    time === null ? null : formatTimeShort(parseTime(time)),
+    due === null ? null : dates.heading(Dates.parse(due.date), today),
+    time === null ? null : TimeOfDay.formatShort(TimeOfDay.parse(time)),
     length === null ? null : lengthText(length),
     due?.recurrence ? repeatText(due.recurrence, dates) : null,
   ].filter((part) => part !== null);
@@ -148,7 +146,7 @@ function isPast(
   return (
     date !== undefined &&
     task.completedAt === null &&
-    compareDates(parseIsoDate(date), today) < 0
+    Dates.compare(Dates.parse(date), today) < 0
   );
 }
 
@@ -222,7 +220,7 @@ function DeadlineField(props: FieldProps): ReactElement {
   const { task, today } = props;
   const { deadline } = task;
   const text =
-    deadline === null ? "None" : dates.heading(parseIsoDate(deadline), today);
+    deadline === null ? "None" : dates.heading(Dates.parse(deadline), today);
   const late = isPast(task, deadline ?? undefined, today)
     ? " tone-overdue"
     : "";

@@ -2,22 +2,25 @@
 
 import type { NewsEvent, Notification } from "../model/index.ts";
 
-/** The sentence for each event. */
-const SENTENCES: Readonly<
-  Record<NewsEvent, (actor: string, text: string) => string>
-> = {
-  assigned: (actor) => `${actor} gave you this task`,
-  completed: (actor) => `${actor} completed this task`,
-  commented: (actor, text) => `${actor} commented: ${text}`,
-  mentioned: (actor, text) => `${actor} mentioned you: ${text}`,
-  shared: (actor) => `${actor} shared this project with you`,
-};
+/** Puts notifications into words. */
+export class NewsText {
+  /** The sentence for each event. */
+  static readonly #sentences: Readonly<
+    Record<NewsEvent, (actor: string, text: string) => string>
+  > = {
+    assigned: (actor) => `${actor} gave you this task`,
+    completed: (actor) => `${actor} completed this task`,
+    commented: (actor, text) => `${actor} commented: ${text}`,
+    mentioned: (actor, text) => `${actor} mentioned you: ${text}`,
+    shared: (actor) => `${actor} shared this project with you`,
+  };
 
-/** What a notification says someone did, or null for a reminder or the daily plan. */
-export function newsText(notification: Notification): string | null {
-  const { event, actor = "Someone", text = "", teamId = null } = notification;
-  if (event === "shared" && teamId !== null) {
-    return `${actor} added you to this team`;
+  /** What a notification says someone did, or null for a reminder or the daily plan. */
+  static of(notification: Notification): string | null {
+    const { event, actor = "Someone", text = "", teamId = null } = notification;
+    if (event === "shared" && teamId !== null) {
+      return `${actor} added you to this team`;
+    }
+    return event === undefined ? null : NewsText.#sentences[event](actor, text);
   }
-  return event === undefined ? null : SENTENCES[event](actor, text);
 }

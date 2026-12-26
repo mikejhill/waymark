@@ -1,6 +1,6 @@
 /** @file Moving tasks by hand: drag and drop between groups, and keyboard moves (P5). */
 
-import { keysBetween, type Task } from "@waymark/core";
+import { OrderKeys, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
@@ -89,7 +89,10 @@ function placeAll(
     moved.find(({ item }) => item.id === anchor)?.order ??
     staying.find((task) => task.id === anchor)?.order ??
     null;
-  const orders = [order, ...keysBetween(order, next, tasks.length - 1)];
+  const orders = [
+    order,
+    ...OrderKeys.manyBetween(order, next, tasks.length - 1),
+  ];
   return [
     ...makeRoom(context, moved),
     ...tasks.flatMap((task, index) =>

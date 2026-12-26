@@ -1,11 +1,10 @@
 /** @file Email: writes reminders and the daily plan as plain text and sends them to the account's address. */
 
 import {
-  formatDateText,
-  formatTimeShort,
-  newsText,
-  parseIsoDate,
-  parseTime,
+  DateText,
+  TimeOfDay,
+  NewsText,
+  Dates,
   type Notification,
   type Task,
 } from "@waymark/core";
@@ -33,10 +32,10 @@ function dueWords(task: Task): string {
   if (task.due === null) {
     return "";
   }
-  const date = formatDateText(parseIsoDate(task.due.date));
+  const date = DateText.date(Dates.parse(task.due.date));
   return task.due.time === null
     ? date
-    : `${date} at ${formatTimeShort(parseTime(task.due.time))}`;
+    : `${date} at ${TimeOfDay.formatShort(TimeOfDay.parse(task.due.time))}`;
 }
 
 /** Sends a user's notifications by email when the server and the account are set up for it. */
@@ -170,7 +169,7 @@ export class MailService {
     notification: Notification,
   ): { prefix: string; text: string } {
     const { taskId, projectId, title } = notification;
-    const news = newsText(notification);
+    const news = NewsText.of(notification);
     if (news !== null) {
       const path =
         taskId === null
@@ -257,7 +256,7 @@ export class MailService {
         list("Today", plan.today, (task) =>
           task.due?.time === null || task.due === null
             ? task.title
-            : `${formatTimeShort(parseTime(task.due.time))} ${task.title}`,
+            : `${TimeOfDay.formatShort(TimeOfDay.parse(task.due.time))} ${task.title}`,
         ),
       ],
       "#/today",

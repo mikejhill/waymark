@@ -1,6 +1,6 @@
 /** @file The task panel: a task's title, fields, notes, sub-tasks, and comments, each edited in place (P4). */
 
-import { compareKeys, parseTaskLine, type Task } from "@waymark/core";
+import { OrderKeys, TaskLineParser, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
@@ -250,7 +250,7 @@ function TaskLine(props: {
                 controller.context(),
                 task,
                 draft,
-                parseTaskLine(opened.text, context),
+                TaskLineParser.parse(opened.text, context),
               ),
               ...(description === opened.description
                 ? []
@@ -364,7 +364,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   );
   const children = [...state.task.values()]
     .filter((child) => child.parentId === task.id && child.deletedAt === null)
-    .sort((a, b) => compareKeys(a.order, b.order));
+    .sort((a, b) => OrderKeys.compare(a.order, b.order));
   const open = children.filter((child) => child.completedAt === null).length;
   const accepts =
     task.deletedAt === null && acceptsTasks(state, task.projectId);

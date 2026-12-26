@@ -1,6 +1,6 @@
 /** @file Tests for the local-first sync engine: instant apply, queueing, retry, undo, and recovery (P3, P4). */
 
-import { parseTaskLine } from "@waymark/core";
+import { TaskLineParser } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 import { describe, expect, it, vi } from "vitest";
 
@@ -58,7 +58,7 @@ function add(
   const context = { state: engine.state, now: NOW, newId: ids };
   return addTask(
     context,
-    parseTaskLine(line, lineContextFor(engine.state, NOW)),
+    TaskLineParser.parse(line, lineContextFor(engine.state, NOW)),
     defaults,
   );
 }

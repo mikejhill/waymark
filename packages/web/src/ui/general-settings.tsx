@@ -3,7 +3,7 @@
 import {
   DatePattern,
   MAX_DATE_PATTERN,
-  plainDate,
+  Dates,
   type DatePatternProblem,
 } from "@waymark/core";
 import {
@@ -32,7 +32,7 @@ import { useController } from "./controller.ts";
 import { deviceTimeZone } from "./time-zone.ts";
 import { VERSION } from "./version.ts";
 
-const EXAMPLE = plainDate(2026, 12, 17);
+const EXAMPLE = Dates.of(2026, 12, 17);
 
 /** The choice that stands for a pattern of one's own. */
 const CUSTOM = "custom";

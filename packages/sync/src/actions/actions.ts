@@ -1,9 +1,8 @@
 /** @file Build the commands behind each action on tasks, projects, sections, and labels (P3, P4). */
 
 import {
-  compareKeys,
-  formatIsoDate,
-  keyBetween,
+  OrderKeys,
+  Dates,
   type Due,
   type Label,
   type Priority,
@@ -166,7 +165,7 @@ function dueFor(
     return defaults.due;
   }
   return {
-    date: formatIsoDate(localDate(context.state, context.now)),
+    date: Dates.format(localDate(context.state, context.now)),
     time: null,
     recurrence: null,
     text: "today",
@@ -366,7 +365,7 @@ export function toggleComplete(context: ActionContext, task: Task): Command[] {
       type: "complete",
       at,
       taskId: task.id,
-      today: formatIsoDate(localDate(context.state, context.now)),
+      today: Dates.format(localDate(context.state, context.now)),
       ...(occurrence === null ? {} : { occurrence }),
     },
   ];
@@ -521,10 +520,10 @@ function keyAfter(state: WorkspaceState, task: Task): string {
         other.projectId === task.projectId &&
         other.sectionId === task.sectionId &&
         other.parentId === task.parentId &&
-        compareKeys(other.order, task.order) > 0,
+        OrderKeys.compare(other.order, task.order) > 0,
     )
-    .sort((a, b) => compareKeys(a.order, b.order))[0];
-  return keyBetween(task.order, next?.order ?? null);
+    .sort((a, b) => OrderKeys.compare(a.order, b.order))[0];
+  return OrderKeys.between(task.order, next?.order ?? null);
 }
 
 /** Commands copying an open task and its live sub-tasks right below it. */

@@ -1,6 +1,6 @@
 /** @file Helpers for any kind of entity: the live ones, and a place after the last. */
 
-import { compareKeys, keyBetween, type Project } from "@waymark/core";
+import { OrderKeys, type Project } from "@waymark/core";
 
 import { membersOf } from "../access.ts";
 import type { WorkspaceState } from "../state.ts";
@@ -11,11 +11,11 @@ export function keyAfterLast(
 ): string {
   let last: string | null = null;
   for (const sibling of siblings) {
-    if (last === null || compareKeys(sibling.order, last) > 0) {
+    if (last === null || OrderKeys.compare(sibling.order, last) > 0) {
       last = sibling.order;
     }
   }
-  return keyBetween(last, null);
+  return OrderKeys.between(last, null);
 }
 
 /** Live entities of a map. */

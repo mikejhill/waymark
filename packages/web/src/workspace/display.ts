@@ -1,6 +1,6 @@
 /** @file A task written as one line. */
 
-import { formatTaskLine, type LineContext, type Task } from "@waymark/core";
+import { TaskLineText, type LineContext, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { assigneeName } from "./people.ts";
@@ -14,7 +14,7 @@ export function taskLineOf(
   const project = state.project.get(task.projectId);
   const section =
     task.sectionId === null ? undefined : state.section.get(task.sectionId);
-  return formatTaskLine(
+  return TaskLineText.format(
     {
       title: task.title,
       priority: task.priority,

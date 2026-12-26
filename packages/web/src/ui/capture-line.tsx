@@ -1,8 +1,8 @@
 /** @file The capture line: type a whole task in one line and see what each part sets (P1, P8). */
 
 import {
-  offsetsAfterEdit,
-  parseTaskLine,
+  LineEdits,
+  TaskLineParser,
   type LineContext,
   type LineToken,
   type TaskDraft,
@@ -284,7 +284,7 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
     () => {
       const base = contextWith(given, picks, { state, now });
       const readLine = (each: LineText): TaskDraft =>
-        parseTaskLine(each.text, {
+        TaskLineParser.parse(each.text, {
           ...base,
           disabled: each.disabled,
           written: each.written,
@@ -341,7 +341,9 @@ function problemOf(
   if (draft.title.trim() === "") {
     return "Add a title before the details.";
   }
-  return subTasks.some((text) => parseTaskLine(text, subContext).title === "")
+  return subTasks.some(
+    (text) => TaskLineParser.parse(text, subContext).title === "",
+  )
     ? "Give every sub-task a title."
     : null;
 }
@@ -388,7 +390,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       write({
         text: edit.line,
         disabled: edit.disabled,
-        written: offsetsAfterEdit(text, edit.line, edit.caret, written),
+        written: LineEdits.moveOffsets(text, edit.line, edit.caret, written),
       });
     },
   });
@@ -487,8 +489,8 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
               const caret = selectionStart ?? value.length;
               const next = {
                 text: value,
-                disabled: offsetsAfterEdit(text, value, caret, disabled),
-                written: offsetsAfterEdit(text, value, caret, written),
+                disabled: LineEdits.moveOffsets(text, value, caret, disabled),
+                written: LineEdits.moveOffsets(text, value, caret, written),
               };
               writeWithCaret(event.target, settled(next, caret), write);
               suggesting.offerAt(selectionStart);
@@ -625,7 +627,7 @@ export function readerOf(
   defaults: AddDefaults,
 ): ReadLine {
   return ({ text, disabled, written }, picks) => {
-    const draft = parseTaskLine(text, {
+    const draft = TaskLineParser.parse(text, {
       ...contextWith(given, picks, context),
       disabled,
       written,

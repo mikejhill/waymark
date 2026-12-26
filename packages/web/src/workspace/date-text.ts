@@ -3,11 +3,8 @@
 import {
   DatePattern,
   TimeZone,
-  daysBetween,
-  formatTimeShort,
-  parseIsoDate,
-  parseTime,
-  weekdayName,
+  Dates,
+  TimeOfDay,
   type Due,
   type PlainDate,
   type Weekday,
@@ -27,12 +24,12 @@ export type DateTone = "overdue" | "today" | "soon" | "later";
 
 /** Two letters over a column of days: "Mo". */
 export function weekdayInitials(date: PlainDate): string {
-  return weekdayName(date, "long").slice(0, 2);
+  return DatePattern.weekdayName(date, "long").slice(0, 2);
 }
 
 /** The tone of a date relative to today. */
 export function dateTone(date: PlainDate, today: PlainDate): DateTone {
-  const days = daysBetween(today, date);
+  const days = Dates.daysBetween(today, date);
   if (days < 0) {
     return "overdue";
   }
@@ -49,7 +46,7 @@ function nearDay(date: PlainDate, today: PlainDate): string | null {
     [0, "Today"],
     [1, "Tomorrow"],
   ]);
-  return names.get(daysBetween(today, date)) ?? null;
+  return names.get(Dates.daysBetween(today, date)) ?? null;
 }
 
 /** Write a date with its year, also by a pattern that leaves it out. */
@@ -142,14 +139,14 @@ export class DateText {
 
   /** The weekday and number above a calendar column, whose page names the month: "Thurs 17". */
   column(date: PlainDate): string {
-    return `${weekdayName(date, "short")} ${String(date.day)}`;
+    return `${DatePattern.weekdayName(date, "short")} ${String(date.day)}`;
   }
 
   /** A day as seen from today: Today, Tomorrow, Friday, Jan 27, or Jan 27, 2028. */
   label(date: PlainDate, today: PlainDate): string {
-    const days = daysBetween(today, date);
+    const days = Dates.daysBetween(today, date);
     if (days > 1 && days < 7) {
-      return weekdayName(date, "long");
+      return DatePattern.weekdayName(date, "long");
     }
     return (
       nearDay(date, today) ??
@@ -181,7 +178,7 @@ export class DateText {
 
   /** The time of day of a moment where the account is, the short way: "2:05pm". */
   time(at: Date): string {
-    return formatTimeShort(this.#zone.local(at.getTime()).minutes);
+    return TimeOfDay.formatShort(this.#zone.local(at.getTime()).minutes);
   }
 
   /** The day of a moment: "Dec 17, 2026". */
@@ -194,9 +191,11 @@ export class DateText {
     due: Due,
     today: PlainDate,
   ): { text: string; tone: DateTone; recurring: boolean } {
-    const date = parseIsoDate(due.date);
+    const date = Dates.parse(due.date);
     const time =
-      due.time === null ? "" : ` ${formatTimeShort(parseTime(due.time))}`;
+      due.time === null
+        ? ""
+        : ` ${TimeOfDay.formatShort(TimeOfDay.parse(due.time))}`;
     return {
       text: `${this.label(date, today)}${time}`,
       tone: dateTone(date, today),

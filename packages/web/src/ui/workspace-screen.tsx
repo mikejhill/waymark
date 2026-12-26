@@ -1,7 +1,7 @@
 /** @file The signed-in screen: sidebar, view pane, task panel, palette, and the keyboard map (P5). */
 
 import {
-  sameDate,
+  Dates,
   type Attachment,
   type PlainDate,
   type Priority,
@@ -594,7 +594,7 @@ function useCalendarPage(
   const today = useMemo(() => localDate(state, now), [state, now]);
   const turn = (to: PlainDate): void => {
     // Following today again keeps the page right past midnight.
-    setTurned(sameDate(to, today) ? null : { view: here, date: to });
+    setTurned(Dates.isSame(to, today) ? null : { view: here, date: to });
   };
   return { anchor: turned?.view === here ? turned.date : today, turn };
 }

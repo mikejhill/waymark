@@ -1,6 +1,6 @@
 /** @file What one member's change to a shared project or team means for another member's copy of it. */
 
-import { keyBetween } from "@waymark/core";
+import { OrderKeys } from "@waymark/core";
 import {
   membersOfSpace,
   personalFields,
@@ -15,7 +15,7 @@ import {
 /** An order key after every team or project a user has. */
 function lastOrder(own: WorkspaceState, kind: "team" | "project"): string {
   const orders = [...own[kind].values()].map(({ order }) => order).sort();
-  return keyBetween(orders.at(-1) ?? null, null);
+  return OrderKeys.between(orders.at(-1) ?? null, null);
 }
 
 /** What a member's own field starts as when something new reaches them. */

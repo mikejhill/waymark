@@ -1,6 +1,6 @@
 /** @file Bulk actions: one change applied to many tasks at once, undone as one step. */
 
-import { formatIsoDate, type Priority, type Task } from "@waymark/core";
+import { Dates, type Priority, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
@@ -63,7 +63,7 @@ function endsTooSoon(task: Task, change: DateChange): boolean {
   return (
     change.kind === "repeat" &&
     change.rule !== null &&
-    !everFalls(change.rule, task.due?.date ?? formatIsoDate(change.today))
+    !everFalls(change.rule, task.due?.date ?? Dates.format(change.today))
   );
 }
 

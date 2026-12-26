@@ -2,8 +2,7 @@
 
 export {
   ACTIVITY_EVENTS,
-  activityPhrase,
-  isActivityEvent,
+  ActivityText,
   type Activity,
   type ActivityEvent,
   type ActivityKind,

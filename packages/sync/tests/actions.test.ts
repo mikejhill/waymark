@@ -1,6 +1,6 @@
 /** @file Tests for the command builders behind each user action. */
 
-import { parseTaskLine } from "@waymark/core";
+import { TaskLineParser } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -98,7 +98,7 @@ describe("addTask", () => {
     ws.run(addProject(ws.context(), "Home", null));
     const projectId = ws.projectId("Home");
     ws.run(addSection(ws.context(), projectId, "Garden"));
-    const draft = parseTaskLine(
+    const draft = TaskLineParser.parse(
       "Weed beds /Garden",
       lineContextFor(ws.state, ws.now, [], projectId),
     );
@@ -154,8 +154,8 @@ describe("next week", () => {
   it("starts on the first day of the account's calendar", () => {
     const ws = new Workspace();
     const line = (): string | undefined =>
-      parseTaskLine("Plan next week", lineContextFor(ws.state, ws.now)).due
-        ?.date;
+      TaskLineParser.parse("Plan next week", lineContextFor(ws.state, ws.now))
+        .due?.date;
     const monthFirst = line();
     ws.state = withChange(ws.state, {
       kind: "setting",

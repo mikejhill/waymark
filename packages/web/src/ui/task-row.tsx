@@ -1,6 +1,6 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
-import { parseIsoDate, type PlainDate, type Task } from "@waymark/core";
+import { Dates, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -236,7 +236,7 @@ function Meta(props: TaskRowProps): ReactElement | null {
         tip="Deadline"
         before="Deadline "
       >
-        {dates.label(parseIsoDate(task.deadline), today)}
+        {dates.label(Dates.parse(task.deadline), today)}
       </Fact>
     ),
     subTasks.all === 0 ? null : (

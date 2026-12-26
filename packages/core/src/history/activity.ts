@@ -60,61 +60,68 @@ export interface HistoryPage {
   readonly more: boolean;
 }
 
-/** True when the text names an event. */
-export function isActivityEvent(text: string): text is ActivityEvent {
-  return (ACTIVITY_EVENTS as readonly string[]).includes(text);
-}
-
-/** How an event on a comment reads; its title is the task's or project's. */
-const ON_COMMENTS: Readonly<Partial<Record<ActivityEvent, string>>> = {
-  changed: "changed a comment on",
-  deleted: "deleted a comment on",
-  restored: "restored a comment on",
-};
-
-/** What joins a title to its detail, for events whose detail comes after. */
-const JOINS: Readonly<Partial<Record<ActivityEvent, string>>> = {
-  commented: ": ",
-  moved: " ",
-};
-
-/** How someone joining or leaving reads; the detail names them when someone else did it. */
-function memberPhrase(event: ActivityEvent, name: string): string {
-  if (name === "") {
-    return event;
-  }
-  return event === "joined" ? `added ${name} to` : `removed ${name} from`;
-}
-
-/** What comes before the title. */
-function verbOf({
-  event,
-  kind,
-  detail,
-}: Pick<Activity, "event" | "kind" | "detail">): string {
-  if (kind === "member") {
-    return memberPhrase(event, detail);
-  }
-  if (event === "commented") {
-    return "commented on";
-  }
-  if (kind === "comment") {
-    return ON_COMMENTS[event] ?? event;
-  }
-  return event === "changed" ? `changed the ${detail} of` : event;
-}
-
-/**
- * Describe an entry around its title: "changed the date of" Pay rent, or "moved" Pay rent
- * "to Work".
- */
-export function activityPhrase(
-  entry: Pick<Activity, "event" | "kind" | "detail">,
-): { readonly before: string; readonly after: string } {
-  const join = JOINS[entry.event];
-  return {
-    before: verbOf(entry),
-    after:
-      join === undefined || entry.detail === "" ? "" : `${join}${entry.detail}`,
+/** Puts what happened to a task or project into words. */
+export class ActivityText {
+  /** How an event on a comment reads; its title is the task's or project's. */
+  static readonly #onComments: Readonly<
+    Partial<Record<ActivityEvent, string>>
+  > = {
+    changed: "changed a comment on",
+    deleted: "deleted a comment on",
+    restored: "restored a comment on",
   };
+  /** What joins a title to its detail, for events whose detail comes after. */
+  static readonly #joins: Readonly<Partial<Record<ActivityEvent, string>>> = {
+    commented: ": ",
+    moved: " ",
+  };
+
+  /** True when the text names an event. */
+  static isEvent(text: string): text is ActivityEvent {
+    return (ACTIVITY_EVENTS as readonly string[]).includes(text);
+  }
+
+  /**
+   * Describe an entry around its title: "changed the date of" Pay rent, or "moved" Pay rent
+   * "to Work".
+   */
+  static phrase(entry: Pick<Activity, "event" | "kind" | "detail">): {
+    readonly before: string;
+    readonly after: string;
+  } {
+    const join = ActivityText.#joins[entry.event];
+    return {
+      before: ActivityText.#verbOf(entry),
+      after:
+        join === undefined || entry.detail === ""
+          ? ""
+          : `${join}${entry.detail}`,
+    };
+  }
+
+  /** How someone joining or leaving reads; the detail names them when someone else did it. */
+  static #memberPhrase(event: ActivityEvent, name: string): string {
+    if (name === "") {
+      return event;
+    }
+    return event === "joined" ? `added ${name} to` : `removed ${name} from`;
+  }
+
+  /** What comes before the title. */
+  static #verbOf({
+    event,
+    kind,
+    detail,
+  }: Pick<Activity, "event" | "kind" | "detail">): string {
+    if (kind === "member") {
+      return ActivityText.#memberPhrase(event, detail);
+    }
+    if (event === "commented") {
+      return "commented on";
+    }
+    if (kind === "comment") {
+      return ActivityText.#onComments[event] ?? event;
+    }
+    return event === "changed" ? `changed the ${detail} of` : event;
+  }
 }

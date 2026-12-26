@@ -1,39 +1,9 @@
 /** @file The query language parser: boolean operators over terms, with commas separating lists. */
 
-import { addDays, type PlainDate } from "../dates/index.ts";
-import {
-  parseDateTime,
-  splitWords,
-  type DateContext,
-} from "../grammar/index.ts";
+import { Dates, type PlainDate } from "../dates/index.ts";
+import { DatePhrases, Words, type DateContext } from "../grammar/index.ts";
 import { QueryError } from "../shared/errors.ts";
-import {
-  allTerm,
-  assignedTerm,
-  assigneeTerm,
-  createdTerm,
-  deadlineTerm,
-  dueTerm,
-  dueWithinTerm,
-  labelTerm,
-  mineTerm,
-  noDateTerm,
-  noDeadlineTerm,
-  noLabelsTerm,
-  noTimeTerm,
-  overdueTerm,
-  priorityTerm,
-  projectTerm,
-  recurringTerm,
-  searchTerm,
-  sectionTerm,
-  subtaskTerm,
-  teamTerm,
-  unassignedTerm,
-  uncompletableTerm,
-  type DateOp,
-  type Term,
-} from "./terms.ts";
+import { Terms, type DateOp, type Term } from "./terms.ts";
 
 /** A parsed query expression. */
 export type QueryNode =
@@ -66,80 +36,81 @@ type QueryToken =
     };
 
 const OPERATOR_VALUES = ["&", "|", "!", "(", ")", ","] as const;
-const OPERATORS: ReadonlySet<string> = new Set(OPERATOR_VALUES);
 
-/** Read a quoted run starting at `index`; returns the text and the index after the closing quote. */
-function readQuoted(
-  query: string,
-  index: number,
-): { text: string; next: number } {
-  const close = query.indexOf('"', index + 1);
-  if (close === -1) {
-    throw new QueryError("Close the quote that starts here", index, index + 1);
+/** Splits a query into operators and terms. */
+class QueryTokenizer {
+  static readonly #operators: ReadonlySet<string> = new Set(OPERATOR_VALUES);
+
+  /** Split a query into operator and text tokens. */
+  static tokenize(query: string): QueryToken[] {
+    const tokens: QueryToken[] = [];
+    let index = 0;
+    while (index < query.length) {
+      const char = query.charAt(index);
+      if (/\s/.test(char)) {
+        index++;
+        continue;
+      }
+      const op = OPERATOR_VALUES.find((value) => value === char);
+      if (op !== undefined) {
+        tokens.push({ kind: "op", value: op, start: index });
+        index++;
+        continue;
+      }
+      const text = QueryTokenizer.#readText(query, index);
+      tokens.push({
+        kind: "text",
+        value: text.value.trim(),
+        start: index,
+        end: index + query.slice(index, text.end).trimEnd().length,
+      });
+      index = text.end;
+    }
+    return tokens;
   }
-  return { text: query.slice(index + 1, close), next: close + 1 };
-}
 
-/** Read one text term, honoring quotes and backslash escapes, up to the next operator. */
-function readText(
-  query: string,
-  start: number,
-): { value: string; end: number } {
-  let value = "";
-  let index = start;
-  while (index < query.length) {
-    const char = query.charAt(index);
-    if (OPERATORS.has(char) && !(char === "!" && value.trim() !== "")) {
-      break;
+  /** Read a quoted run starting at `index`; returns the text and the index after the closing quote. */
+  static #readQuoted(
+    query: string,
+    index: number,
+  ): { text: string; next: number } {
+    const close = query.indexOf('"', index + 1);
+    if (close === -1) {
+      throw new QueryError(
+        "Close the quote that starts here",
+        index,
+        index + 1,
+      );
     }
-    if (char === '"') {
-      const quoted = readQuoted(query, index);
-      value += `"${quoted.text}"`;
-      index = quoted.next;
-      continue;
-    }
-    value += char === "\\" ? query.charAt(index + 1) : char;
-    index += char === "\\" ? 2 : 1;
+    return { text: query.slice(index + 1, close), next: close + 1 };
   }
-  return { value, end: index };
-}
 
-/** Split a query into operator and text tokens. */
-function tokenize(query: string): QueryToken[] {
-  const tokens: QueryToken[] = [];
-  let index = 0;
-  while (index < query.length) {
-    const char = query.charAt(index);
-    if (/\s/.test(char)) {
-      index++;
-      continue;
+  /** Read one text term, honoring quotes and backslash escapes, up to the next operator. */
+  static #readText(
+    query: string,
+    start: number,
+  ): { value: string; end: number } {
+    let value = "";
+    let index = start;
+    while (index < query.length) {
+      const char = query.charAt(index);
+      if (
+        QueryTokenizer.#operators.has(char) &&
+        !(char === "!" && value.trim() !== "")
+      ) {
+        break;
+      }
+      if (char === '"') {
+        const quoted = QueryTokenizer.#readQuoted(query, index);
+        value += `"${quoted.text}"`;
+        index = quoted.next;
+        continue;
+      }
+      value += char === "\\" ? query.charAt(index + 1) : char;
+      index += char === "\\" ? 2 : 1;
     }
-    const op = OPERATOR_VALUES.find((value) => value === char);
-    if (op !== undefined) {
-      tokens.push({ kind: "op", value: op, start: index });
-      index++;
-      continue;
-    }
-    const text = readText(query, index);
-    tokens.push({
-      kind: "text",
-      value: text.value.trim(),
-      start: index,
-      end: index + query.slice(index, text.end).trimEnd().length,
-    });
-    index = text.end;
+    return { value, end: index };
   }
-  return tokens;
-}
-
-/** Turn a name with `*` wildcards (and optional quotes) into an anchored, case-insensitive pattern. */
-function namePattern(raw: string): RegExp {
-  const name = raw.trim().replace(/^"(.*)"$/, "$1");
-  const escaped = name
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${escaped}$`, "i");
 }
 
 /** Where a term stands in the query. */
@@ -148,161 +119,187 @@ interface Span {
   readonly end: number;
 }
 
-/** Parse the date phrase after a `date:`-style keyword. */
-function datePhrase(
-  text: string,
-  at: Span,
-  context: DateContext,
-): { date: PlainDate; time: number | null } {
-  const words = splitWords(text);
-  const match = parseDateTime(words, 0, context);
-  if (match?.end !== words.length) {
-    throw new QueryError(`"${text}" is not a date`, at.start, at.end);
+/** Reads single filter terms. */
+export class TermParser {
+  static readonly #fixedTerms: ReadonlyMap<string, Term> = new Map<
+    string,
+    Term
+  >([
+    ["all", Terms.all],
+    ["view all", Terms.all],
+    ["overdue", Terms.overdue],
+    ["od", Terms.overdue],
+    ["no date", Terms.noDate],
+    ["no due date", Terms.noDate],
+    ["no time", Terms.noTime],
+    ["no deadline", Terms.noDeadline],
+    ["no labels", Terms.noLabels],
+    ["no priority", Terms.priority(4)],
+    ["assigned", Terms.assigned],
+    ["unassigned", Terms.unassigned],
+    ["mine", Terms.mine],
+    ["+me", Terms.assignee(null)],
+    ["p1", Terms.priority(1)],
+    ["p2", Terms.priority(2)],
+    ["p3", Terms.priority(3)],
+    ["p4", Terms.priority(4)],
+    ["recurring", Terms.recurring],
+    ["subtask", Terms.subtask],
+    ["subtasks", Terms.subtask],
+    ["uncompletable", Terms.uncompletable],
+    ["note", Terms.uncompletable],
+    ["notes", Terms.uncompletable],
+  ]);
+  /** Every term that is a word of its own, for a guide to hold itself against. */
+  static readonly words: readonly string[] = [
+    ...TermParser.#fixedTerms.keys(),
+    "today",
+    "tomorrow",
+    "yesterday",
+  ];
+  static readonly #dayWords: ReadonlyMap<string, number> = new Map([
+    ["today", 0],
+    ["tomorrow", 1],
+    ["yesterday", -1],
+  ]);
+  static readonly #keyed =
+    /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*\S/;
+  static readonly #within = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
+
+  readonly #context: DateContext;
+
+  constructor(context: DateContext) {
+    this.#context = context;
   }
-  return { date: match.value.date, time: match.value.time?.minutes ?? null };
-}
 
-const FIXED_TERMS: ReadonlyMap<string, Term> = new Map<string, Term>([
-  ["all", allTerm],
-  ["view all", allTerm],
-  ["overdue", overdueTerm],
-  ["od", overdueTerm],
-  ["no date", noDateTerm],
-  ["no due date", noDateTerm],
-  ["no time", noTimeTerm],
-  ["no deadline", noDeadlineTerm],
-  ["no labels", noLabelsTerm],
-  ["no priority", priorityTerm(4)],
-  ["assigned", assignedTerm],
-  ["unassigned", unassignedTerm],
-  ["mine", mineTerm],
-  ["+me", assigneeTerm(null)],
-  ["p1", priorityTerm(1)],
-  ["p2", priorityTerm(2)],
-  ["p3", priorityTerm(3)],
-  ["p4", priorityTerm(4)],
-  ["recurring", recurringTerm],
-  ["subtask", subtaskTerm],
-  ["subtasks", subtaskTerm],
-  ["uncompletable", uncompletableTerm],
-  ["note", uncompletableTerm],
-  ["notes", uncompletableTerm],
-]);
+  /** Parse one text term. */
+  parse(raw: string, at: Span): Term {
+    const lower = raw.toLowerCase().replace(/\s+/g, " ");
+    const fixed = TermParser.#fixedTerms.get(lower);
+    if (fixed !== undefined) {
+      return fixed;
+    }
+    const day = TermParser.#dayWords.get(lower);
+    if (day !== undefined) {
+      return Terms.due("on", Dates.addDays(this.#context.today, day), null);
+    }
+    if (lower.startsWith("search:")) {
+      return Terms.search(raw.slice(raw.indexOf(":") + 1).trim());
+    }
+    if (lower.startsWith("team:")) {
+      return Terms.team(
+        TermParser.#namePattern(raw.slice(raw.indexOf(":") + 1)),
+      );
+    }
+    const term =
+      TermParser.#sigilTerm(raw) ??
+      this.#keyedTerm(lower, raw, at) ??
+      this.#withinTerm(lower);
+    if (term === null) {
+      throw new QueryError(
+        `Unknown filter "${raw}"; use "search: ${raw}" to find text`,
+        at.start,
+        at.end,
+      );
+    }
+    return term;
+  }
 
-/** Every term that is a word of its own, for a guide to hold itself against. */
-export const FILTER_WORDS: readonly string[] = [
-  ...FIXED_TERMS.keys(),
-  "today",
-  "tomorrow",
-  "yesterday",
-];
+  /** Turn a name with `*` wildcards (and optional quotes) into an anchored, case-insensitive pattern. */
+  static #namePattern(raw: string): RegExp {
+    const name = raw.trim().replace(/^"(.*)"$/, "$1");
+    const escaped = name
+      .split("*")
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*");
+    return new RegExp(`^${escaped}$`, "i");
+  }
 
-const DAY_WORDS: ReadonlyMap<string, number> = new Map([
-  ["today", 0],
-  ["tomorrow", 1],
-  ["yesterday", -1],
-]);
+  /** Parse the date phrase after a `date:`-style keyword. */
+  #datePhrase(
+    text: string,
+    at: Span,
+  ): { date: PlainDate; time: number | null } {
+    const words = Words.split(text);
+    const match = new DatePhrases(words, this.#context).dateTimeAt(0);
+    if (match?.end !== words.length) {
+      throw new QueryError(`"${text}" is not a date`, at.start, at.end);
+    }
+    return { date: match.value.date, time: match.value.time?.minutes ?? null };
+  }
 
-const KEYED = /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*(.+)$/;
-const WITHIN = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
+  /** Parse a `due:`, `date before:`, `deadline after:`, or `created:` term. */
+  #keyedTerm(lower: string, raw: string, at: Span): Term | null {
+    const match = TermParser.#keyed.exec(lower);
+    if (match === null) {
+      return null;
+    }
+    const field = match[1] ?? "";
+    const op: DateOp =
+      match[2] === "before" || match[2] === "after" ? match[2] : "on";
+    const phrase = raw.slice(raw.indexOf(":") + 1).trim();
+    const { date, time } = this.#datePhrase(phrase, at);
+    if (field === "deadline") {
+      return Terms.deadline(op, date);
+    }
+    return field === "created"
+      ? Terms.created(op, date)
+      : Terms.due(op, date, time);
+  }
 
-/** Parse a `due:`, `date before:`, `deadline after:`, or `created:` term. */
-function keyedTerm(
-  lower: string,
-  raw: string,
-  at: Span,
-  context: DateContext,
-): Term | null {
-  const match = KEYED.exec(lower);
-  if (match === null) {
+  /** Parse `7 days`, `next 7 days`, or `-7 days`. */
+  #withinTerm(lower: string): Term | null {
+    const match = TermParser.#within.exec(lower);
+    if (match === null) {
+      return null;
+    }
+    const days = Number(match[2]);
+    if (match[1] === "-") {
+      return Terms.dueWithin(
+        Dates.addDays(this.#context.today, -days),
+        Dates.addDays(this.#context.today, -1),
+      );
+    }
+    return Terms.dueWithin(null, Dates.addDays(this.#context.today, days - 1));
+  }
+
+  /** Parse a term that starts with a sigil: `@label`, `#project`, `##project`, `/section`, `+person`. */
+  static #sigilTerm(raw: string): Term | null {
+    if (raw.startsWith("##")) {
+      return Terms.project(
+        TermParser.#namePattern(raw.slice(2)),
+        true,
+        raw.slice(2),
+      );
+    }
+    if (raw.startsWith("#")) {
+      return Terms.project(
+        TermParser.#namePattern(raw.slice(1)),
+        false,
+        raw.slice(1),
+      );
+    }
+    if (raw.startsWith("@")) {
+      return Terms.label(TermParser.#namePattern(raw.slice(1)), raw.slice(1));
+    }
+    if (raw.startsWith("/")) {
+      return Terms.section(TermParser.#namePattern(raw.slice(1)));
+    }
+    if (raw.startsWith("+")) {
+      return Terms.assignee(TermParser.#namePattern(raw.slice(1)));
+    }
     return null;
   }
-  const field = match[1] ?? "";
-  const op: DateOp =
-    match[2] === "before" || match[2] === "after" ? match[2] : "on";
-  const phrase = raw.slice(raw.indexOf(":") + 1).trim();
-  const { date, time } = datePhrase(phrase, at, context);
-  if (field === "deadline") {
-    return deadlineTerm(op, date);
-  }
-  return field === "created" ? createdTerm(op, date) : dueTerm(op, date, time);
-}
-
-/** Parse `7 days`, `next 7 days`, or `-7 days`. */
-function withinTerm(lower: string, context: DateContext): Term | null {
-  const match = WITHIN.exec(lower);
-  if (match === null) {
-    return null;
-  }
-  const days = Number(match[2]);
-  if (match[1] === "-") {
-    return dueWithinTerm(
-      addDays(context.today, -days),
-      addDays(context.today, -1),
-    );
-  }
-  return dueWithinTerm(null, addDays(context.today, days - 1));
-}
-
-/** Parse a term that starts with a sigil: `@label`, `#project`, `##project`, `/section`, `+person`. */
-function sigilTerm(raw: string): Term | null {
-  if (raw.startsWith("##")) {
-    return projectTerm(namePattern(raw.slice(2)), true, raw.slice(2));
-  }
-  if (raw.startsWith("#")) {
-    return projectTerm(namePattern(raw.slice(1)), false, raw.slice(1));
-  }
-  if (raw.startsWith("@")) {
-    return labelTerm(namePattern(raw.slice(1)), raw.slice(1));
-  }
-  if (raw.startsWith("/")) {
-    return sectionTerm(namePattern(raw.slice(1)));
-  }
-  if (raw.startsWith("+")) {
-    return assigneeTerm(namePattern(raw.slice(1)));
-  }
-  return null;
-}
-
-/** Parse one text term. */
-function parseTerm(raw: string, at: Span, context: DateContext): Term {
-  const lower = raw.toLowerCase().replace(/\s+/g, " ");
-  const fixed = FIXED_TERMS.get(lower);
-  if (fixed !== undefined) {
-    return fixed;
-  }
-  const day = DAY_WORDS.get(lower);
-  if (day !== undefined) {
-    return dueTerm("on", addDays(context.today, day), null);
-  }
-  if (lower.startsWith("search:")) {
-    return searchTerm(raw.slice(raw.indexOf(":") + 1).trim());
-  }
-  if (lower.startsWith("team:")) {
-    return teamTerm(namePattern(raw.slice(raw.indexOf(":") + 1)));
-  }
-  const term =
-    sigilTerm(raw) ??
-    keyedTerm(lower, raw, at, context) ??
-    withinTerm(lower, context);
-  if (term === null) {
-    throw new QueryError(
-      `Unknown filter "${raw}"; use "search: ${raw}" to find text`,
-      at.start,
-      at.end,
-    );
-  }
-  return term;
 }
 
 /** Recursive-descent parser over the token list. */
-class Parser {
+export class QueryParser {
   readonly #tokens: readonly QueryToken[];
   readonly #context: DateContext;
   readonly #length: number;
   #index = 0;
 
-  constructor(
+  private constructor(
     tokens: readonly QueryToken[],
     context: DateContext,
     length: number,
@@ -327,6 +324,21 @@ class Parser {
       );
     }
     return lists;
+  }
+
+  /**
+   * Parse a query into one expression per comma-separated list.
+   * @throws QueryError with the position of the first problem.
+   */
+  static parse(query: string, context: DateContext): QueryNode[] {
+    if (query.trim() === "") {
+      throw new QueryError("Enter a filter, such as today | overdue", 0);
+    }
+    return new QueryParser(
+      QueryTokenizer.tokenize(query),
+      context,
+      query.length,
+    ).parseLists();
   }
 
   /** Consume an operator token when it is next. */
@@ -392,20 +404,9 @@ class Parser {
     this.#index++;
     return {
       kind: "term",
-      term: parseTerm(token.value, token, this.#context),
+      term: new TermParser(this.#context).parse(token.value, token),
       start: token.start,
       end: token.end,
     };
   }
-}
-
-/**
- * Parse a query into one expression per comma-separated list.
- * @throws QueryError with the position of the first problem.
- */
-export function parseQuery(query: string, context: DateContext): QueryNode[] {
-  if (query.trim() === "") {
-    throw new QueryError("Enter a filter, such as today | overdue", 0);
-  }
-  return new Parser(tokenize(query), context, query.length).parseLists();
 }

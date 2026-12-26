@@ -3,13 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  activityPhrase,
-  isActivityEvent,
+  ActivityText,
   type ActivityEvent,
   type ActivityKind,
 } from "../../src/index.ts";
 
-describe("activityPhrase", () => {
+describe("what happened, in words", () => {
   it.each<[ActivityEvent, ActivityKind, string, string]>([
     ["added", "task", "", "added Rent"],
     ["completed", "task", "", "completed Rent"],
@@ -27,14 +26,14 @@ describe("activityPhrase", () => {
     ["left", "member", "Bo", "removed Bo from Rent"],
     ["left", "member", "", "left Rent"],
   ])("reads %s on a %s (%s)", (event, kind, detail, expected) => {
-    const { before, after } = activityPhrase({ event, kind, detail });
+    const { before, after } = ActivityText.phrase({ event, kind, detail });
     expect(`${before} Rent${after}`).toBe(expected);
   });
 });
 
-describe("isActivityEvent", () => {
+describe("known events", () => {
   it("knows the events and nothing else", () => {
-    expect(isActivityEvent("moved")).toBe(true);
-    expect(isActivityEvent("exploded")).toBe(false);
+    expect(ActivityText.isEvent("moved")).toBe(true);
+    expect(ActivityText.isEvent("exploded")).toBe(false);
   });
 });

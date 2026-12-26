@@ -1,11 +1,6 @@
 /** @file Turns lists from another task manager into an archive, which is then imported like any other. */
 
-import {
-  compareKeys,
-  keyBetween,
-  type Project,
-  type Task,
-} from "@waymark/core";
+import { OrderKeys, type Project, type Task } from "@waymark/core";
 
 import { ARCHIVE_VERSION, archiveSchema, type Archive } from "../archive.ts";
 import { inPieces } from "../pieces.ts";
@@ -106,7 +101,7 @@ class Builder {
 
   /** A place after everything before it. */
   #next(): string {
-    this.#order = keyBetween(this.#order, null);
+    this.#order = OrderKeys.between(this.#order, null);
     return this.#order;
   }
 
@@ -269,7 +264,7 @@ class Builder {
       ...rest.map((body) => ({ body, at: this.#now })),
       ...task.comments
         .map(({ body, at }) => ({ body, at: timestamp(at, this.#now) }))
-        .sort((a, b) => compareKeys(a.at, b.at)),
+        .sort((a, b) => OrderKeys.compare(a.at, b.at)),
     ]);
   }
 

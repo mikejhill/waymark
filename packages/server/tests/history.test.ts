@@ -1,10 +1,6 @@
 /** @file Tests for the history: what is recorded, who can read it, and when it goes away. */
 
-import {
-  activityPhrase,
-  type Activity,
-  type HistoryFilter,
-} from "@waymark/core";
+import { ActivityText, type Activity, type HistoryFilter } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import { HistoryService } from "../src/history/index.ts";
@@ -44,7 +40,7 @@ function told(
 ): string[] {
   return entries(group, userId, filter)
     .map((entry) => {
-      const { before, after } = activityPhrase(entry);
+      const { before, after } = ActivityText.phrase(entry);
       return `${entry.actor} ${before} ${entry.title}${after}`;
     })
     .reverse();

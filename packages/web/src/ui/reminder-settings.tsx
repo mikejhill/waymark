@@ -1,6 +1,6 @@
 /** @file Notification settings: automatic reminders, the daily plan, news of what others do, and where they arrive. */
 
-import { formatTimeShort, type NewsEvent } from "@waymark/core";
+import { TimeOfDay, type NewsEvent } from "@waymark/core";
 import {
   autoReminderOf,
   dailyPlanOf,
@@ -33,7 +33,7 @@ const HOURS: readonly (readonly [string, string])[] = Array.from(
   { length: 24 },
   (_, hour) => [
     `${String(hour).padStart(2, "0")}:00`,
-    formatTimeShort(hour * 60),
+    TimeOfDay.formatShort(hour * 60),
   ],
 );
 

@@ -1,6 +1,6 @@
 /** @file Comments on a task or project: read them, write one with files attached, and edit or remove your own. */
 
-import { mentionsIn, type Attachment, type Comment } from "@waymark/core";
+import { Mentions, type Attachment, type Comment } from "@waymark/core";
 import {
   membersOf,
   projectOf,
@@ -78,7 +78,7 @@ function CommentText(props: {
   const { body } = props;
   const parts: ReactNode[] = [];
   let at = 0;
-  for (const { start, end } of mentionsIn(body, props.names)) {
+  for (const { start, end } of Mentions.find(body, props.names)) {
     parts.push(
       body.slice(at, start),
       <strong key={start} className="mention">

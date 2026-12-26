@@ -1,6 +1,6 @@
 /** @file Tests for moving and copying tasks, comments, and dates away from the user's device. */
 
-import { matches, parseQuery } from "@waymark/core";
+import { QueryMatcher, QueryParser } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -128,12 +128,15 @@ describe("comments", () => {
     ws.run(editComment(ws.context(), only(), "Latch"));
     const found = (): string[] => {
       const context = queryContextFor(ws.state, ws.now);
-      const [node] = parseQuery(
+      const [node] = QueryParser.parse(
         "search: latch",
         lineContextFor(ws.state, ws.now),
       );
       return [...ws.state.task.values()]
-        .filter((task) => node !== undefined && matches(task, node, context))
+        .filter(
+          (task) =>
+            node !== undefined && QueryMatcher.matches(task, node, context),
+        )
         .map(({ title }) => title);
     };
     expect(found()).toStrictEqual(["Fix gate"]);

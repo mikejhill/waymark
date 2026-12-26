@@ -1,7 +1,7 @@
 /** @file Reads the history of the projects and teams a person has. */
 
 import {
-  isActivityEvent,
+  ActivityText,
   type Activity,
   type ActivityKind,
   type DayTally,
@@ -31,7 +31,7 @@ function isKind(text: string): text is ActivityKind {
 /** Decode a stored entry, or nothing when a newer version wrote it. */
 function decode(row: ActivityRow): Activity[] {
   const { event, kind } = row;
-  return isActivityEvent(event) && isKind(kind)
+  return ActivityText.isEvent(event) && isKind(kind)
     ? [{ ...row, event, kind }]
     : [];
 }

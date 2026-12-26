@@ -1,9 +1,9 @@
 /** @file The list of names under a task line while `#`, `/`, `@`, or `+` is being typed. */
 
 import {
-  parseTaskLine,
-  suggestionsAt,
-  withSuggestion,
+  TaskLineParser,
+  NameSuggestions,
+  LineEdits,
   type LineContext,
   type LineEdit,
   type SuggestedKind,
@@ -155,7 +155,7 @@ function rowAfter(key: string, active: number, count: number): number {
 
 /** The project the task in a line goes to. */
 function projectOf(line: SuggestingLine, state: WorkspaceState): string {
-  const { projectName } = parseTaskLine(line.text, line.context);
+  const { projectName } = TaskLineParser.parse(line.text, line.context);
   const projectId = line.projectId ?? null;
   return projectIdFor(state, projectName, projectId, line.atHand ?? projectId);
 }
@@ -172,7 +172,7 @@ function offered(
   state: WorkspaceState,
 ): Suggestions | null {
   const found =
-    caret === null ? null : suggestionsAt(line.text, caret, line.context);
+    caret === null ? null : NameSuggestions.at(line.text, caret, line.context);
   if (found === null || (line.fixedPlace && isPlace(found.kind))) {
     return null;
   }
@@ -245,7 +245,7 @@ export function useSuggesting(line: SuggestingLine): Suggesting {
       suggestions !== null &&
       (!choice.isNew || make(controller, line, suggestions.kind, choice.name))
     ) {
-      const next = withSuggestion(
+      const next = LineEdits.pick(
         text,
         suggestions,
         choice.name,

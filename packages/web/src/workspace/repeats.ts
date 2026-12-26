@@ -1,13 +1,9 @@
 /** @file How a task repeats: the usual choices, a rule put together from parts, and how each reads (P1). */
 
 import {
-  compareDates,
-  formatIsoDate,
-  monthName,
-  nextOccurrence,
-  parseIsoDate,
-  weekday,
-  weekdayName,
+  Dates,
+  DatePattern,
+  Recurrence,
   type Due,
   type PlainDate,
   type RecurrenceRule,
@@ -28,7 +24,10 @@ export function dayName(
   length: "long" | "short" = "long",
 ): string {
   // January 1, 2023 was a Sunday.
-  return weekdayName({ year: 2023, month: 1, day: day + 1 }, length);
+  return DatePattern.weekdayName(
+    { year: 2023, month: 1, day: day + 1 },
+    length,
+  );
 }
 
 /** A place in a row: "1st", "22nd". */
@@ -47,13 +46,13 @@ function listed(words: readonly string[]): string {
 
 /** The days a rule falls on, taken from its first day where it names none. */
 function impliedDays(rule: RecurrenceRule): Partial<RecurrenceRule> {
-  const from = parseIsoDate(rule.anchor);
+  const from = Dates.parse(rule.anchor);
   switch (rule.frequency) {
     case "hour":
     case "day":
       return {};
     case "week":
-      return { weekdays: [weekday(from)] };
+      return { weekdays: [Dates.weekday(from)] };
     case "month":
       return rule.nthWeekday === null ? { monthDays: [from.day] } : {};
     case "year":
@@ -93,7 +92,7 @@ function monthlyText(rule: RecurrenceRule): string {
 
 /** The day a yearly rule falls on. */
 function yearlyText(rule: RecurrenceRule): string {
-  const month = monthName(
+  const month = DatePattern.monthName(
     { year: 2024, month: rule.month ?? 1, day: 1 },
     "short",
   );
@@ -135,7 +134,7 @@ export function repeatText(rule: RecurrenceRule, dates: DateText): string {
       : `every ${String(interval)} ${frequency}s`;
   const text = isWorkdays(full) ? "every weekday" : `${every}${daysText(full)}`;
   const from = basis === "completion" ? ", counted from when it is done" : "";
-  const end = until === null ? "" : ` until ${dates.full(parseIsoDate(until))}`;
+  const end = until === null ? "" : ` until ${dates.full(Dates.parse(until))}`;
   return `${text}${end}${from}`;
 }
 
@@ -188,7 +187,7 @@ export function sameRepeat(a: RecurrenceRule, b: RecurrenceRule): boolean {
 export function monthlyChoices(
   date: PlainDate,
 ): Pick<RecurrenceRule, "monthDays" | "nthWeekday">[] {
-  const day = weekday(date);
+  const day = Dates.weekday(date);
   const n = Math.ceil(date.day / 7);
   return [
     { monthDays: [date.day], nthWeekday: null },
@@ -221,14 +220,14 @@ export function repeating(
   if (rule === null) {
     return due === null ? null : { ...due, recurrence: null, text: "" };
   }
-  const start = due === null ? today : parseIsoDate(due.date);
-  const anchored = { ...rule, anchor: formatIsoDate(start) };
-  const first = nextOccurrence(anchored, start, true);
+  const start = due === null ? today : Dates.parse(due.date);
+  const anchored = { ...rule, anchor: Dates.format(start) };
+  const first = new Recurrence(anchored).next(start, true);
   if (first === null) {
     return due;
   }
   return {
-    date: formatIsoDate(first),
+    date: Dates.format(first),
     time: due?.time ?? null,
     recurrence: anchored,
     text: "",
@@ -237,11 +236,11 @@ export function repeating(
 
 /** Whether a rule comes round at all from a day on, before it ends. */
 export function everFalls(rule: RecurrenceRule, start: string): boolean {
-  const from = parseIsoDate(start);
-  return nextOccurrence({ ...rule, anchor: start }, from, true) !== null;
+  const from = Dates.parse(start);
+  return new Recurrence({ ...rule, anchor: start }).next(from, true) !== null;
 }
 
 /** Whether a day can be the last of a repeat that starts on another. */
 export function mayEndOn(until: string, start: string): boolean {
-  return compareDates(parseIsoDate(until), parseIsoDate(start)) >= 0;
+  return Dates.compare(Dates.parse(until), Dates.parse(start)) >= 0;
 }

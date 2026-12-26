@@ -1,6 +1,6 @@
 /** @file Tests for how the history screen groups entries and writes them as Markdown. */
 
-import { plainDate, TimeZone, type Activity } from "@waymark/core";
+import { Dates, TimeZone, type Activity } from "@waymark/core";
 import { emptyState } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ function entry(
   };
 }
 
-const TODAY = plainDate(2026, 12, 18);
+const TODAY = Dates.of(2026, 12, 18);
 const ENTRIES = [
   entry(3, new Date("2026-12-18T14:05:00Z")),
   entry(2, new Date("2026-12-18T05:01:00Z"), { actorId: "bo", actor: "Bo" }),

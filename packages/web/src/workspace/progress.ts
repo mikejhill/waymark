@@ -1,9 +1,7 @@
 /** @file Turning progress on, changing goals, and how far each project is. */
 
 import {
-  addDays,
-  formatIsoDate,
-  parseIsoDate,
+  Dates,
   type DayTally,
   type Project,
   type Weekday,
@@ -29,7 +27,7 @@ const FIRST_WEEKLY = 25;
 
 /** The context's date. */
 function todayOf(context: ActionContext): string {
-  return formatIsoDate(localDate(context.state, context.now));
+  return Dates.format(localDate(context.state, context.now));
 }
 
 /** Commands changing part of the plan; none when progress was never turned on. */
@@ -106,7 +104,7 @@ export function startBreak(context: ActionContext): Command[] {
 /** Commands ending the break: today counts again. */
 export function endBreak(context: ActionContext): Command[] {
   return change(context, ({ breaks }, today) => {
-    const yesterday = formatIsoDate(addDays(parseIsoDate(today), -1));
+    const yesterday = Dates.format(Dates.addDays(Dates.parse(today), -1));
     return {
       breaks: breaks
         .map((pause) =>
@@ -134,7 +132,7 @@ export function projectProgress(
   since: string,
   now: Date,
 ): ProjectProgress[] {
-  const today = formatIsoDate(localDate(state, now));
+  const today = Dates.format(localDate(state, now));
   const tasks = Map.groupBy(
     [...state.task.values()].filter(
       ({ deletedAt, uncompletable }) => deletedAt === null && !uncompletable,

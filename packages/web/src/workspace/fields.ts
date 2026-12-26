@@ -1,11 +1,10 @@
 /** @file Changing one field of a task at a time, as the panel and the bulk bar do (P8). */
 
 import {
-  compareKeys,
-  formatTimeShort,
-  parseIsoDate,
-  parseTaskLine,
-  parseTime,
+  OrderKeys,
+  TimeOfDay,
+  Dates,
+  TaskLineParser,
   type Due,
   type PlainDate,
   type Priority,
@@ -59,7 +58,7 @@ export function dueFromPhrase(
   context: ActionContext,
   phrase: string,
 ): Due | null {
-  const draft = parseTaskLine(
+  const draft = TaskLineParser.parse(
     `task ${phrase.trim()}`,
     lineContextFor(context.state, context.now),
   );
@@ -156,7 +155,8 @@ export function projectChoices(state: WorkspaceState): Project[] {
     )
     .sort(
       (a, b) =>
-        Number(b.isInbox) - Number(a.isInbox) || compareKeys(a.order, b.order),
+        Number(b.isInbox) - Number(a.isInbox) ||
+        OrderKeys.compare(a.order, b.order),
     );
 }
 
@@ -170,7 +170,7 @@ export function sectionChoices(
       (section) =>
         section.projectId === projectId && section.deletedAt === null,
     )
-    .sort((a, b) => compareKeys(a.order, b.order));
+    .sort((a, b) => OrderKeys.compare(a.order, b.order));
 }
 
 /** A length of time in words: "45 minutes", "1 hour 30 minutes", or "1 day". */
@@ -192,7 +192,8 @@ export function reminderText(reminder: Reminder, dates: DateText): string {
       : `${lengthText(reminder.minutes)} before`;
   }
   const { date, time, recurrence } = reminder.due;
-  const day = dates.weekday(parseIsoDate(date));
-  const at = time === null ? "" : `, ${formatTimeShort(parseTime(time))}`;
+  const day = dates.weekday(Dates.parse(date));
+  const at =
+    time === null ? "" : `, ${TimeOfDay.formatShort(TimeOfDay.parse(time))}`;
   return `${day}${at}${recurrence === null ? "" : " ↻"}`;
 }

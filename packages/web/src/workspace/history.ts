@@ -1,9 +1,8 @@
 /** @file How the history reads: entries by day, in sentences, and as Markdown to take along. */
 
 import {
-  activityPhrase,
-  formatIsoDate,
-  parseIsoDate,
+  ActivityText,
+  Dates,
   type Activity,
   type ActivityEvent,
   type Member,
@@ -55,18 +54,18 @@ export function historyDays(
   const days = new Map<string, HistoryLine[]>();
   for (const entry of entries) {
     const at = new Date(entry.at);
-    const key = formatIsoDate(dates.dayOf(at));
+    const key = Dates.format(dates.dayOf(at));
     const line: HistoryLine = {
       entry,
       time: dates.time(at),
       who: entry.actorId === userId ? "You" : entry.actor,
-      ...activityPhrase(entry),
+      ...ActivityText.phrase(entry),
     };
     days.set(key, [...(days.get(key) ?? []), line]);
   }
   return [...days].map(([key, lines]) => ({
     key,
-    title: dates.heading(parseIsoDate(key), today),
+    title: dates.heading(Dates.parse(key), today),
     lines,
   }));
 }

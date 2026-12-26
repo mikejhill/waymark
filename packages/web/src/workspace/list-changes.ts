@@ -5,9 +5,9 @@
  */
 
 import {
-  formatIsoDate,
-  keyBetween,
-  parseTaskLine,
+  Dates,
+  OrderKeys,
+  TaskLineParser,
   type Section,
   type Task,
   type TaskDraft,
@@ -125,7 +125,7 @@ function longestRise(numbers: readonly (number | null)[]): Set<number> {
 /** A key after one, and before the next where that is after it too. */
 function keyAfter(last: string | null, next: string | null): string {
   const isNext = last === null || next === null || next > last;
-  return keyBetween(last, isNext ? next : null);
+  return OrderKeys.between(last, isNext ? next : null);
 }
 
 /**
@@ -374,7 +374,7 @@ class ListPlan {
 
   /** What a line says of its task. */
   #draftOf(text: string, depth: number): TaskDraft {
-    return parseTaskLine(
+    return TaskLineParser.parse(
       text,
       rowContext(this.#context, this.#target.projectId, depth),
     );
@@ -621,7 +621,7 @@ class ListPlan {
         draft.due ??
         (dueToday
           ? {
-              date: formatIsoDate(localDate(state, now)),
+              date: Dates.format(localDate(state, now)),
               time: null,
               recurrence: null,
               text: "today",

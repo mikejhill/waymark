@@ -1,6 +1,6 @@
 /** @file Reminders that went off and news of what others did: the reminder alert, and the screen that lists them (P6). */
 
-import { newsText, type Notification, type Task } from "@waymark/core";
+import { NewsText, type Notification, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useState, type ReactElement } from "react";
 
@@ -149,7 +149,7 @@ function NotificationItem(props: {
   const { notification } = props;
   const task = props.state.task.get(notification.taskId ?? "");
   const unread = notification.readAt === null;
-  const news = newsText(notification);
+  const news = NewsText.of(notification);
   return (
     <li className={`notification${unread ? " unread" : ""}`}>
       <button

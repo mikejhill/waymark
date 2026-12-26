@@ -1,11 +1,9 @@
 /** @file Dates and reminders as other task managers write them. */
 
 import {
-  compareDates,
-  formatDue,
-  formatIsoDate,
-  formatTime,
-  parseIsoDate,
+  Dates,
+  DateText,
+  TimeOfDay,
   TimeZone,
   type Due,
   type PlainDate,
@@ -101,19 +99,19 @@ function momentAt(instant: number, zone: TimeZone): Moment | null {
     return null;
   }
   const { date, minutes } = zone.local(instant);
-  return { date, time: formatTime(minutes) };
+  return { date, time: TimeOfDay.format(minutes) };
 }
 
 /** The instant of a local day and time with an offset such as `Z` or `+0100`. */
 function instantOf(iso: string, minutes: number, offset: string): number {
   const colon = offset.replace(/^([+-]\d\d)(\d\d)$/, "$1:$2");
-  return Date.parse(`${iso}T${formatTime(minutes)}:00${colon}`);
+  return Date.parse(`${iso}T${TimeOfDay.format(minutes)}:00${colon}`);
 }
 
 /** A day such as `2027-03-01`; null when there is no such day. */
 function dayOf(iso: string): PlainDate | null {
   try {
-    return parseIsoDate(iso);
+    return Dates.parse(iso);
   } catch {
     return null;
   }
@@ -137,7 +135,7 @@ function readMoment(
   }
   const from = zoneNamed(named) ?? zone;
   return from.name === zone.name
-    ? { date, time: formatTime(minutes) }
+    ? { date, time: TimeOfDay.format(minutes) }
     : momentAt(from.instant(date, minutes), zone);
 }
 
@@ -150,7 +148,7 @@ export function momentText(
   if (moment === null) {
     return text.trim();
   }
-  const day = formatIsoDate(moment.date);
+  const day = Dates.format(moment.date);
   return moment.time === null ? day : `${day} ${moment.time}`;
 }
 
@@ -174,12 +172,12 @@ function ruleOn(
     ...options,
     zone: sourceOf(text, options),
   });
-  const sameDay = there !== null && compareDates(there.date, date) === 0;
+  const sameDay = there !== null && Dates.compare(there.date, date) === 0;
   return !sameDay && /;BY|^(?:RRULE:)?BY/i.test(rule)
     ? null
     : readRule(rule, date, (until) => {
         const end = readMoment(until, options);
-        return end === null ? null : formatIsoDate(end.date);
+        return end === null ? null : Dates.format(end.date);
       });
 }
 
@@ -208,9 +206,9 @@ export function readDue(text: string, options: DueOptions): ReadDue {
   const recurrence =
     rule === "" ? null : ruleOn(rule, text, moment.date, options);
   const time = allDay ? null : moment.time;
-  const due = { date: formatIsoDate(moment.date), time, recurrence, text: "" };
+  const due = { date: Dates.format(moment.date), time, recurrence, text: "" };
   return {
-    due: { ...due, text: formatDue(due) },
+    due: { ...due, text: DateText.due(due) },
     unread: below(recurrence === null ? repeats : "", [
       time === null ? "" : zoneLine(text, options),
     ]),

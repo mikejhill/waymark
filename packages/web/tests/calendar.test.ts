@@ -1,6 +1,6 @@
 /** @file Tests for the calendar model: pages, lanes, the tray, and planning. */
 
-import { formatIsoDate, type PlainDate } from "@waymark/core";
+import { Dates, type PlainDate } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -79,7 +79,9 @@ describe("calendar pages", () => {
     ["week", 7, "2026-12-14", "2026-12-20"],
     ["month", 35, "2026-11-30", "2027-01-03"],
   ] as const)("a %s shows %i days", (span, length, first, last) => {
-    const dates = calendarDates(span, THURSDAY, 1).map(formatIsoDate);
+    const dates = calendarDates(span, THURSDAY, 1).map((date) =>
+      Dates.format(date),
+    );
     expect(dates).toHaveLength(length);
     expect([dates[0], dates.at(-1)]).toStrictEqual([first, last]);
   });
@@ -87,7 +89,9 @@ describe("calendar pages", () => {
   it("starts weeks on Sunday where the month is written first", () => {
     const { weekStart } = dateTextIn("month-first");
     expect(
-      calendarDates("week", THURSDAY, weekStart).map(formatIsoDate)[0],
+      calendarDates("week", THURSDAY, weekStart).map((date) =>
+        Dates.format(date),
+      )[0],
     ).toBe("2026-12-13");
     expect(dateTextIn("day-first").weekStart).toBe(1);
   });
@@ -103,7 +107,7 @@ describe("calendar pages", () => {
     ["week", "2026-12-24"],
     ["month", "2027-01-01"],
   ] as const)("turns a %s", (span, next) => {
-    expect(formatIsoDate(turnPage(span, THURSDAY, 1))).toBe(next);
+    expect(Dates.format(turnPage(span, THURSDAY, 1))).toBe(next);
   });
 
   it.each([

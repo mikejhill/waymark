@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { DatePattern, parseTaskLine, plainDate } from "../../src/index.ts";
-import { lineContext } from "../context.ts";
+import { DatePattern, TaskLineParser, Dates } from "../../src/index.ts";
+import { Sample } from "../context.ts";
 
-const DAY = plainDate(2027, 1, 5);
+const DAY = Dates.of(2027, 1, 5);
 
 describe("a date pattern", () => {
   it.each([
@@ -59,10 +59,10 @@ describe("a date pattern", () => {
   ])("%s can be typed as it is written", (text) => {
     const datePattern = DatePattern.parse(text) ?? undefined;
     for (const year of [2027, 2030]) {
-      const date = plainDate(year, 1, 5);
-      const line = parseTaskLine(
+      const date = Dates.of(year, 1, 5);
+      const line = TaskLineParser.parse(
         `Pay ${datePattern?.write(date) ?? ""} at 5pm`,
-        lineContext({ datePattern }),
+        Sample.lineContext({ datePattern }),
       );
       expect(line.title).toBe("Pay");
       expect(line.due?.date).toBe(`${String(year)}-01-05`);
@@ -73,7 +73,7 @@ describe("a date pattern", () => {
   it("is read with the year that is added where it has none", () => {
     const datePattern = DatePattern.parse("ddd d.m.") ?? undefined;
     const due = (line: string): string | undefined =>
-      parseTaskLine(line, lineContext({ datePattern })).due?.date;
+      TaskLineParser.parse(line, Sample.lineContext({ datePattern })).due?.date;
     expect(due("Pay Tues 5.1.")).toBe("2027-01-05");
     expect(due("Pay Sat 5.1. 2030")).toBe("2030-01-05");
   });
@@ -81,7 +81,7 @@ describe("a date pattern", () => {
   it("leaves other ways to type a date alone", () => {
     const datePattern = DatePattern.parse("m/d") ?? undefined;
     const due = (line: string): string | undefined =>
-      parseTaskLine(line, lineContext({ datePattern })).due?.date;
+      TaskLineParser.parse(line, Sample.lineContext({ datePattern })).due?.date;
     expect(due("Pay 1/5/2030")).toBe("2030-01-05");
     expect(due("Pay Jan 5, 2030")).toBe("2030-01-05");
     expect(due("Pay tomorrow")).toBe("2026-12-18");

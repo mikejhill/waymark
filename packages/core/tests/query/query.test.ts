@@ -3,101 +3,104 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  matches,
-  parseQuery,
+  QueryMatcher,
+  QueryParser,
   QueryError,
   TimeZone,
   type QueryContext,
   type Task,
   type Due,
 } from "../../src/index.ts";
-import {
-  TODAY,
-  lineContext,
-  makeProject,
-  makeSection,
-  makeTask,
-} from "../context.ts";
+import { TODAY, Sample } from "../context.ts";
 
-/** The part of a query an error points at: from where, and up to where. */
-function errorSpan(query: string): readonly [number, number] | null {
-  try {
-    parseQuery(query, lineContext());
-  } catch (error: unknown) {
-    return error instanceof QueryError ? [error.position, error.end] : null;
+/** Runs queries on the sample tasks. */
+class Queries {
+  /** The part of a query an error points at: from where, and up to where. */
+  static errorSpan(query: string): readonly [number, number] | null {
+    try {
+      QueryParser.parse(query, Sample.lineContext());
+    } catch (error: unknown) {
+      return error instanceof QueryError ? [error.position, error.end] : null;
+    }
+    return null;
   }
-  return null;
+
+  /** A due date, with a time or without. */
+  static due(date: string, time: string | null = null): Due {
+    return {
+      date,
+      time,
+      recurrence: null,
+      text: date,
+    };
+  }
+
+  /** Ids of tasks matching the first list of a query. */
+  static ids(query: string): string[] {
+    const [node] = QueryParser.parse(query, Sample.lineContext());
+    if (node === undefined) {
+      throw new Error("no list");
+    }
+    return TASKS.filter((task) =>
+      QueryMatcher.matches(task, node, context),
+    ).map((task) => task.id);
+  }
 }
 
 const context: QueryContext = {
   today: TODAY,
   zone: new TimeZone("UTC"),
   projects: new Map([
-    ["inbox", makeProject({ id: "inbox", name: "Inbox", isInbox: true })],
-    ["home", makeProject({ id: "home", name: "Home" })],
-    ["garden", makeProject({ id: "garden", name: "Garden", parentId: "home" })],
-    ["rd", makeProject({ id: "rd", name: "R&D" })],
+    ["inbox", Sample.project({ id: "inbox", name: "Inbox", isInbox: true })],
+    ["home", Sample.project({ id: "home", name: "Home" })],
+    [
+      "garden",
+      Sample.project({ id: "garden", name: "Garden", parentId: "home" }),
+    ],
+    ["rd", Sample.project({ id: "rd", name: "R&D" })],
   ]),
   sections: new Map([
-    ["s1", makeSection({ id: "s1", name: "Errands", projectId: "home" })],
+    ["s1", Sample.section({ id: "s1", name: "Errands", projectId: "home" })],
   ]),
 };
 
-const due = (date: string, time: string | null = null): Due => ({
-  date,
-  time,
-  recurrence: null,
-  text: date,
-});
-
 const TASKS: readonly Task[] = [
-  makeTask({
+  Sample.task({
     id: "overdue",
-    due: due("2026-12-10"),
+    due: Queries.due("2026-12-10"),
     priority: 1,
     labels: ["bills"],
   }),
-  makeTask({
+  Sample.task({
     id: "today",
-    due: due("2026-12-17", "09:00"),
+    due: Queries.due("2026-12-17", "09:00"),
     projectId: "home",
     sectionId: "s1",
   }),
-  makeTask({
+  Sample.task({
     id: "tomorrow",
-    due: due("2026-12-18"),
+    due: Queries.due("2026-12-18"),
     projectId: "garden",
     labels: ["outside"],
   }),
-  makeTask({
+  Sample.task({
     id: "later",
-    due: due("2027-01-05"),
+    due: Queries.due("2027-01-05"),
     deadline: "2027-01-10",
     parentId: "today",
   }),
-  makeTask({
+  Sample.task({
     id: "undated",
     title: "Read the manual",
     description: "chapter on pumps",
     projectId: "rd",
   }),
-  makeTask({
+  Sample.task({
     id: "heading",
     uncompletable: true,
     createdAt: "2026-12-17T08:00:00.000Z",
   }),
 ];
-
-/** Ids of tasks matching the first list of a query. */
-function ids(query: string): string[] {
-  const [node] = parseQuery(query, lineContext());
-  if (node === undefined) {
-    throw new Error("no list");
-  }
-  return TASKS.filter((task) => matches(task, node, context)).map(
-    (task) => task.id,
-  );
-}
 
 describe("evaluation", () => {
   it.each([
@@ -142,18 +145,20 @@ describe("evaluation", () => {
     ["all", ["overdue", "today", "tomorrow", "later", "undated", "heading"]],
     ["view all & recurring", []],
   ])("%s matches %j", (query, expected) => {
-    expect(ids(query)).toStrictEqual(expected);
+    expect(Queries.ids(query)).toStrictEqual(expected);
   });
 
   it("splits comma-separated lists", () => {
-    expect(parseQuery("today, overdue, p1", lineContext())).toHaveLength(3);
+    expect(
+      QueryParser.parse("today, overdue, p1", Sample.lineContext()),
+    ).toHaveLength(3);
   });
 
   it("matches recurring tasks", () => {
-    const [node] = parseQuery("recurring", lineContext());
-    const recurring = makeTask({
+    const [node] = QueryParser.parse("recurring", Sample.lineContext());
+    const recurring = Sample.task({
       due: {
-        ...due("2026-12-17"),
+        ...Queries.due("2026-12-17"),
         recurrence: {
           basis: "schedule",
           frequency: "day",
@@ -167,7 +172,9 @@ describe("evaluation", () => {
         },
       },
     });
-    expect(node !== undefined && matches(recurring, node, context)).toBe(true);
+    expect(
+      node !== undefined && QueryMatcher.matches(recurring, node, context),
+    ).toBe(true);
   });
 });
 
@@ -184,22 +191,27 @@ describe("search", () => {
     ['search: trim "wick copper"', false],
     [String.raw`search: \"copper wi`, true],
   ])("%s finds Trim the copper wick: %s", (query, found) => {
-    const [node] = parseQuery(query, lineContext());
-    const task = makeTask({ title: "Trim the copper wick" });
-    expect(node !== undefined && matches(task, node, context)).toBe(found);
+    const [node] = QueryParser.parse(query, Sample.lineContext());
+    const task = Sample.task({ title: "Trim the copper wick" });
+    expect(
+      node !== undefined && QueryMatcher.matches(task, node, context),
+    ).toBe(found);
   });
 });
 
 describe("days and times", () => {
   /** Whether a query finds a task. */
   const finds = (query: string, task: Task, zone = "UTC"): boolean =>
-    parseQuery(query, lineContext()).some((node) =>
-      matches(task, node, { ...context, zone: new TimeZone(zone) }),
+    QueryParser.parse(query, Sample.lineContext()).some((node) =>
+      QueryMatcher.matches(task, node, {
+        ...context,
+        zone: new TimeZone(zone),
+      }),
     );
 
   it("takes the day a task was created on where the account is", () => {
     // Eight in the evening of the 17th in New York.
-    const task = makeTask({
+    const task = Sample.task({
       id: "late",
       createdAt: "2026-12-18T01:00:00.000Z",
     });
@@ -208,8 +220,11 @@ describe("days and times", () => {
   });
 
   it("finds a task without a time on that day only when it asks for no time", () => {
-    const allDay = makeTask({ id: "day", due: due("2026-12-17") });
-    const timed = makeTask({ id: "nine", due: due("2026-12-17", "09:00") });
+    const allDay = Sample.task({ id: "day", due: Queries.due("2026-12-17") });
+    const timed = Sample.task({
+      id: "nine",
+      due: Queries.due("2026-12-17", "09:00"),
+    });
     expect(finds("due: today 9am", timed)).toBe(true);
     expect(finds("due: today 9am", allDay)).toBe(false);
     expect(finds("due before: today 5pm", allDay)).toBe(false);
@@ -219,14 +234,18 @@ describe("days and times", () => {
 
 describe("search over comments", () => {
   it("matches text in a task's comments", () => {
-    const [node] = parseQuery("search: hinge", lineContext());
-    const task = makeTask({ id: "gate", title: "Fix gate" });
+    const [node] = QueryParser.parse("search: hinge", Sample.lineContext());
+    const task = Sample.task({ id: "gate", title: "Fix gate" });
     const withComments = {
       ...context,
       comments: new Map([["gate", "The HINGE is bent"]]),
     };
-    expect(node !== undefined && matches(task, node, context)).toBe(false);
-    expect(node !== undefined && matches(task, node, withComments)).toBe(true);
+    expect(
+      node !== undefined && QueryMatcher.matches(task, node, context),
+    ).toBe(false);
+    expect(
+      node !== undefined && QueryMatcher.matches(task, node, withComments),
+    ).toBe(true);
   });
 });
 
@@ -243,11 +262,11 @@ describe("errors", () => {
     ['#"Unclosed', 1, 2],
     ["(today) p1", 8, 10],
   ])("rejects %j from %i to %i", (query, start, end) => {
-    expect(errorSpan(query)).toStrictEqual([start, end]);
+    expect(Queries.errorSpan(query)).toStrictEqual([start, end]);
   });
 
   it("suggests search for unknown words", () => {
-    expect(() => parseQuery("milk", lineContext())).toThrow(
+    expect(() => QueryParser.parse("milk", Sample.lineContext())).toThrow(
       'use "search: milk" to find text',
     );
   });
@@ -263,9 +282,9 @@ describe("people", () => {
     ]),
   };
   const tasks = [
-    makeTask({ id: "free" }),
-    makeTask({ id: "ana", assigneeId: "u1" }),
-    makeTask({ id: "sam", assigneeId: "u2" }),
+    Sample.task({ id: "free" }),
+    Sample.task({ id: "ana", assigneeId: "u1" }),
+    Sample.task({ id: "sam", assigneeId: "u2" }),
   ];
 
   it.each([
@@ -277,10 +296,13 @@ describe("people", () => {
     ["+s*", ["sam"]],
     ["assigned & !+me", ["sam"]],
   ])("%s", (query, ids) => {
-    const [node] = parseQuery(query, lineContext());
+    const [node] = QueryParser.parse(query, Sample.lineContext());
     expect(
       tasks
-        .filter((task) => node !== undefined && matches(task, node, people))
+        .filter(
+          (task) =>
+            node !== undefined && QueryMatcher.matches(task, node, people),
+        )
         .map(({ id }) => id),
     ).toStrictEqual(ids);
   });

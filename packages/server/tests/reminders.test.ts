@@ -1,6 +1,6 @@
 /** @file Tests for the reminder service: what notifies, when, and how often. */
 
-import { parseTaskLine, type Notification, type Task } from "@waymark/core";
+import { TaskLineParser, type Notification, type Task } from "@waymark/core";
 import { inboxOf, type Command } from "@waymark/sync";
 import { describe, expect, it, vi } from "vitest";
 
@@ -58,7 +58,7 @@ class Desk {
 
   /** Add a task from a task line; returns its id. */
   add(line: string): string {
-    const draft = parseTaskLine(line, {
+    const draft = TaskLineParser.parse(line, {
       today: { year: 2026, month: 12, day: 17 },
       nowMinutes: 240,
       dateOrder: "mdy",

@@ -1,18 +1,13 @@
 /** @file The calendar model: which days a page shows, where tasks sit on them, and moving tasks in time. */
 
 import {
-  addDays,
-  addMonths,
-  compareDates,
-  formatIsoDate,
-  formatTime,
-  parseTime,
-  sortTasks,
-  startOfWeek,
+  Dates,
+  TimeOfDay,
+  TaskSorter,
   type PlainDate,
   type Task,
   type Weekday,
-  monthName,
+  DatePattern,
 } from "@waymark/core";
 import {
   type ActionContext,
@@ -75,17 +70,17 @@ export function calendarDates(
   }
   const first =
     span === "week"
-      ? startOfWeek(anchor, weekStart)
-      : startOfWeek({ ...anchor, day: 1 }, weekStart);
-  const nextMonth = addMonths({ ...anchor, day: 1 }, 1);
+      ? Dates.startOfWeek(anchor, weekStart)
+      : Dates.startOfWeek({ ...anchor, day: 1 }, weekStart);
+  const nextMonth = Dates.addMonths({ ...anchor, day: 1 }, 1);
   const dates = Array.from({ length: span === "week" ? 7 : 42 }, (_, index) =>
-    addDays(first, index),
+    Dates.addDays(first, index),
   );
   // Drop trailing weeks that hold nothing of the month.
   return dates.filter(
     (_, index) =>
       span === "week" ||
-      compareDates(dates[index - (index % 7)] ?? first, nextMonth) < 0,
+      Dates.compare(dates[index - (index % 7)] ?? first, nextMonth) < 0,
   );
 }
 
@@ -97,11 +92,11 @@ export function turnPage(
 ): PlainDate {
   switch (span) {
     case "day":
-      return addDays(anchor, step);
+      return Dates.addDays(anchor, step);
     case "week":
-      return addDays(anchor, 7 * step);
+      return Dates.addDays(anchor, 7 * step);
     case "month":
-      return addMonths({ ...anchor, day: 1 }, step);
+      return Dates.addMonths({ ...anchor, day: 1 }, step);
   }
 }
 
@@ -112,7 +107,7 @@ export function pageTitle(
   text: DateText,
 ): string {
   if (span === "month") {
-    return `${monthName(anchor, "short")} ${String(anchor.year)}`;
+    return `${DatePattern.monthName(anchor, "short")} ${String(anchor.year)}`;
   }
   const dates = calendarDates(span, anchor, text.weekStart);
   const last = dates.at(-1) ?? anchor;
@@ -128,7 +123,7 @@ function layOut(tasks: readonly Task[]): CalendarBlock[] {
       if (time === null) {
         return [];
       }
-      const start = parseTime(time);
+      const start = TimeOfDay.parse(time);
       const length = Math.max(
         task.durationMinutes ?? DEFAULT_BLOCK_MINUTES,
         SNAP_MINUTES,
@@ -171,10 +166,10 @@ export function calendarDays(
     }
   }
   return dates.map((date) => {
-    const tasks = byDate.get(formatIsoDate(date)) ?? [];
+    const tasks = byDate.get(Dates.format(date)) ?? [];
     return {
       date,
-      allDay: sortTasks(
+      allDay: TaskSorter.sort(
         tasks.filter((task) => task.due?.time === null),
         "smart",
       ),
@@ -190,7 +185,7 @@ export function calendarTray(
   state: WorkspaceState,
   today: PlainDate,
 ): CalendarTray {
-  const todayIso = formatIsoDate(today);
+  const todayIso = Dates.format(today);
   const open = tasksOf(view).filter((task) => task.completedAt === null);
   const everywhere =
     ref.kind === "builtin" && (ref.id === "today" || ref.id === "upcoming");
@@ -200,11 +195,11 @@ export function calendarTray(
       )
     : open;
   return {
-    overdue: sortTasks(
+    overdue: TaskSorter.sort(
       open.filter((task) => task.due !== null && task.due.date < todayIso),
       "smart",
     ),
-    undated: sortTasks(
+    undated: TaskSorter.sort(
       pool.filter((task) => task.due === null),
       "smart",
     ),
@@ -227,7 +222,7 @@ export function schedule(
   date: string,
   minutes: number | null,
 ): Command[] {
-  const time = minutes === null ? null : formatTime(minutes);
+  const time = minutes === null ? null : TimeOfDay.format(minutes);
   if (task.due?.date === date && task.due.time === time) {
     return [];
   }

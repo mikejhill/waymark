@@ -1,7 +1,7 @@
 /** @file Decides whom to tell about what someone did in a shared project. */
 
 import {
-  mentionsIn,
+  Mentions,
   type Comment,
   type NewsEvent,
   type Task,
@@ -84,7 +84,7 @@ function mentions(
   }
   const members = membersOf(state, projectId);
   const name = members.find((member) => member.userId === userId)?.name;
-  return mentionsIn(
+  return Mentions.find(
     comment.body,
     members.map((member) => member.name),
   ).some((mention) => mention.name === name);

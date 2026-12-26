@@ -1,6 +1,6 @@
 /** @file Tests for picking how a task repeats, and how each repeat reads. */
 
-import { parseIsoDate, type Due, type RecurrenceRule } from "@waymark/core";
+import { Dates, type Due, type RecurrenceRule } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -152,7 +152,7 @@ describe("a rule of one's own", () => {
   });
 
   it("offers the fifth weekday of a month as the last", () => {
-    const [, weekday] = monthlyChoices(parseIsoDate("2026-12-30"));
+    const [, weekday] = monthlyChoices(Dates.parse("2026-12-30"));
     expect(weekday?.nthWeekday).toStrictEqual({ n: -1, weekday: 3 });
   });
 

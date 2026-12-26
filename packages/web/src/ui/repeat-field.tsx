@@ -1,8 +1,7 @@
 /** @file How a task repeats, picked instead of typed: the usual ways, or one put together (P1). */
 
 import {
-  formatIsoDate,
-  parseIsoDate,
+  Dates,
   type Frequency,
   type PlainDate,
   type RecurrenceRule,
@@ -135,7 +134,7 @@ function OnWeekdays({ rule, onChange }: CustomProps): ReactElement {
 /** The day of the month a monthly rule falls on. */
 function OnMonthDay({ rule, date, onChange }: CustomProps): ReactElement {
   const dates = useDates();
-  const near = monthlyChoices(parseIsoDate(date)).map((days) => ({
+  const near = monthlyChoices(Dates.parse(date)).map((days) => ({
     ...rule,
     ...days,
   }));
@@ -270,7 +269,7 @@ export function RepeatField(props: RepeatFieldProps): ReactElement {
   const [draft, setDraft] = useState<RecurrenceRule | null>(null);
   const [asked, setAsked] = useState(false);
   const rule = draft ?? props.rule;
-  const date = props.date ?? formatIsoDate(props.today);
+  const date = props.date ?? Dates.format(props.today);
   const usual = usualRepeats(date);
   const way = rule !== null && asked ? "custom" : wayOf(rule, usual);
   const save = props.waits === true ? setDraft : props.onChange;

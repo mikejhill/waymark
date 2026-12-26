@@ -1,6 +1,6 @@
 /** @file Tests for templates and CSV files: rows out of a project, and back into one. */
 
-import { parseTaskLine, type Template } from "@waymark/core";
+import { TaskLineParser, type Template } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
@@ -238,7 +238,7 @@ describe("CSV files", () => {
     );
     space.run(commands);
     expect(space.task("Paint #Home").projectId).toBe("inbox");
-    const line = parseTaskLine(
+    const line = TaskLineParser.parse(
       "Paint #Home",
       lineContextFor(space.state, space.now),
     );

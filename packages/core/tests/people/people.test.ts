@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mentionsIn, newsText, type Notification } from "../../src/index.ts";
+import { Mentions, NewsText, type Notification } from "../../src/index.ts";
 
 const PEOPLE = ["Ana", "Ana Lu", "Bo"];
 
@@ -15,19 +15,19 @@ describe("mentions", () => {
     ["1+Bo, a+Bo, ++Bo", []],
     ["No one", []],
   ])("finds the people in %j", (text, names) => {
-    expect(mentionsIn(text, PEOPLE).map(({ name }) => name)).toStrictEqual(
+    expect(Mentions.find(text, PEOPLE).map(({ name }) => name)).toStrictEqual(
       names,
     );
   });
 
   it("says where each name is, with its plus sign", () => {
-    expect(mentionsIn("Hi +Bo!", PEOPLE)).toStrictEqual([
+    expect(Mentions.find("Hi +Bo!", PEOPLE)).toStrictEqual([
       { name: "Bo", start: 3, end: 6 },
     ]);
   });
 
   it("finds nobody by an empty name", () => {
-    expect(mentionsIn("a + b", [""])).toStrictEqual([]);
+    expect(Mentions.find("a + b", [""])).toStrictEqual([]);
   });
 });
 
@@ -52,7 +52,7 @@ describe("news in words", () => {
     ["mentioned", "Bo mentioned you: Done?"],
     ["shared", "Bo shared this project with you"],
   ])("for %s", (event, words) => {
-    expect(newsText({ ...base, event, actor: "Bo", text: "Done?" })).toBe(
+    expect(NewsText.of({ ...base, event, actor: "Bo", text: "Done?" })).toBe(
       words,
     );
   });
@@ -64,11 +64,11 @@ describe("news in words", () => {
       teamId: "x",
       actor: "Bo",
     } as const;
-    expect(newsText(joined)).toBe("Bo added you to this team");
+    expect(NewsText.of(joined)).toBe("Bo added you to this team");
   });
 
   it("works without a name", () => {
-    expect(newsText({ ...base, event: "assigned" })).toBe(
+    expect(NewsText.of({ ...base, event: "assigned" })).toBe(
       "Someone gave you this task",
     );
   });

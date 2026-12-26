@@ -1,10 +1,10 @@
 /** @file A task while it is being added: what its line says, what was picked beside it, and its sub-tasks (P1). */
 
 import {
-  formatDue,
-  formatReminder,
-  offsetsAfterEdit,
-  parseTaskLine,
+  DateText,
+  TaskLineText,
+  LineEdits,
+  TaskLineParser,
   type LineContext,
   type LineToken,
   type Task,
@@ -173,7 +173,7 @@ export function newTask(
     all.push(
       ...addTask(
         { ...context, state },
-        parseTaskLine(line, reading),
+        TaskLineParser.parse(line, reading),
         NOTHING_ELSE,
         { parentId: task.id },
       ),
@@ -245,7 +245,12 @@ export function without(
       const after = text.slice(end).trimStart();
       const next = after === "" ? before.trimEnd() : `${before}${after}`;
       const moved = (offsets: readonly number[]): readonly number[] =>
-        offsetsAfterEdit(text, next, Math.min(start, next.length), offsets);
+        LineEdits.moveOffsets(
+          text,
+          next,
+          Math.min(start, next.length),
+          offsets,
+        );
       return {
         text: next,
         disabled: moved(disabled),
@@ -313,10 +318,12 @@ function saysTheSame(a: Task | null, b: Task | null): boolean {
             task.assigneeId ?? null,
             task.priority,
             [...task.labels].sort(),
-            task.due === null ? null : formatDue(task.due),
+            task.due === null ? null : DateText.due(task.due),
             task.durationMinutes,
             task.deadline,
-            (task.reminders ?? []).map((each) => formatReminder(each)).sort(),
+            (task.reminders ?? [])
+              .map((each) => TaskLineText.reminder(each))
+              .sort(),
           ],
     );
   return said(a) === said(b);

@@ -317,7 +317,7 @@ export default defineConfig(
   {
     // Still to be moved into classes; each stage of the rewrite takes its package out of here
     files: [
-      "packages/{core,sync,server,web}/{src,tests,e2e}/**/*.{ts,tsx}",
+      "packages/{sync,server,web}/{src,tests,e2e}/**/*.{ts,tsx}",
       "packages/web/*.config.ts",
     ],
     rules: {

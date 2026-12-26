@@ -2,12 +2,11 @@
 
 import {
   BUILTIN_VIEWS,
-  compareKeys,
-  formatIsoDate,
-  matches,
-  parseIsoDate,
-  parseQuery,
-  sortTasks,
+  OrderKeys,
+  Dates,
+  QueryMatcher,
+  QueryParser,
+  TaskSorter,
   type BuiltinView,
   type BuiltinViewId,
   type PlainDate,
@@ -16,7 +15,7 @@ import {
   type QueryNode,
   type Section,
   type Task,
-  searchParts,
+  Terms,
 } from "@waymark/core";
 import {
   type AddDefaults,
@@ -278,13 +277,15 @@ export function findTasks(
   if (typed.trim() === "") {
     return [];
   }
-  const words = searchParts(typed);
+  const words = Terms.searchParts(typed);
   return openTasks(state)
     .flatMap((task) => {
       const fit = fitOf(task.title, words);
       return fit === null ? [] : [{ task, fit }];
     })
-    .sort((a, b) => a.fit - b.fit || compareKeys(a.task.title, b.task.title))
+    .sort(
+      (a, b) => a.fit - b.fit || OrderKeys.compare(a.task.title, b.task.title),
+    )
     .slice(0, limit)
     .map(({ task }) => task);
 }
@@ -300,7 +301,7 @@ function asTree(tasks: readonly Task[]): TaskNode[] {
   }
   const nodes: TaskNode[] = [];
   const visit = (parent: string | null, depth: number): void => {
-    for (const task of sortTasks(children.get(parent) ?? [], "manual")) {
+    for (const task of TaskSorter.sort(children.get(parent) ?? [], "manual")) {
       nodes.push({ task, depth, isParent: children.has(task.id) });
       visit(task.id, depth + 1);
     }
@@ -311,7 +312,7 @@ function asTree(tasks: readonly Task[]): TaskNode[] {
 
 /** Flat nodes in smart order. */
 function flat(tasks: readonly Task[]): TaskNode[] {
-  return sortTasks(tasks, "smart").map((task) => ({ task, depth: 0 }));
+  return TaskSorter.sort(tasks, "smart").map((task) => ({ task, depth: 0 }));
 }
 
 /** Every section that is not put away, in order, by the project it is in. */
@@ -320,7 +321,7 @@ function sectionsByProject(
 ): ReadonlyMap<string, readonly Section[]> {
   const shown = [...state.section.values()]
     .filter(({ deletedAt, archivedAt }) => (deletedAt ?? archivedAt) === null)
-    .sort((a, b) => compareKeys(a.order, b.order));
+    .sort((a, b) => OrderKeys.compare(a.order, b.order));
   return Map.groupBy(shown, ({ projectId }) => projectId);
 }
 
@@ -355,7 +356,7 @@ function byDay(
   today: PlainDate,
   dates: DateText,
 ): TaskGroup[] {
-  const todayIso = formatIsoDate(today);
+  const todayIso = Dates.format(today);
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
     const date = task.due?.date ?? "";
@@ -364,12 +365,12 @@ function byDay(
   }
   return [...groups.entries()]
     .sort(([a], [b]) =>
-      a === "overdue" ? -1 : b === "overdue" ? 1 : compareKeys(a, b),
+      a === "overdue" ? -1 : b === "overdue" ? 1 : OrderKeys.compare(a, b),
     )
     .map(([key, list]) => ({
       key,
       title:
-        key === "overdue" ? "Overdue" : dates.heading(parseIsoDate(key), today),
+        key === "overdue" ? "Overdue" : dates.heading(Dates.parse(key), today),
       sectionId: null,
       nodes: flat(list),
       ...(key === "overdue"
@@ -384,7 +385,7 @@ function overdueAndToday(
   today: PlainDate,
   dates: DateText,
 ): TaskGroup[] {
-  const todayIso = formatIsoDate(today);
+  const todayIso = Dates.format(today);
   const overdue = tasks.filter(
     (task) => (task.due?.date ?? todayIso) < todayIso,
   );
@@ -421,10 +422,10 @@ function runQuery(
   completed = false,
 ): { tasks: Task[]; lists: QueryNode[]; error: ResolvedView["error"] } {
   try {
-    const lists = parseQuery(query, lineContextFor(state, now));
+    const lists = QueryParser.parse(query, lineContextFor(state, now));
     const context = queryContextFor(state, now);
     const tasks = liveTasks(state, completed).filter((task) =>
-      lists.some((node) => matches(task, node, context)),
+      lists.some((node) => QueryMatcher.matches(task, node, context)),
     );
     return { tasks, lists, error: null };
   } catch (error: unknown) {
@@ -605,7 +606,9 @@ function queryView(
           key: `list-${String(index)}`,
           title: query.split(",")[index]?.trim() ?? null,
           sectionId: null,
-          nodes: flat(tasks.filter((task) => matches(task, node, context))),
+          nodes: flat(
+            tasks.filter((task) => QueryMatcher.matches(task, node, context)),
+          ),
         }))
       : [{ key: "all", title: null, sectionId: null, nodes: flat(tasks) }];
   return {
@@ -643,7 +646,7 @@ function trashView(state: WorkspaceState): ResolvedView {
 
 /** The local date a timestamp falls on, as an ISO date. */
 function localIso(state: WorkspaceState, timestamp: string): string {
-  return formatIsoDate(localDate(state, new Date(timestamp)));
+  return Dates.format(localDate(state, new Date(timestamp)));
 }
 
 /** Completed tasks grouped by the day they were completed, newest first. */
@@ -657,7 +660,7 @@ function completedView(state: WorkspaceState, now: Date): ResolvedView {
   }
   const groups = [...days.entries()].map(([day, list]) => ({
     key: day,
-    title: dateTextOf(state).heading(parseIsoDate(day), today),
+    title: dateTextOf(state).heading(Dates.parse(day), today),
     sectionId: null,
     nodes: list.map((task) => ({ task, depth: 0 })),
   }));
@@ -675,7 +678,7 @@ function completedView(state: WorkspaceState, now: Date): ResolvedView {
 /** Tasks ordered by completion time, newest first. */
 export function newestFirst(tasks: readonly Task[]): Task[] {
   return [...tasks].sort((a, b) =>
-    compareKeys(b.completedAt ?? "", a.completedAt ?? ""),
+    OrderKeys.compare(b.completedAt ?? "", a.completedAt ?? ""),
   );
 }
 

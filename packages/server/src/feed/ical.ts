@@ -1,12 +1,9 @@
 /** @file Writes an account's dated tasks as an iCalendar file (RFC 5545) other calendars can read. */
 
 import {
-  addDays,
-  compareDates,
-  formatIsoDate,
-  nextOccurrence,
-  parseIsoDate,
-  parseTime,
+  Dates,
+  Recurrence,
+  TimeOfDay,
   type Due,
   type PlainDate,
   type Task,
@@ -59,7 +56,7 @@ function fold(line: string): string {
 
 /** A date as the format writes it: 20261217. */
 function dateValue(date: PlainDate): string {
-  return formatIsoDate(date).replaceAll("-", "");
+  return Dates.format(date).replaceAll("-", "");
 }
 
 /** An instant in UTC as the format writes it: 20261217T143000Z. */
@@ -69,7 +66,7 @@ function instantValue(instant: number): string {
 
 /** The task's due date and, for a fixed schedule, the dates it will repeat on. */
 function datesOf(due: Due, today: PlainDate): PlainDate[] {
-  const first = parseIsoDate(due.date);
+  const first = Dates.parse(due.date);
   const rule = due.recurrence;
   // What follows "every!" and hourly repeats depends on when each one is completed.
   if (
@@ -79,13 +76,13 @@ function datesOf(due: Due, today: PlainDate): PlainDate[] {
   ) {
     return [first];
   }
-  const last = addDays(today, AHEAD_DAYS);
+  const last = Dates.addDays(today, AHEAD_DAYS);
   const dates = [first];
   // Completing an overdue task skips the dates already missed, so they are left out.
-  let from = compareDates(first, today) < 0 ? today : first;
+  let from = Dates.compare(first, today) < 0 ? today : first;
   for (;;) {
-    const next = nextOccurrence(rule, from);
-    if (next === null || compareDates(next, last) > 0) {
+    const next = new Recurrence(rule).next(from);
+    if (next === null || Dates.compare(next, last) > 0) {
       return dates;
     }
     dates.push(next);
@@ -103,11 +100,11 @@ function times(
   if (due.time === null) {
     return [
       `DTSTART;VALUE=DATE:${dateValue(date)}`,
-      `DTEND;VALUE=DATE:${dateValue(addDays(date, 1))}`,
+      `DTEND;VALUE=DATE:${dateValue(Dates.addDays(date, 1))}`,
       "TRANSP:TRANSPARENT",
     ];
   }
-  const start = zone.instant(date, parseTime(due.time));
+  const start = zone.instant(date, TimeOfDay.parse(due.time));
   const end = start + (minutes ?? DEFAULT_MINUTES) * MS_PER_MINUTE;
   return [`DTSTART:${instantValue(start)}`, `DTEND:${instantValue(end)}`];
 }

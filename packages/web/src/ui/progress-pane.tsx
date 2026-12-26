@@ -1,8 +1,8 @@
 /** @file The progress screen: goals, streaks, and how far projects are, for people who turn it on. */
 
 import {
-  parseIsoDate,
-  progressFor,
+  Dates,
+  ProgressTracker,
   type DayTally,
   type Period,
   type Streak,
@@ -114,7 +114,7 @@ function Bars(props: {
       </figcaption>
       <ol>
         {periods.map((period, index) => {
-          const name = props.dates.short(parseIsoDate(period.from));
+          const name = props.dates.short(Dates.parse(period.from));
           const text = `${name}: ${describe(period)}`;
           const met = period.goal > 0 && period.count >= period.goal;
           // Every other label, counted back from the current one, so they never collide.
@@ -329,7 +329,7 @@ function Report(props: {
   const { setting, state, now } = props;
   const dates = dateTextOf(state);
   const { tallies, failed } = useTallies(state);
-  const { days, weeks, dayStreak, weekStreak } = progressFor(
+  const { days, weeks, dayStreak, weekStreak } = ProgressTracker.measure(
     setting,
     tallies ?? [],
     localDate(state, now),

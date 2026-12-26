@@ -7,27 +7,29 @@ export interface Mention {
   readonly end: number;
 }
 
-/** A plus sign that starts a word. */
-const SIGIL = /(?<![\p{L}\p{N}_+])\+/gu;
+/** Finds the people a comment mentions. */
+export class Mentions {
+  /** A plus sign that starts a word. */
+  static readonly #sigil = /(?<![\p{L}\p{N}_+])\+/gu;
+  /** A character that would continue a name. */
+  static readonly #nameCharacter = /^[\p{L}\p{N}_]/u;
 
-/** A character that would continue a name. */
-const NAME_CHARACTER = /^[\p{L}\p{N}_]/u;
-
-/** Find every `+name` in a text, preferring the longest name that fits. */
-export function mentionsIn(text: string, names: readonly string[]): Mention[] {
-  const sorted = names
-    .filter((name) => name !== "")
-    .sort((a, b) => b.length - a.length);
-  return [...text.matchAll(SIGIL)].flatMap(({ index }) => {
-    const rest = text.slice(index + 1);
-    const name = sorted.find(
-      (candidate) =>
-        rest.slice(0, candidate.length).toLowerCase() ===
-          candidate.toLowerCase() &&
-        !NAME_CHARACTER.test(rest.slice(candidate.length)),
-    );
-    return name === undefined
-      ? []
-      : [{ name, start: index, end: index + 1 + name.length }];
-  });
+  /** Find every `+name` in a text, preferring the longest name that fits. */
+  static find(text: string, names: readonly string[]): Mention[] {
+    const sorted = names
+      .filter((name) => name !== "")
+      .sort((a, b) => b.length - a.length);
+    return [...text.matchAll(Mentions.#sigil)].flatMap(({ index }) => {
+      const rest = text.slice(index + 1);
+      const name = sorted.find(
+        (candidate) =>
+          rest.slice(0, candidate.length).toLowerCase() ===
+            candidate.toLowerCase() &&
+          !Mentions.#nameCharacter.test(rest.slice(candidate.length)),
+      );
+      return name === undefined
+        ? []
+        : [{ name, start: index, end: index + 1 + name.length }];
+    });
+  }
 }

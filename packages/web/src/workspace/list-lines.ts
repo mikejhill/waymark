@@ -5,7 +5,7 @@
  * so that what a line stands for is never guessed.
  */
 
-import { formatTaskLine, type Task } from "@waymark/core";
+import { TaskLineText, type Task } from "@waymark/core";
 import {
   lineContextFor,
   type ActionContext,
@@ -232,7 +232,7 @@ function taskText(
   state: WorkspaceState,
   context: ReturnType<typeof lineContextFor>,
 ): string {
-  return formatTaskLine(
+  return TaskLineText.format(
     {
       title: task.title,
       priority: task.priority,

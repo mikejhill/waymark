@@ -1,7 +1,7 @@
 /** @file The order of projects, labels, and filters, which people arrange by hand. */
 
 import {
-  compareKeys,
+  OrderKeys,
   type Label,
   type Project,
   type SavedView,
@@ -30,7 +30,8 @@ export function inOrder<
   T extends { readonly id: string; readonly order: string },
 >(items: Iterable<T>): T[] {
   return [...items].sort(
-    (a, b) => compareKeys(a.order, b.order) || compareKeys(a.id, b.id),
+    (a, b) =>
+      OrderKeys.compare(a.order, b.order) || OrderKeys.compare(a.id, b.id),
   );
 }
 

@@ -2,12 +2,10 @@
 
 import {
   ValidationError,
-  advance,
-  formatIsoDate,
-  formatRecurrence,
-  formatTime,
-  parseIsoDate,
-  parseTime,
+  Recurrence,
+  Dates,
+  DateText,
+  TimeOfDay,
   type Task,
 } from "@waymark/core";
 
@@ -449,28 +447,26 @@ function advanceRecurring(
     completeTree(draft, task, at);
     return;
   }
-  const next = advance(
-    rule,
-    parseIsoDate(due.date),
-    due.time === null ? null : parseTime(due.time),
+  const next = new Recurrence(rule).advance(
+    Dates.parse(due.date),
+    due.time === null ? null : TimeOfDay.parse(due.time),
     {
-      today: parseIsoDate(today),
+      today: Dates.parse(today),
       at: Date.parse(at),
       zone: timeZoneOf(draft.state),
     },
-    formatIsoDate,
   );
   if (next === null) {
     completeTree(draft, task, at);
     return;
   }
   const nextDue = {
-    date: formatIsoDate(next.date),
-    time: next.time === null ? null : formatTime(next.time),
+    date: Dates.format(next.date),
+    time: next.time === null ? null : TimeOfDay.format(next.time),
     recurrence: { ...rule, anchor: next.anchor },
     text: "",
   };
-  const text = formatRecurrence(nextDue.recurrence, nextDue);
+  const text = DateText.recurrence(nextDue.recurrence, nextDue);
   const entity: Task = {
     ...task,
     due: { ...nextDue, text: text.length > MAX_DUE_TEXT ? "" : text },

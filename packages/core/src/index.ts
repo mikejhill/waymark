@@ -1,15 +1,131 @@
 /** @file Public API of the Waymark domain core. */
 
-export * from "./dates/index.ts";
-export * from "./grammar/index.ts";
-export * from "./model/index.ts";
-export * from "./ordering/index.ts";
-export * from "./outline/index.ts";
-export * from "./people/index.ts";
-export * from "./query/index.ts";
-export * from "./recurrence/index.ts";
-export * from "./reminders/index.ts";
-export * from "./views/index.ts";
+export {
+  Dates,
+  type PlainDate,
+  type Weekday,
+  TimeZone,
+  TimeOfDay,
+  DatePattern,
+  MAX_DATE_PATTERN,
+  type DatePatternProblem,
+  type WrittenDate,
+} from "./dates/index.ts";
+export {
+  DatePhrases,
+  type DateContext,
+  type DateTimeValue,
+  type TimeValue,
+  TaskLineText,
+  DateText,
+  type DateWording,
+  type LineFields,
+  RecurrencePhrases,
+  type RecurrenceValue,
+  TaskLineParser,
+  type LineContext,
+  type LineToken,
+  type NameContext,
+  type TaskDraft,
+  type TokenKind,
+  LineEdits,
+  NameSuggestions,
+  type LineEdit,
+  type SuggestedKind,
+  type Suggestions,
+  Words,
+  type Match,
+  type Word,
+} from "./grammar/index.ts";
+export {
+  COLORS,
+  COLUMNS,
+  NEWS_EVENTS,
+  REACTIONS,
+  type ColorName,
+  type DisplaySettings,
+  type Due,
+  type Attachment,
+  type Comment,
+  type NewsEvent,
+  type Notification,
+  type Reaction,
+  type Reminder,
+  type Grouping,
+  type Column,
+  type Layout,
+  type Member,
+  type Role,
+  type EntityBase,
+  type Label,
+  type Priority,
+  type Folder,
+  type Project,
+  type Team,
+  type SavedView,
+  type Section,
+  type Setting,
+  type Sorting,
+  type Task,
+  type Template,
+  type TemplateRow,
+} from "./model/index.ts";
+export { OrderKeys } from "./ordering/index.ts";
+export {
+  CsvCells,
+  CsvReader,
+  CsvWriter,
+  type CsvTask,
+  type CsvTable,
+  Templates,
+  type OutlineRow,
+} from "./outline/index.ts";
+export { Mentions, type Mention, NewsText } from "./people/index.ts";
+export {
+  QueryMatcher,
+  TermParser,
+  QueryParser,
+  type QueryNode,
+  Wishes,
+  type DateOp,
+  type QueryContext,
+  type Term,
+  type Wish,
+  Terms,
+} from "./query/index.ts";
+export {
+  Recurrence,
+  type Advance,
+  type Completion,
+  type Frequency,
+  type NthWeekday,
+  type RecurrenceRule,
+} from "./recurrence/index.ts";
+export { ReminderTimes, type TimeSpan } from "./reminders/index.ts";
+export {
+  BUILTIN_VIEWS,
+  type BuiltinView,
+  type BuiltinViewId,
+  TaskSorter,
+  type SortMode,
+} from "./views/index.ts";
 export { AppError, QueryError, ValidationError } from "./shared/errors.ts";
-export * from "./history/index.ts";
-export * from "./progress/index.ts";
+export {
+  ACTIVITY_EVENTS,
+  ActivityText,
+  type Activity,
+  type ActivityEvent,
+  type ActivityKind,
+  type HistoryFilter,
+  type HistoryPage,
+} from "./history/index.ts";
+export {
+  ProgressTracker,
+  type Break,
+  type DayTally,
+  type Goal,
+  type Period,
+  type Progress,
+  type ProgressPlan,
+  type Streak,
+} from "./progress/index.ts";

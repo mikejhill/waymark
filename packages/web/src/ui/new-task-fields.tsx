@@ -1,7 +1,7 @@
 /** @file The fields under a new task: each shows what it will be and what to type for it, and can be picked instead (P1). */
 
 import {
-  parseIsoDate,
+  Dates,
   type LineToken,
   type Task,
   type TokenKind,
@@ -406,7 +406,7 @@ function DeadlinePick(props: NewTaskFieldsProps): ReactElement {
           deadline === null
             ? "Deadline"
             : dates.label(
-                parseIsoDate(deadline),
+                Dates.parse(deadline),
                 localDate(context.state, context.now),
               )
         }

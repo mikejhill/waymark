@@ -1,6 +1,6 @@
 /** @file The daily plan: what is overdue and what is due today in the account's time zone. */
 
-import { compareKeys, formatIsoDate, type Task } from "@waymark/core";
+import { OrderKeys, Dates, type Task } from "@waymark/core";
 
 import { localDate } from "./actions/context.ts";
 import type { WorkspaceState } from "./state.ts";
@@ -38,7 +38,7 @@ function dueKey(task: Task): string {
 
 /** The plan for the day that `now` falls on. */
 export function planFor(state: WorkspaceState, now: Date): DailyPlan {
-  const today = formatIsoDate(localDate(state, now));
+  const today = Dates.format(localDate(state, now));
   const due = [...state.task.values()]
     .filter(
       (task) =>
@@ -49,7 +49,8 @@ export function planFor(state: WorkspaceState, now: Date): DailyPlan {
     )
     .sort(
       (a, b) =>
-        compareKeys(dueKey(a), dueKey(b)) || compareKeys(a.order, b.order),
+        OrderKeys.compare(dueKey(a), dueKey(b)) ||
+        OrderKeys.compare(a.order, b.order),
     );
   return {
     overdue: due.filter((task) => task.due?.date !== today),

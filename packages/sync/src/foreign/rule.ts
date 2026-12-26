@@ -1,8 +1,7 @@
 /** @file iCalendar repeat rules, as far as Waymark can say the same thing. */
 
 import {
-  formatIsoDate,
-  weekday,
+  Dates,
   type PlainDate,
   type RecurrenceRule,
   type Weekday,
@@ -77,7 +76,7 @@ function weekdaysIn(
 /** The weekdays of a weekly rule. */
 function weekly(parts: Parts, date: PlainDate): Narrowing {
   const days = weekdaysIn(parts.get("BYDAY")).map((day) => day.weekday);
-  return days.every((day) => day === weekday(date))
+  return days.every((day) => day === Dates.weekday(date))
     ? AS_IT_STARTS
     : { ...AS_IT_STARTS, weekdays: days };
 }
@@ -198,7 +197,7 @@ export function readRule(
     basis: "schedule",
     ...often,
     ...narrow,
-    anchor: formatIsoDate(date),
+    anchor: Dates.format(date),
     until,
   };
 }

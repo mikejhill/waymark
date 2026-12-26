@@ -3,34 +3,41 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  parseQuery,
+  QueryParser,
   TimeZone,
-  waysToMatch,
+  Wishes,
   type QueryContext,
   type Wish,
 } from "../../src/index.ts";
-import { lineContext, makeProject, makeTask, TODAY } from "../context.ts";
+import { Sample, TODAY } from "../context.ts";
 
 const context: QueryContext = {
   today: TODAY,
   zone: new TimeZone("UTC"),
   projects: new Map([
-    ["inbox", makeProject({ id: "inbox", name: "Inbox", isInbox: true })],
+    ["inbox", Sample.project({ id: "inbox", name: "Inbox", isInbox: true })],
   ]),
   sections: new Map(),
 };
 
-/** The ways a plain task of priority 4 with the label `old` can match a query. */
-function wishes(query: string): readonly (readonly Wish[])[] {
-  const [node] = parseQuery(query, lineContext());
-  if (node === undefined) {
-    throw new Error("There is no query");
+/** Runs queries on a plain task. */
+class Queries {
+  /** The ways a plain task of priority 4 with the label `old` can match a query. */
+  static wishes(query: string): readonly (readonly Wish[])[] {
+    const [node] = QueryParser.parse(query, Sample.lineContext());
+    if (node === undefined) {
+      throw new Error("There is no query");
+    }
+    const task = Sample.task({
+      projectId: "inbox",
+      labels: ["old"],
+      priority: 4,
+    });
+    return Wishes.waysToMatch(task, node, context);
   }
-  const task = makeTask({ projectId: "inbox", labels: ["old"], priority: 4 });
-  return waysToMatch(task, node, context);
 }
 
-describe("waysToMatch", () => {
+describe("ways to match a query", () => {
   it.each<[string, readonly Wish[]]>([
     ["#Inbox & no date", []],
     ["@home", [{ kind: "label", name: "home" }]],
@@ -50,7 +57,7 @@ describe("waysToMatch", () => {
     ],
     ["overdue | @home", [{ kind: "label", name: "home" }]],
   ])("reads %s", (query, expected) => {
-    expect(wishes(query)).toStrictEqual([expected]);
+    expect(Queries.wishes(query)).toStrictEqual([expected]);
   });
 
   it.each([
@@ -64,11 +71,11 @@ describe("waysToMatch", () => {
     "mine & overdue",
     "@home & overdue",
   ])("does not guess at %s", (query) => {
-    expect(wishes(query)).toStrictEqual([]);
+    expect(Queries.wishes(query)).toStrictEqual([]);
   });
 
   it("gives every way there is", () => {
-    expect(wishes("(#Gone | @home) & p1")).toStrictEqual([
+    expect(Queries.wishes("(#Gone | @home) & p1")).toStrictEqual([
       [
         { kind: "project", name: "Gone" },
         { kind: "priority", priority: 1 },
@@ -81,12 +88,12 @@ describe("waysToMatch", () => {
   });
 
   it("does not take a task from someone to make it the user's", () => {
-    const [node] = parseQuery("mine", lineContext());
-    const task = makeTask({ projectId: "inbox", assigneeId: "sam" });
+    const [node] = QueryParser.parse("mine", Sample.lineContext());
+    const task = Sample.task({ projectId: "inbox", assigneeId: "sam" });
     expect(
       node === undefined
         ? null
-        : waysToMatch(task, node, { ...context, userId: "ana" }),
+        : Wishes.waysToMatch(task, node, { ...context, userId: "ana" }),
     ).toStrictEqual([]);
   });
 });

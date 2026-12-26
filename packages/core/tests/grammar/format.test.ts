@@ -3,57 +3,59 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  escapeTitle,
-  formatDue,
-  formatDuration,
-  formatTaskLine,
-  nextOccurrence,
-  parseIsoDate,
-  parseTaskLine,
-  plainDate,
+  TaskLineText,
+  DateText,
+  Recurrence,
+  Dates,
+  TaskLineParser,
   type Due,
   type LineFields,
   type RecurrenceRule,
   type TaskDraft,
 } from "../../src/index.ts";
-import { lineContext } from "../context.ts";
+import { Sample } from "../context.ts";
 
-/** Turn a draft into the fields the formatter writes. */
-function fieldsOf(draft: TaskDraft): LineFields {
-  return {
-    title: draft.title,
-    priority: draft.priority ?? 4,
-    projectName: draft.projectName,
-    sectionName: draft.sectionName,
-    labels: draft.labels,
-    assigneeName: draft.assigneeName,
-    due: draft.due,
-    deadline: draft.deadline,
-    durationMinutes: draft.durationMinutes,
-    reminders: draft.reminders,
-    uncompletable: draft.uncompletable,
-  };
-}
+/** Turns drafts into what the formatter writes, and into what must stay the same. */
+class RoundTrip {
+  /** Turn a draft into the fields the formatter writes. */
+  static fieldsOf(draft: TaskDraft): LineFields {
+    return {
+      title: draft.title,
+      priority: draft.priority ?? 4,
+      projectName: draft.projectName,
+      sectionName: draft.sectionName,
+      labels: draft.labels,
+      assigneeName: draft.assigneeName,
+      due: draft.due,
+      deadline: draft.deadline,
+      durationMinutes: draft.durationMinutes,
+      reminders: draft.reminders,
+      uncompletable: draft.uncompletable,
+    };
+  }
 
-/** A due date without its typed phrase and recurrence anchor. */
-function comparableDue(due: Due): Record<string, unknown> {
-  return {
-    date: due.date,
-    time: due.time,
-    recurrence:
-      due.recurrence === null ? null : { ...due.recurrence, anchor: "" },
-  };
-}
+  /** Compare everything except the typed phrase and the recurrence anchor, which may differ. */
+  static comparable(draft: TaskDraft): Record<string, unknown> {
+    return {
+      ...RoundTrip.fieldsOf(draft),
+      due: draft.due === null ? null : RoundTrip.#comparableDue(draft.due),
+      reminders: draft.reminders.map((reminder) =>
+        reminder.kind === "at"
+          ? RoundTrip.#comparableDue(reminder.due)
+          : reminder,
+      ),
+    };
+  }
 
-/** Compare everything except the typed phrase and the recurrence anchor, which may differ. */
-function comparable(draft: TaskDraft): Record<string, unknown> {
-  return {
-    ...fieldsOf(draft),
-    due: draft.due === null ? null : comparableDue(draft.due),
-    reminders: draft.reminders.map((reminder) =>
-      reminder.kind === "at" ? comparableDue(reminder.due) : reminder,
-    ),
-  };
+  /** A due date without its typed phrase and recurrence anchor. */
+  static #comparableDue(due: Due): Record<string, unknown> {
+    return {
+      date: due.date,
+      time: due.time,
+      recurrence:
+        due.recurrence === null ? null : { ...due.recurrence, anchor: "" },
+    };
+  }
 }
 
 const LINES = [
@@ -88,18 +90,20 @@ const LINES = [
 
 describe("round trips", () => {
   it.each(LINES)("parses the formatted form of %s to the same task", (line) => {
-    const context = lineContext();
-    const first = parseTaskLine(line, context);
-    const formatted = formatTaskLine(fieldsOf(first), context);
-    const second = parseTaskLine(formatted, context);
-    expect(comparable(second)).toStrictEqual(comparable(first));
+    const context = Sample.lineContext();
+    const first = TaskLineParser.parse(line, context);
+    const formatted = TaskLineText.format(RoundTrip.fieldsOf(first), context);
+    const second = TaskLineParser.parse(formatted, context);
+    expect(RoundTrip.comparable(second)).toStrictEqual(
+      RoundTrip.comparable(first),
+    );
   });
 });
 
 describe("formatting", () => {
   it("writes absolute dates for one-off dues", () => {
     expect(
-      formatDue({
+      DateText.due({
         date: "2026-12-18",
         time: "17:00",
         recurrence: null,
@@ -113,16 +117,20 @@ describe("formatting", () => {
     [120, "for 2h"],
     [90, "for 1h30m"],
   ])("writes %i minutes as %s", (minutes, text) => {
-    expect(formatDuration(minutes)).toBe(text);
+    expect(TaskLineText.duration(minutes)).toBe(text);
   });
 
   it("escapes title words that would parse as tokens", () => {
-    expect(escapeTitle("Call tom", lineContext())).toBe("Call \\tom");
-    expect(escapeTitle("Plain title", lineContext())).toBe("Plain title");
+    expect(TaskLineText.escapeTitle("Call tom", Sample.lineContext())).toBe(
+      "Call \\tom",
+    );
+    expect(TaskLineText.escapeTitle("Plain title", Sample.lineContext())).toBe(
+      "Plain title",
+    );
   });
 
   it("formats without a context as plain text", () => {
-    const line = formatTaskLine({
+    const line = TaskLineText.format({
       title: "Call tom",
       priority: 4,
       projectName: null,
@@ -138,31 +146,40 @@ describe("formatting", () => {
   });
 });
 
-describe("dueText", () => {
+describe("the text of a due date", () => {
   it("keeps the typed phrase while it still means the same date", () => {
-    const draft = parseTaskLine("Pay rent tomorrow 9am", lineContext());
-    expect(formatTaskLine({ ...fieldsOf(draft) }, lineContext())).toBe(
+    const draft = TaskLineParser.parse(
       "Pay rent tomorrow 9am",
+      Sample.lineContext(),
     );
+    expect(
+      TaskLineText.format(
+        { ...RoundTrip.fieldsOf(draft) },
+        Sample.lineContext(),
+      ),
+    ).toBe("Pay rent tomorrow 9am");
   });
 
   it("writes the absolute date once the phrase would mean another day", () => {
-    const draft = parseTaskLine("Pay rent tomorrow", lineContext());
-    const later = lineContext({ today: plainDate(2026, 12, 20) });
-    expect(formatTaskLine({ ...fieldsOf(draft) }, later)).toBe(
+    const draft = TaskLineParser.parse(
+      "Pay rent tomorrow",
+      Sample.lineContext(),
+    );
+    const later = Sample.lineContext({ today: Dates.of(2026, 12, 20) });
+    expect(TaskLineText.format({ ...RoundTrip.fieldsOf(draft) }, later)).toBe(
       "Pay rent dec 18 2026",
     );
   });
 });
 
 describe("assignee text", () => {
-  const context = lineContext({ people: new Map([["", ["Sam Lee"]]]) });
+  const context = Sample.lineContext({ people: new Map([["", ["Sam Lee"]]]) });
 
   it("reads back as the same person, and a title keeps its plus sign", () => {
-    const first = parseTaskLine("Ask \\+Sam Lee +Sam Lee", context);
+    const first = TaskLineParser.parse("Ask \\+Sam Lee +Sam Lee", context);
     expect(first.title).toBe("Ask +Sam Lee");
-    const again = parseTaskLine(
-      formatTaskLine(fieldsOf(first), context),
+    const again = TaskLineParser.parse(
+      TaskLineText.format(RoundTrip.fieldsOf(first), context),
       context,
     );
     expect(again.title).toBe("Ask +Sam Lee");
@@ -174,8 +191,9 @@ describe("repeats written again after they advance", () => {
   /** Write a due and read it back, as editing a task does. */
   function reread(rule: RecurrenceRule, date: string): RecurrenceRule {
     const due: Due = { date, time: null, recurrence: rule, text: "" };
-    const line = `Task ${formatDue(due)}`;
-    const again = parseTaskLine(line, lineContext()).due?.recurrence ?? null;
+    const line = `Task ${DateText.due(due)}`;
+    const again =
+      TaskLineParser.parse(line, Sample.lineContext()).due?.recurrence ?? null;
     if (again === null) {
       throw new Error(`No repeat in ${line}`);
     }
@@ -196,8 +214,8 @@ describe("repeats written again after they advance", () => {
 
   it("keeps a month-end day after a shorter month", () => {
     const rule = reread(base, "2027-02-28");
-    expect(nextOccurrence(rule, parseIsoDate("2027-02-28"))).toStrictEqual(
-      parseIsoDate("2027-03-31"),
+    expect(new Recurrence(rule).next(Dates.parse("2027-02-28"))).toStrictEqual(
+      Dates.parse("2027-03-31"),
     );
   });
 
@@ -211,8 +229,8 @@ describe("repeats written again after they advance", () => {
 
   it("keeps a month-end day for a longer interval", () => {
     const rule = reread({ ...base, interval: 2 }, "2027-03-31");
-    expect(nextOccurrence(rule, parseIsoDate("2027-03-31"))).toStrictEqual(
-      parseIsoDate("2027-05-31"),
+    expect(new Recurrence(rule).next(Dates.parse("2027-03-31"))).toStrictEqual(
+      Dates.parse("2027-05-31"),
     );
   });
 
@@ -221,8 +239,8 @@ describe("repeats written again after they advance", () => {
       { ...base, frequency: "year", anchor: "2028-02-29" },
       "2029-02-28",
     );
-    expect(nextOccurrence(rule, parseIsoDate("2031-03-01"))).toStrictEqual(
-      parseIsoDate("2032-02-29"),
+    expect(new Recurrence(rule).next(Dates.parse("2031-03-01"))).toStrictEqual(
+      Dates.parse("2032-02-29"),
     );
   });
 
@@ -232,8 +250,8 @@ describe("repeats written again after they advance", () => {
       "2029-06-01",
     );
     expect(rule.interval).toBe(2);
-    expect(nextOccurrence(rule, parseIsoDate("2029-06-01"))).toStrictEqual(
-      parseIsoDate("2031-06-01"),
+    expect(new Recurrence(rule).next(Dates.parse("2029-06-01"))).toStrictEqual(
+      Dates.parse("2031-06-01"),
     );
   });
 
@@ -244,6 +262,6 @@ describe("repeats written again after they advance", () => {
       recurrence: { ...base, frequency: "week", weekdays: [1, 1, 3, 1] },
       text: "",
     };
-    expect(formatDue(due)).toBe("every mon, wed starting jan 4 2027");
+    expect(DateText.due(due)).toBe("every mon, wed starting jan 4 2027");
   });
 });

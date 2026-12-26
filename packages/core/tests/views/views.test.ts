@@ -4,15 +4,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   BUILTIN_VIEWS,
-  parseQuery,
-  sortTasks,
+  QueryParser,
+  TaskSorter,
   type Due,
 } from "../../src/index.ts";
-import { lineContext, makeTask } from "../context.ts";
+import { Sample } from "../context.ts";
 
 describe("built-in views", () => {
   it.each(BUILTIN_VIEWS)("defines $name with a valid query", (view) => {
-    expect(() => parseQuery(view.query, lineContext())).not.toThrow();
+    expect(() =>
+      QueryParser.parse(view.query, Sample.lineContext()),
+    ).not.toThrow();
   });
 });
 
@@ -24,21 +26,21 @@ describe("sorting", () => {
     text: "",
   });
   const tasks = [
-    makeTask({
+    Sample.task({
       id: "a",
       title: "Zebra",
       order: "a",
       priority: 4,
       due: due("2026-12-18"),
     }),
-    makeTask({
+    Sample.task({
       id: "b",
       title: "apple",
       order: "c",
       priority: 1,
       due: due("2026-12-18"),
     }),
-    makeTask({
+    Sample.task({
       id: "c",
       title: "Mango",
       order: "b",
@@ -46,7 +48,7 @@ describe("sorting", () => {
       due: null,
       createdAt: "2026-11-01T00:00:00Z",
     }),
-    makeTask({
+    Sample.task({
       id: "d",
       title: "Kiwi",
       order: "d",
@@ -62,7 +64,7 @@ describe("sorting", () => {
     ["name", ["b", "d", "c", "a"]],
     ["created", ["c", "a", "b", "d"]],
   ] as const)("sorts by %s", (mode, expected) => {
-    expect(sortTasks(tasks, mode).map((task) => task.id)).toStrictEqual(
+    expect(TaskSorter.sort(tasks, mode).map((task) => task.id)).toStrictEqual(
       expected,
     );
   });
