@@ -148,7 +148,9 @@ export async function newProject(page: Page, name: string): Promise<void> {
   await page.getByRole("textbox", { name: "New Project" }).fill(name);
   await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name, exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name, exact: true }),
+  ).toBeVisible();
 }
 
 /** Go to a page in the library, which is on the Manage page. */
