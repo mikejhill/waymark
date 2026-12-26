@@ -77,7 +77,7 @@ class Shared {
       Shared.putAs("comment", Shared.comment("me", "by-me")),
       Shared.putAs("comment", Shared.comment(undefined, "by-nobody")),
     ]) {
-      state = CommandRunner.apply(state, command).state;
+      state = CommandRunner.applyTo(state, command).state;
     }
     return role === "owner"
       ? Shared.withMember(state, "me", role)
@@ -134,7 +134,7 @@ class Shared {
   static #allows(role: Role, command: Command): boolean {
     const before = Shared.as(role);
     const signed = new CommandSigner(before, "me").sign(command);
-    const { state, changes } = CommandRunner.apply(before, signed);
+    const { state, changes } = CommandRunner.applyTo(before, signed);
     try {
       new AccessCheck(before, "me").check(state, changes);
       return true;
@@ -249,7 +249,7 @@ describe("comment authors", () => {
       const command = new CommandSigner(state, "me").sign(
         Shared.putAs("comment", value),
       );
-      return CommandRunner.apply(state, command).state.comment.get(value.id)
+      return CommandRunner.applyTo(state, command).state.comment.get(value.id)
         ?.authorId;
     };
     expect(author(Shared.comment("ana", "forged"))).toBe("me");
@@ -260,7 +260,7 @@ describe("comment authors", () => {
 
 describe("reactions", () => {
   const apply = (state: WorkspaceState, command: Command): WorkspaceState =>
-    CommandRunner.apply(state, new CommandSigner(state, "me").sign(command))
+    CommandRunner.applyTo(state, new CommandSigner(state, "me").sign(command))
       .state;
   const reactions = (state: WorkspaceState): unknown =>
     state.comment.get("by-me")?.reactions;
@@ -302,8 +302,10 @@ describe("assignees", () => {
   it("remember who gave them the task, whatever the command says", () => {
     const state = Shared.as("editor");
     const sign = (before: WorkspaceState, command: Command): WorkspaceState =>
-      CommandRunner.apply(before, new CommandSigner(before, "me").sign(command))
-        .state;
+      CommandRunner.applyTo(
+        before,
+        new CommandSigner(before, "me").sign(command),
+      ).state;
     const given = sign(state, assignTo("ana"));
     expect(given.task.get("shared")?.assignerId).toBe("me");
     const value = Sample.task({ ...given.task.get("shared") });
@@ -322,31 +324,34 @@ describe("assignees", () => {
 
   it("must have the project, or the task is for anyone", () => {
     const state = Shared.as("editor");
-    const after = CommandRunner.apply(state, assignTo("ana")).state;
+    const after = CommandRunner.applyTo(state, assignTo("ana")).state;
     expect(after.task.get("shared")?.assigneeId).toBe("ana");
-    const stranger = CommandRunner.apply(after, assignTo("bo")).state;
+    const stranger = CommandRunner.applyTo(after, assignTo("bo")).state;
     expect(stranger.task.get("shared")?.assigneeId).toBeNull();
   });
 
   it("are cleared when the task moves to a project they do not have", () => {
-    const given = CommandRunner.apply(
+    const given = CommandRunner.applyTo(
       Shared.as("editor"),
       assignTo("ana"),
     ).state;
-    const { state } = CommandRunner.apply(given, Shared.move("shared", "mine"));
+    const { state } = CommandRunner.applyTo(
+      given,
+      Shared.move("shared", "mine"),
+    );
     expect(state.task.get("shared")?.assigneeId).toBeNull();
   });
 
   it("keep a task out of other people's daily plan", () => {
     const now = new Date("2026-12-17T12:00:00.000Z");
     const due = { date: "2026-12-17", time: null, recurrence: null, text: "" };
-    const dated = CommandRunner.apply(Shared.as("editor"), {
+    const dated = CommandRunner.applyTo(Shared.as("editor"), {
       id: Sample.nextId(),
       type: "update",
       at: T1,
       target: { kind: "task", id: "shared", changes: { due } },
     }).state;
-    const given = CommandRunner.apply(dated, assignTo("ana")).state;
+    const given = CommandRunner.applyTo(dated, assignTo("ana")).state;
     const planned = (state: WorkspaceState, userId: string): number =>
       new Planner({ ...state, userId }).plan(now).today.length;
     expect(planned(dated, "me")).toBe(1);
@@ -357,7 +362,7 @@ describe("assignees", () => {
 
 describe("purging a shared project", () => {
   it("removes its members too", () => {
-    const { state } = CommandRunner.apply(Shared.as("owner"), {
+    const { state } = CommandRunner.applyTo(Shared.as("owner"), {
       id: Sample.nextId(),
       type: "purge",
       kind: "project",

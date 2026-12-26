@@ -134,7 +134,10 @@ describe("settings", () => {
 
 describe("notifications", () => {
   it("can be about the day instead of a task", () => {
-    const { state } = CommandRunner.apply(Sample.seeded(), Stored.notify(null));
+    const { state } = CommandRunner.applyTo(
+      Sample.seeded(),
+      Stored.notify(null),
+    );
     expect(state.notification.get("n1")?.taskId).toBeNull();
   });
 
@@ -144,8 +147,8 @@ describe("notifications", () => {
       id: "t1",
       entity: Sample.task({ id: "t1" }),
     });
-    state = CommandRunner.apply(state, Stored.notify("t1")).state;
-    state = CommandRunner.apply(state, {
+    state = CommandRunner.applyTo(state, Stored.notify("t1")).state;
+    state = CommandRunner.applyTo(state, {
       id: "d",
       type: "delete",
       kind: "task",
@@ -153,7 +156,7 @@ describe("notifications", () => {
       at: T1,
     }).state;
     expect(state.notification.get("n1")?.deletedAt).toBe(T1);
-    state = CommandRunner.apply(state, {
+    state = CommandRunner.applyTo(state, {
       id: "p",
       type: "purge",
       kind: "task",
@@ -164,7 +167,7 @@ describe("notifications", () => {
 
   it("must be about a task that exists", () => {
     expect(() =>
-      CommandRunner.apply(Sample.seeded(), Stored.notify("nope")),
+      CommandRunner.applyTo(Sample.seeded(), Stored.notify("nope")),
     ).toThrow(CommandError);
   });
 });

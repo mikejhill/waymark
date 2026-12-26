@@ -366,7 +366,7 @@ export class WorkspaceService {
     const at = this.#clock.now().toISOString();
     const state = this.state(userId);
     try {
-      const result = CommandRunner.apply(state, command);
+      const result = CommandRunner.applyTo(state, command);
       if (checked) {
         new AccessCheck(state, userId).check(result.state, result.changes);
         this.#checkClaims(userId, state, result.changes);

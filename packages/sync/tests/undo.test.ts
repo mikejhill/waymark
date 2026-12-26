@@ -26,7 +26,7 @@ class Actions {
   ): { state: WorkspaceState; done: Done } {
     let state = before;
     const changes = commands.flatMap((command) => {
-      const result = CommandRunner.apply(state, command);
+      const result = CommandRunner.applyTo(state, command);
       state = result.state;
       return result.changes;
     });

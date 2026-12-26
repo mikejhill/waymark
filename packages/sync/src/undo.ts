@@ -223,7 +223,7 @@ export class Undoing {
 
   /** Keep a command, unless there is nothing left for it to do. */
   #add(command: Command): void {
-    const { state, changes } = CommandRunner.apply(this.#state, command);
+    const { state, changes } = CommandRunner.applyTo(this.#state, command);
     if (changes.length > 0) {
       this.#state = state;
       this.commands.push(command);

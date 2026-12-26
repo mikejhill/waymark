@@ -165,7 +165,10 @@ export function newTask(
     // Each is added after the ones before it, and finds the labels they made.
     state = all
       .slice(applied)
-      .reduce((now, command) => CommandRunner.apply(now, command).state, state);
+      .reduce(
+        (now, command) => CommandRunner.applyTo(now, command).state,
+        state,
+      );
     applied = all.length;
     all.push(
       ...new TaskLineActions({ ...context, state }).add(

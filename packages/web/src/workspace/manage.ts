@@ -333,7 +333,7 @@ export function changePlaces(
   const commands = fitting.flatMap((place) => {
     const made = changeOne({ ...context, state }, place, change);
     for (const command of made) {
-      ({ state } = CommandRunner.apply(state, command));
+      ({ state } = CommandRunner.applyTo(state, command));
     }
     return made;
   });

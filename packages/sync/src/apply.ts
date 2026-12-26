@@ -41,7 +41,7 @@ export class CommandRunner {
    * @returns The new state and the entities it changed.
    * @throws CommandError when the command is invalid against this state; the state is unchanged.
    */
-  static apply(state: WorkspaceState, command: Command): Applied {
+  static applyTo(state: WorkspaceState, command: Command): Applied {
     const draft = new Draft(state);
     try {
       new CommandRunner(draft).#run(command);

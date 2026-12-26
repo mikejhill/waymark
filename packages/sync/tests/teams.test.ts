@@ -82,7 +82,7 @@ class Shelf {
       }),
       Sample.put({ kind: "template", value: TRIP }),
     ]) {
-      state = CommandRunner.apply(state, command).state;
+      state = CommandRunner.applyTo(state, command).state;
     }
     if (role === null) {
       return state;
@@ -113,7 +113,7 @@ class Shelf {
     return (["owner", "editor", "commenter", "viewer"] as const).filter(
       (role) => {
         const before = Shelf.workspace(role);
-        const { state, changes } = CommandRunner.apply(before, command);
+        const { state, changes } = CommandRunner.applyTo(before, command);
         try {
           new AccessCheck(before, "me").check(state, changes);
           return true;
@@ -139,13 +139,13 @@ describe("templates", () => {
 
   it("go to the trash with their team, and come back with it", () => {
     const command = { at: T1, kind: "team", entityId: "team1" } as const;
-    const { state } = CommandRunner.apply(Shelf.workspace(), {
+    const { state } = CommandRunner.applyTo(Shelf.workspace(), {
       ...command,
       id: Sample.nextId(),
       type: "delete",
     });
     expect(state.template.get("trip")?.deletedAt).toBe(T1);
-    const back = CommandRunner.apply(state, {
+    const back = CommandRunner.applyTo(state, {
       ...command,
       id: Sample.nextId(),
       type: "restore",
@@ -155,7 +155,7 @@ describe("templates", () => {
 
   it("cannot be offered to a team that does not exist", () => {
     expect(() =>
-      CommandRunner.apply(
+      CommandRunner.applyTo(
         Shelf.workspace(),
         Sample.put({
           kind: "template",
@@ -223,13 +223,13 @@ describe("projects in a team", () => {
       "The Inbox cannot be in a team",
     ],
   ])("cannot be in %s", (_name, command, message) => {
-    expect(() => CommandRunner.apply(Shelf.workspace(), command)).toThrow(
+    expect(() => CommandRunner.applyTo(Shelf.workspace(), command)).toThrow(
       message,
     );
   });
 
   it("cannot hold sub-projects when they move in", () => {
-    const { state } = CommandRunner.apply(
+    const { state } = CommandRunner.applyTo(
       Shelf.workspace(),
       Sample.put({
         kind: "project",
@@ -237,7 +237,7 @@ describe("projects in a team", () => {
       }),
     );
     expect(() =>
-      CommandRunner.apply(state, Shelf.change("mine", { teamId: "team1" })),
+      CommandRunner.applyTo(state, Shelf.change("mine", { teamId: "team1" })),
     ).toThrow("Projects in a team go in folders");
   });
 });

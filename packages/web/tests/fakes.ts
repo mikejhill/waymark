@@ -127,7 +127,7 @@ export class FakeServer implements Transport {
 
   /** Apply a command as if another device sent it. */
   apply(command: Command): void {
-    const result = CommandRunner.apply(this.state, command);
+    const result = CommandRunner.applyTo(this.state, command);
     this.state = result.state;
     for (const change of result.changes) {
       this.rev++;

@@ -34,7 +34,7 @@ class Rejections {
   /** The code a command is rejected with, or null when it is applied. */
   static codeOf(state: WorkspaceState, command: Command): string | null {
     try {
-      CommandRunner.apply(state, command);
+      CommandRunner.applyTo(state, command);
       return null;
     } catch (error: unknown) {
       if (error instanceof CommandError) {
@@ -47,7 +47,7 @@ class Rejections {
 
 describe("put and update", () => {
   it("creates a task and reports the change", () => {
-    const result = CommandRunner.apply(
+    const result = CommandRunner.applyTo(
       Sample.seeded(),
       Sample.put({ kind: "task", value: Sample.task() }),
     );
@@ -59,7 +59,7 @@ describe("put and update", () => {
     const state = Sample.applyAll(Sample.seeded(), [
       Sample.put({ kind: "task", value: Sample.task({ priority: 2 }) }),
     ]);
-    const result = CommandRunner.apply(state, {
+    const result = CommandRunner.applyTo(state, {
       id: Sample.nextId(),
       type: "update",
       at: T1,
@@ -160,7 +160,7 @@ describe("trash", () => {
   });
 
   it("ignores restoring something that is not in the trash", () => {
-    const result = CommandRunner.apply(withTree(), {
+    const result = CommandRunner.applyTo(withTree(), {
       id: Sample.nextId(),
       type: "restore",
       at: T1,
@@ -408,7 +408,7 @@ describe("completion", () => {
       Sample.put({ kind: "task", value: Sample.task({ completedAt: T1 }) }),
     ]);
     expect(
-      CommandRunner.apply(state, {
+      CommandRunner.applyTo(state, {
         id: Sample.nextId(),
         type: "complete",
         at: T2,
@@ -583,7 +583,7 @@ describe("validation", () => {
       },
     ]);
     expect(() =>
-      CommandRunner.apply(
+      CommandRunner.applyTo(
         trashed,
         Sample.put({
           kind: "label",
@@ -618,7 +618,7 @@ describe("validation", () => {
       deletedAt: null,
     };
     expect(
-      CommandRunner.apply(
+      CommandRunner.applyTo(
         Sample.seeded(),
         Sample.put({ kind: "view", value: view }),
       ).state.view.size,
@@ -635,7 +635,7 @@ describe("validation", () => {
       updatedAt: T1,
       deletedAt: null,
     };
-    const state = CommandRunner.apply(
+    const state = CommandRunner.applyTo(
       Sample.seeded(),
       Sample.put({ kind: "display", value: display }),
     ).state;

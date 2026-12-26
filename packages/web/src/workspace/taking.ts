@@ -149,7 +149,7 @@ function grantAll(
     }
     step = {
       state: granted.reduce(
-        (state, command) => CommandRunner.apply(state, command).state,
+        (state, command) => CommandRunner.applyTo(state, command).state,
         step.state,
       ),
       commands: [...step.commands, ...granted],

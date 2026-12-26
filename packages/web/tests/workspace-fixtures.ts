@@ -49,7 +49,7 @@ export class Workspace {
   /** Apply commands, returning them. */
   run(commands: readonly Command[]): readonly Command[] {
     for (const command of commands) {
-      this.state = CommandRunner.apply(this.state, command).state;
+      this.state = CommandRunner.applyTo(this.state, command).state;
     }
     return commands;
   }

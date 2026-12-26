@@ -85,7 +85,7 @@ describe("importing", () => {
         value: Sample.task({ id: "pack", title: "pack", projectId: "trip" }),
       }),
     ]);
-    const { state } = CommandRunner.apply(start, {
+    const { state } = CommandRunner.applyTo(start, {
       id: Sample.nextId(),
       type: "delete",
       at: T1,
@@ -407,7 +407,7 @@ class Moving {
   /** Apply commands to the fixture workspace. */
   static built(commands: readonly Command[]): WorkspaceState {
     return commands.reduce(
-      (state, command) => CommandRunner.apply(state, command).state,
+      (state, command) => CommandRunner.applyTo(state, command).state,
       Sample.seeded(),
     );
   }

@@ -121,7 +121,7 @@ export class Sample {
     commands: readonly Command[],
   ): WorkspaceState {
     return commands.reduce(
-      (current, command) => CommandRunner.apply(current, command).state,
+      (current, command) => CommandRunner.applyTo(current, command).state,
       state,
     );
   }

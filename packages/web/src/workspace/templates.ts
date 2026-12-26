@@ -217,7 +217,7 @@ class Batch {
     let created: string | null = null;
     let { state } = this.context;
     for (const command of commands) {
-      state = CommandRunner.apply(state, command).state;
+      state = CommandRunner.applyTo(state, command).state;
       created = command.type === "put" ? command.target.value.id : created;
     }
     this.commands.push(...commands);

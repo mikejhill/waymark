@@ -248,7 +248,7 @@ export class SyncEngine {
           return { ok: false, error: `Not saved: ${decoded.error}` };
         }
         const { command } = decoded;
-        const result = CommandRunner.apply(state, command);
+        const result = CommandRunner.applyTo(state, command);
         new AccessCheck(state, userId).check(result.state, result.changes);
         authored.push(command);
         state = result.state;
@@ -447,7 +447,7 @@ export class SyncEngine {
     let state = this.#base;
     for (const command of this.#pending) {
       try {
-        state = CommandRunner.apply(state, command).state;
+        state = CommandRunner.applyTo(state, command).state;
       } catch (error: unknown) {
         if (!(error instanceof CommandError)) {
           throw error;
