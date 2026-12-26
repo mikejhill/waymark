@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/mikejhill/waymark/compare/v1.9.0...v1.10.0) (2026-12-26)
+
+
+### Features
+
+* act on sections from the keyboard ([#99](https://github.com/mikejhill/waymark/issues/99)) ([cb61f52](https://github.com/mikejhill/waymark/commit/cb61f52e4e44b359c277e2fac9e150f292991394))
+
 ## [1.9.0](https://github.com/mikejhill/waymark/compare/v1.8.0...v1.9.0) (2026-12-25)
 
 
