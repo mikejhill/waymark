@@ -4072,6 +4072,10 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
     await capture(page, `Sow ${name}`);
   }
   await page.goto("/#/today");
+  // Until then, the line of the project before has the focus, and would get it back.
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Today" }),
+  ).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.keyboard.type("Seed Drawer");
   await page.keyboard.press("Enter");
