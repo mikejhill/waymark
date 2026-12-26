@@ -1,8 +1,9 @@
 /** @file End-to-end evidence for the UX contract (docs/design/ux-contract.md). */
 
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { connect, type AddressInfo } from "node:net";
+import { connect } from "node:net";
 
 import {
   expect,
@@ -12,39 +13,14 @@ import {
   type Page,
 } from "@playwright/test";
 
-import {
-  ACCOUNT,
-  blur,
-  capture,
-  across,
-  carry,
-  choose,
-  codeFor,
-  GUEST_PASSWORD,
-  hold,
-  invite,
-  library,
-  more,
-  newProject,
-  settings,
-  signIn,
-  swipe,
-  synced,
-  PORT,
-} from "./helpers.ts";
-
-/** Change the task whose details are open as one line. */
-async function editAsText(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "More for This Task" }).click();
-  await page.getByRole("button", { name: "Edit as text" }).click();
-}
+import { Accounts, Steps, Finger } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
 // Tests share one account: closing the page before a change is sent would lose
 // the change and leave the next test with the state it meant to undo.
 test.afterEach(async ({ page }) => {
-  await synced(page);
+  await Steps.synced(page);
 });
 
 test("UX-01 first run creates the owner account and opens the workspace", async ({
@@ -54,12 +30,12 @@ test("UX-01 first run creates the owner account and opens the workspace", async 
   await expect(
     page.getByRole("heading", { name: "Create Your Account" }),
   ).toBeVisible();
-  await signIn(page);
+  await Accounts.signIn(page);
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
 });
 
 test("UX-14 an empty view says what to do next", async ({ page }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/upcoming");
   await expect(
     page.getByText("Nothing here yet. Add a task below."),
@@ -69,7 +45,7 @@ test("UX-14 an empty view says what to do next", async ({ page }) => {
 test("UX-02 one typed line becomes a task with its date, project, label, and priority", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page
     .getByRole("navigation", { name: "Projects" })
     .getByRole("button", { name: "New Project" })
@@ -98,7 +74,7 @@ test("UX-02 one typed line becomes a task with its date, project, label, and pri
 test("UX-03 pressing a recognized part keeps it as plain text", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const input = page.getByRole("textbox", { name: "Add Task" });
   await input.fill("Read Monday Morning Memo");
   await page.getByRole("button", { name: "Keep “Monday” as Text" }).click();
@@ -111,9 +87,9 @@ test("UX-03 pressing a recognized part keeps it as plain text", async ({
 test("UX-04 Today lists today's tasks and dates new ones today", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/today");
-  await capture(page, "Water plants");
+  await Steps.capture(page, "Water plants");
   const row = page.locator("li.task", { hasText: "Water plants" });
   await expect(row).toContainText("Today");
   await expect(
@@ -124,8 +100,8 @@ test("UX-04 Today lists today's tasks and dates new ones today", async ({
 test("UX-05 completing a task offers Undo, which brings it back", async ({
   page,
 }) => {
-  await signIn(page);
-  await capture(page, "Sort mail");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Sort mail");
   await page.getByRole("checkbox", { name: "Complete Sort mail" }).click();
   await expect(page.locator("li.task", { hasText: "Sort mail" })).toHaveCount(
     0,
@@ -139,15 +115,15 @@ test("UX-05 completing a task offers Undo, which brings it back", async ({
 test("UX-06 deleted tasks go to the Trash and can be restored", async ({
   page,
 }) => {
-  await signIn(page);
-  await capture(page, "Old errand");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Old errand");
   await page
     .locator("li.task", { hasText: "Old errand" })
     .getByRole("button", { name: /Old errand/ })
     .click();
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await library(page, "Trash");
+  await Steps.library(page, "Trash");
   await page
     .locator("li.task", { hasText: "Old errand" })
     .getByRole("button", { name: "Restore" })
@@ -161,12 +137,12 @@ test("UX-06 deleted tasks go to the Trash and can be restored", async ({
 test("UX-80 a deleted project comes back from the Trash with its tasks", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Tide Pools");
-  await capture(page, "Count the starfish");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Tide Pools");
+  await Steps.capture(page, "Count the starfish");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Delete project" }).click();
-  await library(page, "Trash");
+  await Steps.library(page, "Trash");
   const pools = page.getByRole("listitem", { name: "Project Tide Pools" });
   await expect(pools).toContainText("deleted today");
   await pools.getByText("1 task").click();
@@ -189,11 +165,11 @@ test("UX-80 a deleted project comes back from the Trash with its tasks", async (
 test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/query/search%3A%20Keyboard");
   await page.goto("/#/inbox");
-  await capture(page, "Keyboard task");
-  await blur(page);
+  await Steps.capture(page, "Keyboard task");
+  await Steps.blur(page);
   await page.keyboard.press("k");
   const row = page.locator("li.task", { hasText: "Keyboard task" });
   await expect(row).toHaveClass(/selected/);
@@ -223,7 +199,7 @@ test("UX-07 the keyboard selects, prioritizes, opens, completes, and shows help"
 test("UX-08 the palette runs a query that can be saved as a filter", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.keyboard.press("Control+k");
   const search = page.getByRole("textbox", { name: "Search or Run a Command" });
   await search.fill("#Home & p1");
@@ -244,7 +220,7 @@ test("UX-08 the palette runs a query that can be saved as a filter", async ({
 test("UX-12 a broken query explains itself without breaking the view", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/query/today%20%26%20milk%20%7C%20p1");
   await expect(page.getByRole("alert")).toHaveText(/^Unknown filter "milk"/);
   await expect(page.locator(".query-chip mark")).toHaveText("milk");
@@ -265,13 +241,13 @@ test("UX-12 a broken query explains itself without breaking the view", async ({
 });
 
 test("UX-09 a task is edited as one line in its panel", async ({ page }) => {
-  await signIn(page);
-  await capture(page, "Draft letter");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Draft letter");
   await page
     .locator("li.task", { hasText: "Draft letter" })
     .getByRole("button", { name: /Draft letter/ })
     .click();
-  await editAsText(page);
+  await Doings.editAsText(page);
   const line = page.getByRole("textbox", { name: "Task Line" });
   await expect(line).toHaveValue("Draft letter");
   await line.fill("Draft cover letter p3 @writing");
@@ -284,12 +260,12 @@ test("UX-09 a task is edited as one line in its panel", async ({ page }) => {
 test("UX-13 projects hold sections, and sub-tasks sit under their parent", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  await more(page, "Add section");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Garden");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
-  await capture(page, "Weed beds /Garden");
+  await Steps.capture(page, "Weed beds /Garden");
   await expect(
     page
       .getByRole("region", { name: "Garden" })
@@ -314,9 +290,9 @@ test("UX-10 changes made offline show at once and sync when the connection retur
   page,
   context,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await context.setOffline(true);
-  await capture(page, "Offline idea");
+  await Steps.capture(page, "Offline idea");
   await expect(
     page.locator("li.task", { hasText: "Offline idea" }),
   ).toHaveCount(1);
@@ -339,7 +315,7 @@ test("UX-10 changes made offline show at once and sync when the connection retur
 });
 
 test("UX-86 the version opens what is new in it", async ({ page }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.getByRole("link", { name: /^v\d+\.\d+\.\d+$/ }).click();
   const news = page.getByRole("main", { name: "What Is New" });
   await expect(news.getByRole("region").first()).toContainText("In Use");
@@ -352,9 +328,9 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   page,
   context,
 }) => {
-  await signIn(page);
-  await capture(page, "Written on land");
-  await synced(page);
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Written on land");
+  await Steps.synced(page);
   await page.waitForFunction(async () => {
     const { active } = await navigator.serviceWorker.ready;
     return active?.state === "activated";
@@ -380,7 +356,7 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await capture(page, "Written at sea");
+  await Steps.capture(page, "Written at sea");
   // It shows before the device has written it down, which a reload at once would interrupt.
   await page.waitForFunction(
     async () =>
@@ -404,10 +380,10 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
     page.locator("li.task", { hasText: "Written at sea" }),
   ).toHaveCount(1);
   await context.setOffline(false);
-  await synced(page);
+  await Steps.synced(page);
 
   // Once signed out, nothing is shown without the server.
-  const general = await settings(page, "General");
+  const general = await Steps.openSettings(page, "General");
   await general.getByRole("button", { name: "Sign Out" }).click();
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   await context.setOffline(true);
@@ -416,17 +392,17 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
     page.getByRole("heading", { name: "Can't Reach Waymark" }),
   ).toBeVisible();
   await context.setOffline(false);
-  await signIn(page);
+  await Accounts.signIn(page);
 });
 
 test("UX-11 changes reach another signed-in browser", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await capture(page, "Shared thought");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Shared thought");
   const other = await browser.newPage();
-  await signIn(other);
+  await Accounts.signIn(other);
   await expect(
     other.locator("li.task", { hasText: "Shared thought" }),
   ).toHaveCount(1);
@@ -436,16 +412,16 @@ test("UX-11 changes reach another signed-in browser", async ({
 test("UX-15 a view's display options change it at once and are kept", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Display alpha @zeta");
-  await capture(page, "Display beta @eta");
+  await Steps.capture(page, "Display alpha @zeta");
+  await Steps.capture(page, "Display beta @eta");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const options = page.getByRole("group", { name: "Display Options" });
   await options.getByLabel("Group By").selectOption("label");
   await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
   await expect(page.getByRole("region", { name: "@zeta" })).toBeVisible();
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(page.getByRole("region", { name: "@eta" })).toBeVisible();
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -456,13 +432,13 @@ test("UX-15 a view's display options change it at once and are kept", async ({
 test("UX-16 completed tasks are listed by day and can be reopened", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Finish the fence");
+  await Steps.capture(page, "Finish the fence");
   await page
     .getByRole("checkbox", { name: "Complete Finish the fence" })
     .click();
-  await library(page, "Completed");
+  await Steps.library(page, "Completed");
   const row = page.locator("li.task", { hasText: "Finish the fence" });
   await expect(row.getByRole("checkbox")).toHaveAttribute(
     "aria-checked",
@@ -479,19 +455,19 @@ test("UX-16 completed tasks are listed by day and can be reopened", async ({
 test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
   await projects.getByRole("button", { name: "New Project" }).click();
   await page.getByRole("textbox", { name: "New Project" }).fill("Garden");
   await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Garden", exact: true }).click();
-  await more(page, "Favorite");
+  await Steps.pressMore(page, "Favorite");
   await expect(
     page
       .getByRole("navigation", { name: "Favorites" })
       .getByRole("link", { name: "Garden" }),
   ).toBeVisible();
-  await more(page, "Set as home");
+  await Steps.pressMore(page, "Set as home");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Unfavorite", exact: true }),
@@ -505,7 +481,7 @@ test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", asyn
   ).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/#\/project\//);
-  await more(page, "Archive");
+  await Steps.pressMore(page, "Archive");
   await expect(page.getByText("This project is archived.")).toBeVisible();
   await expect(
     projects.getByRole("link", { name: "Garden", exact: true }),
@@ -522,22 +498,22 @@ test("UX-17 favorites, the home view, and archiving keep the sidebar tidy", asyn
   ).toBeVisible();
   await page.goto("/#/inbox");
   await page.getByRole("link", { name: /^Today/ }).click();
-  await more(page, "Set as home");
+  await Steps.pressMore(page, "Set as home");
 });
 
 test("UX-18 the theme and its colors are the account's, on every device", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const root = page.locator("html");
   const icon = page.locator("link[rel='icon']");
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
   await expect(icon).toHaveAttribute("href", /5fdc7a/i);
 
   const other = await (await browser.newContext()).newPage();
-  await signIn(other);
-  const look = await settings(page, "Appearance");
+  await Accounts.signIn(other);
+  const look = await Steps.openSettings(page, "Appearance");
   await look.getByRole("radio", { name: "Dark" }).check();
   await look.getByText("Clear blue").click();
   await expect(look.getByRole("radio", { name: /Lake/ })).toBeChecked();
@@ -550,7 +526,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   );
   await expect(icon).toHaveAttribute("href", /76b6f7/i);
   await expect(page.locator("body")).toHaveCSS("color", "rgb(233, 235, 238)");
-  await synced(page);
+  await Steps.synced(page);
 
   await other.reload();
   const there = other.locator("html");
@@ -564,14 +540,14 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   await look.getByText("Pine green").click();
   await look.getByRole("radio", { name: "System" }).check();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
-  await synced(page);
+  await Steps.synced(page);
 });
 
 test("UX-48 names are offered while a task is typed, and a new project can be made there", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Orchard Walls");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Orchard Walls");
   await page.goto("/#/inbox");
   const line = page.getByRole("textbox", { name: "Add Task" });
   const projects = page.getByRole("listbox", { name: "Projects" });
@@ -599,7 +575,7 @@ test("UX-48 names are offered while a task is typed, and a new project can be ma
   await sub.clear();
 
   // Making a project while a task's line is edited leaves the edit alone.
-  await editAsText(page);
+  await Doings.editAsText(page);
   const whole = page.getByRole("textbox", { name: "Task Line" });
   await whole.fill("Mend the green gate #Ironwork");
   await page.getByRole("option", { name: "Create project “Ironwork”" }).click();
@@ -637,13 +613,13 @@ test("UX-48 names are offered while a task is typed, and a new project can be ma
   await line.press("Tab");
   await expect(line).toHaveValue("Sharpen shears @garden ");
   await line.press("Enter");
-  await synced(page);
+  await Steps.synced(page);
 });
 
 test("UX-49 what can be typed is shown by the line, and Help explains the rest", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
   const line = page.getByRole("textbox", { name: "Add Task" });
   await line.fill("Half a thought tomorrow");
@@ -681,13 +657,13 @@ test("UX-54 tasks are added at the end of the list or section", async ({
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page);
-  await newProject(page, "Tail End");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Tail End");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Later On");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
-  await capture(page, "First in line");
-  await capture(page, "Second in line");
+  await Steps.capture(page, "First in line");
+  await Steps.capture(page, "Second in line");
   const line = page.getByRole("textbox", { name: "Add Task", exact: true });
   const second = page.locator("li.task", { hasText: "Second in line" });
   const edge = (await second.boundingBox())?.y ?? 0;
@@ -725,7 +701,7 @@ test("UX-54 tasks are added at the end of the list or section", async ({
   await inSection.press("Escape");
 
   // The first task of a list does not take the cursor away.
-  await newProject(page, "Fresh Start");
+  await Steps.newProject(page, "Fresh Start");
   await line.focus();
   await page.keyboard.type("Opening move");
   await page.keyboard.press("Enter");
@@ -737,7 +713,7 @@ test("UX-54 tasks are added at the end of the list or section", async ({
 test("UX-55 a task can be added from any page without leaving it", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/settings/appearance");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("n");
@@ -771,7 +747,7 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   await expect(panel).toHaveCount(0);
 
   // On a project's page, the project is what is meant.
-  await newProject(page, "Near at Hand");
+  await Steps.newProject(page, "Near at Hand");
   await page.getByRole("button", { name: "New Task" }).click();
   await expect(project).toHaveText("Near at Hand");
   await line.pressSequentially("Right here");
@@ -786,9 +762,9 @@ test("UX-55 a task can be added from any page without leaving it", async ({
 });
 
 test("UX-56 search finds tasks and opens them in place", async ({ page }) => {
-  await signIn(page);
-  await newProject(page, "Lantern Works");
-  await capture(page, "Trim the copper wick");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lantern Works");
+  await Steps.capture(page, "Trim the copper wick");
   await page.goto("/#/settings/general");
   await page.getByRole("button", { name: "Search" }).click();
   const search = page.getByRole("dialog", { name: "Search" });
@@ -806,13 +782,13 @@ test("UX-56 search finds tasks and opens them in place", async ({ page }) => {
 test("UX-57 an archived project shows its tasks, says where they are, and takes no new ones", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Old Orchard");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Old Orchard");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("North Rows");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
-  await capture(page, "Graft the last tree");
-  await more(page, "Archive");
+  await Steps.capture(page, "Graft the last tree");
+  await Steps.pressMore(page, "Archive");
   const task = page.locator("li.task", { hasText: "Graft the last tree" });
   await expect(task).toBeVisible();
   await expect(
@@ -822,7 +798,7 @@ test("UX-57 an archived project shows its tasks, says where they are, and takes 
   await expect(
     page.getByRole("button", { name: "Add Task to North Rows" }),
   ).toHaveCount(0);
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("n");
   const panel = page.getByRole("dialog", { name: "New Task" });
   await expect(
@@ -860,7 +836,7 @@ test("UX-57 an archived project shows its tasks, says where they are, and takes 
 test("UX-58 settings are one page, where dates and motion are the account's choice", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   const parts = page.getByRole("navigation", { name: "Settings" });
   for (const name of [
@@ -876,15 +852,15 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
-  const general = await settings(page, "General");
+  const general = await Steps.openSettings(page, "General");
   const format = general.getByLabel("Date Format");
   await format.selectOption("iso");
   await page.goto("/#/upcoming");
-  await capture(page, "Write it the long way in 9 days");
+  await Steps.capture(page, "Write it the long way in 9 days");
   await expect(
     page.getByRole("heading", { name: /\d{4}-\d{2}-\d{2}/ }).first(),
   ).toBeVisible();
-  await settings(page, "General");
+  await Steps.openSettings(page, "General");
   await format.selectOption({ label: "Custom" });
   const own = general.getByLabel("Your Format");
   await expect(own).toHaveValue("ddd yyyy-mm-dd");
@@ -899,11 +875,11 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
       .getByRole("heading", { name: /\d{4}-\d{2}-\d{2} \([A-Z][a-z]+\)/ })
       .first(),
   ).toBeVisible();
-  await settings(page, "General");
+  await Steps.openSettings(page, "General");
   await format.selectOption({ label: "Thurs, Dec 17" });
   await expect(own).toHaveCount(0);
 
-  const appearance = await settings(page, "Appearance");
+  const appearance = await Steps.openSettings(page, "Appearance");
   await appearance.getByLabel("Animations").uncheck();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   await appearance.getByLabel("Animations").check();
@@ -913,11 +889,11 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
 test("UX-19 selected tasks change together and undo together", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Bulk one");
-  await capture(page, "Bulk two");
-  await capture(page, "Bulk three");
+  await Steps.capture(page, "Bulk one");
+  await Steps.capture(page, "Bulk two");
+  await Steps.capture(page, "Bulk three");
   const row = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
   await row("Bulk one")
@@ -937,11 +913,11 @@ test("UX-19 selected tasks change together and undo together", async ({
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row("Bulk one")).toHaveClass(/prio-4/);
   await expect(row("Bulk two")).toHaveClass(/prio-4/);
-  await blur(page);
+  await Steps.blur(page);
   await row("Bulk three")
     .locator(".task-body")
     .click({ modifiers: ["Shift"] });
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("k");
   await page.keyboard.press("x");
   await expect(bar.getByRole("status")).toHaveText("2 Selected");
@@ -967,7 +943,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
   const capture = page.getByRole("textbox", { name: "Add Task" });
   await capture.focus();
@@ -981,7 +957,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
     page.locator("li.task", { hasText: title });
   await expect(row("Text trip")).toHaveClass(/prio-2/);
   await expect(row("Text socks")).toHaveClass(/branch/);
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   const editor = page
     .getByRole("region", { name: "Edit Inbox as Text" })
     .getByRole("textbox", { name: "List as Text" });
@@ -1010,7 +986,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
   expect(titles.indexOf("Text cab:")).toBe(titles.indexOf("Text trip") - 1);
 
   // What cannot be read is named, and nothing is saved until it is right.
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   await editor.fill(`${socks.trim()}\n##`);
   await expect(page.getByRole("list", { name: "Problems" })).toContainText(
     "Line 2: This section has no name.",
@@ -1024,17 +1000,17 @@ test("UX-20 a list can be written and edited as plain text", async ({
 test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
   await projects.getByRole("button", { name: "New Project" }).click();
   await page.getByRole("textbox", { name: "New Project" }).fill("Moves");
   await page.getByRole("textbox", { name: "New Project" }).press("Enter");
   await projects.getByRole("link", { name: "Moves", exact: true }).click();
-  await more(page, "Add section");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Later");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
-  await capture(page, "Move one");
-  await capture(page, "Move two");
+  await Steps.capture(page, "Move one");
+  await Steps.capture(page, "Move two");
   const titles = page.locator("li.task .task-title");
   const body = (title: string): Locator =>
     page.locator("li.task", { hasText: title }).locator(".task-body");
@@ -1042,7 +1018,7 @@ test("UX-21 tasks move by dragging, on a list or a board, and by keyboard", asyn
     targetPosition: { x: 20, y: 4 },
   });
   await expect(titles).toHaveText(["Move two", "Move one"]);
-  await blur(page);
+  await Steps.blur(page);
   await body("Move one").click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+ArrowUp");
@@ -1073,9 +1049,9 @@ const PIXEL = Buffer.from(
 test("UX-22 comments carry notes and files, and search finds them", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Fix the gate");
+  await Steps.capture(page, "Fix the gate");
   await page
     .locator("li.task", { hasText: "Fix the gate" })
     .locator(".task-body")
@@ -1120,8 +1096,8 @@ test("UX-22 comments carry notes and files, and search finds them", async ({
 test("UX-82 a project has a description, and Ctrl Enter saves a box of text", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Pear Walk");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Pear Walk");
   const main = page.getByRole("main");
   await expect(main.getByRole("region", { name: "Comments" })).toHaveCount(0);
   const about = main.getByRole("textbox", { name: "Description" });
@@ -1130,7 +1106,7 @@ test("UX-82 a project has a description, and Ctrl Enter saves a box of text", as
   await page.keyboard.type("and a quince");
   await about.press("Control+Enter");
   await expect(about).not.toBeFocused();
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(about).toHaveValue("Eight pear trees\nand a quince");
   // Going elsewhere takes the field away before it loses the focus.
@@ -1141,11 +1117,11 @@ test("UX-82 a project has a description, and Ctrl Enter saves a box of text", as
   await expect(
     page.getByRole("heading", { level: 1, name: "Today" }),
   ).toBeVisible();
-  await synced(page);
+  await Steps.synced(page);
   await page.goBack();
   await expect(about).toHaveValue("Nine pear trees");
 
-  await capture(page, "Prune the pears");
+  await Steps.capture(page, "Prune the pears");
   await page.locator("li.task .task-body").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
@@ -1158,8 +1134,8 @@ test("UX-82 a project has a description, and Ctrl Enter saves a box of text", as
 });
 
 test("UX-84 Tab goes from a new task to its description", async ({ page }) => {
-  await signIn(page);
-  await newProject(page, "Letterbox");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Letterbox");
   const line = page.getByRole("textbox", { name: "Add Task" });
   const about = page.getByRole("textbox", { name: "New Description" });
   await expect(about).toHaveCount(0);
@@ -1199,7 +1175,7 @@ test("UX-84 Tab goes from a new task to its description", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   // Here it shows from the start, so nothing moves once something is typed.
@@ -1217,7 +1193,7 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
 }) => {
   // The reminder goes off on the next whole minute, checked by the real server.
   test.setTimeout(120_000);
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
   const next = new Date(Date.now() + 70_000);
   const time = `${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`;
@@ -1239,7 +1215,7 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
   await expect(page.getByText(/^Snoozed until/)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(alert).toBeVisible();
-  await swipe(page, alert.getByRole("strong"), 150);
+  await Finger.swipe(page, alert.getByRole("strong"), 150);
   await expect(alert).toHaveCount(0);
   await expect(bell).toHaveCount(0);
   await page.getByRole("link", { name: "Notifications" }).click();
@@ -1251,34 +1227,13 @@ test("UX-23 a reminder written in the task line alerts, snoozes, and waits in th
   ).toHaveCount(0);
 });
 
-/** A push subscription the page believes in; a test browser has no push service to ask. */
-function fakePushManager(): void {
-  let current: object | null = null;
-  const endpoint = "https://push.example.com/e2e";
-  const subscription = {
-    endpoint,
-    toJSON: () => ({ endpoint, keys: { p256dh: "key", auth: "secret" } }),
-    unsubscribe: async () => {
-      current = null;
-      return Promise.resolve(true);
-    },
-  };
-  Object.assign(PushManager.prototype, {
-    subscribe: async () => {
-      current = subscription;
-      return Promise.resolve(subscription);
-    },
-    getSubscription: async () => Promise.resolve(current),
-  });
-}
-
 test("UX-24 reminders can reach this device while Waymark is closed", async ({
   page,
   context,
   baseURL,
 }) => {
   await context.grantPermissions(["notifications"]);
-  await page.addInitScript(fakePushManager);
+  await page.addInitScript(Doings.fakePushManager);
   const cdp = await context.newCDPSession(page);
   const registered = new Promise<string>((resolve) => {
     cdp.on("ServiceWorker.workerRegistrationUpdated", (event) => {
@@ -1289,12 +1244,12 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
     });
   });
   await cdp.send("ServiceWorker.enable");
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.waitForFunction(async () => {
     const { active } = await navigator.serviceWorker.ready;
     return active?.state === "activated";
   });
-  await settings(page, "Notifications");
+  await Steps.openSettings(page, "Notifications");
   const device = page.getByRole("group", { name: "This Device" });
   await device.getByRole("button", { name: "Turn On Notifications" }).click();
   await expect(device).toContainText("even when Waymark is closed");
@@ -1329,8 +1284,8 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
 test("UX-25 a daily plan and email can be turned on and tried", async ({
   page,
 }) => {
-  await signIn(page);
-  await settings(page, "Notifications");
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Notifications");
   await page.getByLabel("Daily Plan").selectOption("8am");
   const email = page.getByRole("group", { name: "Email" });
   await email.getByRole("button", { name: "Set Address" }).click();
@@ -1343,12 +1298,12 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
   await email.getByRole("button", { name: "Set Address" }).click();
   await input.fill("sam@example.com");
   await input.press("Enter");
-  await synced(page);
+  await Steps.synced(page);
   await email.getByRole("button", { name: "Send a Test" }).click();
   await expect(page.getByText("Sent a test to sam@example.com.")).toBeVisible();
   await page.reload();
-  await synced(page);
-  await settings(page, "Notifications");
+  await Steps.synced(page);
+  await Steps.openSettings(page, "Notifications");
   await expect(page.getByLabel("Daily Plan")).toHaveValue("08:00");
   await email.getByRole("button", { name: "Turn Off" }).click();
   await expect(
@@ -1359,7 +1314,7 @@ test("UX-25 a daily plan and email can be turned on and tried", async ({
 test("UX-26 a view can be a calendar where tasks are planned by dragging", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
   await projects.getByRole("button", { name: "New Project" }).click();
   await page.getByRole("textbox", { name: "New Project" }).fill("Planner");
@@ -1368,7 +1323,7 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await expect(
     page.getByRole("heading", { level: 1, name: "Planner" }),
   ).toBeVisible();
-  await capture(page, "Write report");
+  await Steps.capture(page, "Write report");
   const layout = async (name: string): Promise<void> => {
     await page.getByRole("button", { name: "Display", exact: true }).click();
     await page
@@ -1400,7 +1355,7 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
   await page.mouse.move(edge.x + 20, edge.y + 3 + 48, { steps: 4 });
   await page.mouse.up();
   await block.getByRole("button", { name: /Write report/ }).click();
-  await editAsText(page);
+  await Doings.editAsText(page);
   await expect(page.getByRole("textbox", { name: "Task Line" })).toHaveValue(
     /10am.*1h30m|1h30m.*10am/,
   );
@@ -1438,7 +1393,7 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
 test("UX-27 a view can be a table with chosen columns that sort it", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const projects = page.getByRole("navigation", { name: "Projects" });
   await projects.getByRole("button", { name: "New Project" }).click();
   await page.getByRole("textbox", { name: "New Project" }).fill("Ledger");
@@ -1447,8 +1402,8 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Ledger" }),
   ).toBeVisible();
-  await capture(page, "Beta p1 for 45m");
-  await capture(page, "Alpha p3");
+  await Steps.capture(page, "Beta p1 for 45m");
+  await Steps.capture(page, "Alpha p3");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const options = page.getByRole("group", { name: "Display Options" });
   await options.getByLabel("Layout").selectOption("Table");
@@ -1480,15 +1435,15 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   page,
   request,
 }) => {
-  await signIn(page);
-  await capture(page, "Feed the cat tomorrow 6pm");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Feed the cat tomorrow 6pm");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   const layout = page
     .getByRole("group", { name: "Display Options" })
     .getByLabel("Layout");
   await layout.selectOption("Calendar Day");
   await page.getByRole("button", { name: "Display", exact: true }).click();
-  await synced(page);
+  await Steps.synced(page);
   await page.getByText("Calendar Feed").click();
   await page.getByRole("button", { name: "Make Link" }).click();
   const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
@@ -1506,8 +1461,8 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const people = await settings(page, "People");
+  await Accounts.signIn(page);
+  const people = await Steps.openSettings(page, "People");
   await people.getByRole("button", { name: "Make Invite Link" }).click();
   const link = await people
     .getByRole("textbox", { name: "Invite Link" })
@@ -1522,14 +1477,14 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await guest.getByLabel("Name").fill("Robin");
   await guest.getByLabel("Password").fill("robin garden whistle");
   await guest.getByRole("button", { name: "Create Account" }).click();
-  await synced(guest);
+  await Steps.synced(guest);
   await expect(guest.getByText("Nothing planned for today.")).toBeVisible();
-  await capture(guest, "Robin only");
-  await synced(guest);
+  await Steps.capture(guest, "Robin only");
+  await Steps.synced(guest);
 
   await page.goto("/#/inbox");
   await expect(page.getByText("Robin only")).toHaveCount(0);
-  await settings(page, "People");
+  await Steps.openSettings(page, "People");
   await page.reload();
   await people.getByRole("button", { name: "Remove Robin…" }).click();
   // As after a quarter of an hour: giving no password removes nobody.
@@ -1563,12 +1518,12 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Sky");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Sky");
 
-  await newProject(page, "Trip");
-  await capture(page, "Book the ferry");
-  await synced(page);
+  await Steps.newProject(page, "Trip");
+  await Steps.capture(page, "Book the ferry");
+  await Steps.synced(page);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const share = page.getByRole("group", { name: "Share Trip" });
   await share.getByLabel("Role", { exact: true }).selectOption("Can View");
@@ -1593,8 +1548,8 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   await page.keyboard.press("Escape");
   await guest.reload();
   await expect(ferry).toBeVisible();
-  await capture(guest, "Pack light");
-  await synced(guest);
+  await Steps.capture(guest, "Pack light");
+  await Steps.synced(guest);
   await page.reload();
   await expect(
     page.locator("li.task", { hasText: "Pack light" }),
@@ -1616,9 +1571,9 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Rowan");
-  await newProject(page, "Harvest");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Rowan");
+  await Steps.newProject(page, "Harvest");
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const share = page.getByRole("group", { name: "Share Harvest" });
   await share.getByLabel("Person").selectOption("Rowan");
@@ -1626,10 +1581,10 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   await expect(share.getByRole("listitem")).toHaveCount(2);
   await page.keyboard.press("Escape");
 
-  await capture(page, "Pick the pears today +Rowan");
+  await Steps.capture(page, "Pick the pears today +Rowan");
   const pears = page.locator("li.task", { hasText: "Pick the pears" });
   await expect(pears.locator(".assignee")).toHaveText("Assignee Rowan");
-  await synced(page);
+  await Steps.synced(page);
   await page.getByRole("link", { name: "Today" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Today" }),
@@ -1641,13 +1596,13 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   const theirs = guest.locator("li.task", { hasText: "Pick the pears" });
   await expect(theirs).toBeVisible();
   await theirs.locator(".task-body").click();
-  await choose(
+  await Steps.choose(
     guest.getByRole("complementary", { name: "Task Details" }),
     "Assignee",
     "Anyone",
   );
   await expect(theirs.locator(".assignee")).toHaveCount(0);
-  await synced(guest);
+  await Steps.synced(guest);
   await page.reload();
   await expect(pears).toBeVisible();
   await context.close();
@@ -1657,16 +1612,16 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Linden");
-  await newProject(page, "Orchard");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Linden");
+  await Steps.newProject(page, "Orchard");
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const share = page.getByRole("group", { name: "Share Orchard" });
   await share.getByLabel("Person").selectOption("Linden");
   await share.getByRole("button", { name: "Add", exact: true }).click();
   await expect(share.getByRole("listitem")).toHaveCount(2);
   await page.keyboard.press("Escape");
-  await capture(page, "Prune the apple tree +Linden");
+  await Steps.capture(page, "Prune the apple tree +Linden");
   await page
     .locator("li.task", { hasText: "Prune the apple tree" })
     .locator(".task-body")
@@ -1676,7 +1631,7 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   await panel.getByLabel("Add Comment").pressSequentially("is Friday fine?");
   await panel.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(panel.locator(".mention")).toHaveText("+Linden");
-  await synced(page);
+  await Steps.synced(page);
 
   await guest.reload();
   await guest.getByRole("link", { name: /^Notifications/ }).click();
@@ -1694,7 +1649,7 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   await expect(
     theirs.getByRole("button", { name: "Thumbs Up: Linden" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await synced(guest);
+  await Steps.synced(guest);
   await page.reload();
   await page
     .locator("li.task", { hasText: "Prune the apple tree" })
@@ -1710,9 +1665,9 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Juniper");
-  const people = await settings(page, "People");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Juniper");
+  const people = await Steps.openSettings(page, "People");
   await people.getByRole("button", { name: "New Team" }).click();
   await people.getByRole("textbox", { name: "New Team" }).fill("Crew");
   await page.keyboard.press("Enter");
@@ -1721,7 +1676,7 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   ).toBeVisible();
 
   const add = async (button: string, text: string): Promise<void> => {
-    await more(page, button);
+    await Steps.pressMore(page, button);
     await page.getByRole("textbox", { name: button }).fill(text);
     await page.keyboard.press("Enter");
   };
@@ -1733,7 +1688,7 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   await page
     .getByLabel("Place", { exact: true })
     .selectOption("Crew / Signposts");
-  await capture(page, "Paint the arrows @weatherproof");
+  await Steps.capture(page, "Paint the arrows @weatherproof");
   await page.goto("/#/manage/labels");
   await page.getByRole("link", { name: "@weatherproof" }).first().click();
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -1775,8 +1730,8 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
     "Crew / Signposts",
   ]);
   await guest.keyboard.press("Escape");
-  await capture(guest, "Buy varnish");
-  await synced(guest);
+  await Steps.capture(guest, "Buy varnish");
+  await Steps.synced(guest);
   await page.reload();
   await expect(
     page.locator("li.task", { hasText: "Buy varnish" }),
@@ -1794,15 +1749,15 @@ test("UX-34 history shows who did what, where, and when", async ({
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page);
-  await newProject(page, "Logbook");
-  await capture(page, "Sharpen the axe");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Logbook");
+  await Steps.capture(page, "Sharpen the axe");
   await page
     .locator("li.task", { hasText: "Sharpen the axe" })
     .getByRole("checkbox")
     .click();
-  await synced(page);
-  await more(page, "History");
+  await Steps.synced(page);
+  await Steps.pressMore(page, "History");
   await expect(
     page.getByRole("heading", { level: 1, name: "History of Logbook" }),
   ).toBeVisible();
@@ -1845,13 +1800,13 @@ test("UX-34 history shows who did what, where, and when", async ({
 test("UX-35 progress stays hidden until it is turned on, then counts what was finished", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/manage/library");
   const kept = page
     .getByRole("region", { name: "Library" })
     .getByRole("checkbox", { name: "Show in Sidebar" });
   await kept.check();
-  await library(page, "History");
+  await Steps.library(page, "History");
   const nav = page.getByRole("link", { name: "Progress", exact: true });
   // The page left behind lists it too, until the next one is there.
   await expect(
@@ -1867,14 +1822,14 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
   const today = page.getByRole("region", { name: "Today" });
   const before = Number(await today.locator("strong").textContent());
 
-  await newProject(page, "Hedgerow");
-  await capture(page, "Prune the apple tree");
-  await capture(page, "Order new stakes");
+  await Steps.newProject(page, "Hedgerow");
+  await Steps.capture(page, "Prune the apple tree");
+  await Steps.capture(page, "Order new stakes");
   await page
     .locator("li.task", { hasText: "Prune the apple tree" })
     .getByRole("checkbox")
     .click();
-  await synced(page);
+  await Steps.synced(page);
   await nav.click();
   await expect(today.locator("strong")).toHaveText(String(before + 1));
   await expect(
@@ -1898,19 +1853,19 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
 test("UX-36 a project can be kept as a template and started again, and goes in and out as CSV", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Canoe Week");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Canoe Week");
   const taskRow = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
-  await capture(page, "Rent a canoe tomorrow p1");
-  await capture(page, "Return the canoe in 8 days");
+  await Steps.capture(page, "Rent a canoe tomorrow p1");
+  await Steps.capture(page, "Return the canoe in 8 days");
 
   // Keep it as a template: dates count from its first day.
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Save as template" }).click();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Saved Canoe Week as a template")).toBeVisible();
-  await library(page, "Templates");
+  await Steps.library(page, "Templates");
   const card = page.getByRole("listitem", { name: "Canoe Week" });
   await card.getByText("2 tasks").click();
   await expect(card.locator("pre")).toHaveText(
@@ -1968,13 +1923,13 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Attic Clearout");
-  await capture(page, "Sort the old maps tomorrow p2");
-  await synced(page);
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Attic Clearout");
+  await Steps.capture(page, "Sort the old maps tomorrow p2");
+  await Steps.synced(page);
 
   // Out as one file in an open format.
-  const data = await settings(page, "Your Data");
+  const data = await Steps.openSettings(page, "Your Data");
   const saved = page.waitForEvent("download");
   await data.getByRole("link", { name: "Export Everything" }).click();
   const download = await saved;
@@ -1982,8 +1937,8 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   const bytes = await readFile(await download.path());
 
   // Another account starts empty, and has it all after an import.
-  const { context, guest } = await invite(page, browser, "Marlow");
-  const theirs = await settings(guest, "Your Data");
+  const { context, guest } = await Accounts.invite(page, browser, "Marlow");
+  const theirs = await Steps.openSettings(guest, "Your Data");
   await expect(theirs.getByText("Server Backups")).toBeHidden();
   const picker = theirs.getByLabel("File to Import");
   await picker.setInputFiles({
@@ -2005,7 +1960,7 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await context.close();
 
   // The owner sees the daily backups, and can make one.
-  await settings(page, "Your Data");
+  await Steps.openSettings(page, "Your Data");
   const backups = data.getByRole("list", { name: "Backups" });
   await expect(backups.getByRole("listitem").first()).toBeVisible();
   const before = await backups.getByRole("listitem").count();
@@ -2014,7 +1969,8 @@ test("UX-37 everything goes out as one file and comes back in, and the server ba
   await expect(data.getByRole("alert")).toBeHidden();
   await page.route("**/api/backups", async (route) => {
     const response = await route.fetch();
-    const report = (await response.json()) as object;
+    const report: unknown = await response.json();
+    assert.ok(typeof report === "object");
     await route.fulfill({
       response,
       json: { ...report, missing: 2, problem: "The disk is full" },
@@ -2032,10 +1988,10 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   page,
   request,
 }) => {
-  await signIn(page);
-  await newProject(page, "Weather Station");
-  await synced(page);
-  await settings(page, "Integrations");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Weather Station");
+  await Steps.synced(page);
+  await Steps.openSettings(page, "Integrations");
 
   // The secret is shown once, when the token is made.
   const form = page.getByRole("form", { name: "New Token" });
@@ -2062,7 +2018,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   ).toContainText("Tomorrow");
 
   // Revoking asks first, then the token stops working.
-  await settings(page, "Integrations");
+  await Steps.openSettings(page, "Integrations");
   await expect(secret).toBeHidden();
   await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
   await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
@@ -2078,9 +2034,10 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
-      const { type } = JSON.parse(Buffer.concat(chunks).toString()) as {
-        type: string;
-      };
+      const message: unknown = JSON.parse(Buffer.concat(chunks).toString());
+      assert.ok(typeof message === "object" && message !== null);
+      assert.ok("type" in message && typeof message.type === "string");
+      const { type } = message;
       got.push({ type, signature: request.headers["webhook-signature"] });
       response.writeHead(204).end();
     });
@@ -2088,11 +2045,13 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   await new Promise<void>((resolve) => {
     program.listen(0, "127.0.0.1", resolve);
   });
-  const { port } = program.address() as AddressInfo;
+  const listening = program.address();
+  assert.ok(typeof listening === "object" && listening !== null);
+  const { port } = listening;
   const address = `http://127.0.0.1:${String(port)}/hook`;
 
-  await signIn(page);
-  await settings(page, "Integrations");
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Webhook" });
   await form.getByLabel("Address").fill(address);
   await form.getByRole("button", { name: "Make Webhook" }).click();
@@ -2104,8 +2063,8 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   expect(got[0]?.signature).toMatch(/^v1,/);
 
   // Added and Completed are chosen from the start, so a change of priority says nothing.
-  await newProject(page, "Lighthouse");
-  await capture(page, "Polish the lens");
+  await Steps.newProject(page, "Lighthouse");
+  await Steps.capture(page, "Polish the lens");
   const row = page.locator("li.task", { hasText: "Polish the lens" });
   await row.getByRole("checkbox").click();
   await expect
@@ -2113,7 +2072,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
     .toEqual(["test", "task.added", "task.completed"]);
 
   // Once the program is gone, a test says so.
-  await settings(page, "Integrations");
+  await Steps.openSettings(page, "Integrations");
   await expect(list).toContainText("Last sent");
   program.closeAllConnections();
   await new Promise((resolve) => program.close(resolve));
@@ -2124,41 +2083,12 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   await expect(page.getByText("No webhooks yet.")).toBeVisible();
 });
 
-/** Send a message through the test mail server, which listens next to Waymark. */
-async function email(to: string, subject: string, text: string): Promise<void> {
-  const socket = connect(PORT + 1, "127.0.0.1");
-  socket.setEncoding("utf8");
-  await new Promise<void>((resolve, reject) => {
-    socket.on("error", reject);
-    socket.on("data", (answer: string) => {
-      if (answer.includes("250 kept")) {
-        resolve();
-      }
-    });
-    socket.write(
-      [
-        "HELO test",
-        "MAIL FROM:<someone@example.com>",
-        `RCPT TO:<${to}>`,
-        "DATA",
-        `To: ${to}`,
-        `Subject: ${subject}`,
-        "",
-        text,
-        ".",
-        "",
-      ].join("\r\n"),
-    );
-  });
-  socket.destroy();
-}
-
 test("UX-40 email becomes a task in the project its address is for", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Quince Grove");
-  await settings(page, "Integrations");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Quince Grove");
+  await Steps.openSettings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Address" });
   await form.getByLabel("Add Tasks To").selectOption("Quince Grove");
   await form.getByRole("button", { name: "Make Address" }).click();
@@ -2166,7 +2096,11 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   await expect(list).toContainText("Adds to Quince Grove");
   const address = await list.getByRole("link").innerText();
 
-  await email(address, "Fwd: Prune the pear tree p1", "Before the frost.");
+  await Doings.sendEmail(
+    address,
+    "Fwd: Prune the pear tree p1",
+    "Before the frost.",
+  );
   await page.getByRole("button", { name: "Check for Email Now" }).click();
   await expect(page.getByText("Checked for new email")).toBeVisible();
   await page.getByRole("link", { name: "Quince Grove" }).click();
@@ -2174,7 +2108,7 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   await expect(row).toContainText("Before the frost.");
 
   // A removed address adds nothing more.
-  await settings(page, "Integrations");
+  await Steps.openSettings(page, "Integrations");
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await list.getByRole("button", { name: `Remove ${address}` }).click();
   await expect(page.getByText("Address removed")).toBeVisible();
@@ -2185,9 +2119,9 @@ test("UX-41 lists from another task manager come over in one file", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Hazel");
-  const data = await settings(guest, "Your Data");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Hazel");
+  const data = await Steps.openSettings(guest, "Your Data");
   const picker = data.getByLabel("File to Import");
   await picker.setInputFiles({
     name: "settings.json",
@@ -2240,7 +2174,7 @@ test("UX-41 lists from another task manager come over in one file", async ({
 test("UX-50 a refused change is shown until it is dismissed", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.route("**/api/sync/commands?*", async (route) => {
     // The server refuses a date that does not exist.
     const body = (route.request().postData() ?? "").replaceAll(
@@ -2249,7 +2183,7 @@ test("UX-50 a refused change is shown until it is dismissed", async ({
     );
     await route.continue({ postData: body });
   });
-  await capture(page, "Paint the porch");
+  await Steps.capture(page, "Paint the porch");
   const notice = page.getByRole("alert", { name: "Changes Not Kept" });
   await expect(notice).toContainText("Paint the porch");
   await expect(notice).toContainText("Not a real calendar date");
@@ -2264,7 +2198,7 @@ test("UX-51 signing out waits for the server and leaves nothing behind", async (
   page,
   context,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/query/private%20matter");
   await context.setOffline(true);
   await page.keyboard.press("Control+k");
@@ -2275,22 +2209,22 @@ test("UX-51 signing out waits for the server and leaves nothing behind", async (
   await expect(
     page.getByRole("status").filter({ hasText: "Synced" }),
   ).toBeVisible({ timeout: 15_000 });
-  const general = await settings(page, "General");
+  const general = await Steps.openSettings(page, "General");
   await general.getByRole("button", { name: "Sign Out" }).click();
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");
-  await signIn(page);
+  await Accounts.signIn(page);
 });
 
 test("UX-59 every detail of a task has a control of its own", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Boathouse");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Boathouse");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Slipway");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
-  await capture(page, "Varnish the skiff");
+  await Steps.capture(page, "Varnish the skiff");
   const row = page.locator(".view li.task", { hasText: "the skiff" });
   await row.getByText("Varnish the skiff").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
@@ -2339,9 +2273,9 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await panel.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await expect(row.locator(".deadline")).toHaveText("Deadline Tomorrow");
 
-  await choose(panel, "Priority", "Priority 2");
+  await Steps.choose(panel, "Priority", "Priority 2");
   await expect(row).toHaveClass(/prio-2/);
-  await choose(panel, "Section", "Slipway");
+  await Steps.choose(panel, "Section", "Slipway");
   await expect(
     page
       .getByRole("region", { name: "Slipway" })
@@ -2370,7 +2304,7 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await expect(row).toContainText("1 Reminder");
 
   // All of it is in the line too, for those who would rather type.
-  await editAsText(page);
+  await Doings.editAsText(page);
   await expect(panel.getByRole("textbox", { name: "Task Line" })).toHaveValue(
     /Oil the skiff .*tomorrow .*jan 28 2031 at 9:30am/i,
   );
@@ -2388,10 +2322,10 @@ test("UX-59 every detail of a task has a control of its own", async ({
 test("UX-60 a completed task is crossed out, then fades away", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Finish Line");
-  await capture(page, "Cross me out");
-  await capture(page, "Vanish at once");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Finish Line");
+  await Steps.capture(page, "Cross me out");
+  await Steps.capture(page, "Vanish at once");
   const row = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
   await row("Cross me out").getByRole("checkbox").click();
@@ -2404,7 +2338,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await expect(row("Cross me out")).toHaveCount(0, { timeout: 2_000 });
 
   // A task that repeats leaves and comes back; what is under it was not done.
-  await capture(page, "Sweep the line every day");
+  await Steps.capture(page, "Sweep the line every day");
   await row("Sweep the line").getByText("Sweep the line").click();
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   await page
@@ -2419,7 +2353,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await expect(broom).not.toHaveClass(/leaving/);
   await expect(sweep.locator(".due")).toContainText("Tomorrow");
 
-  const appearance = await settings(page, "Appearance");
+  const appearance = await Steps.openSettings(page, "Appearance");
   await appearance.getByLabel("Animations").uncheck();
   await page.getByRole("link", { name: "Finish Line" }).click();
   // Watched from inside the page, as it would be gone before a test could look.
@@ -2444,18 +2378,22 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await row("Vanish at once").getByRole("checkbox").click();
   expect(await seen).toBe(false);
   await expect(row("Vanish at once")).toHaveCount(0);
-  await (await settings(page, "Appearance")).getByLabel("Animations").check();
+  await (
+    await Steps.openSettings(page, "Appearance")
+  )
+    .getByLabel("Animations")
+    .check();
 });
 
 test("UX-61 the task the pointer was last on stays selected, and keys act on it", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Pointer Post");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Pointer Post");
   for (const title of ["Point one", "Point two", "Point three", "Point four"]) {
-    await capture(page, title);
+    await Steps.capture(page, title);
   }
-  await blur(page);
+  await Steps.blur(page);
   const row = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
   await page.keyboard.press("j");
@@ -2525,9 +2463,9 @@ test("UX-61 the task the pointer was last on stays selected, and keys act on it"
 test("UX-61 keys leave alone what is out of sight or deleted", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Lee Shore");
-  await capture(page, "Main sail");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lee Shore");
+  await Steps.capture(page, "Main sail");
   const details = page.getByRole("complementary", { name: "Task Details" });
   const heading = page.getByRole("heading", { level: 1 });
   const sail = page.locator(".view li.task", { hasText: "Main sail" });
@@ -2539,7 +2477,7 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   await expect(part).toBeVisible();
 
   // Elsewhere, a sub-task pointed at before is not selected, though it is still shown.
-  await blur(page);
+  await Steps.blur(page);
   await part.hover();
   await expect(part).toHaveClass(/selected/);
   await heading.hover();
@@ -2563,7 +2501,7 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.getByLabel("Layout").selectOption({ label: "Board" });
   await page.keyboard.press("Escape");
-  await blur(page);
+  await Steps.blur(page);
   await part.hover();
   await heading.hover();
   await page.keyboard.press("Escape");
@@ -2576,7 +2514,7 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   await page.keyboard.press("Delete");
   await expect(sail).toHaveCount(0);
   // Nor does the task open elsewhere take the key meant for it.
-  await capture(page, "Jib sheet");
+  await Steps.capture(page, "Jib sheet");
   await page
     .locator(".view li.task", { hasText: "Jib sheet" })
     .locator(".task-body")
@@ -2592,15 +2530,15 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
 });
 
 test("UX-61 keys go on from what they changed last", async ({ page }) => {
-  await signIn(page);
-  await newProject(page, "Ebb Table");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Ebb Table");
   for (const title of ["Ebb one", "Ebb two", "Ebb three", "Ebb four"]) {
-    await capture(page, title);
+    await Steps.capture(page, title);
   }
   const row = (title: string): Locator =>
     page.locator(".view li.task", { hasText: title });
   const heading = page.getByRole("heading", { level: 1 });
-  await blur(page);
+  await Steps.blur(page);
 
   // Selected ones go; then the keys mean the row that is lit, not the one last pointed at.
   await row("Ebb one").hover();
@@ -2616,9 +2554,9 @@ test("UX-61 keys go on from what they changed last", async ({ page }) => {
 
   // A list written as text has no task to act on.
   await row("Ebb four").hover();
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   await heading.click();
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("Delete");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(row("Ebb four")).toBeVisible();
@@ -2627,15 +2565,15 @@ test("UX-61 keys go on from what they changed last", async ({ page }) => {
 test("UX-61 keys on a calendar act on the task under the pointer, or on none", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Tide Table");
-  await capture(page, "High water today 10am");
-  await capture(page, "Low water");
-  await capture(page, "Slack water today 2pm");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Tide Table");
+  await Steps.capture(page, "High water today 10am");
+  await Steps.capture(page, "Low water");
+  await Steps.capture(page, "Slack water today 2pm");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.getByLabel("Layout").selectOption({ label: "Calendar Day" });
   await page.keyboard.press("Escape");
-  await blur(page);
+  await Steps.blur(page);
   const item = (title: string): Locator =>
     page.locator(".cal-task", { hasText: title });
   const body = (title: string): Locator =>
@@ -2664,8 +2602,8 @@ test("UX-61 keys on a calendar act on the task under the pointer, or on none", a
   await page.keyboard.press("Escape");
 
   // Another day's task is not on this page, so selecting all leaves it out.
-  await capture(page, "Spring tide tomorrow 9am");
-  await blur(page);
+  await Steps.capture(page, "Spring tide tomorrow 9am");
+  await Steps.blur(page);
   await body("Low water").click({ modifiers: ["Shift"] });
   const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
   await bar.getByRole("button", { name: "Select All" }).click();
@@ -2687,41 +2625,23 @@ test("UX-61 keys on a calendar act on the task under the pointer, or on none", a
   await expect(item("Low water")).toBeVisible();
 });
 
-/** Drag onto a group as a person does: let go once the page shows where it will land. */
-async function dragOver(
-  page: Page,
-  what: Locator,
-  group: Locator,
-): Promise<void> {
-  await what.hover();
-  await page.mouse.down();
-  await group.hover();
-  await expect(async () => {
-    await group.hover();
-    await expect(page.locator(".drop-end, .drop-before")).not.toHaveCount(0, {
-      timeout: 200,
-    });
-  }).toPass();
-  await page.mouse.up();
-}
-
 test("UX-62 dragging one of several selected tasks moves them all", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Caravan");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Caravan");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Over Here");
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
   for (const title of ["Camel one", "Camel two", "Camel three"]) {
-    await capture(page, title);
+    await Steps.capture(page, title);
   }
   const body = (title: string): Locator =>
     page.locator("li.task", { hasText: title }).locator(".task-body");
   await body("Camel one").click({ modifiers: ["Shift"] });
   await body("Camel three").click({ modifiers: ["Shift"] });
   const there = page.getByRole("region", { name: "Over Here" });
-  await dragOver(page, body("Camel three"), there);
+  await Doings.dragOver(page, body("Camel three"), there);
   await expect(there.locator(".task-title")).toHaveText([
     "Camel one",
     "Camel three",
@@ -2735,9 +2655,9 @@ test("UX-62 dragging one of several selected tasks moves them all", async ({
   ]);
 
   // Only the label dragged from is taken off, from each of them.
-  await capture(page, "Load water @amber @desert|sand");
-  await capture(page, "Load dates @desert|sand");
-  await capture(page, "Load tents @oasis");
+  await Steps.capture(page, "Load water @amber @desert|sand");
+  await Steps.capture(page, "Load dates @desert|sand");
+  await Steps.capture(page, "Load tents @oasis");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.getByLabel("Group By").selectOption({ label: "Label" });
   await page.keyboard.press("Escape");
@@ -2749,7 +2669,7 @@ test("UX-62 dragging one of several selected tasks moves them all", async ({
   await page.keyboard.press("Escape");
   await under("@desert|sand", "Load water").click({ modifiers: ["Shift"] });
   await under("@desert|sand", "Load dates").click({ modifiers: ["Shift"] });
-  await dragOver(
+  await Doings.dragOver(
     page,
     under("@desert|sand", "Load dates"),
     page.getByRole("region", { name: "@oasis" }),
@@ -2765,12 +2685,12 @@ test("UX-62 dragging one of several selected tasks moves them all", async ({
 test("UX-63 a list being written as text stays with its list", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "First Scroll");
-  await capture(page, "Keep this safe");
-  await newProject(page, "Second Scroll");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "First Scroll");
+  await Steps.capture(page, "Keep this safe");
+  await Steps.newProject(page, "Second Scroll");
   await page.getByRole("link", { name: "First Scroll" }).click();
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   const area = page.getByRole("textbox", { name: "List as Text" });
   await expect(area).toHaveValue("[1] Keep this safe");
   await area.fill("[1] Keep this safe\nAnd this new one");
@@ -2809,7 +2729,7 @@ test("UX-63 a list being written as text stays with its list", async ({
     );
   });
   await expect(area).toHaveValue("Pasted one\nPasted two");
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   await expect(
     page.getByText("Finish or cancel the text below first."),
   ).toBeVisible();
@@ -2818,9 +2738,9 @@ test("UX-63 a list being written as text stays with its list", async ({
   await expect(page.locator(".view .task-title")).toHaveCount(5);
 
   // Putting the project away and back keeps what was written last.
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   await area.fill("Only this is left");
-  await more(page, "Archive");
+  await Steps.pressMore(page, "Archive");
   await expect(area).toHaveCount(0);
   await page.getByRole("button", { name: "Unarchive" }).click();
   await expect(area).toHaveValue("Only this is left");
@@ -2830,11 +2750,11 @@ test("UX-63 a list being written as text stays with its list", async ({
 test("UX-57 text begun earlier cannot put a task into a project archived since", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Old Mill");
-  await newProject(page, "New Mill");
-  await capture(page, "Grind the flour");
-  await more(page, "Edit as text");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Old Mill");
+  await Steps.newProject(page, "New Mill");
+  await Steps.capture(page, "Grind the flour");
+  await Steps.pressMore(page, "Edit as text");
   const area = page.getByRole("textbox", { name: "List as Text" });
   await area.fill("[1] Grind the flour\n  Sift it twice");
 
@@ -2848,10 +2768,10 @@ test("UX-57 text begun earlier cannot put a task into a project archived since",
   ).toBeVisible();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("complementary", { name: "Task Details" });
-  await choose(panel, "Project", "Old Mill");
+  await Steps.choose(panel, "Project", "Old Mill");
   await panel.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Old Mill" }).click();
-  await more(page, "Archive");
+  await Steps.pressMore(page, "Archive");
 
   await page.getByRole("link", { name: "New Mill" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -2863,12 +2783,12 @@ test("UX-57 text begun earlier cannot put a task into a project archived since",
 
   // Nor does a line that named a project land in this one once that is put away.
   await page.getByRole("link", { name: "New Mill" }).click();
-  await newProject(page, "Payroll");
+  await Steps.newProject(page, "Payroll");
   await page.getByRole("link", { name: "New Mill" }).click();
-  await more(page, "Edit as text");
+  await Steps.pressMore(page, "Edit as text");
   await area.fill("Bonus for the miller #Payroll");
   await page.getByRole("link", { name: "Payroll" }).click();
-  await more(page, "Archive");
+  await Steps.pressMore(page, "Archive");
   await page.getByRole("link", { name: "New Mill" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
@@ -2881,16 +2801,16 @@ test("UX-64 a message can be closed or swiped away", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await capture(page, "Wipe the bench");
-  await capture(page, "Wipe the shelf");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Wipe the bench");
+  await Steps.capture(page, "Wipe the shelf");
   await page.getByRole("checkbox", { name: "Complete Wipe the bench" }).click();
   const message = page.locator(".toast");
   await expect(message).toBeVisible();
   await message.getByRole("button", { name: "Dismiss Message" }).click();
   // At once, not after the six seconds it would stay.
   await expect(message).toHaveCount(0, { timeout: 1_500 });
-  await synced(page);
+  await Steps.synced(page);
 
   const context = await browser.newContext({
     hasTouch: true,
@@ -2898,15 +2818,15 @@ test("UX-64 a message can be closed or swiped away", async ({
     viewport: { width: 375, height: 740 },
   });
   const phone = await context.newPage();
-  await signIn(phone);
+  await Accounts.signIn(phone);
   await phone.getByRole("checkbox", { name: "Complete Wipe the shelf" }).tap();
   const shown = phone.locator(".toast");
   await expect(shown).toBeVisible();
   // A short slip is not a swipe, and a swipe over Undo does not undo.
-  await swipe(phone, shown, 30);
+  await Finger.swipe(phone, shown, 30);
   await expect(shown).not.toHaveAttribute("style", /translate/);
   await expect(shown).toBeVisible();
-  await swipe(phone, shown.getByRole("button", { name: "Undo" }), -120);
+  await Finger.swipe(phone, shown.getByRole("button", { name: "Undo" }), -120);
   await expect(shown).toHaveCount(0, { timeout: 1_500 });
   await expect(
     phone.locator("li.task", { hasText: "Wipe the shelf" }),
@@ -2914,9 +2834,12 @@ test("UX-64 a message can be closed or swiped away", async ({
 
   // However long a message is, its buttons stay within reach.
   const long = "W".repeat(2_000);
-  const email = (await settings(phone, "Notifications")).getByRole("group", {
-    name: "Email",
-  });
+  const email = (await Steps.openSettings(phone, "Notifications")).getByRole(
+    "group",
+    {
+      name: "Email",
+    },
+  );
   await email.getByRole("button").first().click();
   await email.getByRole("textbox").fill(long);
   await email.getByRole("textbox").press("Enter");
@@ -2924,7 +2847,7 @@ test("UX-64 a message can be closed or swiped away", async ({
   await expect(
     shown.getByRole("button", { name: "Dismiss Message" }),
   ).toBeInViewport({ ratio: 1 });
-  await synced(phone);
+  await Steps.synced(phone);
   await context.close();
 });
 
@@ -2932,7 +2855,7 @@ test("UX-65 tasks can be added over plain HTTP", async ({
   page: usual,
   browser,
 }, testInfo) => {
-  await signIn(usual);
+  await Accounts.signIn(usual);
   // Browsers hold some features back from an address that is neither HTTPS nor localhost.
   const { channel } = testInfo.project.use;
   const plain = await browser.browserType().launch({
@@ -2940,12 +2863,12 @@ test("UX-65 tasks can be added over plain HTTP", async ({
     ...(channel === undefined ? {} : { channel }),
   });
   const page = await plain.newPage({
-    baseURL: `http://waymark.test:${String(PORT + 3)}`,
+    baseURL: `http://waymark.test:${String(Steps.port(3))}`,
   });
-  await signIn(page);
+  await Accounts.signIn(page);
   expect(await page.evaluate(() => isSecureContext)).toBe(false);
-  await capture(page, "Sent in plain");
-  await synced(page);
+  await Steps.capture(page, "Sent in plain");
+  await Steps.synced(page);
   await page.reload();
   await expect(
     page.locator("li.task", { hasText: "Sent in plain" }),
@@ -2956,7 +2879,7 @@ test("UX-65 tasks can be added over plain HTTP", async ({
   await expect(row).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(row).toHaveCount(1);
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(row).toHaveCount(1);
   await page.goto("/#/history");
@@ -2969,7 +2892,7 @@ test("UX-66 Waymark speaks HTTPS and nothing else", async ({
   page,
   baseURL,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   expect(await page.evaluate(() => isSecureContext)).toBe(true);
   const cookies = await page.context().cookies();
   expect(cookies).toEqual([
@@ -2982,7 +2905,7 @@ test("UX-66 Waymark speaks HTTPS and nothing else", async ({
 test("UX-67 parts of the sidebar fold away, and a name is typed under its heading", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/manage/labels");
   await page
     .getByRole("region", { name: "Labels" })
@@ -3005,24 +2928,24 @@ test("UX-67 parts of the sidebar fold away, and a name is typed under its headin
 
   const projects = page.getByRole("navigation", { name: "Projects" });
   const heading = projects.getByRole("button", { name: "Projects" });
-  await newProject(page, "Foldaway");
+  await Steps.newProject(page, "Foldaway");
   await heading.click();
   await expect(projects.getByRole("link", { name: "Foldaway" })).toHaveCount(0);
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(heading).toHaveAttribute("aria-expanded", "false");
   // Adding shows the part again, so what was added can be seen.
-  await newProject(page, "Unfolded");
+  await Steps.newProject(page, "Unfolded");
   await expect(projects.getByRole("link", { name: "Foldaway" })).toBeVisible();
 });
 
 test("UX-68 a filter is written, changed, renamed, and deleted", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Renew the passport p1 @papers");
-  await capture(page, "File the receipts @papers");
+  await Steps.capture(page, "Renew the passport p1 @papers");
+  await Steps.capture(page, "File the receipts @papers");
   await page.goto("/#/manage/filters");
   const manage = page.getByRole("region", { name: "Filters" });
   await manage.getByRole("button", { name: "New Filter" }).click();
@@ -3047,23 +2970,23 @@ test("UX-68 a filter is written, changed, renamed, and deleted", async ({
   await query.fill("@papers");
   await page.keyboard.press("Enter");
   await expect(page.locator("main li.task")).toHaveCount(2);
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(page.locator("main li.task")).toHaveCount(2);
 
-  await more(page, "Rename");
+  await Steps.pressMore(page, "Rename");
   await page.getByRole("textbox", { name: "Rename" }).fill("Paperwork");
   await page.keyboard.press("Enter");
   await expect(filters.getByRole("link", { name: "Paperwork" })).toBeVisible();
-  await more(page, "Delete filter");
+  await Steps.pressMore(page, "Delete filter");
   await expect(filters.getByRole("link", { name: "Paperwork" })).toHaveCount(0);
 });
 
 test("UX-69 a section that does not exist is made while a task is typed", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Rowing Club");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Rowing Club");
   await page.goto("/#/inbox");
   const line = page.getByRole("textbox", { name: "Add Task" });
   await line.pressSequentially("Varnish the oars #Rowing Club /Winter Work");
@@ -3084,9 +3007,9 @@ test("UX-69 a section that does not exist is made while a task is typed", async 
 test("UX-70 keys reach every field of the open task, and each field says what it is for", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Keyholes");
-  await capture(page, "Cut a spare key");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Keyholes");
+  await Steps.capture(page, "Cut a spare key");
   await page.locator("li.task .task-body").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await expect(panel).toBeVisible();
@@ -3112,7 +3035,7 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await page.keyboard.press("Escape");
   await expect(panel).toBeVisible();
   await expect(page.locator("li.task")).toHaveCount(1);
-  await blur(page);
+  await Steps.blur(page);
 
   await page.keyboard.press("d");
   await page.keyboard.type("tomorrow");
@@ -3165,9 +3088,9 @@ test("UX-70 keys reach every field of the open task, and each field says what it
 test("UX-71 the shortcuts open over the page and leave it as it was", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Cheat Sheet");
-  await capture(page, "Learn one key");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Cheat Sheet");
+  await Steps.capture(page, "Learn one key");
   await page.locator("li.task .task-body").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await expect(panel).toBeVisible();
@@ -3187,13 +3110,13 @@ test("UX-71 the shortcuts open over the page and leave it as it was", async ({
 test("UX-72 tasks in a list are told apart, and so is the one the keys act on", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.setViewportSize({ width: 1600, height: 800 });
-  await newProject(page, "Fence Line");
+  await Steps.newProject(page, "Fence Line");
   for (const title of ["Post one", "Post two", "Post three"]) {
-    await capture(page, title);
+    await Steps.capture(page, title);
   }
-  await blur(page);
+  await Steps.blur(page);
   const rows = page.locator("main li.task .task-row, main li.task");
   expect(await rows.count()).toBeGreaterThanOrEqual(3);
   const look = async (
@@ -3248,60 +3171,32 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   expect((box?.x ?? 0) - 272).toBeLessThanOrEqual(24);
 });
 
-/** A phone: a narrow screen worked with a finger. */
-async function openPhone(
-  browser: Browser,
-  account: {
-    readonly name: string;
-    readonly password: string;
-  } | null = ACCOUNT,
-): Promise<{ readonly phone: Page; readonly close: () => Promise<void> }> {
-  const context = await browser.newContext({
-    hasTouch: true,
-    isMobile: true,
-    viewport: { width: 375, height: 740 },
-    userAgent:
-      "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
-  });
-  const phone = await context.newPage();
-  if (account !== null) {
-    await signIn(phone, account);
-  }
-  return {
-    phone,
-    close: async () => {
-      await synced(phone);
-      await context.close();
-    },
-  };
-}
-
 test("UX-74 a finger swipes a task to complete or schedule it, and holds it to select", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { phone, close } = await openPhone(browser);
+  await Accounts.signIn(page);
+  const { phone, close } = await Doings.openPhone(browser);
   for (const title of [
     "Swipe it done",
     "Swipe it later",
     "Hold it",
     "Tap it",
   ]) {
-    await capture(phone, title);
+    await Steps.capture(phone, title);
   }
   const row = (title: string): Locator =>
     phone.locator("main li.task", { hasText: title });
 
   // A short slip is not a swipe; a long one to the right completes the task.
-  await swipe(phone, row("Swipe it done"), 30);
+  await Finger.swipe(phone, row("Swipe it done"), 30);
   await expect(row("Swipe it done")).toHaveCount(1);
-  await swipe(phone, row("Swipe it done"), 160);
+  await Finger.swipe(phone, row("Swipe it done"), 160);
   await expect(row("Swipe it done")).toHaveCount(0);
   await expect(phone.locator(".toast")).toContainText("Completed task");
 
   // To the left, the task opens with its date ready to be chosen.
-  await swipe(phone, row("Swipe it later"), -160);
+  await Finger.swipe(phone, row("Swipe it later"), -160);
   const panel = phone.locator(".panel");
   await expect(panel).toContainText("Swipe it later");
   await expect(panel.locator('[data-field="due"] .menu-card')).toBeVisible();
@@ -3309,13 +3204,13 @@ test("UX-74 a finger swipes a task to complete or schedule it, and holds it to s
   await expect(panel).toHaveCount(0);
 
   // Holding the checkbox selects the task and does not also complete it.
-  await hold(phone, row("Tap it").getByRole("checkbox"));
+  await Finger.hold(phone, row("Tap it").getByRole("checkbox"));
   await expect(phone.locator(".bulk-bar")).toContainText("1 Selected");
   await expect(row("Tap it")).toHaveCount(1);
   await phone.getByRole("button", { name: "Clear Selection" }).click();
 
   // Holding selects; then a tap adds another instead of opening it.
-  await hold(phone, row("Hold it"));
+  await Finger.hold(phone, row("Hold it"));
   const bar = phone.locator(".bulk-bar");
   await expect(bar).toContainText("1 Selected");
   await expect(panel).toHaveCount(0);
@@ -3325,10 +3220,10 @@ test("UX-74 a finger swipes a task to complete or schedule it, and holds it to s
   await bar.getByRole("button", { name: "Clear Selection" }).click();
 
   // Each side does what the account chose.
-  const general = await settings(phone, "General");
+  const general = await Steps.openSettings(phone, "General");
   await general.getByLabel("Swipe Right").selectOption("select");
   await phone.goto("/#/inbox");
-  await swipe(phone, row("Hold it"), 160);
+  await Finger.swipe(phone, row("Hold it"), 160);
   await expect(bar).toContainText("1 Selected");
   await close();
 });
@@ -3337,11 +3232,11 @@ test("UX-75 Back closes an open task and stays on its list", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { phone, close } = await openPhone(browser);
+  await Accounts.signIn(page);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/upcoming");
   await phone.goto("/#/inbox");
-  await capture(phone, "Open and go back");
+  await Steps.capture(phone, "Open and go back");
   await phone.locator("main li.task", { hasText: "Open and go back" }).click();
   const panel = phone.locator(".panel");
   await expect(panel).toContainText("Open and go back");
@@ -3381,7 +3276,7 @@ test("UX-75 Back closes an open task and stays on its list", async ({
 test("UX-76 a new task is added with a button, and the panel can stay open for the next", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const line = dialog.getByRole("textbox", { name: "New Task" });
@@ -3415,12 +3310,12 @@ test("UX-76 a new task is added with a button, and the panel can stay open for t
   ).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Keep Open" }).click();
   await dialog.getByRole("button", { name: "Close" }).click();
-  await synced(page);
+  await Steps.synced(page);
 });
 
 test("UX-77 a task edited as text is saved with a button", async ({ page }) => {
-  await signIn(page);
-  await capture(page, "Edit me as text");
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Edit me as text");
   await page.locator("main li.task", { hasText: "Edit me as text" }).click();
   const panel = page.locator(".panel");
   await panel.getByRole("button", { name: "More for This Task" }).click();
@@ -3441,15 +3336,15 @@ test("UX-77 a task edited as text is saved with a button", async ({ page }) => {
   await expect(
     page.locator("main li.task", { hasText: "Edited as text" }),
   ).toHaveCount(1);
-  await synced(page);
+  await Steps.synced(page);
 });
 
 test("UX-78 the mark leads home, the menu leaves the bar in place, and search marks its choice like a task", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { phone, close } = await openPhone(browser);
+  await Accounts.signIn(page);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/upcoming");
   await phone.getByRole("link", { name: "Waymark" }).click();
   await expect(phone).toHaveURL(/#\/today$/);
@@ -3485,7 +3380,7 @@ test("UX-79 days are the account's on a device in another time zone", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   const zone = await page.evaluate(
     () => new Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
@@ -3498,9 +3393,9 @@ test("UX-79 days are the account's on a device in another time zone", async ({
       : "Pacific/Kiritimati";
   const context = await browser.newContext({ timezoneId: away });
   const abroad = await context.newPage();
-  await signIn(abroad);
-  await capture(abroad, "Call the hotel today");
-  await synced(abroad);
+  await Accounts.signIn(abroad);
+  await Steps.capture(abroad, "Call the hotel today");
+  await Steps.synced(abroad);
   const label = (at: Page): Locator =>
     at.locator("li.task", { hasText: "Call the hotel" }).locator(".due");
   await expect(label(abroad)).toHaveText(/Today/);
@@ -3518,8 +3413,8 @@ test("UX-85 the sidebar holds what is chosen for it, and Manage holds everything
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Lodger");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Lodger");
   const nav = (name: string): Locator =>
     guest.getByRole("navigation", { name, exact: true });
   await expect(nav("Main").getByRole("link")).toHaveText([
@@ -3534,7 +3429,7 @@ test("UX-85 the sidebar holds what is chosen for it, and Manage holds everything
     await expect(nav(part)).toHaveCount(0);
   }
 
-  await blur(guest);
+  await Steps.blur(guest);
   await guest.keyboard.press("g");
   await guest.keyboard.press("m");
   const manage = guest.getByRole("main", { name: "Manage" });
@@ -3556,7 +3451,7 @@ test("UX-85 the sidebar holds what is chosen for it, and Manage holds everything
   await manage.getByRole("link", { name: "Projects", exact: true }).click();
   await inSidebar.uncheck();
   await expect(nav("Projects")).toHaveCount(0);
-  await synced(guest);
+  await Steps.synced(guest);
   // The address it had before still leads there.
   await guest.goto("/#/browse");
   await guest.reload();
@@ -3566,32 +3461,15 @@ test("UX-85 the sidebar holds what is chosen for it, and Manage holds everything
   await context.close();
 });
 
-/** Write a filter on the Manage page. */
-async function newFilter(
-  page: Page,
-  name: string,
-  query: string,
-): Promise<void> {
-  await page.goto("/#/manage/filters");
-  const filters = page
-    .getByRole("main", { name: "Manage" })
-    .getByRole("region", { name: "Filters" });
-  await filters.getByRole("button", { name: "New Filter" }).click();
-  await filters.getByLabel("Filter Name").fill(name);
-  await filters.getByLabel("Query").fill(query);
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-}
-
 test("UX-87 Everything lists every open task under its project", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Lantern Walk");
-  await capture(page, "Trim the wicks");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lantern Walk");
+  await Steps.capture(page, "Trim the wicks");
   await page.goto("/#/inbox");
-  await capture(page, "Buy matches someday");
-  await blur(page);
+  await Steps.capture(page, "Buy matches someday");
+  await Steps.blur(page);
   await page.keyboard.press("g");
   await page.keyboard.press("e");
   await expect(
@@ -3612,15 +3490,15 @@ test("UX-87 Everything lists every open task under its project", async ({
 test("UX-88 tasks are put in a project or a filter by dropping them on it", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   // Tall enough that the sidebar never scrolls under a task on its way.
   await page.setViewportSize({ width: 1280, height: 2400 });
-  await newFilter(page, "Harbor Errands", "@harbor & p2");
-  await newFilter(page, "Harbor Late", "overdue");
-  await newProject(page, "Quay");
+  await Doings.newFilter(page, "Harbor Errands", "@harbor & p2");
+  await Doings.newFilter(page, "Harbor Late", "overdue");
+  await Steps.newProject(page, "Quay");
   await page.goto("/#/inbox");
-  await capture(page, "Coil the lines");
-  await capture(page, "Scrub the deck");
+  await Steps.capture(page, "Coil the lines");
+  await Steps.capture(page, "Scrub the deck");
   const row = (title: string): Locator =>
     page.locator("li.task", { hasText: title });
   const place = (list: string, name: string): Locator =>
@@ -3666,9 +3544,9 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   for (const name of ["Knot One", "Knot Two", "Knot Three"]) {
-    await newProject(page, name);
+    await Steps.newProject(page, name);
   }
   const projects = page.getByRole("navigation", { name: "Projects" });
   const knots = (at: Locator): Locator =>
@@ -3683,10 +3561,10 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
     "Knot One",
     "Knot Two",
   ]);
-  await synced(page);
+  await Steps.synced(page);
 
   // On a phone, by the grip on the Manage page.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/manage");
   const list = phone
     .getByRole("main", { name: "Manage" })
@@ -3695,7 +3573,12 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
   await grip.evaluate((element) => {
     element.scrollIntoView({ block: "center" });
   });
-  await carry(phone, grip, list.getByRole("link", { name: "Knot Two" }), 0.8);
+  await Finger.carry(
+    phone,
+    grip,
+    list.getByRole("link", { name: "Knot Two" }),
+    0.8,
+  );
   await expect(knots(list)).toHaveText(["Knot One", "Knot Two", "Knot Three"]);
   await close();
 
@@ -3716,24 +3599,19 @@ test("UX-89 projects, labels, and filters are put in order by hand", async ({
   ).toBeFocused();
 });
 
-/** An open menu of something right-clicked or held. */
-function menuOf(page: Page, name: "Task" | "Section" | "Place"): Locator {
-  return page.getByRole("group", { name, exact: true });
-}
-
 test("UX-90 a right click, or a held finger, opens the menu of a place", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newFilter(page, "Lamp Oil", "@lampoil");
-  await newProject(page, "Lamp Room");
+  await Accounts.signIn(page);
+  await Doings.newFilter(page, "Lamp Oil", "@lampoil");
+  await Steps.newProject(page, "Lamp Room");
   await page.goto("/#/inbox");
   const filters = page.getByRole("navigation", { name: "Filters" });
   await filters.getByRole("link", { name: "Lamp Oil" }).click({
     button: "right",
   });
-  const menu = menuOf(page, "Place");
+  const menu = Doings.menuOf(page, "Place");
   await menu.getByRole("button", { name: "Rename" }).click();
   await menu.getByRole("textbox", { name: "Rename" }).fill("Lamp Wicks");
   await page.keyboard.press("Enter");
@@ -3755,16 +3633,18 @@ test("UX-90 a right click, or a held finger, opens the menu of a place", async (
   await expect(
     page.getByRole("heading", { level: 1, name: "Inbox" }),
   ).toBeVisible();
-  await synced(page);
+  await Steps.synced(page);
 
   // On a phone, with a finger.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/manage");
   const projects = phone
     .getByRole("main", { name: "Manage" })
     .getByRole("region", { name: "Projects" });
-  await hold(phone, projects.getByRole("link", { name: "Lamp Room" }));
-  await menuOf(phone, "Place").getByRole("button", { name: "Archive" }).click();
+  await Finger.hold(phone, projects.getByRole("link", { name: "Lamp Room" }));
+  await Doings.menuOf(phone, "Place")
+    .getByRole("button", { name: "Archive" })
+    .click();
   await expect(
     phone
       .getByRole("list", { name: "Archived Projects" })
@@ -3777,10 +3657,10 @@ test("UX-90 a right click, or a held finger, opens the menu of a place", async (
 test("UX-91 a section is renamed by its name, dragged by it, and has a menu", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Boat House");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Boat House");
   for (const name of ["Hull", "Mast", "Sails"]) {
-    await more(page, "Add section");
+    await Steps.pressMore(page, "Add section");
     await page.getByRole("textbox", { name: "Add section" }).fill(name);
     await page.keyboard.press("Enter");
   }
@@ -3808,7 +3688,7 @@ test("UX-91 a section is renamed by its name, dragged by it, and has a menu", as
   await main
     .getByRole("button", { name: "Hull", exact: true })
     .click({ button: "right" });
-  await menuOf(page, "Section")
+  await Doings.menuOf(page, "Section")
     .getByRole("button", { name: "Delete section" })
     .click();
   await expect(names).toHaveText(["Sails", "Masts"]);
@@ -3817,10 +3697,10 @@ test("UX-91 a section is renamed by its name, dragged by it, and has a menu", as
 test("UX-92 a label is renamed and deleted along with its name on tasks", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Oil the hinges @squeaky");
-  await capture(page, "Wax the runners @smooth");
+  await Steps.capture(page, "Oil the hinges @squeaky");
+  await Steps.capture(page, "Wax the runners @smooth");
   const task = page.locator("main li.task", { hasText: "Oil the hinges" });
   await page.goto("/#/manage/labels");
   const labels = page
@@ -3828,14 +3708,14 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
     .getByRole("region", { name: "Labels" });
   await labels.getByRole("link", { name: "@squeaky" }).click();
   // Two labels cannot have one name.
-  await more(page, "Rename");
+  await Steps.pressMore(page, "Rename");
   await page.getByRole("textbox", { name: "Rename" }).fill("Smooth");
   await page.keyboard.press("Enter");
   await expect(page.locator(".toast")).toContainText("already a label");
   await expect(page.getByRole("button", { name: "Rename" })).toBeFocused();
   await page.keyboard.press("Escape");
 
-  await more(page, "Rename");
+  await Steps.pressMore(page, "Rename");
   await page.getByRole("textbox", { name: "Rename" }).fill("creaky");
   await page.keyboard.press("Enter");
   await expect(
@@ -3843,7 +3723,7 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
   ).toBeVisible();
   await expect(task).toContainText("@creaky");
 
-  await more(page, "Delete label");
+  await Steps.pressMore(page, "Delete label");
   await expect(
     page.getByRole("heading", { level: 1, name: "Inbox" }),
   ).toBeVisible();
@@ -3857,13 +3737,13 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
 test("UX-93 a right click on a task changes it, or all the selected ones", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Net Loft");
-  await capture(page, "Mend the net");
-  await capture(page, "Coil the rope");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Net Loft");
+  await Steps.capture(page, "Mend the net");
+  await Steps.capture(page, "Coil the rope");
   const row = (title: string): Locator =>
     page.locator("main li.task", { hasText: title });
-  const menu = menuOf(page, "Task");
+  const menu = Doings.menuOf(page, "Task");
   await row("Mend the net").click({ button: "right" });
   await menu.getByRole("button", { name: "Do tomorrow" }).click();
   await expect(menu).toHaveCount(0);
@@ -3891,7 +3771,7 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
     .getByRole("navigation", { name: "Projects" })
     .getByRole("link", { name: "Net Loft" })
     .dispatchEvent("contextmenu", { clientX: 90, clientY: 200 });
-  await expect(menuOf(page, "Place")).toBeVisible();
+  await expect(Doings.menuOf(page, "Place")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(row("Mend the net").locator(".task-body")).toBeFocused();
 });
@@ -3899,10 +3779,10 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
 test("UX-94 what moves slides to its new place, unless animations are off", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Ebb Chart");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Ebb Chart");
   for (const title of ["Low water", "High water", "Slack water"]) {
-    await capture(page, title);
+    await Steps.capture(page, title);
   }
   const main = page.getByRole("main", { name: "Ebb Chart" });
   const rows = main.locator("li.task");
@@ -3941,11 +3821,11 @@ test("UX-94 what moves slides to its new place, unless animations are off", asyn
 test("UX-95 tasks outside every section have a heading, and counts leave out sub-tasks", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Orchard Wall");
-  await capture(page, "Measure the wall");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Orchard Wall");
+  await Steps.capture(page, "Measure the wall");
   await expect(page.getByText("No Section")).toHaveCount(0);
-  await more(page, "Add section");
+  await Steps.pressMore(page, "Add section");
   await page.keyboard.type("Trellis");
   await page.keyboard.press("Enter");
   const loose = page.getByRole("region", { name: "No Section" });
@@ -3975,10 +3855,10 @@ test("UX-95 tasks outside every section have a heading, and counts leave out sub
 test("UX-96 leaving an add line puts what is below it back where it was", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Boot Room");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Boot Room");
   for (const name of ["Shelves", "Hooks"]) {
-    await more(page, "Add section");
+    await Steps.pressMore(page, "Add section");
     await page.keyboard.type(name);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name })).toBeVisible();
@@ -4003,7 +3883,7 @@ test("UX-96 leaving an add line puts what is below it back where it was", async 
 
   // What was typed keeps its line, without the fields.
   await page.keyboard.type("Brass, four of them");
-  await blur(page);
+  await Steps.blur(page);
   await expect(legend).toHaveCount(0);
   await expect(
     page.getByRole("textbox", { name: "New Task in Hooks" }),
@@ -4013,11 +3893,11 @@ test("UX-96 leaving an add line puts what is below it back where it was", async 
 test("UX-97 T edits the selected task as text, its description next", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Glass House");
-  await capture(page, "Wash the panes p2 @chores");
-  await capture(page, "Oil the hinges");
-  await blur(page);
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Glass House");
+  await Steps.capture(page, "Wash the panes p2 @chores");
+  await Steps.capture(page, "Oil the hinges");
+  await Steps.blur(page);
   await page.keyboard.press("j");
   await page.keyboard.press("t");
   const panel = page.getByRole("complementary", { name: "Task Details" });
@@ -4043,7 +3923,7 @@ test("UX-97 T edits the selected task as text, its description next", async ({
   await expect(row).toContainText("@chores");
 
   // What is typed is still there after a look at another task.
-  await blur(page);
+  await Steps.blur(page);
   await row.locator(".task-body").click();
   await page.keyboard.press("t");
   await line.press("Tab");
@@ -4065,11 +3945,11 @@ test("UX-97 T edits the selected task as text, its description next", async ({
 test("UX-98 the keys scroll the list after a search, and open and walk its menus", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.setViewportSize({ width: 1280, height: 420 });
-  await newProject(page, "Seed Drawer");
+  await Steps.newProject(page, "Seed Drawer");
   for (const name of ["Beans", "Chard", "Dill", "Endive", "Fennel"]) {
-    await capture(page, `Sow ${name}`);
+    await Steps.capture(page, `Sow ${name}`);
   }
   await page.goto("/#/today");
   // Until then, the line of the project before has the focus, and would get it back.
@@ -4104,7 +3984,7 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
     await expect(page.locator("button:focus")).toHaveCount(1);
-    await blur(page);
+    await Steps.blur(page);
   };
   await close(home);
   await page.keyboard.press("v");
@@ -4138,9 +4018,9 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
 test("UX-99 a project can be made inside another, moved into it, and out again", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Cellar");
-  await more(page, "Add a project inside");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Cellar");
+  await Steps.pressMore(page, "Add a project inside");
   await page.keyboard.type("Wine Rack");
   await page.keyboard.press("Enter");
   const projects = page.getByRole("navigation", { name: "Projects" });
@@ -4158,7 +4038,7 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
   await expect(
     page.getByRole("heading", { level: 1, name: "Wine Rack" }),
   ).toBeVisible();
-  await capture(page, "Turn the bottles");
+  await Steps.capture(page, "Turn the bottles");
   await page.goto(`/#/query/${encodeURIComponent("##Cellar")}`);
   await expect(page.locator("li.task")).toHaveText(/Turn the bottles/);
 
@@ -4168,30 +4048,15 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
   await expect.poll(async () => left("Wine Rack")).toBe(await left("Cellar"));
 });
 
-/** A list of the Manage page, and the names in it. */
-function managed(
-  page: Page,
-  title: string,
-): { list: Locator; names: Locator; row: (name: string) => Locator } {
-  const list = page
-    .getByRole("main", { name: "Manage" })
-    .getByRole("region", { name: title });
-  return {
-    list,
-    names: list.locator(".manage-row > a"),
-    row: (name) => list.locator(".manage-row", { hasText: name }),
-  };
-}
-
 test("UX-101 places are favorites by their star, and several change at once", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Polish the brass @jib @boom @mast");
+  await Steps.capture(page, "Polish the brass @jib @boom @mast");
   await page.goto("/#/manage/labels");
-  const { list, row } = managed(page, "Labels");
+  const { list, row } = Doings.managed(page, "Labels");
   const favorites = page.getByRole("navigation", { name: "Favorites" });
   const star = row("@jib").getByRole("button", { name: "Favorite @jib" });
   await star.click();
@@ -4217,7 +4082,7 @@ test("UX-101 places are favorites by their star, and several change at once", as
   const task = page.locator("li.task", { hasText: "Polish the brass" });
   await expect(task.locator(".label")).toHaveText(["@mast"]);
   await page.goto("/#/manage/labels");
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("z");
   await expect(row("@jib")).toBeVisible();
   await expect(row("@boom")).toBeVisible();
@@ -4226,12 +4091,12 @@ test("UX-101 places are favorites by their star, and several change at once", as
   await list.getByRole("searchbox", { name: "Find in Labels" }).fill("mast");
   await list.getByRole("checkbox", { name: "Select All" }).check();
   await expect(list.getByText("1 selected")).toBeVisible();
-  await synced(page);
+  await Steps.synced(page);
 
   // The same with a finger.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/manage/labels");
-  const small = managed(phone, "Labels");
+  const small = Doings.managed(phone, "Labels");
   await small.row("@mast").getByRole("checkbox").tap();
   await small.row("@mast").getByRole("button", { name: /^More/ }).tap();
   await expect(
@@ -4248,8 +4113,8 @@ test("UX-101 places are favorites by their star, and several change at once", as
 test("UX-102 projects, labels, and filters are managed with the keyboard alone", async ({
   page,
 }) => {
-  await signIn(page);
-  await blur(page);
+  await Accounts.signIn(page);
+  await Steps.blur(page);
   const command = async (name: string): Promise<void> => {
     await page.keyboard.press("Control+k");
     await page.keyboard.type(name);
@@ -4268,7 +4133,7 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await page.keyboard.press("Enter");
   await page.keyboard.type("Windlass");
   await page.keyboard.press("Enter");
-  const { list, names, row } = managed(page, "Projects");
+  const { list, names, row } = Doings.managed(page, "Projects");
   // Archived projects stand under these, in a list of their own.
   const own = list
     .getByRole("list", { name: "Projects", exact: true })
@@ -4278,7 +4143,7 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await list.getByRole("searchbox").focus();
   await page.keyboard.type("Windlass");
   await expect(names).toHaveText(["Windlass"]);
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("j");
   await expect(names.first()).toBeFocused();
   await page.keyboard.press("e");
@@ -4340,10 +4205,10 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
 test("UX-103 a long list scrolls under the tools that change it", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto("/#/manage/projects");
-  const { list, names } = managed(page, "Projects");
+  const { list, names } = Doings.managed(page, "Projects");
   await names.last().scrollIntoViewIfNeeded();
   await expect(names.last()).toBeInViewport();
   await expect(list.getByRole("searchbox")).toBeInViewport();
@@ -4368,9 +4233,9 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   page,
   browser,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.goto("/#/inbox");
-  await capture(page, "Wind the clock");
+  await Steps.capture(page, "Wind the clock");
   const row = page.locator("li.task", { hasText: "Wind the clock" });
   await row.getByText("Wind the clock").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
@@ -4410,8 +4275,8 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   await expect(row.locator(".due")).toContainText("Repeats");
 
   // For several tasks, a custom repeat is put together before it is set.
-  await capture(page, "Oil the hands jan 5 2031");
-  await capture(page, "Dust the case jan 5 2031");
+  await Steps.capture(page, "Oil the hands jan 5 2031");
+  await Steps.capture(page, "Dust the case jan 5 2031");
   for (const title of ["Oil the hands", "Dust the case"]) {
     await page
       .locator("li.task", { hasText: title })
@@ -4428,10 +4293,10 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   await expect(bar).toHaveCount(0);
   await page.getByText("Dust the case").click();
   await expect(field).toContainText("every 3 months on the 5th");
-  await synced(page);
+  await Steps.synced(page);
 
   // Taken away again with a finger, which leaves the date.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/inbox");
   await phone.getByText("Wind the clock").tap();
   await phone.getByRole("button", { name: /^Date:/ }).tap();
@@ -4452,18 +4317,18 @@ test("UX-105 Security shows every device that is signed in, and signs any of the
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Wren");
-  const { phone } = await openPhone(browser, {
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Wren");
+  const { phone } = await Doings.openPhone(browser, {
     name: "Wren",
-    password: GUEST_PASSWORD,
+    password: Accounts.guestPassword,
   });
-  await capture(phone, "Kept on the phone");
-  await synced(phone);
+  await Steps.capture(phone, "Kept on the phone");
+  await Steps.synced(phone);
   await phone.context().setOffline(true);
-  await capture(phone, "Never sent");
+  await Steps.capture(phone, "Never sent");
 
-  const security = await settings(guest, "Security");
+  const security = await Steps.openSettings(guest, "Security");
   const devices = security.getByRole("list", { name: "Devices" });
   await expect(devices.getByRole("listitem")).toHaveCount(2);
   await expect(devices.getByRole("listitem").first()).toContainText(
@@ -4510,7 +4375,10 @@ test("UX-105 Security shows every device that is signed in, and signs any of the
   });
   expect(kept).not.toContain("Kept on the phone");
   expect(kept).toContain("Never sent");
-  await signIn(phone, { name: "Wren", password: GUEST_PASSWORD });
+  await Accounts.signIn(phone, {
+    name: "Wren",
+    password: Accounts.guestPassword,
+  });
   await expect(phone.getByText("Never sent")).toBeVisible();
   await expect(phone.getByText("Kept on the phone")).toBeVisible();
   await phone.context().close();
@@ -4521,13 +4389,13 @@ test("UX-106 the password is changed with the keyboard alone, which signs out ev
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Lark");
-  const { phone, close } = await openPhone(browser, {
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Lark");
+  const { phone, close } = await Doings.openPhone(browser, {
     name: "Lark",
-    password: GUEST_PASSWORD,
+    password: Accounts.guestPassword,
   });
-  const security = await settings(guest, "Security");
+  const security = await Steps.openSettings(guest, "Security");
   await security.getByRole("button", { name: "Change Password" }).focus();
   await guest.keyboard.press("Enter");
   await expect(security.getByLabel("Current Password")).toBeFocused();
@@ -4544,27 +4412,27 @@ test("UX-106 the password is changed with the keyboard alone, which signs out ev
   await expect(security.getByRole("alert")).toContainText(
     "That is not your password",
   );
-  await fill(GUEST_PASSWORD, "passwordpassword");
+  await fill(Accounts.guestPassword, "passwordpassword");
   await expect(security.getByRole("alert")).toContainText("easy to guess");
-  await fill(GUEST_PASSWORD, "marble kitchen satellite");
+  await fill(Accounts.guestPassword, "marble kitchen satellite");
   await expect(
     guest.getByText("Changed your password and signed out 1 other device"),
   ).toBeVisible();
   await expect(guest.getByRole("dialog")).toHaveCount(0);
   await guest.goto("/#/inbox");
-  await capture(guest, "Still signed in");
-  await synced(guest);
+  await Steps.capture(guest, "Still signed in");
+  await Steps.synced(guest);
 
   await phone.evaluate(() => window.dispatchEvent(new Event("focus")));
   await phone.getByLabel("Name").fill("Lark");
-  await phone.getByLabel("Password").fill(GUEST_PASSWORD);
+  await phone.getByLabel("Password").fill(Accounts.guestPassword);
   await phone.getByRole("button", { name: "Sign In" }).tap();
   await expect(phone.getByRole("alert")).toContainText("not right");
   await phone.getByLabel("Password").fill("marble kitchen satellite");
   await phone.getByRole("button", { name: "Show What You Typed" }).tap();
   await expect(phone.getByLabel("Password")).toHaveAttribute("type", "text");
   await phone.getByRole("button", { name: "Sign In" }).tap();
-  await synced(phone);
+  await Steps.synced(phone);
   await close();
   await context.close();
 });
@@ -4572,7 +4440,7 @@ test("UX-106 the password is changed with the keyboard alone, which signs out ev
 test("UX-107 a step that gives lasting access asks for the password in its place", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   // As after a quarter of an hour.
   let stale = true;
   await page.route("**/api/tokens", async (route) => {
@@ -4590,7 +4458,7 @@ test("UX-107 a step that gives lasting access asks for the password in its place
     }
     await route.continue();
   });
-  const integrations = await settings(page, "Integrations");
+  const integrations = await Steps.openSettings(page, "Integrations");
   const tokens = integrations.getByRole("region", { name: "API Tokens" });
   const ask = tokens.getByRole("form", { name: "Confirm Password" });
   await tokens.getByLabel("Name").fill("Kitchen display");
@@ -4609,7 +4477,7 @@ test("UX-107 a step that gives lasting access asks for the password in its place
     "That is not your password",
   );
   stale = false;
-  await ask.getByLabel("Password").fill(ACCOUNT.password);
+  await ask.getByLabel("Password").fill(Accounts.owner.password);
   await page.keyboard.press("Enter");
   await expect(tokens.getByRole("textbox", { name: "New Token" })).toHaveValue(
     /^waymark_/,
@@ -4623,9 +4491,9 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Finch");
-  const security = await settings(guest, "Security");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Finch");
+  const security = await Steps.openSettings(guest, "Security");
   const twoStep = security.getByRole("region", { name: "Two-Step Sign-In" });
   await twoStep
     .getByRole("button", { name: "Turn On Two-Step Sign-In" })
@@ -4646,7 +4514,7 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await twoStep.getByLabel("Code", { exact: true }).fill("12345");
   await guest.keyboard.press("Enter");
   await expect(twoStep.getByRole("alert")).toContainText("not right");
-  await twoStep.getByLabel("Code", { exact: true }).fill(codeFor(key));
+  await twoStep.getByLabel("Code", { exact: true }).fill(Accounts.codeFor(key));
   await guest.keyboard.press("Enter");
   const codes = twoStep.getByLabel("Recovery Codes");
   await expect(codes).toBeFocused();
@@ -4658,10 +4526,10 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await expect(twoStep).toContainText("10 recovery codes are left.");
 
   // A phone with the app: a wrong code, then the next one.
-  const { phone, close } = await openPhone(browser, null);
+  const { phone, close } = await Doings.openPhone(browser, null);
   await phone.goto("/#/inbox");
   await phone.getByLabel("Name").fill("Finch");
-  await phone.getByLabel("Password").fill(GUEST_PASSWORD);
+  await phone.getByLabel("Password").fill(Accounts.guestPassword);
   await phone.getByRole("button", { name: "Sign In" }).tap();
   const code = phone.getByLabel("Code", { exact: true });
   await expect(code).toBeFocused();
@@ -4669,9 +4537,9 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await code.fill("12345");
   await phone.getByRole("button", { name: "Sign In" }).tap();
   await expect(phone.getByRole("alert")).toContainText("not right");
-  await code.fill(codeFor(key, 1));
+  await code.fill(Accounts.codeFor(key, 1));
   await phone.getByRole("button", { name: "Sign In" }).tap();
-  await synced(phone);
+  await Steps.synced(phone);
   await close();
 
   // Without the app: a recovery code, with the keyboard.
@@ -4679,7 +4547,7 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   const laptop = await other.newPage();
   const password = async (): Promise<void> => {
     await laptop.getByLabel("Name").fill("Finch");
-    await laptop.getByLabel("Password").fill(GUEST_PASSWORD);
+    await laptop.getByLabel("Password").fill(Accounts.guestPassword);
     await laptop.keyboard.press("Enter");
   };
   await laptop.goto("/#/inbox");
@@ -4692,7 +4560,7 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await expect(laptop.getByLabel("Recovery Code")).toBeFocused();
   await laptop.keyboard.type(first.toLowerCase());
   await laptop.keyboard.press("Enter");
-  await synced(laptop);
+  await Steps.synced(laptop);
   await other.close();
 
   await guest.reload();
@@ -4719,20 +4587,20 @@ test("UX-110 the owner lets someone in who lost their authenticator app", async 
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Heron");
-  const security = await settings(guest, "Security");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Heron");
+  const security = await Steps.openSettings(guest, "Security");
   const twoStep = security.getByRole("region", { name: "Two-Step Sign-In" });
   await twoStep
     .getByRole("button", { name: "Turn On Two-Step Sign-In" })
     .click();
   const key = await twoStep.getByLabel("Setup Key").inputValue();
-  await twoStep.getByLabel("Code", { exact: true }).fill(codeFor(key));
+  await twoStep.getByLabel("Code", { exact: true }).fill(Accounts.codeFor(key));
   await twoStep.getByRole("button", { name: "Turn On" }).click();
   await expect(twoStep.getByLabel("Recovery Codes")).toBeVisible();
 
   await page.reload();
-  const people = await settings(page, "People");
+  const people = await Steps.openSettings(page, "People");
   const off = people.getByRole("button", {
     name: "Turn Off Two-Step Sign-In for Heron",
   });
@@ -4740,41 +4608,30 @@ test("UX-110 the owner lets someone in who lost their authenticator app", async 
   await off.click();
   await expect(off).toHaveCount(0);
 
-  const { phone, close } = await openPhone(browser, {
+  const { phone, close } = await Doings.openPhone(browser, {
     name: "Heron",
-    password: GUEST_PASSWORD,
+    password: Accounts.guestPassword,
   });
-  await synced(phone);
+  await Steps.synced(phone);
   await close();
   await context.close();
 });
-
-/** Look for new email, and give the task that a message became. */
-async function mailed(page: Page, title: RegExp): Promise<Locator> {
-  await settings(page, "Integrations");
-  await page.getByRole("button", { name: "Check for Email Now" }).click();
-  await page.goto("/#/inbox");
-  await synced(page);
-  const row = page.locator("li.task", { hasText: title });
-  await expect(row).toHaveCount(1);
-  return row;
-}
 
 test("UX-111 someone who forgot their password sets a new one with a link from their email", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Dunnock");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Dunnock");
   // Their mailbox is one that turns email into tasks, so that the test can read it.
-  await settings(guest, "Integrations");
+  await Steps.openSettings(guest, "Integrations");
   await guest.getByRole("button", { name: "Make Address" }).click();
   const address = await guest
     .getByText(/^tasks\+\S+@example\.com$/)
     .first()
     .innerText();
 
-  const security = await settings(guest, "Security");
+  const security = await Steps.openSettings(guest, "Security");
   const recovery = security.getByRole("region", { name: "Recovery Email" });
   await recovery
     .getByRole("button", { name: "Add Recovery Email" })
@@ -4791,19 +4648,19 @@ test("UX-111 someone who forgot their password sets a new one with a link from t
   await expect(guest.getByRole("dialog")).toHaveCount(0);
   // The mailbox is read in another tab, as people do.
   const mailbox = await context.newPage();
-  const letter = await mailed(mailbox, /is your Waymark code/);
+  const letter = await Doings.mailed(mailbox, /is your Waymark code/);
   const code = /\d{6}/.exec(await letter.innerText())?.[0] ?? "";
   await guest.keyboard.type(code);
   await guest.keyboard.press("Enter");
   await expect(recovery).toContainText(`goes to ${address}`);
 
-  const { phone, close } = await openPhone(browser, null);
+  const { phone, close } = await Doings.openPhone(browser, null);
   await phone.goto("/#/inbox");
   await phone.getByRole("button", { name: "Forgot Your Password?" }).tap();
   await phone.getByLabel("Name").fill("Dunnock");
   await phone.getByRole("button", { name: "Send Link" }).tap();
   await expect(phone.getByRole("status")).toContainText("is on its way");
-  await mailed(mailbox, /Set a new Waymark password/);
+  await Doings.mailed(mailbox, /Set a new Waymark password/);
   // The whole message, of which the list shows a line.
   const kept = await mailbox.request.get("/api/sync/changes?since=0");
   const link =
@@ -4816,7 +4673,7 @@ test("UX-111 someone who forgot their password sets a new one with a link from t
   await phone.getByLabel("Name").fill("Dunnock");
   await phone.getByLabel("Password").fill("nine copper kettles");
   await phone.getByRole("button", { name: "Sign In", exact: true }).tap();
-  await synced(phone);
+  await Steps.synced(phone);
 
   // Everyone who was in is out, and the link is used up.
   await guest.reload();
@@ -4831,10 +4688,10 @@ test("UX-112 the owner makes a link that lets someone set a new password", async
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Plover");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Plover");
   await page.reload();
-  const people = await settings(page, "People");
+  const people = await Steps.openSettings(page, "People");
   await people
     .getByRole("button", { name: "Make Password Link for Plover" })
     .press("Enter");
@@ -4846,7 +4703,7 @@ test("UX-112 the owner makes a link that lets someone set a new password", async
   await guest.goto(link);
   await expect(guest.getByLabel("New Password")).toBeFocused();
   await guest.goBack();
-  await synced(guest);
+  await Steps.synced(guest);
   await guest.goto(link);
   await expect(guest.getByLabel("New Password")).toBeFocused();
   await guest.keyboard.type("password1234");
@@ -4855,8 +4712,11 @@ test("UX-112 the owner makes a link that lets someone set a new password", async
   await guest.getByLabel("New Password").fill("nine copper kettles");
   await guest.keyboard.press("Enter");
   await expect(guest.getByRole("status")).toContainText("Sign in with it");
-  await signIn(guest, { name: "Plover", password: "nine copper kettles" });
-  const activity = await settings(guest, "Security");
+  await Accounts.signIn(guest, {
+    name: "Plover",
+    password: "nine copper kettles",
+  });
+  const activity = await Steps.openSettings(guest, "Security");
   await expect(activity).toContainText("Password set with a link");
   await expect(activity).toContainText("Password link made by the owner");
   await context.close();
@@ -4866,13 +4726,13 @@ test("UX-113 a new task's fields show what it will be, and set it without typing
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Field Notes");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Field Notes");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Birds");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Birds" })).toBeVisible();
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const line = dialog.getByRole("textbox", { name: "New Task" });
@@ -4895,7 +4755,7 @@ test("UX-113 a new task's fields show what it will be, and set it without typing
   await page.keyboard.type("Count the wrens @spring");
   await dialog.getByLabel("Priority").selectOption({ label: "Priority 1" });
   await expect(line).toHaveValue("#Field Notes p1 Count the wrens @spring");
-  await choose(dialog, "Section", "Birds");
+  await Steps.choose(dialog, "Section", "Birds");
   await dialog.getByRole("button", { name: "Date", exact: true }).click();
   await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -4916,10 +4776,10 @@ test("UX-113 a new task's fields show what it will be, and set it without typing
   await expect(row).toHaveClass(/prio-1/);
   await expect(row).toContainText("Today");
   await expect(row).toContainText("@spring");
-  await synced(page);
+  await Steps.synced(page);
 
   // On a phone the same is done by touch, and every card is all on the screen.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/today");
   await phone.getByRole("button", { name: "New Task" }).click();
   const panel = phone.getByRole("dialog", { name: "New Task" });
@@ -4951,8 +4811,8 @@ test("UX-114 sub-tasks are added along with their task", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Punt Shed");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Punt Shed");
   const line = page.getByRole("textbox", { name: "Add Task" });
   const sub = (number: number): Locator =>
     page.getByRole("textbox", { name: `Sub-Task ${String(number)}` });
@@ -5004,12 +4864,12 @@ test("UX-114 sub-tasks are added along with their task", async ({
   await expect(rows.nth(1)).toContainText("Check the hull");
   await expect(rows.nth(1)).toHaveClass(/prio-1/);
   await expect(rows.nth(2)).toContainText("Find the oars");
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("z");
   await expect(rows).toHaveCount(0);
-  await synced(page);
+  await Steps.synced(page);
 
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.getByRole("button", { name: "New Task" }).click();
   const panel = phone.getByRole("dialog", { name: "New Task" });
   const field = (name: string): Locator => panel.getByRole("textbox", { name });
@@ -5028,9 +4888,9 @@ test("UX-114 sub-tasks are added along with their task", async ({
 test("UX-115 a description shows its Markdown, and pressing it edits the text", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Reading Room");
-  await capture(page, "Shelve the atlases");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Reading Room");
+  await Steps.capture(page, "Shelve the atlases");
   await page.locator("li.task .task-body").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
@@ -5066,7 +4926,7 @@ test("UX-115 a description shows its Markdown, and pressing it edits the text", 
   await notes.fill("**Loud** words");
   await notes.press("Control+Enter");
   await expect(shown).toHaveText(/^Loud words/);
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("z");
   await expect(notes).toHaveValue("Plain words");
 });
@@ -5074,13 +4934,13 @@ test("UX-115 a description shows its Markdown, and pressing it edits the text", 
 test("UX-116 search groups what it finds, and starts from what was open lately", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Quartz Cellar");
-  await capture(page, "Sweep the quartz @quartz-dust");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Quartz Cellar");
+  await Steps.capture(page, "Sweep the quartz @quartz-dust");
   await page.locator("li.task .task-body").click();
   await page.goto("/#/settings/general");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search" });
   const field = search.getByRole("textbox");
@@ -5129,10 +4989,10 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
 test("UX-117 what is picked for a new task is written in its title", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Apple Loft");
-  await newProject(page, "Cider Press Oil");
-  await newProject(page, "Cider Press");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Apple Loft");
+  await Steps.newProject(page, "Cider Press Oil");
+  await Steps.newProject(page, "Cider Press");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const line = dialog.getByRole("textbox", { name: "New Task" });
@@ -5146,7 +5006,7 @@ test("UX-117 what is picked for a new task is written in its title", async ({
     dialog.getByRole("button", { name: "Project: Cider Press", exact: true }),
   ).toBeVisible();
   // Another choice takes the place of the words, and typed words set the field.
-  await choose(dialog, "Project", "Apple Loft");
+  await Steps.choose(dialog, "Project", "Apple Loft");
   await expect(line).toHaveValue("#Apple Loft Oil the screw");
   await dialog.getByRole("button", { name: "Date", exact: true }).click();
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click();
@@ -5173,8 +5033,8 @@ test("UX-117 what is picked for a new task is written in its title", async ({
 test("UX-118 the fields of a new task stay on one row, with examples set apart", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Tide Tables");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Tide Tables");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const fields = dialog.getByRole("group", { name: "New Task Details" });
@@ -5192,7 +5052,9 @@ test("UX-118 the fields of a new task stay on one row, with examples set apart",
   expect(await rows()).toBe(1);
   // Everything is in the dialog, the way to Help too.
   const help = fields.getByRole("link", { name: "More Ways to Type" });
-  expect((await across(help)).end).toBeLessThan((await across(dialog)).end - 8);
+  expect((await Steps.across(help)).end).toBeLessThan(
+    (await Steps.across(dialog)).end - 8,
+  );
   // Values take the room of the examples, and then of the names.
   await page.keyboard.type(
     "Chart the bar every weekday 9:30am for 1h 30m {next friday} p2 ",
@@ -5214,8 +5076,12 @@ test("UX-118 the fields of a new task stay on one row, with examples set apart",
   );
   expect(new Set(tops).size).toBe(1);
   // The pin is beside the button that adds.
-  const pin = await across(dialog.getByRole("button", { name: "Keep Open" }));
-  const add = await across(dialog.getByRole("button", { name: "Add Task" }));
+  const pin = await Steps.across(
+    dialog.getByRole("button", { name: "Keep Open" }),
+  );
+  const add = await Steps.across(
+    dialog.getByRole("button", { name: "Add Task" }),
+  );
   expect(Math.abs(add.start - pin.end)).toBeLessThan(8);
 });
 
@@ -5223,8 +5089,8 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Knot Board");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Knot Board");
   await page.keyboard.press("n");
   const values = async (root: Locator): Promise<string[]> =>
     root
@@ -5262,14 +5128,14 @@ test("UX-119 sub-tasks change places before their task is added", async ({
     "Bowline",
     "Reef",
   ]);
-  await synced(page);
+  await Steps.synced(page);
 
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.getByRole("button", { name: "New Task" }).click();
   const panel = phone.getByRole("dialog", { name: "New Task" });
   await panel.getByRole("textbox", { name: "Sub-Task 1" }).fill("Over");
   await panel.getByRole("textbox", { name: "Sub-Task 2" }).fill("Under");
-  await carry(
+  await Finger.carry(
     phone,
     panel.getByRole("button", { name: "Move Sub-Task 2", exact: true }),
     panel.getByRole("textbox", { name: "Sub-Task 1" }),
@@ -5284,13 +5150,13 @@ test("UX-120 a section folds under its heading and stays folded", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Seed Drawers");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Seed Drawers");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Beans");
   await page.keyboard.press("Enter");
-  await capture(page, "Label the peas /Beans");
-  await capture(page, "Buy envelopes");
+  await Steps.capture(page, "Label the peas /Beans");
+  await Steps.capture(page, "Buy envelopes");
   const beans = page.getByRole("region", { name: "Beans" });
   await expect(beans.locator("li.task")).toHaveCount(1);
   const fold = beans.getByRole("button", { name: "Show Tasks in Beans" });
@@ -5299,10 +5165,10 @@ test("UX-120 a section folds under its heading and stays folded", async ({
   await expect(beans.locator("li.task")).toHaveCount(0);
   await expect(beans.locator(".count")).toHaveText("1");
   await expect(page.locator(".view li.task")).toHaveCount(1);
-  await synced(page);
+  await Steps.synced(page);
 
   // A finger opens it again on a phone, where it is folded too.
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.goto(page.url());
   const there = phone.getByRole("region", { name: "Beans" });
   await expect(there).toBeVisible();
@@ -5316,8 +5182,8 @@ test("UX-121 the account name opens what belongs to the account", async ({
   page,
   browser,
 }) => {
-  await signIn(page);
-  const { context, guest } = await invite(page, browser, "Bittern");
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Bittern");
   const name = guest.getByRole("button", { name: "Bittern" });
   await name.click();
   const menu = guest.getByRole("group", { name: "Account" });
@@ -5340,9 +5206,9 @@ test("UX-122 a description is written with lists that go on, buttons, and a prev
   page,
   browser,
 }) => {
-  await signIn(page);
-  await newProject(page, "Bake House");
-  await capture(page, "Bake the loaves");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Bake House");
+  await Steps.capture(page, "Bake the loaves");
   await page.locator("li.task .task-body").click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
@@ -5383,9 +5249,9 @@ test("UX-122 a description is written with lists that go on, buttons, and a prev
   await shown.getByRole("checkbox").first().click();
   await expect(shown.getByRole("checkbox").first()).toBeChecked();
   await expect(notes).toHaveCount(0);
-  await synced(page);
+  await Steps.synced(page);
 
-  const { phone, close } = await openPhone(browser);
+  const { phone, close } = await Doings.openPhone(browser);
   await phone.getByRole("button", { name: "New Task" }).click();
   const dialog = phone.getByRole("dialog", { name: "New Task" });
   const more = dialog.getByRole("textbox", { name: "New Description" });
@@ -5401,13 +5267,13 @@ test("UX-122 a description is written with lists that go on, buttons, and a prev
 test("UX-123 the arrows go through an open task, and Escape steps back out", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Rope Locker");
-  await capture(page, "Coil the lines");
-  await capture(page, "Whip the ends");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Rope Locker");
+  await Steps.capture(page, "Coil the lines");
+  await Steps.capture(page, "Whip the ends");
   const rows = page.locator(".view li.task");
   const panel = page.getByRole("complementary", { name: "Task Details" });
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("j");
   await page.keyboard.press("Enter");
   await expect(panel).toBeVisible();
@@ -5452,10 +5318,10 @@ test("UX-123 the arrows go through an open task, and Escape steps back out", asy
 });
 
 test("UX-124 Tab passes over the checkboxes of a list", async ({ page }) => {
-  await signIn(page);
-  await newProject(page, "Lamp Room");
-  await capture(page, "Trim the wick");
-  await capture(page, "Fill the lamp");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lamp Room");
+  await Steps.capture(page, "Trim the wick");
+  await Steps.capture(page, "Fill the lamp");
   await page.locator(".view li.task .task-body").first().focus();
   const seen: string[] = [];
   for (let step = 0; step < 4; step += 1) {
@@ -5475,11 +5341,14 @@ test("UX-124 Tab passes over the checkboxes of a list", async ({ page }) => {
 test("UX-125 a long list of choices shows a few and finds the rest", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Paint Shelf");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Paint Shelf");
   const names = Array.from({ length: 11 }, (_, at) => `hue${String(at + 10)}`);
-  await capture(page, `Sort the tins ${names.map((n) => `@${n}`).join(" ")}`);
-  await capture(page, "Shake the tins");
+  await Steps.capture(
+    page,
+    `Sort the tins ${names.map((n) => `@${n}`).join(" ")}`,
+  );
+  await Steps.capture(page, "Shake the tins");
   await page.locator("li.task .task-body").last().click();
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await panel.getByRole("button", { name: "Add Label" }).click();
@@ -5505,21 +5374,21 @@ test("UX-125 a long list of choices shows a few and finds the rest", async ({
 test("UX-126 the arrows stop at sections, and keys change the one they are at", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Sail Store");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Sail Store");
   for (const name of ["Jibs", "Mainsails"]) {
-    await more(page, "Add section");
+    await Steps.pressMore(page, "Add section");
     await page.getByRole("textbox", { name: "Add section" }).fill(name);
     await page.keyboard.press("Enter");
   }
-  await capture(page, "Sweep the floor");
-  await capture(page, "Patch the jib /Jibs");
+  await Steps.capture(page, "Sweep the floor");
+  await Steps.capture(page, "Patch the jib /Jibs");
   const rows = page.locator(".view li.task");
   await expect(rows).toHaveCount(2);
   const heading = (name: string): Locator =>
     page.locator(".view").getByRole("heading", { name });
   const names = page.locator(".view .heading-name");
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("ArrowDown");
   await expect(heading("No Section")).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -5569,7 +5438,7 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
   await expect(rows).toHaveCount(1);
   await page.keyboard.press("z");
   await expect(rows).toHaveCount(2);
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
@@ -5581,7 +5450,7 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
   await expect(names).toHaveText(["Headsails"]);
   await page.keyboard.press("z");
   await expect(names).toHaveText(["Mainsails", "Headsails"]);
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(heading("Headsails")).toBeFocused();
@@ -5600,7 +5469,7 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
     .selectOption("Table");
   await page.keyboard.press("Escape");
   await expect(page.locator(".task-table")).toBeVisible();
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
@@ -5617,20 +5486,20 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
 test("UX-127 one key opens the menu of whatever the keys are at", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Chart Table");
-  await more(page, "Add section");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Chart Table");
+  await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Tides");
   await page.keyboard.press("Enter");
-  await capture(page, "Fold the charts");
+  await Steps.capture(page, "Fold the charts");
   const rows = page.locator(".view li.task");
   await expect(rows).toHaveCount(1);
   const shut = async (title: "Task" | "Section" | "Place"): Promise<void> => {
-    await expect(menuOf(page, title)).toBeVisible();
+    await expect(Doings.menuOf(page, title)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(menuOf(page, title)).toHaveCount(0);
+    await expect(Doings.menuOf(page, title)).toHaveCount(0);
   };
-  await blur(page);
+  await Steps.blur(page);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   for (const key of [".", "Shift+F10", "ContextMenu"]) {
@@ -5669,29 +5538,186 @@ test("UX-127 one key opens the menu of whatever the keys are at", async ({
   await expect(panel.locator('[data-menu="task"] .menu-card')).toBeVisible();
 });
 
-/** Write a project's list as text, from its own page. */
-async function fillList(page: Page, text: string): Promise<void> {
-  await more(page, "Edit as text");
-  await page.getByRole("textbox", { name: "List as Text" }).fill(text);
-  await page.keyboard.press("Control+Enter");
-  await expect(page.getByRole("textbox", { name: "List as Text" })).toHaveCount(
-    0,
-  );
+/** Steps that several promises need. */
+class Doings {
+  /** A push subscription the page believes in; a test browser has no push service to ask. It runs in the page. */
+  static readonly fakePushManager = (): void => {
+    let current: object | null = null;
+    const endpoint = "https://push.example.com/e2e";
+    const subscription = {
+      endpoint,
+      toJSON: () => ({ endpoint, keys: { p256dh: "key", auth: "secret" } }),
+      unsubscribe: async () => {
+        current = null;
+        return Promise.resolve(true);
+      },
+    };
+    Object.assign(PushManager.prototype, {
+      subscribe: async () => {
+        current = subscription;
+        return Promise.resolve(subscription);
+      },
+      getSubscription: async () => Promise.resolve(current),
+    });
+  };
+
+  /** Change the task whose details are open as one line. */
+  static async editAsText(page: Page): Promise<void> {
+    await page.getByRole("button", { name: "More for This Task" }).click();
+    await page.getByRole("button", { name: "Edit as text" }).click();
+  }
+
+  /** Send a message through the test mail server, which listens next to Waymark. */
+  static async sendEmail(
+    to: string,
+    subject: string,
+    text: string,
+  ): Promise<void> {
+    const socket = connect(Steps.port(1), "127.0.0.1");
+    socket.setEncoding("utf8");
+    await new Promise<void>((resolve, reject) => {
+      socket.on("error", reject);
+      socket.on("data", (answer: string) => {
+        if (answer.includes("250 kept")) {
+          resolve();
+        }
+      });
+      socket.write(
+        [
+          "HELO test",
+          "MAIL FROM:<someone@example.com>",
+          `RCPT TO:<${to}>`,
+          "DATA",
+          `To: ${to}`,
+          `Subject: ${subject}`,
+          "",
+          text,
+          ".",
+          "",
+        ].join("\r\n"),
+      );
+    });
+    socket.destroy();
+  }
+
+  /** Drag onto a group as a person does: let go once the page shows where it will land. */
+  static async dragOver(
+    page: Page,
+    what: Locator,
+    group: Locator,
+  ): Promise<void> {
+    await what.hover();
+    await page.mouse.down();
+    await group.hover();
+    await expect(async () => {
+      await group.hover();
+      await expect(page.locator(".drop-end, .drop-before")).not.toHaveCount(0, {
+        timeout: 200,
+      });
+    }).toPass();
+    await page.mouse.up();
+  }
+
+  /** A phone: a narrow screen worked with a finger. */
+  static async openPhone(
+    browser: Browser,
+    account: {
+      readonly name: string;
+      readonly password: string;
+    } | null = Accounts.owner,
+  ): Promise<{ readonly phone: Page; readonly close: () => Promise<void> }> {
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 375, height: 740 },
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+    });
+    const phone = await context.newPage();
+    if (account !== null) {
+      await Accounts.signIn(phone, account);
+    }
+    return {
+      phone,
+      close: async () => {
+        await Steps.synced(phone);
+        await context.close();
+      },
+    };
+  }
+
+  /** Write a filter on the Manage page. */
+  static async newFilter(
+    page: Page,
+    name: string,
+    query: string,
+  ): Promise<void> {
+    await page.goto("/#/manage/filters");
+    const filters = page
+      .getByRole("main", { name: "Manage" })
+      .getByRole("region", { name: "Filters" });
+    await filters.getByRole("button", { name: "New Filter" }).click();
+    await filters.getByLabel("Filter Name").fill(name);
+    await filters.getByLabel("Query").fill(query);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  }
+
+  /** An open menu of something right-clicked or held. */
+  static menuOf(page: Page, name: "Task" | "Section" | "Place"): Locator {
+    return page.getByRole("group", { name, exact: true });
+  }
+
+  /** A list of the Manage page, and the names in it. */
+  static managed(
+    page: Page,
+    title: string,
+  ): { list: Locator; names: Locator; row: (name: string) => Locator } {
+    const list = page
+      .getByRole("main", { name: "Manage" })
+      .getByRole("region", { name: title });
+    return {
+      list,
+      names: list.locator(".manage-row > a"),
+      row: (name) => list.locator(".manage-row", { hasText: name }),
+    };
+  }
+
+  /** Look for new email, and give the task that a message became. */
+  static async mailed(page: Page, title: RegExp): Promise<Locator> {
+    await Steps.openSettings(page, "Integrations");
+    await page.getByRole("button", { name: "Check for Email Now" }).click();
+    await page.goto("/#/inbox");
+    await Steps.synced(page);
+    const row = page.locator("li.task", { hasText: title });
+    await expect(row).toHaveCount(1);
+    return row;
+  }
+
+  /** Write a project's list as text, from its own page. */
+  static async fillList(page: Page, text: string): Promise<void> {
+    await Steps.pressMore(page, "Edit as text");
+    await page.getByRole("textbox", { name: "List as Text" }).fill(text);
+    await page.keyboard.press("Control+Enter");
+    await expect(
+      page.getByRole("textbox", { name: "List as Text" }),
+    ).toHaveCount(0);
+  }
 }
 
 test("UX-128 Left and Right fold sections and sub-tasks, and so do buttons", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Kite Loft");
-  await fillList(
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Kite Loft");
+  await Doings.fillList(
     page,
     "Sweep the loft\n## Frames\nBend the spars\n  Soak them\n    Boil water\n  Clamp them\nGlue the joints",
   );
   const rows = page.locator(".view li.task");
   await expect(rows).toHaveCount(6);
   const frames = page.locator(".view").getByRole("heading", { name: "Frames" });
-  await blur(page);
+  await Steps.blur(page);
   for (let at = 0; at < 3; at += 1) {
     await page.keyboard.press("ArrowDown");
   }
@@ -5717,7 +5743,7 @@ test("UX-128 Left and Right fold sections and sub-tasks, and so do buttons", asy
     /selected/,
   );
   // It stays that way.
-  await synced(page);
+  await Steps.synced(page);
   await page.reload();
   await expect(rows).toHaveCount(3);
   const fold = page.getByRole("button", {
@@ -5732,9 +5758,9 @@ test("UX-128 Left and Right fold sections and sub-tasks, and so do buttons", asy
 test("UX-129 Everything shows projects with their sections, which fold and change in place", async ({
   page,
 }) => {
-  await signIn(page);
-  await newProject(page, "Boat Shed");
-  await fillList(page, "Order varnish\n## Hull\nSand the keel");
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Boat Shed");
+  await Doings.fillList(page, "Order varnish\n## Hull\nSand the keel");
   await page.getByRole("link", { name: "Everything", exact: true }).click();
   const region = (name: string): Locator =>
     page.locator(".view").getByRole("region", { name, exact: true });
@@ -5761,7 +5787,7 @@ test("UX-129 Everything shows projects with their sections, which fold and chang
   await page.keyboard.press("ArrowUp");
   await expect(project).toBeFocused();
   await page.keyboard.press(".");
-  await expect(menuOf(page, "Place")).toBeVisible();
+  await expect(Doings.menuOf(page, "Place")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(project).toBeFocused();
   await page.keyboard.press("ArrowLeft");
@@ -5807,7 +5833,7 @@ test("UX-129 Everything shows projects with their sections, which fold and chang
 test("UX-130 Page Down and Page Up go through search results by the page", async ({
   page,
 }) => {
-  await signIn(page);
+  await Accounts.signIn(page);
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Search" });
   await dialog.getByRole("textbox").fill("e");

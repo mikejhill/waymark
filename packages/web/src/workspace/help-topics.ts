@@ -7,101 +7,104 @@ export interface HelpTopic {
   readonly points: readonly string[];
 }
 
-/** What Waymark does, besides the task line, filters, and keys. */
-export const HELP_TOPICS: readonly HelpTopic[] = [
-  {
-    id: "tasks",
-    title: "Working with Tasks",
-    points: [
-      "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
-      "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
-      "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, to the list, and then the task closes.",
-      "Descriptions are written in Markdown: lists, checkboxes, links, bold, and more. Enter goes on with a list, Tab indents it, and Preview shows how it will look.",
-      "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
-      "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
-      "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
-      "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
-    ],
-  },
-  {
-    id: "organizing",
-    title: "Projects, Sections, and Labels",
-    points: [
-      "A project holds tasks and can have sections. It can also hold other projects: choose Add a project inside under More, or Inside to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
-      "Labels cut across projects. Press one in Manage to see every task that has it.",
-      "Manage has every project, filter, and label, one list at a time. Add, rename, and arrange them there, mark favorites with the star, or select several to favorite, archive, or delete them together. A box over each list puts it in the sidebar.",
-      "The library, in Manage, has finished and deleted tasks, history, and templates.",
-      "The headings in the sidebar fold away what is under them.",
-      "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
-      "The arrow before a heading hides its tasks, and the one at the end of a task its sub-tasks, for you alone. The up and down arrow keys stop at headings as well as tasks. Left and Right hide and show what is under the one you are at, and the . key opens its menu.",
-      "Pasting several lines where you add a task adds them all.",
-    ],
-  },
-  {
-    id: "text",
-    title: "Editing a List as Text",
-    points: [
-      "Edit as text, under More at the top of a project or the Inbox, shows the whole list as lines. What saving will do is listed under them first.",
-      "A line that starts with a number, such as [3], is already in the list. Reword it, indent it, or move it anywhere: it stays the same task, with its comments, files, and history.",
-      "A line without a number is a new task. When a line with a number is gone, its task goes to the Trash, along with what is under it.",
-      "## starts a section, > starts a line of the description of the task above, and two spaces or Tab make a sub-task. A colon has no meaning.",
-    ],
-  },
-  {
-    id: "views",
-    title: "Views and Layouts",
-    points: [
-      "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
-      "Drag a task to reorder it, or into another section, day, or column.",
-      "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
-      "The Inbox, Today, Upcoming, Everything, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
-    ],
-  },
-  {
-    id: "reminders",
-    title: "Reminders and Notifications",
-    points: [
-      "A task with a time reminds you 30 minutes before. Change that or turn it off in Settings, under Notifications.",
-      "That is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
-      "A reminder can be snoozed, and stays in the list until you dismiss it.",
-    ],
-  },
-  {
-    id: "sharing",
-    title: "Sharing and Teams",
-    points: [
-      "The owner of this server invites people in Settings, under People.",
-      "Share, at the top of a project, lets someone edit, comment, or only look.",
-      "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
-    ],
-  },
-  {
-    id: "more",
-    title: "Templates, History, and Progress",
-    points: [
-      "Templates start a project from a list you use often. Their dates count from the first day you choose.",
-      "History shows who did what and when, for everything or for one project or task.",
-      "Progress counts what you finish against goals, if you want it. It stays hidden until you turn it on: press Search and choose Progress.",
-    ],
-  },
-  {
-    id: "security",
-    title: "Your Account",
-    points: [
-      "Settings has a Security part: change your password, see every device that is signed in, and sign out the ones you no longer use.",
-      "Add a Recovery Email there, and a link that sets a new password can reach you when you forget yours. The owner of the server can make one for you, too.",
-      "Two-Step Sign-In, also there, asks for a code from an app on your phone each time you sign in.",
-      "Recent Activity lists sign-ins and wrong passwords. A sign-in from somewhere new is also sent to your other devices and your email address.",
-      "Making a token, webhook, calendar link, or invite asks for your password again if you have not given it lately.",
-    ],
-  },
-  {
-    id: "data",
-    title: "Your Data and Other Programs",
-    points: [
-      "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
-      "Your Data, in Settings, has an export of everything, imports from other task managers, and the server's daily backups.",
-      "Integrations, in Settings, has API tokens, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
-    ],
-  },
-];
+/** What the Help page explains. */
+export class HelpTopics {
+  /** What Waymark does, besides the task line, filters, and keys. */
+  static readonly all: readonly HelpTopic[] = [
+    {
+      id: "tasks",
+      title: "Working with Tasks",
+      points: [
+        "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
+        "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
+        "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, to the list, and then the task closes.",
+        "Descriptions are written in Markdown: lists, checkboxes, links, bold, and more. Enter goes on with a list, Tab indents it, and Preview shows how it will look.",
+        "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
+        "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
+        "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
+        "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
+      ],
+    },
+    {
+      id: "organizing",
+      title: "Projects, Sections, and Labels",
+      points: [
+        "A project holds tasks and can have sections. It can also hold other projects: choose Add a project inside under More, or Inside to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
+        "Labels cut across projects. Press one in Manage to see every task that has it.",
+        "Manage has every project, filter, and label, one list at a time. Add, rename, and arrange them there, mark favorites with the star, or select several to favorite, archive, or delete them together. A box over each list puts it in the sidebar.",
+        "The library, in Manage, has finished and deleted tasks, history, and templates.",
+        "The headings in the sidebar fold away what is under them.",
+        "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
+        "The arrow before a heading hides its tasks, and the one at the end of a task its sub-tasks, for you alone. The up and down arrow keys stop at headings as well as tasks. Left and Right hide and show what is under the one you are at, and the . key opens its menu.",
+        "Pasting several lines where you add a task adds them all.",
+      ],
+    },
+    {
+      id: "text",
+      title: "Editing a List as Text",
+      points: [
+        "Edit as text, under More at the top of a project or the Inbox, shows the whole list as lines. What saving will do is listed under them first.",
+        "A line that starts with a number, such as [3], is already in the list. Reword it, indent it, or move it anywhere: it stays the same task, with its comments, files, and history.",
+        "A line without a number is a new task. When a line with a number is gone, its task goes to the Trash, along with what is under it.",
+        "## starts a section, > starts a line of the description of the task above, and two spaces or Tab make a sub-task. A colon has no meaning.",
+      ],
+    },
+    {
+      id: "views",
+      title: "Views and Layouts",
+      points: [
+        "Display changes a view to a list, board, table, or calendar, and sets how it is grouped and sorted. Each view remembers its own.",
+        "Drag a task to reorder it, or into another section, day, or column.",
+        "In a calendar, drag a task to a time to plan it, pull its lower edge to make it longer, or press an hour to add one.",
+        "The Inbox, Today, Upcoming, Everything, a project, a label, or a filter can be the one Waymark opens to: choose Set as home under More, or pick one in Settings.",
+      ],
+    },
+    {
+      id: "reminders",
+      title: "Reminders and Notifications",
+      points: [
+        "A task with a time reminds you 30 minutes before. Change that or turn it off in Settings, under Notifications.",
+        "That is also where a device is set to get reminders while Waymark is closed, where email is turned on, and where a daily plan is set.",
+        "A reminder can be snoozed, and stays in the list until you dismiss it.",
+      ],
+    },
+    {
+      id: "sharing",
+      title: "Sharing and Teams",
+      points: [
+        "The owner of this server invites people in Settings, under People.",
+        "Share, at the top of a project, lets someone edit, comment, or only look.",
+        "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
+      ],
+    },
+    {
+      id: "more",
+      title: "Templates, History, and Progress",
+      points: [
+        "Templates start a project from a list you use often. Their dates count from the first day you choose.",
+        "History shows who did what and when, for everything or for one project or task.",
+        "Progress counts what you finish against goals, if you want it. It stays hidden until you turn it on: press Search and choose Progress.",
+      ],
+    },
+    {
+      id: "security",
+      title: "Your Account",
+      points: [
+        "Settings has a Security part: change your password, see every device that is signed in, and sign out the ones you no longer use.",
+        "Add a Recovery Email there, and a link that sets a new password can reach you when you forget yours. The owner of the server can make one for you, too.",
+        "Two-Step Sign-In, also there, asks for a code from an app on your phone each time you sign in.",
+        "Recent Activity lists sign-ins and wrong passwords. A sign-in from somewhere new is also sent to your other devices and your email address.",
+        "Making a token, webhook, calendar link, or invite asks for your password again if you have not given it lately.",
+      ],
+    },
+    {
+      id: "data",
+      title: "Your Data and Other Programs",
+      points: [
+        "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
+        "Your Data, in Settings, has an export of everything, imports from other task managers, and the server's daily backups.",
+        "Integrations, in Settings, has API tokens, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
+      ],
+    },
+  ];
+}

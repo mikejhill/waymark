@@ -2,7 +2,10 @@
 
 import type { KeyboardEvent } from "react";
 
-/** True for Ctrl or Cmd with Enter, which saves. */
-export function isSave(event: KeyboardEvent): boolean {
-  return event.key === "Enter" && (event.ctrlKey || event.metaKey);
+/** The key that saves. */
+export class SaveKey {
+  /** True for Ctrl or Cmd with Enter, which saves. */
+  static isPressed(event: KeyboardEvent): boolean {
+    return event.key === "Enter" && (event.ctrlKey || event.metaKey);
+  }
 }

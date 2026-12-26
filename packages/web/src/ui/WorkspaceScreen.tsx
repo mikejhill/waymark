@@ -1,0 +1,317 @@
+/** @file The signed-in screen: sidebar, view pane, task panel, palette, and the keyboard map (P5). */
+
+import type { WorkspaceState } from "@waymark/sync";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+
+import type { SessionUser } from "../sync/index.ts";
+import { Preferences, Routes, TeamActions } from "../workspace/index.ts";
+import { BulkBar } from "./BulkBar.tsx";
+import { CommandPalette } from "./CommandPalette.tsx";
+import { ContextMenu } from "./ContextMenu.tsx";
+import { ControllerContext, type Services } from "./Controller.tsx";
+import type { DataActions } from "./DataSettings.tsx";
+import { Drafts } from "./drafts.ts";
+import { Headings } from "./headings.ts";
+import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
+import { LeavingContext, useLeaving } from "./Leaving.tsx";
+import { useMadeController } from "./MadeController.tsx";
+import { MarkedTasks } from "./marked-tasks.ts";
+import { useMarked, useMarks } from "./Marks.tsx";
+import { MiddlePane } from "./MiddlePane.tsx";
+import { ReminderAlert } from "./Notifications.tsx";
+import { useOpenTask } from "./OpenTask.tsx";
+import { LostNotice, Toast } from "./Overlays.tsx";
+import type { Commands } from "./PaletteRows.tsx";
+import { usePointing } from "./Pointing.tsx";
+import { QuickAdd } from "./QuickAdd.tsx";
+import { useRecent } from "./RecentPlaces.tsx";
+import { useReminderClock } from "./ReminderClock.tsx";
+import type { ShellActions } from "./shortcut-actions.ts";
+import { ShortcutsList } from "./ShortcutsList.tsx";
+import { useShownTasks } from "./ShownTasks.tsx";
+import { Sidebar } from "./Sidebar.tsx";
+import { TaskPanel } from "./TaskPanel.tsx";
+import { AddedTeam } from "./TeamActions.tsx";
+import { useAccountLook } from "./Theme.tsx";
+import { useToasts } from "./Toasts.tsx";
+import { useViewRef } from "./ViewAddress.tsx";
+import { ViewPane } from "./ViewPane.tsx";
+import {
+  useEngine,
+  useNow,
+  useSyncStatus,
+  useWorkspaceState,
+} from "./WorkspaceStore.tsx";
+
+/** Workspace screen settings. */
+export interface WorkspaceScreenProps {
+  readonly user: SessionUser;
+  /** What the server can do for the screens. */
+  readonly services: Services;
+  /** Taking everything out, and putting it back. */
+  readonly data: DataActions;
+  /** Sign out; resolves to why not, or null when signed out. */
+  readonly onSignOut: () => Promise<string | null>;
+}
+
+/** What is open over the page, if anything. */
+type Overlay = "search" | "add" | "keys" | null;
+
+/** Open the chosen home view when the app starts without a view in the address. */
+function useHomeView(state: WorkspaceState): void {
+  const applied = useRef(false);
+  useEffect(() => {
+    if (applied.current || state.project.size === 0) {
+      return;
+    }
+    applied.current = true;
+    if (window.location.hash === "") {
+      window.location.replace(new Preferences(state).homeView());
+    }
+  }, [state]);
+}
+
+/** The signed-in screen. */
+export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
+  const engine = useEngine();
+  const { user, services, onSignOut } = props;
+  const state = useWorkspaceState();
+  const status = useSyncStatus();
+  const now = useNow();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Drawn when there is time, so that a long list does not hold up the pointer.
+  const point = useCallback((taskId: string) => {
+    Headings.leave();
+    startTransition(() => {
+      setSelectedId(taskId);
+    });
+  }, []);
+  const pointing = usePointing(point);
+  const marks = useMarks();
+  const { clear: clearMarks } = marks;
+  // What was chosen in one view is not meant in the next.
+  const leaveView = useCallback(() => {
+    pointing.clear();
+    setSelectedId(null);
+    clearMarks();
+  }, [pointing, clearMarks]);
+  const [viewRef, navigate] = useViewRef(leaveView);
+  const [drafts] = useState(() => new Drafts());
+  const opened = useOpenTask(pointing, drafts, setSelectedId);
+  const { openId, open, setAsText } = opened;
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const toasts = useToasts();
+  useHomeView(state);
+
+  const { leaving, leave, stop } = useLeaving();
+  const shown = useShownTasks(viewRef, state, leaving, now);
+  const { view, viewKey, display, stops, visible } = shown;
+  const [marked, readMarked] = useMarked(visible, marks.ids);
+  const markedIds = useMemo(
+    () => new Set(marked.map((task) => task.id)),
+    [marked],
+  );
+
+  const { controller, undo } = useMadeController({
+    user,
+    services,
+    drafts,
+    toasts,
+    leave,
+    stopLeaving: stop,
+    navigate,
+    openTask: open,
+    selectTask: setSelectedId,
+    toggleMark: marks.toggle,
+    marked: readMarked,
+  });
+  const { notify } = toasts;
+  const signOut = useCallback(() => {
+    void onSignOut().then((problem) => {
+      if (problem !== null) {
+        notify(problem);
+      }
+    });
+  }, [onSignOut, notify]);
+
+  const shell = useMemo<ShellActions>(
+    () => ({
+      undo,
+      addTask: () => {
+        setOverlay("add");
+      },
+      search: () => {
+        setOverlay("search");
+      },
+      listKeys: () => {
+        setOverlay("keys");
+      },
+    }),
+    [undo],
+  );
+  const closeOverlay = useCallback(() => {
+    setOverlay(null);
+  }, []);
+  const shortcuts = useShortcutActions(
+    {
+      pointing,
+      stops,
+      visible,
+      selected: MarkedTasks.selected(selectedId, visible, openId, state),
+      marked,
+      clearMarks,
+      controller,
+      openId,
+      setAsText,
+    },
+    shell,
+  );
+  const covered = overlay !== null;
+  useKeyboard(shortcuts, pointing, covered);
+  useReminderClock(controller);
+  useAccountLook(state, controller, status.state === "synced");
+  const recent = useRecent(user.id, viewRef, openId, overlay === "search");
+
+  // Another list starts afresh; a query edited in place is still the same one.
+  const listKey = viewRef.kind === "query" ? "query" : Routes.hashOf(viewRef);
+  const openTask = openId === null ? undefined : state.task.get(openId);
+  const commands: Commands = {
+    add: shell.addTask,
+    undo,
+    shortcuts: shell.listKeys,
+    team: () => {
+      const added = new TeamActions(controller.context()).addTeam("New Team");
+      if (controller.run(added, "Added a team; rename it above")) {
+        AddedTeam.open(controller, added);
+      }
+    },
+    signout: signOut,
+  };
+
+  return (
+    <ControllerContext.Provider value={controller}>
+      <div
+        className={`shell${openTask === undefined ? "" : " with-panel"}`}
+        inert={covered}
+      >
+        <Sidebar
+          state={state}
+          status={status}
+          current={viewRef}
+          now={now}
+          userName={user.name}
+          onAdd={shell.addTask}
+          onSearch={shell.search}
+          onShortcuts={shell.listKeys}
+          onSignOut={signOut}
+        />
+        <MiddlePane
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          data={props.data}
+          onSignOut={signOut}
+        >
+          <LeavingContext.Provider value={leaving}>
+            <ViewPane
+              key={listKey}
+              view={view}
+              viewRef={viewRef}
+              viewKey={viewKey}
+              display={display}
+              state={state}
+              now={now}
+              selectedId={selectedId}
+              marked={markedIds}
+              anchor={shown.anchor}
+              onTurn={shown.turn}
+            />
+          </LeavingContext.Provider>
+        </MiddlePane>
+        {openTask === undefined ? null : (
+          <div className="panel-frame">
+            <TaskPanel
+              key={openTask.id}
+              task={openTask}
+              state={state}
+              now={now}
+              selectedId={selectedId}
+              asText={opened.asTextId === openTask.id}
+              onAsText={(asText) => {
+                setAsText(asText ? openTask.id : null);
+              }}
+              onClose={() => {
+                open(null);
+              }}
+            />
+          </div>
+        )}
+      </div>
+      {marked.length === 0 ? null : (
+        <BulkBar
+          inert={covered}
+          marked={marked}
+          state={state}
+          onMarkAll={() => {
+            marks.set(visible.map((task) => task.id));
+          }}
+          onClear={clearMarks}
+        />
+      )}
+      <ContextMenu state={state} />
+      {overlay === "search" ? (
+        <CommandPalette
+          state={state}
+          commands={commands}
+          recent={recent}
+          navigate={navigate}
+          openTask={(id) => {
+            // The keys act on the task just found, not on one chosen before.
+            pointing.clear();
+            open(id);
+            clearMarks();
+          }}
+          onClose={closeOverlay}
+        />
+      ) : null}
+      {overlay === "add" ? (
+        <QuickAdd
+          view={view}
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          onClose={closeOverlay}
+        />
+      ) : null}
+      <ShortcutsList open={overlay === "keys"} onClose={closeOverlay} />
+      {viewRef.kind === "notifications" ? null : (
+        <ReminderAlert state={state} />
+      )}
+      {toasts.toast === null ? null : (
+        <Toast
+          key={toasts.toast.id}
+          toast={toasts.toast}
+          onUndo={() => {
+            toasts.dismiss();
+            undo();
+          }}
+          onDismiss={toasts.dismiss}
+        />
+      )}
+      <LostNotice
+        lost={status.lost}
+        onDismiss={() => {
+          engine.dismissLost();
+        }}
+      />
+    </ControllerContext.Provider>
+  );
+}

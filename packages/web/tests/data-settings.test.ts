@@ -2,12 +2,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { leftOut, sizeText, summaryText } from "../src/ui/data-settings.tsx";
+import { DataText } from "../src/ui/data-text.ts";
 
 describe("what an import added", () => {
   it("always names tasks and projects", () => {
     expect(
-      summaryText({
+      DataText.summary({
         tasks: 1,
         projects: 0,
         comments: 0,
@@ -20,7 +20,7 @@ describe("what an import added", () => {
 
   it("names comments and files when there are any", () => {
     expect(
-      summaryText({
+      DataText.summary({
         tasks: 12,
         projects: 1,
         comments: 2,
@@ -33,9 +33,11 @@ describe("what an import added", () => {
 
   it("names each file it could not read, and counts what it left out", () => {
     const added = { tasks: 0, projects: 0, comments: 0, files: 0 };
-    expect(leftOut({ ...added, skipped: 0, unread: [] })).toStrictEqual([]);
     expect(
-      leftOut({
+      DataText.leftOut({ ...added, skipped: 0, unread: [] }),
+    ).toStrictEqual([]);
+    expect(
+      DataText.leftOut({
         ...added,
         skipped: 1,
         unread: [{ name: "a.csv", reason: "No columns" }],
@@ -53,6 +55,6 @@ describe("sizes", () => {
     [200_000, "195 KB"],
     [5_000_000, "4.8 MB"],
   ])("show %d bytes as %s", (bytes, text) => {
-    expect(sizeText(bytes)).toBe(text);
+    expect(DataText.size(bytes)).toBe(text);
   });
 });

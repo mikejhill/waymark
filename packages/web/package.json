@@ -6,13 +6,14 @@
   "type": "module",
   "sideEffects": [
     "*.css",
-    "./src/main.tsx"
+    "./src/main.ts",
+    "./src/service-worker/main.ts"
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm run clean && vite build",
     "dev": "node --conditions=@waymark/source node_modules/vite/bin/vite.js --configLoader native",
-    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.tests.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
     "test": "vitest run --coverage",
     "e2e": "playwright test"

@@ -5,36 +5,19 @@ import type { Command } from "@waymark/sync";
 import type { LostChange } from "./lost-change.ts";
 import type { Saved, Snapshot, SnapshotStorage } from "./ports.ts";
 
-const DB_NAME = "waymark";
-const STORE = "kv";
-/** Where versions up to 0.8 kept one account's snapshot and queue together. */
-const OLD_KEY = "snapshot";
-
 /** Where an account's queued command is: by the order they were made in. */
 type QueueKey = [prefix: "queue", userId: string, order: number, id: string];
-
-/** Wrap an IndexedDB request in a promise. */
-async function done<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      reject(request.error ?? new Error("IndexedDB request failed"));
-    };
-  });
-}
-
-/** The keys of everything of one sort that an account has here. */
-function allOf(sort: "queue" | "lost", userId: string): IDBKeyRange {
-  return IDBKeyRange.bound([sort, userId], [sort, userId, []]);
-}
 
 /**
  * Keeps each account's copy of the server's data, and its queued commands one by one. Every
  * tab adds and removes only its own commands, so tabs do not overwrite each other's work.
  */
 export class IdbStorage implements SnapshotStorage {
+  static readonly #dbName = "waymark";
+  static readonly #store = "kv";
+  /** Where versions up to 0.8 kept one account's snapshot and queue together. */
+  static readonly #oldKey = "snapshot";
+
   #db: Promise<IDBDatabase> | null = null;
   readonly #keys = new Map<string, QueueKey>();
   #order = 0;
@@ -42,9 +25,9 @@ export class IdbStorage implements SnapshotStorage {
   /** Open the database once. */
   #open(): Promise<IDBDatabase> {
     this.#db ??= new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
+      const request = indexedDB.open(IdbStorage.#dbName, 1);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(STORE);
+        request.result.createObjectStore(IdbStorage.#store);
       };
       request.onsuccess = () => {
         resolve(request.result);
@@ -60,7 +43,7 @@ export class IdbStorage implements SnapshotStorage {
   async #write(work: (store: IDBObjectStore) => void): Promise<void> {
     const db = await this.#open();
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE, "readwrite");
+      const transaction = db.transaction(IdbStorage.#store, "readwrite");
       const fail = (): void => {
         reject(transaction.error ?? new Error("IndexedDB did not save"));
       };
@@ -69,8 +52,19 @@ export class IdbStorage implements SnapshotStorage {
       };
       transaction.onerror = fail;
       transaction.onabort = fail;
-      work(transaction.objectStore(STORE));
+      work(transaction.objectStore(IdbStorage.#store));
     });
+  }
+
+  /** A request for something that Waymark wrote, so its shape is trusted. */
+  static #typed<T>(request: IDBRequest): IDBRequest<T> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only this class writes to the store
+    return request as IDBRequest<T>;
+  }
+
+  /** Wait for something that Waymark wrote. */
+  static async #read<T>(request: IDBRequest): Promise<T> {
+    return IdbStorage.#done(IdbStorage.#typed<T>(request));
   }
 
   /** Read what an account has here; the app wrote it, so its shape is trusted. */
@@ -78,17 +72,19 @@ export class IdbStorage implements SnapshotStorage {
     try {
       await this.#moveOld(userId);
       const db = await this.#open();
-      const store = db.transaction(STORE, "readonly").objectStore(STORE);
-      const range = allOf("queue", userId);
+      const store = db
+        .transaction(IdbStorage.#store, "readonly")
+        .objectStore(IdbStorage.#store);
+      const range = IdbStorage.#allOf("queue", userId);
       const [snapshot, keys, commands, lost] = await Promise.all([
-        done(
-          store.get(["snapshot", userId]) as IDBRequest<Snapshot | undefined>,
+        IdbStorage.#read<Snapshot | undefined>(store.get(["snapshot", userId])),
+        IdbStorage.#read<QueueKey[]>(store.getAllKeys(range)),
+        IdbStorage.#read<Command[]>(store.getAll(range)),
+        IdbStorage.#read<LostChange[]>(
+          store.getAll(IdbStorage.#allOf("lost", userId)),
         ),
-        done(store.getAllKeys(range)),
-        done(store.getAll(range) as IDBRequest<Command[]>),
-        done(store.getAll(allOf("lost", userId)) as IDBRequest<LostChange[]>),
       ]);
-      for (const key of keys as QueueKey[]) {
+      for (const key of keys) {
         this.#keys.set(key[3], key);
         // New ones come after these, also when the clock was set back.
         this.#order = Math.max(this.#order, key[2]);
@@ -110,8 +106,12 @@ export class IdbStorage implements SnapshotStorage {
   /** Move what an earlier version kept, if it is this account's. */
   async #moveOld(userId: string): Promise<void> {
     const db = await this.#open();
-    const store = db.transaction(STORE, "readonly").objectStore(STORE);
-    const old = (await done(store.get(OLD_KEY))) as Saved | undefined;
+    const store = db
+      .transaction(IdbStorage.#store, "readonly")
+      .objectStore(IdbStorage.#store);
+    const old = await IdbStorage.#read<Saved | undefined>(
+      store.get(IdbStorage.#oldKey),
+    );
     if (old?.userId !== userId) {
       return;
     }
@@ -119,7 +119,7 @@ export class IdbStorage implements SnapshotStorage {
     await this.#write((kept) => {
       kept.put(snapshot, ["snapshot", userId]);
       this.#queue(kept, userId, pending);
-      kept.delete(OLD_KEY);
+      kept.delete(IdbStorage.#oldKey);
     });
   }
 
@@ -153,7 +153,7 @@ export class IdbStorage implements SnapshotStorage {
     const { userId, rev, epoch } = snapshot;
     await this.#write((store) => {
       const key = ["snapshot", userId];
-      const kept = store.get(key) as IDBRequest<Snapshot | undefined>;
+      const kept = IdbStorage.#typed<Snapshot | undefined>(store.get(key));
       kept.onsuccess = () => {
         // Another tab may have heard from the server since.
         const isNewer =
@@ -195,14 +195,33 @@ export class IdbStorage implements SnapshotStorage {
           : ["snapshot", userId],
       );
       if (userId === null) {
-        const old = store.get(OLD_KEY) as IDBRequest<Saved | undefined>;
+        const old = IdbStorage.#typed<Saved | undefined>(
+          store.get(IdbStorage.#oldKey),
+        );
         old.onsuccess = () => {
           if (old.result !== undefined) {
             this.#queue(store, old.result.userId, old.result.pending);
-            store.delete(OLD_KEY);
+            store.delete(IdbStorage.#oldKey);
           }
         };
       }
     });
+  }
+
+  /** Wrap an IndexedDB request in a promise. */
+  static async #done<T>(request: IDBRequest<T>): Promise<T> {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        reject(request.error ?? new Error("IndexedDB request failed"));
+      };
+    });
+  }
+
+  /** The keys of everything of one sort that an account has here. */
+  static #allOf(sort: "queue" | "lost", userId: string): IDBKeyRange {
+    return IDBKeyRange.bound([sort, userId], [sort, userId, []]);
   }
 }

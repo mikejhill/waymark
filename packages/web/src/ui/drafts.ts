@@ -20,25 +20,6 @@ export interface UnfinishedLine {
   readonly opened?: { readonly text: string; readonly description: string };
 }
 
-/** Whether nothing is typed in a line, its description, or its sub-tasks, or picked beside it. Emptying a task's own line is an edit. */
-export function isEmptyLine(line: UnfinishedLine): boolean {
-  return (
-    line.opened === undefined &&
-    line.text === "" &&
-    (line.description ?? "") === "" &&
-    Object.keys(line.picks ?? {}).length === 0 &&
-    (line.subTasks ?? []).every((subTask) => subTask.trim() === "")
-  );
-}
-
-/** Where the line of a task that is being edited as text is kept. */
-export function taskLineKey(taskId: string): string {
-  return `task-line/${taskId}`;
-}
-
-/** A line nobody has typed in. */
-export const NOTHING: UnfinishedLine = { text: "", disabled: [] };
-
 /** A list being written as text: where it goes is settled when it is opened, not when it is saved. */
 export interface UnfinishedText {
   /** Whether the text stands for tasks already there, or only adds some. */
@@ -59,17 +40,20 @@ export interface UnfinishedText {
 
 /** Keeps what was left in each add line until the app is closed. */
 export class Drafts {
+  /** A line nobody has typed in. */
+  static readonly nothing: UnfinishedLine = { text: "", disabled: [] };
+
   readonly #lines = new Map<string, UnfinishedLine>();
   readonly #texts = new Map<string, UnfinishedText>();
 
   /** What was left in a line; empty when nothing was. */
   of(key: string): UnfinishedLine {
-    return this.#lines.get(key) ?? NOTHING;
+    return this.#lines.get(key) ?? Drafts.nothing;
   }
 
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
-    if (isEmptyLine(line)) {
+    if (Drafts.isEmpty(line)) {
       this.#lines.delete(key);
     } else {
       this.#lines.set(key, line);
@@ -88,5 +72,20 @@ export class Drafts {
     } else {
       this.#texts.set(view, text);
     }
+  }
+  /** Whether nothing is typed in a line, its description, or its sub-tasks, or picked beside it. Emptying a task's own line is an edit. */
+  static isEmpty(line: UnfinishedLine): boolean {
+    return (
+      line.opened === undefined &&
+      line.text === "" &&
+      (line.description ?? "") === "" &&
+      Object.keys(line.picks ?? {}).length === 0 &&
+      (line.subTasks ?? []).every((subTask) => subTask.trim() === "")
+    );
+  }
+
+  /** Where the line of a task that is being edited as text is kept. */
+  static taskKey(taskId: string): string {
+    return `task-line/${taskId}`;
   }
 }

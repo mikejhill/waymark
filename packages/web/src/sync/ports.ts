@@ -1,11 +1,12 @@
 /** @file What the sync engine needs from the network and from local storage. */
 
-import type {
-  Attachment,
-  DayTally,
-  HistoryFilter,
-  HistoryPage,
-  Role,
+import {
+  AppError,
+  type Attachment,
+  type DayTally,
+  type HistoryFilter,
+  type HistoryPage,
+  type Role,
 } from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
@@ -193,10 +194,10 @@ export interface SendResult extends ChangeSet {
 }
 
 /** The network could not be reached; the engine retries later. */
-export class OfflineError extends Error {}
+export class OfflineError extends AppError {}
 
 /** The server answered with an error status. */
-export class ServerError extends Error {
+export class ServerError extends AppError {
   readonly status: number;
   readonly code: string;
 
@@ -220,8 +221,8 @@ export interface PushRegistration {
   readonly auth: string;
 }
 
-/** Talks to the Waymark API. */
-export interface Transport {
+/** Starts and ends sessions, and gets people back in. */
+export interface SignInApi {
   /** Who is signed in, and whether the server needs setup. Gives up after `patience` milliseconds. */
   session(patience: number): Promise<SessionInfo>;
   /** Whether the account of this tab is still the one that is signed in. */
@@ -242,34 +243,20 @@ export interface Transport {
   resetName(token: string): Promise<string>;
   /** Set a new password with a link. */
   resetPassword(token: string, password: string): Promise<void>;
-  /** Sign out. */
+  /** End the session on this device. */
   signOut(): Promise<void>;
+}
+
+/** Exchanges changes with the server. */
+export interface SyncApi {
   /** Fetch changes this device has not seen. */
   changes(seen: Seen): Promise<ChangeSet>;
   /** Send commands and fetch changes this device has not seen. */
   send(commands: readonly Command[], seen: Seen): Promise<SendResult>;
-  /** Store a file for a comment. */
-  upload(file: Blob, name: string): Promise<Attachment>;
-  /** The server's public key for push subscriptions. */
-  pushKey(): Promise<string>;
-  /** Send this account's reminders to a device. */
-  pushSubscribe(registration: PushRegistration): Promise<void>;
-  /** Go on sending to a device whose notifications are on; returns false when they are someone else's. */
-  pushRenew(registration: PushRegistration): Promise<boolean>;
-  /** Stop sending to a device. */
-  pushUnsubscribe(endpoint: string): Promise<void>;
-  /** Push a test message to the account's devices. */
-  pushTest(): Promise<void>;
-  /** Whether the server can send email. */
-  mailConfigured(): Promise<boolean>;
-  /** Email a test message to the account's address. */
-  mailTest(): Promise<void>;
-  /** Whether the account has a calendar feed link. */
-  feedActive(): Promise<boolean>;
-  /** Make a feed link, replacing any earlier one; returns its path. */
-  feedCreate(): Promise<string>;
-  /** Stop the feed link from working. */
-  feedRemove(): Promise<void>;
+}
+
+/** Keeps an account safe. */
+export interface AccountApi {
   /** The devices that are signed in, and what happened lately. */
   security(): Promise<SecurityReport>;
   /** Give the password again, before a step that needs it. */
@@ -284,8 +271,6 @@ export interface Transport {
   renewRecoveryCodes(): Promise<readonly string[]>;
   /** Stop asking for a code. */
   turnOffTwoStep(): Promise<void>;
-  /** Stop asking someone else for a code; only for the owner. */
-  turnOffTwoStepFor(id: string): Promise<void>;
   /** Send a code to an address that is to get links that set a new password. */
   proposeRecoveryEmail(address: string): Promise<void>;
   /** Give that code back; returns the address, which is in use from then on. */
@@ -296,6 +281,54 @@ export interface Transport {
   endSession(id: string): Promise<void>;
   /** Sign out everywhere else; returns how many devices that were. */
   endOtherSessions(): Promise<number>;
+}
+
+/** Works with the others who have an account. */
+export interface PeopleApi {
+  /** Everyone with an account. */
+  people(): Promise<readonly Person[]>;
+  /** Make an invite; returns its secret. */
+  invite(): Promise<string>;
+  /** Make a link that sets someone's password; returns its secret. */
+  makeReset(id: string): Promise<string>;
+  /** Remove a person and everything in their account. */
+  removePerson(id: string): Promise<void>;
+  /** Stop asking someone else for a code; only for the owner. */
+  turnOffTwoStepFor(id: string): Promise<void>;
+  /** Share a project with someone. */
+  addMember(projectId: string, userId: string, role: Role): Promise<void>;
+  /** Change someone's role in a project. */
+  setRole(projectId: string, userId: string, role: Role): Promise<void>;
+  /** Take a project away from someone, or leave it. */
+  removeMember(projectId: string, userId: string): Promise<void>;
+}
+
+/** Sends reminders to devices and by email. */
+export interface PushApi {
+  /** The server's public key for push subscriptions. */
+  pushKey(): Promise<string>;
+  /** Send this account's reminders to a device. */
+  pushSubscribe(registration: PushRegistration): Promise<void>;
+  /** Go on sending to a device whose notifications are on; returns false when they are someone else's. */
+  pushRenew(registration: PushRegistration): Promise<boolean>;
+  /** Stop sending to a device. */
+  pushUnsubscribe(endpoint: string): Promise<void>;
+  /** Push a test message to the account's devices. */
+  pushTest(): Promise<void>;
+  /** Whether the server can send email. */
+  mailConfigured(): Promise<boolean>;
+  /** Email a test message to the account's address. */
+  mailTest(): Promise<void>;
+}
+
+/** Connects other programs to an account. */
+export interface IntegrationApi {
+  /** Whether the account has a calendar feed link. */
+  feedActive(): Promise<boolean>;
+  /** Make a feed link, replacing any earlier one; returns its path. */
+  feedCreate(): Promise<string>;
+  /** Stop the feed link from working. */
+  feedRemove(): Promise<void>;
   /** The account's API tokens, oldest first. */
   tokens(): Promise<readonly ApiToken[]>;
   /** Make an API token that works for some days, or goes on; returns its secret. */
@@ -320,30 +353,33 @@ export interface Transport {
   createWebhook(url: string, topics: readonly string[]): Promise<string>;
   /** Remove a webhook, turn it back on, or post a test message to it. */
   webhookAction(id: string, action: WebhookAction): Promise<void>;
-  /** One page of the history. */
-  history(filter: HistoryFilter): Promise<HistoryPage>;
-  /** How many tasks the user completed, by day and project. */
-  completions(): Promise<readonly DayTally[]>;
-  /** Everyone with an account. */
-  people(): Promise<readonly Person[]>;
-  /** Make an invite; returns its secret. */
-  invite(): Promise<string>;
-  /** Make a link that sets someone's password; returns its secret. */
-  makeReset(id: string): Promise<string>;
-  /** Remove a person and everything in their account. */
-  removePerson(id: string): Promise<void>;
+}
+
+/** Moves files and records, and reads what was done. */
+export interface DataApi {
+  /** Store a file for a comment. */
+  upload(file: Blob, name: string): Promise<Attachment>;
   /** Add everything in an export to the account. */
   importArchive(file: File): Promise<ImportSummary>;
   /** The server's backups; only for the owner. */
   backups(): Promise<BackupReport>;
   /** Make a backup now; only for the owner. */
   makeBackup(): Promise<BackupReport>;
-  /** Share a project with someone. */
-  addMember(projectId: string, userId: string, role: Role): Promise<void>;
-  /** Change someone's role in a project. */
-  setRole(projectId: string, userId: string, role: Role): Promise<void>;
-  /** Take a project away from someone, or leave it. */
-  removeMember(projectId: string, userId: string): Promise<void>;
+  /** One page of the history. */
+  history(filter: HistoryFilter): Promise<HistoryPage>;
+  /** How many tasks the user completed, by day and project. */
+  completions(): Promise<readonly DayTally[]>;
+}
+
+/** Talks to the Waymark API. */
+export interface Transport {
+  readonly signIn: SignInApi;
+  readonly sync: SyncApi;
+  readonly account: AccountApi;
+  readonly people: PeopleApi;
+  readonly push: PushApi;
+  readonly integrations: IntegrationApi;
+  readonly data: DataApi;
 }
 
 /** The password was right, and the account also asks for a code: what to send that with. */

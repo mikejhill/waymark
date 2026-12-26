@@ -5,41 +5,39 @@ import { describe, expect, it } from "vitest";
 
 import {
   TaskLineActions,
-  bulkDue,
-  changeDue,
-  dateTextOf,
-  dueFromPhrase,
-  everFalls,
-  mayEndOn,
-  monthlyChoices,
-  repeating,
-  repeatText,
-  sameRepeat,
-  usualRepeats,
-  withFrequency,
+  BulkActions,
+  FieldActions,
+  DateFormats,
+  RepeatRules,
+  RepeatText,
 } from "../src/workspace/index.ts";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
-const TODAY = { year: 2026, month: 12, day: 18 };
-const FRIDAY = "2026-12-18";
+/** Reads and writes how often something repeats. */
+class Repeats {
+  static readonly today = { year: 2026, month: 12, day: 18 };
+  static readonly friday = "2026-12-18";
 
-/** The rule a phrase makes. */
-function typed(phrase: string): RecurrenceRule {
-  const rule = dueFromPhrase(new Workspace().context(), phrase)?.recurrence;
-  if (rule === null || rule === undefined) {
-    throw new Error(`${phrase} does not repeat`);
+  /** The rule a phrase makes. */
+  static typed(phrase: string): RecurrenceRule {
+    const rule = new FieldActions(new Workspace().context()).dueFromPhrase(
+      phrase,
+    )?.recurrence;
+    if (rule === null || rule === undefined) {
+      throw new Error(`${phrase} does not repeat`);
+    }
+    return rule;
   }
-  return rule;
-}
 
-/** How a rule reads. */
-function text(rule: RecurrenceRule): string {
-  return repeatText(rule, dateTextOf(new Workspace().state));
-}
+  /** How a rule reads. */
+  static text(rule: RecurrenceRule): string {
+    return RepeatText.of(rule, DateFormats.textOf(new Workspace().state));
+  }
 
-/** A date without a time or a repeat. */
-function on(date: string): Due {
-  return { date, time: null, recurrence: null, text: date };
+  /** A date without a time or a repeat. */
+  static on(date: string): Due {
+    return { date, time: null, recurrence: null, text: date };
+  }
 }
 
 describe("repeatText", () => {
@@ -54,13 +52,15 @@ describe("repeatText", () => {
     ["every! 2 days", "every 2 days, counted from when it is done"],
     ["every day until jun 1 2027", "every day until Jun 1, 2027"],
   ])("reads %s in full", (phrase, expected) => {
-    expect(text(typed(phrase))).toBe(expected);
+    expect(Repeats.text(Repeats.typed(phrase))).toBe(expected);
   });
 });
 
 describe("usualRepeats", () => {
   it("falls on the day the task is on", () => {
-    expect(usualRepeats(FRIDAY).map(text)).toStrictEqual([
+    expect(
+      RepeatRules.usual(Repeats.friday).map((rule) => Repeats.text(rule)),
+    ).toStrictEqual([
       "every day",
       "every weekday",
       "every week on Friday",
@@ -72,9 +72,9 @@ describe("usualRepeats", () => {
   it.each(["every day", "every weekday", "every friday", "every 18th"])(
     "knows what was typed: %s",
     (phrase) => {
-      const rule = typed(phrase);
-      const alike = usualRepeats(FRIDAY).filter((each) =>
-        sameRepeat(each, rule),
+      const rule = Repeats.typed(phrase);
+      const alike = RepeatRules.usual(Repeats.friday).filter((each) =>
+        RepeatRules.areSame(each, rule),
       );
       expect(alike).toHaveLength(1);
     },
@@ -83,30 +83,40 @@ describe("usualRepeats", () => {
 
 describe("repeating", () => {
   it("starts today when there is no date, and keeps the time there is", () => {
-    const [daily = null] = usualRepeats(FRIDAY);
-    expect(repeating(null, daily, TODAY)?.date).toBe(FRIDAY);
-    const timed = repeating(
-      { ...on("2026-12-20"), time: "09:00" },
+    const [daily = null] = RepeatRules.usual(Repeats.friday);
+    expect(RepeatRules.repeating(null, daily, Repeats.today)?.date).toBe(
+      Repeats.friday,
+    );
+    const timed = RepeatRules.repeating(
+      { ...Repeats.on("2026-12-20"), time: "09:00" },
       daily,
-      TODAY,
+      Repeats.today,
     );
     expect(timed).toMatchObject({ date: "2026-12-20", time: "09:00" });
   });
 
   it("begins on the first day the rule falls on", () => {
-    const weekdays = usualRepeats("2026-12-19")[1] ?? null;
+    const weekdays = RepeatRules.usual("2026-12-19")[1] ?? null;
     // December 19 is a Saturday.
-    expect(repeating(on("2026-12-19"), weekdays, TODAY)?.date).toBe(
-      "2026-12-21",
-    );
+    expect(
+      RepeatRules.repeating(Repeats.on("2026-12-19"), weekdays, Repeats.today)
+        ?.date,
+    ).toBe("2026-12-21");
   });
 
   it("changes nothing when it would end before it begins", () => {
-    const friday = withFrequency(null, "week", FRIDAY);
+    const friday = RepeatRules.withFrequency(null, "week", Repeats.friday);
     const mondays = { ...friday, weekdays: [1], until: "2026-12-19" } as const;
-    expect(everFalls(mondays, FRIDAY)).toBe(false);
-    expect(repeating(on(FRIDAY), mondays, TODAY)).toStrictEqual(on(FRIDAY));
-    expect(everFalls({ ...mondays, until: "2026-12-21" }, FRIDAY)).toBe(true);
+    expect(RepeatRules.everFalls(mondays, Repeats.friday)).toBe(false);
+    expect(
+      RepeatRules.repeating(Repeats.on(Repeats.friday), mondays, Repeats.today),
+    ).toStrictEqual(Repeats.on(Repeats.friday));
+    expect(
+      RepeatRules.everFalls(
+        { ...mondays, until: "2026-12-21" },
+        Repeats.friday,
+      ),
+    ).toBe(true);
   });
 
   it("is given to all of several tasks, or to none", () => {
@@ -116,16 +126,19 @@ describe("repeating", () => {
       "Dust the case jan 20 2031",
     ]) {
       ws.run(
-        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+        ),
       );
     }
     const tasks = [ws.task("Oil the hands"), ws.task("Dust the case")];
-    const daily = withFrequency(null, "day", "2031-01-05");
-    const until = (day: string): ReturnType<typeof bulkDue> =>
-      bulkDue(ws.context(), tasks, {
+    const daily = RepeatRules.withFrequency(null, "day", "2031-01-05");
+    const until = (day: string): ReturnType<BulkActions["setDue"]> =>
+      new BulkActions(ws.context()).setDue(tasks, {
         kind: "repeat",
         rule: { ...daily, until: day },
-        today: TODAY,
+        today: Repeats.today,
       });
     expect(until("2031-01-10")).toStrictEqual({
       ok: false,
@@ -135,32 +148,36 @@ describe("repeating", () => {
   });
 
   it("goes away without taking the date", () => {
-    const [daily = null] = usualRepeats(FRIDAY);
-    const due = repeating(on(FRIDAY), daily, TODAY);
-    expect(repeating(due, null, TODAY)).toMatchObject({
-      date: FRIDAY,
+    const [daily = null] = RepeatRules.usual(Repeats.friday);
+    const due = RepeatRules.repeating(
+      Repeats.on(Repeats.friday),
+      daily,
+      Repeats.today,
+    );
+    expect(RepeatRules.repeating(due, null, Repeats.today)).toMatchObject({
+      date: Repeats.friday,
       recurrence: null,
     });
-    expect(repeating(null, null, TODAY)).toBeNull();
+    expect(RepeatRules.repeating(null, null, Repeats.today)).toBeNull();
   });
 });
 
 describe("a rule of one's own", () => {
   it("keeps its gap and end when its unit changes, and takes its days from the date", () => {
-    const rule = { ...typed("every 2 weeks"), until: "2027-06-01" };
-    expect(text(withFrequency(rule, "month", FRIDAY))).toBe(
-      "every 2 months on the 18th until Jun 1, 2027",
-    );
+    const rule = { ...Repeats.typed("every 2 weeks"), until: "2027-06-01" };
+    expect(
+      Repeats.text(RepeatRules.withFrequency(rule, "month", Repeats.friday)),
+    ).toBe("every 2 months on the 18th until Jun 1, 2027");
   });
 
   it("offers the fifth weekday of a month as the last", () => {
-    const [, weekday] = monthlyChoices(Dates.parse("2026-12-30"));
+    const [, weekday] = RepeatRules.monthlyChoices(Dates.parse("2026-12-30"));
     expect(weekday?.nthWeekday).toStrictEqual({ n: -1, weekday: 3 });
   });
 
   it("cannot end before it starts", () => {
-    expect(mayEndOn(FRIDAY, FRIDAY)).toBe(true);
-    expect(mayEndOn("0002-06-01", FRIDAY)).toBe(false);
+    expect(RepeatRules.mayEndOn(Repeats.friday, Repeats.friday)).toBe(true);
+    expect(RepeatRules.mayEndOn("0002-06-01", Repeats.friday)).toBe(false);
   });
 });
 
@@ -170,14 +187,20 @@ describe("changeDue with a repeat", () => {
     ws.run(
       new TaskLineActions(ws.context()).add(
         ws.draft("Feed the cat"),
-        NO_DEFAULTS,
+        Workspaces.noDefaults,
       ),
     );
-    const [daily = null] = usualRepeats(FRIDAY);
-    const change = { kind: "repeat", rule: daily, today: TODAY } as const;
-    ws.run(changeDue(ws.context(), ws.task("Feed the cat"), change));
+    const [daily = null] = RepeatRules.usual(Repeats.friday);
+    const change = {
+      kind: "repeat",
+      rule: daily,
+      today: Repeats.today,
+    } as const;
+    ws.run(
+      new FieldActions(ws.context()).changeDue(ws.task("Feed the cat"), change),
+    );
     expect(ws.task("Feed the cat").due).toMatchObject({
-      date: FRIDAY,
+      date: Repeats.friday,
       recurrence: { frequency: "day" },
     });
   });

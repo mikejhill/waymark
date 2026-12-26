@@ -8,71 +8,84 @@ import {
   TaskActions,
   TaskLineActions,
   EntityActions,
-  arrange,
-  completedFor,
+  Arranger,
+  CompletedTasks,
   DEFAULT_DISPLAY,
-  displayOf,
+  Displays,
   ReadingContexts,
-  resolveView,
-  setDisplay,
-  viewKey,
+  ViewResolver,
+  SettingActions,
   type DisplayOptions,
   type ResolvedView,
   type ViewRef,
 } from "../src/workspace/index.ts";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
-/** Group titles with their task titles. */
-function outline(view: ResolvedView): [string | null, string[]][] {
-  return view.groups.map((group) => [
-    group.title,
-    group.nodes.map((node) => node.task.title),
-  ]);
-}
+/** Fills a workspace, and arranges its views. */
+class Arranged {
+  static readonly all: ViewRef = { kind: "query", query: "all" };
 
-/** A workspace with tasks over dates, priorities, projects, and labels. */
-function seeded(): Workspace {
-  const ws = new Workspace();
-  ws.run(new ProjectActions(ws.context()).add("Home", null));
-  for (const line of [
-    "Pay bill yesterday p2",
-    "Call bank today p1 @phone",
-    "Buy paint friday #Home @errands @phone",
-    "Someday idea",
-  ]) {
-    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
+  /** Group titles with their task titles. */
+  static outline(view: ResolvedView): [string | null, string[]][] {
+    return view.groups.map((group) => [
+      group.title,
+      group.nodes.map((node) => node.task.title),
+    ]);
   }
-  return ws;
-}
 
-/** Resolve and arrange a view with options. */
-function shown(
-  ws: Workspace,
-  ref: ViewRef,
-  options: Partial<DisplayOptions>,
-): ResolvedView {
-  const display = { ...DEFAULT_DISPLAY, ...options };
-  return arrange(
-    resolveView(ws.state, ref, ws.now),
-    display,
-    display.showCompleted ? completedFor(ws.state, ref, ws.now) : [],
-    { state: ws.state, today: new ReadingContexts(ws.state).localDate(ws.now) },
-  );
-}
+  /** A workspace with tasks over dates, priorities, projects, and labels. */
+  static seeded(): Workspace {
+    const ws = new Workspace();
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
+    for (const line of [
+      "Pay bill yesterday p2",
+      "Call bank today p1 @phone",
+      "Buy paint friday #Home @errands @phone",
+      "Someday idea",
+    ]) {
+      ws.run(
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+        ),
+      );
+    }
+    return ws;
+  }
 
-const ALL: ViewRef = { kind: "query", query: "all" };
+  /** Resolve and arrange a view with options. */
+  static shown(
+    ws: Workspace,
+    ref: ViewRef,
+    options: Partial<DisplayOptions>,
+  ): ResolvedView {
+    const display = { ...DEFAULT_DISPLAY, ...options };
+    return new Arranger({
+      state: ws.state,
+      today: new ReadingContexts(ws.state).localDate(ws.now),
+    }).arrange(
+      new ViewResolver(ws.state).resolve(ref, ws.now),
+      display,
+      display.showCompleted ? new CompletedTasks(ws.state).of(ref, ws.now) : [],
+    );
+  }
+}
 
 describe("arrange", () => {
   it("keeps the view's own groups and order by default", () => {
-    const ws = seeded();
+    const ws = Arranged.seeded();
     const ref: ViewRef = { kind: "builtin", id: "today" };
-    expect(outline(shown(ws, ref, {}))).toStrictEqual(
-      outline(resolveView(ws.state, ref, ws.now)),
+    expect(Arranged.outline(Arranged.shown(ws, ref, {}))).toStrictEqual(
+      Arranged.outline(new ViewResolver(ws.state).resolve(ref, ws.now)),
     );
   });
 
   it("groups by date with overdue first and undated tasks last", () => {
-    expect(outline(shown(seeded(), ALL, { grouping: "date" }))).toStrictEqual([
+    expect(
+      Arranged.outline(
+        Arranged.shown(Arranged.seeded(), Arranged.all, { grouping: "date" }),
+      ),
+    ).toStrictEqual([
       ["Overdue", ["Pay bill"]],
       ["Today · Thurs, Dec 17", ["Call bank"]],
       ["Tomorrow · Fri, Dec 18", ["Buy paint"]],
@@ -82,15 +95,21 @@ describe("arrange", () => {
 
   it("groups by priority, most urgent first", () => {
     expect(
-      outline(shown(seeded(), ALL, { grouping: "priority" })).map(
-        ([title]) => title,
-      ),
+      Arranged.outline(
+        Arranged.shown(Arranged.seeded(), Arranged.all, {
+          grouping: "priority",
+        }),
+      ).map(([title]) => title),
     ).toStrictEqual(["Priority 1", "Priority 2", "Priority 4"]);
   });
 
   it("groups by project with the Inbox first", () => {
     expect(
-      outline(shown(seeded(), ALL, { grouping: "project" })),
+      Arranged.outline(
+        Arranged.shown(Arranged.seeded(), Arranged.all, {
+          grouping: "project",
+        }),
+      ),
     ).toStrictEqual([
       ["Inbox", ["Pay bill", "Call bank", "Someday idea"]],
       ["Home", ["Buy paint"]],
@@ -98,7 +117,11 @@ describe("arrange", () => {
   });
 
   it("lists a task under each of its labels, and unlabeled tasks last", () => {
-    expect(outline(shown(seeded(), ALL, { grouping: "label" }))).toStrictEqual([
+    expect(
+      Arranged.outline(
+        Arranged.shown(Arranged.seeded(), Arranged.all, { grouping: "label" }),
+      ),
+    ).toStrictEqual([
       ["@errands", ["Buy paint"]],
       ["@phone", ["Call bank", "Buy paint"]],
       ["No Label", ["Pay bill", "Someday idea"]],
@@ -106,21 +129,24 @@ describe("arrange", () => {
   });
 
   it("puts everything in one group when grouping is none", () => {
-    const view = shown(
-      seeded(),
+    const view = Arranged.shown(
+      Arranged.seeded(),
       { kind: "builtin", id: "today" },
       {
         grouping: "none",
       },
     );
-    expect(outline(view)).toStrictEqual([[null, ["Pay bill", "Call bank"]]]);
+    expect(Arranged.outline(view)).toStrictEqual([
+      [null, ["Pay bill", "Call bank"]],
+    ]);
   });
 
   it("sorts by name, in either direction", () => {
     const names = (descending: boolean): string[] =>
-      shown(seeded(), ALL, { sorting: "name", descending }).groups.flatMap(
-        (group) => group.nodes.map((node) => node.task.title),
-      );
+      Arranged.shown(Arranged.seeded(), Arranged.all, {
+        sorting: "name",
+        descending,
+      }).groups.flatMap((group) => group.nodes.map((node) => node.task.title));
     expect(names(false)).toStrictEqual([
       "Buy paint",
       "Call bank",
@@ -131,26 +157,30 @@ describe("arrange", () => {
   });
 
   it("adds a Completed group, newest first, only when asked", () => {
-    const ws = seeded();
+    const ws = Arranged.seeded();
     ws.run(
       new TaskActions(ws.context()).toggleComplete(ws.task("Someday idea")),
     );
     const inbox: ViewRef = { kind: "builtin", id: "inbox" };
-    expect(outline(shown(ws, inbox, {})).at(-1)?.[0]).not.toBe("Completed");
     expect(
-      outline(shown(ws, inbox, { showCompleted: true })).at(-1),
+      Arranged.outline(Arranged.shown(ws, inbox, {})).at(-1)?.[0],
+    ).not.toBe("Completed");
+    expect(
+      Arranged.outline(Arranged.shown(ws, inbox, { showCompleted: true })).at(
+        -1,
+      ),
     ).toStrictEqual(["Completed", ["Someday idea"]]);
   });
 });
 
 describe("completedFor", () => {
   it("finds completed tasks for project, query, label, and saved views", () => {
-    const ws = seeded();
+    const ws = Arranged.seeded();
     ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Buy paint")));
     ws.run(new EntityActions(ws.context()).addView("Errands", "@errands"));
     const savedId = [...ws.state.view.keys()][0] ?? "";
     const titles = (ref: ViewRef): string[] =>
-      completedFor(ws.state, ref, ws.now).map((task) => task.title);
+      new CompletedTasks(ws.state).of(ref, ws.now).map((task) => task.title);
     expect(titles({ kind: "project", id: ws.projectId("Home") })).toStrictEqual(
       ["Buy paint"],
     );
@@ -167,11 +197,14 @@ describe("completedFor", () => {
 
 describe("Completed view", () => {
   it("lists completed tasks by the day they were completed", () => {
-    const ws = seeded();
+    const ws = Arranged.seeded();
     ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Call bank")));
-    const view = resolveView(ws.state, { kind: "completed" }, ws.now);
+    const view = new ViewResolver(ws.state).resolve(
+      { kind: "completed" },
+      ws.now,
+    );
     expect(view.title).toBe("Completed");
-    expect(outline(view)).toStrictEqual([
+    expect(Arranged.outline(view)).toStrictEqual([
       ["Today · Thurs, Dec 17", ["Call bank"]],
     ]);
   });
@@ -179,38 +212,50 @@ describe("Completed view", () => {
 
 describe("display settings", () => {
   it("names the key each view saves under, and none for ad hoc views", () => {
-    const ws = seeded();
+    const ws = Arranged.seeded();
     ws.run(new LabelNames(ws.context()).add("solo"));
     const labelId =
       [...ws.state.label.values()].find((label) => label.name === "solo")?.id ??
       "";
-    expect(viewKey(ws.state, { kind: "builtin", id: "today" })).toBe("today");
-    expect(viewKey(ws.state, { kind: "project", id: "p1" })).toBe("project/p1");
-    expect(viewKey(ws.state, { kind: "saved", id: "v1" })).toBe("view/v1");
-    expect(viewKey(ws.state, { kind: "label", name: "solo" })).toBe(
+    expect(new Displays(ws.state).keyOf({ kind: "builtin", id: "today" })).toBe(
+      "today",
+    );
+    expect(new Displays(ws.state).keyOf({ kind: "project", id: "p1" })).toBe(
+      "project/p1",
+    );
+    expect(new Displays(ws.state).keyOf({ kind: "saved", id: "v1" })).toBe(
+      "view/v1",
+    );
+    expect(new Displays(ws.state).keyOf({ kind: "label", name: "solo" })).toBe(
       `label/${labelId}`,
     );
-    expect(viewKey(ws.state, { kind: "label", name: "missing" })).toBeNull();
-    expect(viewKey(ws.state, ALL)).toBeNull();
-    expect(viewKey(ws.state, { kind: "completed" })).toBeNull();
+    expect(
+      new Displays(ws.state).keyOf({ kind: "label", name: "missing" }),
+    ).toBeNull();
+    expect(new Displays(ws.state).keyOf(Arranged.all)).toBeNull();
+    expect(new Displays(ws.state).keyOf({ kind: "completed" })).toBeNull();
   });
 
   it("saves options on first change and updates them after", () => {
-    const ws = seeded();
-    expect(displayOf(ws.state, "today")).toStrictEqual(DEFAULT_DISPLAY);
+    const ws = Arranged.seeded();
+    expect(new Displays(ws.state).of("today")).toStrictEqual(DEFAULT_DISPLAY);
     const first = ws.run(
-      setDisplay(ws.context(), "today", { grouping: "label" }),
+      new SettingActions(ws.context()).setDisplay("today", {
+        grouping: "label",
+      }),
     );
     expect(first[0]?.type).toBe("put");
     const second = ws.run(
-      setDisplay(ws.context(), "today", { showCompleted: true }),
+      new SettingActions(ws.context()).setDisplay("today", {
+        showCompleted: true,
+      }),
     );
     expect(second[0]?.type).toBe("update");
-    expect(displayOf(ws.state, "today")).toStrictEqual({
+    expect(new Displays(ws.state).of("today")).toStrictEqual({
       ...DEFAULT_DISPLAY,
       grouping: "label",
       showCompleted: true,
     });
-    expect(displayOf(ws.state, null)).toStrictEqual(DEFAULT_DISPLAY);
+    expect(new Displays(ws.state).of(null)).toStrictEqual(DEFAULT_DISPLAY);
   });
 });

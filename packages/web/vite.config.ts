@@ -15,56 +15,70 @@ import { ConfigReader } from "../server/src/shared/config.ts";
 import { TlsFiles } from "../server/src/tls/index.ts";
 import metadata from "./package.json" with { type: "json" };
 
-/** Serve the dev app like the API server `pnpm dev` starts: over HTTPS, unless plain HTTP is asked for. */
-function devServer(): ServerOptions {
-  const { tls, port } = ConfigReader.read(
-    process.env,
-    path.resolve(import.meta.dirname, "..", "server"),
-  );
-  const pair =
-    tls === null ? null : new TlsFiles(tls, new SystemClock()).load();
-  const api: ProxyOptions = {
-    target: `${pair === null ? "http" : "https"}://localhost:${String(port)}`,
-    ...(pair === null ? {} : { ca: pair.cert }),
-  };
-  return {
-    port: 5173,
-    ...(pair === null ? {} : { https: { cert: pair.cert, key: pair.key } }),
-    proxy: { "/api": api, "/feeds": api },
-  };
-}
+/** The parts of the build that Vite has no setting for. */
+class WebBuild {
+  /** Serve the dev app like the API server `pnpm dev` starts: over HTTPS, unless plain HTTP is asked for. */
+  static devServer(env: NodeJS.ProcessEnv): ServerOptions {
+    const { tls, port } = ConfigReader.read(
+      env,
+      path.resolve(import.meta.dirname, "..", "server"),
+    );
+    const pair =
+      tls === null ? null : new TlsFiles(tls, new SystemClock()).load();
+    const api: ProxyOptions = {
+      target: `${pair === null ? "http" : "https"}://localhost:${String(port)}`,
+      ...(pair === null ? {} : { ca: pair.cert }),
+    };
+    return {
+      port: 5173,
+      ...(pair === null ? {} : { https: { cert: pair.cert, key: pair.key } }),
+      proxy: { "/api": api, "/feeds": api },
+    };
+  }
 
-/**
- * Name the files that come later in the page, so the browser gets them when it has time, and
- * the service worker, which keeps all a page names, has them without a connection.
- */
-function nameLaterFiles(): Plugin {
-  return {
-    name: "waymark-later-files",
-    transformIndexHtml: {
-      order: "post",
-      handler: (_html, { bundle }) =>
-        Object.values(bundle ?? {})
-          .filter((file) => file.type === "chunk" && file.isDynamicEntry)
-          .flatMap((file) => [
-            file.fileName,
-            ...(file.type === "chunk"
-              ? (file.viteMetadata?.importedCss ?? [])
-              : []),
-          ])
-          .map((fileName) => ({
-            tag: "link",
-            attrs: { rel: "prefetch", href: `/${fileName}` },
-            injectTo: "head" as const,
-          })),
-    },
-  };
+  /**
+   * Name the files that come later in the page, so the browser gets them when it has time, and
+   * the service worker, which keeps all a page names, has them without a connection.
+   */
+  static nameLaterFiles(): Plugin {
+    return {
+      name: "waymark-later-files",
+      transformIndexHtml: {
+        order: "post",
+        handler: (_html, { bundle }) =>
+          Object.values(bundle ?? {})
+            .filter((file) => file.type === "chunk" && file.isDynamicEntry)
+            .flatMap((file) => [
+              file.fileName,
+              ...(file.type === "chunk"
+                ? (file.viteMetadata?.importedCss ?? [])
+                : []),
+            ])
+            .map((fileName) => ({
+              tag: "link",
+              attrs: { rel: "prefetch", href: `/${fileName}` },
+              injectTo: "head" as const,
+            })),
+      },
+    };
+  }
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), nameLaterFiles()],
+  plugins: [react(), WebBuild.nameLaterFiles()],
   define: { "import.meta.env.APP_VERSION": JSON.stringify(metadata.version) },
   resolve: { conditions: ["@waymark/source"] },
-  ...(command === "serve" ? { server: devServer() } : {}),
-  build: { sourcemap: true, target: "es2022" },
+  ...(command === "serve" ? { server: WebBuild.devServer(process.env) } : {}),
+  build: {
+    sourcemap: true,
+    target: "es2022",
+    rolldownOptions: {
+      input: { index: "index.html", sw: "src/service-worker/main.ts" },
+      // A browser finds a new version of the worker by its address, which therefore stays the same.
+      output: {
+        entryFileNames: ({ name }) =>
+          name === "sw" ? "sw.js" : "assets/[name]-[hash].js",
+      },
+    },
+  },
 }));

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mayHoldMarkdown, plainFirstLine } from "../src/workspace/index.ts";
+import { PlainMarkdown } from "../src/workspace/index.ts";
 
 describe("mayHoldMarkdown", () => {
   it.each([
@@ -17,13 +17,13 @@ describe("mayHoldMarkdown", () => {
     "| a | b |",
     "above\n---\nbelow",
   ])("sees it in %j", (text) => {
-    expect(mayHoldMarkdown(text)).toBe(true);
+    expect(PlainMarkdown.mayHold(text)).toBe(true);
   });
 
   it.each(["", "Call Sam at 9, room 12.", "One\nTwo\n\nThree - four", "#5"])(
     "leaves %j as it is",
     (text) => {
-      expect(mayHoldMarkdown(text)).toBe(false);
+      expect(PlainMarkdown.mayHold(text)).toBe(false);
     },
   );
 });
@@ -38,7 +38,7 @@ describe("plainFirstLine", () => {
     ["---\nAfter a line", "After a line"],
     ["***", ""],
   ])("reads %j as %j", (text, line) => {
-    expect(plainFirstLine(text)).toBe(line);
+    expect(PlainMarkdown.firstLine(text)).toBe(line);
   });
 
   it.each(["[", "*a", "_a", "`", "\n", " "])(
@@ -48,8 +48,8 @@ describe("plainFirstLine", () => {
       // with room for a slow machine.
       const text = part.repeat(64_000 / part.length);
       const begin = performance.now();
-      plainFirstLine(text);
-      mayHoldMarkdown(text);
+      PlainMarkdown.firstLine(text);
+      PlainMarkdown.mayHold(text);
       expect(performance.now() - begin).toBeLessThan(500);
     },
   );

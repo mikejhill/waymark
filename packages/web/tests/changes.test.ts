@@ -2,9 +2,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { releasesOf } from "../src/workspace/index.ts";
+import { Changelog } from "../src/workspace/index.ts";
 
-const CHANGELOG = `# Changelog
+/** A changelog as the releases write it. */
+class Releases {
+  static readonly text = `# Changelog
 
 ## [1.2.0](https://example.test/compare/v1.1.0...v1.2.0) (2026-12-22)
 
@@ -24,10 +26,11 @@ const CHANGELOG = `# Changelog
 
 * start
 `;
+}
 
 describe("releasesOf", () => {
   it("reads each version, its day, and its changes without their links", () => {
-    expect(releasesOf(CHANGELOG)).toStrictEqual([
+    expect(Changelog.releasesOf(Releases.text)).toStrictEqual([
       {
         version: "1.2.0",
         date: "2026-12-22",
@@ -48,6 +51,6 @@ describe("releasesOf", () => {
   });
 
   it("finds nothing in a file without versions", () => {
-    expect(releasesOf("# Changelog")).toStrictEqual([]);
+    expect(Changelog.releasesOf("# Changelog")).toStrictEqual([]);
   });
 });

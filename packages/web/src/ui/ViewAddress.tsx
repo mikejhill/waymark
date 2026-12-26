@@ -1,0 +1,114 @@
+/** @file What is on the screen, kept in the address and in the browser's history. */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Routes, type ViewRef } from "../workspace/index.ts";
+import { TaskEntries } from "./task-entries.ts";
+
+/**
+ * The current view, kept in the URL hash.
+ * @param onLeave - Told when another view comes, also through a link or the browser's history;
+ * always the same function.
+ */
+export function useViewRef(
+  onLeave: () => void,
+): [ViewRef, (ref: ViewRef) => void] {
+  const [ref, setRef] = useState(() => Routes.viewOf(window.location.hash));
+  const shown = useRef(Routes.hashOf(ref));
+  const show = useCallback(
+    (next: ViewRef) => {
+      if (Routes.hashOf(next) !== shown.current) {
+        shown.current = Routes.hashOf(next);
+        onLeave();
+      }
+      setRef(next);
+    },
+    [onLeave],
+  );
+  useEffect(() => {
+    const onHash = (): void => {
+      show(Routes.viewOf(window.location.hash));
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, [show]);
+  const navigate = useCallback(
+    (next: ViewRef) => {
+      window.location.hash = Routes.hashOf(next);
+      show(next);
+    },
+    [show],
+  );
+  return [ref, navigate];
+}
+
+/**
+ * Give open details an entry in the browser's history, so that Back closes them and goes no further.
+ * Moving from one task to another keeps the one entry; a link followed with them open leaves them
+ * open; and an entry of details closed since is passed over rather than opening them again.
+ */
+export function useBackCloses(
+  openId: string | null,
+  setOpenId: (taskId: string | null) => void,
+): void {
+  // Which opening of the details is showing, counted up; null while they are closed.
+  const live = useRef<number | null>(null);
+  const openings = useRef(0);
+  useEffect(() => {
+    if (openId !== null) {
+      if (live.current === null) {
+        openings.current += 1;
+        live.current = openings.current;
+      }
+      TaskEntries.keep({ taskId: openId, opening: live.current });
+    } else if (live.current !== null) {
+      const isCurrent = TaskEntries.current()?.opening === live.current;
+      live.current = null;
+      // Closed some other way: the entry goes too, so that Back is not pressed twice.
+      if (isCurrent) {
+        window.history.back();
+      }
+    }
+  }, [openId]);
+  useEffect(() => {
+    const onPop = (): void => {
+      // A link just followed makes an entry with nothing on it; Back or Forward finds one seen.
+      if (TaskEntries.isNew()) {
+        TaskEntries.see();
+        return;
+      }
+      if (TaskEntries.current()?.opening !== live.current) {
+        setOpenId(null);
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [setOpenId]);
+}
+
+/** Open the task of a notification pressed while the app is already open. */
+export function useOpenFromNotification(open: (taskId: string) => void): void {
+  useEffect(() => {
+    // Drop the task from the address so a reload does not open it again.
+    if (window.location.search !== "") {
+      window.history.replaceState(null, "", `/${window.location.hash}`);
+    }
+    if (!("serviceWorker" in navigator)) {
+      return;
+    }
+    const onMessage = (event: MessageEvent<unknown>): void => {
+      const taskId = TaskEntries.inMessage(event.data);
+      if (taskId !== null) {
+        open(taskId);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
+  }, [open]);
+}

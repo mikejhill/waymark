@@ -4,61 +4,66 @@ import { describe, expect, it } from "vitest";
 
 import {
   ProjectActions,
-  inOrder,
-  moveSection,
-  placeSection,
+  Ordering,
+  SectionActions,
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
-/** A project with three sections, and one section elsewhere. */
-function seeded(): Workspace {
-  const ws = new Workspace();
-  ws.run(new ProjectActions(ws.context()).add("Trip", null));
-  ws.run(new ProjectActions(ws.context()).add("Home", null));
-  for (const name of ["Before", "During", "After"]) {
+/** Fills a project with sections, and reads them. */
+class Trip {
+  /** A project with three sections, and one section elsewhere. */
+  static seeded(): Workspace {
+    const ws = new Workspace();
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
+    for (const name of ["Before", "During", "After"]) {
+      ws.run(
+        new ProjectActions(ws.context()).addSection(ws.projectId("Trip"), name),
+      );
+    }
     ws.run(
-      new ProjectActions(ws.context()).addSection(ws.projectId("Trip"), name),
+      new ProjectActions(ws.context()).addSection(
+        ws.projectId("Home"),
+        "Attic",
+      ),
+    );
+    return ws;
+  }
+
+  /** The id of a section by its name. */
+  static idOf(ws: Workspace, name: string): string {
+    return (
+      [...ws.state.section.values()].find((section) => section.name === name)
+        ?.id ?? ""
     );
   }
-  ws.run(
-    new ProjectActions(ws.context()).addSection(ws.projectId("Home"), "Attic"),
-  );
-  return ws;
-}
 
-/** The id of a section by its name. */
-function idOf(ws: Workspace, name: string): string {
-  return (
-    [...ws.state.section.values()].find((section) => section.name === name)
-      ?.id ?? ""
-  );
-}
-
-/** The names of the sections of the trip, in order. */
-function names(ws: Workspace): string[] {
-  const projectId = ws.projectId("Trip");
-  return inOrder(ws.state.section.values())
-    .filter((section) => section.projectId === projectId)
-    .map((section) => section.name);
+  /** The names of the sections of the trip, in order. */
+  static names(ws: Workspace): string[] {
+    const projectId = ws.projectId("Trip");
+    return Ordering.inOrder(ws.state.section.values())
+      .filter((section) => section.projectId === projectId)
+      .map((section) => section.name);
+  }
 }
 
 describe("ordering sections", () => {
   it("puts a section before or after another", () => {
-    const ws = seeded();
+    const ws = Trip.seeded();
     const [before, during, after] = [
-      idOf(ws, "Before"),
-      idOf(ws, "During"),
-      idOf(ws, "After"),
+      Trip.idOf(ws, "Before"),
+      Trip.idOf(ws, "During"),
+      Trip.idOf(ws, "After"),
     ];
-    ws.run(placeSection(ws.context(), after, before, false));
-    expect(names(ws)).toStrictEqual(["After", "Before", "During"]);
-    ws.run(placeSection(ws.context(), after, during, true));
-    expect(names(ws)).toStrictEqual(["Before", "During", "After"]);
+    ws.run(new SectionActions(ws.context()).place(after, before, false));
+    expect(Trip.names(ws)).toStrictEqual(["After", "Before", "During"]);
+    ws.run(new SectionActions(ws.context()).place(after, during, true));
+    expect(Trip.names(ws)).toStrictEqual(["Before", "During", "After"]);
   });
 
   it("does nothing where it stands already, on itself, or in another project", () => {
-    const ws = seeded();
-    const during = idOf(ws, "During");
+    const ws = Trip.seeded();
+    const during = Trip.idOf(ws, "During");
     for (const [other, after] of [
       ["Before", true],
       ["After", false],
@@ -66,18 +71,26 @@ describe("ordering sections", () => {
       ["Attic", true],
     ] as const) {
       expect(
-        placeSection(ws.context(), during, idOf(ws, other), after),
+        new SectionActions(ws.context()).place(
+          during,
+          Trip.idOf(ws, other),
+          after,
+        ),
       ).toStrictEqual([]);
     }
   });
 
   it("moves a section by one, and not past the ends", () => {
-    const ws = seeded();
-    ws.run(moveSection(ws.context(), idOf(ws, "Before"), 1));
-    expect(names(ws)).toStrictEqual(["During", "Before", "After"]);
-    ws.run(moveSection(ws.context(), idOf(ws, "After"), -1));
-    expect(names(ws)).toStrictEqual(["During", "After", "Before"]);
-    expect(moveSection(ws.context(), idOf(ws, "During"), -1)).toStrictEqual([]);
-    expect(moveSection(ws.context(), idOf(ws, "Before"), 1)).toStrictEqual([]);
+    const ws = Trip.seeded();
+    ws.run(new SectionActions(ws.context()).move(Trip.idOf(ws, "Before"), 1));
+    expect(Trip.names(ws)).toStrictEqual(["During", "Before", "After"]);
+    ws.run(new SectionActions(ws.context()).move(Trip.idOf(ws, "After"), -1));
+    expect(Trip.names(ws)).toStrictEqual(["During", "After", "Before"]);
+    expect(
+      new SectionActions(ws.context()).move(Trip.idOf(ws, "During"), -1),
+    ).toStrictEqual([]);
+    expect(
+      new SectionActions(ws.context()).move(Trip.idOf(ws, "Before"), 1),
+    ).toStrictEqual([]);
   });
 });

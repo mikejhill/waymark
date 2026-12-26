@@ -3,33 +3,35 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { ImapSource } from "../../server/tests/imap-source.ts";
 import { SmtpSink } from "../../server/tests/smtp-sink.ts";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-process.env["WAYMARK_DATA_DIR"] = mkdtempSync(
-  path.join(tmpdir(), "waymark-e2e-"),
-);
-process.env["WAYMARK_WEB_DIR"] = path.resolve(here, "..", "dist");
-process.env["WAYMARK_HOST"] = "127.0.0.1";
-process.env["WAYMARK_PORT"] = process.env["WAYMARK_E2E_PORT"] ?? "8787";
+/** The server under test, with the mail servers it talks to. */
+class TestServer {
+  /** Start the mail servers, and then the server that knows of them. */
+  static async run(env: NodeJS.ProcessEnv): Promise<void> {
+    const port = env["WAYMARK_E2E_PORT"] ?? "8787";
+    // A mail server that accepts everything, so the email settings can be tried for real.
+    const sink = new SmtpSink();
+    // Whatever is sent through it lands in the mailbox that tasks are added from.
+    const mailbox = new ImapSource(() =>
+      sink.messages.map((message) => message.replaceAll("\n", "\r\n")),
+    );
+    Object.assign(env, {
+      WAYMARK_DATA_DIR: mkdtempSync(path.join(tmpdir(), "waymark-e2e-")),
+      WAYMARK_WEB_DIR: path.resolve(import.meta.dirname, "..", "dist"),
+      WAYMARK_HOST: "127.0.0.1",
+      WAYMARK_PORT: port,
+      WAYMARK_SMTP_URL: await sink.listen(Number(port) + 1),
+      WAYMARK_MAIL_FROM: "waymark@example.com",
+      // Links that set a new password are emailed, so they need to know where this is.
+      WAYMARK_PUBLIC_URL: `https://127.0.0.1:${port}`,
+      WAYMARK_IMAP_URL: await mailbox.listen(),
+      WAYMARK_MAIL_IN: "tasks+*@example.com",
+    });
+    await import("../../server/src/main.ts");
+  }
+}
 
-// A mail server that accepts everything, so the email settings can be tried for real.
-const sink = new SmtpSink();
-process.env["WAYMARK_SMTP_URL"] = await sink.listen(
-  Number(process.env["WAYMARK_PORT"]) + 1,
-);
-process.env["WAYMARK_MAIL_FROM"] = "waymark@example.com";
-// Links that set a new password are emailed, so they need to know where this is.
-process.env["WAYMARK_PUBLIC_URL"] =
-  `https://127.0.0.1:${process.env["WAYMARK_PORT"]}`;
-
-// Whatever is sent through it lands in the mailbox that tasks are added from.
-process.env["WAYMARK_IMAP_URL"] = await new ImapSource(() =>
-  sink.messages.map((message) => message.replaceAll("\n", "\r\n")),
-).listen();
-process.env["WAYMARK_MAIL_IN"] = "tasks+*@example.com";
-
-await import("../../server/src/main.ts");
+await TestServer.run(process.env);
