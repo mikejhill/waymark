@@ -122,6 +122,8 @@ class DevServersCheck {
     const scripts = new PackageScripts(pnpm, {
       ...process.env,
       WAYMARK_DATA_DIR: data,
+      // Inside the data folder: a real server's backups are not for tests.
+      WAYMARK_BACKUP_DIR: "",
       WAYMARK_HOST: "127.0.0.1",
       WAYMARK_PORT: String(DevServersCheck.#apiPort),
     });

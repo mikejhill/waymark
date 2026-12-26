@@ -80,8 +80,11 @@ class Looks {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
 
-  /** What an accessibility checker finds wrong, in a few words each. */
-  static async problems(page: Page): Promise<readonly string[]> {
+  /** What an accessibility checker finds wrong on the page, or in a part of it, in a few words each. */
+  static async problems(
+    page: Page,
+    within = "html",
+  ): Promise<readonly string[]> {
     await test.step("settle", async () => Looks.#settled(page), {
       timeout: 10_000,
     });
@@ -89,7 +92,8 @@ class Looks {
       "check accessibility",
       async () =>
         new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .include(within)
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           // Checks in this tab; the app has no frames that would need a second one.
           .setLegacyMode()
           .analyze(),
@@ -283,7 +287,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     ).toBeVisible();
     expect.soft(await Looks.problems(page), "the task panel").toEqual([]);
     await page.getByRole("button", { name: /^Date/ }).click();
-    expect.soft(await Looks.problems(page), "the date picker").toEqual([]);
+    // An open menu covers parts of what is behind it, which then look too small to press.
+    expect
+      .soft(await Looks.problems(page, ".menu-card"), "the date picker")
+      .toEqual([]);
     await page.keyboard.press("Escape");
     await page
       .getByRole("complementary", { name: "Task Details" })

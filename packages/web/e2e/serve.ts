@@ -20,6 +20,8 @@ class TestServer {
     );
     Object.assign(env, {
       WAYMARK_DATA_DIR: mkdtempSync(path.join(tmpdir(), "waymark-e2e-")),
+      // Inside the data folder: a real server's backups are not for tests.
+      WAYMARK_BACKUP_DIR: "",
       WAYMARK_WEB_DIR: path.resolve(import.meta.dirname, "..", "dist"),
       WAYMARK_HOST: "127.0.0.1",
       WAYMARK_PORT: port,

@@ -22,6 +22,7 @@
     "typecheck": "tsc",
     "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
     "test": "vitest run --coverage",
+    "test:performance": "vitest bench --run",
     "mutation": "stryker run ../../stryker.config.mjs"
   },
   "dependencies": {

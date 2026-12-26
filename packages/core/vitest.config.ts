@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
+    benchmark: { include: ["tests/performance/**/*.bench.ts"] },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

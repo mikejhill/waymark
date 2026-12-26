@@ -4,5 +4,5 @@
     "types": ["node"],
     "customConditions": ["@waymark/source"]
   },
-  "include": ["src", "tests", "vitest.config.ts"]
+  "include": ["src", "tests", "scripts", "vitest.config.ts"]
 }

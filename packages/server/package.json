@@ -14,7 +14,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc",
     "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "test:load": "node --conditions=@waymark/source scripts/load-test.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
@@ -28,7 +29,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/autocannon": "7.12.7",
     "@types/nodemailer": "8.0.2",
-    "@types/web-push": "3.6.4"
+    "@types/web-push": "3.6.4",
+    "autocannon": "9.0.0"
   }
 }
