@@ -308,21 +308,17 @@ describe("storage", () => {
       { ...Guesses.here, lastSeenAt: "2026-12-17T09:00:00.000Z" },
     ]);
     await expect(
-      auth.signIns.withPassword("Mika", "wrong pass", Guesses.here),
+      auth.signIns.start("Mika", "wrong pass", Guesses.here),
     ).rejects.toThrow();
     expect(second.users.find({ name: "Mika" })?.passwordHash).toMatch(
       /^scrypt/,
     );
     // Shorter than a new one may be, but it was fine then.
-    await auth.signIns.withPassword("Mika", "short pass", Guesses.here);
+    await auth.signIns.start("Mika", "short pass", Guesses.here);
     expect(second.users.find({ name: "Mika" })?.passwordHash).toMatch(
       /^argon2id\$65536\$3\$4\$/,
     );
-    const again = await auth.signIns.withPassword(
-      "Mika",
-      "short pass",
-      Guesses.here,
-    );
+    const again = await auth.signIns.start("Mika", "short pass", Guesses.here);
 
     // Reminders go on, until a device is signed out that may be the one they go to.
     const reached = (): boolean[] =>

@@ -81,7 +81,7 @@ export class SignIns {
    * Check a name and password, and start a session unless the account also asks for a code.
    * @throws HttpError when the details are wrong or there were too many recent failures.
    */
-  async withPassword(
+  async start(
     name: string,
     password: string,
     place: Place,
@@ -134,7 +134,7 @@ export class SignIns {
    * Finish signing in with a code from the authenticator app, or a recovery code.
    * @throws HttpError when it is wrong, there were too many wrong ones, or it is too late.
    */
-  withCode(challenge: string, code: string, place: Place): NewSession {
+  finish(challenge: string, code: string, place: Place): NewSession {
     const answering = this.#twoStep.answering(challenge);
     if (answering === null) {
       throw new HttpError(

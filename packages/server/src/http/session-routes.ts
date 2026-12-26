@@ -94,7 +94,7 @@ export class SessionRoutes {
       );
       const place = context.get("place");
       const next = await this.#loggingRefusals(place, async () =>
-        this.#auth.signIns.withPassword(name, password, place),
+        this.#auth.signIns.start(name, password, place),
       );
       return "challenge" in next
         ? context.json(next)
@@ -109,7 +109,7 @@ export class SessionRoutes {
       return this.#start(
         context,
         await this.#loggingRefusals(place, () =>
-          this.#auth.signIns.withCode(challenge, code, place),
+          this.#auth.signIns.finish(challenge, code, place),
         ),
       );
     });
