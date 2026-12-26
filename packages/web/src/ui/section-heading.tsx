@@ -1,6 +1,12 @@
 /** @file A section's heading: press it to rename, drag it to reorder, and a menu for the rest. */
 
-import { useEffect, useRef, type DragEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useRef,
+  type DragEvent,
+  type HTMLAttributes,
+  type ReactElement,
+} from "react";
 
 import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
@@ -18,6 +24,7 @@ import { useController } from "./controller.js";
 import { InlineInput } from "./inline-input.js";
 import { Menu } from "./menu.js";
 import { FoldMark } from "./place-lists.js";
+import { landOnSection } from "./section-keys.js";
 
 /** The type of a dragged section. */
 const SECTION_TYPE = "application/x-waymark-section";
@@ -120,6 +127,14 @@ function SectionName(props: {
       placeholder="Section name"
       inUse
       initial={name}
+      onClosed={() => {
+        // The keys go on from the heading, unless a press elsewhere has taken them.
+        setTimeout(() => {
+          if (document.activeElement === document.body) {
+            landOnSection(id);
+          }
+        });
+      }}
       onDragStart={(event) => {
         event.dataTransfer.setData(SECTION_TYPE, id);
         event.dataTransfer.effectAllowed = "move";
@@ -156,6 +171,32 @@ export function SectionFold(props: {
   );
 }
 
+/** What the element of a section's heading needs, for the arrow keys to stop at it and for its menu. */
+export function useSectionStop(
+  section: Section | undefined,
+  state: WorkspaceState,
+): HTMLAttributes<HTMLElement> {
+  const controller = useController();
+  if (section === undefined) {
+    return {};
+  }
+  const { id, projectId } = section;
+  const names = {
+    "data-section": acceptsTasks(state, projectId) ? id : undefined,
+    "data-section-stop": id,
+  };
+  return {
+    ...names,
+    tabIndex: -1,
+    onFocus: (event) => {
+      // The task the keys were at is no longer the one they act on.
+      if (event.target === event.currentTarget) {
+        controller.selectTask(null);
+      }
+    },
+  };
+}
+
 /** A section's heading: its name, how many tasks it has, and its menu for those who may change it. */
 export function SectionHeading(props: {
   readonly section: Section;
@@ -164,9 +205,10 @@ export function SectionHeading(props: {
 }): ReactElement {
   const { state } = props;
   const { id, name, projectId } = props.section;
+  const stop = useSectionStop(props.section, state);
   const editable = acceptsTasks(state, projectId);
   return (
-    <h2 className="group-heading" data-section={editable ? id : undefined}>
+    <h2 className="group-heading" {...stop}>
       <SectionFold section={props.section} />
       {editable ? <SectionName id={id} name={name} /> : <span>{name}</span>}
       <span className="count">{String(props.count)}</span>

@@ -1808,6 +1808,19 @@ button.capture-add {
   font-weight: 650;
 }
 
+/* The section the keys are at looks like the task they are at. */
+.group-heading:focus {
+  outline: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--tint-strong);
+}
+
+.table-group:focus,
+.table-group:focus th {
+  outline: 0;
+  background: var(--tint-strong);
+}
+
 /* The mark that folds a section is on the axis of the checkboxes, and its name on that of the titles. */
 .icon-button.section-fold {
   width: 24px;

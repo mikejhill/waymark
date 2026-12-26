@@ -45,6 +45,18 @@ export function reachRow(step: 1 | -1): boolean {
   return link !== undefined;
 }
 
+/** Ask for the menu of what an element is part of, as a right click does. */
+export function askForMenu(element: Element | null): void {
+  element?.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+  );
+}
+
+/** Open the menu of the open task, where its details are. */
+export function reachPanelMenu(): void {
+  pressMenu('.panel [data-menu="task"]');
+}
+
 /** Open the menu of a task in the list, or of the place or section that has the focus. */
 export function reachMenu(taskId: string | null): void {
   const at =
@@ -53,12 +65,10 @@ export function reachMenu(taskId: string | null): void {
       : document.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`);
   if (at === null) {
     // Open, but not in this list, as after a search.
-    pressMenu('.panel [data-menu="task"]');
+    reachPanelMenu();
     return;
   }
-  at.dispatchEvent(
-    new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
-  );
+  askForMenu(at);
 }
 
 /**

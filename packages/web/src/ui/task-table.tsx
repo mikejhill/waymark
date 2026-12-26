@@ -21,7 +21,7 @@ import {
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
 import { useIsLeaving } from "./leaving.js";
-import { SectionFold } from "./section-heading.js";
+import { SectionFold, useSectionStop } from "./section-heading.js";
 import { Check } from "./task-row.js";
 
 /** Table settings. */
@@ -127,13 +127,25 @@ function Row(
   );
 }
 
-/** The button that folds a group away, for a group that is a section. */
-function GroupFold(props: {
+/** The row with a group's name; that of a section folds it, and the keys stop at it. */
+function GroupRow(props: {
   readonly group: TaskGroup;
+  /** What it is under; null for the only group there is, which has no row. */
+  readonly title: string | null;
+  readonly span: number;
   readonly state: WorkspaceState;
 }): ReactElement | null {
-  const section = props.state.section.get(props.group.sectionId ?? "");
-  return section === undefined ? null : <SectionFold section={section} />;
+  const { group, title, span, state } = props;
+  const section = state.section.get(group.sectionId ?? "");
+  const stop = useSectionStop(section, state);
+  return title === null ? null : (
+    <tr className="table-group" data-leg={group.key} {...stop}>
+      <th scope="colgroup" colSpan={span}>
+        {section === undefined ? null : <SectionFold section={section} />}
+        {title} <span className="count">{String(topCount(group))}</span>
+      </th>
+    </tr>
+  );
 }
 
 /** The table. */
@@ -160,15 +172,12 @@ export function TaskTable(props: TaskTableProps): ReactElement {
             .filter((group) => group.nodes.length > 0)
             .map((group) => (
               <Fragment key={group.key}>
-                {headingOf(group, view.groups) === null ? null : (
-                  <tr className="table-group" data-leg={group.key}>
-                    <th scope="colgroup" colSpan={columns.length + 1}>
-                      <GroupFold group={group} state={props.state} />
-                      {headingOf(group, view.groups)}{" "}
-                      <span className="count">{String(topCount(group))}</span>
-                    </th>
-                  </tr>
-                )}
+                <GroupRow
+                  group={group}
+                  title={headingOf(group, view.groups)}
+                  span={columns.length + 1}
+                  state={props.state}
+                />
                 {(isFolded(props.state, group) ? [] : group.nodes).map(
                   (node) => (
                     <Row key={node.task.id} {...props} node={node} />

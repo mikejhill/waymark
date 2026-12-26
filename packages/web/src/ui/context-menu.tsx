@@ -52,10 +52,12 @@ const STRAY = 10;
 /** How long after a hold its own click can come. */
 const CLICK_FOLLOWS_MS = 600;
 
-/** The place a link in a list of places goes to. */
+/** The place a row in a list of places is for, also from its buttons. */
 function placeAt(element: Element): Target | null {
-  const link = element.closest(".place-row > a, .team-heading > a");
-  return link === null
+  const link = element
+    .closest(".place-row, .team-heading")
+    ?.querySelector(":scope > a");
+  return link === null || link === undefined
     ? null
     : {
         kind: "place",
@@ -83,6 +85,15 @@ function targetAt(at: EventTarget | null): Target | null {
   return section === undefined ? placeAt(at) : { kind: "section", id: section };
 }
 
+/** Whether something is part of an open menu of this kind, and not a field in it. */
+function isOnMenu(at: EventTarget | null): boolean {
+  return (
+    at instanceof Element &&
+    at.closest(".context-menu") !== null &&
+    at.closest("input") === null
+  );
+}
+
 /** Where a menu opens: at the pointer, or under what has the focus when a key asked for it. */
 function pointOf(event: MouseEvent): { x: number; y: number } {
   if (
@@ -107,6 +118,11 @@ function useAsked(open: (opened: Opened) => void): void {
       window.clearTimeout(timer);
     };
     const onContextMenu = (event: MouseEvent): void => {
+      if (isOnMenu(event.target)) {
+        // The Menu key asks twice: as a key, which opened this one, and then as a right click on it.
+        event.preventDefault();
+        return;
+      }
       const target = targetAt(event.target);
       if (event.defaultPrevented || event.shiftKey || target === null) {
         return;

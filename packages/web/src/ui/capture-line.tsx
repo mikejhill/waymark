@@ -285,13 +285,17 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
     () => {
       const base = contextWith(given, picks, { state, now });
       const readLine = (each: LineText): TaskDraft =>
-        parseTaskLine(each.text, { ...base, disabled: each.disabled });
+        parseTaskLine(each.text, {
+          ...base,
+          disabled: each.disabled,
+          written: each.written,
+        });
       const shown = { text, disabled, written };
       const beaten = overridden(shown, (each) => readLine(each).tokens);
       const all = [...disabled, ...beaten.flatMap(wordOffsets)];
       return [
-        { ...base, disabled: all },
-        readLine({ text, disabled: all }),
+        { ...base, disabled: all, written },
+        readLine({ text, disabled: all, written }),
         readLine,
       ] as const;
     },
@@ -492,9 +496,10 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
               setHint(null);
             }}
             onFocus={(event) => {
-              // The title goes in front of what the line begins with.
+              // The title goes after what the line begins with.
               if (props.begin !== undefined && draft.title.trim() === "") {
-                event.currentTarget.setSelectionRange(0, 0);
+                const { length } = event.currentTarget.value;
+                event.currentTarget.setSelectionRange(length, length);
               }
             }}
             onScroll={(event) => {
@@ -620,10 +625,11 @@ export function readerOf(
   given: LineContext,
   defaults: AddDefaults,
 ): ReadLine {
-  return ({ text, disabled }, picks) => {
+  return ({ text, disabled, written }, picks) => {
     const draft = parseTaskLine(text, {
       ...contextWith(given, picks, context),
       disabled,
+      written,
     });
     return {
       tokens: draft.tokens,

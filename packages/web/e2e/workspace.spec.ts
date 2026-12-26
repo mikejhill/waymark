@@ -746,7 +746,7 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   await expect(line).toBeFocused();
   const project = panel.getByRole("button", { name: /^Project/ });
   await expect(project).toHaveText("Inbox");
-  await expect(line).toHaveValue(" #Inbox ");
+  await expect(line).toHaveValue("#Inbox ");
   // Close is beside the line, in the corner where it is looked for.
   const corner = await panel
     .getByRole("button", { name: "Close" })
@@ -760,7 +760,7 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   expect(corner.end).toBeLessThan(24);
   await line.fill("From settings p2");
   await line.press("ControlOrMeta+Enter");
-  await expect(line).toHaveValue(" #Inbox ");
+  await expect(line).toHaveValue("#Inbox ");
   await line.fill("Half a wish");
   await line.press("Escape");
   await expect(panel).toHaveCount(0);
@@ -3394,11 +3394,11 @@ test("UX-76 a new task is added with a button, and the panel can stay open for t
   await dialog.getByRole("button", { name: "Keep Open" }).click();
   await line.fill("First of two");
   await dialog.getByRole("button", { name: "Add Task" }).click();
-  await expect(line).toHaveValue(" #Inbox ");
+  await expect(line).toHaveValue("#Inbox ");
   await expect(line).toBeFocused();
   await line.fill("Second of two");
   await line.press("Enter");
-  await expect(line).toHaveValue(" #Inbox ");
+  await expect(line).toHaveValue("#Inbox ");
   await expect(dialog).toBeVisible();
   for (const title of ["First of two", "Second of two"]) {
     await expect(page.locator("main li.task", { hasText: title })).toHaveCount(
@@ -3789,9 +3789,7 @@ test("UX-91 a section is renamed by its name, dragged by it, and has a menu", as
   await main.getByRole("textbox", { name: "Section Name" }).fill("Masts");
   await page.keyboard.press("Enter");
   await expect(names).toHaveText(["Hull", "Masts", "Sails"]);
-  await expect(
-    main.getByRole("button", { name: "Masts", exact: true }),
-  ).toBeFocused();
+  await expect(main.getByRole("heading", { name: "Masts" })).toBeFocused();
 
   await main
     .getByRole("button", { name: "Sails", exact: true })
@@ -3967,7 +3965,7 @@ test("UX-95 tasks outside every section have a heading, and counts leave out sub
   await page.keyboard.press("Escape");
   await expect(loose.getByRole("heading")).toHaveText("No Section1");
   await page.getByRole("button", { name: "Display" }).click();
-  await page.getByRole("combobox", { name: "Layout" }).selectOption("table");
+  await page.getByRole("combobox", { name: "Layout" }).selectOption("Table");
   await page.keyboard.press("Escape");
   await expect(page.locator(".table-group")).toHaveText(/No Section\s*1/);
 });
@@ -4884,13 +4882,13 @@ test("UX-113 a new task's fields show what it will be, and set it without typing
   await expect(
     dialog.getByLabel("Priority", { exact: true }).locator("option:checked"),
   ).toHaveText("Priority 3");
-  await expect(line).toHaveValue(" #Field Notes p3 ");
+  await expect(line).toHaveValue("#Field Notes p3 ");
 
   // What is picked takes the place of what was typed, and the other way around.
   await line.press("End");
   await page.keyboard.type("Count the wrens @spring");
   await dialog.getByLabel("Priority").selectOption({ label: "Priority 1" });
-  await expect(line).toHaveValue(" #Field Notes p1 Count the wrens @spring");
+  await expect(line).toHaveValue("#Field Notes p1 Count the wrens @spring");
   await choose(dialog, "Section", "Birds");
   await dialog.getByRole("button", { name: "Date", exact: true }).click();
   await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
@@ -5127,24 +5125,30 @@ test("UX-117 what is picked for a new task is written in its title", async ({
 }) => {
   await signIn(page);
   await newProject(page, "Apple Loft");
+  await newProject(page, "Cider Press Oil");
   await newProject(page, "Cider Press");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const line = dialog.getByRole("textbox", { name: "New Task" });
-  // Where the page puts it is written there, and the title goes in front.
-  await expect(line).toHaveValue(" #Cider Press ");
+  // Where the page puts it is written there, and the title goes after it.
+  await expect(line).toHaveValue("#Cider Press ");
   await page.keyboard.type("Oil the screw");
-  await expect(line).toHaveValue("Oil the screw #Cider Press ");
+  await expect(line).toHaveValue("#Cider Press Oil the screw");
+  // The words after a name are not a longer name, also where there is one.
+  await expect(dialog.getByRole("listbox")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Project: Cider Press", exact: true }),
+  ).toBeVisible();
   // Another choice takes the place of the words, and typed words set the field.
   await choose(dialog, "Project", "Apple Loft");
-  await expect(line).toHaveValue("Oil the screw #Apple Loft ");
+  await expect(line).toHaveValue("#Apple Loft Oil the screw");
   await dialog.getByRole("button", { name: "Date", exact: true }).click();
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(line).toHaveValue("Oil the screw #Apple Loft tomorrow ");
+  await expect(line).toHaveValue("#Apple Loft Oil the screw tomorrow ");
   await line.press("End");
   await page.keyboard.type("today ");
-  await expect(line).toHaveValue("Oil the screw #Apple Loft today ");
+  await expect(line).toHaveValue("#Apple Loft Oil the screw today ");
   await expect(
     dialog.getByRole("button", { name: "Date: Today" }),
   ).toBeVisible();
@@ -5476,9 +5480,181 @@ test("UX-125 a long list of choices shows a few and finds the rest", async ({
   const card = panel.locator(".menu-card");
   await expect(card.locator(".menu-item")).toHaveCount(8);
   await expect(card).toContainText(/\d+ more\. Type to find them\./);
+  // What is chosen keeps its place.
+  const shown = await card.locator(".menu-item").allTextContents();
+  await card.locator(".menu-item").nth(4).click();
+  await expect(card.locator(".menu-item")).toHaveText(shown);
+  await expect(card.locator(".menu-item").nth(4)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await card.getByRole("textbox").focus();
   await page.keyboard.type("hue20");
   await expect(card.locator(".menu-item")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(page.locator("li.task").last()).toContainText("@hue20");
+});
+
+test("UX-126 the arrows stop at sections, and keys change the one they are at", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Sail Store");
+  for (const name of ["Jibs", "Mainsails"]) {
+    await more(page, "Add section");
+    await page.getByRole("textbox", { name: "Add section" }).fill(name);
+    await page.keyboard.press("Enter");
+  }
+  await capture(page, "Sweep the floor");
+  await capture(page, "Patch the jib /Jibs");
+  const rows = page.locator(".view li.task");
+  await expect(rows).toHaveCount(2);
+  const heading = (name: string): Locator =>
+    page.locator(".view").getByRole("heading", { name });
+  const names = page.locator(".view .heading-name");
+  await blur(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.first()).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowDown");
+  await expect(heading("Jibs")).toBeFocused();
+  await expect(page.locator(".view .task.selected")).toHaveCount(0);
+
+  // Enter folds it, and the arrows pass over what is folded away.
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(heading("Mainsails")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.last()).toHaveClass(/selected/);
+  await expect(heading("Jibs")).not.toBeFocused();
+  await page.keyboard.press("ArrowUp");
+
+  await page.keyboard.press("Control+ArrowDown");
+  await expect(names).toHaveText(["Mainsails", "Jibs"]);
+  await expect(heading("Jibs")).toBeFocused();
+  await page.keyboard.press("e");
+  await page.getByRole("textbox", { name: "Section Name" }).fill("Headsails");
+  await page.keyboard.press("Enter");
+  await expect(heading("Headsails")).toBeFocused();
+  // A key for a task does nothing to the section, nor to a task beside it.
+  await page.keyboard.press("c");
+  await expect(rows).toHaveCount(2);
+  // Once a selected task is done, the next key is for the task after it, not for the section.
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toHaveClass(/selected/);
+  await page.keyboard.press("x");
+  await page.keyboard.press("ArrowDown");
+  await expect(heading("Mainsails")).toBeFocused();
+  await page.keyboard.press("c");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveClass(/selected/);
+  await expect(heading("Mainsails")).not.toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect(rows).toHaveCount(0);
+  await expect(names).toHaveText(["Mainsails", "Headsails"]);
+  await page.keyboard.press("z");
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("z");
+  await expect(rows).toHaveCount(2);
+  await blur(page);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(heading("Mainsails")).toBeFocused();
+  // Held down, the key deletes one section and not the next as well.
+  await page.keyboard.down("Delete");
+  await page.keyboard.down("Delete");
+  await page.keyboard.up("Delete");
+  await expect(names).toHaveText(["Headsails"]);
+  await page.keyboard.press("z");
+  await expect(names).toHaveText(["Mainsails", "Headsails"]);
+  await blur(page);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(heading("Headsails")).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect(names).toHaveText(["Mainsails"]);
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press("z");
+  await expect(names).toHaveText(["Mainsails", "Headsails"]);
+  await expect(rows).toHaveCount(2);
+
+  // The same in a table, where the name is not a button.
+  await page.keyboard.press("v");
+  await page
+    .getByRole("group", { name: "Display" })
+    .getByLabel("Layout")
+    .selectOption("Table");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".task-table")).toBeVisible();
+  await blur(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  const group = page.locator(".table-group", { hasText: "Headsails" });
+  await expect(group).toBeFocused();
+  await page.keyboard.press("e");
+  await page.getByRole("textbox", { name: "Rename" }).fill("Foresails");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator(".table-group", { hasText: "Foresails" }),
+  ).toBeFocused();
+});
+
+test("UX-127 one key opens the menu of whatever the keys are at", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Chart Table");
+  await more(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Tides");
+  await page.keyboard.press("Enter");
+  await capture(page, "Fold the charts");
+  const rows = page.locator(".view li.task");
+  await expect(rows).toHaveCount(1);
+  const shut = async (title: "Task" | "Section" | "Place"): Promise<void> => {
+    await expect(menuOf(page, title)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menuOf(page, title)).toHaveCount(0);
+  };
+  await blur(page);
+  await page.keyboard.press("ArrowDown");
+  for (const key of [".", "Shift+F10", "ContextMenu"]) {
+    await page.keyboard.press(key);
+    await shut("Task");
+  }
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+F10");
+  await shut("Section");
+  await expect(
+    page.locator(".view").getByRole("heading", { name: "Tides" }),
+  ).toBeFocused();
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Chart Table" })
+    .first()
+    .focus();
+  await page.keyboard.press(".");
+  await shut("Place");
+  // On Manage, also from a button in the row.
+  await page.goto("/#/manage/projects");
+  await page
+    .locator(".manage-row", { hasText: "Chart Table" })
+    .getByRole("button")
+    .first()
+    .focus();
+  await page.keyboard.press("Shift+F10");
+  await shut("Place");
+  await page.goBack();
+  // In the open task it is the task's own menu, where its details are.
+  await rows.first().locator(".task-body").click();
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press(".");
+  await expect(panel.locator('[data-menu="task"] .menu-card')).toBeVisible();
 });

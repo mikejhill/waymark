@@ -51,12 +51,13 @@ function soFar(ws: Workspace, draft: TaskDraft, picks: Picks = {}): Task {
 /** Read a line in which some words are kept as text. */
 function read(
   ws: Workspace,
-  { text, disabled }: LineText,
+  { text, disabled, written }: LineText,
   { projectId }: Picks,
 ): TaskDraft {
   return parseTaskLine(text, {
     ...lineContextFor(ws.state, ws.context().now, [], projectId ?? null),
     disabled,
+    written,
   });
 }
 
@@ -287,7 +288,7 @@ describe("beginLine", () => {
       {},
     );
     const { line, picks } = beginLine(reader(ws), given, wordingOf(ws));
-    expect(line.text).toBe(" today #Home /Garden @chores ");
+    expect(line.text).toBe("today #Home /Garden @chores ");
     expect(picks).toEqual({});
   });
 
@@ -295,7 +296,7 @@ describe("beginLine", () => {
     const ws = home();
     const given = newTaskSoFar(ws.context(), ws.draft(""), NO_DEFAULTS, {});
     const { line } = beginLine(reader(ws), given, wordingOf(ws));
-    expect(line.text).toBe(" #Inbox ");
+    expect(line.text).toBe("#Inbox ");
   });
 });
 

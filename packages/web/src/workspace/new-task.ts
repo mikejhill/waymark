@@ -610,7 +610,7 @@ export function pick(
   return beside;
 }
 
-/** The line a new task starts with where a view gives it a place, a day, or labels: it says all of them. */
+/** The line a new task starts with where a view gives it a place, a day, or labels: it says all of them, and the title comes after. */
 export function beginLine(
   read: ReadLine,
   given: Task | null,
@@ -621,7 +621,7 @@ export function beginLine(
     return empty;
   }
   const { projectId, sectionId, due, labels } = given;
-  const begun = [
+  const { line, picks } = [
     ...(due === null ? [] : [{ due }]),
     { projectId },
     ...(sectionId === null ? [] : [{ sectionId }]),
@@ -630,5 +630,6 @@ export function beginLine(
     ({ line, picks }, change) => pick(line, picks, change, read, wording),
     empty,
   );
-  return begun;
+  // The title is typed after them.
+  return { line: spliced(line, 0, line.text.search(/\S|$/), ""), picks };
 }

@@ -133,7 +133,7 @@ Fields to type in are 16 px for a finger, as phones zoom in on smaller ones. Siz
 - One term for each thing. People **select** tasks, **schedule** them, **complete** them, and
   **archive** projects. They never "mark" or "clear marks". A query kept under a name is a **filter**.
 - Title Case for titles, buttons, labels, and status values; sentence case for menu items,
-  hints, errors, and empty states.
+  what a shortcut does, hints, errors, and empty states.
 - A hint says what to do, not how the app works.
 - Messages name the thing they are about: "Completed Pay rent", not "Task completed".
 

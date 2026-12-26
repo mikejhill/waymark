@@ -151,6 +151,20 @@ describe("suggestionsAt", () => {
   });
 });
 
+describe("after a name that was filled in", () => {
+  const named = { ...context, projects: ["Home", "Home Improvement"] };
+
+  it("offers no longer name for what the title begins with", () => {
+    const filled = { ...named, written: [0] };
+    expect(suggestionsAt("#Home Im", 8, named)?.names).toEqual([
+      "Home Improvement",
+    ]);
+    expect(suggestionsAt("#Home Im", 8, filled)).toBeNull();
+    expect(suggestionsAt("#Home ", 6, filled)).toBeNull();
+    expect(suggestionsAt("#Home ", 5, filled)?.names).toContain("Home");
+  });
+});
+
 describe("withSuggestion", () => {
   /** Pick a name with the caret at `|`. */
   const pick = (marked: string, name: string): string => {
