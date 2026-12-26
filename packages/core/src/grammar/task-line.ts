@@ -49,6 +49,8 @@ export interface NameContext {
 export interface LineContext extends DateContext, NameContext {
   /** Start offsets of tokens the user reverted to plain text. */
   readonly disabled?: readonly number[];
+  /** Start offsets of words that were filled in: a name among them ends where they do. */
+  readonly written?: readonly number[] | undefined;
 }
 
 /** The task a line describes. Null fields were not mentioned. */
@@ -138,6 +140,18 @@ function keepsText(
   return disabled.some((offset) => offset > start && offset < end);
 }
 
+/** Whether a name that was filled in would go on into words that were typed after it. */
+function runsOn(scan: Scan, start: number, end: number): boolean {
+  const { written = [] } = scan.context;
+  return (
+    written.includes(start) &&
+    scan.words.some(
+      (word) =>
+        word.start > start && word.start < end && !written.includes(word.start),
+    )
+  );
+}
+
 /** Find a known name that the text after the sigil at `word` starts with, longest first. */
 function knownName(
   scan: Scan,
@@ -157,7 +171,8 @@ function knownName(
     if (
       rest.startsWith(lower) &&
       (boundary === "" || /\s/.test(boundary)) &&
-      !keepsText(scan.context, word.start, endOffset)
+      !keepsText(scan.context, word.start, endOffset) &&
+      !runsOn(scan, word.start, endOffset)
     ) {
       const end = scan.words.findIndex((w) => w.start >= endOffset);
       return { value: name, end: end === -1 ? scan.words.length : end };

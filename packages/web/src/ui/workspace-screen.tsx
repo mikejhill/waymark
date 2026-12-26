@@ -28,7 +28,6 @@ import {
 import type { PushDevice } from "../push/index.js";
 import { newId, type SessionUser } from "../sync/index.js";
 import {
-  isFolded,
   acceptsTasks,
   addTeam,
   actionFor,
@@ -99,12 +98,22 @@ import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
 import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
 import { noteRecent, recentKeys } from "./recents.js";
+import {
+  focusedSection,
+  landOnSection,
+  leaveSection,
+  sectionAround,
+  sectionKeys,
+  stopsIn,
+  type Stop,
+} from "./section-keys.js";
 import { scrollPage } from "./page-keys.js";
 import { enterPanel } from "./panel-keys.js";
 import {
   reachField,
   reachHeader,
   reachMenu,
+  reachPanelMenu,
   reachRow,
   whyAbsent,
 } from "./reach-field.js";
@@ -176,6 +185,22 @@ function isInMenu(target: EventTarget | null): boolean {
   return (menu?.querySelector(".menu-card") ?? null) !== null;
 }
 
+/** What the focus is in that has a menu of its own; null when a key is for the task pointed at or selected. */
+function menuPlace(pointing: Pointing): Element | "panel" | null {
+  const focused = document.activeElement;
+  const at =
+    focused?.closest<HTMLElement>(
+      ".place-row, .team-heading, [data-section], [data-task-id]",
+    ) ?? null;
+  if (pointing.taskId === null) {
+    return (
+      at ?? (focused?.closest(".panel") instanceof Element ? "panel" : null)
+    );
+  }
+  // The pointer has been on a task since the focus came to another, or to its details.
+  return at?.dataset["taskId"] === undefined ? at : null;
+}
+
 /** True when a key press is for what has the focus, or for the browser. */
 function isTaken(event: KeyboardEvent, pointing: Pointing): boolean {
   return (
@@ -188,6 +213,13 @@ function isTaken(event: KeyboardEvent, pointing: Pointing): boolean {
   );
 }
 
+/** What a key does once however long it is held. */
+const ONCE: ReadonlySet<ShortcutAction> = new Set([
+  "delete",
+  "complete",
+  "open",
+]);
+
 /** What a key press asks for, or null when it is for something else. */
 function actionOf(
   event: KeyboardEvent,
@@ -198,7 +230,9 @@ function actionOf(
     return null;
   }
   const ctrl = event.ctrlKey || event.metaKey;
-  const action = actionFor({ key: event.key, ctrl, alt: event.altKey }, afterG);
+  // Shift F10 is the Menu key of a keyboard without one.
+  const key = event.shiftKey && event.key === "F10" ? "ContextMenu" : event.key;
+  const action = actionFor({ key, ctrl, alt: event.altKey }, afterG);
   // In a field or a form only Search is at hand: every other key has a meaning of its own there.
   const isFree =
     !(isTyping(event.target) || isInForm(event.target)) ||
@@ -505,24 +539,18 @@ function AboutScreen(props: {
   }
 }
 
-/** The tasks a view shows, each once though it can be in several groups, such as one per label. */
-function tasksOnScreen(
+/** What the keys go through in a view: its tasks, each once, and the headings of its sections. */
+function stopsOnScreen(
   view: ResolvedView,
   viewRef: ViewRef,
   display: DisplayOptions,
   state: WorkspaceState,
   now: Date,
   anchor: PlainDate,
-): Task[] {
+): readonly Stop[] {
   const { layout } = display;
   if (layout === "list" || layout === "board" || layout === "table") {
-    const nodes = view.groups.flatMap((group) =>
-      isFolded(state, group) ? [] : group.nodes,
-    );
-    // A board shows sub-tasks only as a number on their parent.
-    const shown =
-      layout === "board" ? nodes.filter(({ depth }) => depth === 0) : nodes;
-    return [...new Set(shown.map(({ task }) => task))];
+    return stopsIn(view, state, layout);
   }
   const { weekStart } = dateTextOf(state);
   const days = calendarDays(view, calendarDates(layout, anchor, weekStart));
@@ -536,7 +564,10 @@ function tasksOnScreen(
     ...allDay,
     ...blocks.map(({ task }) => task),
   ]);
-  return [...new Set([...overdue, ...undated, ...planned])];
+  return [...new Set([...overdue, ...undated, ...planned])].map((task) => ({
+    kind: "task",
+    task,
+  }));
 }
 
 /** The day whose page a calendar shows: today, until it is turned to another for this view. */
@@ -573,6 +604,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Drawn when there is time, so that a long list does not hold up the pointer.
   const point = useCallback((taskId: string) => {
+    leaveSection();
     startTransition(() => {
       setSelectedId(taskId);
     });
@@ -644,12 +676,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [shown, viewRef, now, display],
   );
   const { anchor, turn } = useCalendarPage(state, viewRef, now);
-  const visible = useMemo(
+  const stops = useMemo(
     () =>
-      tasksOnScreen(view, viewRef, display, state, now, anchor).filter(
-        (task) => !leaving.has(task.id),
+      stopsOnScreen(view, viewRef, display, state, now, anchor).filter(
+        (stop) => stop.kind === "section" || !leaving.has(stop.task.id),
       ),
     [view, viewRef, display, state, now, anchor, leaving],
+  );
+  const visible = useMemo(
+    () => stops.flatMap((stop) => (stop.kind === "task" ? [stop.task] : [])),
+    [stops],
   );
   // A task shown in two groups, such as under each of its labels, is still marked once.
   const marked = useMemo(
@@ -794,6 +830,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const selected = selectedOf(selectedId, visible, openId, state);
   const keyboard = useKeyboard({
     pointing,
+    stops,
     visible,
     selected,
     marked,
@@ -828,7 +865,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         !(event.ctrlKey || event.metaKey || isTyping(event.target));
       if (action !== null) {
         event.preventDefault();
-        keyboard[action]();
+        // What a held key would do to one after another, or undo again, it does once.
+        if (!(event.repeat && ONCE.has(action))) {
+          keyboard[action]();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1032,6 +1072,8 @@ function useReminderClock(controller: Controller): void {
 /** What the keyboard handlers need. */
 interface KeyboardDeps {
   readonly pointing: Pointing;
+  /** What the arrows go through: the tasks, and the headings between them. */
+  readonly stops: readonly Stop[];
   readonly visible: readonly Task[];
   readonly selected: Task | undefined;
   readonly marked: readonly Task[];
@@ -1060,7 +1102,6 @@ function leaveFocusOf(taskId: string): void {
   }
 }
 
-/** Whether a task is drawn: a list written as text, or another page, has none to act on. */
 /** Whether a task has a row in the list itself, and not only in the open task's details. */
 function isListed(task: Task): boolean {
   return (
@@ -1083,6 +1124,7 @@ function isDrawn(task: Task): boolean {
 function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
   const {
     pointing,
+    stops,
     visible,
     selected,
     marked,
@@ -1134,7 +1176,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     // The open task, for keys that change one of its fields when nothing is selected.
     const openToChange = (): Task | undefined => {
       const task =
-        openId === null
+        // On a section, a key is not for a task beside it.
+        openId === null || focusedSection() !== null
           ? undefined
           : controller.context().state.task.get(openId);
       return task?.deletedAt === null && isDrawn(task) ? task : undefined;
@@ -1160,31 +1203,59 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       const next =
         visible.slice(last + 1).find(stays) ??
         visible.slice(0, last).findLast(stays);
+      // One place at a time: a section that had the focus is not what the next key is for.
+      if (next !== undefined) {
+        leaveSection();
+      }
       controller.selectTask(next?.id ?? null);
     };
+    const go = (stop: Stop | undefined): void => {
+      controller.selectTask(stop?.kind === "task" ? stop.task.id : null);
+      if (stop?.kind === "task") {
+        document
+          .querySelector(`[data-task-id="${stop.task.id}"]`)
+          ?.scrollIntoView({ block: "nearest" });
+      } else if (stop !== undefined) {
+        landOnSection(stop.id);
+      }
+    };
+    const indexOf = (section: string | null, task: Task | undefined): number =>
+      stops.findIndex((stop) =>
+        stop.kind === "section" ? stop.id === section : stop.task === task,
+      );
     const move = (step: number): void => {
+      const section = pointing.taskId === null ? sectionAround() : null;
       const taken = take();
-      const from =
+      const task =
         taken !== undefined && visible.includes(taken) ? taken : selected;
       // The keys belong to the list from here on, not to the button pressed last.
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      const index =
-        from === undefined
-          ? step > 0
-            ? -1
-            : visible.length
-          : visible.indexOf(from);
-      const next =
-        visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
-      controller.selectTask(next?.id ?? null);
-      if (next !== undefined) {
-        document
-          .querySelector(`[data-task-id="${next.id}"]`)
-          ?.scrollIntoView({ block: "nearest" });
-      }
+      const fromEnd = section === null && task === undefined && step < 0;
+      const index = fromEnd
+        ? stops.length
+        : indexOf(section, section === null ? task : undefined);
+      go(stops[Math.min(Math.max(index + step, 0), stops.length - 1)]);
     };
+    // Once a section is gone, the keys go on from the next one, or from what was before it.
+    const onSection = sectionKeys(controller, (id) => {
+      const at = indexOf(id, undefined);
+      go(
+        stops.slice(at + 1).find(({ kind }) => kind === "section") ??
+          stops[at - 1],
+      );
+    });
+    // A key is for the section whose heading has the focus, or else for a task.
+    const orSection =
+      (work: (id: string) => void, forTask: () => void) => (): void => {
+        const id = focusedSection();
+        if (id === null) {
+          forTask();
+        } else {
+          work(id);
+        }
+      };
     const withSelected = (work: (task: Task) => void) => (): void => {
       const task = takeToChange();
       if (task !== undefined) {
@@ -1235,6 +1306,20 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         controller.notify(whyAbsent(controller.context().state, task, field));
       }
     };
+    const removeTasks = onTargets(bulkDelete, true);
+    const moveBy = (step: -1 | 1): (() => void) =>
+      orSection(
+        (id) => {
+          onSection.move(id, step);
+        },
+        withSelected((task) =>
+          controller.run(
+            moveByOne(controller.context(), task, step),
+            "Moved task",
+            { silent: true },
+          ),
+        ),
+      );
     const priority = (value: Priority): (() => void) =>
       onTargets((context, tasks) => bulkPriority(context, tasks, value));
     return {
@@ -1254,7 +1339,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
           move(-1);
         }
       },
-      open: () => {
+      open: orSection(onSection.fold, () => {
         const task = focusedTask() ?? take();
         if (task === undefined) {
           return;
@@ -1264,8 +1349,8 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         } else {
           setOpenId(task.id);
         }
-      },
-      editTitle: () => {
+      }),
+      editTitle: orSection(onSection.rename, () => {
         const task = focusedTask() ?? fieldTarget();
         if (task !== undefined) {
           flushSync(() => {
@@ -1273,22 +1358,10 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
           });
           reachField(".panel", "title");
         }
-      },
+      }),
       complete: onTargets(bulkComplete, true),
-      moveUp: withSelected((task) =>
-        controller.run(
-          moveByOne(controller.context(), task, -1),
-          "Moved task",
-          {
-            silent: true,
-          },
-        ),
-      ),
-      moveDown: withSelected((task) =>
-        controller.run(moveByOne(controller.context(), task, 1), "Moved task", {
-          silent: true,
-        }),
-      ),
+      moveUp: moveBy(-1),
+      moveDown: moveBy(1),
       indent: withSelected((task) =>
         controller.run(indent(controller.context(), task), "Made a sub-task"),
       ),
@@ -1301,7 +1374,11 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       mark: withSelected((task) => {
         controller.toggleMark(task.id);
       }),
-      delete: onTargets(bulkDelete, true),
+      // Selected tasks come first, as they do for every key that changes several.
+      delete:
+        marked.length > 0
+          ? removeTasks
+          : orSection(onSection.remove, removeTasks),
       priority1: priority(1),
       priority2: priority(2),
       priority3: priority(3),
@@ -1330,18 +1407,13 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         document.querySelector<HTMLElement>(".panel-line input")?.focus();
       },
       taskMenu: () => {
-        const focused = document.activeElement;
-        const at =
-          focused?.closest<HTMLElement>(
-            ".place-row, .team-heading, [data-section], [data-task-id]",
-          ) ?? null;
-        // The pointer has been on a task since the focus came to another.
-        const place =
-          at?.dataset["taskId"] !== undefined && pointing.taskId !== null
-            ? null
-            : at;
+        const at = menuPlace(pointing);
+        if (at === "panel") {
+          reachPanelMenu();
+          return;
+        }
         // What has the focus comes first, whatever is selected elsewhere.
-        const task = place === null ? (marked[0] ?? take()) : undefined;
+        const task = at === null ? (marked[0] ?? take()) : undefined;
         reachMenu(task?.id ?? null);
       },
       more: () => {
@@ -1379,6 +1451,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     };
   }, [
     pointing,
+    stops,
     visible,
     selected,
     marked,

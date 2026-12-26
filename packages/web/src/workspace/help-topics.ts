@@ -33,7 +33,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "The library, in Manage, has finished and deleted tasks, history, and templates.",
       "The headings in the sidebar fold away what is under them.",
       "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
-      "The arrow before a section's name folds it away, for you alone.",
+      "The arrow before a section's name folds it away, for you alone. The up and down arrow keys stop at sections as well as tasks: Enter folds the one you are at, E renames it, and the . key opens its menu.",
       "Pasting several lines where you add a task adds them all.",
     ],
   },

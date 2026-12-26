@@ -15,7 +15,7 @@ export interface PickListProps {
   /** What the field is called: "Find a Project". */
   readonly label: string;
   readonly items: readonly PickItem[];
-  /** Those that are chosen now, which come first. */
+  /** Those that are chosen now; they keep their place in the list. */
   readonly chosen: readonly string[];
   readonly onChoose: (id: string) => void;
   /** What Enter does with what is typed, where that can be something new. */
@@ -30,19 +30,38 @@ export interface PickListProps {
 export function itemsLike(
   items: readonly PickItem[],
   typed: string,
-  chosen: readonly string[],
 ): readonly PickItem[] {
   const needle = typed.trim().toLowerCase();
-  const rank = ([id, name]: PickItem): number => {
-    if (needle === "") {
-      return chosen.includes(id) ? 0 : 1;
-    }
+  if (needle === "") {
+    return items;
+  }
+  const rank = ([, name]: PickItem): number => {
     const lower = name.toLowerCase();
     return lower === needle ? 0 : lower.startsWith(needle) ? 1 : 2;
   };
   return items
     .filter(([, name]) => name.toLowerCase().includes(needle))
     .sort((a, b) => rank(a) - rank(b));
+}
+
+/** The few that show at once, in the order they have: the first ones, and all that are chosen. */
+export function fewOf(
+  items: readonly PickItem[],
+  chosen: readonly string[],
+): readonly PickItem[] {
+  // One more fits where the line about the rest would be.
+  if (items.length <= SHOWN + 1) {
+    return items;
+  }
+  const isChosen = ([id]: PickItem): boolean => chosen.includes(id);
+  const all = items.filter(isChosen);
+  const few = new Set(
+    [...all, ...items.filter((item) => !isChosen(item))].slice(
+      0,
+      Math.max(SHOWN, all.length),
+    ),
+  );
+  return items.filter((item) => few.has(item));
 }
 
 /** The list. */
@@ -53,9 +72,13 @@ export function PickList(props: PickListProps): ReactElement {
   const input = useFocusForKeys<HTMLInputElement>();
   // In a short list the keys begin at what is chosen.
   const first = useFocusForKeys<HTMLButtonElement>();
-  const found = itemsLike(items, typed, chosen);
-  // One more fits where the line about the rest would be.
-  const shown = found.length === SHOWN + 1 ? found : found.slice(0, SHOWN);
+  const found = itemsLike(items, typed);
+  // What was typed for comes best first, whatever is chosen.
+  const shown = fewOf(found, typed.trim() === "" ? chosen : []);
+  const start = Math.max(
+    shown.findIndex(([id]) => chosen.includes(id)),
+    0,
+  );
   const more = found.length - shown.length;
   const enter = (): void => {
     if (onEnter !== undefined) {
@@ -95,7 +118,7 @@ export function PickList(props: PickListProps): ReactElement {
       ) : null}
       {shown.map(([id, name], index) => (
         <button
-          ref={index === 0 && !isLong ? first : undefined}
+          ref={index === start && !isLong ? first : undefined}
           key={id}
           type="button"
           className="menu-item"

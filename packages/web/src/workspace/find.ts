@@ -204,10 +204,10 @@ function commands(): Findable[] {
   const adding = (title: string, part: string): Findable =>
     place("command", title, { kind: "manage", part, adding: true });
   return [
-    command("add", "Add a Task"),
+    command("add", "Add a Task", "Add a task"),
     adding("New Project", "projects"),
     command("undo", "Undo"),
-    command("shortcuts", "Keyboard Shortcuts", "Show These Shortcuts"),
+    command("shortcuts", "Keyboard Shortcuts", "Show these shortcuts"),
     adding("New Filter", "filters"),
     adding("New Label", "labels"),
     command("team", "New Team"),

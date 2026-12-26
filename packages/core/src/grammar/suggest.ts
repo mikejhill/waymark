@@ -167,6 +167,32 @@ function isInsideAnother(tokens: readonly LineToken[], start: number): boolean {
   return tokens.some((token) => token.start < start && token.end > start);
 }
 
+/** Whether the caret is after a name that was filled in, where the title is typed. */
+function isPast(
+  tokens: readonly LineToken[],
+  start: number,
+  caret: number,
+  { written = [] }: LineContext,
+): boolean {
+  return (
+    written.includes(start) &&
+    tokens.some((token) => token.start === start && token.end < caret)
+  );
+}
+
+/** Whether what is typed is not the name that begins with a sign: the sign is part of another, or the name is done. */
+function isOther(
+  line: string,
+  start: number,
+  caret: number,
+  context: LineContext,
+): boolean {
+  const { tokens } = parseTaskLine(line, context);
+  return (
+    isInsideAnother(tokens, start) || isPast(tokens, start, caret, context)
+  );
+}
+
 /** The name being typed at the caret. */
 function nameAt(
   line: string,
@@ -178,7 +204,7 @@ function nameAt(
   if (
     word === undefined ||
     kind === undefined ||
-    isInsideAnother(parseTaskLine(line, context).tokens, word.start)
+    isOther(line, word.start, caret, context)
   ) {
     return null;
   }

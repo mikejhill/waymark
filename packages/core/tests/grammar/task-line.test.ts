@@ -337,6 +337,19 @@ describe("reverting and escaping", () => {
     });
   });
 
+  it("ends a name that was filled in before what is typed after it", () => {
+    const line = "#Home Improvement estimates";
+    const projects = ["Home", "Home Improvement"];
+    expect(parse(line, { projects, written: [0] })).toMatchObject({
+      projectName: "Home",
+      title: "Improvement estimates",
+    });
+    expect(parse(line, { projects, written: [0, 6] })).toMatchObject({
+      projectName: "Home Improvement",
+      title: "estimates",
+    });
+  });
+
   it("treats backslash-prefixed words as text and drops the backslash", () => {
     const draft = parse("Call \\tom about \\p1");
     expect(draft.due).toBeNull();
