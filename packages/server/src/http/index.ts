@@ -1,3 +1,4 @@
 /** @file Public surface of the HTTP feature. */
 
-export { createApp } from "./app.ts";
+export { WaymarkApp } from "./app.ts";
+export type { App } from "./request.ts";

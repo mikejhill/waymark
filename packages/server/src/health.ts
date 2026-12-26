@@ -1,44 +1,56 @@
 /** @file Whether the server on this machine answers; the container's health check runs it. */
 
 import { readFileSync } from "node:fs";
-import { request as httpRequest, type IncomingMessage } from "node:http";
+import {
+  request as httpRequest,
+  type ClientRequest,
+  type IncomingMessage,
+} from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { systemClock } from "./shared/clock.ts";
-import { loadConfig } from "./shared/config.ts";
+import { SystemClock } from "./shared/clock.ts";
+import { ConfigReader, type ServerConfig } from "./shared/config.ts";
 import { TlsFiles } from "./tls/index.ts";
 
-const config = loadConfig(process.env, process.cwd());
-const everywhere = config.host === "0.0.0.0" || config.host === "::";
-const target = {
-  host: everywhere ? "127.0.0.1" : config.host,
-  port: config.port,
-  path: "/api/health",
-  timeout: 2_500,
-};
+/** The health check's own program: exits with 0 when the server answers. */
+class HealthCheck {
+  static readonly #timeoutMs = 2_500;
 
-/** Say how it went, as the exit code. */
-const answered = (response: IncomingMessage): void => {
-  process.exit(response.statusCode === 200 ? 0 : 1);
-};
+  /** Ask the server, and say how it went as the exit code. */
+  static run(): void {
+    const request = HealthCheck.#ask(
+      ConfigReader.read(process.env, process.cwd()),
+      ({ statusCode }) => process.exit(statusCode === 200 ? 0 : 1),
+    );
+    request.on("timeout", () => process.exit(1));
+    request.on("error", () => process.exit(1));
+    request.end();
+  }
 
-const request =
-  config.tls === null
-    ? httpRequest(target, answered)
-    : httpsRequest(
-        {
-          ...target,
-          // Nothing but the server's own certificate will do. It need not name this address.
-          ca: readFileSync(new TlsFiles(config.tls, systemClock).certFile),
-          allowPartialTrustChain: true,
-          checkServerIdentity: () => undefined,
-        },
-        answered,
-      );
-request.on("timeout", () => {
-  process.exit(1);
-});
-request.on("error", () => {
-  process.exit(1);
-});
-request.end();
+  /** Prepare the request, over HTTPS unless the server uses none. */
+  static #ask(
+    { host, port, tls }: ServerConfig,
+    answered: (response: IncomingMessage) => void,
+  ): ClientRequest {
+    const target = {
+      host: host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host,
+      port,
+      path: "/api/health",
+      timeout: HealthCheck.#timeoutMs,
+    };
+    return tls === null
+      ? httpRequest(target, answered)
+      : httpsRequest(
+          {
+            ...target,
+            // Nothing but the server's own certificate will do. It need not name this address.
+            ca: readFileSync(new TlsFiles(tls, new SystemClock()).certFile),
+            allowPartialTrustChain: true,
+            checkServerIdentity: () => undefined,
+          },
+          answered,
+        );
+  }
+}
+
+HealthCheck.run();

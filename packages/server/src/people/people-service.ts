@@ -3,13 +3,10 @@
 import type { FileService } from "../files/index.ts";
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { hashSecret, newSecret } from "../shared/secret.ts";
+import { Secrets } from "../shared/secret.ts";
 import type { SharingService } from "../sharing/index.ts";
 import type { SqliteStore } from "../store/index.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
-
-/** How long an invite can be used. */
-const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** One person with an account. */
 export interface Person {
@@ -21,21 +18,33 @@ export interface Person {
   readonly twoStep?: boolean;
 }
 
+/** What `PeopleService` works with. */
+export interface PeopleServiceDependencies {
+  readonly store: SqliteStore;
+  readonly workspace: WorkspaceService;
+  readonly files: FileService;
+  readonly sharing: SharingService;
+  readonly clock: Clock;
+}
+
 /** Lists, invites, and removes people. */
 export class PeopleService {
+  /** How long an invite can be used. */
+  static readonly #inviteMs = 7 * 24 * 60 * 60 * 1000;
+
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
   readonly #files: FileService;
   readonly #sharing: SharingService;
   readonly #clock: Clock;
 
-  constructor(
-    store: SqliteStore,
-    workspace: WorkspaceService,
-    files: FileService,
-    sharing: SharingService,
-    clock: Clock,
-  ) {
+  constructor({
+    store,
+    workspace,
+    files,
+    sharing,
+    clock,
+  }: PeopleServiceDependencies) {
     this.#store = store;
     this.#workspace = workspace;
     this.#files = files;
@@ -45,13 +54,13 @@ export class PeopleService {
 
   /** Everyone with an account, in the order they joined. */
   list(userId: string): Person[] {
-    const isOwner = this.#store.findUser({ id: userId })?.owner === true;
-    return this.#store.users().map(({ id, name, owner }) => ({
+    const isOwner = this.#store.users.find({ id: userId })?.owner === true;
+    return this.#store.users.all().map(({ id, name, owner }) => ({
       id,
       name,
       owner,
       ...(isOwner
-        ? { twoStep: this.#store.findTwoStep(id)?.enabled === true }
+        ? { twoStep: this.#store.twoStep.find(id)?.enabled === true }
         : {}),
     }));
   }
@@ -64,11 +73,11 @@ export class PeopleService {
   invite(userId: string): string {
     this.#requireOwner(userId);
     const now = this.#clock.now();
-    const token = newSecret();
-    this.#store.deleteExpiredInvites(now.toISOString());
-    this.#store.insertInvite(
-      hashSecret(token),
-      new Date(now.getTime() + INVITE_MS).toISOString(),
+    const token = Secrets.create();
+    this.#store.invites.deleteExpired(now.toISOString());
+    this.#store.invites.insert(
+      Secrets.hash(token),
+      new Date(now.getTime() + PeopleService.#inviteMs).toISOString(),
     );
     return token;
   }
@@ -82,20 +91,20 @@ export class PeopleService {
     if (personId === userId) {
       throw new HttpError(400, "badRequest", "The owner cannot be removed");
     }
-    if (this.#store.findUser({ id: personId }) === null) {
+    if (this.#store.users.find({ id: personId }) === null) {
       throw new HttpError(404, "notFound", "No such person");
     }
     this.#sharing.removeUser(personId);
-    const inUse = this.#workspace.filesInUse(personId);
+    const inUse = this.#workspace.attachments.idsInUse(personId);
     await this.#files.removeAll(personId, inUse, userId);
-    this.#store.deleteUser(personId);
-    this.#store.deleteOrphanedActivity();
+    this.#store.users.delete(personId);
+    this.#store.activity.deleteOrphaned();
     this.#workspace.forget(personId);
   }
 
   /** Throw unless the user is the owner. */
   #requireOwner(userId: string): void {
-    if (this.#store.findUser({ id: userId })?.owner !== true) {
+    if (this.#store.users.find({ id: userId })?.owner !== true) {
       throw new HttpError(
         403,
         "forbidden",

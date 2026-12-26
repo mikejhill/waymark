@@ -12,32 +12,18 @@ import {
 import type { ActivityRow, SqliteStore } from "../store/index.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
 
-/** Entries in one page. */
-const PAGE_SIZE = 50;
-
-const KINDS: ReadonlySet<string> = new Set<ActivityKind>([
-  "task",
-  "section",
-  "project",
-  "comment",
-  "member",
-]);
-
-/** True when a stored kind is one the history writes. */
-function isKind(text: string): text is ActivityKind {
-  return KINDS.has(text);
-}
-
-/** Decode a stored entry, or nothing when a newer version wrote it. */
-function decode(row: ActivityRow): Activity[] {
-  const { event, kind } = row;
-  return ActivityText.isEvent(event) && isKind(kind)
-    ? [{ ...row, event, kind }]
-    : [];
-}
-
 /** Serves the history. */
 export class HistoryService {
+  /** Entries in one page. */
+  static readonly #pageSize = 50;
+  static readonly #kinds: ReadonlySet<string> = new Set<ActivityKind>([
+    "task",
+    "section",
+    "project",
+    "comment",
+    "member",
+  ]);
+
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
 
@@ -48,7 +34,7 @@ export class HistoryService {
 
   /** How many tasks a user completed, by day and project. */
   completions(userId: string): readonly DayTally[] {
-    return this.#store.completionTallies(userId);
+    return this.#store.activity.completionTallies(userId);
   }
 
   /** Everything a user may see, newest first. */
@@ -77,15 +63,30 @@ export class HistoryService {
     const state = this.#workspace.state(userId);
     const visible = [...state.project.keys(), ...state.team.keys()];
     const { projectId, ...rest } = filter;
-    const rows = this.#store.activity({
+    const rows = this.#store.activity.find({
       ...rest,
       projectIds:
         projectId === null ? visible : visible.filter((id) => id === projectId),
-      limit: PAGE_SIZE + 1,
+      limit: HistoryService.#pageSize + 1,
     });
     return {
-      entries: rows.slice(0, PAGE_SIZE).flatMap(decode),
-      more: rows.length > PAGE_SIZE,
+      entries: rows
+        .slice(0, HistoryService.#pageSize)
+        .flatMap((row) => HistoryService.#decode(row)),
+      more: rows.length > HistoryService.#pageSize,
     };
+  }
+
+  /** True when a stored kind is one the history writes. */
+  static #isKind(text: string): text is ActivityKind {
+    return HistoryService.#kinds.has(text);
+  }
+
+  /** Decode a stored entry, or nothing when a newer version wrote it. */
+  static #decode(row: ActivityRow): Activity[] {
+    const { event, kind } = row;
+    return ActivityText.isEvent(event) && HistoryService.#isKind(kind)
+      ? [{ ...row, event, kind }]
+      : [];
   }
 }

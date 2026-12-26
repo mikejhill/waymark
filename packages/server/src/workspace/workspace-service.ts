@@ -2,39 +2,33 @@
 
 import { randomUUID } from "node:crypto";
 
-import { Dates, OrderKeys, type Notification } from "@waymark/core";
+import { Dates, OrderKeys } from "@waymark/core";
 import {
-  CommandRunner,
-  Schemas,
   AccessCheck,
-  CommandError,
-  Commands,
-  ENTITY_KINDS,
-  WorkspaceStates,
-  Contents,
   AccountSettings,
+  CommandError,
+  CommandRunner,
+  Commands,
   CommandSigner,
   Validator,
   type Applied,
   type Change,
   type Command,
-  type EntityKind,
   type WorkspaceState,
 } from "@waymark/sync";
-import { z } from "zod";
 
 import type { Clock } from "../shared/clock.ts";
-import type { EntityRow, SqliteStore } from "../store/index.ts";
-import { activityFor, type ActivityDraft } from "./activity.ts";
-import { changesFor, recipients } from "./fan-out.ts";
-import { newsFor, type News } from "./news.ts";
-
-/** The outcome of one command in a batch. */
-export interface CommandResult {
-  readonly id: string;
-  readonly status: "applied" | "rejected";
-  readonly error: string | null;
-}
+import type { SqliteStore } from "../store/index.ts";
+import { ActivityFinder, type ActivityDraft } from "./activity.ts";
+import { Attachments } from "./attachments.ts";
+import { ClaimCheck } from "./claim-check.ts";
+import type { CommandResult } from "./command-result.ts";
+import { EntityRows } from "./entity-rows.ts";
+import { Recipients, SharedCopies } from "./fan-out.ts";
+import { NewsFinder } from "./news.ts";
+import { Transactions } from "./transactions.ts";
+import { Upkeep } from "./upkeep.ts";
+import { WorkspaceCopies } from "./workspace-copies.ts";
 
 /** Changes a client has not seen yet. */
 export interface ChangeSet {
@@ -49,154 +43,41 @@ export interface ChangeSet {
   readonly changes: readonly (Change & { readonly rev: number })[];
 }
 
-/** How long the server remembers which changes it applied and what was removed for good. */
-const CHANGE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
-
-/** Trash entries older than this are purged. */
-const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
-const SCHEMAS = {
-  team: Schemas.team,
-  folder: Schemas.folder,
-  task: Schemas.task,
-  project: Schemas.project,
-  member: Schemas.member,
-  section: Schemas.section,
-  label: Schemas.label,
-  view: Schemas.view,
-  template: Schemas.template,
-  display: Schemas.display,
-  setting: Schemas.setting,
-  comment: Schemas.comment,
-  notification: Schemas.notification,
-} as const;
-
-/** True when the text names an entity kind. */
-function isKind(value: string): value is EntityKind {
-  return (ENTITY_KINDS as readonly string[]).includes(value);
-}
-
-/** Decode a stored row into a change, validating the stored JSON against its schema. */
-function decodeRow(row: EntityRow): Change | null {
-  if (!isKind(row.kind)) {
-    return null;
-  }
-  if (row.data === null) {
-    return { kind: row.kind, id: row.id, entity: null };
-  }
-  const value = parseRow(row.data);
-  const schema = SCHEMAS[row.kind];
-  const parsed = schema.safeParse(value);
-  const result = parsed.success ? parsed : schema.safeParse(mended(value));
-  // Each schema decodes its own kind, so the pairing below holds.
-  return result.success
-    ? ({ kind: row.kind, id: row.id, entity: result.data } as Change)
-    : null;
-}
-
-/** Parse stored JSON; a damaged row reads as nothing, so it cannot take the account with it. */
-function parseRow(data: string): unknown {
-  try {
-    return JSON.parse(data) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * An entity kept by an earlier version, without what later ones refuse: dates that do not
- * exist, reminders at such dates, and attachments whose id is not a file's.
- */
-function mended(value: unknown): unknown {
-  if (typeof value !== "object" || value === null) {
-    return value;
-  }
-  const entity = new Map<string, unknown>(Object.entries(value));
-  const { deadline, due, reminders } = Schemas.task.shape;
-  for (const [field, schema] of Object.entries({ deadline, due })) {
-    if (entity.has(field) && !schema.safeParse(entity.get(field)).success) {
-      entity.set(field, null);
-    }
-  }
-  const lists = {
-    attachments: z.array(Schemas.attachment),
-    reminders,
-  };
-  for (const [field, schema] of Object.entries(lists)) {
-    const items = entity.get(field);
-    if (Array.isArray(items)) {
-      entity.set(
-        field,
-        items.filter((item) => schema.safeParse([item]).success),
-      );
-    }
-  }
-  return Object.fromEntries(entity);
-}
-
-/** Kinds only one person has, whose ids are names such as `theme` and not unique. */
-const PERSONAL_KINDS: ReadonlySet<EntityKind> = new Set([
-  "member",
-  "display",
-  "setting",
-  "notification",
-]);
-
-/** Told about a user's notifications as they appear, to deliver them outside the app. */
-export type Deliver = (
-  userId: string,
-  notifications: readonly Notification[],
-) => void;
-
-/** Told what someone did, inside the transaction that keeps it. */
-export type Watch = (
-  actorId: string,
-  entries: readonly ActivityDraft[],
-) => void;
-
 /** The per-user command engine on top of the store. */
 export class WorkspaceService {
+  /** Changes that are kept together, and who hears of them. */
+  readonly transactions: Transactions;
+  /** The files that comments point at. */
+  readonly attachments: Attachments;
+  /** What goes by itself after a while. */
+  readonly upkeep: Upkeep;
+
   readonly #store: SqliteStore;
   readonly #clock: Clock;
-  readonly #cache = new Map<string, WorkspaceState>();
-  /** News written in the open transaction, delivered once it is kept. */
-  readonly #undelivered: (readonly [string, Notification])[] = [];
-  /** What was recorded in the open transaction, for the watcher. */
-  readonly #recorded: (readonly [string, readonly ActivityDraft[]])[] = [];
-  #isOpen = false;
-  #deliver: Deliver = () => undefined;
-  #watch: Watch = () => undefined;
+  readonly #copies: WorkspaceCopies;
+  readonly #claims: ClaimCheck;
 
   constructor(store: SqliteStore, clock: Clock) {
     this.#store = store;
     this.#clock = clock;
-  }
-
-  /** Choose who is told about news as it appears. */
-  onNews(deliver: Deliver): void {
-    this.#deliver = deliver;
-  }
-
-  /** Choose who is told what people do, once everyone's copies are up to date. */
-  onActivity(watch: Watch): void {
-    this.#watch = watch;
+    const copies = new WorkspaceCopies(store, clock);
+    const transactions = new Transactions({ store, clock, copies });
+    this.#copies = copies;
+    this.transactions = transactions;
+    this.attachments = new Attachments(store, copies);
+    this.#claims = new ClaimCheck(store, this.attachments);
+    this.upkeep = new Upkeep({
+      store,
+      clock,
+      copies,
+      transactions,
+      apply: (userId, command) => this.#applyOne(userId, command, false),
+    });
   }
 
   /** The current state of a user's workspace. */
   state(userId: string): WorkspaceState {
-    const cached = this.#cache.get(userId);
-    if (cached !== undefined) {
-      return cached;
-    }
-    let state = WorkspaceStates.empty(userId);
-    for (const row of this.#store.liveEntities(userId)) {
-      const change = decodeRow(row);
-      if (change !== null) {
-        state = WorkspaceStates.withChange(state, change);
-      }
-    }
-    this.#cache.set(userId, state);
-    return state;
+    return this.#copies.state(userId);
   }
 
   /** Create the Inbox for a new user. Call inside the transaction that creates the user. */
@@ -217,14 +98,14 @@ export class WorkspaceService {
       updatedAt: at,
       deletedAt: null,
     };
-    this.#persist(userId, this.state(userId), [
+    this.#copies.write(userId, [
       { kind: "project", id: inbox.id, entity: inbox },
     ]);
   }
 
   /** Apply a batch of commands in order. Commands seen before return their recorded outcome. */
   apply(userId: string, commands: readonly Command[]): CommandResult[] {
-    return this.atomically(() =>
+    return this.transactions.run(() =>
       commands.map((command) =>
         this.#applyOne(
           userId,
@@ -243,7 +124,7 @@ export class WorkspaceService {
     userId: string,
     build: (state: WorkspaceState) => readonly Command[],
   ): WorkspaceState {
-    return this.atomically(() => {
+    return this.transactions.run(() => {
       for (const built of build(this.state(userId))) {
         const decoded = Commands.decode(built);
         if (!decoded.ok) {
@@ -261,86 +142,10 @@ export class WorkspaceService {
     });
   }
 
-  /**
-   * Run `work` in a transaction; if it fails, nothing is kept, in storage or in memory. Inside
-   * another one it is a part of that, so its failure must not be caught in between.
-   */
-  atomically<T>(work: () => T): T {
-    if (this.#isOpen) {
-      return work();
-    }
-    let result: T;
-    this.#isOpen = true;
-    try {
-      result = this.#store.transaction(() => {
-        const value = work();
-        for (const [actorId, entries] of this.#recorded.splice(0)) {
-          this.#watch(actorId, entries);
-        }
-        return value;
-      });
-    } catch (error: unknown) {
-      this.invalidate();
-      this.#undelivered.length = 0;
-      this.#recorded.length = 0;
-      throw error;
-    } finally {
-      this.#isOpen = false;
-    }
-    for (const [userId, notification] of this.#undelivered.splice(0)) {
-      this.#deliver(userId, [notification]);
-    }
-    return result;
-  }
-
-  /** Tell a user what someone else did, unless they muted it. Call inside `atomically`. */
-  tell(userId: string, actorId: string, news: readonly News[]): void {
-    const state = this.state(userId);
-    const muted = new AccountSettings(state).mutedNews();
-    const at = this.#clock.now().toISOString();
-    const notifications = news
-      .filter(
-        ({ event, taskId }) =>
-          !muted.has(event) && (taskId === null || state.task.has(taskId)),
-      )
-      .map((item): Notification => ({
-        ...item,
-        id: randomUUID(),
-        createdAt: at,
-        updatedAt: at,
-        deletedAt: null,
-        actor: this.#store.findUser({ id: actorId })?.name ?? "",
-        at,
-        readAt: null,
-        snoozedUntil: null,
-      }));
-    this.write(
-      userId,
-      notifications.map((entity) => ({
-        kind: "notification",
-        id: entity.id,
-        entity,
-      })),
-    );
-    this.#undelivered.push(
-      ...notifications.map((entity) => [userId, entity] as const),
-    );
-  }
-
-  /** Record what someone did in the history. Call inside `atomically`. */
-  record(actorId: string, entries: readonly ActivityDraft[]): void {
-    const actor = this.#store.findUser({ id: actorId })?.name ?? "";
-    const at = this.#clock.now().toISOString();
-    for (const entry of entries) {
-      this.#store.insertActivity({ ...entry, at, actorId, actor });
-    }
-    this.#recorded.push([actorId, entries]);
-  }
-
   /** Write changes the server itself decided on, such as a new member. Call inside `atomically`. */
   write(userId: string, changes: readonly Change[]): void {
     if (changes.length > 0) {
-      this.#persist(userId, this.state(userId), changes);
+      this.#copies.write(userId, changes);
     }
   }
 
@@ -355,7 +160,7 @@ export class WorkspaceService {
 
   /** Apply one command inside the batch transaction. */
   #applyOne(userId: string, command: Command, checked = true): CommandResult {
-    const previous = this.#store.findCommand(userId, command.id);
+    const previous = this.#store.commands.find(userId, command.id);
     if (previous !== null) {
       return {
         id: command.id,
@@ -369,61 +174,23 @@ export class WorkspaceService {
       const result = CommandRunner.applyTo(state, command);
       if (checked) {
         new AccessCheck(state, userId).check(result.state, result.changes);
-        this.#checkClaims(userId, state, result.changes);
+        this.#claims.check(userId, state, result.changes);
       }
       const rev = this.#accept(userId, state, command, result);
-      this.#store.insertCommand(userId, command.id, { rev, error: null }, at);
+      this.#store.commands.insert(userId, command.id, { rev, error: null }, at);
       return { id: command.id, status: "applied", error: null };
     } catch (error: unknown) {
       if (!(error instanceof CommandError)) {
         throw error;
       }
-      const rev = this.#store.findUser({ id: userId })?.rev ?? 0;
-      this.#store.insertCommand(
+      const rev = this.#store.users.find({ id: userId })?.rev ?? 0;
+      this.#store.commands.insert(
         userId,
         command.id,
         { rev, error: error.message },
         at,
       );
       return { id: command.id, status: "rejected", error: error.message };
-    }
-  }
-
-  /**
-   * Refuse ids that would reach what belongs to someone else: devices make ids, so a command
-   * can name anything.
-   * @throws CommandError when a new entity has a used id, or a comment points at a stranger's file.
-   */
-  #checkClaims(
-    userId: string,
-    before: WorkspaceState,
-    changes: readonly Change[],
-  ): void {
-    for (const { kind, id, entity } of changes) {
-      if (entity === null || PERSONAL_KINDS.has(kind)) {
-        continue;
-      }
-      if (!before[kind].has(id) && this.#store.idTaken(userId, kind, id)) {
-        throw new CommandError("invalid", "That id is already used");
-      }
-      if (kind === "comment" && "attachments" in entity) {
-        this.#checkFiles(userId, entity.attachments);
-      }
-    }
-  }
-
-  /** Refuse files the user neither stored nor sees in a comment already. */
-  #checkFiles(userId: string, files: readonly { readonly id: string }[]): void {
-    for (const { id } of files) {
-      if (
-        this.#store.findFile(id)?.userId !== userId &&
-        !this.attachmentIds(userId).has(id)
-      ) {
-        throw new CommandError(
-          "invalid",
-          "An attached file is not on the server; attach it again",
-        );
-      }
     }
   }
 
@@ -438,9 +205,9 @@ export class WorkspaceService {
       if (event === "completed") {
         const day =
           command.type === "complete" ? command.today : this.#today(state);
-        this.#store.insertCompletion(userId, day, entityId, projectId);
+        this.#store.activity.insertCompletion(userId, day, entityId, projectId);
       } else if (event === "reopened") {
-        this.#store.deleteLastCompletion(entityId);
+        this.#store.activity.deleteLastCompletion(entityId);
       }
     }
   }
@@ -458,45 +225,28 @@ export class WorkspaceService {
     command: Command,
     { state: after, changes }: Applied,
   ): number {
-    const rev = this.#persist(userId, before, changes);
-    const entries = activityFor(before, after, command, changes);
-    this.record(userId, entries);
+    const rev = this.#copies.write(userId, changes);
+    const entries = new ActivityFinder(before, after).find(command, changes);
+    this.transactions.record(userId, entries);
     this.#tally(userId, after, command, entries);
     for (const { kind, id, entity } of changes) {
-      if (entity === null && !PERSONAL_KINDS.has(kind)) {
-        this.#store.deleteActivityOf(id);
-        this.#store.forgetCompletionsOf(id);
+      if (entity === null && !ClaimCheck.isPersonal(kind)) {
+        this.#store.activity.deleteOf(id);
+        this.#store.activity.forgetCompletionsOf(id);
       }
     }
-    for (const other of recipients(before, after, changes, userId)) {
+    for (const other of new Recipients(before, after).of(changes, userId)) {
       const own = this.state(other);
-      this.write(other, changesFor(other, own, before, after, changes));
-      this.tell(other, userId, newsFor(other, before, after, changes));
-    }
-    return rev;
-  }
-
-  /** Write changes on top of `state` at the next revision and update the cache; returns the new revision. */
-  #persist(
-    userId: string,
-    state: WorkspaceState,
-    changes: readonly Change[],
-  ): number {
-    const rev = (this.#store.findUser({ id: userId })?.rev ?? 0) + 1;
-    const at = this.#clock.now().toISOString();
-    let next = state;
-    for (const change of changes) {
-      next = WorkspaceStates.withChange(next, change);
-      const data =
-        change.entity === null ? null : JSON.stringify(change.entity);
-      this.#store.putEntity(
+      this.write(
+        other,
+        new SharedCopies(own).changesFor(other, before, after, changes),
+      );
+      this.transactions.tell(
+        other,
         userId,
-        { kind: change.kind, id: change.id, rev, data },
-        at,
+        new NewsFinder(other).find(before, after, changes),
       );
     }
-    this.#store.setUserRev(userId, rev);
-    this.#cache.set(userId, next);
     return rev;
   }
 
@@ -506,102 +256,36 @@ export class WorkspaceService {
   }
 
   /**
-   * Changes after `since`, and the current revision.
-   * @param seen - The epoch the device last saw. With another one, or none, its revision means
-   *   nothing here, so it gets everything.
+   * Changes after `since`, and the current revision. `seen` is the epoch the device last saw:
+   * with another one, or none, its revision means nothing here, so it gets everything.
    */
   changesSince(userId: string, since: number, seen?: string): ChangeSet {
-    const rev = this.#store.findUser({ id: userId })?.rev ?? 0;
+    const rev = this.#store.users.find({ id: userId })?.rev ?? 0;
     const epoch = this.#store.epoch();
     const reset =
       since > rev ||
       (since > 0 &&
         // It would not hear of removals that are forgotten by now.
-        (seen !== epoch || since < this.#store.forgottenRev(userId)));
+        (seen !== epoch || since < this.#store.users.forgottenRev(userId)));
     const from = reset ? 0 : since;
     // A device that starts afresh has nothing to remove.
-    const rows = this.#store
-      .entitiesSince(userId, from)
+    const rows = this.#store.entities
+      .since(userId, from)
       .filter(({ data }) => from > 0 || data !== null);
     const changes = rows.flatMap((row) => {
-      const change = decodeRow(row);
+      const change = EntityRows.decode(row);
       return change === null ? [] : [{ ...change, rev: row.rev }];
     });
     return { rev, epoch, reset, changes };
   }
 
-  /** Ids of the files a user's comments point at, trashed comments included. */
-  attachmentIds(userId: string): ReadonlySet<string> {
-    return new Set(
-      [...this.state(userId).comment.values()].flatMap((comment) =>
-        comment.attachments.map((attachment) => attachment.id),
-      ),
-    );
-  }
-
-  /** Ids of the files anyone's comments point at, leaving out one user's when they are being removed. */
-  filesInUse(exceptUserId?: string): ReadonlySet<string> {
-    return new Set(
-      this.#store
-        .userIds()
-        .filter((userId) => userId !== exceptUserId)
-        .flatMap((userId) => [...this.attachmentIds(userId)]),
-    );
-  }
-
-  /** Forget what devices were told over a year ago; returns how many records went. */
-  forgetOldChanges(): number {
-    const cutoff = this.#clock.now().getTime() - CHANGE_RETENTION_MS;
-    return this.#store.forgetBefore(new Date(cutoff).toISOString());
-  }
-
-  /** Purge entities that have been in the trash longer than the retention period; returns how many. */
-  purgeExpiredTrash(): number {
-    const cutoff = new Date(
-      this.#clock.now().getTime() - TRASH_RETENTION_MS,
-    ).toISOString();
-    let purged = 0;
-    for (const userId of this.#store.userIds()) {
-      const expired = [...ENTITY_KINDS]
-        .filter((kind) => kind !== "member")
-        .reverse()
-        .flatMap((kind) =>
-          [...this.state(userId)[kind].values()]
-            .filter(
-              (entity) =>
-                entity.deletedAt !== null && entity.deletedAt < cutoff,
-            )
-            .map((entity) => ({ kind, id: entity.id })),
-        );
-      for (const { kind, id } of expired) {
-        // Purging a parent also purges its dependents, so skip entries that are already gone,
-        // and keep a parent whose dependents are still in use.
-        const state = this.state(userId);
-        if (state[kind].has(id) && !new Contents(state).holdsLive(kind, id)) {
-          const command: Command = {
-            id: randomUUID(),
-            type: "purge",
-            kind,
-            entityId: id,
-          };
-          // Old trash goes whoever put it there, so no role is checked.
-          const result = this.atomically(() =>
-            this.#applyOne(userId, command, false),
-          );
-          purged += result.status === "applied" ? 1 : 0;
-        }
-      }
-    }
-    return purged;
-  }
-
   /** Drop the cached state of a user who was removed. */
   forget(userId: string): void {
-    this.#cache.delete(userId);
+    this.#copies.forget(userId);
   }
 
   /** Drop cached state, for example after a restore from backup. */
   invalidate(): void {
-    this.#cache.clear();
+    this.#copies.invalidate();
   }
 }

@@ -4,36 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   Attempts,
-  deviceName,
-  networkOf,
+  Devices,
+  Networks,
   PasswordHasher,
-  plainAddress,
-  requireGoodPassword,
-  requireNoWait,
+  PasswordRules,
   WorkQueue,
 } from "../src/auth/index.ts";
-import {
-  FakeClock,
-  harness,
-  send,
-  sessionCookie,
-  signedIn,
-  type Harness,
-} from "./harness.ts";
-
-const PASSWORD = "correct horse battery";
-const NEXT = "purple lantern seventeen";
-const MINUTE = 60 * 1000;
-const PHONE = {
-  "user-agent":
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
-  "x-forwarded-for": "198.51.100.7",
-};
-const DEVICE = {
-  endpoint: "https://push.example.com/abc",
-  p256dh: "key",
-  auth: "secret",
-};
+import { Harness, FakeClock } from "./harness.ts";
 
 /** What the Security page gets. */
 interface Report {
@@ -47,57 +24,17 @@ interface Report {
   events: { event: string; device: string; address: string }[];
 }
 
-/** Sign in as the owner; returns the response. */
-async function signIn(
-  h: Harness,
-  password = PASSWORD,
-  more: Readonly<Record<string, string>> = PHONE,
-  name = "Mika",
-): Promise<Response> {
-  return send(h, "POST", "/api/sign-in", { name, password }, undefined, more);
-}
-
-/** Set the server up, and sign in on a phone too; returns the phone's answer. */
-async function signedInTwice(h: Harness): Promise<Response> {
-  await signedIn(h);
-  return signIn(h);
-}
-
-/** Read the Security page's data. */
-async function report(h: Harness, cookie: string): Promise<Report> {
-  const response = await send(
-    h,
-    "GET",
-    "/api/account/security",
-    undefined,
-    cookie,
-  );
-  return (await response.json()) as Report;
-}
-
-/** Whether a cookie still signs in. */
-async function works(h: Harness, cookie: string): Promise<boolean> {
-  const response = await send(h, "GET", "/api/mail", undefined, cookie);
-  return response.status === 200;
-}
-
-/** The code of a refused request. */
-async function codeOf(response: Response): Promise<string> {
-  const body = (await response.json()) as { error: { code: string } };
-  return body.error.code;
-}
-
 describe("password hashes", () => {
   it("verify the right password only", async () => {
     const hasher = new PasswordHasher();
-    const hash = await hasher.hash(PASSWORD);
+    const hash = await hasher.hash(OwnDevices.password);
     expect(hash).toMatch(/^argon2id\$65536\$3\$4\$/);
-    expect(await hasher.verify(PASSWORD, hash)).toBe(true);
+    expect(await hasher.verify(OwnDevices.password, hash)).toBe(true);
     expect(await hasher.verify("wrong", hash)).toBe(false);
     expect(await hasher.verify("anything", "md5$abc")).toBe(false);
     expect(await hasher.verify("anything", null)).toBe(false);
-    expect(hasher.isOutdated(hash)).toBe(false);
-    expect(hasher.isOutdated("scrypt$32768$8$1$a$b")).toBe(true);
+    expect(PasswordHasher.isOutdated(hash)).toBe(false);
+    expect(PasswordHasher.isOutdated("scrypt$32768$8$1$a$b")).toBe(true);
   });
 
   it("do not depend on how a keyboard composes letters", async () => {
@@ -147,23 +84,25 @@ describe("new passwords", () => {
     "\u{1F511}\u{1F30A}\u{1F3EE}\u{1F6F0}\u{1F9ED}\u{1F4DA}",
   ])("refuses %s", (password) => {
     expect(() => {
-      requireGoodPassword(password, "Mika");
+      PasswordRules.require(password, "Mika");
     }).toThrow();
   });
 
-  it.each([PASSWORD, NEXT, "e2e-password-123x9k", "Tr0ub4dor&3xyz"])(
-    "takes %s",
-    (password) => {
-      expect(() => {
-        requireGoodPassword(password, "Mika");
-      }).not.toThrow();
-    },
-  );
+  it.each([
+    OwnDevices.password,
+    OwnDevices.next,
+    "e2e-password-123x9k",
+    "Tr0ub4dor&3xyz",
+  ])("takes %s", (password) => {
+    expect(() => {
+      PasswordRules.require(password, "Mika");
+    }).not.toThrow();
+  });
 });
 
 describe("places", () => {
   it.each([
-    [PHONE["user-agent"], "Safari on iPhone"],
+    [OwnDevices.phone["user-agent"], "Safari on iPhone"],
     [
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0",
       "Edge on Windows",
@@ -175,47 +114,41 @@ describe("places", () => {
     ["curl/8.0", ""],
     [undefined, ""],
   ])("names %s", (agent, name) => {
-    expect(deviceName(agent)).toBe(name);
+    expect(Devices.nameOf(agent)).toBe(name);
   });
 
   it("writes addresses plainly", () => {
-    expect(plainAddress("::ffff:192.0.2.1")).toBe("192.0.2.1");
-    expect(plainAddress(" fe80::1%eth0 ")).toBe("fe80::1");
+    expect(Networks.plain("::ffff:192.0.2.1")).toBe("192.0.2.1");
+    expect(Networks.plain(" fe80::1%eth0 ")).toBe("fe80::1");
   });
 
   it("counts one IPv6 network together", () => {
-    expect(networkOf("192.0.2.1")).toBe("192.0.2.1");
-    expect(networkOf("2001:db8:0:1::5")).toBe("2001:db8:0:1");
-    expect(networkOf("2001:0DB8:0:1:a:b:c:d")).toBe("2001:db8:0:1");
-    expect(networkOf("::1")).toBe("0:0:0:0");
+    expect(Networks.networkOf("192.0.2.1")).toBe("192.0.2.1");
+    expect(Networks.networkOf("2001:db8:0:1::5")).toBe("2001:db8:0:1");
+    expect(Networks.networkOf("2001:0DB8:0:1:a:b:c:d")).toBe("2001:db8:0:1");
+    expect(Networks.networkOf("::1")).toBe("0:0:0:0");
   });
 });
-
-/** Guess wrong once. */
-function wrong(attempts: Attempts, key: string): void {
-  attempts.open(key);
-  attempts.close(key, true);
-}
 
 describe("waits", () => {
   it("double up to a quarter of an hour, and end after an hour's peace", () => {
     const clock = new FakeClock();
     const attempts = new Attempts(clock, { free: 2, firstWaitMs: 30_000 });
-    wrong(attempts, "a");
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(0);
-    wrong(attempts, "a");
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(30_000);
-    wrong(attempts, "a");
-    expect(attempts.wait("a")).toBe(MINUTE);
+    OwnDevices.wrong(attempts, "a");
+    expect(attempts.wait("a")).toBe(OwnDevices.minute);
     for (let i = 0; i < 20; i++) {
-      wrong(attempts, "a");
+      OwnDevices.wrong(attempts, "a");
     }
-    expect(attempts.wait("a")).toBe(15 * MINUTE);
+    expect(attempts.wait("a")).toBe(15 * OwnDevices.minute);
     expect(attempts.wait("b")).toBe(0);
-    clock.advance(60 * MINUTE);
+    clock.advance(60 * OwnDevices.minute);
     expect(attempts.wait("a")).toBe(0);
     attempts.cleanUp();
-    wrong(attempts, "a");
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(0);
   });
 
@@ -228,20 +161,20 @@ describe("waits", () => {
     attempts.close("a", false);
     expect(attempts.wait("a")).toBe(0);
     attempts.close("a", true);
-    wrong(attempts, "a");
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(1000);
     // Neither does a right one take the count from those that are still being checked.
     attempts.open("a");
     attempts.clear("a");
     attempts.close("a", true);
-    wrong(attempts, "a");
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(1000);
     // A right one in between does not start the hour again.
-    clock.advance(40 * MINUTE);
+    clock.advance(40 * OwnDevices.minute);
     attempts.open("a");
     attempts.close("a", false);
-    clock.advance(20 * MINUTE);
-    wrong(attempts, "a");
+    clock.advance(20 * OwnDevices.minute);
+    OwnDevices.wrong(attempts, "a");
     expect(attempts.wait("a")).toBe(0);
   });
 
@@ -250,9 +183,9 @@ describe("waits", () => {
       free: 1,
       firstWaitMs: 1000,
     });
-    wrong(attempts, "first");
+    OwnDevices.wrong(attempts, "first");
     for (let i = 0; i < 10_000; i++) {
-      wrong(attempts, String(i));
+      OwnDevices.wrong(attempts, String(i));
     }
     expect(attempts.wait("first")).toBe(0);
     expect(attempts.wait("9999")).toBe(1000);
@@ -260,7 +193,7 @@ describe("waits", () => {
 
   it("say how long", () => {
     const said = (ms: number) => (): void => {
-      requireNoWait(ms);
+      Attempts.requireNoWait(ms);
     };
     expect(said(0)).not.toThrow();
     expect(said(1)).toThrow("try again in 1 second");
@@ -269,57 +202,137 @@ describe("waits", () => {
   });
 });
 
-/** Dozens of hashes that are slow on purpose take a while on a small machine. */
-const SLOW = { timeout: 60_000 };
+/** Signs in on devices, and reads what the account says about them. */
+class OwnDevices {
+  static readonly password = "correct horse battery";
+  static readonly next = "purple lantern seventeen";
+  static readonly minute = 60 * 1000;
+  static readonly phone = {
+    "user-agent":
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1",
+    "x-forwarded-for": "198.51.100.7",
+  };
+  static readonly device = {
+    endpoint: "https://push.example.com/abc",
+    p256dh: "key",
+    auth: "secret",
+  };
+  /** Dozens of hashes that are slow on purpose take a while on a small machine. */
+  static readonly slow = { timeout: 60_000 };
+
+  /** Sign in as the owner; returns the response. */
+  static async signIn(
+    h: Harness,
+    password = OwnDevices.password,
+    more: Readonly<Record<string, string>> = OwnDevices.phone,
+    name = "Mika",
+  ): Promise<Response> {
+    return h.send(
+      "POST",
+      "/api/sign-in",
+      { name, password },
+      { cookie: undefined, headers: more },
+    );
+  }
+
+  /** Set the server up, and sign in on a phone too; returns the phone's answer. */
+  static async signedInTwice(h: Harness): Promise<Response> {
+    await h.signIn();
+    return OwnDevices.signIn(h);
+  }
+
+  /** Read the Security page's data. */
+  static async report(h: Harness, cookie: string): Promise<Report> {
+    const response = await h.send(
+      "GET",
+      "/api/account/security",
+      undefined,
+      cookie,
+    );
+    return Harness.json<Report>(response);
+  }
+
+  /** Whether a cookie still signs in. */
+  static async works(h: Harness, cookie: string): Promise<boolean> {
+    const response = await h.send("GET", "/api/mail", undefined, cookie);
+    return response.status === 200;
+  }
+
+  /** The code of a refused request. */
+  static async codeOf(response: Response): Promise<string> {
+    const body = await Harness.json<{ error: { code: string } }>(response);
+    return body.error.code;
+  }
+
+  /** Guess wrong once. */
+  static wrong(attempts: Attempts, key: string): void {
+    attempts.open(key);
+    attempts.close(key, true);
+  }
+}
 
 describe("sign-in", () => {
   it(
     "counts one password tried on many names from one place",
-    SLOW,
+    OwnDevices.slow,
     async () => {
-      const h = harness();
-      await signedIn(h);
+      const h = Harness.open();
+      await h.signIn();
       for (let i = 0; i < 30; i++) {
-        await signIn(h, "nope nope nope", PHONE, `name ${String(i)}`);
+        await OwnDevices.signIn(
+          h,
+          "nope nope nope",
+          OwnDevices.phone,
+          `name ${String(i)}`,
+        );
       }
-      expect((await signIn(h)).status).toBe(429);
-      expect((await signIn(h, PASSWORD, {})).status).toBe(200);
+      expect((await OwnDevices.signIn(h)).status).toBe(429);
+      expect((await OwnDevices.signIn(h, OwnDevices.password, {})).status).toBe(
+        200,
+      );
     },
   );
 
   it(
     "counts tries on one name from many places, but not where it is in use",
-    SLOW,
+    OwnDevices.slow,
     async () => {
-      const h = harness();
-      await signedIn(h);
+      const h = Harness.open();
+      await h.signIn();
       for (let i = 0; i < 50; i++) {
-        await signIn(h, "nope nope nope", {
+        await OwnDevices.signIn(h, "nope nope nope", {
           "x-forwarded-for": `203.0.113.${String(i)}`,
         });
       }
-      expect((await signIn(h)).status).toBe(429);
+      expect((await OwnDevices.signIn(h)).status).toBe(429);
       // The owner's own network, where they set the server up.
-      expect((await signIn(h, PASSWORD, {})).status).toBe(200);
+      expect((await OwnDevices.signIn(h, OwnDevices.password, {})).status).toBe(
+        200,
+      );
     },
   );
 
   it("logs a refusal without what was typed", async () => {
-    const h = harness();
-    await signedIn(h);
-    await signIn(h, "nope nope nope", PHONE, "my secret by mistake");
+    const h = Harness.open();
+    await h.signIn();
+    await OwnDevices.signIn(
+      h,
+      "nope nope nope",
+      OwnDevices.phone,
+      "my secret by mistake",
+    );
     const line = h.logs.find((text) => text.includes("Sign-in refused"));
     expect(line).toContain("198.51.100.7");
     expect(line).not.toContain("mistake");
   });
 
   it("tells the account's owner about a new place once, and about guessing once an hour", async () => {
-    const h = harness();
-    await signedIn(h);
-    await signIn(h, PASSWORD, {});
+    const h = Harness.open();
+    await h.signIn();
+    await OwnDevices.signIn(h, OwnDevices.password, {});
     expect(h.alerts).toStrictEqual([]);
-    await signIn(h);
-    await signIn(h);
+    await OwnDevices.signIn(h);
+    await OwnDevices.signIn(h);
     expect(h.alerts.map(({ title }) => title)).toStrictEqual([
       "New sign-in to Waymark",
     ]);
@@ -327,8 +340,8 @@ describe("sign-in", () => {
       "Safari on iPhone, from 198.51.100.7. If this was not you",
     );
     for (let i = 0; i < 8; i++) {
-      await signIn(h, "nope nope nope");
-      h.clock.advance(4 * MINUTE);
+      await OwnDevices.signIn(h, "nope nope nope");
+      h.clock.advance(4 * OwnDevices.minute);
     }
     expect(h.alerts.map(({ title }) => title)).toStrictEqual([
       "New sign-in to Waymark",
@@ -339,17 +352,17 @@ describe("sign-in", () => {
 
 describe("the Security page", () => {
   it("needs a session", async () => {
-    const response = await send(harness(), "GET", "/api/account/security");
+    const response = await Harness.open().send("GET", "/api/account/security");
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("lists devices, this one first, and what happened, newest first", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    h.clock.advance(MINUTE);
-    await signIn(h);
-    const { devices, events } = await report(h, laptop);
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    h.clock.advance(OwnDevices.minute);
+    await OwnDevices.signIn(h);
+    const { devices, events } = await OwnDevices.report(h, laptop);
     expect(devices).toMatchObject([
       { device: "", address: "unknown", current: true },
       { device: "Safari on iPhone", address: "198.51.100.7", current: false },
@@ -362,15 +375,18 @@ describe("the Security page", () => {
   });
 
   it("follows a device that moves, every few minutes", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
-    h.clock.advance(10 * MINUTE);
-    await send(h, "GET", "/api/mail", undefined, phone, {
-      ...PHONE,
-      "x-forwarded-for": "192.0.2.44",
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    h.clock.advance(10 * OwnDevices.minute);
+    await h.send("GET", "/api/mail", undefined, {
+      cookie: phone,
+      headers: {
+        ...OwnDevices.phone,
+        "x-forwarded-for": "192.0.2.44",
+      },
     });
-    const { devices } = await report(h, laptop);
+    const { devices } = await OwnDevices.report(h, laptop);
     expect(devices.find(({ current }) => !current)).toMatchObject({
       address: "192.0.2.44",
       lastSeenAt: h.clock.now().toISOString(),
@@ -378,70 +394,68 @@ describe("the Security page", () => {
   });
 
   it("signs another device out, and stops its notifications", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
-    await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
-    const id = (await report(h, laptop)).devices.find(
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    await h.send("POST", "/api/push/subscribe", OwnDevices.device, phone);
+    const id = (await OwnDevices.report(h, laptop)).devices.find(
       ({ current }) => !current,
     )?.id;
     const end = async (): Promise<Response> =>
-      send(h, "POST", "/api/account/sessions/end", { id }, laptop);
+      h.send("POST", "/api/account/sessions/end", { id }, laptop);
     expect((await end()).status).toBe(200);
-    expect(await works(h, phone)).toBe(false);
-    expect(await works(h, laptop)).toBe(true);
-    await send(h, "POST", "/api/push/test", {}, laptop);
+    expect(await OwnDevices.works(h, phone)).toBe(false);
+    expect(await OwnDevices.works(h, laptop)).toBe(true);
+    await h.send("POST", "/api/push/test", {}, laptop);
     expect(h.pushSender.sent).toStrictEqual([]);
     expect((await end()).status).toBe(404);
-    expect((await report(h, laptop)).events[0]).toMatchObject({
+    expect((await OwnDevices.report(h, laptop)).events[0]).toMatchObject({
       event: "deviceEnded",
       device: "Safari on iPhone",
     });
   });
 
   it("cannot sign out someone else's device", async () => {
-    const h = harness();
-    const owner = await signedIn(h);
-    const invite = (await (
-      await send(h, "POST", "/api/people/invite", {}, owner)
-    ).json()) as { token: string };
-    const guest = sessionCookie(
-      await send(h, "POST", "/api/join", {
+    const h = Harness.open();
+    const owner = await h.signIn();
+    const invite = await Harness.json<{ token: string }>(
+      await h.send("POST", "/api/people/invite", {}, owner),
+    );
+    const guest = Harness.cookieOf(
+      await h.send("POST", "/api/join", {
         token: invite.token,
         name: "Noor",
-        password: NEXT,
+        password: OwnDevices.next,
       }),
     );
-    const id = (await report(h, owner)).devices[0]?.id;
-    const response = await send(
-      h,
+    const id = (await OwnDevices.report(h, owner)).devices[0]?.id;
+    const response = await h.send(
       "POST",
       "/api/account/sessions/end",
       { id },
       guest,
     );
     expect(response.status).toBe(404);
-    expect(await works(h, owner)).toBe(true);
+    expect(await OwnDevices.works(h, owner)).toBe(true);
   });
 
   it("signs out everywhere else, and gives this device a new token", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
-    await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
-    const response = await send(
-      h,
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    await h.send("POST", "/api/push/subscribe", OwnDevices.device, phone);
+    const response = await h.send(
       "POST",
       "/api/account/sessions/end-others",
       {},
       laptop,
     );
     expect(await response.json()).toStrictEqual({ ended: 1 });
-    const renewed = sessionCookie(response);
-    expect(await works(h, phone)).toBe(false);
-    expect(await works(h, laptop)).toBe(false);
-    expect(await works(h, renewed)).toBe(true);
-    await send(h, "POST", "/api/push/test", {}, renewed);
+    const renewed = Harness.cookieOf(response);
+    expect(await OwnDevices.works(h, phone)).toBe(false);
+    expect(await OwnDevices.works(h, laptop)).toBe(false);
+    expect(await OwnDevices.works(h, renewed)).toBe(true);
+    await h.send("POST", "/api/push/test", {}, renewed);
     expect(h.pushSender.sent).toStrictEqual([]);
   });
 });
@@ -454,124 +468,142 @@ describe("changing the password", () => {
     current: string,
     next: string,
   ): Promise<Response> =>
-    send(h, "POST", "/api/account/password", { current, next }, cookie);
+    h.send("POST", "/api/account/password", { current, next }, cookie);
 
   it("needs the current one, signs out everywhere else, and tells", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
     h.alerts.length = 0;
-    const wrong = await change(h, laptop, "nope nope nope", NEXT);
+    const wrong = await change(h, laptop, "nope nope nope", OwnDevices.next);
     expect(wrong.status).toBe(403);
-    expect(await codeOf(wrong)).toBe("forbidden");
-    const changed = await change(h, laptop, PASSWORD, NEXT);
+    expect(await OwnDevices.codeOf(wrong)).toBe("forbidden");
+    const changed = await change(
+      h,
+      laptop,
+      OwnDevices.password,
+      OwnDevices.next,
+    );
     expect(await changed.json()).toStrictEqual({ ended: 1 });
-    expect(await works(h, sessionCookie(changed))).toBe(true);
-    expect(await works(h, laptop)).toBe(false);
-    expect(await works(h, phone)).toBe(false);
-    expect((await signIn(h)).status).toBe(401);
-    expect((await signIn(h, NEXT)).status).toBe(200);
+    expect(await OwnDevices.works(h, Harness.cookieOf(changed))).toBe(true);
+    expect(await OwnDevices.works(h, laptop)).toBe(false);
+    expect(await OwnDevices.works(h, phone)).toBe(false);
+    expect((await OwnDevices.signIn(h)).status).toBe(401);
+    expect((await OwnDevices.signIn(h, OwnDevices.next)).status).toBe(200);
     expect(h.alerts[0]?.title).toBe("Your Waymark password was changed");
   });
 
   it("refuses the same one and an easy one", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    expect((await change(h, cookie, PASSWORD, PASSWORD)).status).toBe(400);
-    expect((await change(h, cookie, PASSWORD, "passwordpassword")).status).toBe(
-      400,
-    );
-    expect(await works(h, cookie)).toBe(true);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    expect(
+      (await change(h, cookie, OwnDevices.password, OwnDevices.password))
+        .status,
+    ).toBe(400);
+    expect(
+      (await change(h, cookie, OwnDevices.password, "passwordpassword")).status,
+    ).toBe(400);
+    expect(await OwnDevices.works(h, cookie)).toBe(true);
   });
 
   it("refuses the same one typed another way", async () => {
-    const h = harness();
+    const h = Harness.open();
     const typed = "caf\u00E9 lantern seventeen";
-    const response = await send(h, "POST", "/api/setup", {
+    const response = await h.send("POST", "/api/setup", {
       name: "Mika",
       password: typed,
     });
-    const cookie = sessionCookie(response);
+    const cookie = Harness.cookieOf(response);
     expect(
       (await change(h, cookie, typed, typed.normalize("NFD"))).status,
     ).toBe(400);
   });
 
   it("lets only one of two at the same time through", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     const answers = await Promise.all([
-      change(h, cookie, PASSWORD, NEXT),
-      change(h, cookie, PASSWORD, "marble kitchen satellite"),
+      change(h, cookie, OwnDevices.password, OwnDevices.next),
+      change(h, cookie, OwnDevices.password, "marble kitchen satellite"),
     ]);
     const statuses = answers.map(({ status }) => status);
     expect(statuses.toSorted()).toStrictEqual([200, 409]);
-    const next = statuses[0] === 200 ? NEXT : "marble kitchen satellite";
-    expect((await signIn(h, next)).status).toBe(200);
+    const next =
+      statuses[0] === 200 ? OwnDevices.next : "marble kitchen satellite";
+    expect((await OwnDevices.signIn(h, next)).status).toBe(200);
   });
 
   it("makes no account, token, or link that cannot be noted", async () => {
-    const h = harness();
+    const h = Harness.open();
     const failing = vi
-      .spyOn(h.store, "insertSecurityEvent")
+      .spyOn(h.store.securityEvents, "insert")
       .mockImplementation(() => {
         throw new Error("disk full");
       });
     const setup = async (): Promise<Response> =>
-      send(h, "POST", "/api/setup", { name: "Mika", password: PASSWORD });
+      h.send("POST", "/api/setup", {
+        name: "Mika",
+        password: OwnDevices.password,
+      });
     expect((await setup()).status).toBe(500);
-    expect(h.store.countUsers()).toBe(0);
+    expect(h.store.users.count()).toBe(0);
     failing.mockRestore();
-    const cookie = sessionCookie(await setup());
-    vi.spyOn(h.store, "insertSecurityEvent").mockImplementation(() => {
+    const cookie = Harness.cookieOf(await setup());
+    vi.spyOn(h.store.securityEvents, "insert").mockImplementation(() => {
       throw new Error("disk full");
     });
     const body = { name: "Kitchen", access: "read" };
-    expect((await send(h, "POST", "/api/tokens", body, cookie)).status).toBe(
+    expect((await h.send("POST", "/api/tokens", body, cookie)).status).toBe(
       500,
     );
-    expect((await send(h, "POST", "/api/feed", {}, cookie)).status).toBe(500);
-    const list = await send(h, "GET", "/api/tokens", undefined, cookie);
+    expect((await h.send("POST", "/api/feed", {}, cookie)).status).toBe(500);
+    const list = await h.send("GET", "/api/tokens", undefined, cookie);
     expect(await list.json()).toStrictEqual({ tokens: [] });
-    const feed = await send(h, "GET", "/api/feed", undefined, cookie);
+    const feed = await h.send("GET", "/api/feed", undefined, cookie);
     expect(await feed.json()).toStrictEqual({ active: false });
   });
 
   it("changes nothing when it cannot be noted", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    vi.spyOn(h.store, "insertSecurityEvent").mockImplementationOnce(() => {
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    vi.spyOn(h.store.securityEvents, "insert").mockImplementationOnce(() => {
       throw new Error("disk full");
     });
-    expect((await change(h, cookie, PASSWORD, NEXT)).status).toBe(500);
-    expect(await works(h, cookie)).toBe(true);
-    expect((await signIn(h)).status).toBe(200);
+    expect(
+      (await change(h, cookie, OwnDevices.password, OwnDevices.next)).status,
+    ).toBe(500);
+    expect(await OwnDevices.works(h, cookie)).toBe(true);
+    expect((await OwnDevices.signIn(h)).status).toBe(200);
   });
 
   it("makes guesses at the current one wait", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     for (let i = 0; i < 5; i++) {
-      await change(h, cookie, "nope nope nope", NEXT);
+      await change(h, cookie, "nope nope nope", OwnDevices.next);
     }
-    expect((await change(h, cookie, PASSWORD, NEXT)).status).toBe(429);
-    h.clock.advance(MINUTE);
-    expect((await change(h, cookie, PASSWORD, NEXT)).status).toBe(200);
+    expect(
+      (await change(h, cookie, OwnDevices.password, OwnDevices.next)).status,
+    ).toBe(429);
+    h.clock.advance(OwnDevices.minute);
+    expect(
+      (await change(h, cookie, OwnDevices.password, OwnDevices.next)).status,
+    ).toBe(200);
   });
 
   it("does nothing when the session ends meanwhile", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
-    const id = (await report(h, laptop)).devices.find(
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    const id = (await OwnDevices.report(h, laptop)).devices.find(
       ({ current }) => !current,
     )?.id;
-    const changing = change(h, phone, PASSWORD, NEXT);
+    const changing = change(h, phone, OwnDevices.password, OwnDevices.next);
     // The password is being checked by now.
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await send(h, "POST", "/api/account/sessions/end", { id }, laptop);
+    await h.send("POST", "/api/account/sessions/end", { id }, laptop);
     expect((await changing).status).toBe(401);
-    expect((await signIn(h)).status).toBe(200);
+    expect((await OwnDevices.signIn(h)).status).toBe(200);
   });
 });
 
@@ -589,33 +621,32 @@ describe("steps that give lasting access", () => {
   ])(
     "ask for the password again after a while: %s",
     async (url, body, event) => {
-      const h = harness();
-      const cookie = await signedIn(h);
-      h.clock.advance(16 * MINUTE);
+      const h = Harness.open();
+      const cookie = await h.signIn();
+      h.clock.advance(16 * OwnDevices.minute);
       const act = async (): Promise<Response> =>
-        send(h, "POST", url, body, cookie);
+        h.send("POST", url, body, cookie);
       const refused = await act();
       expect(refused.status).toBe(403);
-      expect(await codeOf(refused)).toBe("confirmPassword");
+      expect(await OwnDevices.codeOf(refused)).toBe("confirmPassword");
       const confirm = async (password: string): Promise<Response> =>
-        send(h, "POST", "/api/account/confirm", { password }, cookie);
+        h.send("POST", "/api/account/confirm", { password }, cookie);
       expect((await confirm("nope nope nope")).status).toBe(403);
-      expect((await confirm(PASSWORD)).status).toBe(200);
+      expect((await confirm(OwnDevices.password)).status).toBe(200);
       const done = await act();
       expect(done.status).toBe(200);
-      expect((await report(h, cookie)).events[0]?.event).toBe(event);
-      h.clock.advance(16 * MINUTE);
+      expect((await OwnDevices.report(h, cookie)).events[0]?.event).toBe(event);
+      h.clock.advance(16 * OwnDevices.minute);
       expect((await act()).status).toBe(403);
     },
   );
 
   it("lets reading and revoking go on", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    h.clock.advance(16 * MINUTE);
-    const read = await send(h, "GET", "/api/tokens", undefined, cookie);
-    const revoke = await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    h.clock.advance(16 * OwnDevices.minute);
+    const read = await h.send("GET", "/api/tokens", undefined, cookie);
+    const revoke = await h.send(
       "POST",
       "/api/tokens/revoke",
       { id: "x" },
@@ -627,56 +658,76 @@ describe("steps that give lasting access", () => {
 
 describe("notifications after signing in again", () => {
   it("come back on for the same person, and stay off for another", async () => {
-    const h = harness();
-    const laptop = await signedIn(h);
-    const phone = sessionCookie(await signIn(h));
-    await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
-    await send(h, "POST", "/api/sign-out", {}, phone);
-    await send(h, "POST", "/api/push/test", {}, laptop);
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    await h.send("POST", "/api/push/subscribe", OwnDevices.device, phone);
+    await h.send("POST", "/api/sign-out", {}, phone);
+    await h.send("POST", "/api/push/test", {}, laptop);
     expect(h.pushSender.sent).toStrictEqual([]);
 
-    const again = sessionCookie(await signIn(h));
+    const again = Harness.cookieOf(await OwnDevices.signIn(h));
     // The server no longer knows for whom they were on; only the browser can say that.
-    const unknown = await send(h, "POST", "/api/push/renew", DEVICE, again);
+    const unknown = await h.send(
+      "POST",
+      "/api/push/renew",
+      OwnDevices.device,
+      again,
+    );
     expect(await unknown.json()).toStrictEqual({ subscribed: false });
-    await send(h, "POST", "/api/push/subscribe", DEVICE, again);
-    const renewed = await send(h, "POST", "/api/push/renew", DEVICE, again);
+    await h.send("POST", "/api/push/subscribe", OwnDevices.device, again);
+    const renewed = await h.send(
+      "POST",
+      "/api/push/renew",
+      OwnDevices.device,
+      again,
+    );
     expect(await renewed.json()).toStrictEqual({ subscribed: true });
-    await send(h, "POST", "/api/push/test", {}, laptop);
+    await h.send("POST", "/api/push/test", {}, laptop);
     expect(h.pushSender.sent).toHaveLength(1);
 
-    const invite = (await (
-      await send(h, "POST", "/api/people/invite", {}, laptop)
-    ).json()) as { token: string };
-    const guest = sessionCookie(
-      await send(h, "POST", "/api/join", {
+    const invite = await Harness.json<{ token: string }>(
+      await h.send("POST", "/api/people/invite", {}, laptop),
+    );
+    const guest = Harness.cookieOf(
+      await h.send("POST", "/api/join", {
         token: invite.token,
         name: "Noor",
-        password: NEXT,
+        password: OwnDevices.next,
       }),
     );
-    const refused = await send(h, "POST", "/api/push/renew", DEVICE, guest);
+    const refused = await h.send(
+      "POST",
+      "/api/push/renew",
+      OwnDevices.device,
+      guest,
+    );
     expect(await refused.json()).toStrictEqual({ subscribed: false });
   });
 });
 
 describe("notifications of a session that is over", () => {
   it("say so once, without what the reminder was about", async () => {
-    const h = harness();
-    const phone = sessionCookie(await signedInTwice(h));
-    await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
-    h.clock.advance(31 * 24 * 60 * MINUTE);
-    const cookie = sessionCookie(await signIn(h));
+    const h = Harness.open();
+    const phone = Harness.cookieOf(await OwnDevices.signedInTwice(h));
+    await h.send("POST", "/api/push/subscribe", OwnDevices.device, phone);
+    h.clock.advance(31 * 24 * 60 * OwnDevices.minute);
+    const cookie = Harness.cookieOf(await OwnDevices.signIn(h));
     const test = async (): Promise<Response> =>
-      send(h, "POST", "/api/push/test", {}, cookie);
+      h.send("POST", "/api/push/test", {}, cookie);
     await test();
     await test();
     expect(h.pushSender.sent).toHaveLength(1);
     expect(h.pushSender.sent[0]?.message).toContain("Open Waymark");
     expect(h.pushSender.sent[0]?.message).not.toContain("Notifications Work");
     // Signing in on that device again is all it takes.
-    const again = sessionCookie(await signIn(h));
-    const renewed = await send(h, "POST", "/api/push/renew", DEVICE, again);
+    const again = Harness.cookieOf(await OwnDevices.signIn(h));
+    const renewed = await h.send(
+      "POST",
+      "/api/push/renew",
+      OwnDevices.device,
+      again,
+    );
     expect(await renewed.json()).toStrictEqual({ subscribed: true });
     await test();
     expect(h.pushSender.sent).toHaveLength(2);
@@ -686,12 +737,12 @@ describe("notifications of a session that is over", () => {
 
 describe("cleaning up", () => {
   it("forgets sessions that are over and events after 90 days", async () => {
-    const h = harness();
-    await signedIn(h);
-    h.clock.advance(91 * 24 * 60 * MINUTE);
+    const h = Harness.open();
+    await h.signIn();
+    h.clock.advance(91 * 24 * 60 * OwnDevices.minute);
     h.auth.cleanUp();
-    const cookie = sessionCookie(await signIn(h));
-    const { devices, events } = await report(h, cookie);
+    const cookie = Harness.cookieOf(await OwnDevices.signIn(h));
+    const { devices, events } = await OwnDevices.report(h, cookie);
     expect(devices).toHaveLength(1);
     expect(events.map(({ event }) => event)).toStrictEqual(["signedIn"]);
   });

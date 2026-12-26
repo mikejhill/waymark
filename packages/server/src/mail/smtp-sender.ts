@@ -4,10 +4,10 @@ import { createTransport, type Transporter } from "nodemailer";
 
 import type { Mail, MailSender } from "./mail-service.ts";
 
-const TIMEOUT_MS = 15_000;
-
 /** The real sender. */
 export class SmtpSender implements MailSender {
+  static readonly #timeoutMs = 15_000;
+
   readonly #transport: Transporter;
   readonly #from: string;
 
@@ -19,9 +19,9 @@ export class SmtpSender implements MailSender {
   constructor(url: string, from: string) {
     this.#transport = createTransport({
       url,
-      connectionTimeout: TIMEOUT_MS,
-      greetingTimeout: TIMEOUT_MS,
-      socketTimeout: TIMEOUT_MS,
+      connectionTimeout: SmtpSender.#timeoutMs,
+      greetingTimeout: SmtpSender.#timeoutMs,
+      socketTimeout: SmtpSender.#timeoutMs,
       // Messages are plain text: never read a file or address named in one.
       disableFileAccess: true,
       disableUrlAccess: true,

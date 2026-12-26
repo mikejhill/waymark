@@ -1,0 +1,66 @@
+/** @file The routes for the tokens other programs use. */
+
+import type { AuthService } from "../auth/index.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { TokenService } from "../tokens/index.ts";
+import { Noting } from "./noting.ts";
+import { TOKENS_PATH } from "./paths.ts";
+import { Requests, type App } from "./request.ts";
+
+/** What `TokenRoutes` works with. */
+export interface TokenRoutesDependencies {
+  readonly app: App;
+  readonly tokens: TokenService;
+  readonly auth: AuthService;
+}
+
+/** The routes for the tokens of the API. */
+export class TokenRoutes {
+  readonly #app: App;
+  readonly #tokens: TokenService;
+  readonly #auth: AuthService;
+
+  constructor({ app, tokens, auth }: TokenRoutesDependencies) {
+    this.#app = app;
+    this.#tokens = tokens;
+    this.#auth = auth;
+  }
+
+  /** Add the routes that manage the tokens other programs use. */
+  add(): void {
+    this.#app.get(TOKENS_PATH, (context) =>
+      context.json({ tokens: this.#tokens.list(context.get("user").id) }),
+    );
+
+    this.#app.post(TOKENS_PATH, async (context) => {
+      const body = await Requests.jsonBody(context);
+      const secret = new Noting(this.#auth).noted(context, "tokenMade", () =>
+        this.#tokens.create(
+          context.get("user").id,
+          Requests.stringField(body, "name"),
+          Requests.stringField(body, "access"),
+          TokenRoutes.#daysField(body),
+        ),
+      );
+      return context.json({ secret });
+    });
+
+    this.#app.post(`${TOKENS_PATH}/revoke`, async (context) => {
+      const id = Requests.stringField(await Requests.jsonBody(context), "id");
+      this.#tokens.revoke(context.get("user").id, id);
+      return context.json({ revoked: true });
+    });
+  }
+
+  /** Read how many days a token is to work: null when it goes on, undefined when it is not said. */
+  static #daysField(body: unknown): number | null | undefined {
+    const days =
+      typeof body === "object" && body !== null && "days" in body
+        ? body.days
+        : undefined;
+    if (days !== undefined && days !== null && typeof days !== "number") {
+      throw new HttpError(400, "badRequest", "Send days as a number");
+    }
+    return days;
+  }
+}

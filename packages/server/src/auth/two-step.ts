@@ -4,16 +4,9 @@ import { randomBytes } from "node:crypto";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { hashSecret, newSecret } from "../shared/secret.ts";
+import { Secrets } from "../shared/secret.ts";
 import type { SqliteStore, UserRecord } from "../store/index.ts";
-import { base32, newTotpSecret, stepOf, totpAddress } from "./totp.ts";
-
-const CODES = 10;
-/** How long someone has for the second step, and how many tries. */
-const CHALLENGE_MS = 5 * 60 * 1000;
-const CHALLENGE_TRIES = 5;
-/** How many people can be between the steps; the one that began first makes room. */
-const MAX_CHALLENGES = 1000;
+import { Base32, Totp } from "./totp.ts";
 
 /** Whether an account asks for a code, and how many recovery codes are left. */
 export interface TwoStepStatus {
@@ -54,37 +47,15 @@ export interface Answering {
   readonly confirmedAt: Date;
 }
 
-/** Throw when a code was used up. */
-function requireUnused(unused: boolean): void {
-  if (!unused) {
-    throw new HttpError(
-      401,
-      "unauthorized",
-      "That code was used already; wait for the next one",
-    );
-  }
-}
-
-/** A recovery code without what people type between its letters. */
-function plain(code: string): string {
-  return code.replaceAll(/[^A-Za-z0-9]/g, "").toUpperCase();
-}
-
-/** Whether something typed is meant as a recovery code rather than one from an app. */
-export function isRecoveryCode(code: string): boolean {
-  return /[A-Za-z]/.test(code) || plain(code).length > 6;
-}
-
-/** New recovery codes, each of 50 random bits. */
-function newCodes(): string[] {
-  return Array.from({ length: CODES }, () => {
-    const code = base32(randomBytes(7)).slice(0, 10);
-    return `${code.slice(0, 5)}-${code.slice(5)}`;
-  });
-}
-
 /** Turns two-step sign-in on and off, and checks codes. */
 export class TwoStep {
+  static readonly #codes = 10;
+  /** How long someone has for the second step, and how many tries. */
+  static readonly #challengeMs = 5 * 60 * 1000;
+  static readonly #challengeTries = 5;
+  /** How many people can be between the steps; the one that began first makes room. */
+  static readonly #maxChallenges = 1000;
+
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #challenges = new Map<string, Challenge>();
@@ -97,8 +68,8 @@ export class TwoStep {
   /** Whether an account asks for a code, and how many recovery codes are left. */
   status(userId: string): TwoStepStatus {
     return {
-      on: this.#store.findTwoStep(userId)?.enabled ?? false,
-      codesLeft: this.#store.countRecoveryCodes(userId),
+      on: this.#store.twoStep.find(userId)?.enabled ?? false,
+      codesLeft: this.#store.twoStep.countRecoveryCodes(userId),
     };
   }
 
@@ -114,9 +85,9 @@ export class TwoStep {
         "Two-step sign-in is on already; turn it off first to use another app",
       );
     }
-    const secret = newTotpSecret();
-    this.#store.putTwoStep(userId, secret);
-    return { secret, address: totpAddress(name, secret) };
+    const secret = Totp.newSecret();
+    this.#store.twoStep.put(userId, secret);
+    return { secret, address: Totp.address(name, secret) };
   }
 
   /**
@@ -125,7 +96,7 @@ export class TwoStep {
    * @throws HttpError when the code is not right or nothing was started.
    */
   enable(userId: string, code: string): string[] {
-    const found = this.#store.findTwoStep(userId);
+    const found = this.#store.twoStep.find(userId);
     if (found === null || found.enabled) {
       throw new HttpError(
         409,
@@ -133,7 +104,11 @@ export class TwoStep {
         "Start again from Security settings",
       );
     }
-    const step = stepOf(found.secret, plain(code), this.#clock.now());
+    const step = Totp.stepOf(
+      found.secret,
+      TwoStep.#plain(code),
+      this.#clock.now(),
+    );
     if (step === null) {
       throw new HttpError(
         400,
@@ -141,23 +116,23 @@ export class TwoStep {
         "That code is not right; check that the time on both devices is",
       );
     }
-    this.#store.useTwoStepCode(userId, step);
+    this.#store.twoStep.useCode(userId, step);
     return this.renewCodes(userId);
   }
 
   /** Replace the recovery codes; returns the new ones, which cannot be read back later. */
   renewCodes(userId: string): string[] {
-    const codes = newCodes();
-    this.#store.replaceRecoveryCodes(
+    const codes = TwoStep.#newCodes();
+    this.#store.twoStep.replaceRecoveryCodes(
       userId,
-      codes.map((code) => hashSecret(plain(code))),
+      codes.map((code) => Secrets.hash(TwoStep.#plain(code))),
     );
     return codes;
   }
 
   /** Turn it off, and forget the secret and the recovery codes. */
   disable(userId: string): void {
-    this.#store.deleteTwoStep(userId);
+    this.#store.twoStep.delete(userId);
   }
 
   /**
@@ -165,46 +140,51 @@ export class TwoStep {
    * @returns Null when it is not right.
    */
   check(userId: string, code: string): RightCode | null {
-    if (isRecoveryCode(code)) {
-      const hash = hashSecret(plain(code));
-      return this.#store.hasRecoveryCode(userId, hash)
+    if (TwoStep.isRecoveryCode(code)) {
+      const hash = Secrets.hash(TwoStep.#plain(code));
+      return this.#store.twoStep.hasRecoveryCode(userId, hash)
         ? {
             kind: "recovery",
             use: () => {
-              requireUnused(this.#store.deleteRecoveryCode(userId, hash));
+              TwoStep.#requireUnused(
+                this.#store.twoStep.deleteRecoveryCode(userId, hash),
+              );
             },
           }
         : null;
     }
-    const found = this.#store.findTwoStep(userId);
+    const found = this.#store.twoStep.find(userId);
     const step =
       found === null
         ? null
-        : stepOf(found.secret, plain(code), this.#clock.now());
+        : Totp.stepOf(found.secret, TwoStep.#plain(code), this.#clock.now());
     return step === null
       ? null
       : {
           kind: "app",
           use: () => {
-            requireUnused(this.#store.useTwoStepCode(userId, step));
+            TwoStep.#requireUnused(this.#store.twoStep.useCode(userId, step));
           },
         };
   }
 
   /** Remember that someone gave the right password; returns the secret to go on with. */
   challenge({ id, passwordHash }: UserRecord): string {
-    const token = newSecret();
+    const token = Secrets.create();
     const now = this.#clock.now();
-    this.#challenges.set(hashSecret(token), {
+    this.#challenges.set(Secrets.hash(token), {
       userId: id,
       passwordHash,
-      secret: this.#store.findTwoStep(id)?.secret ?? "",
+      secret: this.#store.twoStep.find(id)?.secret ?? "",
       confirmedAt: now,
-      expires: now.getTime() + CHALLENGE_MS,
+      expires: now.getTime() + TwoStep.#challengeMs,
       tries: 0,
     });
     const [oldest] = this.#challenges.keys();
-    if (this.#challenges.size > MAX_CHALLENGES && oldest !== undefined) {
+    if (
+      this.#challenges.size > TwoStep.#maxChallenges &&
+      oldest !== undefined
+    ) {
       this.#challenges.delete(oldest);
     }
     return token;
@@ -212,16 +192,16 @@ export class TwoStep {
 
   /** Whose second step a secret is for, counting a try; null when it is over. */
   answering(token: string): Answering | null {
-    const key = hashSecret(token);
+    const key = Secrets.hash(token);
     const found = this.#challenges.get(key);
     const user =
-      found === undefined ? null : this.#store.findUser({ id: found.userId });
+      found === undefined ? null : this.#store.users.find({ id: found.userId });
     if (
       found === undefined ||
       found.expires <= this.#clock.now().getTime() ||
-      found.tries >= CHALLENGE_TRIES ||
+      found.tries >= TwoStep.#challengeTries ||
       user?.passwordHash !== found.passwordHash ||
-      this.#store.findTwoStep(user.id)?.secret !== found.secret
+      this.#store.twoStep.find(user.id)?.secret !== found.secret
     ) {
       this.#challenges.delete(key);
       return null;
@@ -232,7 +212,7 @@ export class TwoStep {
 
   /** End a second step that was finished. */
   finish(token: string): void {
-    this.#challenges.delete(hashSecret(token));
+    this.#challenges.delete(Secrets.hash(token));
   }
 
   /** Forget second steps that nobody finished. */
@@ -243,5 +223,33 @@ export class TwoStep {
         this.#challenges.delete(key);
       }
     }
+  }
+  /** Whether something typed is meant as a recovery code rather than one from an app. */
+  static isRecoveryCode(code: string): boolean {
+    return /[A-Za-z]/.test(code) || TwoStep.#plain(code).length > 6;
+  }
+
+  /** Throw when a code was used up. */
+  static #requireUnused(unused: boolean): void {
+    if (!unused) {
+      throw new HttpError(
+        401,
+        "unauthorized",
+        "That code was used already; wait for the next one",
+      );
+    }
+  }
+
+  /** A recovery code without what people type between its letters. */
+  static #plain(code: string): string {
+    return code.replaceAll(/[^A-Za-z0-9]/g, "").toUpperCase();
+  }
+
+  /** New recovery codes, each of 50 random bits. */
+  static #newCodes(): string[] {
+    return Array.from({ length: TwoStep.#codes }, () => {
+      const code = Base32.encode(randomBytes(7)).slice(0, 10);
+      return `${code.slice(0, 5)}-${code.slice(5)}`;
+    });
   }
 }

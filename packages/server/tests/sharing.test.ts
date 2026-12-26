@@ -3,25 +3,18 @@
 import type { Comment, Project } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import {
-  AT,
-  BASE,
-  DAY_MS,
-  nextId,
-  project,
-  task,
-  comment,
-  Group,
-  sharedPart,
-} from "./sharing-fixtures.ts";
+import { Dice, Ids } from "./harness.ts";
+import { Made, Group } from "./sharing-fixtures.ts";
 
 describe("sharing a project", () => {
   it("gives the new member everything in it, and only that", () => {
     const team = new Group();
-    team.put("ana", { kind: "project", value: project("private") });
-    team.put("ana", { kind: "task", value: task("secret", "private") });
+    team.put("ana", { kind: "project", value: Made.project("private") });
+    team.put("ana", { kind: "task", value: Made.task("secret", "private") });
     team.share("bo");
-    expect(sharedPart(team.state("bo"))).toBe(sharedPart(team.state("ana")));
+    expect(Made.sharedPart(team.state("bo"))).toBe(
+      Made.sharedPart(team.state("ana")),
+    );
     expect(team.state("bo").project.has("private")).toBe(false);
     expect(team.state("bo").task.has("secret")).toBe(false);
     expect(team.state("cy").project.size).toBe(1);
@@ -45,9 +38,9 @@ describe("sharing a project", () => {
     team.share("bo");
     const update = (userId: string, changes: Partial<Project>): string | null =>
       team.run(userId, {
-        id: nextId(),
+        id: Ids.next(),
         type: "update",
-        at: AT,
+        at: Made.at,
         target: { kind: "project", id: "team", changes },
       });
     update("bo", { favorite: true });
@@ -105,7 +98,7 @@ describe("roles", () => {
     team.share("bo", "commenter");
     team.put("bo", {
       kind: "comment",
-      value: { ...comment("c2", "t1"), authorId: "ana" },
+      value: { ...Made.comment("c2", "t1"), authorId: "ana" },
     });
     expect(team.state("ana").comment.get("c2")?.authorId).toBe("bo");
   });
@@ -115,7 +108,7 @@ describe("moving tasks", () => {
   it("takes a task and its comments out of the others' copies", () => {
     const team = new Group();
     team.share("bo");
-    team.put("bo", { kind: "project", value: project("bos") });
+    team.put("bo", { kind: "project", value: Made.project("bos") });
     team.update("bo", "t1", { projectId: "bos", sectionId: null });
     expect(team.state("ana").task.has("t1")).toBe(false);
     expect(team.state("ana").comment.has("c1")).toBe(false);
@@ -127,11 +120,11 @@ describe("moving tasks", () => {
   it("never replaces a task someone keeps elsewhere", () => {
     const team = new Group();
     team.share("bo");
-    team.put("ana", { kind: "project", value: project("private") });
-    team.put("ana", { kind: "task", value: task("diary", "private") });
+    team.put("ana", { kind: "project", value: Made.project("private") });
+    team.put("ana", { kind: "task", value: Made.task("diary", "private") });
     team.put("bo", {
       kind: "task",
-      value: task("diary", "team", { title: "Taken" }),
+      value: Made.task("diary", "team", { title: "Taken" }),
     });
     expect(team.state("ana").task.get("diary")?.title).toBe("diary");
     team.remove("bo", "purge", "task", "diary");
@@ -146,7 +139,7 @@ describe("leaving", () => {
     team.share("cy");
     team.put("bo", {
       kind: "project",
-      value: project("inside", { parentId: "team" }),
+      value: Made.project("inside", { parentId: "team" }),
     });
     team.h.sharing.remove("bo", "team", "bo");
     expect(team.state("bo").project.has("team")).toBe(false);
@@ -166,7 +159,7 @@ describe("leaving", () => {
     const team = new Group();
     team.share("bo");
     team.share("cy");
-    team.put("ana", { kind: "task", value: task("t2", "team") });
+    team.put("ana", { kind: "task", value: Made.task("t2", "team") });
     team.update("ana", "t1", { assigneeId: "bo" });
     team.update("ana", "t2", { assigneeId: "cy" });
     team.h.sharing.remove("ana", "team", "bo");
@@ -192,14 +185,14 @@ describe("leaving", () => {
 
   it("passes a removed person's shared projects and files to the others", async () => {
     const team = new Group();
-    team.put("bo", { kind: "project", value: project("bos") });
-    team.put("bo", { kind: "task", value: task("b1", "bos") });
+    team.put("bo", { kind: "project", value: Made.project("bos") });
+    team.put("bo", { kind: "task", value: Made.task("b1", "bos") });
     const bytes = new Uint8Array([7]);
     const kept = await team.h.files.save("bo", "a.txt", "text/plain", bytes);
     const lost = await team.h.files.save("bo", "b.txt", "text/plain", bytes);
     team.put("bo", {
       kind: "comment",
-      value: { ...comment("c9", "b1"), attachments: [kept] },
+      value: { ...Made.comment("c9", "b1"), attachments: [kept] },
     });
     team.h.sharing.add("bo", "bos", "ana", "viewer");
     team.h.sharing.add("bo", "bos", "cy", "editor");
@@ -208,7 +201,7 @@ describe("leaving", () => {
         await team.h.files.open(
           userId,
           id,
-          team.h.workspace.attachmentIds(userId),
+          team.h.workspace.attachments.idsOf(userId),
         )
       ).bytes.length;
     expect(await open("cy", kept.id)).toBe(1);
@@ -264,7 +257,7 @@ describe("news", () => {
       ({ event, actor, title, text }) => [event, actor, title, text],
     );
   const say = (id: string, body: string, taskId = "t1"): Comment => ({
-    ...comment(id, taskId),
+    ...Made.comment(id, taskId),
     body,
   });
 
@@ -277,7 +270,7 @@ describe("news", () => {
       expect(told(team, userId)).toStrictEqual([["shared", "ana", "team", ""]]);
       const [id = ""] = team.state(userId).notification.keys();
       team.run(userId, {
-        id: nextId(),
+        id: Ids.next(),
         type: "purge",
         kind: "notification",
         entityId: id,
@@ -292,9 +285,9 @@ describe("news", () => {
     team.update("ana", "t1", { title: "Dig" });
     expect(told(team, "bo")).toStrictEqual([["assigned", "ana", "t1", ""]]);
     team.run("bo", {
-      id: nextId(),
+      id: Ids.next(),
       type: "complete",
-      at: AT,
+      at: Made.at,
       taskId: "t1",
       today: "2026-12-17",
     });
@@ -342,7 +335,7 @@ describe("news", () => {
     const team = shared();
     team.put("bo", {
       kind: "setting",
-      value: { ...BASE, id: "mutedNews", value: "assigned,commented" },
+      value: { ...Made.base, id: "mutedNews", value: "assigned,commented" },
     });
     team.update("ana", "t1", { assigneeId: "bo" });
     expect(told(team, "bo")).toStrictEqual([]);
@@ -351,10 +344,10 @@ describe("news", () => {
   it("is delivered only once the changes are kept", () => {
     const team = shared();
     const delivered: string[] = [];
-    team.h.workspace.onNews((userId) => delivered.push(userId));
+    team.h.workspace.transactions.onNews((userId) => delivered.push(userId));
     expect(() =>
-      team.h.workspace.atomically(() => {
-        team.h.workspace.tell("bo", "ana", [
+      team.h.workspace.transactions.run(() => {
+        team.h.workspace.transactions.tell("bo", "ana", [
           {
             event: "assigned",
             taskId: "t1",
@@ -378,12 +371,12 @@ describe("deleting a shared project", () => {
     team.share("bo");
     expect(team.remove("bo", "delete", "project", "team")).toMatch(/owner/);
     team.remove("ana", "delete", "project", "team");
-    expect(team.state("bo").project.get("team")?.deletedAt).toBe(AT);
+    expect(team.state("bo").project.get("team")?.deletedAt).toBe(Made.at);
     team.remove("ana", "restore", "project", "team");
     expect(team.state("bo").project.get("team")?.deletedAt).toBeNull();
     team.remove("ana", "delete", "project", "team");
-    team.h.clock.advance(31 * DAY_MS);
-    team.h.workspace.purgeExpiredTrash();
+    team.h.clock.advance(31 * Made.dayMs);
+    team.h.workspace.upkeep.purgeExpiredTrash();
     for (const userId of ["ana", "bo"]) {
       expect(team.state(userId).project.size).toBe(1);
       expect(team.state(userId).task.size).toBe(0);
@@ -407,8 +400,8 @@ describe("deleting a shared project", () => {
     };
     expect(since().reset).toBe(false);
     expect(since().gone).toBeGreaterThan(0);
-    team.h.clock.advance(366 * DAY_MS);
-    team.h.workspace.forgetOldChanges();
+    team.h.clock.advance(366 * Made.dayMs);
+    team.h.workspace.upkeep.forgetOldChanges();
     expect(since()).toStrictEqual({ reset: true, gone: 0 });
   });
 });
@@ -419,67 +412,75 @@ describe("every member's copy", () => {
     team.share("bo");
     team.share("cy");
     for (const userId of ["ana", "bo", "cy"]) {
-      team.put(userId, { kind: "project", value: project(`${userId}-own`) });
+      team.put(userId, {
+        kind: "project",
+        value: Made.project(`${userId}-own`),
+      });
     }
-    // A small linear congruential generator keeps the run the same every time.
-    let seed = 42;
-    const pick = <T>(items: readonly T[]): T => {
-      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return items[Math.floor((seed / 2_147_483_648) * items.length)] as T;
-    };
+    const dice = new Dice(42);
     for (let step = 0; step < 400; step++) {
-      const userId = pick(["ana", "bo", "cy"]);
+      const userId = dice.pick(["ana", "bo", "cy"]);
       const tasks = [...team.state(userId).task.values()];
-      const id = tasks.length === 0 ? "none" : pick(tasks).id;
+      const id = tasks.length === 0 ? "none" : dice.pick(tasks).id;
       const actions = [
-        () => team.put(userId, { kind: "task", value: task(nextId(), "team") }),
         () =>
-          team.put(userId, { kind: "comment", value: comment(nextId(), id) }),
-        () => team.update(userId, id, { title: nextId() }),
+          team.put(userId, {
+            kind: "task",
+            value: Made.task(Ids.next(), "team"),
+          }),
+        () =>
+          team.put(userId, {
+            kind: "comment",
+            value: Made.comment(Ids.next(), id),
+          }),
+        () => team.update(userId, id, { title: Ids.next() }),
         () => team.update(userId, id, { collapsed: true }),
-        () => team.update(userId, id, { assigneeId: pick(["ana", "bo"]) }),
+        () => team.update(userId, id, { assigneeId: dice.pick(["ana", "bo"]) }),
         () =>
           team.update(userId, id, {
-            projectId: pick(["team", `${userId}-own`]),
+            projectId: dice.pick(["team", `${userId}-own`]),
             sectionId: null,
           }),
         () =>
           team.run(userId, {
-            id: nextId(),
+            id: Ids.next(),
             type: "react",
-            commentId: pick([...team.state(userId).comment.keys(), "none"]),
+            commentId: dice.pick([
+              ...team.state(userId).comment.keys(),
+              "none",
+            ]),
             userId,
             emoji: "👍",
-            on: pick([true, false]),
+            on: dice.pick([true, false]),
           }),
-        () => team.remove(userId, pick(["delete", "restore"]), "task", id),
+        () => team.remove(userId, dice.pick(["delete", "restore"]), "task", id),
         () => team.remove(userId, "purge", "task", id),
       ];
-      pick(actions)();
-      const expected = sharedPart(team.state("ana"));
-      expect(sharedPart(team.state("bo"))).toBe(expected);
-      expect(sharedPart(team.state("cy"))).toBe(expected);
+      dice.pick(actions)();
+      const expected = Made.sharedPart(team.state("ana"));
+      expect(Made.sharedPart(team.state("bo"))).toBe(expected);
+      expect(Made.sharedPart(team.state("cy"))).toBe(expected);
     }
     // What is in memory must match what is stored.
-    const before = sharedPart(team.state("bo"));
+    const before = Made.sharedPart(team.state("bo"));
     team.h.workspace.invalidate();
-    expect(sharedPart(team.state("bo"))).toBe(before);
+    expect(Made.sharedPart(team.state("bo"))).toBe(before);
   });
 });
 
 describe("what belongs to someone else", () => {
   it("cannot be reached by using its id", () => {
     const team = new Group();
-    expect(team.put("bo", { kind: "project", value: project("team") })).toBe(
-      "That id is already used",
-    );
+    expect(
+      team.put("bo", { kind: "project", value: Made.project("team") }),
+    ).toBe("That id is already used");
     const own = [...team.state("bo").project.keys()][0] ?? "";
-    expect(team.put("bo", { kind: "task", value: task("t1", own) })).toBe(
+    expect(team.put("bo", { kind: "task", value: Made.task("t1", own) })).toBe(
       "That id is already used",
     );
-    expect(team.put("bo", { kind: "task", value: task("bo-1", own) })).toBe(
-      null,
-    );
+    expect(
+      team.put("bo", { kind: "task", value: Made.task("bo-1", own) }),
+    ).toBe(null);
   });
 
   it("stays out of reach when a comment names its file", async () => {
@@ -498,15 +499,15 @@ describe("what belongs to someone else", () => {
     ): string | null =>
       team.put(userId, {
         kind: "comment",
-        value: { ...comment(id, taskId), attachments: [file] },
+        value: { ...Made.comment(id, taskId), attachments: [file] },
       });
     const own = [...team.state("bo").project.keys()][0] ?? "";
-    team.put("bo", { kind: "task", value: task("bo-1", own) });
+    team.put("bo", { kind: "task", value: Made.task("bo-1", own) });
     expect(attach("bo", "c-bo", "bo-1")).toBe(
       "An attached file is not on the server; attach it again",
     );
     const open = async (userId: string): ReturnType<typeof files.open> =>
-      files.open(userId, file.id, team.h.workspace.attachmentIds(userId));
+      files.open(userId, file.id, team.h.workspace.attachments.idsOf(userId));
     await expect(open("bo")).rejects.toThrow("No such file");
 
     expect(attach("ana", "c-ana", "t1")).toBeNull();

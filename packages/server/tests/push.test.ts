@@ -5,42 +5,45 @@ import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
 
 import { WebPushSender } from "../src/push/index.ts";
-import { harness, send, signedIn, type Harness } from "./harness.ts";
+import { Harness } from "./harness.ts";
 
-const DEVICE = {
-  endpoint: "https://push.example.com/device-1",
-  p256dh: "key",
-  auth: "secret",
-};
-
-/** A signed-in client for the push routes. */
-async function client(): Promise<{
-  h: Harness;
-  post: (path: string, body: unknown) => Promise<Response>;
-  get: () => Promise<unknown>;
-}> {
-  const h = harness();
-  const cookie = await signedIn(h);
-  return {
-    h,
-    post: async (path, body) =>
-      send(h, "POST", `/api/push/${path}`, body, cookie),
-    get: async () =>
-      (await send(h, "GET", "/api/push", undefined, cookie)).json(),
+/** Acts as a browser that takes notifications. */
+class Browsers {
+  static readonly device = {
+    endpoint: "https://push.example.com/device-1",
+    p256dh: "key",
+    auth: "secret",
   };
+
+  /** A signed-in client for the push routes. */
+  static async client(): Promise<{
+    h: Harness;
+    post: (path: string, body: unknown) => Promise<Response>;
+    get: () => Promise<unknown>;
+  }> {
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    return {
+      h,
+      post: async (path, body) =>
+        h.send("POST", `/api/push/${path}`, body, cookie),
+      get: async () =>
+        (await h.send("GET", "/api/push", undefined, cookie)).json(),
+    };
+  }
 }
 
 describe("push registration", () => {
   it("needs a signed-in user", async () => {
-    const h = harness();
-    expect((await send(h, "GET", "/api/push")).status).toBe(401);
-    expect((await send(h, "POST", "/api/push/subscribe", DEVICE)).status).toBe(
-      401,
-    );
+    const h = Harness.open();
+    expect((await h.send("GET", "/api/push")).status).toBe(401);
+    expect(
+      (await h.send("POST", "/api/push/subscribe", Browsers.device)).status,
+    ).toBe(401);
   });
 
   it("keeps one key pair for the server", async () => {
-    const { get } = await client();
+    const { get } = await Browsers.client();
     expect(await get()).toStrictEqual({ publicKey: "public-1" });
     expect(await get()).toStrictEqual({ publicKey: "public-1" });
   });
@@ -55,48 +58,50 @@ describe("push registration", () => {
     "https://user@push.example.com/x",
     "not an address",
   ])("refuses %s as a push service", async (endpoint) => {
-    const { post } = await client();
-    expect((await post("subscribe", { ...DEVICE, endpoint })).status).toBe(400);
+    const { post } = await Browsers.client();
+    expect(
+      (await post("subscribe", { ...Browsers.device, endpoint })).status,
+    ).toBe(400);
   });
 
   it("refuses a device without its keys", async () => {
-    const { post } = await client();
+    const { post } = await Browsers.client();
     expect(
-      (await post("subscribe", { endpoint: DEVICE.endpoint })).status,
+      (await post("subscribe", { endpoint: Browsers.device.endpoint })).status,
     ).toBe(400);
   });
 
   it("limits how many devices an account has", async () => {
-    const { post } = await client();
+    const { post } = await Browsers.client();
     for (let n = 0; n < 20; n++) {
       const endpoint = `https://push.example.com/${String(n)}`;
-      expect((await post("subscribe", { ...DEVICE, endpoint })).status).toBe(
-        200,
-      );
+      expect(
+        (await post("subscribe", { ...Browsers.device, endpoint })).status,
+      ).toBe(200);
     }
-    expect((await post("subscribe", DEVICE)).status).toBe(409);
+    expect((await post("subscribe", Browsers.device)).status).toBe(409);
   });
 });
 
 describe("sending pushes", () => {
   it("reaches a device until it unsubscribes", async () => {
-    const { h, post } = await client();
-    await post("subscribe", DEVICE);
-    await post("subscribe", DEVICE);
+    const { h, post } = await Browsers.client();
+    await post("subscribe", Browsers.device);
+    await post("subscribe", Browsers.device);
     expect((await post("test", {})).status).toBe(200);
     expect(h.pushSender.sent).toHaveLength(1);
     expect(JSON.parse(h.pushSender.sent[0]?.message ?? "")).toMatchObject({
       title: "Notifications Work",
       taskId: null,
     });
-    await post("unsubscribe", { endpoint: DEVICE.endpoint });
+    await post("unsubscribe", { endpoint: Browsers.device.endpoint });
     await post("test", {});
     expect(h.pushSender.sent).toHaveLength(1);
   });
 
   it("forgets a device that is gone", async () => {
-    const { h, post } = await client();
-    await post("subscribe", DEVICE);
+    const { h, post } = await Browsers.client();
+    await post("subscribe", Browsers.device);
     h.pushSender.outcome = "gone";
     await post("test", {});
     await post("test", {});
@@ -104,8 +109,8 @@ describe("sending pushes", () => {
   });
 
   it("reports a push service that fails, and keeps the device", async () => {
-    const { h, post } = await client();
-    await post("subscribe", DEVICE);
+    const { h, post } = await Browsers.client();
+    await post("subscribe", Browsers.device);
     h.pushSender.outcome = new Error("The push service answered 500");
     const response = await post("test", {});
     expect(response.status).toBe(502);
@@ -131,7 +136,7 @@ describe("the web push sender", () => {
         .send(device, "{}", sender.generateKeys())
         .catch((error: unknown) => error);
       expect(refusal).toMatchObject({
-        cause: { message: expect.stringContaining("own network") as string },
+        cause: { message: expect.stringContaining("own network") as unknown },
       });
     },
   );

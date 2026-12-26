@@ -2,13 +2,12 @@
 
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { isPrivateAddress } from "../src/shared/public-address.ts";
+import { PublicAddresses } from "../src/shared/public-address.ts";
 import { HttpWebhookSender } from "../src/webhooks/index.ts";
-import { harness, send, signedIn, type Harness } from "./harness.ts";
+import { Harness } from "./harness.ts";
 
 /** A value decoded from a response or message. */
 type Json = Record<string, unknown>;
@@ -40,11 +39,11 @@ class Desk {
 
   /** Sign in and make a webhook for some topics. */
   static async open(topics: readonly string[] = ALL): Promise<Desk> {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     const body = { name: "Script", access: "write" };
-    const made = await send(h, "POST", "/api/tokens", body, cookie);
-    const { secret } = (await made.json()) as { secret: string };
+    const made = await h.send("POST", "/api/tokens", body, cookie);
+    const { secret } = await Harness.json<{ secret: string }>(made);
     const desk = new Desk(h, cookie, secret);
     const hook = await desk.call("", { url: "https://example.com/h", topics });
     desk.secret = String(hook["secret"]);
@@ -54,15 +53,15 @@ class Desk {
   /** Call a webhook route as the signed-in user. */
   async call(path: string, body: unknown): Promise<Json> {
     const url = `/api/webhooks${path}`;
-    const response = await send(this.h, "POST", url, body, this.cookie);
-    return (await response.json()) as Json;
+    const response = await this.h.send("POST", url, body, this.cookie);
+    return Harness.json<Json>(response);
   }
 
   /** The first webhook as its owner sees it. */
   async hook(): Promise<Json> {
     const url = "/api/webhooks";
-    const response = await send(this.h, "GET", url, undefined, this.cookie);
-    const { webhooks } = (await response.json()) as { webhooks: Json[] };
+    const response = await this.h.send("GET", url, undefined, this.cookie);
+    const { webhooks } = await Harness.json<{ webhooks: Json[] }>(response);
     return webhooks[0] ?? {};
   }
 
@@ -77,14 +76,14 @@ class Desk {
     if (!response.ok) {
       throw new Error(text);
     }
-    return text === "" ? "" : String((JSON.parse(text) as Json)["id"]);
+    return text === "" ? "" : String(Harness.parse<Json>(text)["id"]);
   }
 
   /** Let messages go out; returns everything sent so far, decoded. */
   async sent(): Promise<{ type: string; data: Json }[]> {
-    await this.h.webhooks.flush();
-    return this.h.webhookSender.sent.map(
-      ({ body }) => JSON.parse(body) as { type: string; data: Json },
+    await this.h.webhooks.deliveries.flush();
+    return this.h.webhookSender.sent.map(({ body }) =>
+      Harness.parse<{ type: string; data: Json }>(body),
     );
   }
 
@@ -179,10 +178,9 @@ describe("a webhook that does not answer", () => {
     });
     desk.h.webhookSender.answer = 204;
     desk.h.clock.advance(MINUTE);
-    const titles = (await desk.sent()).map(
-      ({ data }) => (data["task"] as Json)["title"],
+    expect(await desk.sent()).toMatchObject(
+      ["One", "One", "Two"].map((title) => ({ data: { task: { title } } })),
     );
-    expect(titles).toStrictEqual(["One", "One", "Two"]);
     const [first, again] = desk.h.webhookSender.sent;
     expect(again?.headers["webhook-id"]).toBe(first?.headers["webhook-id"]);
   });
@@ -217,7 +215,7 @@ describe("managing webhooks", () => {
     const desk = await Desk.open(["added", "added"]);
     const hook = await desk.hook();
     expect(hook).toStrictEqual({
-      id: expect.any(String) as string,
+      id: expect.any(String) as unknown,
       url: "https://example.com/h",
       topics: ["added"],
       createdAt: "2026-12-17T09:00:00.000Z",
@@ -281,7 +279,7 @@ describe("the HTTP sender", () => {
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
-    return (server.address() as AddressInfo).port;
+    return Harness.addressOf(server).port;
   }
 
   it("posts the message and reports the status", async () => {
@@ -339,6 +337,36 @@ describe("the HTTP sender", () => {
     ["93.184.216.34", false],
     ["2606:4700::1111", false],
   ])("knows whether %s is private", (address, expected) => {
-    expect(isPrivateAddress(address)).toBe(expected);
+    expect(PublicAddresses.isPrivate(address)).toBe(expected);
+  });
+
+  it.each([{ all: true }, {}])(
+    "refuses a name that means this computer, asked with %o",
+    async (options) => {
+      const error = await new Promise((resolve) => {
+        PublicAddresses.lookup("localhost", options, resolve);
+      });
+      expect(error).toStrictEqual(PublicAddresses.outOfBounds());
+    },
+  );
+
+  it("passes on that a name means nothing", async () => {
+    const error = await new Promise((resolve) => {
+      PublicAddresses.lookup("nothing.invalid", {}, resolve);
+    });
+    expect(error).toBeInstanceOf(Error);
+  });
+
+  it("hands over a public address in the form that was asked for", async () => {
+    const ask = async (all: boolean): Promise<unknown> =>
+      new Promise((resolve) => {
+        PublicAddresses.lookup("93.184.216.34", { all }, (_error, address) => {
+          resolve(address);
+        });
+      });
+    expect(await ask(false)).toBe("93.184.216.34");
+    expect(await ask(true)).toStrictEqual([
+      { address: "93.184.216.34", family: 4 },
+    ]);
   });
 });

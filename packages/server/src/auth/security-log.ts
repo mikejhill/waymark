@@ -46,73 +46,82 @@ export type SendAlert = (
   devices: readonly SubscriptionRecord[],
 ) => void;
 
-const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
-/** Guessing goes on for as long as someone likes, so it is noted once in a while. */
-const GUESSES: ReadonlySet<SecurityEvent> = new Set(["guessed", "codeWrong"]);
-const GUESSED_EVERY_MS = 60 * 60 * 1000;
-const SHOWN = 100;
-
-const CHANGE_IT =
-  "If this was not you, change your password in Settings, under Security.";
-/** What to say about each event worth an alert, and what to do; the rest wait in the list. */
-const ALERTS: Readonly<Partial<Record<SecurityEvent, Alert>>> = {
-  signedIn: { title: "New sign-in to Waymark", body: CHANGE_IT },
-  guessed: {
-    title: "Wrong passwords for your Waymark account",
-    body: "They did not get in, and have to wait longer after each try.",
-  },
-  passwordChanged: {
-    title: "Your Waymark password was changed",
-    body: "If this was not you, ask the owner of this server for help.",
-  },
-  resetMade: {
-    title: "The owner of this server can set your Waymark password",
-    body: "They made a link for that. If you did not ask for one, talk to them.",
-  },
-  passwordReset: {
-    title: "Your Waymark password was reset",
-    body: "Every device was signed out. If this was not you, ask the owner of this server for help.",
-  },
-  recoveryEmailSet: {
-    title: "Your Waymark recovery email was changed",
-    body: "Links that set a new password go there now. If this was not you, change your password and then the address, in Settings under Security.",
-  },
-  recoveryEmailRemoved: {
-    title: "Your Waymark recovery email was removed",
-    body: CHANGE_IT,
-  },
-  codeWrong: {
-    title: "Someone has your Waymark password",
-    body: `They gave a wrong code and did not get in. ${CHANGE_IT}`,
-  },
-  recoveryUsed: {
-    title: "A recovery code signed in to Waymark",
-    body: CHANGE_IT,
-  },
-  twoStepOn: {
-    title: "Two-step sign-in is on for your Waymark account",
-    body: CHANGE_IT,
-  },
-  twoStepOff: {
-    title: "Two-step sign-in is off for your Waymark account",
-    body: CHANGE_IT,
-  },
-  tokenMade: {
-    title: "A new API token can use your Waymark account",
-    body: CHANGE_IT.replace(
-      /\.$/,
-      ", and revoke the token under Integrations.",
-    ),
-  },
-};
+/** What `SecurityLog` works with. */
+export interface SecurityLogDependencies {
+  readonly store: SqliteStore;
+  readonly clock: Clock;
+  readonly send: SendAlert;
+}
 
 /** Keeps the list and sends alerts. */
 export class SecurityLog {
+  static readonly #keepMs = 90 * 24 * 60 * 60 * 1000;
+  /** Guessing goes on for as long as someone likes, so it is noted once in a while. */
+  static readonly #guesses: ReadonlySet<SecurityEvent> = new Set([
+    "guessed",
+    "codeWrong",
+  ]);
+  static readonly #guessedEveryMs = 60 * 60 * 1000;
+  static readonly #shown = 100;
+  static readonly #changeIt =
+    "If this was not you, change your password in Settings, under Security.";
+  /** What to say about each event worth an alert, and what to do; the rest wait in the list. */
+  static readonly #alerts: Readonly<Partial<Record<SecurityEvent, Alert>>> = {
+    signedIn: { title: "New sign-in to Waymark", body: SecurityLog.#changeIt },
+    guessed: {
+      title: "Wrong passwords for your Waymark account",
+      body: "They did not get in, and have to wait longer after each try.",
+    },
+    passwordChanged: {
+      title: "Your Waymark password was changed",
+      body: "If this was not you, ask the owner of this server for help.",
+    },
+    resetMade: {
+      title: "The owner of this server can set your Waymark password",
+      body: "They made a link for that. If you did not ask for one, talk to them.",
+    },
+    passwordReset: {
+      title: "Your Waymark password was reset",
+      body: "Every device was signed out. If this was not you, ask the owner of this server for help.",
+    },
+    recoveryEmailSet: {
+      title: "Your Waymark recovery email was changed",
+      body: "Links that set a new password go there now. If this was not you, change your password and then the address, in Settings under Security.",
+    },
+    recoveryEmailRemoved: {
+      title: "Your Waymark recovery email was removed",
+      body: SecurityLog.#changeIt,
+    },
+    codeWrong: {
+      title: "Someone has your Waymark password",
+      body: `They gave a wrong code and did not get in. ${SecurityLog.#changeIt}`,
+    },
+    recoveryUsed: {
+      title: "A recovery code signed in to Waymark",
+      body: SecurityLog.#changeIt,
+    },
+    twoStepOn: {
+      title: "Two-step sign-in is on for your Waymark account",
+      body: SecurityLog.#changeIt,
+    },
+    twoStepOff: {
+      title: "Two-step sign-in is off for your Waymark account",
+      body: SecurityLog.#changeIt,
+    },
+    tokenMade: {
+      title: "A new API token can use your Waymark account",
+      body: SecurityLog.#changeIt.replace(
+        /\.$/,
+        ", and revoke the token under Integrations.",
+      ),
+    },
+  };
+
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #send: SendAlert;
 
-  constructor(store: SqliteStore, clock: Clock, send: SendAlert) {
+  constructor({ store, clock, send }: SecurityLogDependencies) {
     this.#store = store;
     this.#clock = clock;
     this.#send = send;
@@ -140,10 +149,7 @@ export class SecurityLog {
 
   /** Where a user gets notifications now. */
   #devices(userId: string): SubscriptionRecord[] {
-    return this.#store.pushSubscriptions(
-      userId,
-      this.#clock.now().toISOString(),
-    );
+    return this.#store.push.of(userId, this.#clock.now().toISOString());
   }
 
   /** Note an event, and tell its user when they should know at once. */
@@ -157,11 +163,13 @@ export class SecurityLog {
   /** Note an event; returns the alert to send once it is sure to have happened, or null. */
   note(userId: string, event: SecurityEvent, place: Place): Alert | null {
     const now = this.#clock.now();
-    if (GUESSES.has(event)) {
-      const since = new Date(now.getTime() - GUESSED_EVERY_MS).toISOString();
+    if (SecurityLog.#guesses.has(event)) {
+      const since = new Date(
+        now.getTime() - SecurityLog.#guessedEveryMs,
+      ).toISOString();
       // Wrong codes by place: the owner mistyping one must not hide someone who has the password.
       const where = event === "codeWrong" ? place : null;
-      const last = this.#store.lastSecurityEvent(userId, event, where);
+      const last = this.#store.securityEvents.last(userId, event, where);
       if ((last ?? "") > since) {
         return null;
       }
@@ -170,12 +178,12 @@ export class SecurityLog {
     const usual =
       (event === "signedIn" || event === "codeWrong") &&
       this.#isUsual(userId, place);
-    this.#store.insertSecurityEvent(userId, {
+    this.#store.securityEvents.insert(userId, {
       at: now.toISOString(),
       event,
       ...place,
     });
-    const alert = ALERTS[event];
+    const alert = SecurityLog.#alerts[event];
     const device = place.device === "" ? "An unknown device" : place.device;
     return alert === undefined || usual
       ? null
@@ -193,19 +201,19 @@ export class SecurityLog {
   /** Signing in again where one has signed in before is nothing to be told about. */
   #isUsual(userId: string, place: Place): boolean {
     return ["signedIn", "recoveryUsed", "accountMade"].some(
-      (event) => this.#store.lastSecurityEvent(userId, event, place) !== null,
+      (event) => this.#store.securityEvents.last(userId, event, place) !== null,
     );
   }
 
   /** What happened lately, newest first. */
   list(userId: string): SecurityEventRecord[] {
-    return this.#store.securityEvents(userId, SHOWN);
+    return this.#store.securityEvents.of(userId, SecurityLog.#shown);
   }
 
   /** Forget what is long past. */
   cleanUp(): void {
-    this.#store.deleteSecurityEvents(
-      new Date(this.#clock.now().getTime() - KEEP_MS).toISOString(),
+    this.#store.securityEvents.deleteBefore(
+      new Date(this.#clock.now().getTime() - SecurityLog.#keepMs).toISOString(),
     );
   }
 }

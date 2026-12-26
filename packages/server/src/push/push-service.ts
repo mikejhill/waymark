@@ -48,59 +48,34 @@ export interface PushSender {
   ): Promise<SendOutcome>;
 }
 
-const KEYS = "push.keys";
-
-/** What a device gets instead of a reminder once its session is over, so that they do not just stop. */
-const SIGNED_OUT: PushMessage = {
-  title: "Open Waymark to Keep Getting Reminders",
-  body: "This device is signed out.",
-  taskId: null,
-  tag: "signed-out",
-};
-
-/** The most devices one user can register. */
-const MAX_DEVICES = 20;
-
 /** The session a device signed in with: when it ends, so do its pushes. */
 type PushOwner = Pick<SessionRecord, "id" | "userId">;
 
-/** True for an https address on a public-looking host name, which every push service uses. */
-function isPushEndpoint(endpoint: string): boolean {
-  if (endpoint.length > 2048 || !URL.canParse(endpoint)) {
-    return false;
-  }
-  const { protocol, hostname, port, username } = new URL(endpoint);
-  return (
-    protocol === "https:" &&
-    port === "" &&
-    username === "" &&
-    hostname.includes(".") &&
-    !hostname.startsWith("[") &&
-    isIP(hostname) === 0 &&
-    !/\.(local|localhost|internal|lan|home|arpa)\.?$/.test(hostname)
-  );
-}
-
-/** Decode stored keys. */
-function decodeKeys(text: string): VapidKeys | null {
-  const value: unknown = JSON.parse(text);
-  return typeof value === "object" &&
-    value !== null &&
-    "publicKey" in value &&
-    "privateKey" in value &&
-    typeof value.publicKey === "string" &&
-    typeof value.privateKey === "string"
-    ? { publicKey: value.publicKey, privateKey: value.privateKey }
-    : null;
+/** What `PushService` works with. */
+export interface PushServiceDependencies {
+  readonly store: SqliteStore;
+  readonly sender: PushSender;
+  readonly clock: Clock;
 }
 
 /** Keeps each user's devices and pushes messages to them. */
 export class PushService {
+  static readonly #keysName = "push.keys";
+  /** What a device gets instead of a reminder once its session is over, so that they do not just stop. */
+  static readonly #signedOut: PushMessage = {
+    title: "Open Waymark to Keep Getting Reminders",
+    body: "This device is signed out.",
+    taskId: null,
+    tag: "signed-out",
+  };
+  /** The most devices one user can register. */
+  static readonly #maxDevices = 20;
+
   readonly #store: SqliteStore;
   readonly #sender: PushSender;
   readonly #clock: Clock;
 
-  constructor(store: SqliteStore, sender: PushSender, clock: Clock) {
+  constructor({ store, sender, clock }: PushServiceDependencies) {
     this.#store = store;
     this.#sender = sender;
     this.#clock = clock;
@@ -108,13 +83,13 @@ export class PushService {
 
   /** The server's keys, made the first time they are needed. */
   #keys(): VapidKeys {
-    const saved = this.#store.instanceValue(KEYS);
-    const keys = saved === null ? null : decodeKeys(saved);
+    const saved = this.#store.instance.get(PushService.#keysName);
+    const keys = saved === null ? null : PushService.#decodeKeys(saved);
     if (keys !== null) {
       return keys;
     }
     const created = this.#sender.generateKeys();
-    this.#store.setInstanceValue(KEYS, JSON.stringify(created));
+    this.#store.instance.set(PushService.#keysName, JSON.stringify(created));
     return created;
   }
 
@@ -128,20 +103,20 @@ export class PushService {
    * @throws HttpError when the address is not a push service or there are too many devices.
    */
   subscribe({ id, userId }: PushOwner, subscription: PushSubscription): void {
-    if (!isPushEndpoint(subscription.endpoint)) {
+    if (!PushService.#isPushEndpoint(subscription.endpoint)) {
       throw new HttpError(400, "badRequest", "Not a push service address");
     }
-    const others = this.#store
-      .pushSubscriptions(userId, this.#clock.now().toISOString())
+    const others = this.#store.push
+      .of(userId, this.#clock.now().toISOString())
       .filter((known) => known.endpoint !== subscription.endpoint);
-    if (others.length >= MAX_DEVICES) {
+    if (others.length >= PushService.#maxDevices) {
       throw new HttpError(
         409,
         "conflict",
         "Too many devices get notifications; turn them off on one first",
       );
     }
-    this.#store.putPushSubscription(
+    this.#store.push.put(
       userId,
       id,
       subscription,
@@ -154,7 +129,7 @@ export class PushService {
    * @returns False when they were not turned on for this person, as far as the server knows.
    */
   renew(owner: PushOwner, subscription: PushSubscription): boolean {
-    const user = this.#store.pushUser(subscription.endpoint);
+    const user = this.#store.push.userOf(subscription.endpoint);
     if (user !== owner.userId) {
       return false;
     }
@@ -164,7 +139,7 @@ export class PushService {
 
   /** Forget a user's device. */
   unsubscribe(userId: string, endpoint: string): void {
-    this.#store.deletePushSubscription(userId, endpoint);
+    this.#store.push.delete(userId, endpoint);
   }
 
   /**
@@ -178,7 +153,7 @@ export class PushService {
   async send(
     userId: string,
     message: PushMessage,
-    devices: readonly SubscriptionRecord[] = this.#store.pushSubscriptions(
+    devices: readonly SubscriptionRecord[] = this.#store.push.of(
       userId,
       this.#clock.now().toISOString(),
     ),
@@ -190,16 +165,18 @@ export class PushService {
     const results = await Promise.allSettled(
       devices.map(async (device) => {
         const { endpoint, p256dh, auth, signedIn } = device;
-        const payload = JSON.stringify(signedIn ? message : SIGNED_OUT);
+        const payload = JSON.stringify(
+          signedIn ? message : PushService.#signedOut,
+        );
         const outcome = await this.#sender.send(
           { endpoint, p256dh, auth },
           payload,
           keys,
         );
         if (outcome === "gone") {
-          this.#store.deleteStaleSubscription(device);
+          this.#store.push.deleteStale(device);
         } else if (!signedIn) {
-          this.#store.silenceSubscription(device);
+          this.#store.push.silence(device);
         }
       }),
     );
@@ -212,5 +189,35 @@ export class PushService {
           ]
         : [],
     );
+  }
+
+  /** True for an https address on a public-looking host name, which every push service uses. */
+  static #isPushEndpoint(endpoint: string): boolean {
+    if (endpoint.length > 2048 || !URL.canParse(endpoint)) {
+      return false;
+    }
+    const { protocol, hostname, port, username } = new URL(endpoint);
+    return (
+      protocol === "https:" &&
+      port === "" &&
+      username === "" &&
+      hostname.includes(".") &&
+      !hostname.startsWith("[") &&
+      isIP(hostname) === 0 &&
+      !/\.(local|localhost|internal|lan|home|arpa)\.?$/.test(hostname)
+    );
+  }
+
+  /** Decode stored keys. */
+  static #decodeKeys(text: string): VapidKeys | null {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" &&
+      value !== null &&
+      "publicKey" in value &&
+      "privateKey" in value &&
+      typeof value.publicKey === "string" &&
+      typeof value.privateKey === "string"
+      ? { publicKey: value.publicKey, privateKey: value.privateKey }
+      : null;
   }
 }

@@ -1,5 +1,6 @@
 /** @file Unit tests for configuration, passwords, logging, and persistent storage. */
 
+import assert from "node:assert/strict";
 import { scryptSync } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,15 +12,16 @@ import { describe, expect, it } from "vitest";
 import { AuthService } from "../src/auth/index.ts";
 import { DiskBlobs } from "../src/files/index.ts";
 import type { Clock } from "../src/shared/clock.ts";
-import { ConfigError, loadConfig } from "../src/shared/config.ts";
+import { ConfigError, ConfigReader } from "../src/shared/config.ts";
 import { HttpError } from "../src/shared/errors.ts";
 import { Logger } from "../src/shared/logger.ts";
 import { SqliteStore } from "../src/store/index.ts";
 
-const HERE = { address: "192.0.2.1", device: "Firefox on Linux" };
-
-/** Takes back what the update to 1.7 added to the database. */
-const UNDO_SECURITY = `
+/** Signs in with a limited number of guesses. */
+class Guesses {
+  static readonly here = { address: "192.0.2.1", device: "Firefox on Linux" };
+  /** Takes back what the update to 1.7 added to the database. */
+  static readonly undoSecurity = `
   DROP INDEX sessions_by_id;
   DROP INDEX sessions_by_user;
   ALTER TABLE sessions DROP COLUMN id;
@@ -35,30 +37,35 @@ const UNDO_SECURITY = `
   DROP TABLE recovery_addresses;
   ALTER TABLE tokens DROP COLUMN expires_at;`;
 
-/** A service for accounts that sends nothing. */
-function authFor(
-  store: SqliteStore,
-  clock: Clock,
-  overHttps: boolean,
-): AuthService {
-  const refuse = async (): Promise<boolean> => Promise.resolve(false);
-  return new AuthService(store, clock, {
-    initialize: () => undefined,
-    overHttps,
-    sendAlert: () => undefined,
-    recoveryMail: {
-      available: false,
-      code: refuse,
-      link: refuse,
-      replaced: refuse,
-    },
-    onError: () => undefined,
-  });
+  /** A service for accounts that sends nothing. */
+  static authFor(
+    store: SqliteStore,
+    clock: Clock,
+    overHttps: boolean,
+  ): AuthService {
+    const refuse = async (): Promise<boolean> => Promise.resolve(false);
+    return new AuthService({
+      store,
+      clock,
+      options: {
+        initialize: () => undefined,
+        overHttps,
+        sendAlert: () => undefined,
+        recoveryMail: {
+          available: false,
+          code: refuse,
+          link: refuse,
+          replaced: refuse,
+        },
+        onError: () => undefined,
+      },
+    });
+  }
 }
 
 describe("configuration", () => {
   it("uses defaults", () => {
-    expect(loadConfig({}, "/srv")).toStrictEqual({
+    expect(ConfigReader.read({}, "/srv")).toStrictEqual({
       dataDir: path.resolve("/srv", "data"),
       host: "0.0.0.0",
       port: 8443,
@@ -79,14 +86,14 @@ describe("configuration", () => {
 
   it("keeps port 8080 for plain HTTP", () => {
     const port = (env: Record<string, string>): number =>
-      loadConfig(env, "/srv").port;
+      ConfigReader.read(env, "/srv").port;
     expect(port({ WAYMARK_PLAIN_HTTP: "true", WAYMARK_PORT: "" })).toBe(8080);
     expect(port({ WAYMARK_PLAIN_HTTP: "true", WAYMARK_PORT: "81" })).toBe(81);
     expect(port({ WAYMARK_PORT: "" })).toBe(8443);
   });
 
   it("reads every variable", () => {
-    const config = loadConfig(
+    const config = ConfigReader.read(
       {
         WAYMARK_DATA_DIR: "/var/waymark",
         WAYMARK_PORT: "3000",
@@ -109,7 +116,7 @@ describe("configuration", () => {
     });
     // Over HTTPS there is no turning it off; in front of plain HTTP it is the owner's word.
     const cookies = (env: Record<string, string>): boolean =>
-      loadConfig(env, "/srv").secureCookies;
+      ConfigReader.read(env, "/srv").secureCookies;
     expect(cookies({ WAYMARK_SECURE_COOKIES: "false" })).toBe(true);
     expect(
       cookies({ WAYMARK_SECURE_COOKIES: "true", WAYMARK_PLAIN_HTTP: "true" }),
@@ -117,15 +124,17 @@ describe("configuration", () => {
   });
 
   it("serves plain HTTP only when that is asked for", () => {
-    const plain = loadConfig({ WAYMARK_PLAIN_HTTP: "true" }, "/srv");
+    const plain = ConfigReader.read({ WAYMARK_PLAIN_HTTP: "true" }, "/srv");
     expect(plain.tls).toBeNull();
     expect(plain.secureCookies).toBe(false);
-    expect(loadConfig({ WAYMARK_PLAIN_HTTP: "" }, "/srv").tls).not.toBeNull();
+    expect(
+      ConfigReader.read({ WAYMARK_PLAIN_HTTP: "" }, "/srv").tls,
+    ).not.toBeNull();
   });
 
   it("takes the owner's certificate, or names for its own", () => {
     expect(
-      loadConfig(
+      ConfigReader.read(
         { WAYMARK_TLS_CERT: "a.crt", WAYMARK_TLS_KEY: "a.key" },
         "/srv",
       ).tls,
@@ -135,7 +144,8 @@ describe("configuration", () => {
       key: path.resolve("/srv", "a.key"),
     });
     expect(
-      loadConfig({ WAYMARK_TLS_NAMES: "Laptop, 192.168.1.20," }, "/srv").tls,
+      ConfigReader.read({ WAYMARK_TLS_NAMES: "Laptop, 192.168.1.20," }, "/srv")
+        .tls,
     ).toMatchObject({ names: ["laptop", "192.168.1.20"] });
   });
 
@@ -161,7 +171,7 @@ describe("configuration", () => {
     { WAYMARK_MAIL_FROM: "a@b.c" },
     { WAYMARK_PUBLIC_URL: "ftp://tasks.example.com" },
   ])("rejects %j", (env) => {
-    expect(() => loadConfig(env, "/srv")).toThrow(ConfigError);
+    expect(() => ConfigReader.read(env, "/srv")).toThrow(ConfigError);
   });
 });
 
@@ -186,7 +196,7 @@ describe("storage", () => {
   it("keeps data across reopening and migrates only once", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
     const first = new SqliteStore(dir);
-    first.insertUser({
+    first.users.insert({
       id: "u1",
       name: "Mika",
       passwordHash: "x",
@@ -194,15 +204,15 @@ describe("storage", () => {
       rev: 0,
       owner: true,
     });
-    first.putEntity(
+    first.entities.put(
       "u1",
       { kind: "label", id: "l1", rev: 1, data: "{}" },
       "2026-12-17T09:00:00.000Z",
     );
     first.close();
     const second = new SqliteStore(dir);
-    expect(second.findUser({ name: "MIKA" })?.id).toBe("u1");
-    expect(second.entitiesSince("u1", 0)).toHaveLength(1);
+    expect(second.users.find({ name: "MIKA" })?.id).toBe("u1");
+    expect(second.entities.since("u1", 0)).toHaveLength(1);
     second.close();
   });
 
@@ -210,7 +220,7 @@ describe("storage", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
     const now = "2026-12-17T09:00:00.000Z";
     const first = new SqliteStore(dir);
-    first.insertUser({
+    first.users.insert({
       id: "u1",
       name: "Mika",
       passwordHash: "x",
@@ -218,11 +228,15 @@ describe("storage", () => {
       rev: 1,
       owner: true,
     });
-    first.insertCommand("u1", "c1", { rev: 1, error: null }, now);
-    first.putEntity("u1", { kind: "label", id: "l1", rev: 1, data: null }, now);
+    first.commands.insert("u1", "c1", { rev: 1, error: null }, now);
+    first.entities.put(
+      "u1",
+      { kind: "label", id: "l1", rev: 1, data: null },
+      now,
+    );
     first.close();
     const db = new DatabaseSync(path.join(dir, "waymark.db"));
-    db.exec(`${UNDO_SECURITY}
+    db.exec(`${Guesses.undoSecurity}
       DROP INDEX commands_by_time;
       DROP INDEX entities_by_removal;
       ALTER TABLE commands DROP COLUMN at;
@@ -235,11 +249,11 @@ describe("storage", () => {
     expect(
       second.forgetBefore(new Date(Date.now() - 60_000).toISOString()),
     ).toBe(0);
-    expect(second.findCommand("u1", "c1")).not.toBeNull();
+    expect(second.commands.find("u1", "c1")).not.toBeNull();
     expect(
       second.forgetBefore(new Date(Date.now() + 60_000).toISOString()),
     ).toBe(2);
-    expect(second.forgottenRev("u1")).toBe(1);
+    expect(second.users.forgottenRev("u1")).toBe(1);
     second.close();
   });
 
@@ -247,12 +261,12 @@ describe("storage", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "waymark-store-"));
     const clock = { now: () => new Date("2026-12-17T09:00:00.000Z") };
     const service = (store: SqliteStore): AuthService =>
-      authFor(store, clock, true);
+      Guesses.authFor(store, clock, true);
     const first = new SqliteStore(dir);
-    const { token, user } = await service(first).setup(
+    const { token, user } = await service(first).accounts.setup(
       "Mika",
       "correct horse battery",
-      HERE,
+      Guesses.here,
     );
     first.close();
     // As version 1.6 left it: an scrypt hash, and none of what 1.7 added.
@@ -264,7 +278,7 @@ describe("storage", () => {
       maxmem: 128 * 1024 * 1024,
     });
     const db = new DatabaseSync(path.join(dir, "waymark.db"));
-    db.exec(`${UNDO_SECURITY} PRAGMA user_version = 13;`);
+    db.exec(`${Guesses.undoSecurity} PRAGMA user_version = 13;`);
     db.prepare(
       "INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES ('e', ?, 'k', 'a', '')",
     ).run(user.id);
@@ -278,48 +292,52 @@ describe("storage", () => {
 
     const second = new SqliteStore(dir);
     const auth = service(second);
-    const session = auth.authenticate(token, HERE);
+    const session = auth.authenticate(token, Guesses.here);
     expect(session?.user).toStrictEqual(user);
     // Tokens go on as they did.
-    expect(second.tokens(user.id)).toMatchObject([
+    expect(second.tokens.of(user.id)).toMatchObject([
       { name: "Old", expiresAt: null },
     ]);
     // Nothing says when the password was last given in it.
     expect(() => {
       if (session !== null) {
-        auth.requireConfirmed(session);
+        auth.password.requireConfirmed(session);
       }
     }).toThrow("Enter your password to go on");
-    expect(second.sessions(user.id, "2026-12-17")).toMatchObject([
-      { ...HERE, lastSeenAt: "2026-12-17T09:00:00.000Z" },
+    expect(second.sessions.of(user.id, "2026-12-17")).toMatchObject([
+      { ...Guesses.here, lastSeenAt: "2026-12-17T09:00:00.000Z" },
     ]);
-    await expect(auth.signIn("Mika", "wrong pass", HERE)).rejects.toThrow();
-    expect(second.findUser({ name: "Mika" })?.passwordHash).toMatch(/^scrypt/);
+    await expect(
+      auth.signIns.withPassword("Mika", "wrong pass", Guesses.here),
+    ).rejects.toThrow();
+    expect(second.users.find({ name: "Mika" })?.passwordHash).toMatch(
+      /^scrypt/,
+    );
     // Shorter than a new one may be, but it was fine then.
-    await auth.signIn("Mika", "short pass", HERE);
-    expect(second.findUser({ name: "Mika" })?.passwordHash).toMatch(
+    await auth.signIns.withPassword("Mika", "short pass", Guesses.here);
+    expect(second.users.find({ name: "Mika" })?.passwordHash).toMatch(
       /^argon2id\$65536\$3\$4\$/,
     );
-    const again = await auth.signIn("Mika", "short pass", HERE);
+    const again = await auth.signIns.withPassword(
+      "Mika",
+      "short pass",
+      Guesses.here,
+    );
 
     // Reminders go on, until a device is signed out that may be the one they go to.
     const reached = (): boolean[] =>
-      second
-        .pushSubscriptions(user.id, "2026-12-17")
-        .map(({ signedIn }) => signedIn);
+      second.push.of(user.id, "2026-12-17").map(({ signedIn }) => signedIn);
     expect(reached()).toStrictEqual([true]);
     expect(
-      second
-        .pushSubscriptions(user.id, "2028-01-01")
-        .map((one) => one.signedIn),
+      second.push.of(user.id, "2028-01-01").map((one) => one.signedIn),
     ).toStrictEqual([false]);
     const here = auth.authenticate(
       "token" in again ? again.token : undefined,
-      HERE,
+      Guesses.here,
     );
-    if (here !== null && session !== null) {
-      auth.endDevice(here, session.session.id);
-    }
+    assert.ok(here !== null);
+    assert.ok(session !== null);
+    auth.endDevice(here, session.session.id);
     expect(reached()).toStrictEqual([false]);
     second.close();
   });
@@ -328,7 +346,7 @@ describe("storage", () => {
     const store = new SqliteStore(":memory:");
     expect(() =>
       store.transaction(() => {
-        store.insertUser({
+        store.users.insert({
           id: "u1",
           name: "Mika",
           passwordHash: "x",
@@ -339,7 +357,7 @@ describe("storage", () => {
         throw new Error("boom");
       }),
     ).toThrow("boom");
-    expect(store.countUsers()).toBe(0);
+    expect(store.users.count()).toBe(0);
   });
 });
 
@@ -364,14 +382,16 @@ describe("sessions", () => {
     const store = new SqliteStore(":memory:");
     const clock = { now: () => new Date("2026-12-17T12:00:00Z") };
     const service = (overHttps: boolean): AuthService =>
-      authFor(store, clock, overHttps);
-    const { token } = await service(false).setup(
+      Guesses.authFor(store, clock, overHttps);
+    const { token } = await service(false).accounts.setup(
       "Mika",
       "correct horse battery",
-      HERE,
+      Guesses.here,
     );
-    expect(service(false).authenticate(token, HERE)?.user.name).toBe("Mika");
-    expect(service(true).authenticate(token, HERE)).toBeNull();
+    expect(service(false).authenticate(token, Guesses.here)?.user.name).toBe(
+      "Mika",
+    );
+    expect(service(true).authenticate(token, Guesses.here)).toBeNull();
     store.close();
   });
 });

@@ -4,16 +4,9 @@ import { randomUUID } from "node:crypto";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { hashSecret, newSecret } from "../shared/secret.ts";
+import { Secrets } from "../shared/secret.ts";
 import type { SessionRecord, SqliteStore } from "../store/index.ts";
 import type { Place } from "./place.ts";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const SESSION_MS = 30 * DAY_MS;
-/** How exactly the last use is known; writing it on every request would be waste. */
-const SEEN_STEP_MS = 5 * 60 * 1000;
-/** How long giving the password counts for steps that ask for it. */
-const CONFIRMED_MS = 15 * 60 * 1000;
 
 /** A token for the cookie, and when it ends; only the token's hash is stored. */
 export interface SessionToken {
@@ -30,14 +23,28 @@ export interface Device extends Place {
   readonly current: boolean;
 }
 
+/** What `Sessions` works with. */
+export interface SessionsDependencies {
+  readonly store: SqliteStore;
+  readonly clock: Clock;
+  /** Whether browsers reach this server over HTTPS only. */
+  readonly overHttps: boolean;
+}
+
 /** Begins, finds, lists, and ends sessions. */
 export class Sessions {
+  static readonly #dayMs = 24 * 60 * 60 * 1000;
+  static readonly #sessionMs = 30 * Sessions.#dayMs;
+  /** How exactly the last use is known; writing it on every request would be waste. */
+  static readonly #seenStepMs = 5 * 60 * 1000;
+  /** How long giving the password counts for steps that ask for it. */
+  static readonly #confirmedMs = 15 * 60 * 1000;
+
   readonly #store: SqliteStore;
   readonly #clock: Clock;
   readonly #overHttps: boolean;
 
-  /** @param overHttps - Whether browsers reach this server over HTTPS only. */
-  constructor(store: SqliteStore, clock: Clock, overHttps: boolean) {
+  constructor({ store, clock, overHttps }: SessionsDependencies) {
     this.#store = store;
     this.#clock = clock;
     this.#overHttps = overHttps;
@@ -48,7 +55,7 @@ export class Sessions {
    * HTTPS its token is worth nothing.
    */
   #hash(token: string): string {
-    return hashSecret(this.#overHttps ? `https ${token}` : token);
+    return Secrets.hash(this.#overHttps ? `https ${token}` : token);
   }
 
   /**
@@ -58,10 +65,10 @@ export class Sessions {
    * @param confirmedAt - When they gave the password; now, if left out.
    */
   begin(userId: string, place: Place, confirmedAt?: Date): SessionToken {
-    const token = newSecret();
+    const token = Secrets.create();
     const now = this.#clock.now();
-    const expiresAt = new Date(now.getTime() + SESSION_MS);
-    this.#store.insertSession({
+    const expiresAt = new Date(now.getTime() + Sessions.#sessionMs);
+    this.#store.sessions.insert({
       id: randomUUID(),
       tokenHash: this.#hash(token),
       userId,
@@ -79,33 +86,33 @@ export class Sessions {
     if (token === undefined || token === "") {
       return null;
     }
-    const session = this.#store.findSession(this.#hash(token));
+    const session = this.#store.sessions.find(this.#hash(token));
     const now = this.#clock.now();
     if (session === null || session.expiresAt < now.toISOString()) {
       return null;
     }
-    const since = new Date(now.getTime() - SEEN_STEP_MS).toISOString();
+    const since = new Date(now.getTime() - Sessions.#seenStepMs).toISOString();
     if (session.lastSeenAt <= since || session.address === "") {
-      this.#store.setSessionSeen(session.id, now.toISOString(), place);
+      this.#store.sessions.setSeen(session.id, now.toISOString(), place);
     }
     return session;
   }
 
   /** Whether the password was given in a session lately. */
   isConfirmed({ confirmedAt }: SessionRecord): boolean {
-    const since = new Date(this.#clock.now().getTime() - CONFIRMED_MS);
+    const since = new Date(this.#clock.now().getTime() - Sessions.#confirmedMs);
     return confirmedAt > since.toISOString();
   }
 
   /** Note that the password was given in a session. */
   confirm(id: string): void {
-    this.#store.setSessionConfirmed(id, this.#clock.now().toISOString());
+    this.#store.sessions.setConfirmed(id, this.#clock.now().toISOString());
   }
 
   /** The devices a user is signed in on: the one that asks, then the last used first. */
   list({ userId, id }: SessionRecord): Device[] {
-    return this.#store
-      .sessions(userId, this.#clock.now().toISOString())
+    return this.#store.sessions
+      .of(userId, this.#clock.now().toISOString())
       .map((session) => ({
         id: session.id,
         createdAt: session.createdAt,
@@ -119,9 +126,9 @@ export class Sessions {
 
   /** End the session a token stands for. */
   signOut(token: string): void {
-    const session = this.#store.findSession(this.#hash(token));
+    const session = this.#store.sessions.find(this.#hash(token));
     if (session !== null) {
-      this.#store.deleteSession(session.userId, session.id);
+      this.#store.sessions.delete(session.userId, session.id);
     }
   }
 
@@ -130,8 +137,8 @@ export class Sessions {
    * @throws HttpError when it is not signed in.
    */
   placeOf(userId: string, id: string): Place {
-    const session = this.#store
-      .sessions(userId, this.#clock.now().toISOString())
+    const session = this.#store.sessions
+      .of(userId, this.#clock.now().toISOString())
       .find((one) => one.id === id);
     if (session === undefined) {
       throw new HttpError(404, "notFound", "That device is signed out already");
@@ -146,7 +153,7 @@ export class Sessions {
    */
   requireStillThere({ tokenHash }: SessionRecord): void {
     const now = this.#clock.now().toISOString();
-    const session = this.#store.findSession(tokenHash);
+    const session = this.#store.sessions.find(tokenHash);
     if (session === null || session.expiresAt < now) {
       throw new HttpError(401, "unauthorized", "Sign in to continue");
     }
@@ -154,7 +161,7 @@ export class Sessions {
 
   /** End all of a user's sessions, with their notifications. */
   endAll(userId: string): void {
-    this.#store.deleteOtherSessions(
+    this.#store.sessions.deleteOthers(
       userId,
       "",
       this.#clock.now().toISOString(),
@@ -163,7 +170,7 @@ export class Sessions {
 
   /** End one of a user's sessions, with its notifications. */
   end(userId: string, id: string): void {
-    this.#store.deleteSession(userId, id);
+    this.#store.sessions.delete(userId, id);
   }
 
   /**
@@ -175,18 +182,18 @@ export class Sessions {
     id,
     expiresAt,
   }: SessionRecord): SessionToken & { readonly ended: number } {
-    const token = newSecret();
-    const ended = this.#store.deleteOtherSessions(
+    const token = Secrets.create();
+    const ended = this.#store.sessions.deleteOthers(
       userId,
       id,
       this.#clock.now().toISOString(),
     );
-    this.#store.setSessionToken(id, this.#hash(token));
+    this.#store.sessions.setToken(id, this.#hash(token));
     return { token, expiresAt: new Date(expiresAt), ended };
   }
 
   /** Forget sessions that are over. */
   cleanUp(): void {
-    this.#store.deleteExpiredSessions(this.#clock.now().toISOString());
+    this.#store.sessions.deleteExpired(this.#clock.now().toISOString());
   }
 }

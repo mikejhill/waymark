@@ -5,7 +5,8 @@ import path from "node:path";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { fileIdsIn, type SqliteStore } from "../store/index.ts";
+import { Logger } from "../shared/logger.ts";
+import { SqliteStore } from "../store/index.ts";
 
 /** Where backups go, and how many to keep. */
 export interface BackupOptions {
@@ -36,33 +37,28 @@ export interface BackupReport {
   readonly problem: string | null;
 }
 
-const NAME = /^waymark-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.db$/;
-const PARTIAL = ".partial";
-
-/** What an attached file is stored as. Anything else in the folder is someone's own. */
-const FILE = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
-
-/** What an error says. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** A little under a day, so that an hourly check keeps to about the same time. */
-const INTERVAL_MS = 23.5 * 60 * 60 * 1000;
-
-/** The names in a folder; none when it does not exist. */
-async function namesIn(dir: string): Promise<string[]> {
-  await mkdir(dir, { recursive: true });
-  return readdir(dir);
-}
-
-/** True for an error that says a file does not exist. */
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+/** What `BackupService` works with. */
+export interface BackupServiceDependencies {
+  /** The database to copy. */
+  readonly store: SqliteStore;
+  /** Where backups go, and how many to keep. */
+  readonly options: BackupOptions;
+  /** The time source. */
+  readonly clock: Clock;
+  /** Told which files a new backup lacks, because the server had lost them. */
+  readonly onMissing: (files: readonly string[]) => void;
 }
 
 /** Makes backups, and removes old ones. */
 export class BackupService {
+  static readonly #name =
+    /^waymark-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})Z\.db$/;
+  static readonly #partial = ".partial";
+  /** What an attached file is stored as. Anything else in the folder is someone's own. */
+  static readonly #file = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
+  /** A little under a day, so that an hourly check keeps to about the same time. */
+  static readonly #intervalMs = 23.5 * 60 * 60 * 1000;
+
   readonly #store: SqliteStore;
   readonly #options: BackupOptions;
   readonly #clock: Clock;
@@ -70,19 +66,7 @@ export class BackupService {
   #running: Promise<Backup> | null = null;
   #problem: string | null = null;
 
-  /**
-   * Create the service.
-   * @param store - The database to copy.
-   * @param options - Where backups go, and how many to keep.
-   * @param clock - The time source.
-   * @param onMissing - Told which files a new backup lacks, because the server had lost them.
-   */
-  constructor(
-    store: SqliteStore,
-    options: BackupOptions,
-    clock: Clock,
-    onMissing: (files: readonly string[]) => void,
-  ) {
+  constructor({ store, options, clock, onMissing }: BackupServiceDependencies) {
     this.#store = store;
     this.#options = options;
     this.#clock = clock;
@@ -101,7 +85,7 @@ export class BackupService {
       missing =
         newest === undefined ? 0 : (await this.#missingFrom(newest)).length;
     } catch (error: unknown) {
-      problem ??= messageOf(error);
+      problem ??= BackupService.#messageOf(error);
     }
     return { dir, keep, backups, missing, problem };
   }
@@ -109,10 +93,12 @@ export class BackupService {
   /** The attached files a backup should have but lacks: the server has their names, and nothing else. */
   async #missingFrom({ name }: Backup): Promise<readonly string[]> {
     const { dir } = this.#options;
-    const present = new Set(await namesIn(path.join(dir, "files")));
-    return fileIdsIn(path.join(dir, name)).filter(
+    const present = new Set(
+      await BackupService.#namesIn(path.join(dir, "files")),
+    );
+    return SqliteStore.fileIdsIn(path.join(dir, name)).filter(
       // One that was removed since is not missed.
-      (id) => !present.has(id) && this.#store.findFile(id) !== null,
+      (id) => !present.has(id) && this.#store.files.find(id) !== null,
     );
   }
 
@@ -126,7 +112,7 @@ export class BackupService {
       newest === undefined
         ? Infinity
         : this.#clock.now().getTime() - new Date(newest.at).getTime();
-    return age >= INTERVAL_MS ? this.make() : null;
+    return age >= BackupService.#intervalMs ? this.make() : null;
   }
 
   /**
@@ -160,7 +146,7 @@ export class BackupService {
     try {
       return await work();
     } catch (error: unknown) {
-      this.#problem = messageOf(error);
+      this.#problem = BackupService.#messageOf(error);
       throw error;
     }
   }
@@ -169,8 +155,9 @@ export class BackupService {
   async #list(): Promise<Backup[]> {
     const { dir } = this.#options;
     const backups: Backup[] = [];
-    for (const name of await namesIn(dir)) {
-      const [, date, hour, minute, second] = NAME.exec(name) ?? [];
+    for (const name of await BackupService.#namesIn(dir)) {
+      const [, date, hour, minute, second] =
+        BackupService.#name.exec(name) ?? [];
       if (date !== undefined) {
         backups.push({
           name,
@@ -193,10 +180,12 @@ export class BackupService {
       .replaceAll(":", "-");
     const name = `waymark-${stamp}.db`;
     const target = path.join(dir, name);
-    this.#store.copyTo(`${target}${PARTIAL}`);
-    await this.#copyFiles(fileIdsIn(`${target}${PARTIAL}`));
+    this.#store.copyTo(`${target}${BackupService.#partial}`);
+    await this.#copyFiles(
+      SqliteStore.fileIdsIn(`${target}${BackupService.#partial}`),
+    );
     // Only a backup with all its files gets its real name.
-    await rename(`${target}${PARTIAL}`, target);
+    await rename(`${target}${BackupService.#partial}`, target);
     await this.#removeOld();
     const made = (await this.#list()).find((backup) => backup.name === name);
     if (made === undefined) {
@@ -209,14 +198,14 @@ export class BackupService {
   async #clearPartial(): Promise<void> {
     const { dir } = this.#options;
     const folders = [
-      [dir, NAME],
-      [path.join(dir, "files"), FILE],
+      [dir, BackupService.#name],
+      [path.join(dir, "files"), BackupService.#file],
     ] as const;
     for (const [folder, whole] of folders) {
-      for (const name of await namesIn(folder)) {
+      for (const name of await BackupService.#namesIn(folder)) {
         if (
-          name.endsWith(PARTIAL) &&
-          whole.test(name.slice(0, -PARTIAL.length))
+          name.endsWith(BackupService.#partial) &&
+          whole.test(name.slice(0, -BackupService.#partial.length))
         ) {
           await rm(path.join(folder, name), { force: true });
         }
@@ -227,22 +216,22 @@ export class BackupService {
   /** Copy files that no earlier backup has. A stored file never changes, so one copy serves all. */
   async #copyFiles(ids: readonly string[]): Promise<void> {
     const folder = path.join(this.#options.dir, "files");
-    const present = new Set(await namesIn(folder));
+    const present = new Set(await BackupService.#namesIn(folder));
     for (const id of ids.filter((file) => !present.has(file))) {
       const target = path.join(folder, id);
       try {
         await copyFile(
           path.join(this.#options.filesDir, id),
-          `${target}${PARTIAL}`,
+          `${target}${BackupService.#partial}`,
         );
       } catch (error: unknown) {
-        if (isMissing(error)) {
+        if (BackupService.#isMissing(error)) {
           // Removed since the database was copied, or lost, which the report says.
           continue;
         }
         throw error;
       }
-      await rename(`${target}${PARTIAL}`, target);
+      await rename(`${target}${BackupService.#partial}`, target);
     }
   }
 
@@ -254,13 +243,31 @@ export class BackupService {
       await rm(path.join(dir, name), { force: true });
     }
     const named = new Set(
-      all.slice(0, keep).flatMap(({ name }) => fileIdsIn(path.join(dir, name))),
+      all
+        .slice(0, keep)
+        .flatMap(({ name }) => SqliteStore.fileIdsIn(path.join(dir, name))),
     );
     const folder = path.join(dir, "files");
-    for (const id of await namesIn(folder)) {
-      if (FILE.test(id) && !named.has(id)) {
+    for (const id of await BackupService.#namesIn(folder)) {
+      if (BackupService.#file.test(id) && !named.has(id)) {
         await rm(path.join(folder, id), { force: true });
       }
     }
+  }
+
+  /** What an error says. */
+  static #messageOf(error: unknown): string {
+    return Logger.textOf(error);
+  }
+
+  /** The names in a folder; none when it does not exist. */
+  static async #namesIn(dir: string): Promise<string[]> {
+    await mkdir(dir, { recursive: true });
+    return readdir(dir);
+  }
+
+  /** True for an error that says a file does not exist. */
+  static #isMissing(error: unknown): boolean {
+    return error instanceof Error && "code" in error && error.code === "ENOENT";
   }
 }

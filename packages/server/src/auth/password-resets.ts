@@ -1,40 +1,20 @@
 /** @file Getting back in without the password: links that set a new one, and where they may be emailed. */
 
-import { randomInt } from "node:crypto";
-
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { hashSecret, newSecret } from "../shared/secret.ts";
+import { Secrets } from "../shared/secret.ts";
 import type {
   PasswordResetRecord,
-  SessionRecord,
   SqliteStore,
   UserRecord,
 } from "../store/index.ts";
-import { Attempts, requireNoWait } from "./attempts.ts";
-import { requireGoodPassword } from "./password-rules.ts";
+import { Attempts } from "./attempts.ts";
+import { PasswordRules } from "./password-rules.ts";
 import type { PasswordHasher } from "./password.ts";
-import { networkOf, type Place } from "./place.ts";
+import { Networks, type Place } from "./place.ts";
 import type { SecurityLog } from "./security-log.ts";
 import type { Sessions } from "./sessions.ts";
 import { TwoStep } from "./two-step.ts";
-
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-/** How long a link that was emailed, or made on the server itself, can be used. */
-export const SHORT_LINK_MS = HOUR_MS;
-/** How long a link from the owner can be used, who may have to pass it on first. */
-const OWNER_LINK_MS = DAY_MS;
-/** Emails to one account: this far apart, and this many a day, whoever asks for them. */
-const EMAIL_EVERY_MS = 15 * MINUTE_MS;
-const EMAILS_A_DAY = 5;
-/** Everything that depends on whether the account exists comes after the answer. */
-const AFTER_ANSWER_MS = 50;
-const CODE_MS = 10 * MINUTE_MS;
-const CODE_TRIES = 5;
-const MAX_ADDRESS = 254;
 
 /** Sends the emails that recover an account. Each resolves to whether the mail server took it. */
 export interface RecoveryMail {
@@ -64,16 +44,6 @@ interface LinkOptions {
   readonly before?: () => void;
 }
 
-/** An address that waits for its code. */
-interface Pending {
-  /** The session that named it: a changed password ends both. */
-  readonly tokenHash: string;
-  readonly address: string;
-  readonly code: string;
-  readonly expires: number;
-  readonly tries: number;
-}
-
 /** What the resets work with. */
 export interface ResetParts {
   readonly store: SqliteStore;
@@ -88,22 +58,28 @@ export interface ResetParts {
 
 /** Makes and uses links that set a new password, and keeps where they are emailed. */
 export class PasswordResets {
+  static readonly #minuteMs = 60 * 1000;
+  static readonly #hourMs = 60 * PasswordResets.#minuteMs;
+  static readonly #dayMs = 24 * PasswordResets.#hourMs;
+  /** How long a link that was emailed, or made on the server itself, can be used. */
+  static readonly shortLinkMs = PasswordResets.#hourMs;
+  /** How long a link from the owner can be used, who may have to pass it on first. */
+  static readonly #ownerLinkMs = PasswordResets.#dayMs;
+  /** Emails to one account: this far apart, and this many a day, whoever asks for them. */
+  static readonly #emailEveryMs = 15 * PasswordResets.#minuteMs;
+  static readonly #emailsADay = 5;
+  /** Everything that depends on whether the account exists comes after the answer. */
+  static readonly #afterAnswerMs = 50;
+
   readonly #parts: ResetParts;
-  readonly #pending = new Map<string, Pending>();
   /** Requests for an email from one network, right name or not. */
   readonly #asked: Attempts;
-  /** Codes sent to addresses that one account named. */
-  readonly #codes: Attempts;
 
   constructor(parts: ResetParts) {
     this.#parts = parts;
     this.#asked = new Attempts(parts.clock, {
       free: 10,
-      firstWaitMs: MINUTE_MS,
-    });
-    this.#codes = new Attempts(parts.clock, {
-      free: 5,
-      firstWaitMs: MINUTE_MS,
+      firstWaitMs: PasswordResets.#minuteMs,
     });
   }
 
@@ -120,9 +96,9 @@ export class PasswordResets {
     endsTwoStep = false,
   ): string {
     const { store, clock } = this.#parts;
-    const token = newSecret();
+    const token = Secrets.create();
     const now = clock.now();
-    store.insertPasswordReset(hashSecret(token), {
+    store.resets.insert(Secrets.hash(token), {
       userId,
       byEmail: isEmail,
       endsTwoStep,
@@ -139,7 +115,11 @@ export class PasswordResets {
   make(
     userId: string,
     place: Place,
-    { lasts = OWNER_LINK_MS, endsTwoStep = false, before }: LinkOptions = {},
+    {
+      lasts = PasswordResets.#ownerLinkMs,
+      endsTwoStep = false,
+      before,
+    }: LinkOptions = {},
   ): string {
     return this.#parts.log.noting(userId, "resetMade", place, () => {
       before?.();
@@ -151,7 +131,7 @@ export class PasswordResets {
   /** End every link made for a user. */
   end(userId: string): void {
     const now = this.#parts.clock.now().toISOString();
-    this.#parts.store.endPasswordResets(userId, now);
+    this.#parts.store.resets.end(userId, now);
   }
 
   /**
@@ -168,11 +148,11 @@ export class PasswordResets {
     readonly user: UserRecord;
   } {
     const { store, clock } = this.#parts;
-    const found = store.findPasswordReset(hashSecret(token));
+    const found = store.resets.find(Secrets.hash(token));
     const user =
       found === null || found.expiresAt <= clock.now().toISOString()
         ? null
-        : store.findUser({ id: found.userId });
+        : store.users.find({ id: found.userId });
     if (found === null || user === null) {
       throw new HttpError(
         403,
@@ -196,14 +176,14 @@ export class PasswordResets {
     const { store, clock, passwords, sessions, log } = this.#parts;
     // Checked before the slow password hash, and again when the link is used.
     const { user, link } = this.#find(token);
-    requireGoodPassword(password, user.name);
+    PasswordRules.require(password, user.name);
     const hash = await passwords.hash(password);
     const events = link.endsTwoStep
       ? (["passwordReset", "twoStepOff"] as const)
       : "passwordReset";
     log.noting(user.id, events, place, () => {
       const { id, passwordHash } = this.whose(token);
-      store.replacePassword(id, passwordHash, hash);
+      store.users.replacePassword(id, passwordHash, hash);
       this.end(id);
       sessions.endAll(id);
       if (link.endsTwoStep) {
@@ -219,34 +199,34 @@ export class PasswordResets {
    * @throws HttpError when this server sends none, or after many requests.
    */
   ask(name: string, place: Place): void {
-    this.#requireMail();
-    const network = networkOf(place.address);
-    requireNoWait(this.#asked.wait(network), "requests");
+    this.requireMail();
+    const network = Networks.networkOf(place.address);
+    Attempts.requireNoWait(this.#asked.wait(network), "requests");
     this.#asked.open(network);
     this.#asked.close(network, true);
     setTimeout(() => {
       this.#email(name.trim(), place).catch(this.#parts.onError);
-    }, AFTER_ANSWER_MS);
+    }, PasswordResets.#afterAnswerMs);
   }
 
   /** Send the link, unless enough were sent lately: anyone can ask for them. */
   async #email(name: string, place: Place): Promise<void> {
     const { store, clock, mail, log } = this.#parts;
-    const user = store.findUser({ name });
-    const address = user === null ? null : store.recoveryAddress(user.id);
+    const user = store.users.find({ name });
+    const address = user === null ? null : store.resets.address(user.id);
     if (user === null || address === null || !this.#maySend(user.id)) {
       return;
     }
     // Stored first, so that a second request at the same time sends no other.
-    const token = this.#insert(user.id, true, SHORT_LINK_MS);
-    const hash = hashSecret(token);
+    const token = this.#insert(user.id, true, PasswordResets.shortLinkMs);
+    const hash = Secrets.hash(token);
     if (!(await mail.link(address, user.name, token))) {
       // A mail server that is down for a while must not use up the day's emails.
-      store.deletePasswordReset(hash);
+      store.resets.delete(hash);
       return;
     }
     log.noting(user.id, "resetSent", place, () => {
-      store.endPasswordResets(user.id, clock.now().toISOString(), hash);
+      store.resets.end(user.id, clock.now().toISOString(), hash);
     });
   }
 
@@ -255,17 +235,17 @@ export class PasswordResets {
     const now = this.#parts.clock.now().getTime();
     const age = ({ createdAt }: PasswordResetRecord): number =>
       now - new Date(createdAt).getTime();
-    const today = this.#parts.store
-      .passwordResets(userId)
-      .filter((reset) => reset.byEmail && age(reset) < DAY_MS);
+    const today = this.#parts.store.resets
+      .of(userId)
+      .filter((reset) => reset.byEmail && age(reset) < PasswordResets.#dayMs);
     return (
-      today.length < EMAILS_A_DAY &&
-      today.every((reset) => age(reset) >= EMAIL_EVERY_MS)
+      today.length < PasswordResets.#emailsADay &&
+      today.every((reset) => age(reset) >= PasswordResets.#emailEveryMs)
     );
   }
 
   /** Throw when this server cannot email links. */
-  #requireMail(): void {
+  requireMail(): void {
     if (!this.byEmail) {
       throw new HttpError(
         409,
@@ -275,116 +255,12 @@ export class PasswordResets {
     }
   }
 
-  /** The recovery address, and whether there can be one. */
-  status(userId: string): RecoveryEmailStatus {
-    return {
-      available: this.byEmail,
-      address: this.#parts.store.recoveryAddress(userId),
-    };
-  }
-
-  /**
-   * Send a code to an address. Nothing changes until it comes back.
-   * @throws HttpError when it is no address, or the mail server refuses.
-   */
-  async propose(
-    { userId, tokenHash }: SessionRecord,
-    typed: string,
-  ): Promise<void> {
-    this.#requireMail();
-    const address = typed.trim();
-    if (
-      address.length > MAX_ADDRESS ||
-      !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(address)
-    ) {
-      throw new HttpError(400, "badRequest", "That is not an email address");
-    }
-    requireNoWait(this.#codes.wait(userId), "requests");
-    this.#codes.open(userId);
-    this.#codes.close(userId, true);
-    const code = String(randomInt(1_000_000)).padStart(6, "0");
-    this.#pending.set(userId, {
-      tokenHash,
-      address,
-      code,
-      expires: this.#parts.clock.now().getTime() + CODE_MS,
-      tries: 0,
-    });
-    if (!(await this.#parts.mail.code(address, code))) {
-      throw new HttpError(
-        502,
-        "unavailable",
-        "The mail server did not accept the message; the server log says why",
-      );
-    }
-  }
-
-  /**
-   * Take the code that was sent, and use its address from now on.
-   * @returns The address.
-   * @throws HttpError when it is wrong or too late.
-   */
-  accept(session: SessionRecord, typed: string, place: Place): string {
-    const { userId, tokenHash } = session;
-    const found = this.#pending.get(userId);
-    if (
-      found?.tokenHash !== tokenHash ||
-      found.expires <= this.#parts.clock.now().getTime() ||
-      found.tries >= CODE_TRIES
-    ) {
-      throw new HttpError(
-        409,
-        "conflict",
-        "That took too long or too many tries; send a new code",
-      );
-    }
-    this.#pending.set(userId, { ...found, tries: found.tries + 1 });
-    if (typed.replaceAll(/\D/g, "") !== found.code) {
-      throw new HttpError(400, "badRequest", "That code is not right");
-    }
-    this.#replace(session, found.address, place);
-    this.#pending.delete(userId);
-    return found.address;
-  }
-
-  /** Send no more links by email. */
-  forget(session: SessionRecord, place: Place): void {
-    this.#pending.delete(session.userId);
-    this.#replace(session, null, place);
-  }
-
-  /** Change the address, end the links that went to the last one, and tell it. */
-  #replace(session: SessionRecord, next: string | null, place: Place): void {
-    const { store, sessions, log, mail, onError } = this.#parts;
-    const { userId } = session;
-    const last = store.recoveryAddress(userId);
-    if (last === next) {
-      return;
-    }
-    const event = next === null ? "recoveryEmailRemoved" : "recoveryEmailSet";
-    log.noting(userId, event, place, () => {
-      sessions.requireStillThere(session);
-      store.setRecoveryAddress(userId, next);
-      this.end(userId);
-    });
-    if (last !== null) {
-      const name = store.findUser({ id: userId })?.name ?? "";
-      mail.replaced(last, name).catch(onError);
-    }
-  }
-
   /** Forget links that no longer count towards a day's emails, and old requests. */
   cleanUp(): void {
     const now = this.#parts.clock.now().getTime();
-    this.#parts.store.deleteOldPasswordResets(
-      new Date(now - DAY_MS).toISOString(),
+    this.#parts.store.resets.deleteOld(
+      new Date(now - PasswordResets.#dayMs).toISOString(),
     );
-    for (const [userId, { expires }] of this.#pending) {
-      if (expires <= now) {
-        this.#pending.delete(userId);
-      }
-    }
     this.#asked.cleanUp();
-    this.#codes.cleanUp();
   }
 }
