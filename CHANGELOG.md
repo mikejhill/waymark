@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.1](https://github.com/mikejhill/waymark/compare/v1.11.0...v1.11.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* outdent right, with far stronger tests ([#108](https://github.com/mikejhill/waymark/issues/108)) ([2757ab7](https://github.com/mikejhill/waymark/commit/2757ab78d76332aa94d36db8fa5a1c0bfa0aa575))
+
 ## [1.11.0](https://github.com/mikejhill/waymark/compare/v1.10.0...v1.11.0) (2026-12-26)
 
 
