@@ -1,11 +1,10 @@
 /** @file The calendar feed: one secret link per account that other calendar apps can read. */
 
-import type { Clock } from "../shared/clock.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
-
-import { writeCalendar } from "./ical.js";
+import type { Clock } from "../shared/clock.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
+import type { SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
+import { writeCalendar } from "./ical.ts";
 
 /** Creates, revokes, and serves feed links. */
 export class FeedService {

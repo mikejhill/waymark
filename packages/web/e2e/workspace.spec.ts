@@ -31,7 +31,7 @@ import {
   swipe,
   synced,
   PORT,
-} from "./helpers.js";
+} from "./helpers.ts";
 
 /** Change the task whose details are open as one line. */
 async function editAsText(page: Page): Promise<void> {
@@ -383,7 +383,7 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   await capture(page, "Written at sea");
   // It shows before the device has written it down, which a reload at once would interrupt.
   await page.waitForFunction(
-    () =>
+    async () =>
       new Promise<boolean>((resolve) => {
         const opening = indexedDB.open("waymark");
         opening.onsuccess = () => {
@@ -709,7 +709,7 @@ test("UX-54 tasks are added at the end of the list or section", async ({
   await inSection.clear();
   // Several lines pasted into a section stay in it.
   await inSection.focus();
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     navigator.clipboard.writeText("Pasted one\nPasted two"),
   );
   await page.keyboard.press("ControlOrMeta+v");
@@ -971,7 +971,7 @@ test("UX-20 a list can be written and edited as plain text", async ({
   await page.goto("/#/inbox");
   const capture = page.getByRole("textbox", { name: "Add Task" });
   await capture.focus();
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     navigator.clipboard.writeText("Text trip p2\n  Text socks\nText taxi"),
   );
   await page.keyboard.press("ControlOrMeta+v");
@@ -1099,7 +1099,9 @@ test("UX-22 comments carry notes and files, and search finds them", async ({
   const picture = list.getByRole("img", { name: "hinge.png" });
   await expect(picture).toBeVisible();
   await expect
-    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .poll(async () =>
+      picture.evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
     .toBe(1);
   await expect(
     page.locator("li.task", { hasText: "Fix the gate" }),
@@ -1256,17 +1258,17 @@ function fakePushManager(): void {
   const subscription = {
     endpoint,
     toJSON: () => ({ endpoint, keys: { p256dh: "key", auth: "secret" } }),
-    unsubscribe: () => {
+    unsubscribe: async () => {
       current = null;
       return Promise.resolve(true);
     },
   };
   Object.assign(PushManager.prototype, {
-    subscribe: () => {
+    subscribe: async () => {
       current = subscription;
       return Promise.resolve(subscription);
     },
-    getSubscription: () => Promise.resolve(current),
+    getSubscription: async () => Promise.resolve(current),
   });
 }
 
@@ -1301,13 +1303,13 @@ test("UX-24 reminders can reach this device while Waymark is closed", async ({
   ).toBeVisible();
 
   const registrationId = await registered;
-  const push = (message: object): Promise<unknown> =>
+  const push = async (message: object): Promise<unknown> =>
     cdp.send("ServiceWorker.deliverPushMessage", {
       origin: baseURL ?? "",
       registrationId,
       data: JSON.stringify(message),
     });
-  const shown = (): Promise<string[]> =>
+  const shown = async (): Promise<string[]> =>
     page.evaluate(async () => {
       const worker = await navigator.serviceWorker.ready;
       return (await worker.getNotifications()).map((note) => note.title);
@@ -1533,7 +1535,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   // As after a quarter of an hour: giving no password removes nobody.
   await page.route(
     "**/api/people/remove",
-    (route) =>
+    async (route) =>
       route.fulfill({
         status: 403,
         json: { error: { code: "confirmPassword", message: "" } },
@@ -1812,7 +1814,7 @@ test("UX-34 history shows who did what, where, and when", async ({
   ]);
   await page.getByRole("button", { name: "Copy as Markdown" }).click();
   await expect
-    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .poll(async () => page.evaluate(async () => navigator.clipboard.readText()))
     .toContain("You completed **Sharpen the axe**");
 
   await page.getByLabel("Kind", { exact: true }).selectOption("Completed");
@@ -2422,7 +2424,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await page.getByRole("link", { name: "Finish Line" }).click();
   // Watched from inside the page, as it would be gone before a test could look.
   const seen = page.evaluate(
-    () =>
+    async () =>
       new Promise<boolean>((resolve) => {
         const watcher = new MutationObserver(() => {
           if (document.querySelector(".leaving") !== null) {
@@ -4076,7 +4078,7 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
   await expect(
     page.getByRole("heading", { name: "Seed Drawer" }),
   ).toBeVisible();
-  const scrolled = (): Promise<number> =>
+  const scrolled = async (): Promise<number> =>
     page.evaluate(() => document.querySelector("main.view")?.scrollTop ?? 0);
   await expect(page.getByText("Sow Fennel")).toBeAttached();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -4159,7 +4161,7 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
   await projects.getByRole("link", { name: "Wine Rack" }).click();
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("combobox", { name: "Inside" }).selectOption("");
-  await expect.poll(() => left("Wine Rack")).toBe(await left("Cellar"));
+  await expect.poll(async () => left("Wine Rack")).toBe(await left("Cellar"));
 });
 
 /** A list of the Manage page, and the names in it. */
@@ -4490,7 +4492,7 @@ test("UX-105 Security shows every device that is signed in, and signs any of the
     });
     const all = await Promise.all(
       [...db.objectStoreNames].map(
-        (name) =>
+        async (name) =>
           new Promise<unknown>((resolve) => {
             const request = db.transaction(name).objectStore(name).getAll();
             request.onsuccess = () => {
@@ -5172,7 +5174,7 @@ test("UX-118 the fields of a new task stay on one row, with examples set apart",
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   const fields = dialog.getByRole("group", { name: "New Task Details" });
-  const rows = (): Promise<number> =>
+  const rows = async (): Promise<number> =>
     fields
       .locator(".pick")
       .evaluateAll(
@@ -5220,7 +5222,7 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   await signIn(page);
   await newProject(page, "Knot Board");
   await page.keyboard.press("n");
-  const values = (root: Locator): Promise<string[]> =>
+  const values = async (root: Locator): Promise<string[]> =>
     root
       .getByRole("textbox", { name: /^Sub-Task/ })
       .evaluateAll((all: HTMLInputElement[]) => all.map(({ value }) => value));
@@ -5233,7 +5235,7 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   await sub(3).fill("Hitch");
   await sub(3).press("Alt+ArrowUp");
   await expect
-    .poll(() => values(dialog))
+    .poll(async () => values(dialog))
     .toEqual(["Reef", "Hitch", "Bowline", ""]);
   await expect(sub(2)).toBeFocused();
   const grip = dialog.getByRole("button", {
@@ -5247,7 +5249,7 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   await page.mouse.move((from?.x ?? 0) + 5, (to?.y ?? 0) + 12, { steps: 5 });
   await page.mouse.up();
   await expect
-    .poll(() => values(dialog))
+    .poll(async () => values(dialog))
     .toEqual(["Hitch", "Bowline", "Reef", ""]);
   await dialog.getByRole("button", { name: "Add Task" }).click();
   await expect(page.locator(".view .task-title")).toHaveText([
@@ -5269,7 +5271,7 @@ test("UX-119 sub-tasks change places before their task is added", async ({
     panel.getByRole("textbox", { name: "Sub-Task 1" }),
     0.5,
   );
-  await expect.poll(() => values(panel)).toEqual(["Under", "Over", ""]);
+  await expect.poll(async () => values(panel)).toEqual(["Under", "Over", ""]);
   await panel.getByRole("button", { name: "Close" }).tap();
   await close();
 });
@@ -5806,7 +5808,7 @@ test("UX-130 Page Down and Page Up go through search results by the page", async
   const dialog = page.getByRole("dialog", { name: "Search" });
   await dialog.getByRole("textbox").fill("e");
   const rows = dialog.locator(".found li button");
-  const at = (): Promise<number> =>
+  const at = async (): Promise<number> =>
     rows.evaluateAll((all) =>
       all.findIndex((row) => row.getAttribute("aria-current") === "true"),
     );

@@ -15,8 +15,8 @@ import {
   type LineFields,
   type RecurrenceRule,
   type TaskDraft,
-} from "../../src/index.js";
-import { lineContext } from "../context.js";
+} from "../../src/index.ts";
+import { lineContext } from "../context.ts";
 
 /** Turn a draft into the fields the formatter writes. */
 function fieldsOf(draft: TaskDraft): LineFields {
@@ -92,7 +92,7 @@ describe("round trips", () => {
     const first = parseTaskLine(line, context);
     const formatted = formatTaskLine(fieldsOf(first), context);
     const second = parseTaskLine(formatted, context);
-    expect(comparable(second)).toEqual(comparable(first));
+    expect(comparable(second)).toStrictEqual(comparable(first));
   });
 });
 
@@ -196,7 +196,7 @@ describe("repeats written again after they advance", () => {
 
   it("keeps a month-end day after a shorter month", () => {
     const rule = reread(base, "2027-02-28");
-    expect(nextOccurrence(rule, parseIsoDate("2027-02-28"))).toEqual(
+    expect(nextOccurrence(rule, parseIsoDate("2027-02-28"))).toStrictEqual(
       parseIsoDate("2027-03-31"),
     );
   });
@@ -206,12 +206,12 @@ describe("repeats written again after they advance", () => {
       { ...base, basis: "completion", anchor: "2027-01-31" },
       "2027-02-28",
     );
-    expect(rule.monthDays).toEqual([]);
+    expect(rule.monthDays).toStrictEqual([]);
   });
 
   it("keeps a month-end day for a longer interval", () => {
     const rule = reread({ ...base, interval: 2 }, "2027-03-31");
-    expect(nextOccurrence(rule, parseIsoDate("2027-03-31"))).toEqual(
+    expect(nextOccurrence(rule, parseIsoDate("2027-03-31"))).toStrictEqual(
       parseIsoDate("2027-05-31"),
     );
   });
@@ -221,7 +221,7 @@ describe("repeats written again after they advance", () => {
       { ...base, frequency: "year", anchor: "2028-02-29" },
       "2029-02-28",
     );
-    expect(nextOccurrence(rule, parseIsoDate("2031-03-01"))).toEqual(
+    expect(nextOccurrence(rule, parseIsoDate("2031-03-01"))).toStrictEqual(
       parseIsoDate("2032-02-29"),
     );
   });
@@ -232,7 +232,7 @@ describe("repeats written again after they advance", () => {
       "2029-06-01",
     );
     expect(rule.interval).toBe(2);
-    expect(nextOccurrence(rule, parseIsoDate("2029-06-01"))).toEqual(
+    expect(nextOccurrence(rule, parseIsoDate("2029-06-01"))).toStrictEqual(
       parseIsoDate("2031-06-01"),
     );
   });

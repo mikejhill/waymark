@@ -8,8 +8,8 @@ import {
 } from "@waymark/core";
 import { z } from "zod";
 
-import { isoDate } from "./schemas.js";
-import type { WorkspaceState } from "./state.js";
+import { isoDate } from "./schemas.ts";
+import type { WorkspaceState } from "./state.ts";
 
 /** Minutes before the due time when the automatic reminder goes off, unless changed. */
 export const DEFAULT_AUTO_REMINDER = 30;

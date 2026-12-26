@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import css from "../src/ui/styles.css?raw";
 import {
   hasLook,
   lookOf,
@@ -13,9 +14,8 @@ import {
   setLook,
   type Palette,
   type PaletteToken,
-} from "../src/workspace/index.js";
-import css from "../src/ui/styles.css?raw";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 /** Relative luminance, as WCAG defines it. */
 function luminance(hex: string): number {
@@ -59,8 +59,8 @@ function tooFaint({ colors }: Palette, side: 0 | 1): string[] {
 
 describe("palettes", () => {
   it.each(PALETTES)("can be read in both themes: $name", (palette) => {
-    expect(tooFaint(palette, 0)).toEqual([]);
-    expect(tooFaint(palette, 1)).toEqual([]);
+    expect(tooFaint(palette, 0)).toStrictEqual([]);
+    expect(tooFaint(palette, 1)).toStrictEqual([]);
   });
 
   it("starts with the colors in the stylesheet", () => {
@@ -84,7 +84,10 @@ describe("look", () => {
   it("is the usual one until something is chosen", () => {
     const ws = new Workspace();
     expect(hasLook(ws.state)).toBe(false);
-    expect(lookOf(ws.state)).toEqual({ theme: "system", palette: "forest" });
+    expect(lookOf(ws.state)).toStrictEqual({
+      theme: "system",
+      palette: "forest",
+    });
   });
 
   it("is kept in the account, one part at a time", () => {
@@ -93,16 +96,16 @@ describe("look", () => {
     ws.run(setLook(ws.context(), { theme: "dark" }));
     ws.run(setLook(ws.context(), { palette: "lake" }));
     expect(hasLook(ws.state)).toBe(true);
-    expect(lookOf(ws.state)).toEqual({ theme: "dark", palette: "lake" });
+    expect(lookOf(ws.state)).toStrictEqual({ theme: "dark", palette: "lake" });
   });
 
   it("survives as a line of text, whatever the line says", () => {
     const look = { theme: "light", palette: "canyon" } as const;
-    expect(parseLook(lookText(look))).toEqual(look);
-    expect(parseLook("blinding neon")).toEqual({
+    expect(parseLook(lookText(look))).toStrictEqual(look);
+    expect(parseLook("blinding neon")).toStrictEqual({
       theme: "system",
       palette: "forest",
     });
-    expect(parseLook("")).toEqual({ theme: "system", palette: "forest" });
+    expect(parseLook("")).toStrictEqual({ theme: "system", palette: "forest" });
   });
 });

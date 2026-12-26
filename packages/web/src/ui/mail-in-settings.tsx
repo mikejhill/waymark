@@ -8,13 +8,13 @@ import {
   type SubmitEvent,
 } from "react";
 
-import { mayEdit } from "../workspace/index.js";
-import { useController } from "./controller.js";
+import { mayEdit } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
 import {
   EndButton,
   IntegrationSection,
   useServerList,
-} from "./integration-parts.js";
+} from "./integration-parts.tsx";
 
 /** The projects a person can add tasks to, the Inbox first. */
 function openProjects(
@@ -111,7 +111,10 @@ export function MailInSettings(props: {
                 verb="Remove"
                 name={address}
                 onEnd={() => {
-                  void report(() => mailIn.remove(address), "Address removed");
+                  void report(
+                    async () => mailIn.remove(address),
+                    "Address removed",
+                  );
                 }}
               />
             </div>
@@ -130,7 +133,7 @@ export function MailInSettings(props: {
         <NewAddress
           state={state}
           onCreate={(projectId) => {
-            void run(() => mailIn.create(projectId));
+            void run(async () => mailIn.create(projectId));
           }}
         />
       ) : null}
@@ -139,7 +142,7 @@ export function MailInSettings(props: {
           type="button"
           className="quiet small"
           onClick={() => {
-            void report(() => mailIn.check(), "Checked for new email");
+            void report(async () => mailIn.check(), "Checked for new email");
           }}
         >
           Check for Email Now

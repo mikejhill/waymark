@@ -37,10 +37,10 @@ import {
 } from "@waymark/sync";
 import type { z } from "zod";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
 import {
   commentView,
   labelView,
@@ -57,7 +57,7 @@ import {
   type sectionFilter,
   type taskChanges,
   type taskFilter,
-} from "./schemas.js";
+} from "./schemas.ts";
 
 /** The kinds of things the API handles one by one. */
 type Kind = "task" | "project" | "section" | "label" | "comment";

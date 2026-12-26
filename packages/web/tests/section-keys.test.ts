@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { stopsIn } from "../src/ui/section-keys.js";
+import { stopsIn } from "../src/ui/section-keys.ts";
 import {
   addSection,
   foldAway,
@@ -10,8 +10,8 @@ import {
   newTask,
   resolveView,
   type ResolvedView,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** The Inbox with a loose task and two sections, one of them empty. */
 function sail(): Workspace {
@@ -52,7 +52,7 @@ function names(ws: Workspace, layout: "list" | "board" | "table"): string[] {
 
 describe("stopsIn", () => {
   it("stops at each heading before its tasks, empty ones too", () => {
-    expect(names(sail(), "list")).toEqual([
+    expect(names(sail(), "list")).toStrictEqual([
       "/No Section",
       "Sweep",
       "/Jibs",
@@ -62,7 +62,7 @@ describe("stopsIn", () => {
   });
 
   it("leaves out what a table does not show", () => {
-    expect(names(sail(), "table")).toEqual([
+    expect(names(sail(), "table")).toStrictEqual([
       "/No Section",
       "Sweep",
       "/Jibs",
@@ -74,7 +74,7 @@ describe("stopsIn", () => {
     const ws = sail();
     const jibs = inboxOf(ws).groups.filter(({ title }) => title === "Jibs");
     ws.run(jibs.flatMap((group) => foldGroup(ws.context(), group, true)));
-    expect(names(ws, "list")).toEqual([
+    expect(names(ws, "list")).toStrictEqual([
       "/No Section",
       "Sweep",
       "/Jibs",

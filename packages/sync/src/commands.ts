@@ -19,7 +19,7 @@ import {
   teamSchema,
   templateSchema,
   viewSchema,
-} from "./schemas.js";
+} from "./schemas.ts";
 
 const commandId = z.string().min(1).max(64);
 const at = z.iso.datetime();

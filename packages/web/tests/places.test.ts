@@ -17,8 +17,8 @@ import {
   toggleComplete,
   toggleFavorite,
   trash,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** Ids of the first project, label, and view named. */
 function ids(ws: Workspace): { project: string; label: string; view: string } {
@@ -36,17 +36,17 @@ describe("favorites", () => {
     ws.run(addLabel(ws.context(), "calls"));
     ws.run(addView(ws.context(), "Urgent", "p1"));
     const { project, label, view } = ids(ws);
-    expect(favoritesOf(ws.state)).toEqual([]);
+    expect(favoritesOf(ws.state)).toStrictEqual([]);
     ws.run(toggleFavorite(ws.context(), "view", view));
     ws.run(toggleFavorite(ws.context(), "label", label));
     ws.run(toggleFavorite(ws.context(), "project", project));
-    expect(favoritesOf(ws.state).map((place) => place.label)).toEqual([
+    expect(favoritesOf(ws.state).map((place) => place.label)).toStrictEqual([
       "Home",
       "@calls",
       "Urgent",
     ]);
     ws.run(toggleFavorite(ws.context(), "project", project));
-    expect(favoritesOf(ws.state).map((place) => place.label)).toEqual([
+    expect(favoritesOf(ws.state).map((place) => place.label)).toStrictEqual([
       "@calls",
       "Urgent",
     ]);
@@ -58,7 +58,7 @@ describe("favorites", () => {
     const { label } = ids(ws);
     ws.run(toggleFavorite(ws.context(), "label", label));
     ws.run(trash(ws.context(), "label", label));
-    expect(favoritesOf(ws.state)).toEqual([]);
+    expect(favoritesOf(ws.state)).toStrictEqual([]);
   });
 });
 
@@ -75,11 +75,13 @@ describe("archiving", () => {
     const today = (): number =>
       resolveView(ws.state, { kind: "builtin", id: "today" }, ws.now).count;
     expect(today()).toBe(0);
-    expect(archivedProjects(ws.state).map((p) => p.name)).toEqual(["Home"]);
-    expect(favoritesOf(ws.state)).toEqual([]);
+    expect(archivedProjects(ws.state).map((p) => p.name)).toStrictEqual([
+      "Home",
+    ]);
+    expect(favoritesOf(ws.state)).toStrictEqual([]);
     ws.run(setArchived(ws.context(), project, false));
     expect(today()).toBe(1);
-    expect(archivedProjects(ws.state)).toEqual([]);
+    expect(archivedProjects(ws.state)).toStrictEqual([]);
   });
 
   it("lists the most recently archived project first", () => {
@@ -89,7 +91,7 @@ describe("archiving", () => {
     ws.run(setArchived(ws.context(), ws.projectId("Home"), true));
     const later = { ...ws.context(), now: new Date(ws.now.getTime() + 60_000) };
     ws.run(setArchived(later, ws.projectId("Work"), true));
-    expect(archivedProjects(ws.state).map((p) => p.name)).toEqual([
+    expect(archivedProjects(ws.state).map((p) => p.name)).toStrictEqual([
       "Work",
       "Home",
     ]);
@@ -118,7 +120,7 @@ describe("duplicateTask", () => {
       inbox.groups.flatMap((group) =>
         group.nodes.map((node) => [node.task.title, node.depth]),
       ),
-    ).toEqual([
+    ).toStrictEqual([
       ["Pack bags", 0],
       ["Socks", 1],
       ["Call taxi", 0],

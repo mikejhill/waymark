@@ -5,6 +5,15 @@
  */
 
 import {
+  formatIsoDate,
+  formatTime,
+  formatTimeShort,
+  sameDate,
+  type PlainDate,
+  type Task,
+} from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+import {
   createContext,
   useContext,
   useEffect,
@@ -16,16 +25,6 @@ import {
   type PointerEvent,
   type ReactElement,
 } from "react";
-
-import {
-  formatIsoDate,
-  formatTime,
-  formatTimeShort,
-  sameDate,
-  type PlainDate,
-  type Task,
-} from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
 
 import {
   newTask,
@@ -51,13 +50,13 @@ import {
   type CalendarSpan,
   type ResolvedView,
   type ViewRef,
-} from "../workspace/index.js";
-import { CaptureLine } from "./capture-line.js";
-import { useController } from "./controller.js";
-import { FeedSettings } from "./later-panes.js";
-import { useIsLeaving } from "./leaving.js";
-import { Check, DRAG_TYPE, showDragCount } from "./task-row.js";
-import { useUnfinished } from "./unfinished.js";
+} from "../workspace/index.ts";
+import { CaptureLine } from "./capture-line.tsx";
+import { useController } from "./controller.ts";
+import { FeedSettings } from "./later-panes.tsx";
+import { useIsLeaving } from "./leaving.ts";
+import { Check, DRAG_TYPE, showDragCount } from "./task-row.tsx";
+import { useUnfinished } from "./unfinished.ts";
 
 /** The hour a day opens at, so the morning is in view. */
 const FIRST_HOUR = 7;

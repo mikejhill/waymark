@@ -9,8 +9,8 @@ import {
   type HistoryPage,
 } from "@waymark/core";
 
-import type { ActivityRow, SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { ActivityRow, SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
 
 /** Entries in one page. */
 const PAGE_SIZE = 50;

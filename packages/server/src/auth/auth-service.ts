@@ -2,37 +2,36 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret } from "../shared/secret.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret } from "../shared/secret.ts";
 import type {
   SecurityEventRecord,
   SessionRecord,
   SqliteStore,
   UserRecord,
-} from "../store/index.js";
-
-import { Attempts, requireNoWait } from "./attempts.js";
-import { requireGoodPassword } from "./password-rules.js";
-import { PasswordHasher } from "./password.js";
+} from "../store/index.ts";
+import { Attempts, requireNoWait } from "./attempts.ts";
 import {
   PasswordResets,
   type RecoveryEmailStatus,
   type RecoveryMail,
-} from "./password-resets.js";
-import { networkOf, type Place } from "./place.js";
+} from "./password-resets.ts";
+import { requireGoodPassword } from "./password-rules.ts";
+import { PasswordHasher } from "./password.ts";
+import { networkOf, type Place } from "./place.ts";
 import {
   SecurityLog,
   type SecurityEvent,
   type SendAlert,
-} from "./security-log.js";
-import { Sessions, type Device, type SessionToken } from "./sessions.js";
+} from "./security-log.ts";
+import { Sessions, type Device, type SessionToken } from "./sessions.ts";
 import {
   isRecoveryCode,
   TwoStep,
   type TwoStepSetup,
   type TwoStepStatus,
-} from "./two-step.js";
+} from "./two-step.ts";
 
 /** A signed-in user's public details. */
 export interface SessionUser {

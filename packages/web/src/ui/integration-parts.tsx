@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { problemText } from "./confirm-password.js";
+import { problemText } from "./confirm-password.tsx";
 
 /** A list kept on the server. */
 export interface ServerList<T> {
@@ -27,8 +27,8 @@ export function useServerList<T>(
   const [items, setItems] = useState<readonly T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    read().then(setItems, (problem: unknown) => {
-      setError(problemText(problem));
+    read().then(setItems, (error_: unknown) => {
+      setError(problemText(error_));
     });
   }, [read]);
   const run = useCallback(
@@ -37,9 +37,9 @@ export function useServerList<T>(
       let problem: string | null = null;
       try {
         await work();
-      } catch (thrown: unknown) {
+      } catch (error_: unknown) {
         worked = false;
-        problem = problemText(thrown);
+        problem = problemText(error_);
       }
       setError(problem);
       // Even after a failure: a failed test, say, may have changed something.

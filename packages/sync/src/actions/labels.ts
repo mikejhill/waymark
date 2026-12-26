@@ -2,16 +2,16 @@
 
 import type { Label, Task } from "@waymark/core";
 
-import { roleOf } from "../access.js";
-import type { Command } from "../commands.js";
-import type { WorkspaceState } from "../state.js";
+import { roleOf } from "../access.ts";
+import type { Command } from "../commands.ts";
+import type { WorkspaceState } from "../state.ts";
 import {
   trash,
   updateCommand,
   updateTask,
   type ActionContext,
-} from "./actions.js";
-import { live } from "./entities.js";
+} from "./actions.ts";
+import { live } from "./entities.ts";
 
 /** Whether two labels have one name, whatever its case. */
 function isNamed(name: string, label: { readonly name: string }): boolean {

@@ -1,7 +1,5 @@
 /** @file How a task repeats, picked instead of typed: the usual ways, or one put together (P1). */
 
-import { useState, type ReactElement } from "react";
-
 import {
   formatIsoDate,
   parseIsoDate,
@@ -9,6 +7,7 @@ import {
   type PlainDate,
   type RecurrenceRule,
 } from "@waymark/core";
+import { useState, type ReactElement } from "react";
 
 import {
   dayName,
@@ -21,12 +20,12 @@ import {
   usualRepeats,
   WEEKDAYS,
   withFrequency,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
 
 /** Repeat field settings. */
-export interface RepeatFieldProps {
+interface RepeatFieldProps {
   /** The date there is now, as `YYYY-MM-DD`, or null. */
   readonly date: string | null;
   readonly rule: RecurrenceRule | null;

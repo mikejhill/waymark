@@ -25,7 +25,7 @@ import {
   type Command,
 } from "@waymark/sync";
 
-import { commentsOn } from "./comments.js";
+import { commentsOn } from "./comments.ts";
 import {
   readList,
   rowContext,
@@ -33,7 +33,7 @@ import {
   type ListEntry,
   type NumberedLine,
   type TaskPlace,
-} from "./list-lines.js";
+} from "./list-lines.ts";
 
 /** Where new rows go and what they start with. */
 export interface ListTarget {

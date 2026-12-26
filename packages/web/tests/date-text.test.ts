@@ -1,9 +1,8 @@
 /** @file Tests for how dates are written, and how the chosen format changes what is read. */
 
-import { describe, expect, it } from "vitest";
-
 import { DatePattern, plainDate } from "@waymark/core";
 import { dateFormatOf, emptyState } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
 import {
   dateTextIn,
@@ -12,8 +11,8 @@ import {
   regionalFormat,
   setDateFormat,
   setSetting,
-} from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 const TODAY = plainDate(2026, 12, 17);
 const US = dateTextIn("month-first");
@@ -75,7 +74,7 @@ describe("dates in a format", () => {
       recurrence: null,
       text: "tomorrow 9am",
     };
-    expect(US.due(due, TODAY)).toEqual({
+    expect(US.due(due, TODAY)).toStrictEqual({
       text: "Tomorrow 9am",
       tone: "soon",
       recurring: false,

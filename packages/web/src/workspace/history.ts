@@ -11,7 +11,7 @@ import {
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { DateText } from "./date-text.js";
+import type { DateText } from "./date-text.ts";
 
 /** What people can narrow the history to, and what each is called. */
 export const EVENT_NAMES: readonly (readonly [ActivityEvent, string])[] = [

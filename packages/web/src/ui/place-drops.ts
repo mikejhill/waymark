@@ -1,13 +1,12 @@
 /** @file Dragging in lists of places: tasks onto a place, and places into another order, by mouse or by a grip. */
 
+import type { Task } from "@waymark/core";
 import {
   useRef,
   type DragEvent,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-
-import type { Task } from "@waymark/core";
 
 import {
   placeBeside,
@@ -17,9 +16,9 @@ import {
   viewOf,
   type ArrangedKind,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { DRAG_TYPE } from "./task-row.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { DRAG_TYPE } from "./task-row.tsx";
 
 /** The start of a dragged place's type; its kind follows, since only types can be read on the way. */
 const PLACE_TYPE = "application/x-waymark-place-";

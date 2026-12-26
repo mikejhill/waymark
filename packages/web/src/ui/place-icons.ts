@@ -1,7 +1,7 @@
 /** @file The icon of each place, the same wherever it is named: in the sidebar, in the search, and on its page (P6). */
 
-import type { FindCommand, ViewRef } from "../workspace/index.js";
-import type { IconName } from "./icons.js";
+import type { FindCommand, ViewRef } from "../workspace/index.ts";
+import type { IconName } from "./icons.tsx";
 
 /** The icon of each kind of place; those with several faces are told apart below. */
 const PLACES: Readonly<

@@ -31,7 +31,7 @@ import {
   type MailAddresses,
   type Webhook,
   type WebhookAction,
-} from "./ports.js";
+} from "./ports.ts";
 
 /** A string value, or the fallback for anything else. */
 function text(value: unknown, fallback: string): string {

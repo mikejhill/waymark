@@ -8,15 +8,15 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import type { Device, SecurityEvent, SecurityReport } from "../sync/index.js";
-import { problemText } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
-import { useFocusOnMount } from "./focus.js";
-import { EndButton, IntegrationSection } from "./integration-parts.js";
-import { PASSWORD_HINT, PasswordField } from "./password-field.js";
-import { RecoveryEmail } from "./recovery-email.js";
-import { TwoStepSettings } from "./two-step-settings.js";
+import type { Device, SecurityEvent, SecurityReport } from "../sync/index.ts";
+import { problemText } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { EndButton, IntegrationSection } from "./integration-parts.tsx";
+import { PASSWORD_HINT, PasswordField } from "./password-field.tsx";
+import { RecoveryEmail } from "./recovery-email.tsx";
+import { TwoStepSettings } from "./two-step-settings.tsx";
 
 /** What each event is called. */
 const EVENTS: ReadonlyMap<string, string> = new Map([
@@ -72,8 +72,8 @@ function ChangePassword(props: {
     setBusy(true);
     security
       .changePassword(current, next)
-      .then(props.onDone, (problem: unknown) => {
-        setError(problemText(problem));
+      .then(props.onDone, (error_: unknown) => {
+        setError(problemText(error_));
         setBusy(false);
       });
   };

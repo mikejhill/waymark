@@ -1,26 +1,25 @@
 /** @file The Settings screen: one page with a part for each thing an account can set. */
 
-import type { ReactElement } from "react";
-
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   hashOf,
   SETTINGS_SECTIONS,
   type SettingsSection,
-} from "../workspace/index.js";
-import { AppearanceSettings } from "./appearance-settings.js";
-import { DataSettings, type DataActions } from "./data-settings.js";
-import { GeneralSettings } from "./general-settings.js";
-import { MailInSettings } from "./mail-in-settings.js";
-import { PeopleSettings } from "./people-settings.js";
-import { ReminderSettings } from "./reminder-settings.js";
-import { SecuritySettings } from "./security-settings.js";
-import { TokenSettings } from "./token-settings.js";
-import { WebhookSettings } from "./webhook-settings.js";
+} from "../workspace/index.ts";
+import { AppearanceSettings } from "./appearance-settings.tsx";
+import { DataSettings, type DataActions } from "./data-settings.tsx";
+import { GeneralSettings } from "./general-settings.tsx";
+import { MailInSettings } from "./mail-in-settings.tsx";
+import { PeopleSettings } from "./people-settings.tsx";
+import { ReminderSettings } from "./reminder-settings.tsx";
+import { SecuritySettings } from "./security-settings.tsx";
+import { TokenSettings } from "./token-settings.tsx";
+import { WebhookSettings } from "./webhook-settings.tsx";
 
 /** Settings screen settings. */
-export interface SettingsPaneProps {
+interface SettingsPaneProps {
   readonly section: SettingsSection;
   readonly state: WorkspaceState;
   /** Taking everything out, and putting it back. */

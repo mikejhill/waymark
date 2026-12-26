@@ -2,7 +2,7 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { ListTarget, Picks, ViewRef } from "../workspace/index.js";
+import type { ListTarget, Picks, ViewRef } from "../workspace/index.ts";
 
 /** A line as it was left: its text, and the offsets of words kept as text. */
 export interface UnfinishedLine {

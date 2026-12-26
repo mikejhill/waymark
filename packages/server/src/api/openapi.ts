@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { OPERATIONS, type Operation } from "./operations.js";
+import { OPERATIONS, type Operation } from "./operations.ts";
 import {
   commentOutput,
   labelOutput,
@@ -10,7 +10,7 @@ import {
   sectionOutput,
   taskOutput,
   userOutput,
-} from "./schemas.js";
+} from "./schemas.ts";
 
 /** Part of the document. */
 type Json = Readonly<Record<string, unknown>>;

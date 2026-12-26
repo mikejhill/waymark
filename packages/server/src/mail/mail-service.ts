@@ -11,9 +11,9 @@ import {
 } from "@waymark/core";
 import { emailOf, planFor, type WorkspaceState } from "@waymark/sync";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
 
 /** One plain-text message. */
 export interface Mail {
@@ -113,7 +113,9 @@ export class MailService {
     }
     const text = this.#body([title, body], "#/settings/security");
     await Promise.all(
-      addresses.map((to) => this.#send(sender, { to, subject: title, text })),
+      addresses.map(async (to) =>
+        this.#send(sender, { to, subject: title, text }),
+      ),
     );
   }
 

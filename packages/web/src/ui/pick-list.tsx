@@ -2,7 +2,7 @@
 
 import { useState, type ReactElement, type ReactNode } from "react";
 
-import { useFocusForKeys } from "./focus.js";
+import { useFocusForKeys } from "./focus.ts";
 
 /** How many are shown at once; the others are found by typing. */
 export const SHOWN = 8;

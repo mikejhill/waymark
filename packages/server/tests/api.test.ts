@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
-import { harness, send, sessionCookie, signedIn } from "./harness.js";
+import { harness, send, sessionCookie, signedIn } from "./harness.ts";
 
 const T = "2026-12-17T09:00:00.000Z";
 
@@ -72,12 +72,15 @@ function seen(h: ReturnType<typeof harness>, rev: number): string {
 describe("setup and sign-in", () => {
   it("reports health", async () => {
     const response = await send(harness(), "GET", "/api/health");
-    expect(await json(response)).toEqual({ status: "ok", version: "test" });
+    expect(await json(response)).toStrictEqual({
+      status: "ok",
+      version: "test",
+    });
   });
 
   it("asks for setup on a new server, then creates the owner and an Inbox", async () => {
     const h = harness();
-    expect(await json(await send(h, "GET", "/api/session"))).toEqual({
+    expect(await json(await send(h, "GET", "/api/session"))).toStrictEqual({
       setupRequired: true,
       resetsByEmail: false,
       user: null,
@@ -171,7 +174,7 @@ describe("setup and sign-in", () => {
   it("does not let a made-up forwarding header start the count again", async () => {
     const h = harness();
     await signedIn(h);
-    const attempt = (forwarded: string): Promise<Response> =>
+    const attempt = async (forwarded: string): Promise<Response> =>
       Promise.resolve(
         h.app.request("/api/sign-in", {
           method: "POST",
@@ -184,11 +187,11 @@ describe("setup and sign-in", () => {
         }),
       );
     const answers = await Promise.all(
-      Array.from({ length: 7 }, (_, i) =>
+      Array.from({ length: 7 }, async (_, i) =>
         attempt(`198.51.100.${String(i)}, 203.0.113.9`),
       ),
     );
-    expect(answers.map(({ status }) => status)).toEqual([
+    expect(answers.map(({ status }) => status)).toStrictEqual([
       ...Array.from({ length: 5 }, () => 401),
       429,
       429,
@@ -250,11 +253,11 @@ describe("sync", () => {
       cookie,
     );
     const body = await json(response);
-    expect(body["results"]).toEqual([
+    expect(body["results"]).toStrictEqual([
       { id: "c1", status: "applied", error: null },
     ]);
     expect(body["rev"]).toBe(2);
-    expect(body["changes"]).toEqual([
+    expect(body["changes"]).toStrictEqual([
       expect.objectContaining({ kind: "task", id: "t1", rev: 2 }),
     ]);
   });
@@ -285,7 +288,7 @@ describe("sync", () => {
         cookie,
       ),
     );
-    expect(body["results"]).toEqual([
+    expect(body["results"]).toStrictEqual([
       {
         id: "bad",
         status: "rejected",
@@ -525,7 +528,7 @@ describe("sync", () => {
         cookie,
       ),
     );
-    expect(body["changes"]).toEqual([
+    expect(body["changes"]).toStrictEqual([
       { kind: "task", id: "t1", entity: null, rev: 3 },
     ]);
   });
@@ -569,11 +572,11 @@ describe("sync", () => {
         ...changes.flatMap(({ kind, id }) => (kind === "label" ? [id] : [])),
       ];
     };
-    expect(idsSince(early)).toEqual([false, "gone"]);
+    expect(idsSince(early)).toStrictEqual([false, "gone"]);
     const { changes: told } = h.workspace.changesSince(userId, early, epoch);
     expect(told).toMatchObject([{ id: "gone", entity: null }]);
     // A new device has nothing to remove.
-    expect(idsSince(0)).toEqual([false, "kept"]);
+    expect(idsSince(0)).toStrictEqual([false, "kept"]);
 
     h.clock.advance(364 * 24 * 60 * 60 * 1000);
     expect(h.workspace.forgetOldChanges()).toBe(0);
@@ -582,8 +585,8 @@ describe("sync", () => {
     expect(h.workspace.forgetOldChanges()).toBe(4);
     expect(h.store.findCommand(userId, "purge")).toBeNull();
     expect(h.store.findCommand(userId, "add recent")).not.toBeNull();
-    expect(idsSince(early)).toEqual([true, "kept", "recent"]);
-    expect(idsSince(late)).toEqual([false, "recent"]);
+    expect(idsSince(early)).toStrictEqual([true, "kept", "recent"]);
+    expect(idsSince(late)).toStrictEqual([false, "recent"]);
     expect(h.workspace.forgetOldChanges()).toBe(0);
   });
 
@@ -735,7 +738,7 @@ describe("comments and files", () => {
     );
     expect(
       (body["results"] as { status: string }[]).map((r) => r.status),
-    ).toEqual(["applied", "applied", "rejected", "applied"]);
+    ).toStrictEqual(["applied", "applied", "rejected", "applied"]);
     for (const invalid of [
       comment({ id: "k3", body: " " }),
       comment({ id: "k4", projectId: inbox }),
@@ -783,7 +786,7 @@ describe("comments and files", () => {
       { commands: [{ id: "d3", type: "purge", kind: "task", entityId: "t1" }] },
       cookie,
     );
-    expect([...h.workspace.state(userId).comment.keys()]).toEqual(["k5"]);
+    expect([...h.workspace.state(userId).comment.keys()]).toStrictEqual(["k5"]);
   });
 
   it("stores a file and serves it only to its owner, safely", async () => {
@@ -812,7 +815,7 @@ describe("comments and files", () => {
     expect(image.headers.get("content-disposition")).toBe(
       "inline; filename*=UTF-8''plan%20%C3%BC.png",
     );
-    expect(new Uint8Array(await image.arrayBuffer())).toEqual(
+    expect(new Uint8Array(await image.arrayBuffer())).toStrictEqual(
       new Uint8Array([1, 2, 3]),
     );
     const page = await upload(
@@ -910,7 +913,7 @@ describe("comments and files", () => {
     expect(await h.files.removeUnused(inUse)).toBe(0);
     h.clock.advance(25 * 60 * 60 * 1000);
     expect(await h.files.removeUnused(inUse)).toBe(1);
-    expect((await h.files.open(userId, kept.id)).bytes).toEqual(
+    expect((await h.files.open(userId, kept.id)).bytes).toStrictEqual(
       new Uint8Array([1]),
     );
   });

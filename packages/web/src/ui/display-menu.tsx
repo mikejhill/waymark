@@ -1,17 +1,16 @@
 /** @file The Display menu: grouping, sorting, and completed tasks, saved per view. */
 
-import type { ReactElement } from "react";
-
 import { COLUMNS, type Grouping, type Sorting } from "@waymark/core";
+import type { ReactElement } from "react";
 
 import {
   COLUMN_NAMES,
   setDisplay,
   toggleColumn,
   type DisplayOptions,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { Menu } from "./menu.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { Menu } from "./menu.tsx";
 
 const GROUPINGS: readonly (readonly [Grouping, string])[] = [
   ["default", "View Default"],

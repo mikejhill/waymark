@@ -2,16 +2,16 @@
 
 import { useState, type ReactElement, type SubmitEvent } from "react";
 
-import type { TokenAccess } from "../sync/index.js";
-import { useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
+import type { TokenAccess } from "../sync/index.ts";
+import { useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
 import {
   EndButton,
   IntegrationSection,
   SecretField,
   useServerList,
-} from "./integration-parts.js";
+} from "./integration-parts.tsx";
 
 /** How long a new token works, and in how many days that is over. */
 const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
@@ -99,13 +99,13 @@ export function TokenSettings(): ReactElement {
   const { items, error, run } = useServerList(tokens.list);
   const { confirmed, form } = useConfirmation();
   const [secret, setSecret] = useState<string | null>(null);
-  const create = (
+  const create = async (
     name: string,
     access: TokenAccess,
     days: number | null,
   ): Promise<boolean> =>
     run(async () => {
-      setSecret(await confirmed(() => tokens.create(name, access, days)));
+      setSecret(await confirmed(async () => tokens.create(name, access, days)));
     });
   /** When a token ends, or that it has. */
   const endText = (expiresAt: string | null): string => {
@@ -116,7 +116,7 @@ export function TokenSettings(): ReactElement {
     return ` · ${end <= new Date() ? "Expired" : "Expires"} ${dates.day(end)}`;
   };
   const revoke = async (id: string, name: string): Promise<void> => {
-    const worked = await run(() => tokens.revoke(id));
+    const worked = await run(async () => tokens.revoke(id));
     if (worked) {
       setSecret(null);
       notify(`Revoked ${name}`);

@@ -17,8 +17,8 @@ import {
   type ListChange,
   type ListEntry,
   type ListTarget,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A Home project with a section and a parent task holding a sub-task. */
 function seeded(): { ws: Workspace; target: ListTarget } {
@@ -78,7 +78,7 @@ function save(ws: Workspace, target: ListTarget, lines: string[]): string[] {
     opened(ws, target.projectId),
     lines.join("\n"),
   );
-  expect(change.problems).toEqual([]);
+  expect(change.problems).toStrictEqual([]);
   ws.run(change.commands);
   return editsOf(change);
 }
@@ -88,7 +88,7 @@ describe("readList", () => {
     const { lines, problems } = readList(
       "Pack:\n- Buy milk\n\n\t[ ] Oat milk\n      Too deep\n## Errands\nSecond\n> Notes\n>\n  > More",
     );
-    expect(problems).toEqual([]);
+    expect(problems).toStrictEqual([]);
     expect(
       writeList(
         lines.map((line) =>
@@ -105,7 +105,7 @@ describe("readList", () => {
     ).toBe(
       "Pack:\nBuy milk\n  Oat milk\n    Too deep\n## Errands\nSecond\n  > Notes\n  >\n  > More",
     );
-    expect(lines.map(({ at }) => at)).toEqual([1, 2, 4, 5, 6, 7]);
+    expect(lines.map(({ at }) => at)).toStrictEqual([1, 2, 4, 5, 6, 7]);
   });
 
   it("reads the number in front of a line, and nothing else from it", () => {
@@ -119,7 +119,7 @@ describe("readList", () => {
 
   it("says which line cannot be read, and why", () => {
     const { problems } = readList("> Nobody's\n## \nTask");
-    expect(problems.map(({ at }) => at)).toEqual([1, 2]);
+    expect(problems.map(({ at }) => at)).toStrictEqual([1, 2]);
   });
 
   it("writes text that reads back the same, whatever a line begins with", () => {
@@ -136,9 +136,9 @@ describe("readList", () => {
       description: "",
     }));
     const again = readList(writeList(rows)).lines;
-    expect(again.map((line) => ("text" in line ? line.text : ""))).toEqual(
-      rows.map(({ text }) => `\\${text}`),
-    );
+    expect(
+      again.map((line) => ("text" in line ? line.text : "")),
+    ).toStrictEqual(rows.map(({ text }) => `\\${text}`));
     const section = [{ kind: "section" as const, name: "[1] First" }];
     expect(readList(writeList(section)).lines[0]).toMatchObject({
       name: "[1] First",
@@ -152,7 +152,7 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const description = "By the road.\n\n- left post";
     ws.run(updateTask(ws.context(), ws.task("Fix gate"), { description }));
-    expect(textOf(ws, target.projectId).split("\n")).toEqual([
+    expect(textOf(ws, target.projectId).split("\n")).toStrictEqual([
       "[1] Fix gate p2",
       "  > By the road.",
       "  >",
@@ -169,7 +169,7 @@ describe("text mode", () => {
     const text = textOf(ws, target.projectId);
     const entries = opened(ws, target.projectId);
     const change = applyListText(ws.context(), target, entries, text);
-    expect(change).toEqual({ commands: [], edits: [], problems: [] });
+    expect(change).toStrictEqual({ commands: [], edits: [], problems: [] });
   });
 
   it("keeps what a line stands for, however its words change and wherever it goes", () => {
@@ -184,7 +184,7 @@ describe("text mode", () => {
         "[1] Buy hinges p2",
         "  [2] Measure post",
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       "changed | Garden | section, now Yard",
       "changed | Buy hinges | title",
       "changed | Fix gate | title",
@@ -192,7 +192,7 @@ describe("text mode", () => {
     ]);
     expect(ws.task("Fix gate").id).toBe(hinges);
     expect(ws.task("Buy hinges").id).toBe(gate);
-    expect(shown(ws, target.projectId)).toEqual([
+    expect(shown(ws, target.projectId)).toStrictEqual([
       "Fix gate",
       "## Yard",
       "Water roses",
@@ -214,7 +214,7 @@ describe("text mode", () => {
         "Paint shed: twice",
         "> Green",
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       "added | Shed | section",
       "changed | Fix gate | priority, labels",
       "added | Buy screws | sub-task",
@@ -222,7 +222,7 @@ describe("text mode", () => {
       "added | Paint shed: twice",
       "deleted | Measure post",
     ]);
-    expect(shown(ws, target.projectId)).toEqual([
+    expect(shown(ws, target.projectId)).toStrictEqual([
       "Fix gate p1 @tools",
       "  Buy screws",
       "## Garden",
@@ -248,12 +248,12 @@ describe("text mode", () => {
       "## Attic",
       "## [6] Shed",
     ]);
-    expect(changes).toEqual([
+    expect(changes).toStrictEqual([
       "moved | Porch | section",
       "added | Attic | section",
       "moved | Buy hinges",
     ]);
-    expect(shown(ws, target.projectId)).toEqual([
+    expect(shown(ws, target.projectId)).toStrictEqual([
       "Buy hinges",
       "Fix gate p2",
       "  Measure post",
@@ -276,7 +276,7 @@ describe("text mode", () => {
         "  > By the road",
         ...lines.slice(1, -1),
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       "changed | Fix gate | description",
       "changed | Water roses | description",
     ]);
@@ -303,7 +303,7 @@ describe("text mode", () => {
         "  [2] Measure post",
         "## [3] Garden",
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       "deleted | Water roses",
       "deleted | Buy brass hinges | with 1 comment",
     ]);
@@ -318,7 +318,7 @@ describe("text mode", () => {
         "[3] Buy hinges",
         "[5] Water roses",
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       "moved | Water roses | above the sections",
       "deleted | Garden | section",
     ]);
@@ -329,9 +329,9 @@ describe("text mode", () => {
   it("takes the second line with a number for a new task", () => {
     const { ws, target } = seeded();
     const lines = textOf(ws, target.projectId).split("\n");
-    expect(save(ws, target, [...lines, "[5] Water roses again"])).toEqual([
-      "added | Water roses again",
-    ]);
+    expect(save(ws, target, [...lines, "[5] Water roses again"])).toStrictEqual(
+      ["added | Water roses again"],
+    );
   });
 
   it("saves nothing while a number or a line makes no sense", () => {
@@ -342,15 +342,15 @@ describe("text mode", () => {
       opened(ws, target.projectId),
       "> Nobody's\n[9] Fix gate\n## [1] Garden\n[4] Buy hinges\n[5] p1\nNew",
     );
-    expect(change.commands).toEqual([]);
-    expect(change.problems.map(({ at }) => at)).toEqual([1, 2, 3, 4, 5]);
+    expect(change.commands).toStrictEqual([]);
+    expect(change.problems.map(({ at }) => at)).toStrictEqual([1, 2, 3, 4, 5]);
     const deep = applyListText(
       ws.context(),
       target,
       [],
       "a\n b\n  c\n    d\n      e\n        f\n          g",
     );
-    expect(deep.problems.map(({ at }) => at)).toEqual([7]);
+    expect(deep.problems.map(({ at }) => at)).toStrictEqual([7]);
   });
 
   it("leaves alone what someone else changed while the text was open", () => {
@@ -367,7 +367,7 @@ describe("text mode", () => {
       "  [2] Measure post",
     ].join("\n");
     ws.run(applyListText(ws.context(), target, entries, text).commands);
-    expect(shown(ws, target.projectId)).toEqual([
+    expect(shown(ws, target.projectId)).toStrictEqual([
       "Buy steel hinges p1",
       "## Garden",
       "Water roses",
@@ -458,12 +458,12 @@ describe("text mode", () => {
       }),
     );
     const text = "[3] Buy hinges\n## [4] Garden\n[5] Water roses";
-    expect(editsOf(applyListText(ws.context(), target, entries, text))).toEqual(
-      [
-        "deleted | Fix gate | with 1 task added since",
-        "deleted | Measure post",
-      ],
-    );
+    expect(
+      editsOf(applyListText(ws.context(), target, entries, text)),
+    ).toStrictEqual([
+      "deleted | Fix gate | with 1 task added since",
+      "deleted | Measure post",
+    ]);
   });
 
   it("does not put a task in a section that the text deletes", () => {
@@ -474,8 +474,8 @@ describe("text mode", () => {
       opened(ws, target.projectId),
       "[1] Fix gate p2\n  [2] Measure post\n[3] Buy hinges /Garden",
     );
-    expect(commands).toEqual([]);
-    expect(problems.map(({ at }) => at)).toEqual([3]);
+    expect(commands).toStrictEqual([]);
+    expect(problems.map(({ at }) => at)).toStrictEqual([3]);
   });
 
   it("puts a task between two that have the same key", () => {
@@ -488,7 +488,7 @@ describe("text mode", () => {
     );
     const wanted = lines.toSpliced(at, 0, "Oil it");
     save(ws, target, wanted);
-    expect(shown(ws, target.projectId)).toEqual(
+    expect(shown(ws, target.projectId)).toStrictEqual(
       wanted.map((line) => line.replace(/\[\d+\] /, "")),
     );
   });
@@ -504,7 +504,10 @@ describe("text mode", () => {
         "## [4] Garden",
         "[5] Water roses",
       ]),
-    ).toEqual(["moved | Fix gate | to Work", "moved | Buy hinges | to Garden"]);
+    ).toStrictEqual([
+      "moved | Fix gate | to Work",
+      "moved | Buy hinges | to Garden",
+    ]);
     const work = ws.projectId("Work");
     expect(ws.task("Fix gate").projectId).toBe(work);
     expect(ws.task("Measure post").projectId).toBe(work);
@@ -522,7 +525,7 @@ describe("text mode", () => {
     ws.run(change.commands);
     expect(change.edits).toHaveLength(3);
     expect(ws.task("Pack bags").due?.text).toBe("today");
-    expect(ws.task("Pack bags").labels).toEqual(["home"]);
+    expect(ws.task("Pack bags").labels).toStrictEqual(["home"]);
     expect(ws.task("Socks").due).toBeNull();
     expect(ws.task("Socks").parentId).toBe(ws.task("Pack bags").id);
     expect(ws.task("Call taxi").due?.text).toBe("tomorrow");
@@ -532,7 +535,7 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const text = "Oil hinges\nSweep porch\n## garden\nRake leaves";
     ws.run(applyListText(ws.context(), target, [], text).commands);
-    expect(shown(ws, target.projectId)).toEqual([
+    expect(shown(ws, target.projectId)).toStrictEqual([
       "Fix gate p2",
       "  Measure post",
       "Buy hinges",
@@ -557,6 +560,6 @@ describe("text mode", () => {
       [...lines.slice(-2), ...lines.slice(0, -2)].join("\n"),
     );
     expect(performance.now() - start).toBeLessThan(3000);
-    expect(change.problems).toEqual([]);
+    expect(change.problems).toStrictEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 /** @file Dates written the way a person spells out, such as `yyyy-mm-dd (ddd)`. */
 
-import { weekday, type PlainDate } from "./plain-date.js";
+import { weekday, type PlainDate } from "./plain-date.ts";
 
 /** The most characters a pattern may have. */
 export const MAX_DATE_PATTERN = 40;

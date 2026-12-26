@@ -9,8 +9,8 @@ import {
   type ForeignComment,
   type ForeignList,
   type ForeignTask,
-} from "./list.js";
-import { readDue } from "./when.js";
+} from "./list.ts";
+import { readDue } from "./when.ts";
 
 const text = z
   .string()

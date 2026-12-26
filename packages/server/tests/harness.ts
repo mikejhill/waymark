@@ -6,36 +6,36 @@ import path from "node:path";
 
 import type { Notification } from "@waymark/core";
 
-import { ApiService } from "../src/api/index.js";
-import { ArchiveService } from "../src/archive/index.js";
-import { AuthService } from "../src/auth/index.js";
-import { BackupService } from "../src/backups/index.js";
-import { FileService, MemoryBlobs } from "../src/files/index.js";
-import { createApp } from "../src/http/index.js";
-import { FeedService } from "../src/feed/index.js";
-import { MailService, type Mail, type MailSender } from "../src/mail/index.js";
-import { ImapMailbox, InboundService } from "../src/inbound/index.js";
-import { HistoryService } from "../src/history/index.js";
-import { PeopleService } from "../src/people/index.js";
+import { ApiService } from "../src/api/index.ts";
+import { ArchiveService } from "../src/archive/index.ts";
+import { AuthService } from "../src/auth/index.ts";
+import { BackupService } from "../src/backups/index.ts";
+import { FeedService } from "../src/feed/index.ts";
+import { FileService, MemoryBlobs } from "../src/files/index.ts";
+import { HistoryService } from "../src/history/index.ts";
+import { createApp } from "../src/http/index.ts";
+import { ImapMailbox, InboundService } from "../src/inbound/index.ts";
+import { MailService, type Mail, type MailSender } from "../src/mail/index.ts";
+import { PeopleService } from "../src/people/index.ts";
 import {
   PushService,
   type PushSender,
   type PushSubscription,
   type SendOutcome,
   type VapidKeys,
-} from "../src/push/index.js";
-import { ReminderService } from "../src/reminders/index.js";
-import type { Clock } from "../src/shared/clock.js";
-import { Logger } from "../src/shared/logger.js";
-import { SharingService } from "../src/sharing/index.js";
-import { SqliteStore } from "../src/store/index.js";
-import { TokenService } from "../src/tokens/index.js";
+} from "../src/push/index.ts";
+import { ReminderService } from "../src/reminders/index.ts";
+import type { Clock } from "../src/shared/clock.ts";
+import { Logger } from "../src/shared/logger.ts";
+import { SharingService } from "../src/sharing/index.ts";
+import { SqliteStore } from "../src/store/index.ts";
+import { TokenService } from "../src/tokens/index.ts";
 import {
   WebhookService,
   type WebhookMessage,
   type WebhookSender,
-} from "../src/webhooks/index.js";
-import { WorkspaceService } from "../src/workspace/index.js";
+} from "../src/webhooks/index.ts";
+import { WorkspaceService } from "../src/workspace/index.ts";
 
 /** A clock tests can move. */
 export class FakeClock implements Clock {
@@ -57,7 +57,7 @@ export class FakeClock implements Clock {
 }
 
 /** A webhook sender that records messages, with a switchable answer. */
-export class FakeWebhookSender implements WebhookSender {
+class FakeWebhookSender implements WebhookSender {
   readonly sent: WebhookMessage[] = [];
   answer: number | Error = 200;
 
@@ -71,7 +71,7 @@ export class FakeWebhookSender implements WebhookSender {
 }
 
 /** A push service that records messages, with a switchable outcome. */
-export class FakePushSender implements PushSender {
+class FakePushSender implements PushSender {
   readonly sent: { endpoint: string; message: string }[] = [];
   outcome: SendOutcome | Error = "sent";
   #keys = 0;
@@ -92,7 +92,7 @@ export class FakePushSender implements PushSender {
 }
 
 /** A mail server that records messages, with a switchable failure. */
-export class FakeMailSender implements MailSender {
+class FakeMailSender implements MailSender {
   readonly sent: Mail[] = [];
   failure: Error | null = null;
 

@@ -3,16 +3,16 @@
 import { searchParts, type Priority } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import { fitOf } from "./fit.js";
-import { manageParts } from "./manage.js";
-import { archivedProjects, favoritesOf, placesOf } from "./places.js";
-import { hashOf } from "./routes.js";
-import { keysFor } from "./shortcuts.js";
-import { teamsOf } from "./teams.js";
-import { findTasks, SETTINGS_SECTIONS, type ViewRef } from "./views.js";
+import { fitOf } from "./fit.ts";
+import { manageParts } from "./manage.ts";
+import { archivedProjects, favoritesOf, placesOf } from "./places.ts";
+import { hashOf } from "./routes.ts";
+import { keysFor } from "./shortcuts.ts";
+import { teamsOf } from "./teams.ts";
+import { findTasks, SETTINGS_SECTIONS, type ViewRef } from "./views.ts";
 
 /** What kind of thing a result is, which its sign shows. */
-export type FindKind =
+type FindKind =
   | "task"
   | "project"
   | "team"
@@ -26,7 +26,7 @@ export type FindKind =
 export type FindCommand = "add" | "undo" | "shortcuts" | "team" | "signout";
 
 /** What choosing a result does. */
-export type FindTarget =
+type FindTarget =
   | { readonly type: "place"; readonly ref: ViewRef }
   | { readonly type: "task"; readonly id: string }
   | { readonly type: "command"; readonly id: FindCommand };

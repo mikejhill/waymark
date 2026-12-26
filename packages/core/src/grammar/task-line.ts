@@ -1,16 +1,15 @@
 /** @file The task line parser: turns one line of text into a task draft and the tokens it recognized. */
 
-import { formatIsoDate, formatTime } from "../dates/index.js";
-import type { Due, Priority, Reminder } from "../model/index.js";
-
+import { formatIsoDate, formatTime } from "../dates/index.ts";
+import type { Due, Priority, Reminder } from "../model/index.ts";
 import {
   parseDate,
   parseDateTime,
   type DateContext,
   type TimeValue,
-} from "./date-phrase.js";
-import { parseRecurrence } from "./recurrence-phrase.js";
-import { splitWords, wordAt, type Match, type Word } from "./words.js";
+} from "./date-phrase.ts";
+import { parseRecurrence } from "./recurrence-phrase.ts";
+import { splitWords, wordAt, type Match, type Word } from "./words.ts";
 
 /** What a recognized part of the line sets. */
 export type TokenKind =

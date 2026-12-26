@@ -2,8 +2,8 @@
 
 import type { Command } from "@waymark/sync";
 
-import type { LostChange } from "./lost-change.js";
-import type { Saved, Snapshot, SnapshotStorage } from "./ports.js";
+import type { LostChange } from "./lost-change.ts";
+import type { Saved, Snapshot, SnapshotStorage } from "./ports.ts";
 
 const DB_NAME = "waymark";
 const STORE = "kv";
@@ -14,7 +14,7 @@ const OLD_KEY = "snapshot";
 type QueueKey = [prefix: "queue", userId: string, order: number, id: string];
 
 /** Wrap an IndexedDB request in a promise. */
-function done<T>(request: IDBRequest<T>): Promise<T> {
+async function done<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => {
       resolve(request.result);

@@ -1,6 +1,6 @@
 /** @file Word splitting and the shared vocabulary of the task line grammar. */
 
-import type { Weekday } from "../dates/index.js";
+import type { Weekday } from "../dates/index.ts";
 
 /** One word of the input line with its character offsets. Commas are words of their own. */
 export interface Word {

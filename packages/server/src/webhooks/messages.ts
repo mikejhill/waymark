@@ -9,11 +9,11 @@ import {
   projectView,
   sectionView,
   taskView,
-} from "../api/index.js";
-import type { ActivityDraft } from "../workspace/index.js";
+} from "../api/index.ts";
+import type { ActivityDraft } from "../workspace/index.ts";
 
 /** What a webhook can be told about, each with the events it covers. */
-export const TOPICS = {
+const TOPICS = {
   added: ["task.added"],
   changed: ["task.changed"],
   completed: ["task.completed", "task.reopened"],

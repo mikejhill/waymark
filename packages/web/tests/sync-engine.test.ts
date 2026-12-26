@@ -1,17 +1,16 @@
 /** @file Tests for the local-first sync engine: instant apply, queueing, retry, undo, and recovery (P3, P4). */
 
-import { describe, expect, it, vi } from "vitest";
-
 import { parseTaskLine } from "@waymark/core";
 import type { Command } from "@waymark/sync";
+import { describe, expect, it, vi } from "vitest";
 
-import { SyncEngine, type EngineOptions } from "../src/sync/index.js";
+import { SyncEngine, type EngineOptions } from "../src/sync/index.ts";
 import {
   addProject,
   addTask,
   lineContextFor,
   type AddDefaults,
-} from "../src/workspace/index.js";
+} from "../src/workspace/index.ts";
 import {
   AT,
   FakeServer,
@@ -19,7 +18,7 @@ import {
   ManualTimers,
   MemoryStorage,
   NOW,
-} from "./fakes.js";
+} from "./fakes.ts";
 
 const DEFAULTS: AddDefaults = {
   projectId: null,
@@ -83,10 +82,12 @@ describe("SyncEngine", () => {
   it("shows a dispatched task before the server has it", async () => {
     const { engine, server } = setup();
     await engine.start();
-    expect(engine.dispatch(add(engine, "Buy milk"), "Added task")).toEqual({
+    expect(
+      engine.dispatch(add(engine, "Buy milk"), "Added task"),
+    ).toStrictEqual({
       ok: true,
     });
-    expect(titles(engine)).toEqual(["Buy milk"]);
+    expect(titles(engine)).toStrictEqual(["Buy milk"]);
     expect(engine.status).toMatchObject({ state: "queued", queued: 1 });
     expect(server.received).toHaveLength(0);
   });
@@ -98,14 +99,14 @@ describe("SyncEngine", () => {
     await engine.sync();
     expect(server.received).toHaveLength(1);
     expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
-    expect(titles(engine)).toEqual(["Buy milk"]);
+    expect(titles(engine)).toStrictEqual(["Buy milk"]);
   });
 
   it("schedules a sync right after a dispatch", async () => {
     const { engine, timers, server } = setup();
     await engine.start();
     engine.dispatch(add(engine, "Buy milk"), null);
-    expect(timers.delays()).toEqual([0]);
+    expect(timers.delays()).toStrictEqual([0]);
     timers.runAll();
     await engine.sync();
     expect(server.received).toHaveLength(1);
@@ -120,15 +121,15 @@ describe("SyncEngine", () => {
     await engine.sync();
     expect(engine.status.state).toBe("offline");
     expect(engine.status.message).toContain("saved on this device");
-    expect(timers.delays()).toEqual([1_000]);
+    expect(timers.delays()).toStrictEqual([1_000]);
     await engine.sync();
-    expect(timers.delays()).toEqual([2_000]);
+    expect(timers.delays()).toStrictEqual([2_000]);
     server.offline = false;
     await engine.sync();
     expect(engine.status.state).toBe("synced");
-    expect([...server.state.task.values()].map((task) => task.title)).toEqual([
-      "Call mom",
-    ]);
+    expect(
+      [...server.state.task.values()].map((task) => task.title),
+    ).toStrictEqual(["Call mom"]);
   });
 
   it("reports other failures as errors with their message", async () => {
@@ -146,7 +147,7 @@ describe("SyncEngine", () => {
     server.signedOut = true;
     await engine.start();
     expect(engine.status.state).toBe("signedOut");
-    expect(timers.delays()).toEqual([]);
+    expect(timers.delays()).toStrictEqual([]);
   });
 
   it("undoes the last labeled action, then reports nothing to undo", async () => {
@@ -154,9 +155,12 @@ describe("SyncEngine", () => {
     await engine.start();
     engine.dispatch(add(engine, "Buy milk"), "Added task");
     expect(engine.undoLabel).toBe("Added task");
-    expect(engine.undo()).toEqual({ kind: "undone", label: "Added task" });
-    expect(titles(engine)).toEqual([]);
-    expect(engine.undo()).toEqual({ kind: "nothing" });
+    expect(engine.undo()).toStrictEqual({
+      kind: "undone",
+      label: "Added task",
+    });
+    expect(titles(engine)).toStrictEqual([]);
+    expect(engine.undo()).toStrictEqual({ kind: "nothing" });
   });
 
   it("does not record unlabeled actions for undo", async () => {
@@ -215,9 +219,9 @@ describe("SyncEngine", () => {
       { text: "Plant tulips" },
     ]);
     engine.dismissLost();
-    expect(engine.status.lost).toEqual([]);
-    expect(storage.lost.get("u1")).toEqual([]);
-    expect(titles(engine)).toEqual([]);
+    expect(engine.status.lost).toStrictEqual([]);
+    expect(storage.lost.get("u1")).toStrictEqual([]);
+    expect(titles(engine)).toStrictEqual([]);
     expect(engine.status.queued).toBe(0);
   });
 
@@ -231,14 +235,14 @@ describe("SyncEngine", () => {
     const started = second.engine.start();
     await Promise.resolve();
     await Promise.resolve();
-    expect(titles(second.engine)).toEqual(["Offline task"]);
+    expect(titles(second.engine)).toStrictEqual(["Offline task"]);
     expect(second.engine.loaded).toBe(true);
     first.server.offline = false;
     await started;
     await second.engine.sync();
     expect(
       [...first.server.state.task.values()].map((task) => task.title),
-    ).toEqual(["Offline task"]);
+    ).toStrictEqual(["Offline task"]);
   });
 
   it("starts over on a restored server, and sends what was waiting on top of it", async () => {
@@ -252,7 +256,7 @@ describe("SyncEngine", () => {
     server.restoreFirst();
     server.offline = false;
     await engine.sync();
-    expect(titles(engine)).toEqual(["Made offline"]);
+    expect(titles(engine)).toStrictEqual(["Made offline"]);
     expect(server.state.task.size).toBe(1);
     expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
     expect(engine.undoLabel).toBeNull();
@@ -266,8 +270,8 @@ describe("SyncEngine", () => {
     await first.engine.sync();
     const other = setup({ storage: first.storage, userId: "u2" });
     await other.engine.start();
-    expect(titles(other.engine)).toEqual([]);
-    expect(other.server.received).toEqual([]);
+    expect(titles(other.engine)).toStrictEqual([]);
+    expect(other.server.received).toStrictEqual([]);
     expect(first.storage.queues.get("u1")).toHaveLength(1);
   });
 
@@ -283,11 +287,11 @@ describe("SyncEngine", () => {
     const later = setup({ storage: first.storage, transport: first.server });
     first.server.offline = false;
     await later.engine.start();
-    expect(titles(later.engine).sort()).toEqual([
+    expect(titles(later.engine).sort()).toStrictEqual([
       "From one tab",
       "From the other",
     ]);
-    expect(first.storage.queues.get("u1")).toEqual([]);
+    expect(first.storage.queues.get("u1")).toStrictEqual([]);
   });
 
   it("changes nothing more once it is stopped, until it starts again", async () => {
@@ -303,7 +307,7 @@ describe("SyncEngine", () => {
     expect(storage.queues.get("u1")).toHaveLength(1);
     await engine.start();
     expect(server.state.task.size).toBe(1);
-    expect(storage.queues.get("u1")).toEqual([]);
+    expect(storage.queues.get("u1")).toStrictEqual([]);
   });
 
   it("sends a change made while the last sync is being saved", async () => {
@@ -311,13 +315,13 @@ describe("SyncEngine", () => {
     await engine.start();
     engine.dispatch(add(engine, "First"), null);
     const save = storage.save.bind(storage);
-    vi.spyOn(storage, "save").mockImplementationOnce((...args) => {
+    vi.spyOn(storage, "save").mockImplementationOnce(async (...args) => {
       engine.dispatch(add(engine, "Second"), null);
       timers.runAll();
       return save(...args);
     });
     await engine.sync();
-    expect(timers.delays()).toEqual([0]);
+    expect(timers.delays()).toStrictEqual([0]);
     timers.runAll();
     await engine.sync();
     expect(server.state.task.size).toBe(2);
@@ -382,8 +386,8 @@ describe("SyncEngine", () => {
     first.storage.snapshots.clear();
     const second = setup({ storage: first.storage, transport: first.server });
     await second.engine.start();
-    expect(titles(second.engine)).toEqual(["Only this"]);
-    expect(second.engine.status.lost).toEqual([]);
+    expect(titles(second.engine)).toStrictEqual(["Only this"]);
+    expect(second.engine.status.lost).toStrictEqual([]);
     expect(first.server.state.task.size).toBe(1);
   });
 
@@ -392,7 +396,7 @@ describe("SyncEngine", () => {
     await engine.start();
     engine.stop();
     expect(engine.dispatch(add(engine, "Too late"), null).ok).toBe(false);
-    expect(titles(engine)).toEqual([]);
+    expect(titles(engine)).toStrictEqual([]);
   });
 
   it("keeps a change on the device once there is room again, in order", async () => {
@@ -405,14 +409,14 @@ describe("SyncEngine", () => {
     storage.full = false;
     engine.dispatch(add(engine, "Second"), null);
     await engine.sync();
-    expect(storage.queues.get("u1")?.map(({ type }) => type)).toEqual([
+    expect(storage.queues.get("u1")?.map(({ type }) => type)).toStrictEqual([
       "put",
       "put",
     ]);
     const later = setup({ storage, transport: server });
     server.offline = false;
     await later.engine.start();
-    expect(titles(later.engine)).toEqual(["First", "Second"]);
+    expect(titles(later.engine)).toStrictEqual(["First", "Second"]);
   });
 
   it("keeps a refused change in the queue until its words are saved", async () => {
@@ -429,7 +433,7 @@ describe("SyncEngine", () => {
     expect(storage.queues.get("u1")).toHaveLength(1);
     storage.full = false;
     await second.engine.sync();
-    expect(storage.queues.get("u1")).toEqual([]);
+    expect(storage.queues.get("u1")).toStrictEqual([]);
     expect(storage.lost.get("u1")).toMatchObject([{ text: "Doomed" }]);
   });
 
@@ -463,7 +467,7 @@ describe("SyncEngine", () => {
     const later = setup({ storage, transport: server });
     server.offline = false;
     await later.engine.start();
-    expect(later.engine.status.lost).toEqual([]);
+    expect(later.engine.status.lost).toStrictEqual([]);
     expect(later.engine.state.task.get(task?.id ?? "")?.priority).toBe(1);
   });
 
@@ -484,12 +488,12 @@ describe("SyncEngine", () => {
     await first.storage.enqueue("u1", [bad as Command, ...good]);
     const second = setup({ storage: first.storage, transport: first.server });
     await second.engine.start();
-    expect(titles(second.engine)).toEqual(["Good"]);
+    expect(titles(second.engine)).toStrictEqual(["Good"]);
     expect(second.engine.status).toMatchObject({
       state: "synced",
       lost: [{ id: "bad" }],
     });
-    expect(first.storage.queues.get("u1")).toEqual([]);
+    expect(first.storage.queues.get("u1")).toStrictEqual([]);
   });
 
   it("says why when an undo is no longer possible", async () => {
@@ -528,7 +532,7 @@ describe("SyncEngine", () => {
     await engine.start();
     const sizes: number[] = [];
     const send = server.send.bind(server);
-    vi.spyOn(server, "send").mockImplementation((commands, since) => {
+    vi.spyOn(server, "send").mockImplementation(async (commands, since) => {
       sizes.push(commands.length);
       return send(commands, since);
     });
@@ -537,8 +541,8 @@ describe("SyncEngine", () => {
       engine.dispatch(add(engine, name), null);
     }
     await engine.sync();
-    expect(sizes).toEqual([500, 500, 100]);
-    expect(titles(engine)).toEqual(names);
+    expect(sizes).toStrictEqual([500, 500, 100]);
+    expect(titles(engine)).toStrictEqual(names);
     expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
   });
 
@@ -547,7 +551,7 @@ describe("SyncEngine", () => {
     await engine.start();
     const sizes: number[] = [];
     const send = server.send.bind(server);
-    vi.spyOn(server, "send").mockImplementation((commands, since) => {
+    vi.spyOn(server, "send").mockImplementation(async (commands, since) => {
       sizes.push(JSON.stringify(commands).length);
       return send(commands, since);
     });

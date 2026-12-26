@@ -3,7 +3,7 @@
 import type { Comment, Project, Role, Section, Task } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
 
-import { harness, type Harness } from "./harness.js";
+import { harness, type Harness } from "./harness.ts";
 
 export const AT = "2026-12-17T09:00:00.000Z";
 export const BASE = { createdAt: AT, updatedAt: AT, deletedAt: null };

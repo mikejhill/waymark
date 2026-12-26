@@ -1,10 +1,9 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
-import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { flushSync } from "react-dom";
-
 import { parseIsoDate, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import {
   assigneeName,
@@ -20,12 +19,12 @@ import {
   toggleComplete,
   trash,
   type SwipeAction,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { FoldMark, Icon, type IconName } from "./icons.js";
-import { useIsLeaving } from "./leaving.js";
-import { reachField } from "./reach-field.js";
-import { useTaskTouch, type SwipeSide, type TaskTouch } from "./task-touch.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { FoldMark, Icon, type IconName } from "./icons.tsx";
+import { useIsLeaving } from "./leaving.ts";
+import { reachField } from "./reach-field.ts";
+import { useTaskTouch, type SwipeSide, type TaskTouch } from "./task-touch.ts";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
 export const DRAG_TYPE = "application/x-waymark-task";

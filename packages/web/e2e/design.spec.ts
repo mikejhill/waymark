@@ -3,7 +3,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { capture, more, newProject, signIn, synced } from "./helpers.js";
+import { capture, more, newProject, signIn, synced } from "./helpers.ts";
 
 /** Where an element is on the screen. */
 interface Box {
@@ -80,10 +80,10 @@ async function open(page: Page, place: string): Promise<void> {
 
 /** Wait for motion to end, for at most a second: colors are read as they are drawn. */
 async function settled(page: Page): Promise<void> {
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     Promise.race([
       Promise.allSettled(
-        document.getAnimations().map((animation) => animation.finished),
+        document.getAnimations().map(async (animation) => animation.finished),
       ),
       new Promise((resolve) => {
         setTimeout(resolve, 1_000);
@@ -94,10 +94,10 @@ async function settled(page: Page): Promise<void> {
 
 /** What an accessibility checker finds wrong, in a few words each. */
 async function problems(page: Page): Promise<readonly string[]> {
-  await test.step("settle", () => settled(page), { timeout: 10_000 });
+  await test.step("settle", async () => settled(page), { timeout: 10_000 });
   const { violations } = await test.step(
     "check accessibility",
-    () =>
+    async () =>
       new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         // Checks in this tab; the app has no frames that would need a second one.
@@ -181,7 +181,7 @@ test("UX-83 a list keeps its place when a scroll bar comes, and is easy to read"
   const before = await first.boundingBox();
   await page.setViewportSize({ width: 1280, height: 240 });
   await expect
-    .poll(() =>
+    .poll(async () =>
       page
         .locator("main.view")
         .evaluate((view) => view.scrollHeight > view.clientHeight),
@@ -335,7 +335,7 @@ test("UX-45 a phone shows the list first, with every place one press away", asyn
     "A task with a long title that has to wrap on a narrow screen tomorrow 9am p1 @narrow",
   );
   await page.setViewportSize({ width: 375, height: 812 });
-  const overflow = (): Promise<number> =>
+  const overflow = async (): Promise<number> =>
     page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

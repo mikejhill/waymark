@@ -1,9 +1,8 @@
 /** @file Text mode for a list: edit a project as text, or add pasted lines as tasks. */
 
-import { useMemo, type ReactElement } from "react";
-
 import { parseTaskLine, type Project } from "@waymark/core";
 import { projectNamed, type Command, type WorkspaceState } from "@waymark/sync";
+import { useMemo, type ReactElement } from "react";
 
 import {
   acceptsTasks,
@@ -15,10 +14,10 @@ import {
   writeList,
   type ActionContext,
   type ListEntry,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import type { UnfinishedText } from "./drafts.js";
-import { TextEditor } from "./text-editor.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import type { UnfinishedText } from "./drafts.ts";
+import { TextEditor } from "./text-editor.tsx";
 
 /** What was in the list when its text was opened; nothing for lines to add. */
 function entriesOf({

@@ -16,8 +16,8 @@ import {
   setSetting,
   type ActionContext,
   type AddDefaults,
-} from "../src/workspace/index.js";
-import { idSource, INBOX, NOW } from "./fakes.js";
+} from "../src/workspace/index.ts";
+import { idSource, INBOX, NOW } from "./fakes.ts";
 
 export const NO_DEFAULTS: AddDefaults = {
   projectId: null,

@@ -1,88 +1,75 @@
 /** @file Public surface of the workspace feature: views, actions, and display helpers. */
 
-export * from "./arrange.js";
-export * from "./bulk.js";
-export * from "./calendar.js";
-export * from "./changes.js";
-export * from "./comments.js";
-export * from "./date-text.js";
-export * from "./display.js";
-export * from "./filters.js";
-export * from "./find.js";
-export * from "./field-help.js";
-export * from "./fields.js";
-export * from "./folding.js";
-export * from "./help.js";
-export * from "./help-topics.js";
-export * from "./history.js";
-export * from "./look.js";
-export * from "./manage.js";
-export * from "./markdown-edit.js";
-export * from "./markdown-text.js";
-export * from "./moves.js";
-export * from "./new-task.js";
-export * from "./ordering.js";
-export * from "./palettes.js";
-export * from "./progress.js";
-export * from "./sections.js";
-export * from "./settings.js";
-export * from "./tallies.js";
-export * from "./notifications.js";
-export * from "./people.js";
-export * from "./places.js";
-export * from "./table.js";
-export * from "./taking.js";
-export * from "./team-changes.js";
-export * from "./teams.js";
-export * from "./templates.js";
-export * from "./trash.js";
-export * from "./views.js";
-export * from "./repeats.js";
-export * from "./routes.js";
-export * from "./shortcuts.js";
-export * from "./sidebar-parts.js";
-export * from "./list-changes.js";
-export * from "./list-lines.js";
+export * from "./arrange.ts";
+export * from "./bulk.ts";
+export * from "./calendar.ts";
+export * from "./changes.ts";
+export * from "./comments.ts";
+export * from "./date-text.ts";
+export * from "./display.ts";
+export * from "./filters.ts";
+export * from "./find.ts";
+export * from "./field-help.ts";
+export * from "./fields.ts";
+export * from "./folding.ts";
+export * from "./help.ts";
+export * from "./help-topics.ts";
+export * from "./history.ts";
+export * from "./look.ts";
+export * from "./manage.ts";
+export * from "./markdown-edit.ts";
+export * from "./markdown-text.ts";
+export * from "./moves.ts";
+export * from "./new-task.ts";
+export * from "./ordering.ts";
+export * from "./palettes.ts";
+export * from "./progress.ts";
+export * from "./sections.ts";
+export * from "./settings.ts";
+export * from "./tallies.ts";
+export * from "./notifications.ts";
+export * from "./people.ts";
+export * from "./places.ts";
+export * from "./table.ts";
+export * from "./taking.ts";
+export * from "./team-changes.ts";
+export * from "./teams.ts";
+export * from "./templates.ts";
+export * from "./trash.ts";
+export * from "./views.ts";
+export * from "./repeats.ts";
+export * from "./routes.ts";
+export * from "./shortcuts.ts";
+export * from "./sidebar-parts.ts";
+export * from "./list-changes.ts";
+export * from "./list-lines.ts";
 export {
   type ActionContext,
   type AddDefaults,
   type CommentOwner,
-  type Placement,
-  type Spot,
   addComment,
   addLabel,
   addProject,
   addSection,
   addTask,
   addView,
-  assigneeIn,
-  base,
-  commentTextByTask,
   deleteLabel,
   describeProject,
   duplicateTask,
   editComment,
   editTaskLine,
-  ensureLabels,
-  keyAfterLast,
-  keyBefore,
   lineContextFor,
-  live,
   localDate,
   localMinutes,
   placeAt,
   projectIdFor,
-  queryContextFor,
   removeComment,
   rename,
-  renameLabel,
   restore,
   setArchived,
   setPriority,
-  siblingsAt,
   toggleComplete,
   toggleFavorite,
   trash,
-  updateCommand,
   updateTask,
 } from "@waymark/sync";

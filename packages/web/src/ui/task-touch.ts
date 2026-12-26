@@ -13,7 +13,7 @@ import {
 const MOVE_STARTS = 10;
 
 /** How far a swipe goes before letting go does its action. */
-export const SWIPE_DOES = 80;
+const SWIPE_DOES = 80;
 
 /** How long a finger rests on a task before the task is selected. */
 const HOLD_MS = 450;

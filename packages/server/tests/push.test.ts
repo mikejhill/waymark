@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 
 import { describe, expect, it } from "vitest";
 
-import { WebPushSender } from "../src/push/index.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
+import { WebPushSender } from "../src/push/index.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
 
 const DEVICE = {
   endpoint: "https://push.example.com/device-1",
@@ -23,7 +23,8 @@ async function client(): Promise<{
   const cookie = await signedIn(h);
   return {
     h,
-    post: (path, body) => send(h, "POST", `/api/push/${path}`, body, cookie),
+    post: async (path, body) =>
+      send(h, "POST", `/api/push/${path}`, body, cookie),
     get: async () =>
       (await send(h, "GET", "/api/push", undefined, cookie)).json(),
   };
@@ -40,8 +41,8 @@ describe("push registration", () => {
 
   it("keeps one key pair for the server", async () => {
     const { get } = await client();
-    expect(await get()).toEqual({ publicKey: "public-1" });
-    expect(await get()).toEqual({ publicKey: "public-1" });
+    expect(await get()).toStrictEqual({ publicKey: "public-1" });
+    expect(await get()).toStrictEqual({ publicKey: "public-1" });
   });
 
   it.each([
@@ -126,10 +127,10 @@ describe("the web push sender", () => {
         p256dh: sender.generateKeys().publicKey,
         auth: Buffer.alloc(16, 1).toString("base64url"),
       };
-      const error: unknown = await sender
+      const refusal: unknown = await sender
         .send(device, "{}", sender.generateKeys())
-        .catch((reason: unknown) => reason);
-      expect(error).toMatchObject({
+        .catch((error: unknown) => error);
+      expect(refusal).toMatchObject({
         cause: { message: expect.stringContaining("own network") as string },
       });
     },

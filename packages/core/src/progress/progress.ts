@@ -8,7 +8,7 @@ import {
   weekday,
   type PlainDate,
   type Weekday,
-} from "../dates/index.js";
+} from "../dates/index.ts";
 
 /** Weeks start on Monday, as everywhere in the app. */
 const WEEK_START: Weekday = 1;

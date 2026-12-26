@@ -8,7 +8,7 @@ import {
   readForeign,
   type Archive,
   type ForeignContext,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 const NOW = new Date("2027-03-01T12:00:00.000Z");
 const CONTEXT: ForeignContext = {
@@ -81,7 +81,7 @@ describe("CSV outlines", () => {
         "task,Dig,,4,1,every monday",
       ].join("\n"),
     );
-    expect(outline(archive)).toEqual([
+    expect(outline(archive)).toStrictEqual([
       "Garden / -: Order seeds",
       "Garden / -: > Compare prices",
       "Garden / Beds: Dig",
@@ -119,7 +119,7 @@ describe("CSV tables", () => {
     const { lists, skipped } = readForeign("backup.csv", backup, CONTEXT);
     const archive = foreignArchive(lists, NOW);
     expect(skipped).toBe(1);
-    expect(outline(archive)).toEqual([
+    expect(outline(archive)).toStrictEqual([
       "Chores / -: Water plants",
       "Chores / -: > Fill the can",
       "Inbox / -: Think",
@@ -183,7 +183,7 @@ describe("CSV tables", () => {
         "12,2027-02-01,Book a band,,,,,,,Plan the party",
       ].join("\n"),
     );
-    expect(outline(archive)).toEqual([
+    expect(outline(archive)).toStrictEqual([
       "Summer / Soon: Plan the party",
       "Summer / Soon: > Book a band",
     ]);
@@ -259,7 +259,7 @@ describe("a Trello board", () => {
 
   it("keeps its lists, cards, checklists, and comments, but nothing archived", () => {
     const archive = read("export.json", JSON.stringify(board));
-    expect(outline(archive)).toEqual([
+    expect(outline(archive)).toStrictEqual([
       "Boat / -: Stray",
       "Boat / Doing: Paint",
       "Boat / Doing: > Buy",
@@ -316,7 +316,7 @@ describe("Google Tasks", () => {
         ],
       }),
     );
-    expect(outline(archive)).toEqual([
+    expect(outline(archive)).toStrictEqual([
       "Errands / -: > Stamps",
       "Errands / -: Post office",
     ]);
@@ -384,14 +384,14 @@ describe("iCalendar to-dos", () => {
     );
     expect(task.due).toMatchObject({ date: "2027-03-04", time: "09:00" });
     expect(task.due?.recurrence?.frequency).toBe("week");
-    expect(task.description.split("\n")).toEqual([
+    expect(task.description.split("\n")).toStrictEqual([
       "Time zone: Europe/Berlin",
       "Except: 2027-03-11 09:00, 2027-03-18 10:00, 2027-03-25",
       "Also: 2027-03-26",
       "Starts: 2027-03-01 02:00",
       "Alarms: -PT3600S",
     ]);
-    expect(task.reminders).toEqual([{ kind: "before", minutes: 10_080 }]);
+    expect(task.reminders).toStrictEqual([{ kind: "before", minutes: 10_080 }]);
   });
 
   it("say when a rule names a weekday that is another one here", () => {
@@ -442,7 +442,7 @@ describe("iCalendar to-dos", () => {
       "END:VTODO",
       "END:VCALENDAR",
     ].join("\n");
-    expect(outline(read("x.ics", source))).toEqual([
+    expect(outline(read("x.ics", source))).toStrictEqual([
       "x / -: Plan",
       "x / -: > Invite",
     ]);
@@ -511,9 +511,9 @@ describe("what does not fit", () => {
         line(10, 99),
       ].join("\n"),
     );
-    expect(outline(archive).map((text) => text.split(">").length - 1)).toEqual([
-      0, 1, 2, 3, 4, 4, 4, 0, 0, 0,
-    ]);
+    expect(
+      outline(archive).map((text) => text.split(">").length - 1),
+    ).toStrictEqual([0, 1, 2, 3, 4, 4, 4, 0, 0, 0]);
     expect(archive.entities.task[0]?.title).toHaveLength(500);
     expect(archive.entities.task[0]?.description).toHaveLength(600);
     expect(only("x.ics", todo().replace("SUMMARY:It", "X:y")).title).toBe(

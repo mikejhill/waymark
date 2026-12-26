@@ -1,6 +1,12 @@
 /** @file The capture line: type a whole task in one line and see what each part sets (P1, P8). */
 
-import { flushSync } from "react-dom";
+import {
+  offsetsAfterEdit,
+  parseTaskLine,
+  type LineContext,
+  type LineToken,
+  type TaskDraft,
+} from "@waymark/core";
 import {
   useEffect,
   useMemo,
@@ -12,14 +18,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-
-import {
-  offsetsAfterEdit,
-  parseTaskLine,
-  type LineContext,
-  type LineToken,
-  type TaskDraft,
-} from "@waymark/core";
+import { flushSync } from "react-dom";
 
 import {
   lineContextFor,
@@ -37,20 +36,20 @@ import {
   type LineText,
   type Picks,
   type ReadLine,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { isEmptyLine, NOTHING, type UnfinishedLine } from "./drafts.js";
-import { Icon } from "./icons.js";
-import { LineLayer } from "./line-layer.js";
-import { MarkdownBox } from "./markdown-box.js";
-import { NewSubTasks } from "./new-sub-tasks.js";
-import { NewTaskFields } from "./new-task-fields.js";
-import { isSave } from "./save-key.js";
-import { useSuggesting } from "./suggest.js";
-import { tokenLabel } from "./token-label.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { isEmptyLine, NOTHING, type UnfinishedLine } from "./drafts.ts";
+import { Icon } from "./icons.tsx";
+import { LineLayer } from "./line-layer.tsx";
+import { MarkdownBox } from "./markdown-box.tsx";
+import { NewSubTasks } from "./new-sub-tasks.tsx";
+import { NewTaskFields } from "./new-task-fields.tsx";
+import { isSave } from "./save-key.ts";
+import { useSuggesting } from "./suggest.tsx";
+import { tokenLabel } from "./token-label.ts";
 
 /** What is said about a line besides its text. */
-export interface LineExtra {
+interface LineExtra {
   readonly description: string;
   /** The fields that were picked beside it. */
   readonly picks: Picks;
@@ -61,7 +60,7 @@ export interface LineExtra {
 }
 
 /** The fields under a line, which show what the task will be. */
-export interface LineFields {
+interface LineFields {
   /** What a task gets where its line says nothing. */
   readonly defaults: AddDefaults;
   /** Whether they show now; those that were picked keep them there. */
@@ -71,7 +70,7 @@ export interface LineFields {
 }
 
 /** A line as it begins: words that say what the view gives, and what no words can say. */
-export type BegunLine = ReturnType<typeof beginLine>;
+type BegunLine = ReturnType<typeof beginLine>;
 
 /** Capture line settings. */
 export interface CaptureLineProps {

@@ -4,11 +4,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import { newsText, type Notification } from "@waymark/core";
 
-import { taskView } from "../api/index.js";
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { SqliteStore, WebhookRecord } from "../store/index.js";
-import type { ActivityDraft, WorkspaceService } from "../workspace/index.js";
+import { taskView } from "../api/index.ts";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { SqliteStore, WebhookRecord } from "../store/index.ts";
+import type { ActivityDraft, WorkspaceService } from "../workspace/index.ts";
 import {
   bodyOf,
   covers,
@@ -16,7 +16,7 @@ import {
   eventOf,
   isTopic,
   signedHeaders,
-} from "./messages.js";
+} from "./messages.ts";
 
 const MAX_WEBHOOKS = 20;
 const MAX_URL = 2000;
@@ -262,7 +262,7 @@ export class WebhookService {
       .filter(
         ({ active, nextAt }) => active && (nextAt === null || nextAt <= now),
       );
-    await Promise.all(due.map(({ id }) => this.#drain(id)));
+    await Promise.all(due.map(async ({ id }) => this.#drain(id)));
   }
 
   /** Send a webhook's line, joining a run that is already doing so. */

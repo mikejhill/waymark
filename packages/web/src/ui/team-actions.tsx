@@ -1,9 +1,8 @@
 /** @file The team view's controls: sharing, folders, and projects, and where a project, label, or view belongs. */
 
-import type { ReactElement } from "react";
-
 import type { Project } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   addFolder,
@@ -18,10 +17,10 @@ import {
   rename,
   teamsOf,
   trash,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { InlineInput } from "./inline-input.js";
-import { leaveView } from "./leave-view.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
+import { leaveView } from "./leave-view.ts";
 
 /** Go to the team that some commands just created. */
 export function openTeam(

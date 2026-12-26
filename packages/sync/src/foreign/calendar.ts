@@ -7,14 +7,14 @@ import {
   plainTask,
   type ForeignFile,
   type ForeignTask,
-} from "./list.js";
+} from "./list.ts";
 import {
   momentText,
   readDue,
   readReminders,
   type ReadDue,
   type ReadReminders,
-} from "./when.js";
+} from "./when.ts";
 
 /** A property's value, with what is said about it. */
 interface Property {

@@ -1,14 +1,13 @@
 /** @file The Share menu: who has a project, what each may do, adding someone, and leaving. */
 
-import { useEffect, useState, type ReactElement } from "react";
-
 import type { Member, Role } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
+import { useEffect, useState, type ReactElement } from "react";
 
-import type { Person } from "../sync/index.js";
-import { hashOf } from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { Menu } from "./menu.js";
+import type { Person } from "../sync/index.ts";
+import { hashOf } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { Menu } from "./menu.tsx";
 
 /** What is shared: a project, or a team with everything in it. */
 export interface Shareable {
@@ -152,8 +151,8 @@ function Sharing(props: {
   const [error, setError] = useState<string | null>(null);
   const run = (change: Promise<void>, done?: () => void): void => {
     setError(null);
-    change.then(done, (problem: unknown) => {
-      setError(problem instanceof Error ? problem.message : "Try again.");
+    change.then(done, (error_: unknown) => {
+      setError(error_ instanceof Error ? error_.message : "Try again.");
     });
   };
   const owned =

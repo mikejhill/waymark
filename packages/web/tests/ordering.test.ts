@@ -1,8 +1,7 @@
 /** @file Tests for arranging projects, labels, and filters by hand. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Project } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addLabel,
@@ -17,8 +16,8 @@ import {
   projectTree,
   setArchived,
   teamsOf,
-} from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with projects at the top, and one under the first. */
 function shelf(): Workspace {
@@ -68,10 +67,12 @@ describe("placeInside", () => {
     const ws = shelf();
     const ash = ws.projectId("Ash");
     ws.run(placeInside(ws.context(), projectOf(ws, "Birch"), ash));
-    expect(listed(ws)).toEqual(["Ash", "-Acorn", "-Birch", "Cedar"]);
-    expect(placeInside(ws.context(), projectOf(ws, "Birch"), ash)).toEqual([]);
+    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "-Birch", "Cedar"]);
+    expect(
+      placeInside(ws.context(), projectOf(ws, "Birch"), ash),
+    ).toStrictEqual([]);
     ws.run(placeInside(ws.context(), projectOf(ws, "Acorn"), null));
-    expect(listed(ws)).toEqual(["Ash", "-Birch", "Cedar", "Acorn"]);
+    expect(listed(ws)).toStrictEqual(["Ash", "-Birch", "Cedar", "Acorn"]);
   });
 
   it("offers no project under itself, and none that would be too deep", () => {
@@ -80,13 +81,13 @@ describe("placeInside", () => {
       projectsAround(ws.state, projectOf(ws, name)).map(
         ({ project }) => project.name,
       );
-    expect(around("Ash")).toEqual(["Birch", "Cedar"]);
+    expect(around("Ash")).toStrictEqual(["Birch", "Cedar"]);
     ws.run(addProject(ws.context(), "Bud", ws.projectId("Acorn")));
     ws.run(addProject(ws.context(), "Cup", ws.projectId("Bud")));
     expect(holdsProjects(ws.state, projectOf(ws, "Bud"))).toBe(true);
     expect(holdsProjects(ws.state, projectOf(ws, "Cup"))).toBe(false);
-    expect(around("Birch")).toEqual(["Ash", "Acorn", "Bud", "Cedar"]);
-    expect(around("Ash")).toEqual([]);
+    expect(around("Birch")).toStrictEqual(["Ash", "Acorn", "Bud", "Cedar"]);
+    expect(around("Ash")).toStrictEqual([]);
   });
 });
 
@@ -94,17 +95,17 @@ describe("placeBeside", () => {
   it("puts a project before or after another", () => {
     const ws = shelf();
     move(ws, "Cedar", "Ash", false);
-    expect(listed(ws)).toEqual(["Cedar", "Ash", "-Acorn", "Birch"]);
+    expect(listed(ws)).toStrictEqual(["Cedar", "Ash", "-Acorn", "Birch"]);
     move(ws, "Cedar", "Ash", true);
-    expect(listed(ws)).toEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
+    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
   });
 
   it("puts a project where the other one hangs", () => {
     const ws = shelf();
     move(ws, "Birch", "Acorn", false);
-    expect(listed(ws)).toEqual(["Ash", "-Birch", "-Acorn", "Cedar"]);
+    expect(listed(ws)).toStrictEqual(["Ash", "-Birch", "-Acorn", "Cedar"]);
     move(ws, "Acorn", "Ash", false);
-    expect(listed(ws)).toEqual(["Acorn", "Ash", "-Birch", "Cedar"]);
+    expect(listed(ws)).toStrictEqual(["Acorn", "Ash", "-Birch", "Cedar"]);
   });
 
   it("does nothing under itself, where it already is, or into a team", () => {
@@ -126,7 +127,7 @@ describe("placeBeside", () => {
           ws.projectId(other),
           after,
         ),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     }
   });
 
@@ -136,8 +137,8 @@ describe("placeBeside", () => {
       ws.run(addLabel(ws.context(), name));
     }
     const id = ownLabels(ws.state)[1]?.id ?? "";
-    expect(placeBeside(ws.context(), "label", id, id, true)).toEqual([]);
-    expect(placeBeside(ws.context(), "label", id, id, false)).toEqual([]);
+    expect(placeBeside(ws.context(), "label", id, id, true)).toStrictEqual([]);
+    expect(placeBeside(ws.context(), "label", id, id, false)).toStrictEqual([]);
   });
 
   it("does not nest projects deeper than they can go", () => {
@@ -198,11 +199,11 @@ describe("placeByOne", () => {
       ws.run(placeByOne(ws.context(), "project", ws.projectId("Birch"), by));
     };
     step(-1);
-    expect(listed(ws)).toEqual(["Birch", "Ash", "-Acorn", "Cedar"]);
+    expect(listed(ws)).toStrictEqual(["Birch", "Ash", "-Acorn", "Cedar"]);
     step(-1);
     expect(listed(ws)[0]).toBe("Birch");
     step(1);
     step(1);
-    expect(listed(ws)).toEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
+    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
   });
 });

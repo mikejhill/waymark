@@ -20,9 +20,9 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import type { Clock } from "../shared/clock.js";
-import type { SqliteStore } from "../store/index.js";
-import type { Deliver, WorkspaceService } from "../workspace/index.js";
+import type { Clock } from "../shared/clock.ts";
+import type { SqliteStore } from "../store/index.ts";
+import type { Deliver, WorkspaceService } from "../workspace/index.ts";
 
 /** Reminders missed while the server was off are still shown if they are newer than this. */
 const CATCH_UP_MS = 24 * 60 * 60 * 1000;

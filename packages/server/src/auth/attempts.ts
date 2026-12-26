@@ -1,7 +1,7 @@
 /** @file Growing waits after wrong guesses. */
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
 
 /** How many keys to remember, so that made-up ones cannot fill the memory. */
 const MAX_TRACKED = 10_000;

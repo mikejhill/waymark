@@ -23,7 +23,7 @@ import {
   type EntityKind,
   type ImportPlan,
   type WorkspaceState,
-} from "../src/index.js";
+} from "../src/index.ts";
 import {
   label,
   nextId,
@@ -35,7 +35,7 @@ import {
   T1,
   task,
   team,
-} from "./fixtures.js";
+} from "./fixtures.ts";
 
 const BASE = { createdAt: T0, updatedAt: T0, deletedAt: null };
 
@@ -115,7 +115,7 @@ describe("a round trip", () => {
       }),
       { id: nextId(), type: "delete", at: T1, kind: "task", entityId: "pack" },
     ]);
-    expect(archived(state).entities).toEqual(archiveEntities(state));
+    expect(archived(state).entities).toStrictEqual(archiveEntities(state));
     expect(archived(state).entities.task.at(-1)?.deletedAt).toBe(T1);
   });
 });
@@ -259,7 +259,7 @@ describe("importing", () => {
     const before = { ...seeded(), userId: "you" };
     const tasks = added(before, imported(before, archived(old)), "task");
     const who = new Map(tasks.map((item) => [item.title, item.assigneeId]));
-    expect([who.get("mine"), who.get("theirs")]).toEqual(["you", null]);
+    expect([who.get("mine"), who.get("theirs")]).toStrictEqual(["you", null]);
   });
 
   it("keeps the display options and settings already chosen here", () => {
@@ -294,7 +294,7 @@ describe("importing", () => {
         completions: [{ day: "2026-12-01", projectId: "gone", count: 3 }],
       }),
     );
-    expect(completions).toEqual([
+    expect(completions).toStrictEqual([
       { day: "2026-12-01", projectId: null, count: 3 },
     ]);
   });
@@ -514,7 +514,7 @@ describe("what an export holds", () => {
       id: "unheardOf",
       entity,
     });
-    expect(archiveEntities(state).setting).toEqual([]);
+    expect(archiveEntities(state).setting).toStrictEqual([]);
   });
 
   it("counts up to a million completions", () => {
@@ -558,19 +558,19 @@ describe("where imported things go", () => {
       inOrder(
         [...after.project.values()].filter(({ name }) => name.length === 1),
       ),
-    ).toEqual(all);
-    expect(inOrder(after.label.values())).toEqual(all);
-    expect(inOrder(after.view.values())).toEqual(all);
-    expect(inOrder(after.template.values())).toEqual(all);
-    expect(inOrder(after.team.values())).toEqual(all);
-    expect(inOrder(after.task.values())).toEqual(all);
+    ).toStrictEqual(all);
+    expect(inOrder(after.label.values())).toStrictEqual(all);
+    expect(inOrder(after.view.values())).toStrictEqual(all);
+    expect(inOrder(after.template.values())).toStrictEqual(all);
+    expect(inOrder(after.team.values())).toStrictEqual(all);
+    expect(inOrder(after.task.values())).toStrictEqual(all);
     expect(
       inOrder(
         [...after.section.values()].filter(
           ({ projectId }) => projectId === inboxId(after),
         ),
       ),
-    ).toEqual(all);
+    ).toStrictEqual(all);
   });
 
   it("leaves the order inside a project, a section, and a task alone", () => {
@@ -705,7 +705,7 @@ describe("imported settings", () => {
     });
     expect(
       changes.flatMap(({ kind, id }) => (kind === "setting" ? [id] : [])),
-    ).toEqual(["theme"]);
+    ).toStrictEqual(["theme"]);
   });
 });
 
@@ -753,13 +753,13 @@ describe("imported comments", () => {
       ),
     );
     const found = comments(plan);
-    expect(found.map(({ body }) => body).sort()).toEqual([
+    expect(found.map(({ body }) => body).sort()).toStrictEqual([
       "**Bo:** Bo's",
       "**Someone else:** Cy's",
       "mine",
       "older",
     ]);
-    expect(new Set(found.map(({ authorId }) => authorId))).toEqual(
+    expect(new Set(found.map(({ authorId }) => authorId))).toStrictEqual(
       new Set(["you"]),
     );
   });
@@ -784,7 +784,7 @@ describe("imported comments", () => {
     const found = new Map(
       comments(plan).map((item) => [item.body, item.attachments]),
     );
-    expect(found).toEqual(
+    expect(found).toStrictEqual(
       new Map([
         ["all", [stored]],
         ["one\n\n(1 attached file was not in the export.)", [stored]],
@@ -851,7 +851,7 @@ describe("what an import leaves out", () => {
       comment: [comment({ id: "n", taskId: null, projectId: "gone" })],
     });
     const plan = planned(seeded(), archive);
-    expect(plan.changes).toEqual([]);
+    expect(plan.changes).toStrictEqual([]);
     expect(plan.skipped).toBe(0);
   });
 
@@ -875,7 +875,7 @@ describe("what an import leaves out", () => {
       plan.changes.filter(
         ({ kind }) => kind === "folder" || kind === "comment",
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("keeps a team's label apart from the user's own of that name", () => {

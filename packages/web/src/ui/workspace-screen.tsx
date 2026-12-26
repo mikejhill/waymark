@@ -1,17 +1,6 @@
 /** @file The signed-in screen: sidebar, view pane, task panel, palette, and the keyboard map (P5). */
 
 import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from "react";
-import { flushSync } from "react-dom";
-
-import {
   sameDate,
   type Attachment,
   type PlainDate,
@@ -24,9 +13,19 @@ import {
   type Command,
   type WorkspaceState,
 } from "@waymark/sync";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+import { flushSync } from "react-dom";
 
-import type { PushDevice } from "../push/index.js";
-import { newId, type SessionUser } from "../sync/index.js";
+import type { PushDevice } from "../push/index.ts";
+import { newId, type SessionUser } from "../sync/index.ts";
 import {
   acceptsTasks,
   addTeam,
@@ -69,19 +68,10 @@ import {
   calendarTray,
   type ViewRef,
   taskFindKey,
-} from "../workspace/index.js";
-import { ContextMenu } from "./context-menu.js";
-import {
-  ChangesPane,
-  HelpPane,
-  HistoryPane,
-  ManagePane,
-  ProgressPane,
-  SettingsPane,
-  TemplatesPane,
-} from "./later-panes.js";
-import { BulkBar } from "./bulk-bar.js";
-import { CommandPalette, type Commands } from "./command-palette.js";
+} from "../workspace/index.ts";
+import { BulkBar } from "./bulk-bar.tsx";
+import { CommandPalette, type Commands } from "./command-palette.tsx";
+import { ContextMenu } from "./context-menu.tsx";
 import {
   ControllerContext,
   type Controller,
@@ -96,14 +86,34 @@ import {
   type TokenActions,
   type MailInActions,
   type WebhookActions,
-} from "./controller.js";
-import type { DataActions } from "./data-settings.js";
-import { Drafts, isEmptyLine, taskLineKey } from "./drafts.js";
-import { NotificationsPane, ReminderAlert } from "./notifications.js";
-import { LeavingContext, useLeaving, withLeaving } from "./leaving.js";
-import { usePointing, type Pointing } from "./pointing.js";
-import { QuickAdd } from "./quick-add.js";
-import { noteRecent, recentKeys } from "./recents.js";
+} from "./controller.ts";
+import type { DataActions } from "./data-settings.tsx";
+import { Drafts, isEmptyLine, taskLineKey } from "./drafts.ts";
+import {
+  ChangesPane,
+  HelpPane,
+  HistoryPane,
+  ManagePane,
+  ProgressPane,
+  SettingsPane,
+  TemplatesPane,
+} from "./later-panes.tsx";
+import { LeavingContext, useLeaving, withLeaving } from "./leaving.ts";
+import { NotificationsPane, ReminderAlert } from "./notifications.tsx";
+import { LostNotice, Toast, type ToastMessage } from "./overlays.tsx";
+import { scrollPage } from "./page-keys.ts";
+import { enterPanel } from "./panel-keys.ts";
+import { usePointing, type Pointing } from "./pointing.ts";
+import { QuickAdd } from "./quick-add.tsx";
+import {
+  reachField,
+  reachHeader,
+  reachMenu,
+  reachPanelMenu,
+  reachRow,
+  whyAbsent,
+} from "./reach-field.ts";
+import { noteRecent, recentKeys } from "./recents.ts";
 import {
   focusedHeading,
   headingAround,
@@ -112,31 +122,20 @@ import {
   sectionKeys,
   stopsIn,
   type Stop,
-} from "./section-keys.js";
-import { scrollPage } from "./page-keys.js";
-import { enterPanel } from "./panel-keys.js";
-import {
-  reachField,
-  reachHeader,
-  reachMenu,
-  reachPanelMenu,
-  reachRow,
-  whyAbsent,
-} from "./reach-field.js";
-import { ShortcutsList } from "./shortcuts-list.js";
-import { deviceTimeZone } from "./time-zone.js";
-import { openTeam } from "./team-actions.js";
-import { LostNotice, Toast, type ToastMessage } from "./overlays.js";
-import { Sidebar } from "./sidebar.js";
-import { TaskPanel } from "./task-panel.js";
-import { useAccountLook } from "./theme.js";
-import { ViewPane } from "./view-pane.js";
+} from "./section-keys.ts";
+import { ShortcutsList } from "./shortcuts-list.tsx";
+import { Sidebar } from "./sidebar.tsx";
+import { TaskPanel } from "./task-panel.tsx";
+import { openTeam } from "./team-actions.tsx";
+import { useAccountLook } from "./theme.ts";
+import { deviceTimeZone } from "./time-zone.ts";
+import { ViewPane } from "./view-pane.tsx";
 import {
   useEngine,
   useNow,
   useSyncStatus,
   useWorkspaceState,
-} from "./workspace-store.js";
+} from "./workspace-store.ts";
 
 /** Workspace screen settings. */
 export interface WorkspaceScreenProps {

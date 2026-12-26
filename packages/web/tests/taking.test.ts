@@ -1,8 +1,7 @@
 /** @file Tests for putting tasks in a place by hand. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Task } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addFilter,
@@ -14,8 +13,8 @@ import {
   setArchived,
   takesByHand,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with a project, and tasks written as lines. */
 function seeded(...lines: string[]): Workspace {
@@ -175,7 +174,7 @@ describe("putIn", () => {
       ws.run(added.ok ? added.commands : []);
     }
     const taking = filtersTaking(ws.context(), [ws.task("Boots")]);
-    expect(taking.map(({ name }) => name)).toEqual(["Gear"]);
+    expect(taking.map(({ name }) => name)).toStrictEqual(["Gear"]);
   });
 
   it("offers only places that say what is in them", () => {

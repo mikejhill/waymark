@@ -1,5 +1,6 @@
 /** @file Writing a filter in the sidebar: its name, and the query that says what it finds. */
 
+import type { Command } from "@waymark/sync";
 import {
   useId,
   useRef,
@@ -8,12 +9,10 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Command } from "@waymark/sync";
-
-import { addFilter, hashOf } from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { selectProblem } from "./marked-query.js";
+import { addFilter, hashOf } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { selectProblem } from "./marked-query.tsx";
 
 /** The id of the filter some commands make. */
 function idOf(commands: readonly Command[]): string | null {

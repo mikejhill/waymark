@@ -7,8 +7,8 @@ import {
   namesPrivateAddress,
   outOfBounds,
   publicLookup,
-} from "../shared/public-address.js";
-import type { WebhookMessage, WebhookSender } from "./webhook-service.js";
+} from "../shared/public-address.ts";
+import type { WebhookMessage, WebhookSender } from "./webhook-service.ts";
 
 const TIMEOUT_MS = 10_000;
 

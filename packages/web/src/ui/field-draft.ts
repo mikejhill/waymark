@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useController } from "./controller.js";
+import { useController } from "./controller.ts";
 
 /** Text typed in a field and not saved yet. */
 export interface FieldDraft {

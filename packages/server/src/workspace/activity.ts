@@ -17,7 +17,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { excerpt } from "./news.js";
+import { excerpt } from "./news.ts";
 
 /** An entry before it has a time, a place in the order, and an actor. */
 export type ActivityDraft = Omit<Activity, "seq" | "at" | "actorId" | "actor">;

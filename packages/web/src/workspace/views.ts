@@ -27,13 +27,13 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { fitOf } from "./fit.js";
-import { trashOf } from "./trash.js";
-import { dateTextOf, type DateText } from "./date-text.js";
-import { problemFrom, type QueryProblem } from "./filters.js";
-import { mayEdit } from "./people.js";
-import { projectTree } from "./ordering.js";
-import { projectsOfTeam, teamsOf } from "./teams.js";
+import { dateTextOf, type DateText } from "./date-text.ts";
+import { problemFrom, type QueryProblem } from "./filters.ts";
+import { fitOf } from "./fit.ts";
+import { projectTree } from "./ordering.ts";
+import { mayEdit } from "./people.ts";
+import { projectsOfTeam, teamsOf } from "./teams.ts";
+import { trashOf } from "./trash.ts";
 
 /** The parts of Settings, in the order they are listed. */
 export const SETTINGS_SECTIONS = [

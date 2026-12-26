@@ -1,13 +1,5 @@
 /** @file Comments on a task or project: read them, write one with files attached, and edit or remove your own. */
 
-import {
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type ReactElement,
-  type ReactNode,
-} from "react";
-
 import { mentionsIn, type Attachment, type Comment } from "@waymark/core";
 import {
   membersOf,
@@ -15,6 +7,13 @@ import {
   roleOf,
   type WorkspaceState,
 } from "@waymark/sync";
+import {
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 import {
   addComment,
@@ -26,14 +25,14 @@ import {
   removeComment,
   sizeText,
   type CommentOwner,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
-import { Reactions } from "./reactions.js";
-import { isSave } from "./save-key.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
+import { Reactions } from "./reactions.tsx";
+import { isSave } from "./save-key.ts";
 
 /** Comment list settings. */
-export interface CommentsProps {
+interface CommentsProps {
   readonly owner: CommentOwner;
   readonly state: WorkspaceState;
   /** False for an item in the trash: comments show, but cannot change. */

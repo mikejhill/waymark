@@ -2,8 +2,8 @@
 
 import { Component, createRef, type ReactElement, type ReactNode } from "react";
 
-import { isStill } from "./leaving.js";
-import type { SectionDrops } from "./section-heading.js";
+import { isStill } from "./leaving.ts";
+import type { SectionDrops } from "./section-heading.tsx";
 
 /** The most rows that are followed; more are only put in place, to keep long lists quick. */
 const MOST = 300;

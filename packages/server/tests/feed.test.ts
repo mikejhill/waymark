@@ -1,12 +1,11 @@
 /** @file Tests for the calendar feed: its secret link and the file it serves. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Task } from "@waymark/core";
 import { inboxOf, type Command } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
-import { writeCalendar } from "../src/feed/index.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
+import { writeCalendar } from "../src/feed/index.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
 
 const AT = "2026-12-17T09:00:00.000Z";
 const BASE = { createdAt: AT, updatedAt: AT, deletedAt: null };
@@ -79,7 +78,7 @@ describe("the calendar file", () => {
       due: { date: "2026-12-17", time: "17:00", recurrence: null, text: "" },
       durationMinutes: 45,
     });
-    expect(lines(h)).toEqual(
+    expect(lines(h)).toStrictEqual(
       expect.arrayContaining([
         "UID:t1-20261217@waymark",
         "DTSTART:20261217T220000Z",
@@ -93,7 +92,7 @@ describe("the calendar file", () => {
   it("shows a task without a time as a whole day", async () => {
     const { h } = await owner();
     addTask(h, {});
-    expect(lines(h)).toEqual(
+    expect(lines(h)).toStrictEqual(
       expect.arrayContaining([
         "DTSTART;VALUE=DATE:20261217",
         "DTEND;VALUE=DATE:20261218",
@@ -108,7 +107,7 @@ describe("the calendar file", () => {
       description: "One\nTwo",
     });
     const url = "https://tasks.example.com";
-    expect(lines(h, url)).toEqual(
+    expect(lines(h, url)).toStrictEqual(
       expect.arrayContaining([
         `SUMMARY:Eggs\\, milk\\; ${"é".repeat(60)}`,
         "DESCRIPTION:One\\nTwo",
@@ -138,7 +137,7 @@ describe("the calendar file", () => {
     addTask(h, {
       due: { date: "2026-12-03", time: null, recurrence, text: "" },
     });
-    expect(starts(h)).toEqual([
+    expect(starts(h)).toStrictEqual([
       "DTSTART;VALUE=DATE:20261203",
       "DTSTART;VALUE=DATE:20261224",
       "DTSTART;VALUE=DATE:20261231",
@@ -159,7 +158,7 @@ describe("the calendar file", () => {
     const { h } = await owner();
     addTask(h, { completedAt: AT });
     addTask(h, { id: "t2", due: null });
-    expect(starts(h)).toEqual([]);
+    expect(starts(h)).toStrictEqual([]);
   });
 });
 
@@ -193,7 +192,7 @@ describe("the feed link", () => {
     expect(await status(second)).toBe(200);
     expect(
       await (await send(h, "GET", "/api/feed", undefined, cookie)).json(),
-    ).toEqual({ active: true });
+    ).toStrictEqual({ active: true });
     await send(h, "POST", "/api/feed/remove", {}, cookie);
     expect(await status(second)).toBe(404);
     expect(await status("/feeds/nonsense")).toBe(404);

@@ -1,6 +1,6 @@
 /** @file What a new password has to be like: long, and not one that is guessed first. */
 
-import { HttpError } from "../shared/errors.js";
+import { HttpError } from "../shared/errors.ts";
 
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 256;

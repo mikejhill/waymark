@@ -10,8 +10,8 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.js";
-import type { DateFormat } from "./date-text.js";
+import { DEFAULT_DISPLAY, type DisplayOptions } from "./arrange.ts";
+import type { DateFormat } from "./date-text.ts";
 
 /** Commands saving display options for the view with this key. */
 export function setDisplay(

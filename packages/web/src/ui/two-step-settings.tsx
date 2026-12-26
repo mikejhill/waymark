@@ -10,16 +10,16 @@ import {
 } from "react";
 import { encode } from "uqr";
 
-import type { TwoStepSetup, TwoStepStatus } from "../sync/index.js";
-import { problemText, useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { downloadText } from "./download.js";
-import { useFocusOnMount } from "./focus.js";
+import type { TwoStepSetup, TwoStepStatus } from "../sync/index.ts";
+import { problemText, useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { downloadText } from "./download.ts";
+import { useFocusOnMount } from "./focus.ts";
 import {
   EndButton,
   IntegrationSection,
   SecretField,
-} from "./integration-parts.js";
+} from "./integration-parts.tsx";
 
 /** A QR code, always dark on light, as cameras read it. */
 function QrCode(props: { readonly text: string }): ReactElement {
@@ -62,8 +62,8 @@ function SetUpApp(props: {
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
     setBusy(true);
-    onCode(code).catch((problem: unknown) => {
-      setError(problemText(problem));
+    onCode(code).catch((error_: unknown) => {
+      setError(problemText(error_));
       setBusy(false);
       input.current?.focus();
     });
@@ -232,8 +232,8 @@ export function TwoStepSettings(props: {
     busy.current = true;
     setError(null);
     confirmed(work)
-      .catch((problem: unknown) => {
-        setError(problemText(problem));
+      .catch((error_: unknown) => {
+        setError(problemText(error_));
       })
       .finally(() => {
         busy.current = false;
@@ -253,7 +253,7 @@ export function TwoStepSettings(props: {
           setup={stage.setup}
           onCode={async (code) => {
             showCodes(
-              await confirmed(() => security.turnOnTwoStep(code)),
+              await confirmed(async () => security.turnOnTwoStep(code)),
               "Two-step sign-in is on",
             );
           }}

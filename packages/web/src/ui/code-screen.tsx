@@ -2,10 +2,10 @@
 
 import { useState, type ReactElement, type SyntheticEvent } from "react";
 
-import { paletteOf } from "../workspace/index.js";
-import { useFocusOnMount } from "./focus.js";
-import { Logo } from "./logo.js";
-import { readLook } from "./theme.js";
+import { paletteOf } from "../workspace/index.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Logo } from "./logo.tsx";
+import { readLook } from "./theme.ts";
 
 /** The form. */
 export function CodeScreen(props: {

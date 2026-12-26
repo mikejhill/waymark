@@ -11,9 +11,9 @@ import {
   updateTask,
 } from "@waymark/sync";
 
-import { topmost } from "./moves.js";
-import { changeDue, labelName, type DateChange } from "./fields.js";
-import { everFalls } from "./repeats.js";
+import { changeDue, labelName, type DateChange } from "./fields.ts";
+import { topmost } from "./moves.ts";
+import { everFalls } from "./repeats.ts";
 
 /** A bulk action's commands and the label its undo toast shows, or why it cannot run. */
 export type BulkResult =

@@ -1,12 +1,11 @@
 /** @file The setting that sends reminders and the daily plan by email. */
 
+import { emailOf, type WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
-import { emailOf, type WorkspaceState } from "@waymark/sync";
-
-import { isEmailAddress, setEmail } from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { InlineInput } from "./inline-input.js";
+import { isEmailAddress, setEmail } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
 
 /** Choose an address, try it, or turn email off; explains itself when the server has no mail set up. */
 export function MailSettings(props: {

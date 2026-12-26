@@ -1,13 +1,12 @@
 /** @file What happened to an account's security: kept for its owner to read, and sent to them when it matters. */
 
-import type { Clock } from "../shared/clock.js";
+import type { Clock } from "../shared/clock.ts";
 import type {
   SecurityEventRecord,
   SqliteStore,
   SubscriptionRecord,
-} from "../store/index.js";
-
-import type { Place } from "./place.js";
+} from "../store/index.ts";
+import type { Place } from "./place.ts";
 
 /** What can happen; the web app has the words for each. */
 export type SecurityEvent =

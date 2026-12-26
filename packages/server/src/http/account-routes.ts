@@ -1,8 +1,7 @@
 /** @file The routes behind an account's Security page: its devices, its password, and what happened. */
 
-import type { AuthService, NewSession } from "../auth/index.js";
-
-import { jsonBody, stringField, type App, type AppContext } from "./request.js";
+import type { AuthService, NewSession } from "../auth/index.ts";
+import { jsonBody, stringField, type App, type AppContext } from "./request.ts";
 
 /** Where these routes are. */
 export const ACCOUNT_PATH = "/api/account";

@@ -2,7 +2,7 @@
 
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
-import { HttpError } from "../shared/errors.js";
+import { HttpError } from "../shared/errors.ts";
 
 /** One file in a ZIP. */
 export interface ZipEntry {

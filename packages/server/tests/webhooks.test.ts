@@ -6,9 +6,9 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { HttpWebhookSender } from "../src/webhooks/index.js";
-import { isPrivateAddress } from "../src/shared/public-address.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
+import { isPrivateAddress } from "../src/shared/public-address.ts";
+import { HttpWebhookSender } from "../src/webhooks/index.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
 
 /** A value decoded from a response or message. */
 type Json = Record<string, unknown>;
@@ -106,7 +106,7 @@ describe("webhook messages", () => {
     await desk.api("DELETE", `/tasks/${id}`);
     await desk.api("POST", "/projects", { name: "Trip" });
     const sent = await desk.sent();
-    expect(sent.map(({ type }) => type)).toEqual([
+    expect(sent.map(({ type }) => type)).toStrictEqual([
       "task.added",
       "task.changed",
       "comment.added",
@@ -131,7 +131,7 @@ describe("webhook messages", () => {
     const desk = await Desk.open(["completed"]);
     const id = await desk.api("POST", "/tasks", { title: "Pack" });
     await desk.api("POST", `/tasks/${id}/complete`);
-    expect(await desk.types()).toEqual(["task.completed"]);
+    expect(await desk.types()).toStrictEqual(["task.completed"]);
   });
 
   it("are signed as the Standard Webhooks specification has it", async () => {
@@ -182,7 +182,7 @@ describe("a webhook that does not answer", () => {
     const titles = (await desk.sent()).map(
       ({ data }) => (data["task"] as Json)["title"],
     );
-    expect(titles).toEqual(["One", "One", "Two"]);
+    expect(titles).toStrictEqual(["One", "One", "Two"]);
     const [first, again] = desk.h.webhookSender.sent;
     expect(again?.headers["webhook-id"]).toBe(first?.headers["webhook-id"]);
   });
@@ -216,7 +216,7 @@ describe("managing webhooks", () => {
   it("shows them without their secret, and removes them", async () => {
     const desk = await Desk.open(["added", "added"]);
     const hook = await desk.hook();
-    expect(hook).toEqual({
+    expect(hook).toStrictEqual({
       id: expect.any(String) as string,
       url: "https://example.com/h",
       topics: ["added"],
@@ -227,7 +227,7 @@ describe("managing webhooks", () => {
     });
     await desk.call("/remove", { id: hook["id"] });
     await desk.api("POST", "/tasks", { title: "Pack" });
-    expect(await desk.sent()).toEqual([]);
+    expect(await desk.sent()).toStrictEqual([]);
     expect(await desk.call("/remove", { id: hook["id"] })).toMatchObject({
       error: { message: "No such webhook" },
     });
@@ -236,8 +236,8 @@ describe("managing webhooks", () => {
   it("sends a test, and says when it does not arrive", async () => {
     const desk = await Desk.open();
     const { id } = await desk.hook();
-    expect(await desk.call("/test", { id })).toEqual({ sent: true });
-    expect(await desk.types()).toEqual(["test"]);
+    expect(await desk.call("/test", { id })).toStrictEqual({ sent: true });
+    expect(await desk.types()).toStrictEqual(["test"]);
     desk.h.webhookSender.answer = 404;
     expect(await desk.call("/test", { id })).toMatchObject({
       error: { message: "The address answered 404" },
@@ -292,7 +292,7 @@ describe("the HTTP sender", () => {
     const url = `http://127.0.0.1:${String(port)}/hook`;
     const message = { url, headers: {}, body: "é", local: true };
     expect(await sender.send(message)).toBe(202);
-    expect(got).toEqual(["POST /hook é"]);
+    expect(got).toStrictEqual(["POST /hook é"]);
   });
 
   it.each(["127.0.0.1", "localhost", "[::1]"])(

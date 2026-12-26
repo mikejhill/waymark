@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 
-import { HttpError } from "../shared/errors.js";
-import type { ApiService } from "./api-service.js";
+import { HttpError } from "../shared/errors.ts";
+import type { ApiService } from "./api-service.ts";
 import {
   commentChanges,
   commentFilter,
@@ -24,10 +24,10 @@ import {
   taskFilter,
   taskOutput,
   userOutput,
-} from "./schemas.js";
+} from "./schemas.ts";
 
 /** One request, with what it sent still to be checked. */
-export interface Call {
+interface Call {
   readonly api: ApiService;
   readonly userId: string;
   /** The id in the path; empty when the path has none. */

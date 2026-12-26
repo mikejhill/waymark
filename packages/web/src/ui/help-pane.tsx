@@ -7,9 +7,9 @@ import {
   hashOf,
   HELP_TOPICS,
   TASK_SYNTAX,
-} from "../workspace/index.js";
-import { ShortcutTables } from "./shortcuts-list.js";
-import { VERSION } from "./version.js";
+} from "../workspace/index.ts";
+import { ShortcutTables } from "./shortcuts-list.tsx";
+import { VERSION } from "./version.ts";
 
 const RELEASES = "https://github.com/mikejhill/waymark/releases";
 

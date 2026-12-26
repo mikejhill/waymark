@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
-import type { LostChange } from "../sync/index.js";
-import { Icon } from "./icons.js";
-import { useSwipeAway } from "./swipe.js";
+import type { LostChange } from "../sync/index.ts";
+import { Icon } from "./icons.tsx";
+import { useSwipeAway } from "./swipe.ts";
 
 /** A message with an optional Undo button. */
 export interface ToastMessage {

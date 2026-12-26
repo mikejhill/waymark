@@ -8,13 +8,13 @@ import { DatabaseSync } from "node:sqlite";
 
 import { describe, expect, it } from "vitest";
 
-import { AuthService } from "../src/auth/index.js";
-import { DiskBlobs } from "../src/files/index.js";
-import type { Clock } from "../src/shared/clock.js";
-import { ConfigError, loadConfig } from "../src/shared/config.js";
-import { HttpError } from "../src/shared/errors.js";
-import { Logger } from "../src/shared/logger.js";
-import { SqliteStore } from "../src/store/index.js";
+import { AuthService } from "../src/auth/index.ts";
+import { DiskBlobs } from "../src/files/index.ts";
+import type { Clock } from "../src/shared/clock.ts";
+import { ConfigError, loadConfig } from "../src/shared/config.ts";
+import { HttpError } from "../src/shared/errors.ts";
+import { Logger } from "../src/shared/logger.ts";
+import { SqliteStore } from "../src/store/index.ts";
 
 const HERE = { address: "192.0.2.1", device: "Firefox on Linux" };
 
@@ -41,7 +41,7 @@ function authFor(
   clock: Clock,
   overHttps: boolean,
 ): AuthService {
-  const refuse = (): Promise<boolean> => Promise.resolve(false);
+  const refuse = async (): Promise<boolean> => Promise.resolve(false);
   return new AuthService(store, clock, {
     initialize: () => undefined,
     overHttps,
@@ -58,7 +58,7 @@ function authFor(
 
 describe("configuration", () => {
   it("uses defaults", () => {
-    expect(loadConfig({}, "/srv")).toEqual({
+    expect(loadConfig({}, "/srv")).toStrictEqual({
       dataDir: path.resolve("/srv", "data"),
       host: "0.0.0.0",
       port: 8443,
@@ -129,7 +129,7 @@ describe("configuration", () => {
         { WAYMARK_TLS_CERT: "a.crt", WAYMARK_TLS_KEY: "a.key" },
         "/srv",
       ).tls,
-    ).toEqual({
+    ).toStrictEqual({
       kind: "files",
       cert: path.resolve("/srv", "a.crt"),
       key: path.resolve("/srv", "a.key"),
@@ -172,7 +172,7 @@ describe("logging and errors", () => {
       { write: (text: string) => lines.push(text) },
       () => new Date("2026-12-17T09:00:00Z"),
     ).log("info", "Hello", { n: 1 });
-    expect(JSON.parse(lines[0] ?? "{}")).toEqual({
+    expect(JSON.parse(lines[0] ?? "{}")).toStrictEqual({
       time: "2026-12-17T09:00:00.000Z",
       level: "info",
       message: "Hello",
@@ -279,7 +279,7 @@ describe("storage", () => {
     const second = new SqliteStore(dir);
     const auth = service(second);
     const session = auth.authenticate(token, HERE);
-    expect(session?.user).toEqual(user);
+    expect(session?.user).toStrictEqual(user);
     // Tokens go on as they did.
     expect(second.tokens(user.id)).toMatchObject([
       { name: "Old", expiresAt: null },
@@ -307,12 +307,12 @@ describe("storage", () => {
       second
         .pushSubscriptions(user.id, "2026-12-17")
         .map(({ signedIn }) => signedIn);
-    expect(reached()).toEqual([true]);
+    expect(reached()).toStrictEqual([true]);
     expect(
       second
         .pushSubscriptions(user.id, "2028-01-01")
         .map((one) => one.signedIn),
-    ).toEqual([false]);
+    ).toStrictEqual([false]);
     const here = auth.authenticate(
       "token" in again ? again.token : undefined,
       HERE,
@@ -320,7 +320,7 @@ describe("storage", () => {
     if (here !== null && session !== null) {
       auth.endDevice(here, session.session.id);
     }
-    expect(reached()).toEqual([false]);
+    expect(reached()).toStrictEqual([false]);
     second.close();
   });
 
@@ -350,7 +350,7 @@ describe("DiskBlobs", () => {
     );
     expect(await blobs.read("a")).toBeNull();
     await blobs.write("a", new Uint8Array([7, 8]));
-    expect(new Uint8Array((await blobs.read("a")) ?? [])).toEqual(
+    expect(new Uint8Array((await blobs.read("a")) ?? [])).toStrictEqual(
       new Uint8Array([7, 8]),
     );
     await blobs.remove("a");

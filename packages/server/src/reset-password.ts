@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /** @file Composition root of the command that lets the owner of the server back in. */
 
-import { resetFromHost } from "./auth/index.js";
-import { systemClock } from "./shared/clock.js";
-import { loadConfig } from "./shared/config.js";
-import { SqliteStore } from "./store/index.js";
+import { resetFromHost } from "./auth/index.ts";
+import { systemClock } from "./shared/clock.ts";
+import { loadConfig } from "./shared/config.ts";
+import { SqliteStore } from "./store/index.ts";
 
 const config = loadConfig(process.env, process.cwd());
 const store = new SqliteStore(config.dataDir);

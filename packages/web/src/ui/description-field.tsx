@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
-import { mayHoldMarkdown, tickBox } from "../workspace/index.js";
-import { useFieldDraft } from "./field-draft.js";
-import { Markdown } from "./later-panes.js";
-import { MarkdownBox } from "./markdown-box.js";
-import { isSave } from "./save-key.js";
+import { mayHoldMarkdown, tickBox } from "../workspace/index.ts";
+import { useFieldDraft } from "./field-draft.ts";
+import { Markdown } from "./later-panes.tsx";
+import { MarkdownBox } from "./markdown-box.tsx";
+import { isSave } from "./save-key.ts";
 
 /** Description settings. */
 export interface DescriptionFieldProps {

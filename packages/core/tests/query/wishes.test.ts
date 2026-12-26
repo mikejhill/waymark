@@ -8,8 +8,8 @@ import {
   waysToMatch,
   type QueryContext,
   type Wish,
-} from "../../src/index.js";
-import { lineContext, makeProject, makeTask, TODAY } from "../context.js";
+} from "../../src/index.ts";
+import { lineContext, makeProject, makeTask, TODAY } from "../context.ts";
 
 const context: QueryContext = {
   today: TODAY,
@@ -50,7 +50,7 @@ describe("waysToMatch", () => {
     ],
     ["overdue | @home", [{ kind: "label", name: "home" }]],
   ])("reads %s", (query, expected) => {
-    expect(wishes(query)).toEqual([expected]);
+    expect(wishes(query)).toStrictEqual([expected]);
   });
 
   it.each([
@@ -64,11 +64,11 @@ describe("waysToMatch", () => {
     "mine & overdue",
     "@home & overdue",
   ])("does not guess at %s", (query) => {
-    expect(wishes(query)).toEqual([]);
+    expect(wishes(query)).toStrictEqual([]);
   });
 
   it("gives every way there is", () => {
-    expect(wishes("(#Gone | @home) & p1")).toEqual([
+    expect(wishes("(#Gone | @home) & p1")).toStrictEqual([
       [
         { kind: "project", name: "Gone" },
         { kind: "priority", priority: 1 },
@@ -87,6 +87,6 @@ describe("waysToMatch", () => {
       node === undefined
         ? null
         : waysToMatch(task, node, { ...context, userId: "ana" }),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 });

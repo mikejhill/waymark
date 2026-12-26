@@ -1,7 +1,6 @@
 /** @file Notification settings: automatic reminders, the daily plan, news of what others do, and where they arrive. */
 
-import type { ReactElement } from "react";
-
+import { formatTimeShort, type NewsEvent } from "@waymark/core";
 import {
   autoReminderOf,
   dailyPlanOf,
@@ -9,17 +8,16 @@ import {
   NO_AUTO_REMINDER,
   type WorkspaceState,
 } from "@waymark/sync";
-
-import { formatTimeShort, type NewsEvent } from "@waymark/core";
+import type { ReactElement } from "react";
 
 import {
   setAutoReminder,
   setDailyPlan,
   setNewsWanted,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { MailSettings } from "./mail-settings.js";
-import { PushSettings } from "./push-settings.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { MailSettings } from "./mail-settings.tsx";
+import { PushSettings } from "./push-settings.tsx";
 
 const CHOICES: readonly (readonly [string, string])[] = [
   [NO_AUTO_REMINDER, "Off"],

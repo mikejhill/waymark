@@ -1,10 +1,9 @@
 /** @file The sidebar: what is used all day, and the lists of places chosen for it. The rest is on the Manage page. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
-import type { WorkspaceState } from "@waymark/sync";
-
-import type { SyncStatus } from "../sync/index.js";
+import type { SyncStatus } from "../sync/index.ts";
 import {
   hashOf,
   homeView,
@@ -16,13 +15,13 @@ import {
   todayCount,
   unreadNotifications,
   type ViewRef,
-} from "../workspace/index.js";
-import { Connection } from "./connection.js";
-import { Icon, type IconName } from "./icons.js";
-import { Logo } from "./logo.js";
-import { Menu } from "./menu.js";
-import { usePlaceDrops } from "./place-drops.js";
-import { iconOf } from "./place-icons.js";
+} from "../workspace/index.ts";
+import { Connection } from "./connection.tsx";
+import { Icon, type IconName } from "./icons.tsx";
+import { Logo } from "./logo.tsx";
+import { Menu } from "./menu.tsx";
+import { usePlaceDrops } from "./place-drops.ts";
+import { iconOf } from "./place-icons.ts";
 import {
   Favorites,
   Filters,
@@ -30,9 +29,9 @@ import {
   Library,
   NavLink,
   Projects,
-} from "./place-lists.js";
-import { TeamSection } from "./team-places.js";
-import { VERSION } from "./version.js";
+} from "./place-lists.tsx";
+import { TeamSection } from "./team-places.tsx";
+import { VERSION } from "./version.ts";
 
 /** Sidebar settings. */
 export interface SidebarProps {

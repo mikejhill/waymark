@@ -1,7 +1,7 @@
 /** @file Public surface of the sync feature. */
 
-export { HttpTransport } from "./http-transport.js";
-export { IdbStorage } from "./idb-storage.js";
+export { HttpTransport } from "./http-transport.ts";
+export { IdbStorage } from "./idb-storage.ts";
 export {
   OfflineError,
   ServerError,
@@ -33,15 +33,12 @@ export {
   type MailAddresses,
   type Webhook,
   type WebhookAction,
-} from "./ports.js";
-export type { LostChange } from "./lost-change.js";
+} from "./ports.ts";
+export type { LostChange } from "./lost-change.ts";
 export {
   SyncEngine,
-  type DispatchResult,
   type EngineOptions,
-  type SyncState,
   type SyncStatus,
-  type UndoResult,
-} from "./sync-engine.js";
-export { findSession, LocalUserMemory } from "./session-start.js";
-export { newId } from "./new-id.js";
+} from "./sync-engine.ts";
+export { findSession, LocalUserMemory } from "./session-start.ts";
+export { newId } from "./new-id.ts";

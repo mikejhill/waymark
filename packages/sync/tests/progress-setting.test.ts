@@ -7,7 +7,7 @@ import {
   progressSettingOf,
   withChange,
   type WorkspaceState,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 /** A workspace whose progress setting holds some text. */
 function withProgress(value: string): WorkspaceState {
@@ -33,7 +33,9 @@ describe("progressSettingOf", () => {
       daysOff: [6, 0],
       breaks: [{ from: "2026-12-20", to: null }],
     };
-    expect(progressSettingOf(withProgress(JSON.stringify(plan)))).toEqual(plan);
+    expect(progressSettingOf(withProgress(JSON.stringify(plan)))).toStrictEqual(
+      plan,
+    );
   });
 
   it.each(["", "{", "{}", '{"on":true,"goals":[],"daysOff":[],"breaks":[]}'])(

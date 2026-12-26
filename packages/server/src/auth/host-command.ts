@@ -2,14 +2,13 @@
 
 import { parseArgs } from "node:util";
 
-import type { Clock } from "../shared/clock.js";
-import type { SqliteStore } from "../store/index.js";
-
-import { PasswordHasher } from "./password.js";
-import { PasswordResets, SHORT_LINK_MS } from "./password-resets.js";
-import type { Place } from "./place.js";
-import { SecurityLog } from "./security-log.js";
-import { Sessions } from "./sessions.js";
+import type { Clock } from "../shared/clock.ts";
+import type { SqliteStore } from "../store/index.ts";
+import { PasswordResets, SHORT_LINK_MS } from "./password-resets.ts";
+import { PasswordHasher } from "./password.ts";
+import type { Place } from "./place.ts";
+import { SecurityLog } from "./security-log.ts";
+import { Sessions } from "./sessions.ts";
 
 const HERE: Place = { address: "", device: "The server's own computer" };
 const USAGE = `Usage: node dist/reset-password.js <name> [--turn-off-two-step]
@@ -75,9 +74,9 @@ export function resetFromHost(
     sessions: new Sessions(store, clock, false),
     mail: {
       available: false,
-      code: () => Promise.resolve(false),
-      link: () => Promise.resolve(false),
-      replaced: () => Promise.resolve(false),
+      code: async () => Promise.resolve(false),
+      link: async () => Promise.resolve(false),
+      replaced: async () => Promise.resolve(false),
     },
     onError: () => undefined,
   });

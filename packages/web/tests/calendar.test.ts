@@ -1,8 +1,7 @@
 /** @file Tests for the calendar model: pages, lanes, the tray, and planning. */
 
-import { describe, expect, it } from "vitest";
-
 import { formatIsoDate, type PlainDate } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addTask,
@@ -23,8 +22,8 @@ import {
   type CalendarTray,
   type ResolvedView,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 const THURSDAY: PlainDate = { year: 2026, month: 12, day: 17 };
 const INBOX_VIEW: ViewRef = { kind: "builtin", id: "inbox" };
@@ -82,7 +81,7 @@ describe("calendar pages", () => {
   ] as const)("a %s shows %i days", (span, length, first, last) => {
     const dates = calendarDates(span, THURSDAY, 1).map(formatIsoDate);
     expect(dates).toHaveLength(length);
-    expect([dates[0], dates.at(-1)]).toEqual([first, last]);
+    expect([dates[0], dates.at(-1)]).toStrictEqual([first, last]);
   });
 
   it("starts weeks on Sunday where the month is written first", () => {
@@ -119,7 +118,7 @@ describe("calendar pages", () => {
 describe("a calendar day", () => {
   it("separates timed tasks from the rest of the day", () => {
     const day = dayOf(having("Bills today", "Call today 2pm for 45m", "Other"));
-    expect(day.allDay.map((task) => task.title)).toEqual(["Bills"]);
+    expect(day.allDay.map((task) => task.title)).toStrictEqual(["Bills"]);
     expect(day.blocks).toMatchObject([
       { task: { title: "Call" }, start: 840, end: 885, lane: 0, lanes: 1 },
     ]);
@@ -136,7 +135,7 @@ describe("a calendar day", () => {
     );
     expect(
       blocks.map(({ task, lane, lanes }) => [task.title, lane, lanes]),
-    ).toEqual([
+    ).toStrictEqual([
       ["A", 0, 2],
       ["B", 1, 2],
       ["C", 1, 2],
@@ -153,7 +152,7 @@ describe("a calendar day", () => {
 describe("the tray", () => {
   it("holds a view's overdue and undated tasks", () => {
     const ws = having("Old 2026-12-10", "Now today", "Someday");
-    expect(trayOf(ws, INBOX_VIEW)).toEqual({
+    expect(trayOf(ws, INBOX_VIEW)).toStrictEqual({
       overdue: ["Old"],
       undated: ["Someday"],
     });
@@ -161,9 +160,9 @@ describe("the tray", () => {
 
   it("offers every undated task in Upcoming, which has none of its own", () => {
     const ws = having("Now today", "Someday");
-    expect(trayOf(ws, { kind: "builtin", id: "upcoming" }).undated).toEqual([
-      "Someday",
-    ]);
+    expect(
+      trayOf(ws, { kind: "builtin", id: "upcoming" }).undated,
+    ).toStrictEqual(["Someday"]);
   });
 });
 
@@ -181,9 +180,9 @@ describe("planning", () => {
 
   it("does nothing when the slot is the same", () => {
     const ws = having("Call today 9am");
-    expect(schedule(ws.context(), ws.task("Call"), "2026-12-17", 540)).toEqual(
-      [],
-    );
+    expect(
+      schedule(ws.context(), ws.task("Call"), "2026-12-17", 540),
+    ).toStrictEqual([]);
   });
 
   it("keeps a repeat, and the task line shows the new time", () => {
@@ -197,7 +196,7 @@ describe("planning", () => {
     const ws = having("Call today 9am");
     ws.run(resize(ws.context(), ws.task("Call"), 52));
     expect(ws.task("Call").durationMinutes).toBe(45);
-    expect(resize(ws.context(), ws.task("Call"), 45)).toEqual([]);
+    expect(resize(ws.context(), ws.task("Call"), 45)).toStrictEqual([]);
     ws.run(resize(ws.context(), ws.task("Call"), -20));
     expect(ws.task("Call").durationMinutes).toBe(15);
   });

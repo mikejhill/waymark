@@ -1,13 +1,12 @@
 /** @file The query language parser: boolean operators over terms, with commas separating lists. */
 
-import { addDays, type PlainDate } from "../dates/index.js";
+import { addDays, type PlainDate } from "../dates/index.ts";
 import {
   parseDateTime,
   splitWords,
   type DateContext,
-} from "../grammar/index.js";
-import { QueryError } from "../shared/errors.js";
-
+} from "../grammar/index.ts";
+import { QueryError } from "../shared/errors.ts";
 import {
   allTerm,
   assignedTerm,
@@ -34,7 +33,7 @@ import {
   uncompletableTerm,
   type DateOp,
   type Term,
-} from "./terms.js";
+} from "./terms.ts";
 
 /** A parsed query expression. */
 export type QueryNode =

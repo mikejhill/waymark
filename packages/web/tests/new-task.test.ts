@@ -1,8 +1,7 @@
 /** @file Tests for a task put together from its line, its fields, and its sub-tasks. */
 
-import { describe, expect, it } from "vitest";
-
 import { parseTaskLine, type Task, type TaskDraft } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addLabel,
@@ -22,9 +21,9 @@ import {
   type Picks,
   type ReadLine,
   type Wording,
-} from "../src/workspace/index.js";
-import { INBOX } from "./fakes.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { INBOX } from "./fakes.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with a project "Home" that has a section "Garden". */
 function home(): Workspace {
@@ -141,7 +140,7 @@ describe("newTaskSoFar", () => {
       projectId: ws.projectId("Home"),
       sectionId: null,
     });
-    expect([...task.labels].sort()).toEqual(["leaves", "yard"]);
+    expect([...task.labels].sort()).toStrictEqual(["leaves", "yard"]);
   });
 
   it("does not assign someone who is not in the project", () => {
@@ -158,7 +157,7 @@ describe("pick", () => {
       priority: 3,
     });
     expect(line.text).toBe("Rake p3 the leaves");
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("writes the value at the end of a line that said nothing of it", () => {
@@ -167,7 +166,7 @@ describe("pick", () => {
       projectId: ws.projectId("Home"),
     });
     expect(line).toMatchObject({ text: "Rake #Home ", written: [5] });
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("takes the words away when the value is taken away", () => {
@@ -237,7 +236,7 @@ describe("pick", () => {
       due: { date: "2026-12-21", time: "09:00" },
       durationMinutes: 30,
     });
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("keeps the project a line named when a section of it is picked", () => {
@@ -246,7 +245,7 @@ describe("pick", () => {
       sectionId: garden(ws),
     });
     expect(line.text).toBe("Rake #Home /Garden ");
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("leaves the section of the project before", () => {
@@ -256,7 +255,7 @@ describe("pick", () => {
       projectId: ws.projectId("Office"),
     });
     expect(line.text.trim()).toBe("Rake #Office");
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("keeps beside the line what no words can say", () => {
@@ -269,7 +268,7 @@ describe("pick", () => {
       const { line, picks } = picked(ws, "Rake", { projectId: id });
       return soFar(ws, read(ws, line, picks), picks).projectId;
     });
-    expect(results).toEqual(twins.map(({ id }) => id));
+    expect(results).toStrictEqual(twins.map(({ id }) => id));
   });
 });
 
@@ -289,7 +288,7 @@ describe("beginLine", () => {
     );
     const { line, picks } = beginLine(reader(ws), given, wordingOf(ws));
     expect(line.text).toBe("today #Home /Garden @chores ");
-    expect(picks).toEqual({});
+    expect(picks).toStrictEqual({});
   });
 
   it("names the Inbox too", () => {
@@ -306,7 +305,7 @@ describe("without", () => {
     const text = "p1 Read Monday Memo @work";
     const { tokens } = ws.draft(text);
     const taken = tokens.filter(({ kind }) => kind !== "due");
-    expect(without({ text, disabled: [8] }, taken)).toEqual({
+    expect(without({ text, disabled: [8] }, taken)).toStrictEqual({
       text: "Read Monday Memo",
       disabled: [5],
       written: [],
@@ -417,7 +416,7 @@ describe("settle", () => {
       13,
     );
     expect(next.text).toBe("Call at 5pm fri w #Home");
-    expect(next.written).toEqual([12]);
+    expect(next.written).toStrictEqual([12]);
     expect(next.text.slice(0, caret)).toBe("Call at 5pm fri w");
   });
 

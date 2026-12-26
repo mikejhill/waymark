@@ -37,28 +37,28 @@ interface Handled {
 /** A browser around the worker: its caches, and a network that can be changed. */
 class Browser {
   readonly files = new Map<string, Response>();
-  network: (path: string) => Promise<Response> = () =>
+  network: (path: string) => Promise<Response> = async () =>
     Promise.reject(new TypeError("offline"));
   readonly #handlers = new Map<string, (event: object) => void>();
 
   constructor() {
     const cache = {
-      match: (request: string | { url: string }) =>
+      match: async (request: string | { url: string }) =>
         Promise.resolve(this.files.get(pathOf(request))?.clone()),
-      put: (request: string, response: Response) => {
+      put: async (request: string, response: Response) => {
         this.files.set(pathOf(request), response);
         return Promise.resolve();
       },
-      keys: () =>
+      keys: async () =>
         Promise.resolve(
           [...this.files.keys()].map((file) => ({ url: `${ORIGIN}${file}` })),
         ),
-      delete: (request: { url: string }) =>
+      delete: async (request: { url: string }) =>
         Promise.resolve(this.files.delete(pathOf(request))),
     };
     let turn = Promise.resolve();
     const locks = {
-      request: (_name: string, work: () => Promise<void>) => {
+      request: async (_name: string, work: () => Promise<void>) => {
         turn = turn.then(work, work);
         return turn;
       },
@@ -68,10 +68,13 @@ class Browser {
         this.#handlers.set(type, handler);
       },
       location: { origin: ORIGIN },
-      skipWaiting: () => Promise.resolve(),
+      skipWaiting: async () => Promise.resolve(),
     };
-    WORKER(self, { open: () => Promise.resolve(cache) }, { locks }, (request) =>
-      this.network(pathOf(request)),
+    WORKER(
+      self,
+      { open: async () => Promise.resolve(cache) },
+      { locks },
+      async (request) => this.network(pathOf(request)),
     );
   }
 
@@ -130,7 +133,7 @@ function serving(
   version: string,
   hasFiles = true,
 ): (path: string) => Promise<Response> {
-  return (file) =>
+  return async (file) =>
     file === "/"
       ? Promise.resolve(new Response(pageOf(version)))
       : hasFiles
@@ -148,9 +151,9 @@ describe("the app on the device", () => {
   });
 
   it("opens without a connection, from the first visit on", async () => {
-    browser.network = () => Promise.reject(new TypeError("offline"));
+    browser.network = async () => Promise.reject(new TypeError("offline"));
     expect(await browser.open()).toBe(pageOf("a"));
-    expect([...browser.files.keys()]).toEqual(["/assets/a.js", "/"]);
+    expect([...browser.files.keys()]).toStrictEqual(["/assets/a.js", "/"]);
   });
 
   it("changes to a new version once all of it is here", async () => {
@@ -161,23 +164,24 @@ describe("the app on the device", () => {
     // A tab may still be opening the version before.
     expect(await browser.script("a")).toBe("script /assets/a.js");
     await browser.open();
-    expect(new Set(browser.files.keys())).toEqual(
+    expect(new Set(browser.files.keys())).toStrictEqual(
       new Set(["/", "/assets/b.js"]),
     );
   });
 
   it("stays when a proxy answers, with an error or a page of its own", async () => {
-    browser.network = () =>
+    browser.network = async () =>
       Promise.resolve(new Response("Bad gateway", { status: 502 }));
     expect(await browser.open()).toBe(pageOf("a"));
-    browser.network = () => Promise.resolve(new Response("Please sign in"));
+    browser.network = async () =>
+      Promise.resolve(new Response("Please sign in"));
     expect(await browser.open()).toBe("Please sign in");
-    browser.network = () => Promise.reject(new TypeError("offline"));
+    browser.network = async () => Promise.reject(new TypeError("offline"));
     expect(await browser.open()).toBe(pageOf("a"));
   });
 
   it("takes no page of a proxy's for a script", async () => {
-    browser.network = (file) =>
+    browser.network = async (file) =>
       Promise.resolve(
         file === "/"
           ? new Response(pageOf("b"))
@@ -197,7 +201,7 @@ describe("the app on the device", () => {
           controller.enqueue(new TextEncoder().encode("<title>"));
         },
       });
-      browser.network = () => Promise.resolve(new Response(stalled));
+      browser.network = async () => Promise.resolve(new Response(stalled));
       const shown = browser.open();
       await vi.advanceTimersByTimeAsync(4000);
       expect(await shown).toBe(pageOf("a"));

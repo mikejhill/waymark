@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
-import type { PushState } from "../push/index.js";
-import { useController } from "./controller.js";
+import type { PushState } from "../push/index.ts";
+import { useController } from "./controller.ts";
 
 const EXPLANATIONS: Readonly<Record<PushState, string>> = {
   on: "Reminders reach this device even when Waymark is closed.",
@@ -61,7 +61,7 @@ export function PushSettings(): ReactElement | null {
       <p className="hint">{EXPLANATIONS[state]}</p>
       <div className="notification-actions">
         {state === "off"
-          ? action("Turn On Notifications", "small", () => push.turnOn())
+          ? action("Turn On Notifications", "small", async () => push.turnOn())
           : null}
         {state === "on" ? (
           <>
@@ -69,7 +69,7 @@ export function PushSettings(): ReactElement | null {
               await push.test();
               return "on";
             })}
-            {action("Turn Off", "quiet small", () => push.turnOff())}
+            {action("Turn Off", "quiet small", async () => push.turnOff())}
           </>
         ) : null}
       </div>

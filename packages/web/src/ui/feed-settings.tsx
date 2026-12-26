@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
-import { CanceledError, useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
+import { CanceledError, useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
 
 /** Make, copy, replace, or turn off the feed link. */
 export function FeedSettings(): ReactElement | null {

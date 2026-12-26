@@ -3,6 +3,8 @@
  * finger. It holds what the buttons for the same thing hold, so nothing is only found here.
  */
 
+import type { Project } from "@waymark/core";
+import { inboxOf, type WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
   useEffect,
@@ -13,16 +15,13 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Project } from "@waymark/core";
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
-
-import { viewOf, type ViewRef } from "../workspace/index.js";
-import { moveInCard } from "./arrows.js";
-import { useController } from "./controller.js";
-import { useDismiss } from "./dismiss.js";
-import { hasMore, MoreItems, type MoreProps } from "./more-items.js";
-import { SectionItems } from "./section-heading.js";
-import { TaskMenu } from "./task-menu.js";
+import { viewOf, type ViewRef } from "../workspace/index.ts";
+import { moveInCard } from "./arrows.ts";
+import { useController } from "./controller.ts";
+import { useDismiss } from "./dismiss.ts";
+import { hasMore, MoreItems, type MoreProps } from "./more-items.tsx";
+import { SectionItems } from "./section-heading.tsx";
+import { TaskMenu } from "./task-menu.tsx";
 
 /** What a menu is for. */
 type Target =

@@ -1,8 +1,7 @@
 /** @file The marks behind a task line: each part it understands is underlined as it is typed (P1). */
 
-import type { ReactElement, Ref } from "react";
-
 import type { LineToken } from "@waymark/core";
+import type { ReactElement, Ref } from "react";
 
 /** The line split into plain text and recognized tokens. */
 function segments(

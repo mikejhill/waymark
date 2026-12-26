@@ -2,12 +2,11 @@
 
 import { randomBytes } from "node:crypto";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SqliteStore, UserRecord } from "../store/index.js";
-
-import { base32, newTotpSecret, stepOf, totpAddress } from "./totp.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
+import type { SqliteStore, UserRecord } from "../store/index.ts";
+import { base32, newTotpSecret, stepOf, totpAddress } from "./totp.ts";
 
 const CODES = 10;
 /** How long someone has for the second step, and how many tries. */

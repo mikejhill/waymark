@@ -2,8 +2,8 @@
 
 import type { ActionContext, Command, WorkspaceState } from "@waymark/sync";
 
-import { paletteOf } from "./palettes.js";
-import { setSetting } from "./settings.js";
+import { paletteOf } from "./palettes.ts";
+import { setSetting } from "./settings.ts";
 
 /** Follow the system, or always light or dark. */
 export type Theme = "system" | "light" | "dark";

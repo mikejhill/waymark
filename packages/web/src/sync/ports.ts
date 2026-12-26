@@ -9,7 +9,7 @@ import type {
 } from "@waymark/core";
 import type { Change, Command } from "@waymark/sync";
 
-import type { LostChange } from "./lost-change.js";
+import type { LostChange } from "./lost-change.ts";
 
 /** The signed-in user. */
 export interface SessionUser {
@@ -181,7 +181,7 @@ export interface ChangeSet {
 }
 
 /** The outcome of one sent command. */
-export interface CommandResult {
+interface CommandResult {
   readonly id: string;
   readonly status: "applied" | "rejected";
   readonly error: string | null;

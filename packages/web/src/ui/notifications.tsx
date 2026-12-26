@@ -1,9 +1,8 @@
 /** @file Reminders that went off and news of what others did: the reminder alert, and the screen that lists them (P6). */
 
-import { useState, type ReactElement } from "react";
-
 import { newsText, type Notification, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useState, type ReactElement } from "react";
 
 import {
   dateTextOf,
@@ -15,10 +14,10 @@ import {
   toggleComplete,
   unreadNotifications,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { InlineInput } from "./inline-input.js";
-import { useSwipeAway } from "./swipe.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
+import { useSwipeAway } from "./swipe.ts";
 
 /** Snooze a notification for a phrase such as `10m` or `tomorrow 9am`. */
 function runSnooze(

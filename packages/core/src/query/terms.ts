@@ -7,8 +7,8 @@ import {
   parseTime,
   type PlainDate,
   type TimeZone,
-} from "../dates/index.js";
-import type { Priority, Project, Section, Task } from "../model/index.js";
+} from "../dates/index.ts";
+import type { Priority, Project, Section, Task } from "../model/index.ts";
 
 /** What evaluation needs besides the task: the current date and the entities tasks refer to by id. */
 export interface QueryContext {

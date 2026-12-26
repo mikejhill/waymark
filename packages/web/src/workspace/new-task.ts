@@ -21,7 +21,7 @@ import {
   type Command,
 } from "@waymark/sync";
 
-import { wordsFor } from "./say.js";
+import { wordsFor } from "./say.ts";
 
 /** Fields picked by hand. One that is not there follows the line, and then the view. */
 export type Picks = {
@@ -263,7 +263,7 @@ export function wordOffsets({
 }
 
 /** What a line says with some fields picked beside it, and the task it makes with them. */
-export interface LineReading {
+interface LineReading {
   readonly tokens: readonly LineToken[];
   readonly task: Task | null;
 }
@@ -487,7 +487,7 @@ export function overridden(
 }
 
 /** A line without some of its parts, each with the space after it, and with what is around them as it was. */
-export function cutOut(
+function cutOut(
   line: LineText,
   tokens: readonly LineToken[],
 ): Required<LineText> {

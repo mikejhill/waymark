@@ -2,7 +2,7 @@
 
 import type { ActionContext, Command, WorkspaceState } from "@waymark/sync";
 
-import { setSetting } from "./settings.js";
+import { setSetting } from "./settings.ts";
 
 /** A part of the sidebar under a heading of its own. */
 export type SidebarPart =

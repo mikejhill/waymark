@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ImapSource } from "../../server/tests/imap-source.js";
-import { SmtpSink } from "../../server/tests/smtp-sink.js";
+import { ImapSource } from "../../server/tests/imap-source.ts";
+import { SmtpSink } from "../../server/tests/smtp-sink.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 process.env["WAYMARK_DATA_DIR"] = mkdtempSync(
@@ -32,4 +32,4 @@ process.env["WAYMARK_IMAP_URL"] = await new ImapSource(() =>
 ).listen();
 process.env["WAYMARK_MAIL_IN"] = "tasks+*@example.com";
 
-await import("../../server/src/main.js");
+await import("../../server/src/main.ts");

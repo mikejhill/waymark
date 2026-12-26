@@ -9,13 +9,13 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import type { Transport } from "../sync/index.js";
-import { paletteOf } from "../workspace/index.js";
-import { problemText } from "./confirm-password.js";
-import { useFocusOnMount } from "./focus.js";
-import { Logo } from "./logo.js";
-import { PASSWORD_HINT, PasswordField } from "./password-field.js";
-import { readLook } from "./theme.js";
+import type { Transport } from "../sync/index.ts";
+import { paletteOf } from "../workspace/index.ts";
+import { problemText } from "./confirm-password.tsx";
+import { useFocusOnMount } from "./focus.ts";
+import { Logo } from "./logo.tsx";
+import { PASSWORD_HINT, PasswordField } from "./password-field.tsx";
+import { readLook } from "./theme.ts";
 
 /** The card that both screens show. */
 function Card(props: {
@@ -76,8 +76,8 @@ export function ForgotScreen(props: {
           setAsked(true);
           setTimeout(() => back.current?.focus(), 0);
         },
-        (problem: unknown) => {
-          setError(problemText(problem));
+        (error_: unknown) => {
+          setError(problemText(error_));
         },
       )
       .finally(() => {
@@ -172,8 +172,8 @@ export function ResetScreen(props: {
     };
   }, []);
   useEffect(() => {
-    transport.resetName(token).then(setName, (problem: unknown) => {
-      setError(problemText(problem));
+    transport.resetName(token).then(setName, (error_: unknown) => {
+      setError(problemText(error_));
       setName(null);
     });
   }, [transport, token]);
@@ -186,8 +186,8 @@ export function ResetScreen(props: {
           onLeave("Your new password is set. Sign in with it.");
         }
       },
-      (problem: unknown) => {
-        setError(problemText(problem));
+      (error_: unknown) => {
+        setError(problemText(error_));
         setBusy(false);
       },
     );

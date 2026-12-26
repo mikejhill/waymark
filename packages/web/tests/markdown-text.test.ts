@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mayHoldMarkdown, plainFirstLine } from "../src/workspace/index.js";
+import { mayHoldMarkdown, plainFirstLine } from "../src/workspace/index.ts";
 
 describe("mayHoldMarkdown", () => {
   it.each([

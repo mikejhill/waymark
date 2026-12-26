@@ -7,15 +7,15 @@ import {
   type QueryContext,
 } from "@waymark/core";
 
-import { membersOf } from "../access.js";
+import { membersOf } from "../access.ts";
 import {
   dateFormatOf,
   dateOrderOf,
   timeZoneOf,
   weekStartOf,
-} from "../settings.js";
-import type { WorkspaceState } from "../state.js";
-import { live, projectNamed } from "./entities.js";
+} from "../settings.ts";
+import type { WorkspaceState } from "../state.ts";
+import { live, projectNamed } from "./entities.ts";
 
 /** The calendar date of a moment where the account is, whatever device it is read on. */
 export function localDate(state: WorkspaceState, at: Date): PlainDate {

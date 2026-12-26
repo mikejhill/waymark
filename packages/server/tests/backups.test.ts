@@ -7,11 +7,11 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BackupService } from "../src/backups/index.js";
-import { DiskBlobs, FileService } from "../src/files/index.js";
-import { ConfigError, loadConfig } from "../src/shared/config.js";
-import { SqliteStore } from "../src/store/index.js";
-import { FakeClock, harness, send, signedIn } from "./harness.js";
+import { BackupService } from "../src/backups/index.ts";
+import { DiskBlobs, FileService } from "../src/files/index.ts";
+import { ConfigError, loadConfig } from "../src/shared/config.ts";
+import { SqliteStore } from "../src/store/index.ts";
+import { FakeClock, harness, send, signedIn } from "./harness.ts";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -124,11 +124,11 @@ describe("backups", () => {
       await backups.make();
     }
     const { backups: list } = await backups.report();
-    expect(list.map(({ at }) => at.slice(0, 10))).toEqual([
+    expect(list.map(({ at }) => at.slice(0, 10))).toStrictEqual([
       "2026-12-19",
       "2026-12-18",
     ]);
-    expect(await readdir(path.join(dir, "files"))).toEqual([kept]);
+    expect(await readdir(path.join(dir, "files"))).toStrictEqual([kept]);
   });
 
   it("clear up after one that was interrupted, and leave other files alone", async () => {
@@ -144,8 +144,8 @@ describe("backups", () => {
     await backups.make();
     const names = await readdir(dir);
     expect(names).not.toContain(left);
-    expect(names).toEqual(expect.arrayContaining(mine.slice(0, 2)));
-    expect(await readdir(path.join(dir, "files"))).toEqual(["map.png"]);
+    expect(names).toStrictEqual(expect.arrayContaining(mine.slice(0, 2)));
+    expect(await readdir(path.join(dir, "files"))).toStrictEqual(["map.png"]);
   });
 
   it("say which files the server had lost, until it no longer wants them", async () => {
@@ -154,7 +154,7 @@ describe("backups", () => {
     const lost = await attach("lost");
     await rm(path.join(root, "data", "files", lost));
     const made = await backups.make();
-    expect(disk.lost).toEqual([lost]);
+    expect(disk.lost).toStrictEqual([lost]);
     expect(await backups.report()).toMatchObject({
       missing: 1,
       problem: null,
@@ -202,7 +202,7 @@ describe("backups", () => {
     );
     expect(await off.check()).toBeNull();
     expect(await off.report()).toMatchObject({ keep: 0, backups: [] });
-    expect(() => off.make()).toThrow("turned off");
+    await expect(off.make()).rejects.toThrow("turned off");
   });
 });
 
@@ -234,7 +234,7 @@ describe("the backups API", () => {
 describe("backup settings", () => {
   it("default to a week in the data folder", () => {
     const root = path.resolve("/srv");
-    expect(loadConfig({}, root).backups).toEqual({
+    expect(loadConfig({}, root).backups).toStrictEqual({
       dir: path.join(root, "data", "backups"),
       keep: 7,
     });
@@ -243,7 +243,7 @@ describe("backup settings", () => {
         { WAYMARK_BACKUP_DIR: "other", WAYMARK_BACKUP_KEEP: "0" },
         root,
       ).backups,
-    ).toEqual({ dir: path.join(root, "other"), keep: 0 });
+    ).toStrictEqual({ dir: path.join(root, "other"), keep: 0 });
   });
 
   it.each(["-1", "many", "1.5"])("turn down %j", (keep) => {

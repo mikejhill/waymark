@@ -68,6 +68,7 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run boundaries
+      - run: pnpm run unused
 
   test:
     name: Unit and integration tests

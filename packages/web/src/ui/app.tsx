@@ -1,5 +1,6 @@
 /** @file The app shell: find the session, show setup or sign in, then run the workspace for that user. */
 
+import type { Attachment, HistoryFilter, Role } from "@waymark/core";
 import {
   useCallback,
   useEffect,
@@ -9,9 +10,7 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Attachment, HistoryFilter, Role } from "@waymark/core";
-
-import { PushDevice } from "../push/index.js";
+import { PushDevice } from "../push/index.ts";
 import {
   findSession,
   newId,
@@ -25,13 +24,13 @@ import {
   type TokenAccess,
   type UserMemory,
   type WebhookAction,
-} from "../sync/index.js";
-import { AuthScreen } from "./auth-screen.js";
-import { CodeScreen } from "./code-screen.js";
-import { ForgotScreen, ResetScreen } from "./later-panes.js";
-import { WorkspaceScreen } from "./workspace-screen.js";
-import { forgetRecents } from "./recents.js";
-import { EngineContext, useSyncStatus } from "./workspace-store.js";
+} from "../sync/index.ts";
+import { AuthScreen } from "./auth-screen.tsx";
+import { CodeScreen } from "./code-screen.tsx";
+import { ForgotScreen, ResetScreen } from "./later-panes.tsx";
+import { forgetRecents } from "./recents.ts";
+import { WorkspaceScreen } from "./workspace-screen.tsx";
+import { EngineContext, useSyncStatus } from "./workspace-store.ts";
 
 /** App settings: the collaborators the browser provides. */
 export interface AppProps {
@@ -255,7 +254,7 @@ export function App(props: AppProps): ReactElement {
       return (
         <ForgotScreen
           byEmail={resetsByEmail}
-          ask={(name) => transport.askForReset(name)}
+          ask={async (name) => transport.askForReset(name)}
           onBack={() => {
             setPhase({ kind: "signIn" });
           }}
@@ -278,7 +277,7 @@ export function App(props: AppProps): ReactElement {
     case "code":
       return (
         <CodeScreen
-          onSubmit={(code) => answer(phase.challenge, code)}
+          onSubmit={async (code) => answer(phase.challenge, code)}
           onBack={() => {
             setPhase({ kind: "signIn" });
           }}
@@ -344,41 +343,43 @@ function SignedIn(
   }, [push]);
 
   const upload = useCallback(
-    (file: File): Promise<Attachment> => transport.upload(file, file.name),
+    async (file: File): Promise<Attachment> =>
+      transport.upload(file, file.name),
     [transport],
   );
 
   const mail = useMemo(
     () => ({
-      configured: () => transport.mailConfigured(),
-      test: () => transport.mailTest(),
+      configured: async () => transport.mailConfigured(),
+      test: async () => transport.mailTest(),
     }),
     [transport],
   );
   const feed = useMemo(
     () => ({
-      active: () => transport.feedActive(),
-      create: () => transport.feedCreate(),
-      remove: () => transport.feedRemove(),
+      active: async () => transport.feedActive(),
+      create: async () => transport.feedCreate(),
+      remove: async () => transport.feedRemove(),
     }),
     [transport],
   );
 
   const tokens = useMemo(
     () => ({
-      list: () => transport.tokens(),
-      create: (name: string, access: TokenAccess, days: number | null) =>
+      list: async () => transport.tokens(),
+      create: async (name: string, access: TokenAccess, days: number | null) =>
         transport.createToken(name, access, days),
-      revoke: (id: string) => transport.revokeToken(id),
+      revoke: async (id: string) => transport.revokeToken(id),
     }),
     [transport],
   );
 
   const mailIn = useMemo(
     () => ({
-      list: () => transport.mailAddresses(),
-      create: (projectId: string) => transport.createMailAddress(projectId),
-      remove: (address: string) => transport.removeMailAddress(address),
+      list: async () => transport.mailAddresses(),
+      create: async (projectId: string) =>
+        transport.createMailAddress(projectId),
+      remove: async (address: string) => transport.removeMailAddress(address),
       check: async () => {
         await transport.checkMail();
         await engine.sync();
@@ -388,50 +389,53 @@ function SignedIn(
   );
   const webhooks = useMemo(
     () => ({
-      list: () => transport.webhooks(),
-      create: (url: string, topics: readonly string[]) =>
+      list: async () => transport.webhooks(),
+      create: async (url: string, topics: readonly string[]) =>
         transport.createWebhook(url, topics),
-      act: (id: string, action: WebhookAction) =>
+      act: async (id: string, action: WebhookAction) =>
         transport.webhookAction(id, action),
     }),
     [transport],
   );
 
   const history = useCallback(
-    (filter: HistoryFilter) => transport.history(filter),
+    async (filter: HistoryFilter) => transport.history(filter),
     [transport],
   );
 
-  const completions = useCallback(() => transport.completions(), [transport]);
+  const completions = useCallback(
+    async () => transport.completions(),
+    [transport],
+  );
 
   const security = useMemo(
     () => ({
-      report: () => transport.security(),
-      confirm: (password: string) => transport.confirmPassword(password),
-      changePassword: (current: string, next: string) =>
+      report: async () => transport.security(),
+      confirm: async (password: string) => transport.confirmPassword(password),
+      changePassword: async (current: string, next: string) =>
         transport.changePassword(current, next),
-      startTwoStep: () => transport.startTwoStep(),
-      turnOnTwoStep: (code: string) => transport.turnOnTwoStep(code),
-      renewRecoveryCodes: () => transport.renewRecoveryCodes(),
-      turnOffTwoStep: () => transport.turnOffTwoStep(),
-      proposeRecoveryEmail: (address: string) =>
+      startTwoStep: async () => transport.startTwoStep(),
+      turnOnTwoStep: async (code: string) => transport.turnOnTwoStep(code),
+      renewRecoveryCodes: async () => transport.renewRecoveryCodes(),
+      turnOffTwoStep: async () => transport.turnOffTwoStep(),
+      proposeRecoveryEmail: async (address: string) =>
         transport.proposeRecoveryEmail(address),
-      acceptRecoveryEmail: (code: string) =>
+      acceptRecoveryEmail: async (code: string) =>
         transport.acceptRecoveryEmail(code),
-      removeRecoveryEmail: () => transport.removeRecoveryEmail(),
-      endSession: (id: string) => transport.endSession(id),
-      endOthers: () => transport.endOtherSessions(),
+      removeRecoveryEmail: async () => transport.removeRecoveryEmail(),
+      endSession: async (id: string) => transport.endSession(id),
+      endOthers: async () => transport.endOtherSessions(),
     }),
     [transport],
   );
 
   const people = useMemo(
     () => ({
-      list: () => transport.people(),
-      invite: () => transport.invite(),
-      turnOffTwoStep: (id: string) => transport.turnOffTwoStepFor(id),
-      makeReset: (id: string) => transport.makeReset(id),
-      remove: (id: string) => transport.removePerson(id),
+      list: async () => transport.people(),
+      invite: async () => transport.invite(),
+      turnOffTwoStep: async (id: string) => transport.turnOffTwoStepFor(id),
+      makeReset: async (id: string) => transport.makeReset(id),
+      remove: async (id: string) => transport.removePerson(id),
     }),
     [transport],
   );
@@ -444,11 +448,11 @@ function SignedIn(
       await engine.sync();
     };
     return {
-      add: (projectId: string, userId: string, role: Role) =>
+      add: async (projectId: string, userId: string, role: Role) =>
         synced(transport.addMember(projectId, userId, role)),
-      setRole: (projectId: string, userId: string, role: Role) =>
+      setRole: async (projectId: string, userId: string, role: Role) =>
         synced(transport.setRole(projectId, userId, role)),
-      remove: (projectId: string, userId: string) =>
+      remove: async (projectId: string, userId: string) =>
         synced(transport.removeMember(projectId, userId)),
     };
   }, [transport, engine]);
@@ -462,8 +466,8 @@ function SignedIn(
         await engine.sync();
         return added;
       },
-      backups: () => transport.backups(),
-      makeBackup: () => transport.makeBackup(),
+      backups: async () => transport.backups(),
+      makeBackup: async () => transport.makeBackup(),
     }),
     [transport, engine],
   );

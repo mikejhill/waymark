@@ -7,11 +7,11 @@ import {
   type Task,
 } from "@waymark/core";
 
-import { ARCHIVE_VERSION, archiveSchema, type Archive } from "../archive.js";
-import { inPieces } from "../pieces.js";
-import { MAX_COMMENT } from "../schemas.js";
-import { MAX_TASK_DEPTH } from "../validate.js";
-import { below, type ForeignList, type ForeignTask } from "./list.js";
+import { ARCHIVE_VERSION, archiveSchema, type Archive } from "../archive.ts";
+import { inPieces } from "../pieces.ts";
+import { MAX_COMMENT } from "../schemas.ts";
+import { MAX_TASK_DEPTH } from "../validate.ts";
+import { below, type ForeignList, type ForeignTask } from "./list.ts";
 
 const MAX_NAME = 120;
 const MAX_TITLE = 500;

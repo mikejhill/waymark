@@ -1,9 +1,8 @@
 /** @file The menu of a task, or of all the selected ones: what is done to it most, without opening it. */
 
-import { useState, type ReactElement } from "react";
-
 import { addDays, formatIsoDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useState, type ReactElement } from "react";
 
 import {
   acceptsTasks,
@@ -24,9 +23,9 @@ import {
   type ActionContext,
   type BulkResult,
   type DateChange,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { PickList } from "./pick-list.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { PickList } from "./pick-list.tsx";
 
 /** Menu settings. */
 interface TaskMenuProps {

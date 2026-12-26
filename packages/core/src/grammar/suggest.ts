@@ -4,8 +4,8 @@ import {
   parseTaskLine,
   type LineContext,
   type LineToken,
-} from "./task-line.js";
-import { splitWords, type Word } from "./words.js";
+} from "./task-line.ts";
+import { splitWords, type Word } from "./words.ts";
 
 /** The parts of a line that are names someone can pick. */
 export type SuggestedKind = "project" | "section" | "label" | "assignee";

@@ -1,13 +1,12 @@
 /** @file Picking labels: press those there are, or type one to find or make it. */
 
-import type { ReactElement } from "react";
-
 import { compareKeys } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
-import { labelName } from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { PickList } from "./pick-list.js";
+import { labelName } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { PickList } from "./pick-list.tsx";
 
 /** The names of the labels, in the account's order. */
 function labelNames(state: WorkspaceState): string[] {

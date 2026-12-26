@@ -16,8 +16,8 @@ import {
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import { assigneeName } from "./people.js";
-import { dateTextOf } from "./date-text.js";
+import { dateTextOf } from "./date-text.ts";
+import { assigneeName } from "./people.ts";
 import {
   isRecord,
   newestFirst,
@@ -26,7 +26,7 @@ import {
   type TaskGroup,
   type TaskNode,
   type ViewRef,
-} from "./views.js";
+} from "./views.ts";
 
 /** The display options a view can save. */
 export interface DisplayOptions {

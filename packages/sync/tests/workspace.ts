@@ -11,8 +11,8 @@ import {
   type AddDefaults,
   type Command,
   type WorkspaceState,
-} from "../src/index.js";
-import { project } from "./fixtures.js";
+} from "../src/index.ts";
+import { project } from "./fixtures.ts";
 
 /** Thursday morning on the device. */
 const NOW = new Date(2026, 11, 17, 9, 0);

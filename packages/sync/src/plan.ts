@@ -2,8 +2,8 @@
 
 import { compareKeys, formatIsoDate, type Task } from "@waymark/core";
 
-import { localDate } from "./actions/context.js";
-import type { WorkspaceState } from "./state.js";
+import { localDate } from "./actions/context.ts";
+import type { WorkspaceState } from "./state.ts";
 
 /** The tasks a day starts with. */
 export interface DailyPlan {

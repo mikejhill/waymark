@@ -8,7 +8,7 @@ import {
   type Command,
 } from "@waymark/sync";
 
-import { inOrder } from "./ordering.js";
+import { inOrder } from "./ordering.ts";
 
 /** Commands putting a section right before or after another of its project. */
 export function placeSection(

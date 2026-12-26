@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mentionsIn, newsText, type Notification } from "../../src/index.js";
+import { mentionsIn, newsText, type Notification } from "../../src/index.ts";
 
 const PEOPLE = ["Ana", "Ana Lu", "Bo"];
 
@@ -15,17 +15,19 @@ describe("mentions", () => {
     ["1+Bo, a+Bo, ++Bo", []],
     ["No one", []],
   ])("finds the people in %j", (text, names) => {
-    expect(mentionsIn(text, PEOPLE).map(({ name }) => name)).toEqual(names);
+    expect(mentionsIn(text, PEOPLE).map(({ name }) => name)).toStrictEqual(
+      names,
+    );
   });
 
   it("says where each name is, with its plus sign", () => {
-    expect(mentionsIn("Hi +Bo!", PEOPLE)).toEqual([
+    expect(mentionsIn("Hi +Bo!", PEOPLE)).toStrictEqual([
       { name: "Bo", start: 3, end: 6 },
     ]);
   });
 
   it("finds nobody by an empty name", () => {
-    expect(mentionsIn("a + b", [""])).toEqual([]);
+    expect(mentionsIn("a + b", [""])).toStrictEqual([]);
   });
 });
 

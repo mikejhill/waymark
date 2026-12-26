@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { releasesOf } from "../src/workspace/index.js";
+import { releasesOf } from "../src/workspace/index.ts";
 
 const CHANGELOG = `# Changelog
 
@@ -27,7 +27,7 @@ const CHANGELOG = `# Changelog
 
 describe("releasesOf", () => {
   it("reads each version, its day, and its changes without their links", () => {
-    expect(releasesOf(CHANGELOG)).toEqual([
+    expect(releasesOf(CHANGELOG)).toStrictEqual([
       {
         version: "1.2.0",
         date: "2026-12-22",
@@ -48,6 +48,6 @@ describe("releasesOf", () => {
   });
 
   it("finds nothing in a file without versions", () => {
-    expect(releasesOf("# Changelog")).toEqual([]);
+    expect(releasesOf("# Changelog")).toStrictEqual([]);
   });
 });

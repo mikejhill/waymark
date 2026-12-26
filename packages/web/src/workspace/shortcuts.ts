@@ -1,6 +1,6 @@
 /** @file The keyboard map: one place that lists every shortcut and what it does (P5). */
 
-import type { TaskField } from "./field-help.js";
+import type { TaskField } from "./field-help.ts";
 
 /** A field of a task that a key goes to. */
 export type KeyedField = Exclude<
@@ -45,7 +45,7 @@ export type ShortcutAction =
   | "notifications";
 
 /** One shortcut, as it is listed. */
-export interface Shortcut {
+interface Shortcut {
   readonly keys: string;
   readonly description: string;
 }

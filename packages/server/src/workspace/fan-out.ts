@@ -31,7 +31,7 @@ function startOf(
 }
 
 /** An entity of a shared space as one member's copy holds it; null when there is nothing to copy. */
-export function copyFor(
+function copyFor(
   own: WorkspaceState,
   source: WorkspaceState,
   kind: EntityKind,

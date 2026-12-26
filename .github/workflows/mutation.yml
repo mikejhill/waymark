@@ -89,7 +89,7 @@ jobs:
           done
           floor=$(cat .mutation-floor)
           [[ "$floor" =~ ^[0-9]{1,2}$ ]] || { echo "::error::.mutation-floor must hold one whole number below 100"; exit 1; }
-          if [ "$IS_COMPLETE" != true ] || ! score=$(node scripts/mutation-score.mjs); then score=; verdict=incomplete
+          if [ "$IS_COMPLETE" != true ] || ! score=$(node scripts/mutation-score.ts); then score=; verdict=incomplete
           elif awk -v s="$score" -v f="$floor" 'BEGIN { exit !(s >= f) }'; then verdict=pass
           else verdict=below; fi
           { echo "verdict=$verdict"; echo "score=$score"; echo "floor=$floor"; } >> "$GITHUB_OUTPUT"

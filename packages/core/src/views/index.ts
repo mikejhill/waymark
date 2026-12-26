@@ -4,5 +4,5 @@ export {
   BUILTIN_VIEWS,
   type BuiltinView,
   type BuiltinViewId,
-} from "./builtin.js";
-export { sortTasks, type SortMode } from "./sort.js";
+} from "./builtin.ts";
+export { sortTasks, type SortMode } from "./sort.ts";

@@ -3,7 +3,7 @@
 import { compareKeys, type Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { ViewRef } from "./views.js";
+import type { ViewRef } from "./views.ts";
 
 /** A place in the sidebar: where it goes and what it is called. */
 export interface Place {

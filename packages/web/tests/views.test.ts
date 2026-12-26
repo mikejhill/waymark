@@ -19,8 +19,8 @@ import {
   viewOf,
   type ResolvedView,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** Group titles with their task titles. */
 function outline(view: ResolvedView): [string | null, string[]][] {
@@ -56,7 +56,7 @@ describe("resolveView", () => {
       { kind: "builtin", id: "today" },
       ws.now,
     );
-    expect(outline(view)).toEqual([
+    expect(outline(view)).toStrictEqual([
       ["Overdue", ["Pay bill"]],
       ["Today · Thurs, Dec 17", ["Call bank", "Email boss"]],
     ]);
@@ -69,7 +69,7 @@ describe("resolveView", () => {
     ws.run(addTask(ws.context(), ws.draft("Now today"), NO_DEFAULTS));
     expect(
       outline(resolveView(ws.state, { kind: "builtin", id: "today" }, ws.now)),
-    ).toEqual([[null, ["Now"]]]);
+    ).toStrictEqual([[null, ["Now"]]]);
   });
 
   it("groups Upcoming by day after an Overdue group", () => {
@@ -79,7 +79,7 @@ describe("resolveView", () => {
       { kind: "builtin", id: "upcoming" },
       ws.now,
     );
-    expect(outline(view).map(([title]) => title)).toEqual([
+    expect(outline(view).map(([title]) => title)).toStrictEqual([
       "Overdue",
       "Today · Thurs, Dec 17",
       "Tomorrow · Fri, Dec 18",
@@ -90,7 +90,7 @@ describe("resolveView", () => {
     const ws = seeded();
     const ref = { kind: "builtin", id: "everything" } as const;
     const { groups, count } = resolveView(ws.state, ref, ws.now);
-    expect(groups.map(({ title }) => title)).toEqual([
+    expect(groups.map(({ title }) => title)).toStrictEqual([
       "Inbox",
       "Home",
       "Garden",
@@ -125,13 +125,15 @@ describe("resolveView", () => {
       { kind: "project", id: ws.projectId("Home") },
       ws.now,
     );
-    expect(outline(view)).toEqual([
+    expect(outline(view)).toStrictEqual([
       [null, ["Buy paint"]],
       ["Garden", ["Weed beds", "Buy seeds"]],
     ]);
-    expect(view.groups[1]?.nodes.map((node) => node.depth)).toEqual([0, 1]);
+    expect(view.groups[1]?.nodes.map((node) => node.depth)).toStrictEqual([
+      0, 1,
+    ]);
     // A count is of tasks, not of the parts of one.
-    expect(view.groups.map(topCount)).toEqual([1, 1]);
+    expect(view.groups.map(topCount)).toStrictEqual([1, 1]);
     expect(view.count).toBe(2);
     expect(view.query).toBe("#Home");
   });
@@ -150,8 +152,8 @@ describe("resolveView", () => {
       { kind: "label", name: "outside" },
       ws.now,
     );
-    expect(outline(view)).toEqual([[null, ["Weed beds"]]]);
-    expect(view.defaults.labels).toEqual(["outside"]);
+    expect(outline(view)).toStrictEqual([[null, ["Weed beds"]]]);
+    expect(view.defaults.labels).toStrictEqual(["outside"]);
   });
 
   it("runs saved and ad hoc queries, one group per comma-separated list", () => {
@@ -160,13 +162,13 @@ describe("resolveView", () => {
     const savedId = [...ws.state.view.values()][0]?.id ?? "";
     expect(
       outline(resolveView(ws.state, { kind: "saved", id: savedId }, ws.now)),
-    ).toEqual([[null, ["Call bank"]]]);
+    ).toStrictEqual([[null, ["Call bank"]]]);
     const lists = resolveView(
       ws.state,
       { kind: "query", query: "p1, #Home" },
       ws.now,
     );
-    expect(outline(lists)).toEqual([
+    expect(outline(lists)).toStrictEqual([
       ["p1", ["Call bank"]],
       ["#Home", ["Buy paint", "Weed beds"]],
     ]);
@@ -197,7 +199,7 @@ describe("resolveView", () => {
     );
     expect(today.count).toBe(1);
     const trashView = resolveView(ws.state, { kind: "trash" }, ws.now);
-    expect(outline(trashView)).toEqual([[null, ["Email boss"]]]);
+    expect(outline(trashView)).toStrictEqual([[null, ["Email boss"]]]);
   });
 });
 
@@ -210,7 +212,7 @@ describe("an archived project", () => {
     expect(takesTasks(ws.state, ref, before)).toBe(true);
     ws.run(setArchived(ws.context(), id, true));
     const after = resolveView(ws.state, ref, ws.now);
-    expect(outline(after)).toEqual(outline(before));
+    expect(outline(after)).toStrictEqual(outline(before));
     expect(takesTasks(ws.state, ref, after)).toBe(false);
     const everywhere = resolveView(
       ws.state,
@@ -234,14 +236,14 @@ describe("findTasks", () => {
     }
     const titles = (typed: string, limit = 8): string[] =>
       findTasks(ws.state, typed, limit).map((task) => task.title);
-    expect(titles("paint the door")).toEqual([
+    expect(titles("paint the door")).toStrictEqual([
       "Paint the door",
       "Buy paint for the door",
       "Unpaint the door",
     ]);
-    expect(titles("DOOR buy")).toEqual(["Buy paint for the door"]);
+    expect(titles("DOOR buy")).toStrictEqual(["Buy paint for the door"]);
     expect(titles("paint", 1)).toHaveLength(1);
-    expect(titles("  ")).toEqual([]);
+    expect(titles("  ")).toStrictEqual([]);
   });
 });
 
@@ -254,13 +256,13 @@ describe("addresses", () => {
       { kind: "help", part: "keys" },
     ];
     for (const ref of refs) {
-      expect(viewOf(hashOf(ref))).toEqual(ref);
+      expect(viewOf(hashOf(ref))).toStrictEqual(ref);
     }
-    expect(viewOf("#/integrations")).toEqual({
+    expect(viewOf("#/integrations")).toStrictEqual({
       kind: "settings",
       section: "integrations",
     });
-    expect(viewOf("#/settings/nothing")).toEqual({
+    expect(viewOf("#/settings/nothing")).toStrictEqual({
       kind: "settings",
       section: "general",
     });

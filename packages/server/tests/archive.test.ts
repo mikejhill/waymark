@@ -4,8 +4,8 @@ import type { Comment, Task } from "@waymark/core";
 import type { Change, Command, WorkspaceState } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
-import { readZip, writeZip, type ZipEntry } from "../src/archive/zip.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
+import { readZip, writeZip, type ZipEntry } from "../src/archive/zip.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
 
 const AT = "2026-12-17T09:00:00.000Z";
 const BASE = { createdAt: AT, updatedAt: AT, deletedAt: null };
@@ -58,7 +58,7 @@ function inbox(h: Harness): string {
 /** Run commands that must all apply. */
 function run(h: Harness, commands: readonly Command[]): void {
   for (const { status, error } of h.workspace.apply(me(h), commands)) {
-    expect([status, error]).toEqual(["applied", null]);
+    expect([status, error]).toStrictEqual(["applied", null]);
   }
 }
 
@@ -166,7 +166,7 @@ async function download(h: Harness, cookie: string): Promise<Uint8Array> {
 }
 
 /** Upload a file to import. */
-function upload(
+async function upload(
   h: Harness,
   cookie: string,
   bytes: Uint8Array,
@@ -200,7 +200,7 @@ async function zip(entries: readonly ZipEntry[]): Promise<Uint8Array> {
 }
 
 /** A ZIP holding only a document. */
-function zipOf(document: unknown): Promise<Uint8Array> {
+async function zipOf(document: unknown): Promise<Uint8Array> {
   return zip([
     { name: "waymark.json", bytes: Buffer.from(JSON.stringify(document)) },
   ]);
@@ -238,7 +238,7 @@ describe("exporting", () => {
       user: { name: "Mika" },
       completions: [{ day: "2026-12-17", projectId: "trip", count: 1 }],
     });
-    expect(document["history"]).not.toEqual([]);
+    expect(document["history"]).not.toStrictEqual([]);
     const [, name = ""] = [...files.keys()];
     expect(name).toMatch(/^files\/[^/]+\/map_ north\.txt$/);
     expect(Buffer.from(files.get(name)?.(MB) ?? []).toString()).toBe(
@@ -261,7 +261,7 @@ describe("importing", () => {
     const cookie = await signedIn(h);
     const response = await upload(h, cookie, bytes);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
+    expect(await response.json()).toStrictEqual({
       projects: 1,
       tasks: 3,
       comments: 1,
@@ -294,7 +294,7 @@ describe("importing", () => {
     expect(comment).toMatchObject({ taskId: pack.id, authorId: me(h) });
     const stored = await h.files.open(me(h), comment?.attachments[0]?.id ?? "");
     expect(Buffer.from(stored.bytes).toString()).toBe("Turn left");
-    expect(h.store.completionTallies(me(h))).toEqual([
+    expect(h.store.completionTallies(me(h))).toStrictEqual([
       { day: "2026-12-17", projectId: trip.id, count: 1 },
     ]);
   });
@@ -308,7 +308,7 @@ describe("importing", () => {
     const after = h.workspace.state(me(h));
     for (const kind of ["project", "section", "label", "task"] as const) {
       for (const [id, entity] of before[kind]) {
-        expect(after[kind].get(id)).toEqual(entity);
+        expect(after[kind].get(id)).toStrictEqual(entity);
       }
     }
     expect(after.label.size).toBe(1);
@@ -351,11 +351,11 @@ describe("importing", () => {
   it.each([
     [
       "something that is not a ZIP",
-      () => Promise.resolve(Buffer.from("hello")),
+      async () => Promise.resolve(Buffer.from("hello")),
     ],
-    ["nothing", () => Promise.resolve(new Uint8Array())],
-    ["a ZIP of something else", () => zip([])],
-    ["another JSON file", () => zipOf({ name: "other" })],
+    ["nothing", async () => Promise.resolve(new Uint8Array())],
+    ["a ZIP of something else", async () => zip([])],
+    ["another JSON file", async () => zipOf({ name: "other" })],
   ])("turns down %s", async (_, file) => {
     const h = harness();
     const cookie = await signedIn(h);
@@ -401,7 +401,7 @@ describe("ZIP files", () => {
     const read = readZip(await zip(entries));
     expect(
       [...read].map(([name, bytes]) => [name, Buffer.from(bytes(MB))]),
-    ).toEqual(entries.map(({ name, bytes }) => [name, bytes]));
+    ).toStrictEqual(entries.map(({ name, bytes }) => [name, bytes]));
   });
 
   it("are turned down when damaged, or when a file is larger than allowed", async () => {
@@ -428,7 +428,7 @@ describe("ZIP files", () => {
         name,
         String.fromCharCode(...bytes(MB)),
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       ["a/b.csv", "1"],
       ["a/b (2).csv", "2"],
       ["a/b (3).csv", "3"],
@@ -456,7 +456,7 @@ describe("files from other task managers", () => {
     const h = harness();
     const cookie = await signedIn(h);
     const alone = await upload(h, cookie, csv("Knit"), "Winter plans.csv");
-    expect(await alone.json()).toEqual({
+    expect(await alone.json()).toStrictEqual({
       projects: 1,
       tasks: 1,
       comments: 0,
@@ -487,11 +487,9 @@ describe("files from other task managers", () => {
       ],
     });
     const state = h.workspace.state(me(h));
-    expect([...state.project.values()].map(({ name }) => name).sort()).toEqual([
-      "Inbox",
-      "Summer",
-      "Winter plans",
-    ]);
+    expect(
+      [...state.project.values()].map(({ name }) => name).sort(),
+    ).toStrictEqual(["Inbox", "Summer", "Winter plans"]);
     const mend = [...state.task.values()].find(({ title }) => title === "Mend");
     expect(mend?.projectId).toBe(inbox(h));
   });

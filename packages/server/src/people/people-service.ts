@@ -1,12 +1,12 @@
 /** @file The people on this server: who they are, inviting more, and removing one. */
 
-import type { FileService } from "../files/index.js";
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SharingService } from "../sharing/index.js";
-import type { SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { FileService } from "../files/index.ts";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
+import type { SharingService } from "../sharing/index.ts";
+import type { SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
 
 /** How long an invite can be used. */
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;

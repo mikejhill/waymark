@@ -1,8 +1,7 @@
 /** @file Tests for picking how a task repeats, and how each repeat reads. */
 
-import { describe, expect, it } from "vitest";
-
 import { parseIsoDate, type Due, type RecurrenceRule } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addTask,
@@ -18,8 +17,8 @@ import {
   sameRepeat,
   usualRepeats,
   withFrequency,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 const TODAY = { year: 2026, month: 12, day: 18 };
 const FRIDAY = "2026-12-18";
@@ -61,7 +60,7 @@ describe("repeatText", () => {
 
 describe("usualRepeats", () => {
   it("falls on the day the task is on", () => {
-    expect(usualRepeats(FRIDAY).map(text)).toEqual([
+    expect(usualRepeats(FRIDAY).map(text)).toStrictEqual([
       "every day",
       "every weekday",
       "every week on Friday",
@@ -106,7 +105,7 @@ describe("repeating", () => {
     const friday = withFrequency(null, "week", FRIDAY);
     const mondays = { ...friday, weekdays: [1], until: "2026-12-19" } as const;
     expect(everFalls(mondays, FRIDAY)).toBe(false);
-    expect(repeating(on(FRIDAY), mondays, TODAY)).toEqual(on(FRIDAY));
+    expect(repeating(on(FRIDAY), mondays, TODAY)).toStrictEqual(on(FRIDAY));
     expect(everFalls({ ...mondays, until: "2026-12-21" }, FRIDAY)).toBe(true);
   });
 
@@ -126,7 +125,7 @@ describe("repeating", () => {
         rule: { ...daily, until: day },
         today: TODAY,
       });
-    expect(until("2031-01-10")).toEqual({
+    expect(until("2031-01-10")).toStrictEqual({
       ok: false,
       error: "The repeat would end before the date of 1 task.",
     });
@@ -154,7 +153,7 @@ describe("a rule of one's own", () => {
 
   it("offers the fifth weekday of a month as the last", () => {
     const [, weekday] = monthlyChoices(parseIsoDate("2026-12-30"));
-    expect(weekday?.nthWeekday).toEqual({ n: -1, weekday: 3 });
+    expect(weekday?.nthWeekday).toStrictEqual({ n: -1, weekday: 3 });
   });
 
   it("cannot end before it starts", () => {

@@ -2,19 +2,19 @@
 
 import "./lesser-panes.css";
 
-export { ChangesPane } from "./changes-pane.js";
-export { Comments } from "./comments.js";
-export { FeedSettings } from "./feed-settings.js";
-export { ForgotScreen, ResetScreen } from "./reset-screens.js";
-export { HelpPane } from "./help-pane.js";
-export { HistoryPane } from "./history-pane.js";
-export { FromTemplate, ListItems } from "./list-menu.js";
-export { ListText } from "./list-text.js";
-export { ManagePane } from "./manage-pane.js";
-export { ProgressPane } from "./progress-pane.js";
-export { RepeatField } from "./repeat-field.js";
-export { SettingsPane } from "./settings-pane.js";
-export { TemplatesPane } from "./templates-pane.js";
-export { Markdown } from "./markdown.js";
-export { TaskTable } from "./task-table.js";
-export { TrashedThings } from "./trashed-things.js";
+export { ChangesPane } from "./changes-pane.tsx";
+export { Comments } from "./comments.tsx";
+export { FeedSettings } from "./feed-settings.tsx";
+export { ForgotScreen, ResetScreen } from "./reset-screens.tsx";
+export { HelpPane } from "./help-pane.tsx";
+export { HistoryPane } from "./history-pane.tsx";
+export { FromTemplate, ListItems } from "./list-menu.tsx";
+export { ListText } from "./list-text.tsx";
+export { ManagePane } from "./manage-pane.tsx";
+export { ProgressPane } from "./progress-pane.tsx";
+export { RepeatField } from "./repeat-field.tsx";
+export { SettingsPane } from "./settings-pane.tsx";
+export { TemplatesPane } from "./templates-pane.tsx";
+export { Markdown } from "./markdown.tsx";
+export { TaskTable } from "./task-table.tsx";
+export { TrashedThings } from "./trashed-things.tsx";

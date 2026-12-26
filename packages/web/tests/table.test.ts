@@ -1,8 +1,7 @@
 /** @file Tests for the table layout's columns. */
 
-import { describe, expect, it } from "vitest";
-
 import { COLUMNS } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addProject,
@@ -14,8 +13,8 @@ import {
   localDate,
   nextSort,
   toggleColumn,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** Every cell of the only task typed as a line. */
 function cells(line: string): string[] {
@@ -33,7 +32,7 @@ describe("table cells", () => {
   it("say what each column holds", () => {
     expect(
       cells("Call tomorrow 9am {next fri} p1 for 45m #Home /Errands @a @b"),
-    ).toEqual([
+    ).toStrictEqual([
       "Tomorrow 9am",
       "Dec 25",
       "P1",
@@ -47,7 +46,7 @@ describe("table cells", () => {
   });
 
   it("stay empty for details a task does not have", () => {
-    expect(cells("Call")).toEqual([
+    expect(cells("Call")).toStrictEqual([
       "",
       "",
       "",
@@ -63,12 +62,12 @@ describe("table cells", () => {
 
 describe("choosing columns", () => {
   it("adds and removes one, keeping the order", () => {
-    expect(toggleColumn(["due", "labels"], "project")).toEqual([
+    expect(toggleColumn(["due", "labels"], "project")).toStrictEqual([
       "due",
       "project",
       "labels",
     ]);
-    expect(toggleColumn(["due", "labels"], "due")).toEqual(["labels"]);
+    expect(toggleColumn(["due", "labels"], "due")).toStrictEqual(["labels"]);
   });
 });
 
@@ -78,7 +77,7 @@ describe("sorting by a heading", () => {
     expect(columnSort("due", up)).toBe("ascending");
     const down = { ...up, ...nextSort("due", up) };
     expect(columnSort("due", down)).toBe("descending");
-    expect(nextSort("due", down)).toEqual({
+    expect(nextSort("due", down)).toStrictEqual({
       sorting: "default",
       descending: false,
     });

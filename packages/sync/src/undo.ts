@@ -1,14 +1,14 @@
 /** @file Undo: commands that take back what an action did, and nothing that happened since. */
 
-import { applyCommand, holdsLive } from "./apply.js";
-import type { Command, PutTarget } from "./commands.js";
+import { applyCommand, holdsLive } from "./apply.ts";
+import type { Command, PutTarget } from "./commands.ts";
 import {
   ENTITY_KINDS,
   type Change,
   type Entity,
   type EntityKind,
   type WorkspaceState,
-} from "./state.js";
+} from "./state.ts";
 
 /** One entity before and after an action; undefined before it was made, null after it was purged. */
 interface Step {

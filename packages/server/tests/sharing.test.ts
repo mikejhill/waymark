@@ -1,8 +1,7 @@
 /** @file Tests for shared projects: every member's copy stays the same, and nothing private leaks. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Comment, Project } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   AT,
@@ -14,7 +13,7 @@ import {
   comment,
   Group,
   sharedPart,
-} from "./sharing-fixtures.js";
+} from "./sharing-fixtures.ts";
 
 describe("sharing a project", () => {
   it("gives the new member everything in it, and only that", () => {
@@ -220,7 +219,7 @@ describe("leaving", () => {
         userId,
         role,
       ]),
-    ).toEqual(
+    ).toStrictEqual(
       expect.arrayContaining([
         ["cy", "owner"],
         ["ana", "viewer"],
@@ -275,7 +274,7 @@ describe("news", () => {
     team.share("bo");
     team.share("cy");
     for (const userId of ["bo", "cy"]) {
-      expect(told(team, userId)).toEqual([["shared", "ana", "team", ""]]);
+      expect(told(team, userId)).toStrictEqual([["shared", "ana", "team", ""]]);
       const [id = ""] = team.state(userId).notification.keys();
       team.run(userId, {
         id: nextId(),
@@ -291,7 +290,7 @@ describe("news", () => {
     const team = shared();
     team.update("ana", "t1", { assigneeId: "bo" });
     team.update("ana", "t1", { title: "Dig" });
-    expect(told(team, "bo")).toEqual([["assigned", "ana", "t1", ""]]);
+    expect(told(team, "bo")).toStrictEqual([["assigned", "ana", "t1", ""]]);
     team.run("bo", {
       id: nextId(),
       type: "complete",
@@ -299,21 +298,25 @@ describe("news", () => {
       taskId: "t1",
       today: "2026-12-17",
     });
-    expect(told(team, "ana")).toEqual([["completed", "bo", "Dig", ""]]);
+    expect(told(team, "ana")).toStrictEqual([["completed", "bo", "Dig", ""]]);
     expect(told(team, "bo")).toHaveLength(1);
-    expect(told(team, "cy")).toEqual([]);
+    expect(told(team, "cy")).toStrictEqual([]);
   });
 
   it("goes to people who follow a comment's task, and to anyone it mentions", () => {
     const team = shared();
     team.put("bo", { kind: "comment", value: say("c2", "Ready?\nI am") });
-    expect(told(team, "ana")).toEqual([
+    expect(told(team, "ana")).toStrictEqual([
       ["commented", "bo", "t1", "Ready? I am"],
     ]);
-    expect(told(team, "cy")).toEqual([]);
+    expect(told(team, "cy")).toStrictEqual([]);
     team.put("ana", { kind: "comment", value: say("c3", "Ask +cy") });
-    expect(told(team, "cy")).toEqual([["mentioned", "ana", "t1", "Ask +cy"]]);
-    expect(told(team, "bo")).toEqual([["commented", "ana", "t1", "Ask +cy"]]);
+    expect(told(team, "cy")).toStrictEqual([
+      ["mentioned", "ana", "t1", "Ask +cy"],
+    ]);
+    expect(told(team, "bo")).toStrictEqual([
+      ["commented", "ana", "t1", "Ask +cy"],
+    ]);
     team.put("ana", { kind: "comment", value: say("c3", "Do ask +cy") });
     expect(told(team, "cy")).toHaveLength(1);
   });
@@ -342,7 +345,7 @@ describe("news", () => {
       value: { ...BASE, id: "mutedNews", value: "assigned,commented" },
     });
     team.update("ana", "t1", { assigneeId: "bo" });
-    expect(told(team, "bo")).toEqual([]);
+    expect(told(team, "bo")).toStrictEqual([]);
   });
 
   it("is delivered only once the changes are kept", () => {
@@ -363,9 +366,9 @@ describe("news", () => {
         throw new Error("Disk full");
       }),
     ).toThrow("Disk full");
-    expect(told(team, "bo")).toEqual([]);
+    expect(told(team, "bo")).toStrictEqual([]);
     team.update("ana", "t1", { assigneeId: "bo" });
-    expect(delivered).toEqual(["bo"]);
+    expect(delivered).toStrictEqual(["bo"]);
   });
 });
 
@@ -406,7 +409,7 @@ describe("deleting a shared project", () => {
     expect(since().gone).toBeGreaterThan(0);
     team.h.clock.advance(366 * DAY_MS);
     team.h.workspace.forgetOldChanges();
-    expect(since()).toEqual({ reset: true, gone: 0 });
+    expect(since()).toStrictEqual({ reset: true, gone: 0 });
   });
 });
 
@@ -502,7 +505,7 @@ describe("what belongs to someone else", () => {
     expect(attach("bo", "c-bo", "bo-1")).toBe(
       "An attached file is not on the server; attach it again",
     );
-    const open = (userId: string): ReturnType<typeof files.open> =>
+    const open = async (userId: string): ReturnType<typeof files.open> =>
       files.open(userId, file.id, team.h.workspace.attachmentIds(userId));
     await expect(open("bo")).rejects.toThrow("No such file");
 

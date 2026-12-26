@@ -3,8 +3,8 @@
 import type { Member } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import { assigneeIn, withChange, type WorkspaceState } from "../src/index.js";
-import { project, put, seeded, T0, applyAll, team } from "./fixtures.js";
+import { assigneeIn, withChange, type WorkspaceState } from "../src/index.ts";
+import { project, put, seeded, T0, applyAll, team } from "./fixtures.ts";
 
 /** Someone who has a project or a team. */
 function member(projectId: string, userId: string, name: string): Member {

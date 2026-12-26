@@ -22,7 +22,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { setSetting } from "./settings.js";
+import { setSetting } from "./settings.ts";
 
 const MS_PER_MINUTE = 60_000;
 

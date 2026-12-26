@@ -1,7 +1,7 @@
 /** @file Task sort orders shared by the server and every client. */
 
-import { compareKeys } from "../ordering/index.js";
-import type { Task } from "../model/index.js";
+import type { Task } from "../model/index.ts";
+import { compareKeys } from "../ordering/index.ts";
 
 /** How to sort a list of tasks. */
 export type SortMode = "manual" | "smart" | "priority" | "name" | "created";

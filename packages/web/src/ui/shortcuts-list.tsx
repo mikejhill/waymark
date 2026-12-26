@@ -2,10 +2,10 @@
 
 import type { ReactElement } from "react";
 
-import { SHORTCUT_GROUPS } from "../workspace/index.js";
-import { useFocusOnMount } from "./focus.js";
-import { Icon } from "./icons.js";
-import { Overlay } from "./overlays.js";
+import { SHORTCUT_GROUPS } from "../workspace/index.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Icon } from "./icons.tsx";
+import { Overlay } from "./overlays.tsx";
 
 /** The keys, by what they are for. */
 export function ShortcutTables(): ReactElement {

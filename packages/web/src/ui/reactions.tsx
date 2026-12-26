@@ -1,11 +1,10 @@
 /** @file Reactions to a comment: who chose what, and the emoji to choose from. */
 
+import { REACTIONS, type Comment, type Reaction } from "@waymark/core";
 import { useState, type ReactElement } from "react";
 
-import { REACTIONS, type Comment, type Reaction } from "@waymark/core";
-
-import { toggleReaction } from "../workspace/index.js";
-import { useController } from "./controller.js";
+import { toggleReaction } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
 
 /** What each emoji is called. */
 const NAMES: Readonly<Record<Reaction["emoji"], string>> = {

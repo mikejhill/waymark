@@ -17,8 +17,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { selfSigned } from "../src/tls/certificate.js";
-import { fingerprint, TlsError, TlsFiles } from "../src/tls/index.js";
+import { selfSigned } from "../src/tls/certificate.ts";
+import { fingerprint, TlsError, TlsFiles } from "../src/tls/index.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -87,7 +87,7 @@ describe("the certificate", () => {
     const first = made().load();
     expect(first.made).toBe(true);
     now = new Date(now.getTime() + 700 * DAY);
-    expect(made().load()).toEqual({ ...first, made: false });
+    expect(made().load()).toStrictEqual({ ...first, made: false });
     now = new Date(now.getTime() + 100 * DAY);
     const second = made().load();
     expect(second.made).toBe(true);
@@ -161,7 +161,7 @@ describe("the certificate", () => {
     expect(() => files.load()).toThrow(TlsError);
     now = today;
     now = new Date(now.getTime() + 2000 * DAY);
-    expect(files.load()).toEqual({ cert, key, made: false });
+    expect(files.load()).toStrictEqual({ cert, key, made: false });
     expect(readFileSync(settings.cert, "utf8")).toBe(cert);
   });
 });

@@ -1,7 +1,7 @@
 /** @file Read the changelog, so the app can say what is new in each version. */
 
 /** What changed of one kind, such as Features. */
-export interface ChangeGroup {
+interface ChangeGroup {
   readonly title: string;
   readonly changes: readonly string[];
 }

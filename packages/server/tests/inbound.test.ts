@@ -2,10 +2,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addressWith, secretsIn } from "../src/inbound/address.js";
-import { loadConfig } from "../src/shared/config.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
-import { ImapSource } from "./imap-source.js";
+import { addressWith, secretsIn } from "../src/inbound/address.ts";
+import { loadConfig } from "../src/shared/config.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
+import { ImapSource } from "./imap-source.ts";
 
 const open: ImapSource[] = [];
 
@@ -193,7 +193,7 @@ describe("email to an address", () => {
   ])("always finds a title: %s", async (header, body, title) => {
     const desk = await Desk.open();
     await desk.receive([`To: ${desk.address()}`, header], body);
-    expect(desk.titles()).toEqual([title]);
+    expect(desk.titles()).toStrictEqual([title]);
   });
 
   it("is left alone when it is for someone else or an address that was removed", async () => {
@@ -201,9 +201,9 @@ describe("email to an address", () => {
     const address = desk.address();
     await desk.receive(["To: someone@example.com", "Subject: Private"], "");
     desk.h.inbound.remove(desk.userId, address);
-    expect(desk.h.inbound.list(desk.userId)).toEqual([]);
+    expect(desk.h.inbound.list(desk.userId)).toStrictEqual([]);
     await desk.receive([`To: ${address}`, "Subject: Too late"], "");
-    expect(desk.titles()).toEqual([]);
+    expect(desk.titles()).toStrictEqual([]);
     expect(desk.source.commands.join("\n")).not.toMatch(/STORE|SELECT|EXPUNGE/);
   });
 });
@@ -215,12 +215,12 @@ describe("reading the mailbox", () => {
     await desk.receive([to, "Subject: One"], "");
     expect(await desk.h.inbound.check()).toBe(0);
     await desk.receive([to, "Subject: Two"], "");
-    expect(desk.titles()).toEqual(["One", "Two"]);
+    expect(desk.titles()).toStrictEqual(["One", "Two"]);
     // Renumbered: start from its new end instead of taking everything again.
     desk.source.validity++;
     expect(await desk.h.inbound.check()).toBe(0);
     await desk.receive([to, "Subject: Three"], "");
-    expect(desk.titles()).toEqual(["One", "Two", "Three"]);
+    expect(desk.titles()).toStrictEqual(["One", "Two", "Three"]);
   });
 });
 
@@ -260,12 +260,12 @@ describe("a message that is hard to take", () => {
     const before = desk.h.store.instanceValue("mailCursor") ?? "";
     const [headers, body] = withFiles(["menu.txt"]);
     await desk.receive([`To: ${first}`, "Subject: One", ...headers], body);
-    expect(desk.titles()).toEqual(["One"]);
+    expect(desk.titles()).toStrictEqual(["One"]);
     desk.h.store.setInstanceValue("mailCursor", before);
     expect(await desk.h.inbound.check()).toBe(0);
     // Stopped between two addresses: only the second one is left to do.
     await desk.receive([`To: ${first}, ${second}`, "Subject: Two"], "");
-    expect(desk.titles()).toEqual(["One", "Two", "Two"]);
+    expect(desk.titles()).toStrictEqual(["One", "Two", "Two"]);
     const { secrets, ...cursor } = JSON.parse(
       desk.h.store.instanceValue("mailTaken") ?? "",
     ) as { secrets: string[] };
@@ -278,7 +278,7 @@ describe("a message that is hard to take", () => {
     // The first message is before the one that was being taken, so it is not known any more.
     desk.inbox[1] = "To: someone@example.com\r\nSubject: Gone\r\n\r\n";
     expect(await desk.h.inbound.check()).toBe(1);
-    expect(desk.titles()).toEqual(["One", "Two", "Two", "Two"]);
+    expect(desk.titles()).toStrictEqual(["One", "Two", "Two", "Two"]);
   });
 
   it("is tried again when its task could not be kept, but not for ever", async () => {
@@ -302,10 +302,10 @@ describe("a message that is hard to take", () => {
       "tried again",
     );
     // Nothing is left of the task that failed, and the other one is there.
-    expect(desk.titles()).toEqual(["Pay"]);
+    expect(desk.titles()).toStrictEqual(["Pay"]);
     adding.mockRestore();
     expect(await desk.h.inbound.check()).toBe(1);
-    expect(desk.titles()).toEqual(["Pay", "Pay"]);
+    expect(desk.titles()).toStrictEqual(["Pay", "Pay"]);
 
     failForAll(desk);
     const [headers, body] = withFiles(["menu.txt"]);
@@ -315,7 +315,7 @@ describe("a message that is hard to take", () => {
       await expect(desk.h.inbound.check()).rejects.toThrow("tried again");
     }
     expect(await desk.h.inbound.check()).toBe(0);
-    expect(desk.h.store.fileIds(desk.userId)).toEqual([]);
+    expect(desk.h.store.fileIds(desk.userId)).toStrictEqual([]);
     vi.restoreAllMocks();
     expect(await desk.receive([to, "Subject: Next"], "")).toBe(2);
   });
@@ -326,7 +326,7 @@ describe("a message that is hard to take", () => {
     desk.source.isReversed = true;
     desk.inbox.push(`${to}\r\nSubject: One\r\n\r\n`);
     expect(await desk.receive([to, "Subject: Two"], "")).toBe(2);
-    expect(desk.titles()).toEqual(["One", "Two"]);
+    expect(desk.titles()).toStrictEqual(["One", "Two"]);
     expect(await desk.h.inbound.check()).toBe(0);
   });
 
@@ -380,22 +380,22 @@ describe("the routes", () => {
     };
     const projectId = desk.projectId("Inbox");
     await call("", { projectId });
-    expect(await call("", { projectId })).toEqual({ created: true });
+    expect(await call("", { projectId })).toStrictEqual({ created: true });
     const listed: unknown = await (
       await send(desk.h, "GET", "/api/inbound", undefined, desk.cookie)
     ).json();
     const address = desk.h.inbound.list(desk.userId)[0]?.address ?? "";
     expect(address).toMatch(/^tasks\+[a-z2-9]{20}@example\.com$/);
-    expect(listed).toEqual({
+    expect(listed).toStrictEqual({
       configured: true,
       addresses: [{ address, projectId: null }],
     });
-    expect(await call("/check", {})).toEqual({ checked: true });
+    expect(await call("/check", {})).toStrictEqual({ checked: true });
     expect(await call("", { projectId: "nope" })).toMatchObject({
       error: { message: "No such project" },
     });
     await call("/remove", { address });
-    expect(desk.h.inbound.list(desk.userId)).toEqual([]);
+    expect(desk.h.inbound.list(desk.userId)).toStrictEqual([]);
     open[0]?.close();
   });
 
@@ -426,13 +426,13 @@ describe("addresses", () => {
     const address = addressWith(pattern, secret).toUpperCase();
     expect(
       secretsIn(pattern, `To: a@example.com, "T" <${address}>\r\n`),
-    ).toEqual(new Set([secret]));
-    expect(secretsIn(pattern, "To: tasks+short@example.com")).toEqual(
+    ).toStrictEqual(new Set([secret]));
+    expect(secretsIn(pattern, "To: tasks+short@example.com")).toStrictEqual(
       new Set(),
     );
-    expect(secretsIn("*@t.example.com", `To: ${secret}@t.example.com`)).toEqual(
-      new Set([secret]),
-    );
+    expect(
+      secretsIn("*@t.example.com", `To: ${secret}@t.example.com`),
+    ).toStrictEqual(new Set([secret]));
   });
 
   it.each([

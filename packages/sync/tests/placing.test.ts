@@ -22,8 +22,8 @@ import {
   toggleFavorite,
   withChange,
   type CommentOwner,
-} from "../src/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace.js";
+} from "../src/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace.ts";
 
 /** A workspace with tasks in the Inbox, in order. */
 function withTasks(...lines: readonly string[]): Workspace {
@@ -45,9 +45,9 @@ describe("placeAt", () => {
   it("puts a task before a sibling, or last when the sibling is unknown", () => {
     const ws = withTasks("A", "B", "C");
     ws.run(placeAt(ws.context(), ws.task("C"), INBOX_TOP, ws.task("A").id));
-    expect(titles(ws)).toEqual(["C", "A", "B"]);
+    expect(titles(ws)).toStrictEqual(["C", "A", "B"]);
     ws.run(placeAt(ws.context(), ws.task("C"), INBOX_TOP, "gone"));
-    expect(titles(ws)).toEqual(["A", "B", "C"]);
+    expect(titles(ws)).toStrictEqual(["A", "B", "C"]);
   });
 
   it("takes sub-tasks along to another project", () => {
@@ -82,7 +82,7 @@ describe("duplicateTask", () => {
       addTask(ws.context(), ws.draft("Part"), NO_DEFAULTS, { parentId: a.id }),
     );
     ws.run(duplicateTask(ws.context(), a));
-    expect(titles(ws)).toEqual(["A", "A", "B"]);
+    expect(titles(ws)).toStrictEqual(["A", "A", "B"]);
     const parents = [...ws.state.task.values()]
       .filter(({ title }) => title === "Part")
       .map(({ parentId }) => parentId);
@@ -121,10 +121,10 @@ describe("comments", () => {
       }
       return comment;
     };
-    expect(addComment(ws.context(), owner, "  ", [])).toEqual([]);
+    expect(addComment(ws.context(), owner, "  ", [])).toStrictEqual([]);
     ws.run(addComment(ws.context(), owner, " Hinge ", []));
-    expect(editComment(ws.context(), only(), "Hinge")).toEqual([]);
-    expect(editComment(ws.context(), only(), " ")).toEqual([]);
+    expect(editComment(ws.context(), only(), "Hinge")).toStrictEqual([]);
+    expect(editComment(ws.context(), only(), " ")).toStrictEqual([]);
     ws.run(editComment(ws.context(), only(), "Latch"));
     const found = (): string[] => {
       const context = queryContextFor(ws.state, ws.now);
@@ -136,9 +136,9 @@ describe("comments", () => {
         .filter((task) => node !== undefined && matches(task, node, context))
         .map(({ title }) => title);
     };
-    expect(found()).toEqual(["Fix gate"]);
+    expect(found()).toStrictEqual(["Fix gate"]);
     ws.run(removeComment(ws.context(), only()));
-    expect(found()).toEqual([]);
+    expect(found()).toStrictEqual([]);
   });
 
   it("can be on a project", () => {
@@ -184,7 +184,11 @@ describe("dates in a time zone", () => {
         deletedAt: null,
       },
     });
-    expect(localDate(ws.state, at)).toEqual({ year: 2026, month: 12, day: 16 });
+    expect(localDate(ws.state, at)).toStrictEqual({
+      year: 2026,
+      month: 12,
+      day: 16,
+    });
     expect(localMinutes(ws.state, at)).toBe(23 * 60);
     expect(lineContextFor(ws.state, at)).toMatchObject({
       today: { day: 16 },

@@ -1,17 +1,16 @@
 /** @file Lists of places: favorites, projects, labels, filters, and the library, for the sidebar. */
 
 import {
+  progressSettingOf,
+  type Command,
+  type WorkspaceState,
+} from "@waymark/sync";
+import {
   useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
 } from "react";
-
-import {
-  progressSettingOf,
-  type Command,
-  type WorkspaceState,
-} from "@waymark/sync";
 
 import {
   addLabel,
@@ -25,13 +24,13 @@ import {
   projectTree,
   type SidebarPart,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { FoldMark, Icon } from "./icons.js";
-import { InlineInput } from "./inline-input.js";
-import { NewFilter } from "./new-filter.js";
-import type { PlaceItem } from "./place-drops.js";
-import { iconOf } from "./place-icons.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { FoldMark, Icon } from "./icons.tsx";
+import { InlineInput } from "./inline-input.tsx";
+import { NewFilter } from "./new-filter.tsx";
+import type { PlaceItem } from "./place-drops.ts";
+import { iconOf } from "./place-icons.ts";
 
 /** Link settings. */
 interface NavLinkProps {

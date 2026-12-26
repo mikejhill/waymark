@@ -12,8 +12,8 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { assigneeName } from "./people.js";
-import { resolveView, type ViewRef } from "./views.js";
+import { assigneeName } from "./people.ts";
+import { resolveView, type ViewRef } from "./views.ts";
 
 /** One row of list text. */
 export type ListLine =

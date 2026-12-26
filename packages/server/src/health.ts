@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { systemClock } from "./shared/clock.js";
-import { loadConfig } from "./shared/config.js";
-import { TlsFiles } from "./tls/index.js";
+import { systemClock } from "./shared/clock.ts";
+import { loadConfig } from "./shared/config.ts";
+import { TlsFiles } from "./tls/index.ts";
 
 const config = loadConfig(process.env, process.cwd());
 const everywhere = config.host === "0.0.0.0" || config.host === "::";

@@ -12,10 +12,10 @@ import {
   readList,
   type LineProblem,
   type ListEdit,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { isSave } from "./save-key.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { isSave } from "./save-key.ts";
 
 /** What saving a text would do, and what keeps it from being saved. */
 interface Review {

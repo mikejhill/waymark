@@ -2,7 +2,7 @@
 
 import type { ReactElement } from "react";
 
-import { markOf, type Palette } from "../workspace/index.js";
+import { markOf, type Palette } from "../workspace/index.ts";
 
 /** The icon; decoration, as the name is always beside it. */
 export function Logo(props: {

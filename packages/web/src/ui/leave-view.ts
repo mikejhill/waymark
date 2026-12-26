@@ -1,7 +1,7 @@
 /** @file Where to go when what is on screen is gone. */
 
-import { hashOf, viewOf, type ViewRef } from "../workspace/index.js";
-import type { Controller } from "./controller.js";
+import { hashOf, viewOf, type ViewRef } from "../workspace/index.ts";
+import type { Controller } from "./controller.ts";
 
 /** Whether a view is the one on screen. */
 export function isHere(ref: ViewRef): boolean {

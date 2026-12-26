@@ -5,7 +5,7 @@ import {
   SETTINGS_SECTIONS,
   type RecordRef,
   type ViewRef,
-} from "./views.js";
+} from "./views.ts";
 
 /** The hash for a view of something other than open tasks. */
 function recordHash(ref: RecordRef): string {

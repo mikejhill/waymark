@@ -13,9 +13,8 @@ import {
   type Command,
   type PutTarget,
   type WorkspaceState,
-} from "../src/index.js";
-
-import { T0, T1, nextId, project, put, seeded, task } from "./fixtures.js";
+} from "../src/index.ts";
+import { T0, T1, nextId, project, put, seeded, task } from "./fixtures.ts";
 
 const BASE = { createdAt: T0, updatedAt: T0, deletedAt: null };
 
@@ -200,12 +199,12 @@ describe("roles", () => {
       ["owner", "editor", "commenter", "viewer"],
     ],
   ])("who may %s", (_name, command, roles) => {
-    expect(allowedFor(command)).toEqual(roles);
+    expect(allowedFor(command)).toStrictEqual(roles);
   });
 
   it("lists members with the owner first", () => {
     const state = withMember(shared("viewer"), "bo", "editor");
-    expect(membersOf(state, "team").map(({ userId }) => userId)).toEqual([
+    expect(membersOf(state, "team").map(({ userId }) => userId)).toStrictEqual([
       "ana",
       "bo",
       "me",
@@ -234,9 +233,11 @@ describe("reactions", () => {
 
   it("belong to whoever sends them, once each, and can be taken back", () => {
     const once = apply(shared("commenter"), react("by-me"));
-    expect(reactions(once)).toEqual([{ emoji: "👍", userIds: ["me"] }]);
-    expect(reactions(apply(once, react("by-me")))).toEqual(reactions(once));
-    expect(reactions(apply(once, react("by-me", false)))).toEqual([]);
+    expect(reactions(once)).toStrictEqual([{ emoji: "👍", userIds: ["me"] }]);
+    expect(reactions(apply(once, react("by-me")))).toStrictEqual(
+      reactions(once),
+    );
+    expect(reactions(apply(once, react("by-me", false)))).toStrictEqual([]);
   });
 
   it("stay when the comment is edited, and cannot be made up", () => {
@@ -248,7 +249,7 @@ describe("reactions", () => {
     };
     const edited = apply(once, putAs("comment", forged));
     expect(edited.comment.get("by-me")?.body).toBe("Changed");
-    expect(reactions(edited)).toEqual(reactions(once));
+    expect(reactions(edited)).toStrictEqual(reactions(once));
     const made = apply(once, putAs("comment", { ...forged, id: "new" }));
     expect(made.comment.get("new")?.reactions).toBeUndefined();
   });

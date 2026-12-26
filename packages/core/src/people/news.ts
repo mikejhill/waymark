@@ -1,6 +1,6 @@
 /** @file Says in words what someone else did, the same in the app, on a device, and in email. */
 
-import type { NewsEvent, Notification } from "../model/index.js";
+import type { NewsEvent, Notification } from "../model/index.ts";
 
 /** The sentence for each event. */
 const SENTENCES: Readonly<

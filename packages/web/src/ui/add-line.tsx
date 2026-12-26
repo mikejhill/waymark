@@ -1,9 +1,8 @@
 /** @file Adding in place: the line at the end of a list, and the one a section opens when asked. */
 
-import { useMemo, useRef, useState, type ReactElement, type Ref } from "react";
-
 import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useMemo, useRef, useState, type ReactElement, type Ref } from "react";
 
 import {
   lineContextFor,
@@ -11,14 +10,14 @@ import {
   newTask,
   type ResolvedView,
   type ViewRef,
-} from "../workspace/index.js";
-import { Icon } from "./icons.js";
-import { CaptureLine } from "./capture-line.js";
-import { useController } from "./controller.js";
-import { isEmptyLine } from "./drafts.js";
-import { useFocusOnMount } from "./focus.js";
-import { useInUse } from "./in-use.js";
-import { useUnfinished } from "./unfinished.js";
+} from "../workspace/index.ts";
+import { CaptureLine } from "./capture-line.tsx";
+import { useController } from "./controller.ts";
+import { isEmptyLine } from "./drafts.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Icon } from "./icons.tsx";
+import { useInUse } from "./in-use.ts";
+import { useUnfinished } from "./unfinished.ts";
 
 /** What every add line needs to know about where it is. */
 export interface AddPlace {

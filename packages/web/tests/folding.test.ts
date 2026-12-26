@@ -20,8 +20,8 @@ import {
   type ResolvedView,
   type TaskGroup,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 const EVERYTHING: ViewRef = { kind: "builtin", id: "everything" };
 
@@ -85,7 +85,7 @@ function titled(view: ResolvedView, title: string): TaskGroup {
 describe("Everything", () => {
   it("shows the sections that have tasks under their project", () => {
     const view = shown(yard());
-    expect(outline(view)).toEqual([
+    expect(outline(view)).toStrictEqual([
       ["Inbox", 1, ["Call Ann"]],
       ["Yard", 2, ["Rake"]],
       ["Beds", 1, ["Sow", "Dig", "Rest", "Water"]],
@@ -112,14 +112,16 @@ describe("Everything", () => {
     expect(nodes.map(({ task }) => task.title)).toContain("Sow");
     // Its own page leaves it out, and so does the text made of it, which would move the task.
     const page = shown(ws, { kind: "project", id: ws.projectId("Yard") });
-    expect(outline(page)).toEqual([
+    expect(outline(page)).toStrictEqual([
       [null, 1, ["Rake"]],
       ["Bare", 0, []],
     ]);
   });
 
   it("is a column for each project on a board, with all its tasks", () => {
-    expect(outline(shown(yard(), EVERYTHING, { layout: "board" }))).toEqual([
+    expect(
+      outline(shown(yard(), EVERYTHING, { layout: "board" })),
+    ).toStrictEqual([
       ["Inbox", 1, ["Call Ann"]],
       ["Yard", 2, ["Rake", "Sow", "Dig", "Rest", "Water"]],
     ]);
@@ -131,7 +133,10 @@ describe("foldGroup", () => {
     const ws = yard();
     ws.run(foldGroup(ws.context(), titled(shown(ws), "Yard"), true));
     const view = shown(ws);
-    expect(view.groups.map(({ title }) => title)).toEqual(["Inbox", "Yard"]);
+    expect(view.groups.map(({ title }) => title)).toStrictEqual([
+      "Inbox",
+      "Yard",
+    ]);
     expect(titled(view, "Yard")).toMatchObject({
       count: 2,
       fold: { folded: true },
@@ -155,14 +160,14 @@ describe("foldGroup", () => {
   it("does nothing when it is so already", () => {
     const ws = yard();
     const group = titled(shown(ws), "Beds");
-    expect(foldGroup(ws.context(), group, false)).toEqual([]);
+    expect(foldGroup(ws.context(), group, false)).toStrictEqual([]);
     expect(
       foldGroup(
         ws.context(),
         { key: "", title: "", sectionId: null, nodes: [] },
         true,
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("keeps other headings by view and name, beside the parts of the sidebar", () => {
@@ -214,7 +219,9 @@ describe("foldTask", () => {
     const ws = yard();
     ws.run(foldTask(ws.context(), ws.task("Dig").id, true));
     const nodes = titled(shown(ws), "Beds").nodes;
-    expect(nodes.map(({ task, isParent }) => [task.title, isParent])).toEqual([
+    expect(
+      nodes.map(({ task, isParent }) => [task.title, isParent]),
+    ).toStrictEqual([
       ["Sow", true],
       ["Dig", true],
       ["Water", false],
@@ -222,7 +229,7 @@ describe("foldTask", () => {
     ws.run(foldTask(ws.context(), ws.task("Sow").id, true));
     expect(titled(shown(ws), "Beds").nodes).toHaveLength(1);
     expect(titled(shown(ws), "Beds").count).toBe(1);
-    expect(foldTask(ws.context(), ws.task("Sow").id, true)).toEqual([]);
+    expect(foldTask(ws.context(), ws.task("Sow").id, true)).toStrictEqual([]);
   });
 
   it("hides nothing in a sorted list, which has no tree", () => {

@@ -1,12 +1,11 @@
 /** @file Tests for the reminder service: what notifies, when, and how often. */
 
-import { describe, expect, it, vi } from "vitest";
-
 import { parseTaskLine, type Notification, type Task } from "@waymark/core";
 import { inboxOf, type Command } from "@waymark/sync";
+import { describe, expect, it, vi } from "vitest";
 
-import { ReminderService } from "../src/reminders/index.js";
-import { harness, signedIn, type Harness } from "./harness.js";
+import { ReminderService } from "../src/reminders/index.ts";
+import { harness, signedIn, type Harness } from "./harness.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -128,7 +127,7 @@ describe("reminders coming due", () => {
     expect(desk.notes()).toMatchObject([
       { taskId, title: "Call mom", at: "2026-12-17T13:30:00.000Z" },
     ]);
-    expect(desk.h.delivered).toEqual(desk.notes());
+    expect(desk.h.delivered).toStrictEqual(desk.notes());
   });
 
   it("uses the account's automatic reminder setting", async () => {
@@ -229,7 +228,7 @@ describe("snooze and cleanup", () => {
     expect(desk.h.reminders.removeOld()).toBe(0);
     desk.h.clock.advance(31 * DAY);
     expect(desk.h.reminders.removeOld()).toBe(1);
-    expect(desk.notes()).toEqual([]);
+    expect(desk.notes()).toStrictEqual([]);
   });
 
   it("still notifies everyone else when one account cannot be read", async () => {

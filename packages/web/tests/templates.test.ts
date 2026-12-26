@@ -1,9 +1,8 @@
 /** @file Tests for templates and CSV files: rows out of a project, and back into one. */
 
-import { describe, expect, it } from "vitest";
-
 import { parseTaskLine, type Template } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
 import {
   addFromTemplate,
@@ -24,8 +23,8 @@ import {
   templateText,
   toggleComplete,
   updateTask,
-} from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 /** Titles, depths, and sections of the open tasks in a project. */
 function outline(state: WorkspaceState, projectId: string): string[] {
@@ -68,7 +67,7 @@ describe("starting from a template", () => {
   it("creates the project with its sections, sub-tasks, and dates", () => {
     const { space, projectId } = trip();
     expect(space.state.project.get(projectId)?.name).toBe("Trip");
-    expect(outline(space.state, projectId)).toEqual([
+    expect(outline(space.state, projectId)).toStrictEqual([
       "Look at the map",
       "Before:",
       "Pack",
@@ -90,7 +89,7 @@ describe("starting from a template", () => {
     space.run(addSection(space.context(), "inbox", "Before"));
     const rows = rowsFromText("## BEFORE\nPack\n## After\nRest tomorrow");
     space.run(addFromTemplate(space.context(), "inbox", rows, "2027-01-31"));
-    expect(outline(space.state, "inbox")).toEqual([
+    expect(outline(space.state, "inbox")).toStrictEqual([
       "Before:",
       "Pack",
       "After:",
@@ -202,13 +201,13 @@ describe("CSV files", () => {
     expect(result).toMatchObject({ tasks: 5, skipped: 0 });
     expect(problemWith(result.commands)).toBeNull();
     space.run(result.commands);
-    expect(outline(space.state, "inbox")).toEqual(
+    expect(outline(space.state, "inbox")).toStrictEqual(
       outline(space.state, projectId),
     );
     const kept = projectRows(space.state, "inbox").map((row) =>
       row.kind === "section" ? null : [row.fields.due?.date, row.fields.labels],
     );
-    expect(kept[2]).toEqual(["2026-12-22", ["bag"]]);
+    expect(kept[2]).toStrictEqual(["2026-12-22", ["bag"]]);
   });
 
   it("keep sub-tasks as deep as they can be", () => {
@@ -219,7 +218,7 @@ describe("CSV files", () => {
       { name: "Deep", start: "2026-12-18", teamId: null },
     );
     space.run(commands);
-    expect(outline(space.state, projectId)).toEqual([
+    expect(outline(space.state, projectId)).toStrictEqual([
       "a",
       "  b",
       "    c",

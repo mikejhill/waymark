@@ -3,9 +3,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { HttpTransport, IdbStorage, LocalUserMemory } from "./sync/index.js";
-import { App } from "./ui/app.js";
-import { applyLook, readLook } from "./ui/theme.js";
+import { HttpTransport, IdbStorage, LocalUserMemory } from "./sync/index.ts";
+import { App } from "./ui/app.tsx";
+import { applyLook, readLook } from "./ui/theme.ts";
 import "./ui/styles.css";
 
 applyLook(readLook());

@@ -17,8 +17,8 @@ import {
   toggleReaction,
   trash,
   type CommentOwner,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 
 const PICTURE = { id: "f1", name: "gate.png", type: "image/png", size: 2048 };
 const RECEIPT = {
@@ -41,10 +41,10 @@ describe("comments", () => {
     ws.run(addComment(ws.context(), owner, "  Hinge is bent  ", []));
     const later = { ...ws.context(), now: new Date(ws.now.getTime() + 60_000) };
     ws.run(addComment(later, owner, "", [PICTURE]));
-    expect(addComment(ws.context(), owner, "   ", [])).toEqual([]);
+    expect(addComment(ws.context(), owner, "   ", [])).toStrictEqual([]);
     expect(
       commentsOn(ws.state, owner).map((c) => [c.body, c.attachments.length]),
-    ).toEqual([
+    ).toStrictEqual([
       ["Hinge is bent", 0],
       ["", 1],
     ]);
@@ -58,7 +58,7 @@ describe("comments", () => {
       ...addComment(ws.context(), owner, "second", []),
     ]);
     const ids = commentsOn(ws.state, owner).map((c) => c.id);
-    expect(ids).toEqual([...ids].sort());
+    expect(ids).toStrictEqual([...ids].sort());
   });
 
   it("edits text but never leaves a comment empty, and removes one for good", () => {
@@ -68,12 +68,12 @@ describe("comments", () => {
     if (comment === undefined) {
       throw new Error("No comment");
     }
-    expect(editComment(ws.context(), comment, "Hinge")).toEqual([]);
-    expect(editComment(ws.context(), comment, " ")).toEqual([]);
+    expect(editComment(ws.context(), comment, "Hinge")).toStrictEqual([]);
+    expect(editComment(ws.context(), comment, " ")).toStrictEqual([]);
     ws.run(editComment(ws.context(), comment, "Hinge and latch"));
     expect(commentsOn(ws.state, owner)[0]?.body).toBe("Hinge and latch");
     ws.run(removeComment(ws.context(), comment));
-    expect(commentsOn(ws.state, owner)).toEqual([]);
+    expect(commentsOn(ws.state, owner)).toStrictEqual([]);
   });
 
   it("keeps project comments apart and hides comments of trashed tasks", () => {
@@ -82,11 +82,11 @@ describe("comments", () => {
     const project: CommentOwner = { kind: "project", id: ws.projectId("Yard") };
     ws.run(addComment(ws.context(), project, "Spring list", []));
     ws.run(addComment(ws.context(), owner, "Hinge", []));
-    expect(commentsOn(ws.state, project).map((c) => c.body)).toEqual([
+    expect(commentsOn(ws.state, project).map((c) => c.body)).toStrictEqual([
       "Spring list",
     ]);
     ws.run(trash(ws.context(), "task", owner.id));
-    expect(commentsOn(ws.state, owner)).toEqual([]);
+    expect(commentsOn(ws.state, owner)).toStrictEqual([]);
     expect(commentCounts(ws.state).size).toBe(0);
   });
 
@@ -100,9 +100,9 @@ describe("comments", () => {
         { kind: "query", query: `search: ${text}` },
         ws.now,
       ).groups.flatMap((group) => group.nodes.map((node) => node.task.title));
-    expect(search("latch")).toEqual(["Fix gate"]);
-    expect(search("receipt")).toEqual(["Fix gate"]);
-    expect(search("rent")).toEqual(["Pay rent"]);
+    expect(search("latch")).toStrictEqual(["Fix gate"]);
+    expect(search("receipt")).toStrictEqual(["Fix gate"]);
+    expect(search("rent")).toStrictEqual(["Pay rent"]);
   });
 
   it("describes files: pictures, links, and sizes", () => {
@@ -130,7 +130,7 @@ describe("reactions", () => {
       ws.run(toggleReaction(ws.context(), comment, "🎉"));
       return commentsOn(ws.state, owner)[0]?.reactions;
     };
-    expect(press()).toEqual([{ emoji: "🎉", userIds: ["ana"] }]);
-    expect(press()).toEqual([]);
+    expect(press()).toStrictEqual([{ emoji: "🎉", userIds: ["ana"] }]);
+    expect(press()).toStrictEqual([]);
   });
 });

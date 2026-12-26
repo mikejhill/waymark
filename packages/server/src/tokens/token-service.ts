@@ -2,10 +2,10 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SqliteStore, TokenRecord } from "../store/index.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
+import type { SqliteStore, TokenRecord } from "../store/index.ts";
 
 /** Marks a secret as Waymark's, so that secret scanners and people recognize it. */
 const PREFIX = "waymark_";

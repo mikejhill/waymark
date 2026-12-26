@@ -8,7 +8,7 @@ import {
   sessionCookie,
   signedIn,
   type Harness,
-} from "./harness.js";
+} from "./harness.ts";
 
 const PASSWORD = "correct horse battery";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,7 +20,11 @@ async function invite(h: Harness, cookie: string): Promise<string> {
 }
 
 /** Join with an invite. */
-function join(h: Harness, token: string, name: string): Promise<Response> {
+async function join(
+  h: Harness,
+  token: string,
+  name: string,
+): Promise<Response> {
   return send(h, "POST", "/api/join", { token, name, password: PASSWORD });
 }
 
@@ -52,7 +56,7 @@ describe("joining by invite", () => {
     ]);
     const [first = "", second = ""] = h.store.users().map(({ id }) => id);
     expect(h.workspace.state(second).project.size).toBe(1);
-    expect([...h.workspace.state(second).project.keys()]).not.toEqual([
+    expect([...h.workspace.state(second).project.keys()]).not.toStrictEqual([
       ...h.workspace.state(first).project.keys(),
     ]);
   });
