@@ -2,9 +2,8 @@
 
 import { QueryParser, QueryError, type SavedView } from "@waymark/core";
 import {
-  addView,
-  lineContextFor,
-  updateCommand,
+  EntityActions,
+  ReadingContexts,
   type ActionContext,
   type Command,
 } from "@waymark/sync";
@@ -64,7 +63,10 @@ export function queryProblem(
     };
   }
   try {
-    QueryParser.parse(query, lineContextFor(context.state, context.now));
+    QueryParser.parse(
+      query,
+      new ReadingContexts(context.state).forLine(context.now),
+    );
     return null;
   } catch (error: unknown) {
     return problemFrom(error);
@@ -93,7 +95,10 @@ export function addFilter(
   }
   const problem = queryProblem(context, query);
   return problem === null
-    ? { ok: true, commands: addView(context, name.trim(), query.trim()) }
+    ? {
+        ok: true,
+        commands: new EntityActions(context).addView(name.trim(), query.trim()),
+      }
     : refused(problem);
 }
 
@@ -108,7 +113,7 @@ export function changeFilter(
     ? {
         ok: true,
         commands: [
-          updateCommand(context, {
+          new EntityActions(context).update({
             kind: "view",
             id,
             changes: { query: query.trim() },

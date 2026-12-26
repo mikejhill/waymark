@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { serveStatic } from "@hono/node-server/serve-static";
 import { ActivityText, type ActivityEvent } from "@waymark/core";
-import { decodeCommand, type Command } from "@waymark/sync";
+import { Commands, type Command } from "@waymark/sync";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -172,7 +172,7 @@ type Sent =
 
 /** Decode one command. Only one without an id fails the batch: the others can be told apart. */
 function sentCommand(item: unknown, index: number): Sent {
-  const decoded = decodeCommand(item);
+  const decoded = Commands.decode(item);
   if (decoded.ok) {
     return { id: decoded.command.id, command: decoded.command };
   }

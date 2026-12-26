@@ -2,11 +2,8 @@
 
 import { OrderKeys } from "@waymark/core";
 import {
-  membersOfSpace,
-  personalFields,
-  projectOf,
-  sameExcept,
-  spaceOf,
+  Access,
+  AccessCheck,
   type Change,
   type EntityKind,
   type WorkspaceState,
@@ -45,7 +42,7 @@ function copyFor(
     Object.entries(own[kind].get(id) ?? {}),
   );
   const personal = new Map(
-    personalFields(kind, entity).map((field) => [
+    Access.personalFields(kind, entity).map((field) => [
       field,
       mine.has(field) ? mine.get(field) : startOf(own, kind, field),
     ]),
@@ -102,7 +99,8 @@ function movedAmong(
       .filter(
         ({ kind, id }) =>
           (kind === "task" || kind === "project") &&
-          spaceOf(before, kind, id) !== spaceOf(after, kind, id),
+          new Access(before).spaceOf(kind, id) !==
+            new Access(after).spaceOf(kind, id),
       )
       .map(({ id }) => id),
   );
@@ -122,7 +120,7 @@ function withMoved(
       : [...after[kind].keys()].filter(
           (id) =>
             !known.has(`${kind}:${id}`) &&
-            (moved.has(projectOf(after, kind, id) ?? "") ||
+            (moved.has(new Access(after).projectOf(kind, id) ?? "") ||
               (kind === "comment" &&
                 moved.has(after.comment.get(id)?.taskId ?? ""))),
         );
@@ -143,14 +141,14 @@ export function recipients(
 ): Set<string> {
   const spaces = new Set(
     changes.flatMap(({ kind, id }) => [
-      spaceOf(before, kind, id),
-      spaceOf(after, kind, id),
+      new Access(before).spaceOf(kind, id),
+      new Access(after).spaceOf(kind, id),
     ]),
   );
   const users = [...spaces].flatMap((space) =>
     space === null
       ? []
-      : membersOfSpace(before, space).map(({ userId }) => userId),
+      : new Access(before).membersOfSpace(space).map(({ userId }) => userId),
   );
   return new Set(users.filter((userId) => userId !== actorId));
 }
@@ -168,21 +166,25 @@ export function changesFor(
 ): Change[] {
   const shares = (space: string | null): boolean =>
     space !== null &&
-    membersOfSpace(before, space).some((member) => member.userId === userId);
+    new Access(before)
+      .membersOfSpace(space)
+      .some((member) => member.userId === userId);
   const result = withMoved(before, after, changes).flatMap(
     ({ kind, id }): Change[] => {
-      if (own[kind].has(id) && !shares(spaceOf(own, kind, id))) {
+      if (own[kind].has(id) && !shares(new Access(own).spaceOf(kind, id))) {
         // The member keeps something of their own under this id; leave it alone.
         return [];
       }
-      const copy = shares(spaceOf(after, kind, id))
+      const copy = shares(new Access(after).spaceOf(kind, id))
         ? copyFor(own, after, kind, id)
         : null;
       if (copy !== null) {
-        return sameExcept(own[kind].get(id), copy.entity, []) ? [] : [copy];
+        return AccessCheck.sameExcept(own[kind].get(id), copy.entity, [])
+          ? []
+          : [copy];
       }
       // Only what came from a shared space is removed, never the member's own.
-      return shares(spaceOf(before, kind, id)) && own[kind].has(id)
+      return shares(new Access(before).spaceOf(kind, id)) && own[kind].has(id)
         ? [{ kind, id, entity: null }]
         : [];
     },
@@ -218,7 +220,7 @@ export function attach(
 ): Change[] {
   return SHARED_KINDS.flatMap((kind) =>
     [...source[kind].keys()]
-      .filter((id) => spaceOf(source, kind, id) === space)
+      .filter((id) => new Access(source).spaceOf(kind, id) === space)
       .flatMap((id) => copyFor(own, source, kind, id) ?? []),
   );
 }
@@ -229,12 +231,12 @@ export function detach(own: WorkspaceState, space: string): Change[] {
     .reverse()
     .flatMap((kind) =>
       [...own[kind].keys()]
-        .filter((id) => spaceOf(own, kind, id) === space)
+        .filter((id) => new Access(own).spaceOf(kind, id) === space)
         .map((id): Change => ({ kind, id, entity: null })),
     );
   return [
     ...removed,
-    ...membersOfSpace(own, space).map(({ id }): Change => ({
+    ...new Access(own).membersOfSpace(space).map(({ id }): Change => ({
       kind: "member",
       id,
       entity: null,

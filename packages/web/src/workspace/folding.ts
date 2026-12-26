@@ -1,7 +1,7 @@
 /** @file What a reader has folded away in a list: groups under their headings, and sub-tasks under their task. */
 
 import {
-  updateCommand,
+  EntityActions,
   type ActionContext,
   type Command,
   type WorkspaceState,
@@ -115,7 +115,13 @@ export function foldGroup(
   const { kind, id } = fold.place;
   return kind === "named"
     ? nameFolded(context, id, folded)
-    : [updateCommand(context, { kind, id, changes: { collapsed: folded } })];
+    : [
+        new EntityActions(context).update({
+          kind,
+          id,
+          changes: { collapsed: folded },
+        }),
+      ];
 }
 
 /** Commands keeping the name of a folded group; the oldest go when there are too many, as of days gone by. */
@@ -148,7 +154,7 @@ export function foldTask(
   return task === undefined || task.collapsed === folded
     ? []
     : [
-        updateCommand(context, {
+        new EntityActions(context).update({
           kind: "task",
           id: taskId,
           changes: { collapsed: folded },

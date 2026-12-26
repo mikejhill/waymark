@@ -7,7 +7,7 @@ import {
   type Priority,
   type Task,
 } from "@waymark/core";
-import { membersOf, type WorkspaceState } from "@waymark/sync";
+import { Access, type WorkspaceState } from "@waymark/sync";
 import type { ReactElement, ReactNode } from "react";
 
 import {
@@ -24,9 +24,8 @@ import {
   reminderText,
   repeatText,
   sectionChoices,
-  setPriority,
+  TaskActions,
   toggleLabel,
-  updateTask,
   type DateText,
   type TaskField,
 } from "../workspace/index.ts";
@@ -186,7 +185,9 @@ function DateField(props: FieldProps): ReactElement {
               minutes: task.durationMinutes,
               onChange: (durationMinutes) => {
                 controller.run(
-                  updateTask(controller.context(), task, { durationMinutes }),
+                  new TaskActions(controller.context()).update(task, {
+                    durationMinutes,
+                  }),
                   "Changed the duration",
                   { silent: true },
                 );
@@ -282,7 +283,7 @@ function PriorityField(props: FieldProps): ReactElement {
         const priority = PRIORITIES.find((value) => String(value) === chosen);
         if (priority !== undefined) {
           controller.run(
-            setPriority(controller.context(), task, priority),
+            new TaskActions(controller.context()).setPriority(task, priority),
             "Changed the priority",
           );
         }
@@ -444,7 +445,7 @@ function RemindersField(props: FieldProps): ReactElement {
   const reminders = task.reminders ?? [];
   const save = (next: typeof reminders): void => {
     controller.run(
-      updateTask(controller.context(), task, { reminders: next }),
+      new TaskActions(controller.context()).update(task, { reminders: next }),
       "Changed the reminders",
     );
   };
@@ -492,7 +493,7 @@ function RemindersField(props: FieldProps): ReactElement {
 function AssigneeField(props: FieldProps): ReactElement | null {
   const controller = useController();
   const { task, state } = props;
-  const members = membersOf(state, task.projectId);
+  const members = new Access(state).membersOf(task.projectId);
   if (members.length === 0) {
     return null;
   }

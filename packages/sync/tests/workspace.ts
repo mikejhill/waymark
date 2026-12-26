@@ -3,26 +3,32 @@
 import { TaskLineParser, type Project, type Task } from "@waymark/core";
 
 import {
-  applyCommand,
-  emptyState,
-  lineContextFor,
-  withChange,
+  CommandRunner,
+  WorkspaceStates,
+  ReadingContexts,
   type ActionContext,
   type AddDefaults,
   type Command,
   type WorkspaceState,
 } from "../src/index.ts";
-import { project } from "./fixtures.ts";
+import { Sample } from "./fixtures.ts";
 
 /** Thursday morning on the device. */
 const NOW = new Date(2026, 11, 17, 9, 0);
 
-const INBOX: Project = project({ id: "inbox", name: "Inbox", isInbox: true });
+const INBOX: Project = Sample.project({
+  id: "inbox",
+  name: "Inbox",
+  isInbox: true,
+});
 
-/** Ids `e1`, `e2`, and so on. */
-function idSource(prefix: string): () => string {
-  let count = 0;
-  return () => `${prefix}${String(++count)}`;
+/** Makes ids in order. */
+class Ids {
+  /** Ids `e1`, `e2`, and so on. */
+  static counting(prefix: string): () => string {
+    let count = 0;
+    return () => `${prefix}${String(++count)}`;
+  }
 }
 
 export const NO_DEFAULTS: AddDefaults = {
@@ -34,13 +40,13 @@ export const NO_DEFAULTS: AddDefaults = {
 
 /** A small mutable workspace for tests. */
 export class Workspace {
-  state: WorkspaceState = withChange(emptyState(), {
+  state: WorkspaceState = WorkspaceStates.withChange(WorkspaceStates.empty(), {
     kind: "project",
     id: INBOX.id,
     entity: INBOX,
   });
   readonly now: Date;
-  readonly #ids = idSource("e");
+  readonly #ids = Ids.counting("e");
 
   constructor(now: Date = NOW) {
     this.now = now;
@@ -54,14 +60,17 @@ export class Workspace {
   /** Apply commands, returning them. */
   run(commands: readonly Command[]): readonly Command[] {
     for (const command of commands) {
-      this.state = applyCommand(this.state, command).state;
+      this.state = CommandRunner.applyTo(this.state, command).state;
     }
     return commands;
   }
 
   /** Parse a task line against the current state. */
   draft(line: string): ReturnType<typeof TaskLineParser.parse> {
-    return TaskLineParser.parse(line, lineContextFor(this.state, this.now));
+    return TaskLineParser.parse(
+      line,
+      new ReadingContexts(this.state).forLine(this.now),
+    );
   }
 
   /** The live task with a title. */
@@ -78,7 +87,7 @@ export class Workspace {
   /** A project id by name. */
   projectId(name: string): string {
     return (
-      [...this.state.project.values()].find((project) => project.name === name)
+      [...this.state.project.values()].find(({ name: known }) => known === name)
         ?.id ?? ""
     );
   }

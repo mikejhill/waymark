@@ -6,7 +6,7 @@ import {
   type NewsEvent,
   type Task,
 } from "@waymark/core";
-import { membersOf, type Change, type WorkspaceState } from "@waymark/sync";
+import { Access, type Change, type WorkspaceState } from "@waymark/sync";
 
 /** The longest part of a comment a notification repeats. */
 const EXCERPT_LENGTH = 200;
@@ -82,7 +82,7 @@ function mentions(
   if (comment === undefined) {
     return false;
   }
-  const members = membersOf(state, projectId);
+  const members = new Access(state).membersOf(projectId);
   const name = members.find((member) => member.userId === userId)?.name;
   return Mentions.find(
     comment.body,

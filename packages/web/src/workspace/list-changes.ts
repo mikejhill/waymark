@@ -13,14 +13,13 @@ import {
   type TaskDraft,
 } from "@waymark/core";
 import {
-  assigneeIn,
-  ensureLabels,
-  localDate,
+  Assignees,
+  LabelNames,
+  ReadingContexts,
   MAX_TASK_DEPTH,
-  projectNamed,
-  sectionNamed,
-  trash,
-  updateCommand,
+  Lookup,
+  Destinations,
+  EntityActions,
   type ActionContext,
   type Command,
 } from "@waymark/sync";
@@ -323,8 +322,7 @@ class ListPlan {
         : undefined;
     const named =
       this.#entries.length === 0
-        ? sectionNamed(
-            this.#context.state,
+        ? new Destinations(this.#context.state).sectionNamed(
             this.#target.projectId,
             line.name,
             null,
@@ -344,7 +342,7 @@ class ListPlan {
     const { state } = this.#context;
     return name === null
       ? undefined
-      : projectNamed(state, name, this.#target.projectId)?.id;
+      : new Lookup(state).projectNamed(name, this.#target.projectId)?.id;
   }
 
   /** Where a line at some depth goes. */
@@ -368,7 +366,8 @@ class ListPlan {
     const sectionId =
       sectionName === null
         ? unsaid
-        : (sectionNamed(state, projectId, sectionName, under)?.id ?? unsaid);
+        : (new Destinations(state).sectionNamed(projectId, sectionName, under)
+            ?.id ?? unsaid);
     return { parentId: null, projectId, sectionId };
   }
 
@@ -493,7 +492,7 @@ class ListPlan {
       return;
     }
     this.#commands.push(
-      updateCommand(this.#context, {
+      new EntityActions(this.#context).update({
         kind: "section",
         id,
         changes: {
@@ -571,7 +570,7 @@ class ListPlan {
   /** Label names as they are known, each new one made once. */
   #labelsFor(names: readonly string[]): string[] {
     const fresh = names.filter((name) => !this.#labels.has(name.toLowerCase()));
-    const ensured = ensureLabels(this.#context, fresh);
+    const ensured = new LabelNames(this.#context).ensure(fresh);
     this.#commands.push(...ensured.commands);
     for (const name of ensured.names) {
       this.#labels.set(name.toLowerCase(), name);
@@ -593,8 +592,7 @@ class ListPlan {
       title: draft.title,
       priority: draft.priority ?? 4,
       labels: this.#labelsFor(draft.labels),
-      assigneeId: assigneeIn(
-        this.#context.state,
+      assigneeId: new Assignees(this.#context.state).find(
         projectId,
         draft.assigneeName,
       ),
@@ -621,7 +619,7 @@ class ListPlan {
         draft.due ??
         (dueToday
           ? {
-              date: Dates.format(localDate(state, now)),
+              date: Dates.format(new ReadingContexts(state).localDate(now)),
               time: null,
               recurrence: null,
               text: "today",
@@ -676,7 +674,7 @@ class ListPlan {
       return;
     }
     this.#commands.push(
-      updateCommand(this.#context, {
+      new EntityActions(this.#context).update({
         kind: "task",
         id,
         changes: {
@@ -839,7 +837,9 @@ class ListPlan {
     if (!isLive(this.#context.state.section.get(id))) {
       return;
     }
-    this.#commands.push(...trash(this.#context, "section", id));
+    this.#commands.push(
+      ...new EntityActions(this.#context).trash("section", id),
+    );
     this.#edits.push({
       kind: "deleted",
       name,
@@ -860,7 +860,9 @@ class ListPlan {
     });
     // It goes with the task or section that holds it by then, and comes back with that too.
     if (this.#holderGone(task) === null) {
-      this.#commands.push(...trash(this.#context, "task", id));
+      this.#commands.push(
+        ...new EntityActions(this.#context).trash("task", id),
+      );
     }
   }
 }

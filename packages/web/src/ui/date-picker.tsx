@@ -7,7 +7,7 @@ import {
   type PlainDate,
   type RecurrenceRule,
 } from "@waymark/core";
-import { localDate } from "@waymark/sync";
+import { ReadingContexts } from "@waymark/sync";
 import {
   useEffect,
   useRef,
@@ -343,7 +343,7 @@ function Rest(
 /** The picker. */
 export function DatePicker(props: DatePickerProps): ReactElement {
   const { state, now } = useController().context();
-  const today = localDate(state, now);
+  const today = new ReadingContexts(state).localDate(now);
   return (
     <div className="date-picker">
       <Phrase {...props} />

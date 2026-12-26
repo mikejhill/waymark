@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFilter,
-  addTask,
+  TaskActions,
+  TaskLineActions,
   changeFilter,
   completedFor,
   fieldTip,
@@ -15,7 +16,6 @@ import {
   resolveView,
   showPart,
   shownParts,
-  toggleComplete,
 } from "../src/workspace/index.ts";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
@@ -115,8 +115,10 @@ describe("filters", () => {
     const view = resolveView(ws.state, { kind: "query", query }, ws.now);
     expect(view.query).toBe("today & milk");
     expect(view.error).toMatchObject({ start: 8, end: 12 });
-    ws.run(addTask(ws.context(), ws.draft("Red fox"), NO_DEFAULTS));
-    ws.run(toggleComplete(ws.context(), ws.task("Red fox")));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Red fox"), NO_DEFAULTS),
+    );
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Red fox")));
     const added = addFilter(ws.context(), "Foxes", 'search: "red\nfox"');
     ws.run(added.ok ? added.commands : []);
     const id = [...ws.state.view.keys()][0] ?? "";

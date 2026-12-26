@@ -67,26 +67,6 @@ export interface WorkspaceState extends Entities {
   readonly userId: string;
 }
 
-/** A state with no entities. */
-export function emptyState(userId = ""): WorkspaceState {
-  return {
-    userId,
-    task: new Map(),
-    team: new Map(),
-    folder: new Map(),
-    project: new Map(),
-    member: new Map(),
-    section: new Map(),
-    label: new Map(),
-    view: new Map(),
-    template: new Map(),
-    display: new Map(),
-    setting: new Map(),
-    comment: new Map(),
-    notification: new Map(),
-  };
-}
-
 /** One entity that changed; `entity` is null when it was purged. */
 export type Change = {
   [K in EntityKind]: {
@@ -96,32 +76,55 @@ export type Change = {
   };
 }[EntityKind];
 
-/** Return a new state with the change applied. */
-export function withChange(
-  state: WorkspaceState,
-  { kind, id, entity }: Change,
-): WorkspaceState {
-  const map: ReadonlyMap<string, Entity> = state[kind];
-  // A change pairs a kind with an entity of that kind, so the map keeps its type.
-  return { ...state, [kind]: updated(map, id, entity) };
-}
-
-/** Copy a map with one entry set or removed. */
-function updated<T>(
-  map: ReadonlyMap<string, T>,
-  id: string,
-  value: T | null,
-): ReadonlyMap<string, T> {
-  const copy = new Map(map);
-  if (value === null) {
-    copy.delete(id);
-  } else {
-    copy.set(id, value);
+/** Makes workspace states, each from the one before. */
+export class WorkspaceStates {
+  /** A state with no entities. */
+  static empty(userId = ""): WorkspaceState {
+    return {
+      userId,
+      task: new Map(),
+      team: new Map(),
+      folder: new Map(),
+      project: new Map(),
+      member: new Map(),
+      section: new Map(),
+      label: new Map(),
+      view: new Map(),
+      template: new Map(),
+      display: new Map(),
+      setting: new Map(),
+      comment: new Map(),
+      notification: new Map(),
+    };
   }
-  return copy;
-}
 
-/** The Inbox project, which every account has exactly one of. */
-export function inboxOf(state: WorkspaceState): Project | undefined {
-  return [...state.project.values()].find((project) => project.isInbox);
+  /** Return a new state with the change applied. */
+  static withChange(
+    state: WorkspaceState,
+    { kind, id, entity }: Change,
+  ): WorkspaceState {
+    const map: ReadonlyMap<string, Entity> = state[kind];
+    // A change pairs a kind with an entity of that kind, so the map keeps its type.
+    return { ...state, [kind]: WorkspaceStates.#updated(map, id, entity) };
+  }
+
+  /** The Inbox project, which every account has exactly one of. */
+  static inboxOf(state: WorkspaceState): Project | undefined {
+    return [...state.project.values()].find((project) => project.isInbox);
+  }
+
+  /** Copy a map with one entry set or removed. */
+  static #updated<T>(
+    map: ReadonlyMap<string, T>,
+    id: string,
+    value: T | null,
+  ): ReadonlyMap<string, T> {
+    const copy = new Map(map);
+    if (value === null) {
+      copy.delete(id);
+    } else {
+      copy.set(id, value);
+    }
+    return copy;
+  }
 }

@@ -3,13 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { Member, Project, Role } from "@waymark/core";
-import {
-  membersOf,
-  roleOf,
-  spaceOf,
-  type Change,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { Access, type Change, type WorkspaceState } from "@waymark/sync";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
@@ -119,7 +113,7 @@ export class SharingService {
       if (person === null) {
         throw new HttpError(404, "notFound", "No such person");
       }
-      const current = membersOf(state, projectId);
+      const current = new Access(state).membersOf(projectId);
       if (
         userId === actorId ||
         current.some((member) => member.userId === userId)
@@ -169,7 +163,9 @@ export class SharingService {
   ): void {
     const role = givenRole(roleName);
     this.#workspace.atomically(() => {
-      const members = membersOf(this.#owned(actorId, projectId), projectId);
+      const members = new Access(this.#owned(actorId, projectId)).membersOf(
+        projectId,
+      );
       const member = this.#ordinary(members, userId);
       this.#writeAll(members, [
         put({ ...member, role, updatedAt: this.#now() }),
@@ -189,7 +185,7 @@ export class SharingService {
           : this.#owned(actorId, projectId);
       // Leaving one project of a team would leave the team half left.
       checkShareable(state.project.get(projectId));
-      const members = membersOf(state, projectId);
+      const members = new Access(state).membersOf(projectId);
       const { name } = this.#ordinary(members, userId);
       this.#leave(members, projectId, userId);
       this.#workspace.record(actorId, [
@@ -209,13 +205,13 @@ export class SharingService {
         [...state.member.values()].map(({ projectId }) => projectId),
       );
       for (const projectId of projects) {
-        const members = membersOf(state, projectId);
+        const members = new Access(state).membersOf(projectId);
         const others = members.filter((member) => member.userId !== userId);
         // Members come sorted by role, so the next one is the most trusted.
         const [heir] = others;
         if (
           heir !== undefined &&
-          roleOf(state, projectId, userId) === "owner"
+          new Access(state).roleOf(projectId, userId) === "owner"
         ) {
           this.#writeAll(others, [
             put({ ...heir, role: "owner", updatedAt: this.#now() }),
@@ -239,7 +235,7 @@ export class SharingService {
     return [...state.task.values()]
       .filter(
         (task) =>
-          spaceOf(state, "task", task.id) === projectId &&
+          new Access(state).spaceOf("task", task.id) === projectId &&
           gone.has(task.assigneeId ?? ""),
       )
       .map((task) => ({
@@ -276,7 +272,7 @@ export class SharingService {
       throw new HttpError(404, "notFound", "No such project or team");
     }
     checkShareable(project);
-    if ((roleOf(state, id, actorId) ?? "owner") !== "owner") {
+    if ((new Access(state).roleOf(id, actorId) ?? "owner") !== "owner") {
       throw new HttpError(403, "forbidden", "Only the owner can share this");
     }
     return state;

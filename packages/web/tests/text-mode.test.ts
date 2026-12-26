@@ -3,16 +3,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addComment,
-  addProject,
-  addSection,
-  addTask,
+  CommentActions,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   applyListText,
   commentsOn,
   listEntries,
   readList,
-  trash,
-  updateTask,
+  EntityActions,
   writeList,
   type ListChange,
   type ListEntry,
@@ -23,20 +22,24 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 /** A Home project with a section and a parent task holding a sub-task. */
 function seeded(): { ws: Workspace; target: ListTarget } {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
   const projectId = ws.projectId("Home");
-  ws.run(addSection(ws.context(), projectId, "Garden"));
+  ws.run(new ProjectActions(ws.context()).addSection(projectId, "Garden"));
   const defaults = { ...NO_DEFAULTS, projectId };
-  ws.run(addTask(ws.context(), ws.draft("Fix gate p2"), defaults));
-  ws.run(addTask(ws.context(), ws.draft("Buy hinges"), defaults));
   ws.run(
-    addTask(ws.context(), ws.draft("Measure post"), defaults, {
+    new TaskLineActions(ws.context()).add(ws.draft("Fix gate p2"), defaults),
+  );
+  ws.run(
+    new TaskLineActions(ws.context()).add(ws.draft("Buy hinges"), defaults),
+  );
+  ws.run(
+    new TaskLineActions(ws.context()).add(ws.draft("Measure post"), defaults, {
       parentId: ws.task("Fix gate").id,
     }),
   );
   const garden = [...ws.state.section.values()][0]?.id ?? null;
   ws.run(
-    addTask(ws.context(), ws.draft("Water roses"), defaults, {
+    new TaskLineActions(ws.context()).add(ws.draft("Water roses"), defaults, {
       sectionId: garden,
     }),
   );
@@ -151,7 +154,11 @@ describe("text mode", () => {
   it("numbers what is there, and shows sections, sub-tasks, and descriptions", () => {
     const { ws, target } = seeded();
     const description = "By the road.\n\n- left post";
-    ws.run(updateTask(ws.context(), ws.task("Fix gate"), { description }));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Fix gate"), {
+        description,
+      }),
+    );
     expect(textOf(ws, target.projectId).split("\n")).toStrictEqual([
       "[1] Fix gate p2",
       "  > By the road.",
@@ -236,8 +243,12 @@ describe("text mode", () => {
 
   it("puts sections in the order written, with their tasks", () => {
     const { ws, target } = seeded();
-    ws.run(addSection(ws.context(), target.projectId, "Shed"));
-    ws.run(addSection(ws.context(), target.projectId, "Porch"));
+    ws.run(
+      new ProjectActions(ws.context()).addSection(target.projectId, "Shed"),
+    );
+    ws.run(
+      new ProjectActions(ws.context()).addSection(target.projectId, "Porch"),
+    );
     const changes = save(ws, target, [
       "[3] Buy hinges",
       "[1] Fix gate p2",
@@ -268,7 +279,11 @@ describe("text mode", () => {
   it("writes a description, and clears one whose lines are gone", () => {
     const { ws, target } = seeded();
     const roses = ws.task("Water roses");
-    ws.run(updateTask(ws.context(), roses, { description: "Twice a week" }));
+    ws.run(
+      new TaskActions(ws.context()).update(roses, {
+        description: "Twice a week",
+      }),
+    );
     const lines = textOf(ws, target.projectId).split("\n");
     expect(
       save(ws, target, [
@@ -287,7 +302,7 @@ describe("text mode", () => {
   it("keeps comments with their task, and says when they go with it", () => {
     const { ws, target } = seeded();
     const owner = { kind: "task", id: ws.task("Buy hinges").id } as const;
-    ws.run(addComment(ws.context(), owner, "Brass ones", []));
+    ws.run(new CommentActions(ws.context()).add(owner, "Brass ones", []));
     save(ws, target, [
       "[1] Fix gate p2",
       "  [2] Measure post",
@@ -357,8 +372,12 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const entries = opened(ws, target.projectId);
     const change = { title: "Mend gate", priority: 3 } as const;
-    ws.run(updateTask(ws.context(), ws.task("Fix gate"), change));
-    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { priority: 1 }));
+    ws.run(new TaskActions(ws.context()).update(ws.task("Fix gate"), change));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Buy hinges"), {
+        priority: 1,
+      }),
+    );
     const text = [
       "[3] Buy steel hinges",
       "## [4] Garden",
@@ -380,8 +399,12 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const entries = opened(ws, target.projectId);
     const parentId = ws.task("Fix gate").id;
-    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { parentId }));
-    ws.run(trash(ws.context(), "task", ws.task("Measure post").id));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Buy hinges"), { parentId }),
+    );
+    ws.run(
+      new EntityActions(ws.context()).trash("task", ws.task("Measure post").id),
+    );
     const text = writeList(entries).replace("Water", "Feed");
     ws.run(applyListText(ws.context(), target, entries, text).commands);
     expect(ws.task("Feed roses").deletedAt).toBeNull();
@@ -421,7 +444,9 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const entries = opened(ws, target.projectId);
     const parentId = ws.task("Fix gate").id;
-    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { parentId }));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Buy hinges"), { parentId }),
+    );
     const text = "[3] Buy hinges\n## [4] Garden\n[5] Water roses";
     ws.run(applyListText(ws.context(), target, entries, text).commands);
     expect(ws.task("Fix gate").deletedAt).not.toBeNull();
@@ -433,7 +458,11 @@ describe("text mode", () => {
     const { ws, target } = seeded();
     const defaults = { ...NO_DEFAULTS, projectId: target.projectId };
     const parentId = ws.task("Water roses").id;
-    ws.run(addTask(ws.context(), ws.draft("Fill can"), defaults, { parentId }));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Fill can"), defaults, {
+        parentId,
+      }),
+    );
     save(ws, target, [
       "[1] Fix gate p2",
       "  [2] Measure post",
@@ -448,12 +477,12 @@ describe("text mode", () => {
   it("shows sub-tasks that are folded away, and counts what else goes with a task", () => {
     const { ws, target } = seeded();
     const gate = ws.task("Fix gate");
-    ws.run(updateTask(ws.context(), gate, { collapsed: true }));
+    ws.run(new TaskActions(ws.context()).update(gate, { collapsed: true }));
     const entries = opened(ws, target.projectId);
     expect(writeList(entries)).toContain("  [2] Measure post");
     const defaults = { ...NO_DEFAULTS, projectId: target.projectId };
     ws.run(
-      addTask(ws.context(), ws.draft("Ask Sam"), defaults, {
+      new TaskLineActions(ws.context()).add(ws.draft("Ask Sam"), defaults, {
         parentId: gate.id,
       }),
     );
@@ -481,7 +510,9 @@ describe("text mode", () => {
   it("puts a task between two that have the same key", () => {
     const { ws, target } = seeded();
     const { order } = ws.task("Fix gate");
-    ws.run(updateTask(ws.context(), ws.task("Buy hinges"), { order }));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Buy hinges"), { order }),
+    );
     const lines = textOf(ws, target.projectId).split("\n");
     const at = lines.findIndex(
       (line, index) => index > 0 && line.startsWith("["),
@@ -495,7 +526,7 @@ describe("text mode", () => {
 
   it("sends a row to another project it names, with its sub-tasks", () => {
     const { ws, target } = seeded();
-    ws.run(addProject(ws.context(), "Work", null));
+    ws.run(new ProjectActions(ws.context()).add("Work", null));
     expect(
       save(ws, target, [
         "[1] Fix gate p2 #Work",

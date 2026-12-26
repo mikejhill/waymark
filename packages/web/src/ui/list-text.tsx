@@ -1,7 +1,7 @@
 /** @file Text mode for a list: edit a project as text, or add pasted lines as tasks. */
 
 import { TaskLineParser, type Project } from "@waymark/core";
-import { projectNamed, type Command, type WorkspaceState } from "@waymark/sync";
+import { Lookup, type Command, type WorkspaceState } from "@waymark/sync";
 import { useMemo, type ReactElement } from "react";
 
 import {
@@ -51,7 +51,7 @@ function lostProject(
     );
     return projectName === null
       ? null
-      : (projectNamed(state, projectName, target.projectId) ?? null);
+      : (new Lookup(state).projectNamed(projectName, target.projectId) ?? null);
   };
   for (const line of readList(text).lines) {
     if (line.kind === "task" && line.depth === 0 && !asShown.has(line.text)) {

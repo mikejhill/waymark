@@ -19,10 +19,8 @@ import {
 } from "@waymark/core";
 import {
   type AddDefaults,
-  inboxOf,
-  lineContextFor,
-  localDate,
-  queryContextFor,
+  WorkspaceStates,
+  ReadingContexts,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -422,8 +420,11 @@ function runQuery(
   completed = false,
 ): { tasks: Task[]; lists: QueryNode[]; error: ResolvedView["error"] } {
   try {
-    const lists = QueryParser.parse(query, lineContextFor(state, now));
-    const context = queryContextFor(state, now);
+    const lists = QueryParser.parse(
+      query,
+      new ReadingContexts(state).forLine(now),
+    );
+    const context = new ReadingContexts(state).forQuery(now);
     const tasks = liveTasks(state, completed).filter((task) =>
       lists.some((node) => QueryMatcher.matches(task, node, context)),
     );
@@ -462,7 +463,7 @@ function countOf(groups: readonly TaskGroup[]): number {
 /** Every project that is not put away, the Inbox first, then the user's own, then those in teams. */
 function projectsInOrder(state: WorkspaceState): Project[] {
   const own = projectTree(state).map(({ project }) => project);
-  const inbox = inboxOf(state);
+  const inbox = WorkspaceStates.inboxOf(state);
   return [
     ...(inbox === undefined ? [] : [inbox]),
     ...own,
@@ -508,7 +509,7 @@ function builtinGroups(
   tasks: readonly Task[],
   now: Date,
 ): TaskGroup[] {
-  const today = localDate(state, now);
+  const today = new ReadingContexts(state).localDate(now);
   switch (grouping) {
     case "day":
       return byDay(tasks, today, dateTextOf(state));
@@ -599,7 +600,7 @@ function queryView(
 ): ResolvedView {
   const query = oneLine(written);
   const { tasks, lists, error } = runQuery(state, query, now);
-  const context = queryContextFor(state, now);
+  const context = new ReadingContexts(state).forQuery(now);
   const groups: TaskGroup[] =
     lists.length > 1
       ? lists.map((node, index) => ({
@@ -646,12 +647,14 @@ function trashView(state: WorkspaceState): ResolvedView {
 
 /** The local date a timestamp falls on, as an ISO date. */
 function localIso(state: WorkspaceState, timestamp: string): string {
-  return Dates.format(localDate(state, new Date(timestamp)));
+  return Dates.format(
+    new ReadingContexts(state).localDate(new Date(timestamp)),
+  );
 }
 
 /** Completed tasks grouped by the day they were completed, newest first. */
 function completedView(state: WorkspaceState, now: Date): ResolvedView {
-  const today = localDate(state, now);
+  const today = new ReadingContexts(state).localDate(now);
   const done = newestFirst(liveTasks(state, true));
   const days = new Map<string, Task[]>();
   for (const task of done) {
@@ -688,7 +691,7 @@ function projectOfView(state: WorkspaceState, ref: ViewRef): string | null {
     return ref.id;
   }
   return ref.kind === "builtin" && ref.id === "inbox"
-    ? (inboxOf(state)?.id ?? null)
+    ? (WorkspaceStates.inboxOf(state)?.id ?? null)
     : null;
 }
 

@@ -1,7 +1,9 @@
 /** @file Undo: commands that take back what an action did, and nothing that happened since. */
 
-import { applyCommand, holdsLive } from "./apply.ts";
+import { CommandRunner } from "./apply.ts";
 import type { Command, PutTarget } from "./commands.ts";
+import { Contents } from "./contents.ts";
+import { EntityDiff } from "./entity-diff.ts";
 import {
   ENTITY_KINDS,
   type Change,
@@ -27,88 +29,20 @@ export interface UndoContext {
   readonly newId: () => string;
 }
 
-/** Kinds that hold nothing and have no trash anyone sees, so undoing one removes it. */
-const PLAIN_KINDS: ReadonlySet<EntityKind> = new Set([
-  "display",
-  "setting",
-  "notification",
-]);
-
-/** Fields that say when something changed, not what. */
-const BOOKKEEPING = new Set(["id", "createdAt", "updatedAt", "deletedAt"]);
-
-/** Fields that only a whole entity can carry, by kind. */
-const WHOLE_ONLY: Partial<Record<EntityKind, readonly string[]>> = {
-  comment: ["authorId"],
-  folder: ["teamId"],
-};
-
-/** What an action did, from the state before it and its changes. Members are the server's to change. */
-export function doneOf(
-  before: WorkspaceState,
-  changes: readonly Change[],
-): Done {
-  const last = new Map(
-    changes.map((change) => [`${change.kind}:${change.id}`, change]),
-  );
-  const entityOf = (kind: EntityKind, id: string): Entity | undefined =>
-    before[kind].get(id) ?? last.get(`${kind}:${id}`)?.entity ?? undefined;
-  // What holds something comes before it, so that it goes and comes back with it.
-  const depth = (kind: EntityKind, id: string | null): number => {
-    const entity = id === null ? undefined : entityOf(kind, id);
-    return entity === undefined || !("parentId" in entity)
-      ? 0
-      : 1 + depth(kind, entity.parentId);
-  };
-  const rank = ({ kind, id }: Step): number =>
-    ENTITY_KINDS.indexOf(kind) * 100 + depth(kind, id);
-  return [...last.values()]
-    .flatMap(({ kind, id, entity }): Step[] =>
-      kind === "member"
-        ? []
-        : [{ kind, id, before: before[kind].get(id), after: entity }],
-    )
-    .sort((a, b) => rank(a) - rank(b));
-}
-
-/** An entity's fields by name. */
-function fieldsOf(entity: Entity): ReadonlyMap<string, unknown> {
-  return new Map<string, unknown>(Object.entries(entity));
-}
-
-/** Whether two field values are the same. */
-function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-/** The fields an action changed that nobody changed again, with their old values. */
-function oldValues(
-  before: Entity,
-  after: Entity,
-  current: Entity,
-): ReadonlyMap<string, unknown> {
-  const old = fieldsOf(before);
-  const made = fieldsOf(after);
-  const now = fieldsOf(current);
-  const changed = [...new Set([...old.keys(), ...made.keys()])].filter(
-    (name) =>
-      !BOOKKEEPING.has(name) &&
-      !same(old.get(name), made.get(name)) &&
-      same(now.get(name), made.get(name)),
-  );
-  return new Map(changed.map((name) => [name, old.get(name)]));
-}
-
-/** Whether nobody changed an entity since the action. */
-function unchanged(after: Entity, current: Entity): boolean {
-  const now = fieldsOf(current);
-  return [...fieldsOf(after)].every(
-    ([name, value]) => BOOKKEEPING.has(name) || same(value, now.get(name)),
-  );
-}
-
 /** Builds the commands one after the other, each against the state the ones before it leave. */
-class Undoing {
+export class Undoing {
+  /** Kinds that hold nothing and have no trash anyone sees, so undoing one removes it. */
+  static readonly #plainKinds: ReadonlySet<EntityKind> = new Set([
+    "display",
+    "setting",
+    "notification",
+  ]);
+  /** Fields that only a whole entity can carry, by kind. */
+  static readonly #wholeOnly: Partial<Record<EntityKind, readonly string[]>> = {
+    comment: ["authorId"],
+    folder: ["teamId"],
+  };
+
   readonly commands: Command[] = [];
   #state: WorkspaceState;
   readonly #context: UndoContext;
@@ -135,6 +69,46 @@ class Undoing {
     });
   }
 
+  /** What an action did, from the state before it and its changes. Members are the server's to change. */
+  static stepsOf(before: WorkspaceState, changes: readonly Change[]): Done {
+    const last = new Map(
+      changes.map((change) => [`${change.kind}:${change.id}`, change]),
+    );
+    const entityOf = (kind: EntityKind, id: string): Entity | undefined =>
+      before[kind].get(id) ?? last.get(`${kind}:${id}`)?.entity ?? undefined;
+    // What holds something comes before it, so that it goes and comes back with it.
+    const depth = (kind: EntityKind, id: string | null): number => {
+      const entity = id === null ? undefined : entityOf(kind, id);
+      return entity === undefined || !("parentId" in entity)
+        ? 0
+        : 1 + depth(kind, entity.parentId);
+    };
+    const rank = ({ kind, id }: Step): number =>
+      ENTITY_KINDS.indexOf(kind) * 100 + depth(kind, id);
+    return [...last.values()]
+      .flatMap(({ kind, id, entity }): Step[] =>
+        kind === "member"
+          ? []
+          : [{ kind, id, before: before[kind].get(id), after: entity }],
+      )
+      .sort((a, b) => rank(a) - rank(b));
+  }
+
+  /**
+   * Commands that undo an action in the workspace as it is now.
+   * @returns Nothing when everything the action did has changed since.
+   * @throws CommandError when the old state is no longer possible, such as a project that is gone.
+   */
+  static commandsFor(
+    state: WorkspaceState,
+    done: Done,
+    context: UndoContext,
+  ): Command[] {
+    const undoing = new Undoing(state, context);
+    undoing.undo(done);
+    return undoing.commands;
+  }
+
   /**
    * Remove what the action made. It goes to the trash, because others may have added to it,
    * also where this device has not heard of it yet.
@@ -144,8 +118,8 @@ class Undoing {
     if (before !== undefined || current === undefined) {
       return;
     }
-    if (PLAIN_KINDS.has(kind)) {
-      if (after === null || !unchanged(after, current)) {
+    if (Undoing.#plainKinds.has(kind)) {
+      if (after === null || !EntityDiff.isUnchanged(after, current)) {
         return;
       }
       this.#add({ id: this.#id(), type: "purge", kind, entityId: id });
@@ -189,7 +163,7 @@ class Undoing {
     mine: ReadonlySet<string>,
   ): void {
     // What came back along with it may hold something else by now.
-    if (!holdsLive(this.#state, kind, id, mine)) {
+    if (!new Contents(this.#state).holdsLive(kind, id, mine)) {
       this.#trash("delete", kind, id, at);
     }
   }
@@ -200,7 +174,7 @@ class Undoing {
     if (before === undefined || after === null || current === undefined) {
       return;
     }
-    const values = oldValues(before, after, current);
+    const values = EntityDiff.oldValues(before, after, current);
     if (values.size === 0) {
       return;
     }
@@ -208,7 +182,8 @@ class Undoing {
     // An update cannot clear an optional field or carry some others.
     const whole = [...values].some(
       ([name, value]) =>
-        value === undefined || WHOLE_ONLY[kind]?.includes(name) === true,
+        value === undefined ||
+        Undoing.#wholeOnly[kind]?.includes(name) === true,
     );
     if (whole) {
       this.#put(kind, { ...current, ...changes });
@@ -241,13 +216,14 @@ class Undoing {
     this.#add({
       id: this.#id(),
       type: "put",
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the kind comes with its own entity
       target: { kind, value } as unknown as PutTarget,
     });
   }
 
   /** Keep a command, unless there is nothing left for it to do. */
   #add(command: Command): void {
-    const { state, changes } = applyCommand(this.#state, command);
+    const { state, changes } = CommandRunner.applyTo(this.#state, command);
     if (changes.length > 0) {
       this.#state = state;
       this.commands.push(command);
@@ -263,19 +239,4 @@ class Undoing {
   #at(): string {
     return this.#context.now.toISOString();
   }
-}
-
-/**
- * Commands that undo an action in the workspace as it is now.
- * @returns Nothing when everything the action did has changed since.
- * @throws CommandError when the old state is no longer possible, such as a project that is gone.
- */
-export function undoCommands(
-  state: WorkspaceState,
-  done: Done,
-  context: UndoContext,
-): Command[] {
-  const undoing = new Undoing(state, context);
-  undoing.undo(done);
-  return undoing.commands;
 }

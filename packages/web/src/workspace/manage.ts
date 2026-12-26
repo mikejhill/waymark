@@ -2,14 +2,11 @@
 
 import type { Label, Project, SavedView } from "@waymark/core";
 import {
-  applyCommand,
-  deleteLabel,
-  live,
-  rename,
-  renameLabel,
-  setArchived,
-  toggleFavorite,
-  trash,
+  CommandRunner,
+  LabelActions,
+  Lookup,
+  EntityActions,
+  ProjectActions,
   type ActionContext,
   type Command,
   type WorkspaceState,
@@ -271,15 +268,15 @@ function changeOne(
   switch (change) {
     case "favorite":
     case "unfavorite":
-      return toggleFavorite(context, kind, id);
+      return new EntityActions(context).toggleFavorite(kind, id);
     case "archive":
     case "unarchive":
-      return setArchived(context, id, change === "archive");
+      return new ProjectActions(context).setArchived(id, change === "archive");
     case "delete": {
       const label = kind === "label" ? state.label.get(id) : undefined;
       return label === undefined
-        ? trash(context, kind, id)
-        : deleteLabel(context, label);
+        ? new EntityActions(context).trash(kind, id)
+        : new LabelActions(context).delete(label);
     }
   }
 }
@@ -316,7 +313,8 @@ function alongText(
   after: WorkspaceState,
   picked: readonly ManagedPlace[],
 ): string {
-  const gone = live(before.project).length - live(after.project).length;
+  const gone =
+    Lookup.live(before.project).length - Lookup.live(after.project).length;
   const along = gone - picked.filter(({ kind }) => kind === "project").length;
   return along > 0
     ? `, with ${String(along)} ${NOUNS.project[along === 1 ? 0 : 1]} inside`
@@ -335,7 +333,7 @@ export function changePlaces(
   const commands = fitting.flatMap((place) => {
     const made = changeOne({ ...context, state }, place, change);
     for (const command of made) {
-      ({ state } = applyCommand(state, command));
+      ({ state } = CommandRunner.applyTo(state, command));
     }
     return made;
   });
@@ -354,7 +352,7 @@ export function isLabelTaken(
   name: string,
   id: string,
 ): boolean {
-  return live(state.label).some(
+  return Lookup.live(state.label).some(
     (other) =>
       other.id !== id && other.name.toLowerCase() === name.toLowerCase(),
   );
@@ -375,7 +373,7 @@ export function labelRenamed(
   }
   return {
     ok: true,
-    commands: renameLabel(context, label, name),
+    commands: new LabelActions(context).rename(label, name),
     label: `Renamed @${label.name} to @${name}`,
   };
 }
@@ -389,7 +387,7 @@ export function placeRenamed(
   if (kind !== "label") {
     return {
       ok: true,
-      commands: rename(context, kind, id, typed),
+      commands: new EntityActions(context).rename(kind, id, typed),
       label: `Renamed ${name} to ${typed}`,
     };
   }

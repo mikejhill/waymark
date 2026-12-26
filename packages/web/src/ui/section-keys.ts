@@ -7,7 +7,7 @@ import {
   acceptsTasks,
   headingOf,
   moveSection,
-  trash,
+  EntityActions,
   type ResolvedView,
   type TaskGroup,
 } from "../workspace/index.ts";
@@ -179,7 +179,10 @@ export function sectionKeys(
       if (name === null) {
         return;
       }
-      const commands = trash(controller.context(), "section", id);
+      const commands = new EntityActions(controller.context()).trash(
+        "section",
+        id,
+      );
       goOn(id);
       controller.run(commands, `Deleted ${name}`);
     },

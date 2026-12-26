@@ -3,17 +3,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addLabel,
-  addProject,
-  addTask,
-  addView,
+  LabelNames,
+  ProjectActions,
+  TaskLineActions,
+  EntityActions,
   find,
   hashOf,
   markedParts,
   scopeOf,
-  setArchived,
   taskFindKey,
-  toggleFavorite,
   type FindRequest,
 } from "../src/workspace/index.ts";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
@@ -22,16 +20,26 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 function filled(): Workspace {
   const ws = new Workspace();
   for (const name of ["Garden", "House", "Old Shed"]) {
-    ws.run(addProject(ws.context(), name, null));
+    ws.run(new ProjectActions(ws.context()).add(name, null));
   }
   for (const name of ["calls", "garden-tools", "home"]) {
-    ws.run(addLabel(ws.context(), name));
+    ws.run(new LabelNames(ws.context()).add(name));
   }
-  ws.run(addView(ws.context(), "Garden This Week", "#Garden & 7 days"));
+  ws.run(
+    new EntityActions(ws.context()).addView(
+      "Garden This Week",
+      "#Garden & 7 days",
+    ),
+  );
   for (const line of ["Rake the garden", "Garden chairs", "Pay rent p1"]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
-  ws.run(setArchived(ws.context(), ws.projectId("Old Shed"), true));
+  ws.run(
+    new ProjectActions(ws.context()).setArchived(
+      ws.projectId("Old Shed"),
+      true,
+    ),
+  );
   return ws;
 }
 
@@ -56,7 +64,12 @@ function shown(
 describe("find", () => {
   it("begins with what was open lately, pages, favorites, and commands", () => {
     const ws = filled();
-    ws.run(toggleFavorite(ws.context(), "project", ws.projectId("House")));
+    ws.run(
+      new EntityActions(ws.context()).toggleFavorite(
+        "project",
+        ws.projectId("House"),
+      ),
+    );
     const rent = ws.task("Pay rent");
     const recent = [
       hashOf({ kind: "builtin", id: "today" }),
@@ -108,7 +121,7 @@ describe("find", () => {
 
   it("puts what was open lately first among equals", () => {
     const ws = filled();
-    ws.run(addProject(ws.context(), "Garage", null));
+    ws.run(new ProjectActions(ws.context()).add("Garage", null));
     const recent = [hashOf({ kind: "project", id: ws.projectId("Garage") })];
     expect(shown(ws, "gar")["Projects"]).toStrictEqual(["Garden", "Garage"]);
     expect(shown(ws, "gar", { recent })["Projects"]).toStrictEqual([
@@ -149,7 +162,9 @@ describe("find", () => {
   it("shows the first of many, and all when asked", () => {
     const ws = new Workspace();
     for (const number of [1, 2, 3, 4, 5, 6, 7]) {
-      ws.run(addProject(ws.context(), `Trip ${String(number)}`, null));
+      ws.run(
+        new ProjectActions(ws.context()).add(`Trip ${String(number)}`, null),
+      );
     }
     const first = find({
       state: ws.state,

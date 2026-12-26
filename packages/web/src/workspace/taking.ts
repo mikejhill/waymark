@@ -12,13 +12,11 @@ import {
   type Wish,
 } from "@waymark/core";
 import {
-  applyCommand,
-  inboxOf,
-  lineContextFor,
-  live,
-  localDate,
-  queryContextFor,
-  updateTask,
+  CommandRunner,
+  WorkspaceStates,
+  ReadingContexts,
+  Lookup,
+  TaskActions,
   type ActionContext,
   type Command,
   type WorkspaceState,
@@ -80,7 +78,7 @@ function unlabel(
   const labels = task.labels.filter(
     (label) => lower !== undefined && label.toLowerCase() !== lower,
   );
-  return updateTask(context, task, { labels });
+  return new TaskActions(context).update(task, { labels });
 }
 
 /** Commands moving a task to the one project with a name, or null when there is no such one to add to. */
@@ -90,7 +88,7 @@ function toNamed(
   name: string,
 ): Command[] | null {
   const lower = name.toLowerCase();
-  const [project, another] = live(context.state.project).filter(
+  const [project, another] = Lookup.live(context.state.project).filter(
     (each) => each.name.toLowerCase() === lower,
   );
   // Of two with one name, archived or not, the wrong one could show the task to other people.
@@ -111,9 +109,9 @@ function grant(
     case "due":
       return dueOn(context, task, wish.date);
     case "deadline":
-      return updateTask(context, task, { deadline: wish.date });
+      return new TaskActions(context).update(task, { deadline: wish.date });
     case "priority":
-      return updateTask(context, task, { priority: wish.priority });
+      return new TaskActions(context).update(task, { priority: wish.priority });
     case "project":
       return toNamed(context, task, wish.name);
     case "label": {
@@ -123,7 +121,7 @@ function grant(
     case "unlabel":
       return unlabel(context, task, wish.name);
     case "unassign":
-      return updateTask(context, task, { assigneeId: null });
+      return new TaskActions(context).update(task, { assigneeId: null });
   }
 }
 
@@ -151,7 +149,7 @@ function grantAll(
     }
     step = {
       state: granted.reduce(
-        (state, command) => applyCommand(state, command).state,
+        (state, command) => CommandRunner.applyTo(state, command).state,
         step.state,
       ),
       commands: [...step.commands, ...granted],
@@ -174,10 +172,10 @@ function soughtBy(
   return queryProblem(context, filter.query) !== null
     ? null
     : {
-        query: queryContextFor(context.state, context.now),
+        query: new ReadingContexts(context.state).forQuery(context.now),
         lists: QueryParser.parse(
           filter.query.replace(/[\r\n]/g, " "),
-          lineContextFor(context.state, context.now),
+          new ReadingContexts(context.state).forLine(context.now),
         ),
       };
 }
@@ -262,7 +260,9 @@ function inBuiltin(
         error: "Today does not show tasks assigned to others.",
       };
     }
-    const today = Dates.format(localDate(context.state, context.now));
+    const today = Dates.format(
+      new ReadingContexts(context.state).localDate(context.now),
+    );
     const moving = tasks.filter((task) => task.due?.date !== today);
     return put(
       moving.flatMap((task) => dueOn(context, task, today)),
@@ -270,7 +270,11 @@ function inBuiltin(
       "Today",
     );
   }
-  return inProject(context, tasks, inboxOf(context.state)?.id ?? "");
+  return inProject(
+    context,
+    tasks,
+    WorkspaceStates.inboxOf(context.state)?.id ?? "",
+  );
 }
 
 /** Put tasks in a place: what the place stands for becomes true of them. */

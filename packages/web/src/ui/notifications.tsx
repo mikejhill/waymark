@@ -11,7 +11,7 @@ import {
   shownNotifications,
   snooze,
   snoozeUntil,
-  toggleComplete,
+  TaskActions,
   unreadNotifications,
   type ViewRef,
 } from "../workspace/index.ts";
@@ -127,7 +127,7 @@ function NotificationActions(props: {
             controller.run(
               [
                 ...markRead(context, [notification]),
-                ...toggleComplete(context, task),
+                ...new TaskActions(context).toggleComplete(task),
               ],
               "Completed task",
             );

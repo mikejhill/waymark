@@ -4,27 +4,22 @@ import { TaskLineParser } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addLabel,
-  addProject,
-  addSection,
-  addTask,
-  addView,
-  editTaskLine,
-  lineContextFor,
-  rename,
-  restore,
-  setPriority,
-  toggleComplete,
-  trash,
-  updateTask,
-  withChange,
+  LabelNames,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
+  EntityActions,
+  ReadingContexts,
+  WorkspaceStates,
 } from "../src/index.ts";
 import { NO_DEFAULTS, Workspace } from "./workspace.ts";
 
 describe("addTask", () => {
   it("puts a plain task in the Inbox with default priority", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Buy milk"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Buy milk"), NO_DEFAULTS),
+    );
     expect(ws.task("Buy milk")).toMatchObject({
       projectId: "inbox",
       priority: 4,
@@ -35,11 +30,15 @@ describe("addTask", () => {
 
   it("applies every part of the line: project, section, labels, priority, and date", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
-    ws.run(addSection(ws.context(), ws.projectId("Home"), "Errands"));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     ws.run(
-      addTask(
-        ws.context(),
+      new ProjectActions(ws.context()).addSection(
+        ws.projectId("Home"),
+        "Errands",
+      ),
+    );
+    ws.run(
+      new TaskLineActions(ws.context()).add(
         ws.draft("Pay rent tomorrow #Home /Errands @bills p1"),
         NO_DEFAULTS,
       ),
@@ -56,9 +55,12 @@ describe("addTask", () => {
 
   it("creates missing labels once and reuses existing ones regardless of case", () => {
     const ws = new Workspace();
-    ws.run(addLabel(ws.context(), "Bills"));
+    ws.run(new LabelNames(ws.context()).add("Bills"));
     const commands = ws.run(
-      addTask(ws.context(), ws.draft("Pay @bills @home @Home"), NO_DEFAULTS),
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Pay @bills @home @Home"),
+        NO_DEFAULTS,
+      ),
     );
     expect(
       commands.filter(
@@ -70,12 +72,12 @@ describe("addTask", () => {
 
   it("uses the view's project, section, label, and date defaults", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Work", null));
+    ws.run(new ProjectActions(ws.context()).add("Work", null));
     const projectId = ws.projectId("Work");
-    ws.run(addSection(ws.context(), projectId, "Later"));
+    ws.run(new ProjectActions(ws.context()).addSection(projectId, "Later"));
     const sectionId = [...ws.state.section.values()][0]?.id ?? null;
     ws.run(
-      addTask(ws.context(), ws.draft("Draft memo"), {
+      new TaskLineActions(ws.context()).add(ws.draft("Draft memo"), {
         projectId,
         sectionId,
         due: "today",
@@ -95,14 +97,19 @@ describe("addTask", () => {
 
   it("finds a bare /section in the view's project", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     const projectId = ws.projectId("Home");
-    ws.run(addSection(ws.context(), projectId, "Garden"));
+    ws.run(new ProjectActions(ws.context()).addSection(projectId, "Garden"));
     const draft = TaskLineParser.parse(
       "Weed beds /Garden",
-      lineContextFor(ws.state, ws.now, [], projectId),
+      new ReadingContexts(ws.state).forLine(ws.now, [], projectId),
     );
-    ws.run(addTask(ws.context(), draft, { ...NO_DEFAULTS, projectId }));
+    ws.run(
+      new TaskLineActions(ws.context()).add(draft, {
+        ...NO_DEFAULTS,
+        projectId,
+      }),
+    );
     expect(ws.task("Weed beds").sectionId).toBe(
       [...ws.state.section.values()][0]?.id,
     );
@@ -110,13 +117,13 @@ describe("addTask", () => {
 
   it("drops the view's section when the line names another project", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Work", null));
-    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Work", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     const projectId = ws.projectId("Work");
-    ws.run(addSection(ws.context(), projectId, "Later"));
+    ws.run(new ProjectActions(ws.context()).addSection(projectId, "Later"));
     const sectionId = [...ws.state.section.values()][0]?.id ?? null;
     ws.run(
-      addTask(ws.context(), ws.draft("Fix sink #Home"), {
+      new TaskLineActions(ws.context()).add(ws.draft("Fix sink #Home"), {
         ...NO_DEFAULTS,
         projectId,
         sectionId,
@@ -130,18 +137,25 @@ describe("addTask", () => {
 
   it("adds sub-tasks under their parent, without the view's date, in order", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Trip"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Trip"), NO_DEFAULTS),
+    );
     const parent = ws.task("Trip");
     const placement = { parentId: parent.id };
     ws.run(
-      addTask(
-        ws.context(),
+      new TaskLineActions(ws.context()).add(
         ws.draft("Book hotel"),
         { ...NO_DEFAULTS, due: "today" },
         placement,
       ),
     );
-    ws.run(addTask(ws.context(), ws.draft("Pack"), NO_DEFAULTS, placement));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Pack"),
+        NO_DEFAULTS,
+        placement,
+      ),
+    );
     expect(ws.task("Book hotel")).toMatchObject({
       parentId: parent.id,
       due: null,
@@ -154,10 +168,12 @@ describe("next week", () => {
   it("starts on the first day of the account's calendar", () => {
     const ws = new Workspace();
     const line = (): string | undefined =>
-      TaskLineParser.parse("Plan next week", lineContextFor(ws.state, ws.now))
-        .due?.date;
+      TaskLineParser.parse(
+        "Plan next week",
+        new ReadingContexts(ws.state).forLine(ws.now),
+      ).due?.date;
     const monthFirst = line();
-    ws.state = withChange(ws.state, {
+    ws.state = WorkspaceStates.withChange(ws.state, {
       kind: "setting",
       id: "dateFormat",
       entity: {
@@ -175,18 +191,16 @@ describe("next week", () => {
 describe("editTaskLine", () => {
   it("replaces every field from the edited line", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     ws.run(
-      addTask(
-        ws.context(),
+      new TaskLineActions(ws.context()).add(
         ws.draft("Pay rent p1 @bills tomorrow"),
         NO_DEFAULTS,
       ),
     );
     const task = ws.task("Pay rent");
     ws.run(
-      editTaskLine(
-        ws.context(),
+      new TaskLineActions(ws.context()).editLine(
         task,
         ws.draft("Pay rent early #Home for 30m"),
       ),
@@ -202,19 +216,29 @@ describe("editTaskLine", () => {
 
   it("writes only what was edited in the line as it was shown", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
-    ws.run(addTask(ws.context(), ws.draft("Pay rent p2"), NO_DEFAULTS));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Pay rent p2"),
+        NO_DEFAULTS,
+      ),
+    );
     const shown = ws.draft("Pay rent p2");
     // Meanwhile another device changes its priority and its date.
     ws.run(
-      updateTask(ws.context(), ws.task("Pay rent"), {
+      new TaskActions(ws.context()).update(ws.task("Pay rent"), {
         priority: 1,
         deadline: "2027-01-05",
       }),
     );
     const edit = (from: string, line: string): number =>
-      ws.run(editTaskLine(ws.context(), ws.task(from), ws.draft(line), shown))
-        .length;
+      ws.run(
+        new TaskLineActions(ws.context()).editLine(
+          ws.task(from),
+          ws.draft(line),
+          shown,
+        ),
+      ).length;
     edit("Pay rent", "Pay the rent p2");
     expect(ws.task("Pay the rent")).toMatchObject({
       priority: 1,
@@ -226,33 +250,51 @@ describe("editTaskLine", () => {
       projectId: ws.projectId("Home"),
     });
     expect(
-      editTaskLine(ws.context(), ws.task("Pay the rent"), shown, shown),
+      new TaskLineActions(ws.context()).editLine(
+        ws.task("Pay the rent"),
+        shown,
+        shown,
+      ),
     ).toStrictEqual([]);
   });
 
   it("moves sub-tasks along when the project changes", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
-    ws.run(addTask(ws.context(), ws.draft("Trip"), NO_DEFAULTS));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     ws.run(
-      addTask(ws.context(), ws.draft("Pack"), NO_DEFAULTS, {
+      new TaskLineActions(ws.context()).add(ws.draft("Trip"), NO_DEFAULTS),
+    );
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Pack"), NO_DEFAULTS, {
         parentId: ws.task("Trip").id,
       }),
     );
-    ws.run(editTaskLine(ws.context(), ws.task("Trip"), ws.draft("Trip #Home")));
+    ws.run(
+      new TaskLineActions(ws.context()).editLine(
+        ws.task("Trip"),
+        ws.draft("Trip #Home"),
+      ),
+    );
     expect(ws.task("Pack").projectId).toBe(ws.projectId("Home"));
   });
 
   it("detaches a sub-task that moves to another project", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
-    ws.run(addTask(ws.context(), ws.draft("Trip"), NO_DEFAULTS));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     ws.run(
-      addTask(ws.context(), ws.draft("Pack"), NO_DEFAULTS, {
+      new TaskLineActions(ws.context()).add(ws.draft("Trip"), NO_DEFAULTS),
+    );
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Pack"), NO_DEFAULTS, {
         parentId: ws.task("Trip").id,
       }),
     );
-    ws.run(editTaskLine(ws.context(), ws.task("Pack"), ws.draft("Pack #Home")));
+    ws.run(
+      new TaskLineActions(ws.context()).editLine(
+        ws.task("Pack"),
+        ws.draft("Pack #Home"),
+      ),
+    );
     expect(ws.task("Pack")).toMatchObject({
       projectId: ws.projectId("Home"),
       parentId: null,
@@ -264,9 +306,9 @@ describe("projects with the same name", () => {
   /** Two projects called Trip, the first one shared. */
   function twins(): { ws: Workspace; shared: string; own: string } {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Trip", null));
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
     const shared = ws.projectId("Trip");
-    ws.state = withChange(ws.state, {
+    ws.state = WorkspaceStates.withChange(ws.state, {
       kind: "member",
       id: "m1",
       entity: {
@@ -280,7 +322,7 @@ describe("projects with the same name", () => {
         deletedAt: null,
       },
     });
-    ws.run(addProject(ws.context(), "Trip", null));
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
     const own =
       [...ws.state.project.values()].find(
         ({ id, name }) => name === "Trip" && id !== shared,
@@ -290,25 +332,35 @@ describe("projects with the same name", () => {
 
   it("puts a new task in the one nobody else sees", () => {
     const { ws, own } = twins();
-    ws.run(addTask(ws.context(), ws.draft("Doctor #Trip"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Doctor #Trip"),
+        NO_DEFAULTS,
+      ),
+    );
     expect(ws.task("Doctor").projectId).toBe(own);
   });
 
   it("puts a new task in the one that is open", () => {
     const { ws, shared } = twins();
     const defaults = { ...NO_DEFAULTS, projectId: shared };
-    ws.run(addTask(ws.context(), ws.draft("Tickets #Trip"), defaults));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Tickets #Trip"),
+        defaults,
+      ),
+    );
     expect(ws.task("Tickets").projectId).toBe(shared);
   });
 
   it("offers the sections and people of the one it means", () => {
     const { ws, shared, own } = twins();
-    ws.run(addSection(ws.context(), shared, "Tickets"));
-    ws.run(addSection(ws.context(), own, "Packing"));
-    const context = lineContextFor(ws.state, ws.now);
+    ws.run(new ProjectActions(ws.context()).addSection(shared, "Tickets"));
+    ws.run(new ProjectActions(ws.context()).addSection(own, "Packing"));
+    const context = new ReadingContexts(ws.state).forLine(ws.now);
     expect(context.sections.get("trip")).toStrictEqual(["Packing"]);
     expect(context.people?.get("trip")).toBeUndefined();
-    const open = lineContextFor(ws.state, ws.now, [], shared);
+    const open = new ReadingContexts(ws.state).forLine(ws.now, [], shared);
     expect(open.sections.get("trip")).toStrictEqual(["Tickets"]);
     expect(open.sections.get("")).toStrictEqual(["Tickets"]);
     expect(open.people?.get("trip")).toStrictEqual(["Ana", "me"]);
@@ -317,9 +369,16 @@ describe("projects with the same name", () => {
   it("leaves a task where it is when its line is edited", () => {
     const { ws, shared } = twins();
     const defaults = { ...NO_DEFAULTS, projectId: shared };
-    ws.run(addTask(ws.context(), ws.draft("Tickets"), defaults));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Tickets"), defaults),
+    );
     const task = ws.task("Tickets");
-    ws.run(editTaskLine(ws.context(), task, ws.draft("Buy tickets #Trip")));
+    ws.run(
+      new TaskLineActions(ws.context()).editLine(
+        task,
+        ws.draft("Buy tickets #Trip"),
+      ),
+    );
     expect(ws.task("Buy tickets").projectId).toBe(shared);
   });
 });
@@ -327,9 +386,15 @@ describe("projects with the same name", () => {
 describe("simple actions", () => {
   it("sets priority and other fields", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Task"), NO_DEFAULTS));
-    ws.run(setPriority(ws.context(), ws.task("Task"), 2));
-    ws.run(updateTask(ws.context(), ws.task("Task"), { description: "Notes" }));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Task"), NO_DEFAULTS),
+    );
+    ws.run(new TaskActions(ws.context()).setPriority(ws.task("Task"), 2));
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("Task"), {
+        description: "Notes",
+      }),
+    );
     expect(ws.task("Task")).toMatchObject({
       priority: 2,
       description: "Notes",
@@ -338,37 +403,47 @@ describe("simple actions", () => {
 
   it("completes and reopens a task", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Task"), NO_DEFAULTS));
-    ws.run(toggleComplete(ws.context(), ws.task("Task")));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Task"), NO_DEFAULTS),
+    );
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Task")));
     expect(ws.task("Task").completedAt).not.toBeNull();
-    ws.run(toggleComplete(ws.context(), ws.task("Task")));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Task")));
     expect(ws.task("Task").completedAt).toBeNull();
   });
 
   it("trashes and restores a task", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Task"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Task"), NO_DEFAULTS),
+    );
     const id = ws.task("Task").id;
-    ws.run(trash(ws.context(), "task", id));
+    ws.run(new EntityActions(ws.context()).trash("task", id));
     expect(ws.task("Task").deletedAt).not.toBeNull();
-    ws.run(restore(ws.context(), "task", id));
+    ws.run(new EntityActions(ws.context()).restore("task", id));
     expect(ws.task("Task").deletedAt).toBeNull();
   });
 
   it("orders new projects after their siblings and renames them", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "A", null));
-    ws.run(addProject(ws.context(), "B", null));
+    ws.run(new ProjectActions(ws.context()).add("A", null));
+    ws.run(new ProjectActions(ws.context()).add("B", null));
     const a = ws.state.project.get(ws.projectId("A"));
     const b = ws.state.project.get(ws.projectId("B"));
     expect((a?.order ?? "") < (b?.order ?? "")).toBe(true);
-    ws.run(rename(ws.context(), "project", ws.projectId("A"), "Alpha"));
+    ws.run(
+      new EntityActions(ws.context()).rename(
+        "project",
+        ws.projectId("A"),
+        "Alpha",
+      ),
+    );
     expect(ws.projectId("Alpha")).not.toBe("");
   });
 
   it("saves a view with its query", () => {
     const ws = new Workspace();
-    ws.run(addView(ws.context(), "Focus", "today & p1"));
+    ws.run(new EntityActions(ws.context()).addView("Focus", "today & p1"));
     expect(
       [...ws.state.view.values()].map((view) => [view.name, view.query]),
     ).toStrictEqual([["Focus", "today & p1"]]);
@@ -376,7 +451,7 @@ describe("simple actions", () => {
 
   it("does nothing when the label already exists", () => {
     const ws = new Workspace();
-    ws.run(addLabel(ws.context(), "home"));
-    expect(addLabel(ws.context(), "Home")).toStrictEqual([]);
+    ws.run(new LabelNames(ws.context()).add("home"));
+    expect(new LabelNames(ws.context()).add("Home")).toStrictEqual([]);
   });
 });

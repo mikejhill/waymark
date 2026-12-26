@@ -5,7 +5,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { useMemo, useRef, useState, type ReactElement, type Ref } from "react";
 
 import {
-  lineContextFor,
+  ReadingContexts,
   hashOf,
   newTask,
   type ResolvedView,
@@ -58,7 +58,7 @@ export function AddLine(
         };
   const { projectId } = defaults;
   const context = useMemo(
-    () => lineContextFor(state, now, [], projectId),
+    () => new ReadingContexts(state).forLine(now, [], projectId),
     [state, now, projectId],
   );
   const root = useRef<HTMLDivElement>(null);

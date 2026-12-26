@@ -4,11 +4,9 @@ import { Dates, type Priority, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
-  ensureLabels,
-  setPriority,
-  toggleComplete,
-  trash,
-  updateTask,
+  LabelNames,
+  TaskActions,
+  EntityActions,
 } from "@waymark/sync";
 
 import { changeDue, labelName, type DateChange } from "./fields.ts";
@@ -39,7 +37,7 @@ export function bulkComplete(
     (task) => task.completedAt === null && !task.uncompletable,
   );
   return done(
-    open.flatMap((task) => toggleComplete(context, task)),
+    open.flatMap((task) => new TaskActions(context).toggleComplete(task)),
     "Completed",
     open.length,
   );
@@ -52,7 +50,9 @@ export function bulkPriority(
   priority: Priority,
 ): BulkResult {
   return done(
-    tasks.flatMap((task) => setPriority(context, task, priority)),
+    tasks.flatMap((task) =>
+      new TaskActions(context).setPriority(task, priority),
+    ),
     `Set priority ${String(priority)} on`,
     tasks.length,
   );
@@ -98,7 +98,7 @@ export function bulkMove(
   );
   return done(
     moving.flatMap((task) =>
-      updateTask(context, task, {
+      new TaskActions(context).update(task, {
         projectId,
         sectionId: null,
         parentId: null,
@@ -119,14 +119,16 @@ export function bulkLabel(
   if (clean === null) {
     return { ok: false, error: "A label is one word without spaces." };
   }
-  const labels = ensureLabels(context, [clean]);
+  const labels = new LabelNames(context).ensure([clean]);
   const [label = clean] = labels.names;
   const missing = tasks.filter((task) => !task.labels.includes(label));
   return done(
     [
       ...labels.commands,
       ...missing.flatMap((task) =>
-        updateTask(context, task, { labels: [...task.labels, label] }),
+        new TaskActions(context).update(task, {
+          labels: [...task.labels, label],
+        }),
       ),
     ],
     `Added @${label} to`,
@@ -141,7 +143,7 @@ export function bulkDelete(
 ): BulkResult {
   const roots = topmost(context.state, tasks);
   return done(
-    roots.flatMap((task) => trash(context, "task", task.id)),
+    roots.flatMap((task) => new EntityActions(context).trash("task", task.id)),
     "Deleted",
     roots.length,
   );

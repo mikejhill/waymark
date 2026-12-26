@@ -1,12 +1,7 @@
 /** @file Comments on a task or project: read them, write one with files attached, and edit or remove your own. */
 
 import { Mentions, type Attachment, type Comment } from "@waymark/core";
-import {
-  membersOf,
-  projectOf,
-  roleOf,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { Access, type WorkspaceState } from "@waymark/sync";
 import {
   useRef,
   useState,
@@ -16,13 +11,11 @@ import {
 } from "react";
 
 import {
-  addComment,
+  CommentActions,
   commentsOn,
-  editComment,
   fileUrl,
   isPicture,
   mayComment,
-  removeComment,
   sizeText,
   type CommentOwner,
 } from "../workspace/index.ts";
@@ -112,7 +105,7 @@ function CommentBody(props: {
   }
   const save = (): void => {
     controller.run(
-      editComment(controller.context(), comment, text),
+      new CommentActions(controller.context()).edit(comment, text),
       "Edited comment",
     );
     props.onDone();
@@ -206,7 +199,7 @@ function CommentItem(props: {
               className="quiet small danger"
               onClick={() => {
                 controller.run(
-                  removeComment(controller.context(), comment),
+                  new CommentActions(controller.context()).remove(comment),
                   "Deleted comment",
                 );
               }}
@@ -282,7 +275,7 @@ function Composer(props: {
       return;
     }
     const sent = controller.run(
-      addComment(controller.context(), props.owner, text, files),
+      new CommentActions(controller.context()).add(props.owner, text, files),
       "Added comment",
       { silent: true },
     );
@@ -384,12 +377,14 @@ export function Comments(props: CommentsProps): ReactElement {
   const { user } = useController();
   const { owner, state } = props;
   const comments = commentsOn(state, owner);
-  const projectId = projectOf(state, owner.kind, owner.id) ?? "";
+  const projectId = new Access(state).projectOf(owner.kind, owner.id) ?? "";
   const people = new Map(
-    membersOf(state, projectId).map((member) => [member.userId, member.name]),
+    new Access(state)
+      .membersOf(projectId)
+      .map((member) => [member.userId, member.name]),
   );
   const editable = props.editable && mayComment(state, projectId);
-  const moderates = roleOf(state, projectId, user.id) === "owner";
+  const moderates = new Access(state).roleOf(projectId, user.id) === "owner";
   const others = [...people].filter(([id]) => id !== user.id);
   return (
     <section className="comments" aria-label="Comments">

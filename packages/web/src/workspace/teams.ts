@@ -7,7 +7,7 @@ import {
   type SavedView,
   type Team,
 } from "@waymark/core";
-import { live, type WorkspaceState } from "@waymark/sync";
+import { Lookup, type WorkspaceState } from "@waymark/sync";
 
 import { inOrder } from "./ordering.ts";
 
@@ -28,7 +28,7 @@ export interface TeamContents {
 
 /** The user's teams, in their own order. */
 export function teamsOf(state: WorkspaceState): Team[] {
-  return inOrder(live(state.team));
+  return inOrder(Lookup.live(state.team));
 }
 
 /** The folder a project is shown in, or null when it has none or its folder is in the trash. */
@@ -49,18 +49,22 @@ export function contentsOfTeam(
     readonly teamId?: string | null | undefined;
   }): boolean => entity.teamId === teamId;
   const projects = inOrder(
-    live(state.project).filter((p) => inTeam(p) && p.archivedAt === null),
+    Lookup.live(state.project).filter(
+      (p) => inTeam(p) && p.archivedAt === null,
+    ),
   );
   return {
     loose: projects.filter((project) => folderOf(state, project) === null),
-    shelves: inOrder(live(state.folder).filter(inTeam)).map((folder) => ({
-      folder,
-      projects: projects.filter(
-        (project) => folderOf(state, project)?.id === folder.id,
-      ),
-    })),
-    labels: inOrder(live(state.label).filter(inTeam)),
-    views: inOrder(live(state.view).filter(inTeam)),
+    shelves: inOrder(Lookup.live(state.folder).filter(inTeam)).map(
+      (folder) => ({
+        folder,
+        projects: projects.filter(
+          (project) => folderOf(state, project)?.id === folder.id,
+        ),
+      }),
+    ),
+    labels: inOrder(Lookup.live(state.label).filter(inTeam)),
+    views: inOrder(Lookup.live(state.view).filter(inTeam)),
   };
 }
 

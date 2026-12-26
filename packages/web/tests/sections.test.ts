@@ -3,8 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addSection,
+  ProjectActions,
   inOrder,
   moveSection,
   placeSection,
@@ -14,12 +13,16 @@ import { Workspace } from "./workspace-fixtures.ts";
 /** A project with three sections, and one section elsewhere. */
 function seeded(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Trip", null));
-  ws.run(addProject(ws.context(), "Home", null));
+  ws.run(new ProjectActions(ws.context()).add("Trip", null));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
   for (const name of ["Before", "During", "After"]) {
-    ws.run(addSection(ws.context(), ws.projectId("Trip"), name));
+    ws.run(
+      new ProjectActions(ws.context()).addSection(ws.projectId("Trip"), name),
+    );
   }
-  ws.run(addSection(ws.context(), ws.projectId("Home"), "Attic"));
+  ws.run(
+    new ProjectActions(ws.context()).addSection(ws.projectId("Home"), "Attic"),
+  );
   return ws;
 }
 

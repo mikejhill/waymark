@@ -11,15 +11,14 @@ import {
   bulkDue,
   bulkMove,
   bulkPriority,
-  duplicateTask,
+  TaskActions,
   hashOf,
-  localDate,
+  ReadingContexts,
   mayEdit,
   mayRestore,
   PRIORITIES,
   projectChoices,
-  restore,
-  toggleComplete,
+  EntityActions,
   type ActionContext,
   type BulkResult,
   type DateChange,
@@ -53,7 +52,7 @@ function Item(props: {
 
 /** The days a task is most often put off to. */
 function daysFrom(context: ActionContext): readonly [string, DateChange][] {
-  const today = localDate(context.state, context.now);
+  const today = new ReadingContexts(context.state).localDate(context.now);
   const day = (away: number): DateChange => ({
     kind: "day",
     date: Dates.format(Dates.addDays(today, away)),
@@ -168,7 +167,7 @@ function OneTask(
           onPress={() => {
             close();
             controller.run(
-              toggleComplete(controller.context(), task),
+              new TaskActions(controller.context()).toggleComplete(task),
               task.completedAt === null ? "Completed task" : "Reopened task",
             );
           }}
@@ -180,7 +179,7 @@ function OneTask(
           onPress={() => {
             close();
             controller.run(
-              duplicateTask(controller.context(), task),
+              new TaskActions(controller.context()).duplicate(task),
               "Duplicated task",
             );
           }}
@@ -270,7 +269,7 @@ export function TaskMenu(props: TaskMenuProps): ReactElement | null {
     restoreItem(props, () => {
       close();
       controller.run(
-        restore(controller.context(), "task", trashed.id),
+        new EntityActions(controller.context()).restore("task", trashed.id),
         "Restored task",
       );
     })

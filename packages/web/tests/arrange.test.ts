@@ -3,18 +3,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addLabel,
-  addProject,
-  addTask,
-  addView,
+  LabelNames,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
+  EntityActions,
   arrange,
   completedFor,
   DEFAULT_DISPLAY,
   displayOf,
-  localDate,
+  ReadingContexts,
   resolveView,
   setDisplay,
-  toggleComplete,
   viewKey,
   type DisplayOptions,
   type ResolvedView,
@@ -33,14 +33,14 @@ function outline(view: ResolvedView): [string | null, string[]][] {
 /** A workspace with tasks over dates, priorities, projects, and labels. */
 function seeded(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
   for (const line of [
     "Pay bill yesterday p2",
     "Call bank today p1 @phone",
     "Buy paint friday #Home @errands @phone",
     "Someday idea",
   ]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   return ws;
 }
@@ -56,7 +56,7 @@ function shown(
     resolveView(ws.state, ref, ws.now),
     display,
     display.showCompleted ? completedFor(ws.state, ref, ws.now) : [],
-    { state: ws.state, today: localDate(ws.state, ws.now) },
+    { state: ws.state, today: new ReadingContexts(ws.state).localDate(ws.now) },
   );
 }
 
@@ -132,7 +132,9 @@ describe("arrange", () => {
 
   it("adds a Completed group, newest first, only when asked", () => {
     const ws = seeded();
-    ws.run(toggleComplete(ws.context(), ws.task("Someday idea")));
+    ws.run(
+      new TaskActions(ws.context()).toggleComplete(ws.task("Someday idea")),
+    );
     const inbox: ViewRef = { kind: "builtin", id: "inbox" };
     expect(outline(shown(ws, inbox, {})).at(-1)?.[0]).not.toBe("Completed");
     expect(
@@ -144,8 +146,8 @@ describe("arrange", () => {
 describe("completedFor", () => {
   it("finds completed tasks for project, query, label, and saved views", () => {
     const ws = seeded();
-    ws.run(toggleComplete(ws.context(), ws.task("Buy paint")));
-    ws.run(addView(ws.context(), "Errands", "@errands"));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Buy paint")));
+    ws.run(new EntityActions(ws.context()).addView("Errands", "@errands"));
     const savedId = [...ws.state.view.keys()][0] ?? "";
     const titles = (ref: ViewRef): string[] =>
       completedFor(ws.state, ref, ws.now).map((task) => task.title);
@@ -166,7 +168,7 @@ describe("completedFor", () => {
 describe("Completed view", () => {
   it("lists completed tasks by the day they were completed", () => {
     const ws = seeded();
-    ws.run(toggleComplete(ws.context(), ws.task("Call bank")));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Call bank")));
     const view = resolveView(ws.state, { kind: "completed" }, ws.now);
     expect(view.title).toBe("Completed");
     expect(outline(view)).toStrictEqual([
@@ -178,7 +180,7 @@ describe("Completed view", () => {
 describe("display settings", () => {
   it("names the key each view saves under, and none for ad hoc views", () => {
     const ws = seeded();
-    ws.run(addLabel(ws.context(), "solo"));
+    ws.run(new LabelNames(ws.context()).add("solo"));
     const labelId =
       [...ws.state.label.values()].find((label) => label.name === "solo")?.id ??
       "";

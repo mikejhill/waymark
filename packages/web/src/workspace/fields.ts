@@ -17,10 +17,10 @@ import {
 import {
   type ActionContext,
   type Command,
-  ensureLabels,
-  lineContextFor,
-  placeAt,
-  updateTask,
+  LabelNames,
+  ReadingContexts,
+  Placing,
+  TaskActions,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -60,7 +60,7 @@ export function dueFromPhrase(
 ): Due | null {
   const draft = TaskLineParser.parse(
     `task ${phrase.trim()}`,
-    lineContextFor(context.state, context.now),
+    new ReadingContexts(context.state).forLine(context.now),
   );
   return draft.title === "task" && draft.tokens.length === 1 ? draft.due : null;
 }
@@ -75,19 +75,19 @@ export function changeDue(
     case "day":
       return dueOn(context, task, change.date);
     case "due":
-      return updateTask(context, task, { due: change.due });
+      return new TaskActions(context).update(task, { due: change.due });
     case "time":
       return task.due === null
         ? []
-        : updateTask(context, task, {
+        : new TaskActions(context).update(task, {
             due: { ...task.due, time: change.time, text: "" },
           });
     case "repeat":
-      return updateTask(context, task, {
+      return new TaskActions(context).update(task, {
         due: repeating(task.due, change.rule, change.today),
       });
     case "none":
-      return updateTask(context, task, { due: null });
+      return new TaskActions(context).update(task, { due: null });
   }
 }
 
@@ -99,14 +99,16 @@ export function changeDeadline(
 ): Command[] {
   switch (change.kind) {
     case "day":
-      return updateTask(context, task, { deadline: change.date });
+      return new TaskActions(context).update(task, { deadline: change.date });
     case "due":
-      return updateTask(context, task, { deadline: change.due.date });
+      return new TaskActions(context).update(task, {
+        deadline: change.due.date,
+      });
     case "time":
     case "repeat":
       return [];
     case "none":
-      return updateTask(context, task, { deadline: null });
+      return new TaskActions(context).update(task, { deadline: null });
   }
 }
 
@@ -125,12 +127,14 @@ export function toggleLabel(
   const lower = name.toLowerCase();
   const rest = task.labels.filter((label) => label.toLowerCase() !== lower);
   if (rest.length < task.labels.length) {
-    return updateTask(context, task, { labels: rest });
+    return new TaskActions(context).update(task, { labels: rest });
   }
-  const made = ensureLabels(context, [name]);
+  const made = new LabelNames(context).ensure([name]);
   return [
     ...made.commands,
-    ...updateTask(context, task, { labels: [...rest, ...made.names] }),
+    ...new TaskActions(context).update(task, {
+      labels: [...rest, ...made.names],
+    }),
   ];
 }
 
@@ -143,7 +147,11 @@ export function moveToSection(
   const { projectId } = task;
   return task.sectionId === sectionId
     ? []
-    : placeAt(context, task, { projectId, sectionId, parentId: null }, null);
+    : new Placing(context).placeAt(
+        task,
+        { projectId, sectionId, parentId: null },
+        null,
+      );
 }
 
 /** The projects a task can be put in, with the Inbox first. */

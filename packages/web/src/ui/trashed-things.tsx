@@ -6,8 +6,8 @@ import { useMemo, type ReactElement } from "react";
 import {
   countOf,
   dateTextOf,
-  localDate,
-  restore,
+  ReadingContexts,
+  EntityActions,
   trashOf,
   type TrashedThing,
 } from "../workspace/index.ts";
@@ -34,7 +34,10 @@ function HeldTasks(props: {
               aria-label={`Restore Task ${task.title}`}
               onClick={() => {
                 controller.run(
-                  restore(controller.context(), "task", task.id),
+                  new EntityActions(controller.context()).restore(
+                    "task",
+                    task.id,
+                  ),
                   `Restored ${task.title} in ${state.project.get(task.projectId)?.name ?? thing.name}`,
                 );
               }}
@@ -56,8 +59,8 @@ function Thing(props: {
   const controller = useController();
   const { thing, state } = props;
   const day = dateTextOf(state).label(
-    localDate(state, new Date(thing.deletedAt)),
-    localDate(state, controller.context().now),
+    new ReadingContexts(state).localDate(new Date(thing.deletedAt)),
+    new ReadingContexts(state).localDate(controller.context().now),
   );
   const about = [
     thing.place === null ? thing.noun : `${thing.noun} in ${thing.place}`,
@@ -76,7 +79,10 @@ function Thing(props: {
           className="quiet"
           onClick={() => {
             controller.run(
-              restore(controller.context(), thing.kind, thing.id),
+              new EntityActions(controller.context()).restore(
+                thing.kind,
+                thing.id,
+              ),
               `Restored ${thing.name}`,
             );
           }}

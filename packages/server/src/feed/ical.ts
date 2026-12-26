@@ -9,12 +9,7 @@ import {
   type Task,
   type TimeZone,
 } from "@waymark/core";
-import {
-  isActiveTask,
-  isMine,
-  timeZoneOf,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { Planner, AccountSettings, type WorkspaceState } from "@waymark/sync";
 
 /** Repeating tasks are written out this many days ahead. */
 const AHEAD_DAYS = 90;
@@ -147,7 +142,7 @@ export function writeCalendar(
   now: Date,
   publicUrl: string | null,
 ): string {
-  const zone = timeZoneOf(state);
+  const zone = new AccountSettings(state).timeZone();
   const today = zone.local(now.getTime()).date;
   const lines = [
     "BEGIN:VCALENDAR",
@@ -157,7 +152,9 @@ export function writeCalendar(
     "X-WR-CALNAME:Waymark",
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     ...[...state.task.values()].flatMap((task) =>
-      task.due !== null && isActiveTask(state, task) && isMine(state, task)
+      task.due !== null &&
+      new Planner(state).isActive(task) &&
+      new Planner(state).isMine(task)
         ? events(task, task.due, state, today, zone, publicUrl)
         : [],
     ),

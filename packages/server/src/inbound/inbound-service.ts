@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 
 import type { Attachment } from "@waymark/core";
 import {
-  addComment,
-  inboxOf,
-  roleOf,
+  CommentActions,
+  WorkspaceStates,
+  Access,
   type WorkspaceState,
 } from "@waymark/sync";
 import { simpleParser, type ParsedMail } from "mailparser";
@@ -139,7 +139,7 @@ async function readMail(source: Buffer): Promise<ParsedMail> {
 /** True when the user can add tasks to a project. */
 function canAddTo(state: WorkspaceState, projectId: string): boolean {
   const project = state.project.get(projectId);
-  const role = roleOf(state, projectId, state.userId);
+  const role = new Access(state).roleOf(projectId, state.userId);
   return (
     project?.deletedAt === null &&
     project.archivedAt === null &&
@@ -395,7 +395,7 @@ export class InboundService {
     const place =
       projectId !== null && canAddTo(state, projectId)
         ? projectId
-        : inboxOf(state)?.id;
+        : WorkspaceStates.inboxOf(state)?.id;
     const add = (words: { line: string } | { title: string }): void => {
       this.#workspace.atomically(() => {
         const { id } = this.#api.addTask(userId, {
@@ -405,12 +405,11 @@ export class InboundService {
           ...(place === undefined ? {} : { projectId: place }),
         });
         this.#workspace.act(userId, (now) =>
-          addComment(
-            { state: now, now: this.#clock.now(), newId: randomUUID },
-            { kind: "task", id },
-            "",
-            attachments,
-          ),
+          new CommentActions({
+            state: now,
+            now: this.#clock.now(),
+            newId: randomUUID,
+          }).add({ kind: "task", id }, "", attachments),
         );
         const taken = this.#taken(cursor);
         this.#note({ ...taken, secrets: [...taken.secrets, secret] });

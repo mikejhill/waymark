@@ -4,9 +4,8 @@ import { TaskLineParser, type Task, type TaskDraft } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addLabel,
-  addProject,
-  addSection,
+  LabelNames,
+  ProjectActions,
   beginLine,
   settle,
   wordOffsets,
@@ -16,7 +15,7 @@ import {
   pick,
   picksIn,
   without,
-  lineContextFor,
+  ReadingContexts,
   type LineText,
   type Picks,
   type ReadLine,
@@ -28,8 +27,10 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 /** A workspace with a project "Home" that has a section "Garden". */
 function home(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
-  ws.run(addSection(ws.context(), ws.projectId("Home"), "Garden"));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
+  ws.run(
+    new ProjectActions(ws.context()).addSection(ws.projectId("Home"), "Garden"),
+  );
   return ws;
 }
 
@@ -54,7 +55,11 @@ function read(
   { projectId }: Picks,
 ): TaskDraft {
   return TaskLineParser.parse(text, {
-    ...lineContextFor(ws.state, ws.context().now, [], projectId ?? null),
+    ...new ReadingContexts(ws.state).forLine(
+      ws.context().now,
+      [],
+      projectId ?? null,
+    ),
     disabled,
     written,
   });
@@ -63,7 +68,11 @@ function read(
 /** What words are written with. */
 function wordingOf(ws: Workspace): Wording {
   const { state, now } = ws.context();
-  return { state, now, context: lineContextFor(state, now, [], null) };
+  return {
+    state,
+    now,
+    context: new ReadingContexts(state).forLine(now, [], null),
+  };
 }
 
 /** Reads lines as the add panel does. */
@@ -176,7 +185,7 @@ describe("pick", () => {
 
   it("adds and takes out one label among others", () => {
     const ws = home();
-    ws.run(addLabel(ws.context(), "yard"));
+    ws.run(new LabelNames(ws.context()).add("yard"));
     const more = picked(ws, "Rake @leaves today", {
       labels: ["leaves", "yard"],
     });
@@ -198,7 +207,7 @@ describe("pick", () => {
 
   it("does not make a longer project name of words that come together", () => {
     const ws = home();
-    ws.run(addProject(ws.context(), "Home Garden", null));
+    ws.run(new ProjectActions(ws.context()).add("Home Garden", null));
     const { line, picks } = picked(ws, "Rake #Home p1 Garden", { priority: 4 });
     expect(soFar(ws, read(ws, line, picks), picks)).toMatchObject({
       title: "Rake Garden",
@@ -209,8 +218,15 @@ describe("pick", () => {
 
   it("does not let a name count that only the picked project knows", () => {
     const ws = home();
-    ws.run(addSection(ws.context(), ws.projectId("Home"), "Garage"));
-    ws.run(addSection(ws.context(), ws.projectId("Home"), "Shed"));
+    ws.run(
+      new ProjectActions(ws.context()).addSection(
+        ws.projectId("Home"),
+        "Garage",
+      ),
+    );
+    ws.run(
+      new ProjectActions(ws.context()).addSection(ws.projectId("Home"), "Shed"),
+    );
     const shed = [...ws.state.section.values()].find(
       ({ name }) => name === "Shed",
     );
@@ -250,7 +266,7 @@ describe("pick", () => {
 
   it("leaves the section of the project before", () => {
     const ws = home();
-    ws.run(addProject(ws.context(), "Office", null));
+    ws.run(new ProjectActions(ws.context()).add("Office", null));
     const { line, picks } = picked(ws, "Rake #Home /Garden", {
       projectId: ws.projectId("Office"),
     });
@@ -260,7 +276,7 @@ describe("pick", () => {
 
   it("keeps beside the line what no words can say", () => {
     const ws = home();
-    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     const twins = [...ws.state.project.values()].filter(
       ({ name }) => name === "Home",
     );
@@ -368,7 +384,7 @@ describe("settle", () => {
   /** What stays of a line whose picked words are between brackets, once something is typed. */
   const left = (marked: string, typing = false): string => {
     const ws = home();
-    ws.run(addProject(ws.context(), "Office", null));
+    ws.run(new ProjectActions(ws.context()).add("Office", null));
     const written: number[] = [];
     let text = "";
     for (const part of marked.split(/(\[[^\]]*\])/)) {

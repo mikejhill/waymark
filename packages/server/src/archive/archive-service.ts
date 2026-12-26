@@ -4,15 +4,14 @@ import { randomUUID } from "node:crypto";
 
 import { ValidationError, type Attachment } from "@waymark/core";
 import {
-  archiveEntities,
-  archiveSchema,
+  Archives,
   ARCHIVE_VERSION,
   CommandError,
-  foreignArchive,
-  lineContextFor,
-  planImport,
-  readForeign,
-  timeZoneOf,
+  ArchiveBuilder,
+  ReadingContexts,
+  Importer,
+  ForeignReader,
+  AccountSettings,
   type Archive,
   type ForeignContext,
   type ForeignFile,
@@ -107,7 +106,7 @@ function decodeArchive(bytes: Uint8Array | undefined): Archive {
       "That export is from a newer version of Waymark. Update this server first",
     );
   }
-  const parsed = archiveSchema.safeParse(document);
+  const parsed = Archives.schema.safeParse(document);
   if (parsed.success) {
     return parsed.data;
   }
@@ -130,7 +129,7 @@ function readAll(
   const found = [...files].flatMap(([name, read]) => {
     try {
       const text = Buffer.from(read(MAX_JSON_BYTES)).toString("utf8");
-      return [readForeign(name, text, context)];
+      return [ForeignReader.read(name, text, context)];
     } catch (error: unknown) {
       if (!(error instanceof ValidationError || error instanceof HttpError)) {
         throw error;
@@ -183,7 +182,7 @@ export class ArchiveService {
         id: userId,
         name: this.#store.findUser({ id: userId })?.name ?? "",
       },
-      entities: archiveEntities(this.#workspace.state(userId)),
+      entities: Archives.entitiesOf(this.#workspace.state(userId)),
       completions: [...this.#history.completions(userId)],
       history: this.#history.all(userId),
     };
@@ -265,14 +264,14 @@ export class ArchiveService {
   #foreign(userId: string, files: Entries): Incoming {
     const state = this.#workspace.state(userId);
     const now = this.#clock.now();
-    const zone = timeZoneOf(state);
+    const zone = new AccountSettings(state).timeZone();
     const { found, unread } = readAll(files, {
       zone,
-      line: lineContextFor(state, now, [], null),
+      line: new ReadingContexts(state).forLine(now, [], null),
     });
     const lists = found.flatMap((file) => file.lists);
     return {
-      archive: foreignArchive(lists, now),
+      archive: ArchiveBuilder.build(lists, now),
       entries: new Map(),
       skipped: found.reduce((sum, { skipped }) => sum + skipped, 0),
       unread,
@@ -313,7 +312,7 @@ export class ArchiveService {
     archive: Archive,
     files: ReadonlyMap<string, Attachment>,
   ): Omit<ImportSummary, "unread"> {
-    const { changes, completions, skipped } = planImport(
+    const { changes, completions, skipped } = Importer.plan(
       this.#workspace.state(userId),
       archive,
       { newId: randomUUID, files },

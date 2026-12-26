@@ -4,8 +4,9 @@ import type { Task } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addTask,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   bulkComplete,
   bulkDelete,
   bulkLabel,
@@ -15,7 +16,6 @@ import {
   changeDue,
   dueFromPhrase,
   countOf,
-  toggleComplete,
   topmost,
   type BulkResult,
 } from "../src/workspace/index.ts";
@@ -25,10 +25,10 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 function seeded(): Workspace {
   const ws = new Workspace();
   for (const line of ["Pack bags", "Call taxi", "Book hotel"]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   ws.run(
-    addTask(ws.context(), ws.draft("Socks"), NO_DEFAULTS, {
+    new TaskLineActions(ws.context()).add(ws.draft("Socks"), NO_DEFAULTS, {
       parentId: ws.task("Pack bags").id,
     }),
   );
@@ -57,7 +57,7 @@ describe("bulk actions", () => {
 
   it("completes only the open tasks", () => {
     const ws = seeded();
-    ws.run(toggleComplete(ws.context(), ws.task("Call taxi")));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Call taxi")));
     const label = apply(
       ws,
       bulkComplete(ws.context(), tasks(ws, "Call taxi", "Book hotel")),
@@ -114,7 +114,7 @@ describe("bulk actions", () => {
 
   it("moves tasks to a project, taking sub-tasks along", () => {
     const ws = seeded();
-    ws.run(addProject(ws.context(), "Trip", null));
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
     const trip = ws.projectId("Trip");
     const label = apply(
       ws,
@@ -129,7 +129,7 @@ describe("bulk actions", () => {
 
   it("lifts a marked sub-task out of a parent that stays behind", () => {
     const ws = seeded();
-    ws.run(addProject(ws.context(), "Trip", null));
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
     apply(ws, bulkMove(ws.context(), tasks(ws, "Socks"), ws.projectId("Trip")));
     expect(ws.task("Socks").parentId).toBeNull();
   });

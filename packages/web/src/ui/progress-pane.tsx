@@ -9,7 +9,7 @@ import {
   type Weekday,
 } from "@waymark/core";
 import {
-  progressSettingOf,
+  AccountSettings,
   type ProgressSetting,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -20,7 +20,7 @@ import {
   type DateText,
   endBreak,
   hashOf,
-  localDate,
+  ReadingContexts,
   projectProgress,
   setDayOff,
   setGoals,
@@ -332,7 +332,7 @@ function Report(props: {
   const { days, weeks, dayStreak, weekStreak } = ProgressTracker.measure(
     setting,
     tallies ?? [],
-    localDate(state, now),
+    new ReadingContexts(state).localDate(now),
   );
   const week = weeks.at(-1);
   const projects = projectProgress(state, tallies ?? [], week?.from ?? "", now);
@@ -407,7 +407,7 @@ export function ProgressPane(props: {
   readonly now: Date;
 }): ReactElement {
   const { context, run } = useController();
-  const setting = progressSettingOf(props.state);
+  const setting = new AccountSettings(props.state).progress();
   return (
     <main className="view" aria-label="Progress">
       <header className="view-header">

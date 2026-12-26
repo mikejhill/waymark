@@ -10,8 +10,7 @@ import {
   type Weekday,
 } from "@waymark/core";
 import {
-  dateFormatOf,
-  timeZoneOf,
+  AccountSettings,
   type NamedDateFormat,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -230,5 +229,8 @@ export function dateTextIn(
 
 /** Writes dates the way an account wants them. */
 export function dateTextOf(state: WorkspaceState): DateText {
-  return dateTextIn(dateFormatOf(state) ?? REGIONAL_FORMAT, timeZoneOf(state));
+  return dateTextIn(
+    new AccountSettings(state).dateFormat() ?? REGIONAL_FORMAT,
+    new AccountSettings(state).timeZone(),
+  );
 }

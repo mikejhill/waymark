@@ -16,17 +16,14 @@ import {
 import {
   acceptsTasks,
   hashOf,
-  addTask,
-  editTaskLine,
+  TaskActions,
+  TaskLineActions,
   fieldTip,
-  lineContextFor,
-  localDate,
+  ReadingContexts,
   mayEdit,
   outdent,
   taskLineOf,
-  duplicateTask,
-  trash,
-  updateTask,
+  EntityActions,
   type AddDefaults,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./capture-line.tsx";
@@ -113,7 +110,7 @@ function PanelMenu(
             {accepts
               ? item("Duplicate", close, () => {
                   controller.run(
-                    duplicateTask(controller.context(), task),
+                    new TaskActions(controller.context()).duplicate(task),
                     "Duplicated task",
                   );
                 })
@@ -132,7 +129,7 @@ function PanelMenu(
                   close,
                   () => {
                     controller.run(
-                      updateTask(controller.context(), task, {
+                      new TaskActions(controller.context()).update(task, {
                         uncompletable: !task.uncompletable,
                       }),
                       task.uncompletable
@@ -157,7 +154,10 @@ function PanelMenu(
               {item("Delete", close, () => {
                 if (
                   controller.run(
-                    trash(controller.context(), "task", task.id),
+                    new EntityActions(controller.context()).trash(
+                      "task",
+                      task.id,
+                    ),
                     "Deleted task",
                   )
                 ) {
@@ -184,7 +184,7 @@ function TaskLine(props: {
   const { drafts } = controller;
   const draftKey = taskLineKey(task.id);
   const context = useMemo(
-    () => lineContextFor(state, now, [], null, task.projectId),
+    () => new ReadingContexts(state).forLine(now, [], null, task.projectId),
     [state, now, task.projectId],
   );
   // What was left in the line when another task was opened.
@@ -246,15 +246,16 @@ function TaskLine(props: {
         onSubmit={(draft, { description }) => {
           const saved = controller.run(
             [
-              ...editTaskLine(
-                controller.context(),
+              ...new TaskLineActions(controller.context()).editLine(
                 task,
                 draft,
                 TaskLineParser.parse(opened.text, context),
               ),
               ...(description === opened.description
                 ? []
-                : updateTask(controller.context(), task, { description })),
+                : new TaskActions(controller.context()).update(task, {
+                    description,
+                  })),
             ],
             "Edited task",
           );
@@ -288,7 +289,7 @@ function Title(props: {
       title === "" ||
       title === task.title ||
       controller.run(
-        updateTask(controller.context(), task, { title }),
+        new TaskActions(controller.context()).update(task, { title }),
         "Renamed task",
       );
     dropped.current = false;
@@ -336,7 +337,7 @@ function Description(props: {
       tip={fieldTip("description")}
       onSave={(description) =>
         controller.run(
-          updateTask(controller.context(), task, { description }),
+          new TaskActions(controller.context()).update(task, { description }),
           "Edited description",
         )
       }
@@ -355,7 +356,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   );
   const context = useMemo(
     () => ({
-      ...lineContextFor(state, now, [], task.projectId),
+      ...new ReadingContexts(state).forLine(now, [], task.projectId),
       // A sub-task goes where its task is, so a place named in its line is only text.
       projects: [],
       sections: new Map<string, readonly string[]>(),
@@ -385,7 +386,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
             task={child}
             depth={0}
             state={state}
-            today={localDate(state, now)}
+            today={new ReadingContexts(state).localDate(now)}
             selected={child.id === props.selectedId}
             marked={false}
             selectable={false}
@@ -414,10 +415,14 @@ function SubTasks(props: TaskPanelProps): ReactElement {
           }}
           onSubmit={(draft, { description }) =>
             controller.run(
-              addTask(controller.context(), draft, SUBTASK_DEFAULTS, {
-                parentId: task.id,
-                description,
-              }),
+              new TaskLineActions(controller.context()).add(
+                draft,
+                SUBTASK_DEFAULTS,
+                {
+                  parentId: task.id,
+                  description,
+                },
+              ),
               "Added sub-task",
               { silent: true },
             )
@@ -540,7 +545,7 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
           <TaskFields
             task={task}
             state={state}
-            today={localDate(state, now)}
+            today={new ReadingContexts(state).localDate(now)}
             editable={editable}
           />
         </>

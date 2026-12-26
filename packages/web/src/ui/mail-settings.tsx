@@ -1,6 +1,6 @@
 /** @file The setting that sends reminders and the daily plan by email. */
 
-import { emailOf, type WorkspaceState } from "@waymark/sync";
+import { AccountSettings, type WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
 import { isEmailAddress, setEmail } from "../workspace/index.ts";
@@ -14,7 +14,7 @@ export function MailSettings(props: {
   const controller = useController();
   const { mail, notify } = controller;
   const [configured, setConfigured] = useState<boolean | null>(null);
-  const address = emailOf(props.state);
+  const address = new AccountSettings(props.state).email();
   useEffect(() => {
     mail.configured().then(setConfigured, () => {
       setConfigured(null);

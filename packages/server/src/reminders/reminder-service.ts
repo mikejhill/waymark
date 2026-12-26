@@ -9,12 +9,8 @@ import {
   type Notification,
 } from "@waymark/core";
 import {
-  autoReminderOf,
-  dailyPlanOf,
-  isActiveTask,
-  isMine,
-  planFor,
-  timeZoneOf,
+  AccountSettings,
+  Planner,
   type Command,
   type DailyPlan,
   type WorkspaceState,
@@ -179,10 +175,13 @@ export class ReminderService {
 
   /** Commands adding a notification for each reminder that came due in the span. */
   #due(state: WorkspaceState, after: number, until: number): Command[] {
-    const automatic = autoReminderOf(state);
-    const zone = timeZoneOf(state);
+    const automatic = new AccountSettings(state).autoReminder();
+    const zone = new AccountSettings(state).timeZone();
     return [...state.task.values()]
-      .filter((task) => isActiveTask(state, task) && isMine(state, task))
+      .filter(
+        (task) =>
+          new Planner(state).isActive(task) && new Planner(state).isMine(task),
+      )
       .flatMap((task) =>
         new ReminderTimes({ after, until }, zone)
           .of(task, automatic)
@@ -200,14 +199,14 @@ export class ReminderService {
 
   /** The command adding today's plan, if its time fell in the span and anything is due. */
   #plan(state: WorkspaceState, after: number, until: number): Command[] {
-    const time = dailyPlanOf(state);
+    const time = new AccountSettings(state).dailyPlan();
     if (time === null) {
       return [];
     }
-    const zone = timeZoneOf(state);
+    const zone = new AccountSettings(state).timeZone();
     const { date } = zone.local(until);
     const instant = zone.instant(date, TimeOfDay.parse(time));
-    const plan = planFor(state, new Date(until));
+    const plan = new Planner(state).plan(new Date(until));
     const empty = plan.today.length + plan.overdue.length === 0;
     return empty || instant <= after || instant > until
       ? []
@@ -235,7 +234,7 @@ export class ReminderService {
         deletedAt !== null ||
         Date.parse(snoozedUntil) > now ||
         task === undefined ||
-        (task !== null && !isActiveTask(state, task))
+        (task !== null && !new Planner(state).isActive(task))
       ) {
         return [];
       }

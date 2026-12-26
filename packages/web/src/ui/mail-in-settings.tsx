@@ -1,6 +1,6 @@
 /** @file The Email to Tasks section of the Integrations screen. */
 
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import { WorkspaceStates, type WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
   useState,
@@ -20,7 +20,7 @@ import {
 function openProjects(
   state: WorkspaceState,
 ): { readonly id: string; readonly name: string }[] {
-  const inbox = inboxOf(state);
+  const inbox = WorkspaceStates.inboxOf(state);
   const others = [...state.project.values()]
     .filter(
       ({ id, isInbox, deletedAt, archivedAt }) =>
@@ -84,7 +84,9 @@ export function MailInSettings(props: {
   const { items, error, run } = useServerList(read);
   const nameOf = (projectId: string | null): string => {
     const project =
-      projectId === null ? inboxOf(state) : state.project.get(projectId);
+      projectId === null
+        ? WorkspaceStates.inboxOf(state)
+        : state.project.get(projectId);
     return project?.name ?? "the Inbox, as the project is gone";
   };
   const report = async (

@@ -2,17 +2,16 @@
 
 import { TaskLineParser, type Member, type Task } from "@waymark/core";
 import {
-  applyCommand,
-  emptyState,
-  withChange,
+  CommandRunner,
+  WorkspaceStates,
   type Command,
   type WorkspaceState,
 } from "@waymark/sync";
 
 import {
-  addProject,
-  addTask,
-  lineContextFor,
+  ProjectActions,
+  TaskLineActions,
+  ReadingContexts,
   setSetting,
   type ActionContext,
   type AddDefaults,
@@ -28,7 +27,7 @@ export const NO_DEFAULTS: AddDefaults = {
 
 /** A small mutable workspace for tests. */
 export class Workspace {
-  state: WorkspaceState = withChange(emptyState(), {
+  state: WorkspaceState = WorkspaceStates.withChange(WorkspaceStates.empty(), {
     kind: "project",
     id: INBOX.id,
     entity: INBOX,
@@ -50,14 +49,17 @@ export class Workspace {
   /** Apply commands, returning them. */
   run(commands: readonly Command[]): readonly Command[] {
     for (const command of commands) {
-      this.state = applyCommand(this.state, command).state;
+      this.state = CommandRunner.applyTo(this.state, command).state;
     }
     return commands;
   }
 
   /** Parse a task line against the current state. */
   draft(line: string): ReturnType<typeof TaskLineParser.parse> {
-    return TaskLineParser.parse(line, lineContextFor(this.state, this.now));
+    return TaskLineParser.parse(
+      line,
+      new ReadingContexts(this.state).forLine(this.now),
+    );
   }
 
   /** The live task with a title. */
@@ -84,7 +86,7 @@ export class Workspace {
 export function team(): Workspace {
   const ws = new Workspace();
   ws.state = { ...ws.state, userId: "ana" };
-  ws.run(addProject(ws.context(), "Trip", null));
+  ws.run(new ProjectActions(ws.context()).add("Trip", null));
   for (const [userId, name] of [
     ["ana", "Ana"],
     ["sam", "Sam"],
@@ -99,14 +101,18 @@ export function team(): Workspace {
       updatedAt: ws.now.toISOString(),
       deletedAt: null,
     };
-    ws.state = withChange(ws.state, { kind: "member", id: entity.id, entity });
+    ws.state = WorkspaceStates.withChange(ws.state, {
+      kind: "member",
+      id: entity.id,
+      entity,
+    });
   }
   for (const line of [
     "Pack today +Sam #Trip",
     "Book today +me #Trip",
     "Plan today #Trip",
   ]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   return ws;
 }

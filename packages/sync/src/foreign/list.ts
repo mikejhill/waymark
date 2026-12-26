@@ -47,27 +47,30 @@ export interface ForeignFile {
   readonly skipped: number;
 }
 
-/** A task with nothing but a title. */
-export function plainTask(id: string, title: string): ForeignTask {
-  return {
-    id,
-    parentId: null,
-    title,
-    description: "",
-    section: null,
-    priority: 4,
-    labels: [],
-    due: null,
-    deadline: null,
-    durationMinutes: null,
-    reminders: [],
-    uncompletable: false,
-    completedAt: null,
-    comments: [],
-  };
-}
+/** Makes tasks as other apps describe them. */
+export class ForeignTasks {
+  /** A task with nothing but a title. */
+  static plain(id: string, title: string): ForeignTask {
+    return {
+      id,
+      parentId: null,
+      title,
+      description: "",
+      section: null,
+      priority: 4,
+      labels: [],
+      due: null,
+      deadline: null,
+      durationMinutes: null,
+      reminders: [],
+      uncompletable: false,
+      completedAt: null,
+      comments: [],
+    };
+  }
 
-/** Text with lines added below it, leaving out empty ones. */
-export function below(text: string, lines: readonly string[]): string {
-  return [text.trim(), ...lines].filter((line) => line !== "").join("\n");
+  /** Text with lines added below it, leaving out empty ones. */
+  static below(text: string, lines: readonly string[]): string {
+    return [text.trim(), ...lines].filter((line) => line !== "").join("\n");
+  }
 }

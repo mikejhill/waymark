@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFilter,
-  addProject,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   addTeam,
   changePlaces,
   changesFor,
@@ -45,10 +45,10 @@ function change(
 /** A workspace with two projects, one inside the other, and a task with two labels. */
 function shed(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Shed", null));
-  ws.run(addProject(ws.context(), "Bench", ws.projectId("Shed")));
+  ws.run(new ProjectActions(ws.context()).add("Shed", null));
+  ws.run(new ProjectActions(ws.context()).add("Bench", ws.projectId("Shed")));
   const line = ws.draft("Sharpen the plane @steel @wood");
-  ws.run(addTask(ws.context(), line, NO_DEFAULTS));
+  ws.run(new TaskLineActions(ws.context()).add(line, NO_DEFAULTS));
   return ws;
 }
 
@@ -75,7 +75,7 @@ describe("managedIn", () => {
     ws.run(addTeam(ws.context(), "Crew"));
     const [team] = [...ws.state.team.values()];
     const part = teamPart(team?.id ?? "");
-    ws.run(addProject(ws.context(), "Trail", null, team?.id ?? ""));
+    ws.run(new ProjectActions(ws.context()).add("Trail", null, team?.id ?? ""));
     expect(manageParts(ws.state)).toContainEqual([part, "Crew"]);
     expect(names(ws, part)).toStrictEqual(["Trail"]);
     expect(names(ws, "projects")).not.toContain("Trail");

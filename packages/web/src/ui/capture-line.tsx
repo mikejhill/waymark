@@ -21,10 +21,10 @@ import {
 import { flushSync } from "react-dom";
 
 import {
-  lineContextFor,
+  ReadingContexts,
   newTaskSoFar,
   pick,
-  projectIdFor,
+  Destinations,
   subTaskContext,
   overridden,
   settle,
@@ -270,7 +270,7 @@ function contextWith(
 ): LineContext {
   return projectId === undefined
     ? given
-    : lineContextFor(state, now, [], projectId);
+    : new ReadingContexts(state).forLine(now, [], projectId);
 }
 
 /** Read a line. */
@@ -302,8 +302,7 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [given, picked, text, disabled, written, state],
   );
-  const projectId = projectIdFor(
-    state,
+  const projectId = new Destinations(state).projectIdFor(
     draft.projectName,
     picked ?? props.projectId ?? null,
   );

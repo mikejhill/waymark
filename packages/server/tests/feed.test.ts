@@ -1,7 +1,7 @@
 /** @file Tests for the calendar feed: its secret link and the file it serves. */
 
 import type { Task } from "@waymark/core";
-import { inboxOf, type Command } from "@waymark/sync";
+import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import { writeCalendar } from "../src/feed/index.ts";
@@ -29,7 +29,7 @@ function addTask(h: Harness, changes: Partial<Task>): void {
     id: "t1",
     title: "Call mom",
     description: "",
-    projectId: inboxOf(state)?.id ?? "",
+    projectId: WorkspaceStates.inboxOf(state)?.id ?? "",
     sectionId: null,
     parentId: null,
     order: "V",

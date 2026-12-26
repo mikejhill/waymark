@@ -9,7 +9,7 @@ import {
   type Sorting,
   type Task,
 } from "@waymark/core";
-import { localDate, type WorkspaceState } from "@waymark/sync";
+import { ReadingContexts, type WorkspaceState } from "@waymark/sync";
 
 import type { DisplayOptions } from "./arrange.ts";
 import { dateTextOf } from "./date-text.ts";
@@ -61,7 +61,10 @@ const CELLS: Readonly<
   labels: (task) => task.labels.map((label) => `@${label}`).join(" "),
   // The instant is in UTC; people read the day it was for them.
   created: (task, state, today) =>
-    dateTextOf(state).label(localDate(state, new Date(task.createdAt)), today),
+    dateTextOf(state).label(
+      new ReadingContexts(state).localDate(new Date(task.createdAt)),
+      today,
+    ),
 };
 
 /** What a task's cell says, or an empty string for nothing. */

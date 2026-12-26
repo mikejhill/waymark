@@ -1,21 +1,21 @@
 /** @file Tests for changing the progress plan and for how far projects are. */
 
 import {
-  progressSettingOf,
+  AccountSettings,
   type Command,
   type ProgressSetting,
 } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addTask,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   endBreak,
   projectProgress,
   setDayOff,
   setGoals,
   startBreak,
-  toggleComplete,
   turnOffProgress,
   turnOnProgress,
   type ActionContext,
@@ -33,7 +33,7 @@ function plan(
     ws.run(step(ws.context()));
     state = ws.state;
   }
-  return progressSettingOf(state);
+  return new AccountSettings(state).progress();
 }
 
 describe("the plan", () => {
@@ -94,16 +94,18 @@ describe("projects", () => {
   it("count what is done, open, and late, with the busiest first", () => {
     const ws = new Workspace(new Date(2026, 11, 18, 9));
     for (const name of ["Attic", "Home", "Empty"]) {
-      ws.run(addProject(ws.context(), name, null));
+      ws.run(new ProjectActions(ws.context()).add(name, null));
     }
     for (const line of [
       "Sweep dec 10 2026 #Home",
       "Paint #Home",
       "Sort #Attic",
     ]) {
-      ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+      );
     }
-    ws.run(toggleComplete(ws.context(), ws.task("Paint")));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Paint")));
     const home = ws.projectId("Home");
     const items = projectProgress(
       ws.state,

@@ -2,10 +2,9 @@
 
 import type { Attachment, Project } from "@waymark/core";
 import {
-  applyCommand,
+  CommandRunner,
   CommandError,
-  emptyState,
-  withChange,
+  WorkspaceStates,
   type Change,
   type Command,
   type WorkspaceState,
@@ -83,7 +82,7 @@ export class FakeServer implements Transport {
     return this.backups();
   }
 
-  state: WorkspaceState = withChange(emptyState(), {
+  state: WorkspaceState = WorkspaceStates.withChange(WorkspaceStates.empty(), {
     kind: "project",
     id: INBOX.id,
     entity: INBOX,
@@ -103,7 +102,7 @@ export class FakeServer implements Transport {
     this.epoch = "e2";
     this.rev = 1;
     this.log = this.log.slice(0, 1);
-    this.state = withChange(emptyState(), {
+    this.state = WorkspaceStates.withChange(WorkspaceStates.empty(), {
       kind: "project",
       id: INBOX.id,
       entity: INBOX,
@@ -128,7 +127,7 @@ export class FakeServer implements Transport {
 
   /** Apply a command as if another device sent it. */
   apply(command: Command): void {
-    const result = applyCommand(this.state, command);
+    const result = CommandRunner.applyTo(this.state, command);
     this.state = result.state;
     for (const change of result.changes) {
       this.rev++;

@@ -4,7 +4,7 @@ import type { Project, Team } from "@waymark/core";
 import type { ReactElement } from "react";
 
 import {
-  addProject,
+  ProjectActions,
   contentsOfTeam,
   hashOf,
   mayEdit,
@@ -121,7 +121,11 @@ function AddToTeam(
       placeholder="Project name"
       onSubmit={(name) => {
         controller.run(
-          addProject(controller.context(), name, null, props.teamId),
+          new ProjectActions(controller.context()).add(
+            name,
+            null,
+            props.teamId,
+          ),
           "Added project",
           { silent: true },
         );

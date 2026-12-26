@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 
 import {
   addFolder,
-  addProject,
+  ProjectActions,
   contentsOfTeam,
   isOwner,
   mayEdit,
@@ -14,9 +14,8 @@ import {
   offerToTeam,
   placeOf,
   placesFor,
-  rename,
+  EntityActions,
   teamsOf,
-  trash,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./controller.ts";
 import { InlineInput } from "./inline-input.tsx";
@@ -55,7 +54,7 @@ export function TeamItems(props: {
         placeholder="Project name"
         onSubmit={(text) => {
           controller.run(
-            addProject(controller.context(), text, null, id),
+            new ProjectActions(controller.context()).add(text, null, id),
             "Added project",
           );
           close();
@@ -80,7 +79,7 @@ export function TeamItems(props: {
         initial={name}
         onSubmit={(text) => {
           controller.run(
-            rename(controller.context(), "team", id, text),
+            new EntityActions(controller.context()).rename("team", id, text),
             "Renamed team",
           );
           close();
@@ -109,7 +108,7 @@ export function DeleteTeam(props: {
         onClick={() => {
           if (
             controller.run(
-              trash(controller.context(), "team", team.id),
+              new EntityActions(controller.context()).trash("team", team.id),
               `Deleted ${team.name} and everything in it`,
             )
           ) {
@@ -147,7 +146,11 @@ export function TeamFolders(props: {
             initial={folder.name}
             onSubmit={(text) => {
               controller.run(
-                rename(controller.context(), "folder", folder.id, text),
+                new EntityActions(controller.context()).rename(
+                  "folder",
+                  folder.id,
+                  text,
+                ),
                 "Renamed folder",
               );
             }}
@@ -158,7 +161,10 @@ export function TeamFolders(props: {
             title="Its projects stay in the team"
             onClick={() => {
               controller.run(
-                trash(controller.context(), "folder", folder.id),
+                new EntityActions(controller.context()).trash(
+                  "folder",
+                  folder.id,
+                ),
                 `Deleted ${folder.name}; its projects are still in the team`,
               );
             }}

@@ -1,7 +1,7 @@
 /** @file Tests for how dates are written, and how the chosen format changes what is read. */
 
 import { DatePattern, Dates } from "@waymark/core";
-import { dateFormatOf, emptyState } from "@waymark/sync";
+import { AccountSettings, WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -94,7 +94,9 @@ describe("the format to use", () => {
 
   it("is the account's once it has chosen", () => {
     const ws = new Workspace();
-    expect(dateFormatOf(emptyState())).toBeNull();
+    expect(
+      new AccountSettings(WorkspaceStates.empty()).dateFormat(),
+    ).toBeNull();
     ws.run(setSetting(ws.context(), "dateFormat", "day-first"));
     expect(dateTextOf(ws.state).heading(TODAY, TODAY)).toBe(
       "Today · Thurs 17 Dec",
@@ -111,9 +113,11 @@ describe("the format to use", () => {
       const ws = new Workspace();
       ws.run(setDateFormat(ws.context(), pattern(text)));
       expect(ws.state.setting.get("dateFormat")?.value).toBe(near);
-      expect(dateFormatOf(ws.state)).toMatchObject({ text });
+      expect(new AccountSettings(ws.state).dateFormat()).toMatchObject({
+        text,
+      });
       ws.run(setDateFormat(ws.context(), "day-first"));
-      expect(dateFormatOf(ws.state)).toBe("day-first");
+      expect(new AccountSettings(ws.state).dateFormat()).toBe("day-first");
     },
   );
 

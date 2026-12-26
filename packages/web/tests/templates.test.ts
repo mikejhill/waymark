@@ -6,12 +6,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFromTemplate,
-  addProject,
-  addSection,
+  ProjectActions,
   addTemplate,
   editTemplate,
   importCsv,
-  lineContextFor,
+  ReadingContexts,
   problemWith,
   projectCsv,
   projectRows,
@@ -21,8 +20,7 @@ import {
   startFromTemplate,
   templatesOf,
   templateText,
-  toggleComplete,
-  updateTask,
+  TaskActions,
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
@@ -86,7 +84,9 @@ describe("starting from a template", () => {
 
   it("adds to a project under way, in the sections it already has", () => {
     const space = new Workspace();
-    space.run(addSection(space.context(), "inbox", "Before"));
+    space.run(
+      new ProjectActions(space.context()).addSection("inbox", "Before"),
+    );
     const rows = rowsFromText("## BEFORE\nPack\n## After\nRest tomorrow");
     space.run(addFromTemplate(space.context(), "inbox", rows, "2027-01-31"));
     expect(outline(space.state, "inbox")).toStrictEqual([
@@ -123,7 +123,9 @@ describe("starting from a template", () => {
 describe("saving a template", () => {
   it("counts dates from the first one, and leaves finished tasks out", () => {
     const { space, projectId } = trip();
-    space.run(toggleComplete(space.context(), space.task("Wash up")));
+    space.run(
+      new TaskActions(space.context()).toggleComplete(space.task("Wash up")),
+    );
     space.run(saveAsTemplate(space.context(), projectId, "Trip"));
     expect(templateText(onlyTemplate(space).rows)).toBe(
       `Look at the map today
@@ -138,12 +140,14 @@ Water the plants every mon
   it("includes folded sub-tasks, and those whose parent is finished", () => {
     const { space, projectId } = trip();
     space.run(
-      updateTask(space.context(), space.task("Pack"), { collapsed: true }),
+      new TaskActions(space.context()).update(space.task("Pack"), {
+        collapsed: true,
+      }),
     );
     expect(outline(space.state, projectId)).toContain("  Socks");
     const pack = space.task("Pack");
     space.run(
-      updateTask(space.context(), pack, {
+      new TaskActions(space.context()).update(pack, {
         completedAt: "2026-12-17T10:00:00.000Z",
       }),
     );
@@ -153,7 +157,7 @@ Water the plants every mon
   it("keeps descriptions through a change as text", () => {
     const { space, projectId } = trip();
     space.run(
-      updateTask(space.context(), space.task("Pack"), {
+      new TaskActions(space.context()).update(space.task("Pack"), {
         description: "Light",
       }),
     );
@@ -230,7 +234,7 @@ describe("CSV files", () => {
 
   it("put every task in the chosen project, whatever a title names", () => {
     const space = new Workspace();
-    space.run(addProject(space.context(), "Home", null));
+    space.run(new ProjectActions(space.context()).add("Home", null));
     const { commands } = importCsv(
       space.context(),
       "inbox",
@@ -240,7 +244,7 @@ describe("CSV files", () => {
     expect(space.task("Paint #Home").projectId).toBe("inbox");
     const line = TaskLineParser.parse(
       "Paint #Home",
-      lineContextFor(space.state, space.now),
+      new ReadingContexts(space.state).forLine(space.now),
     );
     expect(line.projectName).toBe("Home");
   });

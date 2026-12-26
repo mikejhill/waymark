@@ -4,32 +4,17 @@ import { randomUUID } from "node:crypto";
 
 import { Dates, OrderKeys, type Notification } from "@waymark/core";
 import {
-  applyCommand,
-  attachmentSchema,
-  checkAccess,
+  CommandRunner,
+  Schemas,
+  AccessCheck,
   CommandError,
-  decodeCommand,
-  displaySchema,
-  commentSchema,
-  notificationSchema,
-  settingSchema,
+  Commands,
   ENTITY_KINDS,
-  emptyState,
-  folderSchema,
-  holdsLive,
-  labelSchema,
-  memberSchema,
-  projectSchema,
-  sectionSchema,
-  mutedNewsOf,
-  signCommand,
-  taskSchema,
-  teamSchema,
-  templateSchema,
-  viewSchema,
-  timeZoneOf,
-  validateChanges,
-  withChange,
+  WorkspaceStates,
+  Contents,
+  AccountSettings,
+  CommandSigner,
+  Validator,
   type Applied,
   type Change,
   type Command,
@@ -71,19 +56,19 @@ const CHANGE_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const SCHEMAS = {
-  team: teamSchema,
-  folder: folderSchema,
-  task: taskSchema,
-  project: projectSchema,
-  member: memberSchema,
-  section: sectionSchema,
-  label: labelSchema,
-  view: viewSchema,
-  template: templateSchema,
-  display: displaySchema,
-  setting: settingSchema,
-  comment: commentSchema,
-  notification: notificationSchema,
+  team: Schemas.team,
+  folder: Schemas.folder,
+  task: Schemas.task,
+  project: Schemas.project,
+  member: Schemas.member,
+  section: Schemas.section,
+  label: Schemas.label,
+  view: Schemas.view,
+  template: Schemas.template,
+  display: Schemas.display,
+  setting: Schemas.setting,
+  comment: Schemas.comment,
+  notification: Schemas.notification,
 } as const;
 
 /** True when the text names an entity kind. */
@@ -127,14 +112,14 @@ function mended(value: unknown): unknown {
     return value;
   }
   const entity = new Map<string, unknown>(Object.entries(value));
-  const { deadline, due, reminders } = taskSchema.shape;
+  const { deadline, due, reminders } = Schemas.task.shape;
   for (const [field, schema] of Object.entries({ deadline, due })) {
     if (entity.has(field) && !schema.safeParse(entity.get(field)).success) {
       entity.set(field, null);
     }
   }
   const lists = {
-    attachments: z.array(attachmentSchema),
+    attachments: z.array(Schemas.attachment),
     reminders,
   };
   for (const [field, schema] of Object.entries(lists)) {
@@ -203,11 +188,11 @@ export class WorkspaceService {
     if (cached !== undefined) {
       return cached;
     }
-    let state = emptyState(userId);
+    let state = WorkspaceStates.empty(userId);
     for (const row of this.#store.liveEntities(userId)) {
       const change = decodeRow(row);
       if (change !== null) {
-        state = withChange(state, change);
+        state = WorkspaceStates.withChange(state, change);
       }
     }
     this.#cache.set(userId, state);
@@ -243,7 +228,7 @@ export class WorkspaceService {
       commands.map((command) =>
         this.#applyOne(
           userId,
-          signCommand(this.state(userId), command, userId),
+          new CommandSigner(this.state(userId), userId).sign(command),
         ),
       ),
     );
@@ -260,13 +245,13 @@ export class WorkspaceService {
   ): WorkspaceState {
     return this.atomically(() => {
       for (const built of build(this.state(userId))) {
-        const decoded = decodeCommand(built);
+        const decoded = Commands.decode(built);
         if (!decoded.ok) {
           throw new CommandError("invalid", decoded.error);
         }
         const { error } = this.#applyOne(
           userId,
-          signCommand(this.state(userId), decoded.command, userId),
+          new CommandSigner(this.state(userId), userId).sign(decoded.command),
         );
         if (error !== null) {
           throw new CommandError("invalid", error);
@@ -311,7 +296,7 @@ export class WorkspaceService {
   /** Tell a user what someone else did, unless they muted it. Call inside `atomically`. */
   tell(userId: string, actorId: string, news: readonly News[]): void {
     const state = this.state(userId);
-    const muted = mutedNewsOf(state);
+    const muted = new AccountSettings(state).mutedNews();
     const at = this.#clock.now().toISOString();
     const notifications = news
       .filter(
@@ -365,7 +350,7 @@ export class WorkspaceService {
    */
   adopt(userId: string, changes: readonly Change[]): void {
     this.write(userId, changes);
-    validateChanges(this.state(userId), changes);
+    new Validator(this.state(userId)).check(changes);
   }
 
   /** Apply one command inside the batch transaction. */
@@ -381,9 +366,9 @@ export class WorkspaceService {
     const at = this.#clock.now().toISOString();
     const state = this.state(userId);
     try {
-      const result = applyCommand(state, command);
+      const result = CommandRunner.applyTo(state, command);
       if (checked) {
-        checkAccess(state, result.state, result.changes, userId);
+        new AccessCheck(state, userId).check(result.state, result.changes);
         this.#checkClaims(userId, state, result.changes);
       }
       const rev = this.#accept(userId, state, command, result);
@@ -463,7 +448,7 @@ export class WorkspaceService {
   /** Today's date where the user is. */
   #today(state: WorkspaceState): string {
     const now = this.#clock.now().getTime();
-    return Dates.format(timeZoneOf(state).local(now).date);
+    return Dates.format(new AccountSettings(state).timeZone().local(now).date);
   }
 
   /** Keep a command's changes: in the user's workspace, the history, and everyone else's copies. */
@@ -501,7 +486,7 @@ export class WorkspaceService {
     const at = this.#clock.now().toISOString();
     let next = state;
     for (const change of changes) {
-      next = withChange(next, change);
+      next = WorkspaceStates.withChange(next, change);
       const data =
         change.entity === null ? null : JSON.stringify(change.entity);
       this.#store.putEntity(
@@ -592,7 +577,7 @@ export class WorkspaceService {
         // Purging a parent also purges its dependents, so skip entries that are already gone,
         // and keep a parent whose dependents are still in use.
         const state = this.state(userId);
-        if (state[kind].has(id) && !holdsLive(state, kind, id)) {
+        if (state[kind].has(id) && !new Contents(state).holdsLive(kind, id)) {
           const command: Command = {
             id: randomUUID(),
             type: "purge",

@@ -8,7 +8,7 @@ import {
   type Notification,
   type Task,
 } from "@waymark/core";
-import { emailOf, planFor, type WorkspaceState } from "@waymark/sync";
+import { AccountSettings, Planner, type WorkspaceState } from "@waymark/sync";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
@@ -76,7 +76,7 @@ export class MailService {
   /** Email a notification, if the account has an address; returns whether it was sent. */
   async deliver(userId: string, notification: Notification): Promise<boolean> {
     const state = this.#workspace.state(userId);
-    const to = emailOf(state);
+    const to = new AccountSettings(state).email();
     if (this.#sender === null || to === null) {
       return false;
     }
@@ -105,7 +105,10 @@ export class MailService {
   ): Promise<void> {
     const sender = this.#sender;
     const addresses = [
-      ...new Set([emailOf(this.#workspace.state(userId)), recovery]),
+      ...new Set([
+        new AccountSettings(this.#workspace.state(userId)).email(),
+        recovery,
+      ]),
     ].filter((address) => address !== null);
     if (sender === null) {
       return;
@@ -198,7 +201,7 @@ export class MailService {
    * @throws HttpError when email is not set up, or the mail server refuses.
    */
   async test(userId: string): Promise<void> {
-    const to = emailOf(this.#workspace.state(userId));
+    const to = new AccountSettings(this.#workspace.state(userId)).email();
     if (this.#sender === null || to === null) {
       throw new HttpError(409, "conflict", "Set up email first");
     }
@@ -237,7 +240,7 @@ export class MailService {
 
   /** The body of the daily plan: what is overdue, then what is due today. */
   #planText(state: WorkspaceState): string {
-    const plan = planFor(state, this.#clock.now());
+    const plan = new Planner(state).plan(this.#clock.now());
     const list = (
       heading: string,
       tasks: readonly Task[],

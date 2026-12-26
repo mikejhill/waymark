@@ -4,7 +4,7 @@
  */
 
 import type { Project } from "@waymark/core";
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import { WorkspaceStates, type WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
   useEffect,
@@ -201,7 +201,7 @@ function projectOf(state: WorkspaceState, ref: ViewRef): Project | null {
     return state.project.get(ref.id) ?? null;
   }
   return ref.kind === "builtin" && ref.id === "inbox"
-    ? (inboxOf(state) ?? null)
+    ? (WorkspaceStates.inboxOf(state) ?? null)
     : null;
 }
 

@@ -12,10 +12,10 @@ import {
   type TokenKind,
 } from "@waymark/core";
 import {
-  addTask,
-  applyCommand,
-  lineContextFor,
-  membersOf,
+  TaskLineActions,
+  CommandRunner,
+  ReadingContexts,
+  Access,
   type ActionContext,
   type AddDefaults,
   type Command,
@@ -90,7 +90,7 @@ function pickedAssignee(
   if (assigneeId === undefined || draft.assigneeName !== null) {
     return task.assigneeId ?? null;
   }
-  const members = membersOf(state, task.projectId);
+  const members = new Access(state).membersOf(task.projectId);
   return members.some(({ userId }) => userId === assigneeId)
     ? assigneeId
     : null;
@@ -105,22 +105,19 @@ function madeOf(
 ): { readonly commands: readonly Command[]; readonly task: Task | null } {
   const from = sectionId === undefined ? defaults : { ...defaults, sectionId };
   let task: Task | null = null;
-  const commands = addTask(
-    context,
-    filledIn(draft, picks),
-    withPicks(from, picks),
-    { description },
-  ).map((command): Command => {
-    if (command.type !== "put" || command.target.kind !== "task") {
-      return command;
-    }
-    const { value } = command.target;
-    task = {
-      ...value,
-      assigneeId: pickedAssignee(context, value, draft, picks),
-    };
-    return { ...command, target: { kind: "task", value: task } };
-  });
+  const commands = new TaskLineActions(context)
+    .add(filledIn(draft, picks), withPicks(from, picks), { description })
+    .map((command): Command => {
+      if (command.type !== "put" || command.target.kind !== "task") {
+        return command;
+      }
+      const { value } = command.target;
+      task = {
+        ...value,
+        assigneeId: pickedAssignee(context, value, draft, picks),
+      };
+      return { ...command, target: { kind: "task", value: task } };
+    });
   return { commands, task };
 }
 
@@ -141,9 +138,9 @@ export function newTaskSoFar(
 export function subTaskContext(
   { state, now }: Pick<ActionContext, "state" | "now">,
   projectId: string,
-): ReturnType<typeof lineContextFor> {
+): LineContext {
   return {
-    ...lineContextFor(state, now, [], projectId),
+    ...new ReadingContexts(state).forLine(now, [], projectId),
     projects: [],
     sections: new Map<string, readonly string[]>(),
   };
@@ -168,11 +165,13 @@ export function newTask(
     // Each is added after the ones before it, and finds the labels they made.
     state = all
       .slice(applied)
-      .reduce((now, command) => applyCommand(now, command).state, state);
+      .reduce(
+        (now, command) => CommandRunner.applyTo(now, command).state,
+        state,
+      );
     applied = all.length;
     all.push(
-      ...addTask(
-        { ...context, state },
+      ...new TaskLineActions({ ...context, state }).add(
         TaskLineParser.parse(line, reading),
         NOTHING_ELSE,
         { parentId: task.id },

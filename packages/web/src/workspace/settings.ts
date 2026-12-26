@@ -2,8 +2,7 @@
 
 import { DatePattern, type DisplaySettings } from "@waymark/core";
 import {
-  base,
-  updateCommand,
+  EntityActions,
   type ActionContext,
   type Command,
   type NamedDateFormat,
@@ -20,10 +19,12 @@ export function setDisplay(
   changes: Partial<DisplayOptions>,
 ): Command[] {
   if (context.state.display.has(key)) {
-    return [updateCommand(context, { kind: "display", id: key, changes })];
+    return [
+      new EntityActions(context).update({ kind: "display", id: key, changes }),
+    ];
   }
   const value: DisplaySettings = {
-    ...base(context),
+    ...new EntityActions(context).base(),
     ...DEFAULT_DISPLAY,
     ...changes,
     id: key,
@@ -111,14 +112,21 @@ export function setSetting(
 ): Command[] {
   if (context.state.setting.has(id)) {
     return [
-      updateCommand(context, { kind: "setting", id, changes: { value } }),
+      new EntityActions(context).update({
+        kind: "setting",
+        id,
+        changes: { value },
+      }),
     ];
   }
   return [
     {
       id: context.newId(),
       type: "put",
-      target: { kind: "setting", value: { ...base(context), id, value } },
+      target: {
+        kind: "setting",
+        value: { ...new EntityActions(context).base(), id, value },
+      },
     },
   ];
 }

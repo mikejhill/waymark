@@ -11,14 +11,11 @@ import {
 } from "@waymark/core";
 import {
   type ActionContext,
-  autoReminderOf,
+  AccountSettings,
   type Command,
-  dailyPlanOf,
-  isMine,
-  lineContextFor,
-  mutedNewsOf,
-  timeZoneOf,
-  updateCommand,
+  Planner,
+  ReadingContexts,
+  EntityActions,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -62,7 +59,7 @@ export function markRead(
   return notifications
     .filter((notification) => notification.readAt === null)
     .map((notification) =>
-      updateCommand(context, {
+      new EntityActions(context).update({
         kind: "notification",
         id: notification.id,
         changes: { readAt: context.now.toISOString() },
@@ -77,7 +74,7 @@ export function snooze(
   until: Date,
 ): Command[] {
   return [
-    updateCommand(context, {
+    new EntityActions(context).update({
       kind: "notification",
       id: notification.id,
       changes: { snoozedUntil: until.toISOString() },
@@ -97,7 +94,7 @@ export function snoozeUntil(
 ): Date | null {
   const draft = TaskLineParser.parse(
     `!${phrase.trim()}`,
-    lineContextFor(state, now),
+    new ReadingContexts(state).forLine(now),
   );
   const [reminder] = draft.reminders;
   if (reminder === undefined || draft.title !== "") {
@@ -106,7 +103,11 @@ export function snoozeUntil(
   const until =
     reminder.kind === "before"
       ? now.getTime() + reminder.minutes * MS_PER_MINUTE
-      : instantOf(reminder.due.date, reminder.due.time, timeZoneOf(state));
+      : instantOf(
+          reminder.due.date,
+          reminder.due.time,
+          new AccountSettings(state).timeZone(),
+        );
   return until > now.getTime() ? new Date(until) : null;
 }
 
@@ -117,8 +118,8 @@ function instantOf(date: string, time: string | null, zone: TimeZone): number {
 
 /** When the daily plan arrives on the day of `now`, or 0 when it is off. */
 function planInstant(state: WorkspaceState, now: Date): number {
-  const time = dailyPlanOf(state);
-  const zone = timeZoneOf(state);
+  const time = new AccountSettings(state).dailyPlan();
+  const zone = new AccountSettings(state).timeZone();
   return time === null
     ? 0
     : zone.instant(zone.local(now.getTime()).date, TimeOfDay.parse(time));
@@ -131,14 +132,14 @@ export function nextReminder(
   ms: number,
 ): Date | null {
   const span = { after: now.getTime(), until: now.getTime() + ms };
-  const automatic = autoReminderOf(state);
-  const zone = timeZoneOf(state);
+  const automatic = new AccountSettings(state).autoReminder();
+  const zone = new AccountSettings(state).timeZone();
   const times = [...state.task.values()]
     .filter(
       (task) =>
         task.completedAt === null &&
         task.deletedAt === null &&
-        isMine(state, task),
+        new Planner(state).isMine(task),
     )
     .flatMap((task) =>
       new ReminderTimes(span, zone).of(task, automatic).slice(0, 1),
@@ -177,7 +178,7 @@ export function setNewsWanted(
   event: NewsEvent,
   wanted: boolean,
 ): Command[] {
-  const others = [...mutedNewsOf(context.state)].filter(
+  const others = [...new AccountSettings(context.state).mutedNews()].filter(
     (muted) => muted !== event && muted !== "",
   );
   const muted = wanted ? others : [...others, event];

@@ -1,7 +1,7 @@
 /** @file The Share menu: who has a project, what each may do, adding someone, and leaving. */
 
 import type { Member, Role } from "@waymark/core";
-import { membersOf, type WorkspaceState } from "@waymark/sync";
+import { Access, type WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.ts";
@@ -210,7 +210,7 @@ export function ShareMenu(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const { space } = props;
-  const members = membersOf(props.state, space.id);
+  const members = new Access(props.state).membersOf(space.id);
   return (
     <Menu
       label={

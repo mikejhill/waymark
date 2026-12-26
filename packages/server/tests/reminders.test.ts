@@ -1,7 +1,7 @@
 /** @file Tests for the reminder service: what notifies, when, and how often. */
 
 import { TaskLineParser, type Notification, type Task } from "@waymark/core";
-import { inboxOf, type Command } from "@waymark/sync";
+import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it, vi } from "vitest";
 
 import { ReminderService } from "../src/reminders/index.ts";
@@ -72,7 +72,8 @@ class Desk {
       id,
       title: draft.title,
       description: "",
-      projectId: inboxOf(this.h.workspace.state(this.userId))?.id ?? "",
+      projectId:
+        WorkspaceStates.inboxOf(this.h.workspace.state(this.userId))?.id ?? "",
       sectionId: null,
       parentId: null,
       order: "V",

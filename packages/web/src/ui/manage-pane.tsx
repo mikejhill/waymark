@@ -14,8 +14,8 @@ import {
 } from "react";
 
 import {
-  addLabel,
-  addProject,
+  LabelNames,
+  ProjectActions,
   changePlaces,
   changesFor,
   hashOf,
@@ -117,9 +117,8 @@ function AddPlace(props: {
       onSubmit={(name) => {
         controller.run(
           isLabel
-            ? addLabel(controller.context(), name.replace(/^@/, ""))
-            : addProject(
-                controller.context(),
+            ? new LabelNames(controller.context()).add(name.replace(/^@/, ""))
+            : new ProjectActions(controller.context()).add(
                 name,
                 null,
                 ...(teamId === null ? [] : [teamId]),

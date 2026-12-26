@@ -4,9 +4,8 @@ import type { Reminder } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addSection,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   changeDeadline,
   changeDue,
   dateTextIn,
@@ -16,7 +15,6 @@ import {
   moveToSection,
   projectChoices,
   reminderText,
-  setArchived,
   toggleLabel,
 } from "../src/workspace/index.ts";
 import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
@@ -24,7 +22,7 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 /** A workspace with one task from a line. */
 function holding(line: string): Workspace {
   const ws = new Workspace();
-  ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+  ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   return ws;
 }
 
@@ -113,18 +111,23 @@ describe("labels", () => {
 describe("places", () => {
   it("offers no archived project, and moves a task between sections", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
-    ws.run(addProject(ws.context(), "Old", null));
-    ws.run(setArchived(ws.context(), ws.projectId("Old"), true));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Old", null));
+    ws.run(
+      new ProjectActions(ws.context()).setArchived(ws.projectId("Old"), true),
+    );
     expect(projectChoices(ws.state).map(({ name }) => name)).toStrictEqual([
       "Inbox",
       "Home",
     ]);
     const projectId = ws.projectId("Home");
-    ws.run(addSection(ws.context(), projectId, "Later"));
+    ws.run(new ProjectActions(ws.context()).addSection(projectId, "Later"));
     const later = [...ws.state.section.keys()][0] ?? "";
     ws.run(
-      addTask(ws.context(), ws.draft("Sweep"), { ...NO_DEFAULTS, projectId }),
+      new TaskLineActions(ws.context()).add(ws.draft("Sweep"), {
+        ...NO_DEFAULTS,
+        projectId,
+      }),
     );
     ws.run(moveToSection(ws.context(), ws.task("Sweep"), later));
     expect(ws.task("Sweep").sectionId).toBe(later);

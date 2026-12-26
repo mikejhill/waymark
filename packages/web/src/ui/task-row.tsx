@@ -12,12 +12,11 @@ import {
   foldTask,
   mayRestore,
   plainFirstLine,
-  restore,
+  EntityActions,
   subTaskCount,
   SWIPE_ACTIONS,
   swipeActionsOf,
-  toggleComplete,
-  trash,
+  TaskActions,
   type SwipeAction,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./controller.ts";
@@ -78,7 +77,7 @@ export function Check(props: {
           return;
         }
         controller.run(
-          toggleComplete(controller.context(), task),
+          new TaskActions(controller.context()).toggleComplete(task),
           done ? "Reopened task" : "Completed task",
         );
       }}
@@ -341,7 +340,7 @@ function doSwipe(
   switch (action) {
     case "complete":
       controller.run(
-        toggleComplete(controller.context(), task),
+        new TaskActions(controller.context()).toggleComplete(task),
         task.completedAt === null ? "Completed task" : "Reopened task",
       );
       return;
@@ -358,7 +357,7 @@ function doSwipe(
       return;
     case "delete":
       controller.run(
-        trash(controller.context(), "task", task.id),
+        new EntityActions(controller.context()).trash("task", task.id),
         "Deleted task",
       );
       return;
@@ -485,7 +484,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
           onClick={(event) => {
             event.stopPropagation();
             controller.run(
-              restore(controller.context(), "task", task.id),
+              new EntityActions(controller.context()).restore("task", task.id),
               "Restored task",
             );
           }}
