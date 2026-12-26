@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.d.ts", "tests"],
+  "exclude": ["tests/service-worker.test.ts"]
+}

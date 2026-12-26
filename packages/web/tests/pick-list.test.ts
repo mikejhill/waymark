@@ -2,33 +2,37 @@
 
 import { describe, expect, it } from "vitest";
 
-import { fewOf, itemsLike, type PickItem } from "../src/ui/pick-list.tsx";
+import { PickItems, type PickItem } from "../src/ui/PickList.tsx";
 
-const ITEMS: readonly PickItem[] = [
-  ["a", "Attic"],
-  ["b", "Bathroom"],
-  ["c", "The bath"],
-];
+/** Things to pick from. */
+class Rooms {
+  static readonly #items: readonly PickItem[] = [
+    ["a", "Attic"],
+    ["b", "Bathroom"],
+    ["c", "The bath"],
+  ];
 
-/** The names shown. */
-const names = (typed: string): string[] =>
-  itemsLike(ITEMS, typed).map(([, name]) => name);
+  /** The names shown. */
+  static names(typed: string): string[] {
+    return PickItems.like(Rooms.#items, typed).map(([, name]) => name);
+  }
+}
 
 describe("itemsLike", () => {
   it("keeps the order while nothing is typed", () => {
-    expect(names(" ")).toStrictEqual(["Attic", "Bathroom", "The bath"]);
+    expect(Rooms.names(" ")).toStrictEqual(["Attic", "Bathroom", "The bath"]);
   });
 
   it("finds names that hold what was typed, those that begin with it first", () => {
-    expect(names("BATH")).toStrictEqual(["Bathroom", "The bath"]);
-    expect(names("cellar")).toStrictEqual([]);
+    expect(Rooms.names("BATH")).toStrictEqual(["Bathroom", "The bath"]);
+    expect(Rooms.names("cellar")).toStrictEqual([]);
   });
 
   it("puts the very name that was typed before longer ones", () => {
     const works = ["Work 1", "Homework", "Work"].map(
       (each) => [each, each] as const,
     );
-    expect(itemsLike(works, "work").map(([id]) => id)).toStrictEqual([
+    expect(PickItems.like(works, "work").map(([id]) => id)).toStrictEqual([
       "Work",
       "Work 1",
       "Homework",
@@ -42,7 +46,7 @@ describe("fewOf", () => {
     (_, at) => [String(at), `Item ${String(at)}`] as const,
   );
   const few = (count: number, chosen: readonly string[]): string =>
-    fewOf(many.slice(0, count), chosen)
+    PickItems.fewOf(many.slice(0, count), chosen)
       .map(([id]) => id)
       .join(" ");
 

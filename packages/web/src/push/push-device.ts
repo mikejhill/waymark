@@ -1,6 +1,6 @@
 /** @file Push notifications on this device: ask the browser, and tell the server. */
 
-import type { PushRegistration, Transport } from "../sync/index.ts";
+import type { PushApi, PushRegistration } from "../sync/index.ts";
 
 /**
  * Where this device stands. `unsupported` covers browsers without push and pages not served
@@ -8,56 +8,22 @@ import type { PushRegistration, Transport } from "../sync/index.ts";
  */
 export type PushState = "unsupported" | "blocked" | "off" | "on";
 
-/** Decode the server's URL-safe base64 key. */
-function keyBytes(key: string): Uint8Array<ArrayBuffer> {
-  const base64 = key.replaceAll("-", "+").replaceAll("_", "/");
-  return Uint8Array.from(atob(base64), (char) => char.codePointAt(0) ?? 0);
-}
-
-/** The fields the server needs from a browser subscription. */
-function registrationOf(subscription: PushSubscription): PushRegistration {
-  const { endpoint, keys } = subscription.toJSON();
-  return {
-    endpoint: endpoint ?? "",
-    p256dh: keys?.["p256dh"] ?? "",
-    auth: keys?.["auth"] ?? "",
-  };
-}
-
-/** Where this browser remembers for whom notifications are on. */
-const OWNER = "waymark.push";
-
-/** For whom notifications were turned on here, or null when that is not known. */
-function rememberedOwner(): string | null {
-  try {
-    return localStorage.getItem(OWNER);
-  } catch {
-    return null;
-  }
-}
-
-/** Remember for whom notifications are on. */
-function rememberOwner(userId: string): void {
-  try {
-    localStorage.setItem(OWNER, userId);
-  } catch {
-    // The browser keeps nothing; then the server says for whom they are.
-  }
-}
-
 /** Turns push notifications on and off for this browser. */
 export class PushDevice {
-  readonly #transport: Transport;
+  /** Where this browser remembers for whom notifications are on. */
+  static readonly #owner = "waymark.push";
+
+  readonly #api: PushApi;
   readonly #userId: string;
 
-  /** @param userId - Who is signed in. */
-  constructor(transport: Transport, userId: string) {
-    this.#transport = transport;
+  /** For whoever is signed in. */
+  constructor(api: PushApi, userId: string) {
+    this.#api = api;
     this.#userId = userId;
   }
 
   /** The service worker, or null where push cannot work. */
-  async #worker(): Promise<ServiceWorkerRegistration | null> {
+  static async #worker(): Promise<ServiceWorkerRegistration | null> {
     if (
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
@@ -69,8 +35,8 @@ export class PushDevice {
   }
 
   /** Where this device stands now. */
-  async state(): Promise<PushState> {
-    const worker = await this.#worker();
+  static async state(): Promise<PushState> {
+    const worker = await PushDevice.#worker();
     if (worker === null) {
       return "unsupported";
     }
@@ -83,37 +49,37 @@ export class PushDevice {
 
   /** Ask for permission and register this device. Call from a button press. */
   async turnOn(): Promise<PushState> {
-    const worker = await this.#worker();
+    const worker = await PushDevice.#worker();
     if (worker === null) {
       return "unsupported";
     }
     if ((await Notification.requestPermission()) !== "granted") {
-      return this.state();
+      return PushDevice.state();
     }
     const subscription = await worker.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: keyBytes(await this.#transport.pushKey()),
+      applicationServerKey: PushDevice.#keyBytes(await this.#api.pushKey()),
     });
     try {
-      await this.#transport.pushSubscribe(registrationOf(subscription));
+      await this.#api.pushSubscribe(PushDevice.#registrationOf(subscription));
     } catch (error: unknown) {
       // Without the server's record nothing would arrive, so do not look turned on.
       await subscription.unsubscribe();
       throw error;
     }
-    rememberOwner(this.#userId);
+    PushDevice.#rememberOwner(this.#userId);
     return "on";
   }
 
   /** Stop notifications on this device; does nothing when they are off. */
   async turnOff(): Promise<PushState> {
-    const worker = await this.#worker();
+    const worker = await PushDevice.#worker();
     const subscription = await worker?.pushManager.getSubscription();
     if (subscription !== null && subscription !== undefined) {
       await subscription.unsubscribe();
-      await this.#transport.pushUnsubscribe(subscription.endpoint);
+      await this.#api.pushUnsubscribe(subscription.endpoint);
     }
-    return this.state();
+    return PushDevice.state();
   }
 
   /**
@@ -122,17 +88,17 @@ export class PushDevice {
    * so then it is turned off.
    */
   async renew(): Promise<void> {
-    const worker = await this.#worker();
+    const worker = await PushDevice.#worker();
     const subscription = await worker?.pushManager.getSubscription();
     if (subscription === null || subscription === undefined) {
       return;
     }
-    const registration = registrationOf(subscription);
-    if (rememberedOwner() === this.#userId) {
-      await this.#transport.pushSubscribe(registration);
-    } else if (await this.#transport.pushRenew(registration)) {
+    const registration = PushDevice.#registrationOf(subscription);
+    if (PushDevice.#rememberedOwner() === this.#userId) {
+      await this.#api.pushSubscribe(registration);
+    } else if (await this.#api.pushRenew(registration)) {
       // Turned on before this was remembered, and the server knows for whom.
-      rememberOwner(this.#userId);
+      PushDevice.#rememberOwner(this.#userId);
     } else {
       await subscription.unsubscribe();
     }
@@ -140,6 +106,40 @@ export class PushDevice {
 
   /** Send a test notification to every device of the account. */
   test(): Promise<void> {
-    return this.#transport.pushTest();
+    return this.#api.pushTest();
+  }
+
+  /** Decode the server's URL-safe base64 key. */
+  static #keyBytes(key: string): Uint8Array<ArrayBuffer> {
+    const base64 = key.replaceAll("-", "+").replaceAll("_", "/");
+    return Uint8Array.from(atob(base64), (char) => char.codePointAt(0) ?? 0);
+  }
+
+  /** The fields the server needs from a browser subscription. */
+  static #registrationOf(subscription: PushSubscription): PushRegistration {
+    const { endpoint, keys } = subscription.toJSON();
+    return {
+      endpoint: endpoint ?? "",
+      p256dh: keys?.["p256dh"] ?? "",
+      auth: keys?.["auth"] ?? "",
+    };
+  }
+
+  /** For whom notifications were turned on here, or null when that is not known. */
+  static #rememberedOwner(): string | null {
+    try {
+      return localStorage.getItem(PushDevice.#owner);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Remember for whom notifications are on. */
+  static #rememberOwner(userId: string): void {
+    try {
+      localStorage.setItem(PushDevice.#owner, userId);
+    } catch {
+      // The browser keeps nothing; then the server says for whom they are.
+    }
   }
 }

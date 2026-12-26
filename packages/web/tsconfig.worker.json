@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "WebWorker", "WebWorker.Iterable"],
+    "types": ["node"],
+    "customConditions": ["@waymark/source"]
+  },
+  "include": ["src/service-worker", "tests/service-worker.test.ts"]
+}

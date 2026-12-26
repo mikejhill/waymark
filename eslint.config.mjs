@@ -263,6 +263,7 @@ export default defineConfig(
       "**/src/main.ts",
       "packages/server/src/{health,reset-password}.ts",
       "**/scripts/**/*.{ts,mts}",
+      "packages/web/{e2e/serve,src/service-worker/main}.ts",
     ],
     rules: {
       "unicorn/no-process-exit": "off",
@@ -276,6 +277,7 @@ export default defineConfig(
     rules: {
       "import-x/no-default-export": "off",
       "@typescript-eslint/naming-convention": "off",
+      "no-restricted-properties": "off",
     },
   },
   {
@@ -317,30 +319,6 @@ export default defineConfig(
       "vitest/no-focused-tests": "error",
       "vitest/prefer-strict-equal": "error",
       "vitest/require-top-level-describe": "error",
-    },
-  },
-  {
-    // Still to be moved into classes; each stage of the rewrite takes its package out of here
-    files: [
-      "packages/web/{src,tests,e2e}/**/*.{ts,tsx}",
-      "packages/web/*.config.ts",
-    ],
-    rules: {
-      "no-restricted-syntax": "off",
-      "no-restricted-properties": "off",
-      "unicorn/filename-case": "off",
-      "unicorn/no-process-exit": "off",
-      "@typescript-eslint/class-methods-use-this": "off",
-      "@typescript-eslint/max-params": "off",
-      "@typescript-eslint/no-shadow": "off",
-      "@typescript-eslint/no-unsafe-type-assertion": "off",
-      "@typescript-eslint/strict-boolean-expressions": "off",
-      "@eslint-community/eslint-comments/require-description": "off",
-      "jsdoc/check-param-names": "off",
-      "jsdoc/informative-docs": "off",
-      "jsdoc/require-description": "off",
-      "vitest/no-conditional-in-test": "off",
-      "vitest/require-top-level-describe": "off",
     },
   },
 );

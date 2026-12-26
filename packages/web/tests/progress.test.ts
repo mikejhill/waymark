@@ -11,34 +11,34 @@ import {
   ProjectActions,
   TaskActions,
   TaskLineActions,
-  endBreak,
-  projectProgress,
-  setDayOff,
-  setGoals,
-  startBreak,
-  turnOffProgress,
-  turnOnProgress,
+  ProgressActions,
+  ProgressCounts,
   type ActionContext,
 } from "../src/workspace/index.ts";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
-/** Run plan changes one after another, each on its own day of December. */
-function plan(
-  ...steps: readonly [day: number, (context: ActionContext) => Command[]][]
-): ProgressSetting | null {
-  let state = new Workspace().state;
-  for (const [day, step] of steps) {
-    const ws = new Workspace(new Date(2026, 11, day, 9));
-    ws.state = state;
-    ws.run(step(ws.context()));
-    state = ws.state;
+/** Sets goals on one day after another. */
+class Goals {
+  /** Run plan changes one after another, each on its own day of December. */
+  static plan(
+    ...steps: readonly [day: number, (context: ActionContext) => Command[]][]
+  ): ProgressSetting | null {
+    let state = new Workspace().state;
+    for (const [day, step] of steps) {
+      const ws = new Workspace(new Date(2026, 11, day, 9));
+      ws.state = state;
+      ws.run(step(ws.context()));
+      state = ws.state;
+    }
+    return new AccountSettings(state).progress();
   }
-  return new AccountSettings(state).progress();
 }
 
 describe("the plan", () => {
   it("starts with goals and weekends off", () => {
-    expect(plan([18, turnOnProgress])).toStrictEqual({
+    expect(
+      Goals.plan([18, (context) => new ProgressActions(context).turnOn()]),
+    ).toStrictEqual({
       on: true,
       goals: [{ from: "2026-12-18", daily: 5, weekly: 25 }],
       daysOff: [6, 0],
@@ -47,19 +47,19 @@ describe("the plan", () => {
   });
 
   it("keeps goals while it is off", () => {
-    const goals = plan(
-      [17, turnOnProgress],
-      [17, (context) => setGoals(context, 3, 0)],
-      [18, turnOffProgress],
-      [19, turnOnProgress],
+    const goals = Goals.plan(
+      [17, (context) => new ProgressActions(context).turnOn()],
+      [17, (context) => new ProgressActions(context).setGoals(3, 0)],
+      [18, (context) => new ProgressActions(context).turnOff()],
+      [19, (context) => new ProgressActions(context).turnOn()],
     )?.goals;
     expect(goals).toStrictEqual([{ from: "2026-12-17", daily: 3, weekly: 0 }]);
   });
 
   it("keeps earlier goals for earlier days", () => {
-    const goals = plan(
-      [17, turnOnProgress],
-      [18, (context) => setGoals(context, 8, 25)],
+    const goals = Goals.plan(
+      [17, (context) => new ProgressActions(context).turnOn()],
+      [18, (context) => new ProgressActions(context).setGoals(8, 25)],
     )?.goals;
     expect(goals?.map(({ from, daily }) => [from, daily])).toStrictEqual([
       ["2026-12-17", 5],
@@ -68,25 +68,35 @@ describe("the plan", () => {
   });
 
   it("changes days off", () => {
-    const setting = plan(
-      [18, turnOnProgress],
-      [18, (context) => setDayOff(context, 5, true)],
-      [18, (context) => setDayOff(context, 0, false)],
+    const setting = Goals.plan(
+      [18, (context) => new ProgressActions(context).turnOn()],
+      [18, (context) => new ProgressActions(context).setDayOff(5, true)],
+      [18, (context) => new ProgressActions(context).setDayOff(0, false)],
     );
     expect(setting?.daysOff).toStrictEqual([6, 5]);
   });
 
   it("ends a break the day before, and forgets one that ends the day it began", () => {
     expect(
-      plan([14, turnOnProgress], [15, startBreak], [18, endBreak])?.breaks,
+      Goals.plan(
+        [14, (context) => new ProgressActions(context).turnOn()],
+        [15, (context) => new ProgressActions(context).startBreak()],
+        [18, (context) => new ProgressActions(context).endBreak()],
+      )?.breaks,
     ).toStrictEqual([{ from: "2026-12-15", to: "2026-12-17" }]);
     expect(
-      plan([14, turnOnProgress], [15, startBreak], [15, endBreak])?.breaks,
+      Goals.plan(
+        [14, (context) => new ProgressActions(context).turnOn()],
+        [15, (context) => new ProgressActions(context).startBreak()],
+        [15, (context) => new ProgressActions(context).endBreak()],
+      )?.breaks,
     ).toStrictEqual([]);
   });
 
   it("does nothing before it is turned on", () => {
-    expect(plan([18, startBreak])).toBeNull();
+    expect(
+      Goals.plan([18, (context) => new ProgressActions(context).startBreak()]),
+    ).toBeNull();
   });
 });
 
@@ -102,13 +112,15 @@ describe("projects", () => {
       "Sort #Attic",
     ]) {
       ws.run(
-        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+        ),
       );
     }
     ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Paint")));
     const home = ws.projectId("Home");
-    const items = projectProgress(
-      ws.state,
+    const items = new ProgressCounts(ws.state).byProject(
       [
         { day: "2026-12-18", projectId: home, count: 1 },
         { day: "2026-12-11", projectId: home, count: 4 },

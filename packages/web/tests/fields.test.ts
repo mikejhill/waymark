@@ -1,29 +1,32 @@
 /** @file Tests for changing one field of a task at a time. */
 
+import assert from "node:assert/strict";
+
 import type { Reminder } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
   ProjectActions,
   TaskLineActions,
-  changeDeadline,
-  changeDue,
-  dateTextIn,
-  dueFromPhrase,
-  labelName,
-  lengthText,
-  moveToSection,
-  projectChoices,
-  reminderText,
-  toggleLabel,
+  FieldActions,
+  DateFormats,
+  FieldChoices,
 } from "../src/workspace/index.ts";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
-/** A workspace with one task from a line. */
-function holding(line: string): Workspace {
-  const ws = new Workspace();
-  ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
-  return ws;
+/** Makes a workspace with one task. */
+class Fields {
+  /** A workspace with one task from a line. */
+  static holding(line: string): Workspace {
+    const ws = new Workspace();
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft(line),
+        Workspaces.noDefaults,
+      ),
+    );
+    return ws;
+  }
 }
 
 describe("dueFromPhrase", () => {
@@ -32,7 +35,9 @@ describe("dueFromPhrase", () => {
     ["1/27/2027", "2027-01-27", null, false],
     ["every monday", "2026-12-21", null, true],
   ])("reads %s", (phrase, date, time, repeats) => {
-    const due = dueFromPhrase(new Workspace().context(), phrase);
+    const due = new FieldActions(new Workspace().context()).dueFromPhrase(
+      phrase,
+    );
     expect(due).toMatchObject({ date, time });
     expect(due?.recurrence !== null).toBe(repeats);
   });
@@ -40,16 +45,23 @@ describe("dueFromPhrase", () => {
   it.each(["", "soonish", "tomorrow p1", "tomorrow or so"])(
     "does not take %j for a date",
     (phrase) => {
-      expect(dueFromPhrase(new Workspace().context(), phrase)).toBeNull();
+      expect(
+        new FieldActions(new Workspace().context()).dueFromPhrase(phrase),
+      ).toBeNull();
     },
   );
 });
 
 describe("changeDue", () => {
   it("keeps the repeat and the time when the day changes", () => {
-    const ws = holding("Water plants every day 8am");
+    const ws = Fields.holding("Water plants every day 8am");
     const task = ws.task("Water plants");
-    ws.run(changeDue(ws.context(), task, { kind: "day", date: "2026-12-30" }));
+    ws.run(
+      new FieldActions(ws.context()).changeDue(task, {
+        kind: "day",
+        date: "2026-12-30",
+      }),
+    );
     expect(ws.task("Water plants").due).toMatchObject({
       date: "2026-12-30",
       time: "08:00",
@@ -58,32 +70,41 @@ describe("changeDue", () => {
   });
 
   it("changes only the time, and needs a day for it", () => {
-    const ws = holding("Call Sam tomorrow");
+    const ws = Fields.holding("Call Sam tomorrow");
     const at = { kind: "time", time: "16:15" } as const;
-    ws.run(changeDue(ws.context(), ws.task("Call Sam"), at));
+    ws.run(new FieldActions(ws.context()).changeDue(ws.task("Call Sam"), at));
     expect(ws.task("Call Sam").due).toMatchObject({
       date: "2026-12-18",
       time: "16:15",
     });
-    ws.run(changeDue(ws.context(), ws.task("Call Sam"), { kind: "none" }));
+    ws.run(
+      new FieldActions(ws.context()).changeDue(ws.task("Call Sam"), {
+        kind: "none",
+      }),
+    );
     expect(ws.task("Call Sam").due).toBeNull();
-    expect(changeDue(ws.context(), ws.task("Call Sam"), at)).toStrictEqual([]);
+    expect(
+      new FieldActions(ws.context()).changeDue(ws.task("Call Sam"), at),
+    ).toStrictEqual([]);
   });
 });
 
 describe("changeDeadline", () => {
   it("takes the day of what was typed, and clears it", () => {
-    const ws = holding("File taxes");
-    const due = dueFromPhrase(ws.context(), "jan 5 at 9am");
-    if (due === null) {
-      throw new Error("Not read as a date");
-    }
+    const ws = Fields.holding("File taxes");
+    const due = new FieldActions(ws.context()).dueFromPhrase("jan 5 at 9am");
+    assert.ok(due !== null, "Not read as a date");
     ws.run(
-      changeDeadline(ws.context(), ws.task("File taxes"), { kind: "due", due }),
+      new FieldActions(ws.context()).changeDeadline(ws.task("File taxes"), {
+        kind: "due",
+        due,
+      }),
     );
     expect(ws.task("File taxes").deadline).toBe("2027-01-05");
     ws.run(
-      changeDeadline(ws.context(), ws.task("File taxes"), { kind: "none" }),
+      new FieldActions(ws.context()).changeDeadline(ws.task("File taxes"), {
+        kind: "none",
+      }),
     );
     expect(ws.task("File taxes").deadline).toBeNull();
   });
@@ -91,10 +112,20 @@ describe("changeDeadline", () => {
 
 describe("labels", () => {
   it("puts a new label on a task and takes it off again", () => {
-    const ws = holding("Paint fence");
-    ws.run(toggleLabel(ws.context(), ws.task("Paint fence"), "garden"));
+    const ws = Fields.holding("Paint fence");
+    ws.run(
+      new FieldActions(ws.context()).toggleLabel(
+        ws.task("Paint fence"),
+        "garden",
+      ),
+    );
     expect(ws.task("Paint fence").labels).toStrictEqual(["garden"]);
-    ws.run(toggleLabel(ws.context(), ws.task("Paint fence"), "Garden"));
+    ws.run(
+      new FieldActions(ws.context()).toggleLabel(
+        ws.task("Paint fence"),
+        "Garden",
+      ),
+    );
     expect(ws.task("Paint fence").labels).toStrictEqual([]);
   });
 
@@ -104,7 +135,7 @@ describe("labels", () => {
     ["two words", null],
     ["", null],
   ])("reads %j as a name", (typed, name) => {
-    expect(labelName(typed)).toBe(name);
+    expect(FieldActions.labelName(typed)).toBe(name);
   });
 });
 
@@ -116,22 +147,25 @@ describe("places", () => {
     ws.run(
       new ProjectActions(ws.context()).setArchived(ws.projectId("Old"), true),
     );
-    expect(projectChoices(ws.state).map(({ name }) => name)).toStrictEqual([
-      "Inbox",
-      "Home",
-    ]);
+    expect(
+      new FieldChoices(ws.state).projects().map(({ name }) => name),
+    ).toStrictEqual(["Inbox", "Home"]);
     const projectId = ws.projectId("Home");
     ws.run(new ProjectActions(ws.context()).addSection(projectId, "Later"));
     const later = [...ws.state.section.keys()][0] ?? "";
     ws.run(
       new TaskLineActions(ws.context()).add(ws.draft("Sweep"), {
-        ...NO_DEFAULTS,
+        ...Workspaces.noDefaults,
         projectId,
       }),
     );
-    ws.run(moveToSection(ws.context(), ws.task("Sweep"), later));
+    ws.run(
+      new FieldActions(ws.context()).moveToSection(ws.task("Sweep"), later),
+    );
     expect(ws.task("Sweep").sectionId).toBe(later);
-    ws.run(moveToSection(ws.context(), ws.task("Sweep"), null));
+    ws.run(
+      new FieldActions(ws.context()).moveToSection(ws.task("Sweep"), null),
+    );
     expect(ws.task("Sweep").sectionId).toBeNull();
   });
 });
@@ -144,7 +178,7 @@ describe("words for lengths and reminders", () => {
     [1440, "1 day"],
     [0, "0 minutes"],
   ])("writes %i minutes as %s", (minutes, text) => {
-    expect(lengthText(minutes)).toBe(text);
+    expect(FieldChoices.lengthText(minutes)).toBe(text);
   });
 
   it.each<[Reminder, string]>([
@@ -158,6 +192,8 @@ describe("words for lengths and reminders", () => {
       "Fri, Dec 18, 9am",
     ],
   ])("writes a reminder", (reminder, text) => {
-    expect(reminderText(reminder, dateTextIn("month-first"))).toBe(text);
+    expect(
+      FieldChoices.reminderText(reminder, DateFormats.textIn("month-first")),
+    ).toBe(text);
   });
 });

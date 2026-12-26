@@ -25,6 +25,9 @@ export {
   type SnapshotStorage,
   type Timers,
   type Transport,
+  type PushApi,
+  type SignInApi,
+  type SyncApi,
   type UserMemory,
   type ApiToken,
   type BackupReport,
@@ -40,5 +43,5 @@ export {
   type EngineOptions,
   type SyncStatus,
 } from "./sync-engine.ts";
-export { findSession, LocalUserMemory } from "./session-start.ts";
-export { newId } from "./new-id.ts";
+export { SessionStart, LocalUserMemory } from "./session-start.ts";
+export { Ids } from "./new-id.ts";

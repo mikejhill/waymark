@@ -5,52 +5,63 @@ import { WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
-  dateTextIn,
-  hashOf,
-  historyDays,
-  historyMarkdown,
-  viewOf,
+  DateFormats,
+  Routes,
+  HistoryText,
   type ViewRef,
 } from "../src/workspace/index.ts";
 
-/** An entry at a moment. */
-function entry(
-  seq: number,
-  at: Date,
-  changes: Partial<Activity> = {},
-): Activity {
-  return {
-    seq,
-    at: at.toISOString(),
-    actorId: "ana",
-    actor: "Ana",
-    event: "completed",
-    kind: "task",
-    entityId: "t1",
-    projectId: "home",
-    taskId: "t1",
-    title: "Pay rent",
-    detail: "",
-    ...changes,
-  };
+/** Makes entries of the history. */
+class Lived {
+  static readonly today = Dates.of(2026, 12, 18);
+  static readonly entries = [
+    Lived.#entry(3, new Date("2026-12-18T14:05:00Z")),
+    Lived.#entry(2, new Date("2026-12-18T05:01:00Z"), {
+      actorId: "bo",
+      actor: "Bo",
+    }),
+    Lived.#entry(1, new Date("2026-12-17T04:59:00Z"), {
+      event: "commented",
+      kind: "comment",
+      detail: "Use *this* account",
+    }),
+  ];
+  static readonly dates = DateFormats.textIn(
+    "month-first",
+    new TimeZone("America/New_York"),
+  );
+
+  /** An entry at a moment. */
+  static #entry(
+    seq: number,
+    at: Date,
+    changes: Partial<Activity> = {},
+  ): Activity {
+    return {
+      seq,
+      at: at.toISOString(),
+      actorId: "ana",
+      actor: "Ana",
+      event: "completed",
+      kind: "task",
+      entityId: "t1",
+      projectId: "home",
+      taskId: "t1",
+      title: "Pay rent",
+      detail: "",
+      ...changes,
+    };
+  }
 }
-
-const TODAY = Dates.of(2026, 12, 18);
-const ENTRIES = [
-  entry(3, new Date("2026-12-18T14:05:00Z")),
-  entry(2, new Date("2026-12-18T05:01:00Z"), { actorId: "bo", actor: "Bo" }),
-  entry(1, new Date("2026-12-17T04:59:00Z"), {
-    event: "commented",
-    kind: "comment",
-    detail: "Use *this* account",
-  }),
-];
-
-const DATES = dateTextIn("month-first", new TimeZone("America/New_York"));
 
 describe("historyDays", () => {
   it("groups by the day where the account is, newest first, and calls the reader You", () => {
-    const days = historyDays(ENTRIES, "ana", TODAY, DATES);
+    const days = HistoryText.days(
+      Lived.entries,
+      "ana",
+      Lived.today,
+      Lived.dates,
+    );
     expect(days.map(({ key }) => key)).toStrictEqual([
       "2026-12-18",
       "2026-12-16",
@@ -66,9 +77,9 @@ describe("historyDays", () => {
 
 describe("historyMarkdown", () => {
   it("lists each day and keeps text from turning into formatting", () => {
-    const text = historyMarkdown(
+    const text = HistoryText.markdown(
       "History",
-      historyDays(ENTRIES, "ana", TODAY, DATES),
+      HistoryText.days(Lived.entries, "ana", Lived.today, Lived.dates),
       WorkspaceStates.empty(),
     );
     expect(text.startsWith("# History\n\n## Today")).toBe(true);
@@ -85,7 +96,7 @@ describe("addresses", () => {
     [{ kind: "history", of: "project", id: "p1" }, "#/history/project/p1"],
     [{ kind: "history", of: "task", id: "t1" }, "#/history/task/t1"],
   ])("round trip %o", (ref, hash) => {
-    expect(hashOf(ref)).toBe(hash);
-    expect(viewOf(hash)).toStrictEqual(ref);
+    expect(Routes.hashOf(ref)).toBe(hash);
+    expect(Routes.viewOf(hash)).toStrictEqual(ref);
   });
 });

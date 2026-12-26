@@ -1,0 +1,48 @@
+/** @file Stand-ins for the screens and fields used now and then, which are in a file of their own. */
+
+/* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
+
+import type { ReactElement } from "react";
+
+import { Later } from "./Later.tsx";
+
+/** A text as it was typed. */
+function Typed(props: { readonly text: string }): ReactElement {
+  return <div className="markdown plain">{props.text}</div>;
+}
+
+export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
+export const Comments = Later.lesser((panes) => panes.Comments, Later.field);
+export const FeedSettings = Later.lesser(
+  (panes) => panes.FeedSettings,
+  Later.field,
+);
+export const ForgotScreen = Later.lesser((panes) => panes.ForgotScreen);
+export const FromTemplate = Later.lesser(
+  (panes) => panes.FromTemplate,
+  Later.layout,
+);
+export const HelpPane = Later.lesser((panes) => panes.HelpPane);
+export const HistoryPane = Later.lesser((panes) => panes.HistoryPane);
+export const ManagePane = Later.lesser((panes) => panes.ManagePane);
+export const ListItems = Later.lesser((panes) => panes.ListItems, Later.layout);
+export const ListText = Later.lesser((panes) => panes.ListText, Later.layout);
+export const Markdown = Later.lesser((panes) => panes.Markdown, {
+  waiting: Typed,
+  missing: Typed,
+});
+export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
+export const RepeatField = Later.lesser(
+  (panes) => panes.RepeatField,
+  Later.field,
+);
+export const ResetScreen = Later.lesser((panes) => panes.ResetScreen);
+export const SettingsPane = Later.lesser((panes) => panes.SettingsPane);
+export const TemplatesPane = Later.lesser((panes) => panes.TemplatesPane);
+export const TaskTable = Later.lesser((panes) => panes.TaskTable, Later.layout);
+export const TrashedThings = Later.lesser(
+  (panes) => panes.TrashedThings,
+  Later.layout,
+);
+
+/* eslint-enable no-restricted-syntax -- nothing but those constants is above */

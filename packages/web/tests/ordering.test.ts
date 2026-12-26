@@ -1,56 +1,55 @@
 /** @file Tests for arranging projects, labels, and filters by hand. */
 
+import assert from "node:assert/strict";
+
 import type { Project } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
   LabelNames,
   ProjectActions,
-  addTeam,
-  ownLabels,
-  placeBeside,
-  holdsProjects,
-  placeByOne,
-  placeInside,
-  projectsAround,
-  projectTree,
-  teamsOf,
+  TeamActions,
+  Ordering,
+  OrderActions,
+  Teams,
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
-/** A workspace with projects at the top, and one under the first. */
-function shelf(): Workspace {
-  const ws = new Workspace();
-  for (const name of ["Ash", "Birch", "Cedar"]) {
-    ws.run(new ProjectActions(ws.context()).add(name, null));
+/** Fills a workspace with projects, and moves them. */
+class Shelf {
+  /** A workspace with projects at the top, and one under the first. */
+  static shelf(): Workspace {
+    const ws = new Workspace();
+    for (const name of ["Ash", "Birch", "Cedar"]) {
+      ws.run(new ProjectActions(ws.context()).add(name, null));
+    }
+    ws.run(new ProjectActions(ws.context()).add("Acorn", ws.projectId("Ash")));
+    return ws;
   }
-  ws.run(new ProjectActions(ws.context()).add("Acorn", ws.projectId("Ash")));
-  return ws;
-}
 
-/** The projects as the sidebar lists them, those under another set in. */
-function listed(ws: Workspace): string[] {
-  return projectTree(ws.state).map(
-    ({ project, depth }) => `${"-".repeat(depth)}${project.name}`,
-  );
-}
+  /** The projects as the sidebar lists them, those under another set in. */
+  static listed(ws: Workspace): string[] {
+    return new Ordering(ws.state)
+      .projectTree()
+      .map(({ project, depth }) => `${"-".repeat(depth)}${project.name}`);
+  }
 
-/** Put a project beside another. */
-function move(
-  ws: Workspace,
-  name: string,
-  other: string,
-  after: boolean,
-): void {
-  ws.run(
-    placeBeside(
-      ws.context(),
-      "project",
-      ws.projectId(name),
-      ws.projectId(other),
-      after,
-    ),
-  );
+  /** Put a project beside another. */
+  static move(
+    ws: Workspace,
+    name: string,
+    other: string,
+    after: boolean,
+  ): void {
+    ws.run(
+      new OrderActions(ws.context()).placeBeside(
+        "project",
+        ws.projectId(name),
+        ws.projectId(other),
+        after,
+      ),
+    );
+  }
 }
 
 describe("placeInside", () => {
@@ -63,28 +62,41 @@ describe("placeInside", () => {
   };
 
   it("puts a project after those inside another, and back out at the end", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     const ash = ws.projectId("Ash");
-    ws.run(placeInside(ws.context(), projectOf(ws, "Birch"), ash));
-    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "-Birch", "Cedar"]);
+    ws.run(
+      new OrderActions(ws.context()).placeInside(projectOf(ws, "Birch"), ash),
+    );
+    expect(Shelf.listed(ws)).toStrictEqual([
+      "Ash",
+      "-Acorn",
+      "-Birch",
+      "Cedar",
+    ]);
     expect(
-      placeInside(ws.context(), projectOf(ws, "Birch"), ash),
+      new OrderActions(ws.context()).placeInside(projectOf(ws, "Birch"), ash),
     ).toStrictEqual([]);
-    ws.run(placeInside(ws.context(), projectOf(ws, "Acorn"), null));
-    expect(listed(ws)).toStrictEqual(["Ash", "-Birch", "Cedar", "Acorn"]);
+    ws.run(
+      new OrderActions(ws.context()).placeInside(projectOf(ws, "Acorn"), null),
+    );
+    expect(Shelf.listed(ws)).toStrictEqual(["Ash", "-Birch", "Cedar", "Acorn"]);
   });
 
   it("offers no project under itself, and none that would be too deep", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     const around = (name: string): string[] =>
-      projectsAround(ws.state, projectOf(ws, name)).map(
-        ({ project }) => project.name,
-      );
+      new Ordering(ws.state)
+        .projectsAround(projectOf(ws, name))
+        .map(({ project }) => project.name);
     expect(around("Ash")).toStrictEqual(["Birch", "Cedar"]);
     ws.run(new ProjectActions(ws.context()).add("Bud", ws.projectId("Acorn")));
     ws.run(new ProjectActions(ws.context()).add("Cup", ws.projectId("Bud")));
-    expect(holdsProjects(ws.state, projectOf(ws, "Bud"))).toBe(true);
-    expect(holdsProjects(ws.state, projectOf(ws, "Cup"))).toBe(false);
+    expect(new Ordering(ws.state).holdsProjects(projectOf(ws, "Bud"))).toBe(
+      true,
+    );
+    expect(new Ordering(ws.state).holdsProjects(projectOf(ws, "Cup"))).toBe(
+      false,
+    );
     expect(around("Birch")).toStrictEqual(["Ash", "Acorn", "Bud", "Cedar"]);
     expect(around("Ash")).toStrictEqual([]);
   });
@@ -92,29 +104,34 @@ describe("placeInside", () => {
 
 describe("placeBeside", () => {
   it("puts a project before or after another", () => {
-    const ws = shelf();
-    move(ws, "Cedar", "Ash", false);
-    expect(listed(ws)).toStrictEqual(["Cedar", "Ash", "-Acorn", "Birch"]);
-    move(ws, "Cedar", "Ash", true);
-    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
+    const ws = Shelf.shelf();
+    Shelf.move(ws, "Cedar", "Ash", false);
+    expect(Shelf.listed(ws)).toStrictEqual(["Cedar", "Ash", "-Acorn", "Birch"]);
+    Shelf.move(ws, "Cedar", "Ash", true);
+    expect(Shelf.listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
   });
 
   it("puts a project where the other one hangs", () => {
-    const ws = shelf();
-    move(ws, "Birch", "Acorn", false);
-    expect(listed(ws)).toStrictEqual(["Ash", "-Birch", "-Acorn", "Cedar"]);
-    move(ws, "Acorn", "Ash", false);
-    expect(listed(ws)).toStrictEqual(["Acorn", "Ash", "-Birch", "Cedar"]);
+    const ws = Shelf.shelf();
+    Shelf.move(ws, "Birch", "Acorn", false);
+    expect(Shelf.listed(ws)).toStrictEqual([
+      "Ash",
+      "-Birch",
+      "-Acorn",
+      "Cedar",
+    ]);
+    Shelf.move(ws, "Acorn", "Ash", false);
+    expect(Shelf.listed(ws)).toStrictEqual(["Acorn", "Ash", "-Birch", "Cedar"]);
   });
 
   it("does nothing under itself, where it already is, or into a team", () => {
-    const ws = shelf();
-    ws.run(addTeam(ws.context(), "Crew"));
+    const ws = Shelf.shelf();
+    ws.run(new TeamActions(ws.context()).addTeam("Crew"));
     ws.run(
       new ProjectActions(ws.context()).add(
         "Dogwood",
         null,
-        teamsOf(ws.state)[0]?.id,
+        new Teams(ws.state).all()[0]?.id,
       ),
     );
     for (const [name, other, after] of [
@@ -125,8 +142,7 @@ describe("placeBeside", () => {
       ["Ash", "Dogwood", false],
     ] as const) {
       expect(
-        placeBeside(
-          ws.context(),
+        new OrderActions(ws.context()).placeBeside(
           "project",
           ws.projectId(name),
           ws.projectId(other),
@@ -141,36 +157,42 @@ describe("placeBeside", () => {
     for (const name of ["one", "two", "three"]) {
       ws.run(new LabelNames(ws.context()).add(name));
     }
-    const id = ownLabels(ws.state)[1]?.id ?? "";
-    expect(placeBeside(ws.context(), "label", id, id, true)).toStrictEqual([]);
-    expect(placeBeside(ws.context(), "label", id, id, false)).toStrictEqual([]);
+    const id = new Ordering(ws.state).ownLabels()[1]?.id ?? "";
+    expect(
+      new OrderActions(ws.context()).placeBeside("label", id, id, true),
+    ).toStrictEqual([]);
+    expect(
+      new OrderActions(ws.context()).placeBeside("label", id, id, false),
+    ).toStrictEqual([]);
   });
 
   it("does not nest projects deeper than they can go", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     ws.run(new ProjectActions(ws.context()).add("Bud", ws.projectId("Birch")));
     ws.run(new ProjectActions(ws.context()).add("Cup", ws.projectId("Acorn")));
     ws.run(new ProjectActions(ws.context()).add("Dew", ws.projectId("Cup")));
-    move(ws, "Ash", "Bud", true);
-    expect(listed(ws)[0]).toBe("Ash");
-    move(ws, "Acorn", "Bud", true);
-    expect(listed(ws)).toContain("---Dew");
+    Shelf.move(ws, "Ash", "Bud", true);
+    expect(Shelf.listed(ws)[0]).toBe("Ash");
+    Shelf.move(ws, "Acorn", "Bud", true);
+    expect(Shelf.listed(ws)).toContain("---Dew");
   });
 
   it("lists a project whose parent is archived at the top", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     ws.run(
       new ProjectActions(ws.context()).setArchived(ws.projectId("Ash"), true),
     );
-    expect(listed(ws)).toHaveLength(3);
-    move(ws, "Cedar", "Acorn", false);
-    expect(listed(ws).indexOf("Cedar")).toBe(listed(ws).indexOf("Acorn") - 1);
+    expect(Shelf.listed(ws)).toHaveLength(3);
+    Shelf.move(ws, "Cedar", "Acorn", false);
+    expect(Shelf.listed(ws).indexOf("Cedar")).toBe(
+      Shelf.listed(ws).indexOf("Acorn") - 1,
+    );
   });
 
   it("lists a project under the Inbox at the top", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     ws.run(new ProjectActions(ws.context()).add("Elm", "inbox"));
-    expect(listed(ws)).toContain("Elm");
+    expect(Shelf.listed(ws)).toContain("Elm");
   });
 
   it("tells apart labels that two devices gave one place", () => {
@@ -178,10 +200,11 @@ describe("placeBeside", () => {
     for (const name of ["one", "two", "three"]) {
       ws.run(new LabelNames(ws.context()).add(name));
     }
-    const [one, two, three] = ownLabels(ws.state);
-    if (one === undefined || two === undefined || three === undefined) {
-      throw new Error("There are three labels");
-    }
+    const [one, two, three] = new Ordering(ws.state).ownLabels();
+    assert.ok(
+      one !== undefined && two !== undefined && three !== undefined,
+      "There are three labels",
+    );
     ws.state = {
       ...ws.state,
       label: new Map(
@@ -191,26 +214,41 @@ describe("placeBeside", () => {
         ]),
       ),
     };
-    const [, , last] = ownLabels(ws.state);
-    const [first] = ownLabels(ws.state);
+    const [, , last] = new Ordering(ws.state).ownLabels();
+    const [first] = new Ordering(ws.state).ownLabels();
     const [lastId, firstId] = [last?.id ?? "", first?.id ?? ""];
-    ws.run(placeBeside(ws.context(), "label", lastId, firstId, true));
-    expect(ownLabels(ws.state).map(({ id }) => id)[1]).toBe(lastId);
+    ws.run(
+      new OrderActions(ws.context()).placeBeside(
+        "label",
+        lastId,
+        firstId,
+        true,
+      ),
+    );
+    expect(new Ordering(ws.state).ownLabels().map(({ id }) => id)[1]).toBe(
+      lastId,
+    );
   });
 });
 
 describe("placeByOne", () => {
   it("moves one place, and stops at either end", () => {
-    const ws = shelf();
+    const ws = Shelf.shelf();
     const step = (by: -1 | 1): void => {
-      ws.run(placeByOne(ws.context(), "project", ws.projectId("Birch"), by));
+      ws.run(
+        new OrderActions(ws.context()).placeByOne(
+          "project",
+          ws.projectId("Birch"),
+          by,
+        ),
+      );
     };
     step(-1);
-    expect(listed(ws)).toStrictEqual(["Birch", "Ash", "-Acorn", "Cedar"]);
+    expect(Shelf.listed(ws)).toStrictEqual(["Birch", "Ash", "-Acorn", "Cedar"]);
     step(-1);
-    expect(listed(ws)[0]).toBe("Birch");
+    expect(Shelf.listed(ws)[0]).toBe("Birch");
     step(1);
     step(1);
-    expect(listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
+    expect(Shelf.listed(ws)).toStrictEqual(["Ash", "-Acorn", "Cedar", "Birch"]);
   });
 });

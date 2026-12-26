@@ -3,17 +3,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  actionFor,
+  Shortcuts,
   ProjectActions,
   TaskLineActions,
-  hashOf,
+  Routes,
   ReadingContexts,
-  quoteName,
-  taskLineOf,
-  viewOf,
+  Views,
+  TaskLines,
   type ViewRef,
 } from "../src/workspace/index.ts";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
 describe("taskLineOf", () => {
   it("writes a task back as a line that parses to the same task (P8)", () => {
@@ -22,12 +21,11 @@ describe("taskLineOf", () => {
     ws.run(
       new TaskLineActions(ws.context()).add(
         ws.draft("Pay rent tomorrow 9am #Home @bills p1"),
-        NO_DEFAULTS,
+        Workspaces.noDefaults,
       ),
     );
-    const line = taskLineOf(
+    const line = new TaskLines(ws.state).of(
       ws.task("Pay rent"),
-      ws.state,
       new ReadingContexts(ws.state).forLine(ws.now),
     );
     const again = ws.draft(line);
@@ -43,12 +41,14 @@ describe("taskLineOf", () => {
   it("leaves the Inbox out of the line", () => {
     const ws = new Workspace();
     ws.run(
-      new TaskLineActions(ws.context()).add(ws.draft("Buy milk"), NO_DEFAULTS),
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Buy milk"),
+        Workspaces.noDefaults,
+      ),
     );
     expect(
-      taskLineOf(
+      new TaskLines(ws.state).of(
         ws.task("Buy milk"),
-        ws.state,
         new ReadingContexts(ws.state).forLine(ws.now),
       ),
     ).toBe("Buy milk");
@@ -67,17 +67,20 @@ describe("routes", () => {
     { kind: "trash" },
     { kind: "completed" },
   ])("round-trips %j through the URL hash", (ref) => {
-    expect(viewOf(hashOf(ref))).toStrictEqual(ref);
+    expect(Routes.viewOf(Routes.hashOf(ref))).toStrictEqual(ref);
   });
 
   it("falls back to Today for unknown hashes", () => {
-    expect(viewOf("#/nowhere")).toStrictEqual({ kind: "builtin", id: "today" });
-    expect(viewOf("")).toStrictEqual({ kind: "builtin", id: "today" });
+    expect(Routes.viewOf("#/nowhere")).toStrictEqual({
+      kind: "builtin",
+      id: "today",
+    });
+    expect(Routes.viewOf("")).toStrictEqual({ kind: "builtin", id: "today" });
   });
 
   it("quotes names that need it", () => {
-    expect(quoteName("Work")).toBe("Work");
-    expect(quoteName("to do")).toBe('"to do"');
+    expect(Views.quoteName("Work")).toBe("Work");
+    expect(Views.quoteName("to do")).toBe('"to do"');
   });
 });
 
@@ -89,18 +92,18 @@ describe("actionFor", () => {
   ): { key: string; ctrl: boolean; alt: boolean } => ({ key, ctrl, alt });
 
   it("maps single keys, Ctrl shortcuts, and g sequences", () => {
-    expect(actionFor(press("n"), false)).toBe("addTask");
-    expect(actionFor(press("ArrowDown"), false)).toBe("next");
-    expect(actionFor(press("K", true), false)).toBe("palette");
-    expect(actionFor(press("t"), true)).toBe("goToday");
-    expect(actionFor(press("x"), true)).toBeNull();
-    expect(actionFor(press("d"), false)).toBe("due");
-    expect(actionFor(press("D"), false)).toBe("deadline");
+    expect(Shortcuts.actionFor(press("n"), false)).toBe("addTask");
+    expect(Shortcuts.actionFor(press("ArrowDown"), false)).toBe("next");
+    expect(Shortcuts.actionFor(press("K", true), false)).toBe("palette");
+    expect(Shortcuts.actionFor(press("t"), true)).toBe("goToday");
+    expect(Shortcuts.actionFor(press("x"), true)).toBeNull();
+    expect(Shortcuts.actionFor(press("d"), false)).toBe("due");
+    expect(Shortcuts.actionFor(press("D"), false)).toBe("deadline");
   });
 
   it("ignores Alt combinations, unknown keys, and other Ctrl keys", () => {
-    expect(actionFor(press("n", false, true), false)).toBeNull();
-    expect(actionFor(press("y"), false)).toBeNull();
-    expect(actionFor(press("s", true), false)).toBeNull();
+    expect(Shortcuts.actionFor(press("n", false, true), false)).toBeNull();
+    expect(Shortcuts.actionFor(press("y"), false)).toBeNull();
+    expect(Shortcuts.actionFor(press("s", true), false)).toBeNull();
   });
 });

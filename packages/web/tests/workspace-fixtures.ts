@@ -12,18 +12,11 @@ import {
   ProjectActions,
   TaskLineActions,
   ReadingContexts,
-  setSetting,
+  SettingActions,
   type ActionContext,
   type AddDefaults,
 } from "../src/workspace/index.ts";
-import { idSource, INBOX, NOW } from "./fakes.ts";
-
-export const NO_DEFAULTS: AddDefaults = {
-  projectId: null,
-  sectionId: null,
-  due: null,
-  labels: [],
-};
+import { TestIds, INBOX, NOW } from "./fakes.ts";
 
 /** A small mutable workspace for tests. */
 export class Workspace {
@@ -33,12 +26,14 @@ export class Workspace {
     entity: INBOX,
   });
   readonly now: Date;
-  readonly #ids = idSource("e");
+  readonly #ids = TestIds.from("e");
 
   constructor(now: Date = NOW) {
     this.now = now;
     // Tests read the same wherever they run.
-    this.run(setSetting(this.context(), "dateFormat", "month-first"));
+    this.run(
+      new SettingActions(this.context()).set("dateFormat", "month-first"),
+    );
   }
 
   /** A context for building commands. */
@@ -82,37 +77,52 @@ export class Workspace {
   }
 }
 
-/** A workspace with a project shared between its user, Ana, and Sam. */
-export function team(): Workspace {
-  const ws = new Workspace();
-  ws.state = { ...ws.state, userId: "ana" };
-  ws.run(new ProjectActions(ws.context()).add("Trip", null));
-  for (const [userId, name] of [
-    ["ana", "Ana"],
-    ["sam", "Sam"],
-  ] as const) {
-    const entity: Member = {
-      id: `m-${userId}`,
-      projectId: ws.projectId("Trip"),
-      userId,
-      name,
-      role: userId === "ana" ? "owner" : "editor",
-      createdAt: ws.now.toISOString(),
-      updatedAt: ws.now.toISOString(),
-      deletedAt: null,
-    };
-    ws.state = WorkspaceStates.withChange(ws.state, {
-      kind: "member",
-      id: entity.id,
-      entity,
-    });
+/** Makes workspaces that several tests need. */
+export class Workspaces {
+  static readonly noDefaults: AddDefaults = {
+    projectId: null,
+    sectionId: null,
+    due: null,
+    labels: [],
+  };
+
+  /** A workspace with a project shared between its user, Ana, and Sam. */
+  static team(): Workspace {
+    const ws = new Workspace();
+    ws.state = { ...ws.state, userId: "ana" };
+    ws.run(new ProjectActions(ws.context()).add("Trip", null));
+    for (const [userId, name] of [
+      ["ana", "Ana"],
+      ["sam", "Sam"],
+    ] as const) {
+      const entity: Member = {
+        id: `m-${userId}`,
+        projectId: ws.projectId("Trip"),
+        userId,
+        name,
+        role: userId === "ana" ? "owner" : "editor",
+        createdAt: ws.now.toISOString(),
+        updatedAt: ws.now.toISOString(),
+        deletedAt: null,
+      };
+      ws.state = WorkspaceStates.withChange(ws.state, {
+        kind: "member",
+        id: entity.id,
+        entity,
+      });
+    }
+    for (const line of [
+      "Pack today +Sam #Trip",
+      "Book today +me #Trip",
+      "Plan today #Trip",
+    ]) {
+      ws.run(
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+        ),
+      );
+    }
+    return ws;
   }
-  for (const line of [
-    "Pack today +Sam #Trip",
-    "Book today +me #Trip",
-    "Plan today #Trip",
-  ]) {
-    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
-  }
-  return ws;
 }

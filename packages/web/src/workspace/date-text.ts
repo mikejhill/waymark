@@ -2,9 +2,9 @@
 
 import {
   DatePattern,
-  TimeZone,
   Dates,
   TimeOfDay,
+  TimeZone,
   type Due,
   type PlainDate,
   type Weekday,
@@ -21,46 +21,34 @@ export type DateFormat = NamedDateFormat | DatePattern;
 /** How urgent a date looks: colors carry meaning only (P6). */
 export type DateTone = "overdue" | "today" | "soon" | "later";
 
-/** Two letters over a column of days: "Mo". */
-export function weekdayInitials(date: PlainDate): string {
-  return DatePattern.weekdayName(date, "long").slice(0, 2);
-}
-
-/** The tone of a date relative to today. */
-export function dateTone(date: PlainDate, today: PlainDate): DateTone {
-  const days = Dates.daysBetween(today, date);
-  if (days < 0) {
-    return "overdue";
+/** Says how near a day is. */
+export class DayNames {
+  /** Two letters over a column of days: "Mo". */
+  static weekdayInitials(date: PlainDate): string {
+    return DatePattern.weekdayName(date, "long").slice(0, 2);
   }
-  if (days === 0) {
-    return "today";
+
+  /** The tone of a date relative to today. */
+  static toneOf(date: PlainDate, today: PlainDate): DateTone {
+    const days = Dates.daysBetween(today, date);
+    if (days < 0) {
+      return "overdue";
+    }
+    if (days === 0) {
+      return "today";
+    }
+    return days < 7 ? "soon" : "later";
   }
-  return days < 7 ? "soon" : "later";
-}
 
-/** Today, Tomorrow, or Yesterday; null for other days. */
-function nearDay(date: PlainDate, today: PlainDate): string | null {
-  const names = new Map([
-    [-1, "Yesterday"],
-    [0, "Today"],
-    [1, "Tomorrow"],
-  ]);
-  return names.get(Dates.daysBetween(today, date)) ?? null;
-}
-
-/** Write a date with its year, also by a pattern that leaves it out. */
-function withYear(pattern: DatePattern, date: PlainDate): string {
-  const text = pattern.write(date);
-  return pattern.hasYear ? text : `${text} ${String(date.year)}`;
-}
-
-/** A pattern written in this file, so one that can be read. */
-function known(text: string): DatePattern {
-  const pattern = DatePattern.parse(text);
-  if (pattern === null) {
-    throw new Error(`Not a date pattern: ${text}`);
+  /** Today, Tomorrow, or Yesterday; null for other days. */
+  static nameOf(date: PlainDate, today: PlainDate): string | null {
+    const names = new Map([
+      [-1, "Yesterday"],
+      [0, "Today"],
+      [1, "Tomorrow"],
+    ]);
+    return names.get(Dates.daysBetween(today, date)) ?? null;
   }
-  return pattern;
 }
 
 /** The patterns one format is made of. */
@@ -75,27 +63,6 @@ interface Patterns {
   readonly namedFull: DatePattern;
 }
 
-const NAMED: Readonly<Record<NamedDateFormat, Patterns>> = {
-  "month-first": {
-    short: known("mmm d"),
-    full: known("mmm d, yyyy"),
-    named: known("ddd, mmm d"),
-    namedFull: known("ddd, mmm d, yyyy"),
-  },
-  "day-first": {
-    short: known("d mmm"),
-    full: known("d mmm yyyy"),
-    named: known("ddd d mmm"),
-    namedFull: known("ddd d mmm yyyy"),
-  },
-  iso: {
-    short: known("yyyy-mm-dd"),
-    full: known("yyyy-mm-dd"),
-    named: known("ddd yyyy-mm-dd"),
-    namedFull: known("ddd yyyy-mm-dd"),
-  },
-};
-
 /** Writes dates in one format, and moments as they are in one time zone. A format that a person spelled out is written just so everywhere. */
 export class DateText {
   readonly #patterns: Patterns;
@@ -106,7 +73,7 @@ export class DateText {
     this.#patterns =
       format instanceof DatePattern
         ? { short: format, full: format, named: format, namedFull: format }
-        : NAMED[format];
+        : DateFormats.named[format];
   }
 
   /** The day a calendar's week starts on: Sunday where the month is written first. */
@@ -126,18 +93,18 @@ export class DateText {
 
   /** A day with its year: "Dec 17, 2026". */
   full(date: PlainDate): string {
-    return withYear(this.#patterns.full, date);
+    return DateFormats.withYear(this.#patterns.full, date);
   }
 
   /** A day with its weekday, and its year when it is not the one given: "Thurs, Dec 17". */
   weekday(date: PlainDate, year = date.year): string {
     return date.year === year
       ? this.#patterns.named.write(date)
-      : withYear(this.#patterns.namedFull, date);
+      : DateFormats.withYear(this.#patterns.namedFull, date);
   }
 
   /** The weekday and number above a calendar column, whose page names the month: "Thurs 17". */
-  column(date: PlainDate): string {
+  static column(date: PlainDate): string {
     return `${DatePattern.weekdayName(date, "short")} ${String(date.day)}`;
   }
 
@@ -148,14 +115,14 @@ export class DateText {
       return DatePattern.weekdayName(date, "long");
     }
     return (
-      nearDay(date, today) ??
+      DayNames.nameOf(date, today) ??
       (date.year === today.year ? this.short(date) : this.full(date))
     );
   }
 
   /** The heading over a day's tasks: "Today · Thurs, Dec 17", or "Mon, Dec 21". */
   heading(date: PlainDate, today: PlainDate): string {
-    const near = nearDay(date, today);
+    const near = DayNames.nameOf(date, today);
     const day = this.weekday(date, today.year);
     return near === null ? day : `${near} · ${day}`;
   }
@@ -197,40 +164,75 @@ export class DateText {
         : ` ${TimeOfDay.formatShort(TimeOfDay.parse(due.time))}`;
     return {
       text: `${this.label(date, today)}${time}`,
-      tone: dateTone(date, today),
+      tone: DayNames.toneOf(date, today),
       recurring: due.recurrence !== null,
     };
   }
 }
 
-/** The format a language's region writes dates in. */
-export function regionalFormat(language?: string): NamedDateFormat {
-  const parts = new Intl.DateTimeFormat(language)
-    .formatToParts(new Date(0))
-    .map(({ type }) => type);
-  if (parts.indexOf("year") < parts.indexOf("day")) {
-    return "iso";
+/** The ways to write a date. */
+export class DateFormats {
+  static readonly named: Readonly<Record<NamedDateFormat, Patterns>> = {
+    "month-first": {
+      short: DateFormats.#known("mmm d"),
+      full: DateFormats.#known("mmm d, yyyy"),
+      named: DateFormats.#known("ddd, mmm d"),
+      namedFull: DateFormats.#known("ddd, mmm d, yyyy"),
+    },
+    "day-first": {
+      short: DateFormats.#known("d mmm"),
+      full: DateFormats.#known("d mmm yyyy"),
+      named: DateFormats.#known("ddd d mmm"),
+      namedFull: DateFormats.#known("ddd d mmm yyyy"),
+    },
+    iso: {
+      short: DateFormats.#known("yyyy-mm-dd"),
+      full: DateFormats.#known("yyyy-mm-dd"),
+      named: DateFormats.#known("ddd yyyy-mm-dd"),
+      namedFull: DateFormats.#known("ddd yyyy-mm-dd"),
+    },
+  };
+  /** The format of the browser's own region. */
+  static readonly regional = DateFormats.regionalFormat();
+
+  /** Write a date with its year, also by a pattern that leaves it out. */
+  static withYear(pattern: DatePattern, date: PlainDate): string {
+    const text = pattern.write(date);
+    return pattern.hasYear ? text : `${text} ${String(date.year)}`;
   }
-  return parts.indexOf("month") < parts.indexOf("day")
-    ? "month-first"
-    : "day-first";
-}
 
-/** The format of the browser's own region. */
-export const REGIONAL_FORMAT = regionalFormat();
+  /** The format a language's region writes dates in. */
+  static regionalFormat(language?: string): NamedDateFormat {
+    const parts = new Intl.DateTimeFormat(language)
+      .formatToParts(new Date(0))
+      .map(({ type }) => type);
+    if (parts.indexOf("year") < parts.indexOf("day")) {
+      return "iso";
+    }
+    return parts.indexOf("month") < parts.indexOf("day")
+      ? "month-first"
+      : "day-first";
+  }
 
-/** Writes dates in a format; moments are written as they are in the zone. */
-export function dateTextIn(
-  format: DateFormat,
-  zone = new TimeZone("UTC"),
-): DateText {
-  return new DateText(format, zone);
-}
+  /** Writes dates in a format; moments are written as they are in the zone. */
+  static textIn(format: DateFormat, zone = new TimeZone("UTC")): DateText {
+    return new DateText(format, zone);
+  }
 
-/** Writes dates the way an account wants them. */
-export function dateTextOf(state: WorkspaceState): DateText {
-  return dateTextIn(
-    new AccountSettings(state).dateFormat() ?? REGIONAL_FORMAT,
-    new AccountSettings(state).timeZone(),
-  );
+  /** Writes dates the way an account wants them. */
+  static textOf(state: WorkspaceState): DateText {
+    return DateFormats.textIn(
+      new AccountSettings(state).dateFormat() ?? DateFormats.regional,
+      new AccountSettings(state).timeZone(),
+    );
+  }
+
+  /** A pattern written in this file, so one that can be read. */
+  static #known(text: string): DatePattern {
+    const pattern = DatePattern.parse(text);
+    if (pattern === null) {
+      throw new Error(`Not a date pattern: ${text}`);
+    }
+    return pattern;
+  }
 }

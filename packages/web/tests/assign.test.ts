@@ -1,35 +1,36 @@
 /** @file Tests for giving tasks to people: lines, views, grouping, and drops. */
 
+import assert from "node:assert/strict";
+
 import { WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
   TaskLineActions,
-  arrange,
-  assign,
-  assigneeName,
-  cellText,
+  Arranger,
+  MoveActions,
+  People,
+  TableColumns,
   DEFAULT_DISPLAY,
-  dropTask,
+  DropActions,
   ReadingContexts,
-  listEntries,
-  writeList,
-  mayComment,
-  mayEdit,
-  resolveView,
-  taskLineOf,
-  todayCount,
+  ListEntries,
+  ListMarkup,
+  ViewResolver,
+  TaskLines,
 } from "../src/workspace/index.ts";
 import { INBOX } from "./fakes.ts";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
+import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
 describe("assigning", () => {
   it("reads names in a task line and writes them back", () => {
-    const ws = team();
+    const ws = Workspaces.team();
     expect(ws.task("Pack").assigneeId).toBe("sam");
     expect(ws.task("Book").assigneeId).toBe("ana");
     const context = new ReadingContexts(ws.state).forLine(ws.now);
-    expect(taskLineOf(ws.task("Pack"), ws.state, context)).toContain("+Sam");
+    expect(new TaskLines(ws.state).of(ws.task("Pack"), context)).toContain(
+      "+Sam",
+    );
     ws.run(
       new TaskLineActions(ws.context()).editLine(
         ws.task("Pack"),
@@ -40,24 +41,31 @@ describe("assigning", () => {
   });
 
   it("ignores people without the project", () => {
-    const ws = team();
+    const ws = Workspaces.team();
     ws.run(
-      new TaskLineActions(ws.context()).add(ws.draft("Alone"), NO_DEFAULTS),
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Alone"),
+        Workspaces.noDefaults,
+      ),
     );
-    expect(assign(ws.context(), ws.task("Alone"), "sam")).toStrictEqual([]);
-    expect(assign(ws.context(), ws.task("Pack"), "sam")).toStrictEqual([]);
+    expect(
+      new MoveActions(ws.context()).assign(ws.task("Alone"), "sam"),
+    ).toStrictEqual([]);
+    expect(
+      new MoveActions(ws.context()).assign(ws.task("Pack"), "sam"),
+    ).toStrictEqual([]);
   });
 
   it("keeps other people's tasks out of Today", () => {
-    const ws = team();
-    expect(todayCount(ws.state, ws.now)).toBe(2);
+    const ws = Workspaces.team();
+    expect(new ViewResolver(ws.state).todayCount(ws.now)).toBe(2);
   });
 
   it("shows in the table and in the project's text", () => {
-    const ws = team();
+    const ws = Workspaces.team();
     const pack = ws.task("Pack");
     expect(
-      cellText(
+      TableColumns.cellText(
         "assignee",
         pack,
         ws.state,
@@ -65,21 +73,22 @@ describe("assigning", () => {
       ),
     ).toBe("Sam");
     const ref = { kind: "project", id: ws.projectId("Trip") } as const;
-    const lines = writeList(listEntries(ref, ws.context())).split("\n");
+    const lines = ListMarkup.write(ListEntries.of(ref, ws.context())).split(
+      "\n",
+    );
     expect(lines.filter((line) => line.includes("+Sam"))).toHaveLength(1);
   });
 
   it("groups by person, and a drop gives the task to them", () => {
-    const ws = team();
+    const ws = Workspaces.team();
     const ref = { kind: "project", id: ws.projectId("Trip") } as const;
-    const view = arrange(
-      resolveView(ws.state, ref, ws.now),
+    const view = new Arranger({
+      state: ws.state,
+      today: new ReadingContexts(ws.state).localDate(ws.now),
+    }).arrange(
+      new ViewResolver(ws.state).resolve(ref, ws.now),
       { ...DEFAULT_DISPLAY, grouping: "assignee" },
       [],
-      {
-        state: ws.state,
-        today: new ReadingContexts(ws.state).localDate(ws.now),
-      },
     );
     expect(view.groups.map(({ title }) => title)).toStrictEqual([
       "Ana",
@@ -87,11 +96,11 @@ describe("assigning", () => {
       "Unassigned",
     ]);
     const [, sam] = view.groups;
-    if (sam === undefined) {
-      throw new Error("No group for Sam");
-    }
-    ws.run(dropTask(ws.context(), ws.task("Plan"), undefined, sam, null));
-    expect(assigneeName(ws.state, ws.task("Plan"))).toBe("Sam");
+    assert.ok(sam !== undefined, "No group for Sam");
+    ws.run(
+      new DropActions(ws.context()).one(ws.task("Plan"), undefined, sam, null),
+    );
+    expect(new People(ws.state).assigneeName(ws.task("Plan"))).toBe("Sam");
   });
 });
 
@@ -102,25 +111,23 @@ describe("what the user may do", () => {
     ["commenter", false, true],
     ["viewer", false, false],
   ] as const)("as %s", (role, edits, comments) => {
-    const ws = team();
+    const ws = Workspaces.team();
     const id = ws.projectId("Trip");
     const own = ws.state.member.get("m-ana");
-    if (own === undefined) {
-      throw new Error("No member");
-    }
+    assert.ok(own !== undefined, "No member");
     ws.state = WorkspaceStates.withChange(ws.state, {
       kind: "member",
       id: own.id,
       entity: { ...own, role },
     });
-    expect(mayEdit(ws.state, id)).toBe(edits);
-    expect(mayComment(ws.state, id)).toBe(comments);
+    expect(new People(ws.state).mayEdit(id)).toBe(edits);
+    expect(new People(ws.state).mayComment(id)).toBe(comments);
   });
 
   it("is everything where nothing is shared", () => {
     const ws = new Workspace();
-    expect(mayEdit(ws.state, null)).toBe(true);
-    expect(mayEdit(ws.state, INBOX.id)).toBe(true);
-    expect(mayComment(ws.state, INBOX.id)).toBe(true);
+    expect(new People(ws.state).mayEdit(null)).toBe(true);
+    expect(new People(ws.state).mayEdit(INBOX.id)).toBe(true);
+    expect(new People(ws.state).mayComment(INBOX.id)).toBe(true);
   });
 });

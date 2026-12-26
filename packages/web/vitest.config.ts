@@ -17,9 +17,14 @@ export default defineConfig({
     sequence: { shuffle: true },
     coverage: {
       provider: "v8",
-      include: ["src/sync/**/*.ts", "src/workspace/**/*.ts"],
+      include: [
+        "src/service-worker/**/*.ts",
+        "src/sync/**/*.ts",
+        "src/workspace/**/*.ts",
+      ],
       exclude: [
         "src/**/index.ts",
+        "src/service-worker/main.ts",
         "src/sync/idb-storage.ts",
         "src/sync/http-transport.ts",
       ],

@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetRecents, noteRecent, recentKeys } from "../src/ui/recents.ts";
+import { Recents } from "../src/ui/recents.ts";
 
 /** As much of a browser's storage as is used, in memory. */
 class MemoryStorage {
@@ -48,20 +48,20 @@ describe("recents", () => {
 
   it("puts what was opened last first, once", () => {
     for (const key of ["a", "b", "a"]) {
-      noteRecent("ann", key);
+      Recents.note("ann", key);
     }
-    expect(recentKeys("ann")).toStrictEqual(["a", "b"]);
+    expect(Recents.keysOf("ann")).toStrictEqual(["a", "b"]);
   });
 
   it("forgets one person's, and everyone's when nobody is signed in", () => {
     localStorage.setItem("waymark.other", "kept");
     for (const user of ["ann", "ben", "cat"]) {
-      noteRecent(user, "a");
+      Recents.note(user, "a");
     }
-    forgetRecents("ann");
-    expect(recentKeys("ann")).toStrictEqual([]);
-    expect(recentKeys("ben")).toStrictEqual(["a"]);
-    forgetRecents(null);
+    Recents.forget("ann");
+    expect(Recents.keysOf("ann")).toStrictEqual([]);
+    expect(Recents.keysOf("ben")).toStrictEqual(["a"]);
+    Recents.forget(null);
     expect(localStorage.length).toBe(1);
   });
 });

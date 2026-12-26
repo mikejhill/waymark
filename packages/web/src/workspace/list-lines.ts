@@ -5,16 +5,6 @@
  * so that what a line stands for is never guessed.
  */
 
-import { TaskLineText, type LineContext, type Task } from "@waymark/core";
-import {
-  ReadingContexts,
-  type ActionContext,
-  type WorkspaceState,
-} from "@waymark/sync";
-
-import { assigneeName } from "./people.ts";
-import { resolveView, type ViewRef } from "./views.ts";
-
 /** One row of list text. */
 export type ListLine =
   | {
@@ -45,61 +35,6 @@ export interface ReadList {
   readonly problems: readonly LineProblem[];
 }
 
-/** Where a task is: under which other, and in what project and section. */
-export interface TaskPlace {
-  readonly parentId: string | null;
-  readonly projectId: string;
-  readonly sectionId: string | null;
-}
-
-/** Something in a list when its text was opened: a section, or a task and where it was. */
-export type ListEntry = {
-  /** What its line begins with. */
-  readonly number: number;
-} & (
-  | { readonly kind: "section"; readonly id: string; readonly name: string }
-  | {
-      readonly kind: "task";
-      readonly id: string;
-      readonly depth: number;
-      readonly text: string;
-      readonly description: string;
-      readonly place: TaskPlace;
-    }
-);
-
-const SECTION = /^\s*#{1,6}(?:\s+(.*))?$/;
-const DESCRIPTION = /^\s*>(?: (.*)|(.*))$/;
-const NUMBER = /^\[(\d{1,6})\](?:\s+|$)/;
-const BULLET = /^(?:[-+*] |\[[ xX]\] )+/;
-/** What a new line cannot begin with and still be that task. */
-const NEEDS_ESCAPE = /^(?:#{1,6}(?:\s|$)|>|\[\d{1,6}\]|[-+] |\[[ xX]\] )/;
-
-/** Leading indentation in levels: a tab or two spaces is one level. */
-function indentOf(raw: string): number {
-  const lead = /^[\t ]*/.exec(raw)?.[0] ?? "";
-  const tabs = lead.length - lead.replaceAll("\t", "").length;
-  return Math.floor((lead.length + tabs) / 2);
-}
-
-/** The number in front of a line, and the rest of it. */
-function numbered(text: string): {
-  readonly number: number | null;
-  readonly rest: string;
-} {
-  const found = NUMBER.exec(text);
-  return found === null
-    ? { number: null, rest: text }
-    : { number: Number(found[1]), rest: text.slice(found[0].length).trim() };
-}
-
-/** A new task's text without the bullet or box a pasted list has. */
-function withoutBullet(text: string): string {
-  // A star makes a task that is only a note, so it is a bullet only in front of a box.
-  const bullet = BULLET.exec(text)?.[0] ?? "";
-  return bullet === "* " ? text : text.slice(bullet.length).trim();
-}
-
 /** Collects the rows of a text. */
 class ListReader {
   readonly lines: NumberedLine[] = [];
@@ -112,8 +47,8 @@ class ListReader {
     if (raw.trim() === "") {
       return;
     }
-    const section = SECTION.exec(raw);
-    const about = DESCRIPTION.exec(raw);
+    const section = ListMarkup.section.exec(raw);
+    const about = ListMarkup.description.exec(raw);
     if (section !== null) {
       this.#section((section[1] ?? "").trim(), at);
     } else if (about !== null) {
@@ -137,7 +72,7 @@ class ListReader {
 
   /** Read the line of a section. */
   #section(text: string, at: number): void {
-    const { number, rest } = numbered(text);
+    const { number, rest } = ListMarkup.numbered(text);
     const name = number === null ? rest.replace(/^\\(?=\[\d)/, "") : rest;
     if (name === "") {
       this.problems.push({ at, message: "This section has no name." });
@@ -160,13 +95,13 @@ class ListReader {
 
   /** Read the line of a task. */
   #task(raw: string, at: number): void {
-    const { number, rest } = numbered(raw.trim());
+    const { number, rest } = ListMarkup.numbered(raw.trim());
     const above = this.lines.at(-1);
     const deepest = above?.kind === "task" ? above.depth + 1 : 0;
     this.lines.push({
       kind: "task",
-      depth: Math.min(indentOf(raw), deepest),
-      text: number === null ? withoutBullet(rest) : rest,
+      depth: Math.min(ListMarkup.indentOf(raw), deepest),
+      text: number === null ? ListMarkup.withoutBullet(rest) : rest,
       description: "",
       at,
       number,
@@ -174,119 +109,80 @@ class ListReader {
   }
 }
 
-/** Read list text. Blank lines are skipped, and indentation never jumps a level. */
-export function readList(text: string): ReadList {
-  const reader = new ListReader();
-  text.split(/\r?\n/).forEach((raw, index) => {
-    reader.read(raw, index + 1);
-  });
-  return reader.done();
-}
+/** Reads and writes a list as text. */
+export class ListMarkup {
+  static readonly section = /^\s*#{1,6}(?:\s+(.*))?$/;
+  static readonly description = /^\s*>(?: (.*)|(.*))$/;
+  static readonly #number = /^\[(\d{1,6})\](?:\s+|$)/;
+  static readonly #bullet = /^(?:[-+*] |\[[ xX]\] )+/;
+  /** What a new line cannot begin with and still be that task. */
+  static readonly #needsEscape =
+    /^(?:#{1,6}(?:\s|$)|>|\[\d{1,6}\]|[-+] |\[[ xX]\] )/;
 
-/** The lines of a description, under a task at some depth. */
-function descriptionLines(description: string, depth: number): string[] {
-  const lead = "  ".repeat(depth + 1);
-  return description === ""
-    ? []
-    : description
-        .split(/\r?\n/)
-        .map((line) => (line === "" ? `${lead}>` : `${lead}> ${line}`));
-}
-
-/** Rows as text. Without numbers, what would read as something else gets a backslash. */
-export function writeList(
-  rows: readonly (ListLine & { readonly number?: number })[],
-): string {
-  return rows
-    .flatMap((row) => {
-      const text = row.kind === "section" ? row.name : row.text;
-      const isPlain =
-        row.number !== undefined ||
-        !(row.kind === "section" ? /^\[\d/ : NEEDS_ESCAPE).test(text);
-      const words = `${row.number === undefined ? "" : `[${String(row.number)}] `}${isPlain ? "" : "\\"}${text}`;
-      return row.kind === "section"
-        ? `## ${words}`
-        : [
-            `${"  ".repeat(row.depth)}${words}`,
-            ...descriptionLines(row.description, row.depth),
-          ];
-    })
-    .join("\n");
-}
-
-/** What a task is read in: a sub-task goes where its task is, so a place is only text in it. */
-export function rowContext(
-  { state, now }: Pick<ActionContext, "state" | "now">,
-  projectId: string | null,
-  depth: number,
-): LineContext {
-  const context = new ReadingContexts(state).forLine(now, [], projectId);
-  return depth === 0
-    ? context
-    : { ...context, projects: [], sections: new Map() };
-}
-
-/** A task as its line, without the project and section, which the list implies. */
-function taskText(
-  task: Task,
-  state: WorkspaceState,
-  context: LineContext,
-): string {
-  return TaskLineText.format(
-    {
-      title: task.title,
-      priority: task.priority,
-      projectName: null,
-      sectionName: null,
-      labels: task.labels,
-      assigneeName: assigneeName(state, task),
-      due: task.due,
-      deadline: task.deadline,
-      durationMinutes: task.durationMinutes,
-      reminders: task.reminders ?? [],
-      uncompletable: task.uncompletable,
-    },
-    context,
-  );
-}
-
-/**
- * What is in a project, in the order shown, numbered from 1. Sub-tasks that are folded away are
- * there too: what a text leaves out is deleted, so nothing may be left out of it unseen.
- */
-export function listEntries(
-  ref: ViewRef,
-  context: Pick<ActionContext, "state" | "now">,
-): ListEntry[] {
-  const view = resolveView(context.state, ref, context.now);
-  const { projectId } = view.defaults;
-  const contexts = [0, 1].map((depth) => rowContext(context, projectId, depth));
-  const entries: ListEntry[] = [];
-  for (const { sectionId, title, nodes } of view.groups) {
-    if (sectionId !== null) {
-      entries.push({
-        kind: "section",
-        number: entries.length + 1,
-        id: sectionId,
-        name: title ?? "",
-      });
-    }
-    for (const { task, depth } of nodes) {
-      const reading = contexts[Math.min(depth, 1)];
-      const { parentId, projectId: inProject, sectionId: inSection } = task;
-      entries.push({
-        kind: "task",
-        number: entries.length + 1,
-        id: task.id,
-        depth,
-        text:
-          reading === undefined
-            ? task.title
-            : taskText(task, context.state, reading),
-        description: task.description,
-        place: { parentId, projectId: inProject, sectionId: inSection },
-      });
-    }
+  /** Leading indentation in levels: a tab or two spaces is one level. */
+  static indentOf(raw: string): number {
+    const lead = /^[\t ]*/.exec(raw)?.[0] ?? "";
+    const tabs = lead.length - lead.replaceAll("\t", "").length;
+    return Math.floor((lead.length + tabs) / 2);
   }
-  return entries;
+
+  /** The number in front of a line, and the rest of it. */
+  static numbered(text: string): {
+    readonly number: number | null;
+    readonly rest: string;
+  } {
+    const found = ListMarkup.#number.exec(text);
+    return found === null
+      ? { number: null, rest: text }
+      : { number: Number(found[1]), rest: text.slice(found[0].length).trim() };
+  }
+
+  /** A new task's text without the bullet or box a pasted list has. */
+  static withoutBullet(text: string): string {
+    // A star makes a task that is only a note, so it is a bullet only in front of a box.
+    const bullet = ListMarkup.#bullet.exec(text)?.[0] ?? "";
+    return bullet === "* " ? text : text.slice(bullet.length).trim();
+  }
+
+  /** Read list text. Blank lines are skipped, and indentation never jumps a level. */
+  static read(text: string): ReadList {
+    const reader = new ListReader();
+    text.split(/\r?\n/).forEach((raw, index) => {
+      reader.read(raw, index + 1);
+    });
+    return reader.done();
+  }
+
+  /** Rows as text. Without numbers, what would read as something else gets a backslash. */
+  static write(
+    rows: readonly (ListLine & { readonly number?: number })[],
+  ): string {
+    return rows
+      .flatMap((row) => {
+        const text = row.kind === "section" ? row.name : row.text;
+        const isPlain =
+          row.number !== undefined ||
+          !(row.kind === "section" ? /^\[\d/ : ListMarkup.#needsEscape).test(
+            text,
+          );
+        const words = `${row.number === undefined ? "" : `[${String(row.number)}] `}${isPlain ? "" : "\\"}${text}`;
+        return row.kind === "section"
+          ? `## ${words}`
+          : [
+              `${"  ".repeat(row.depth)}${words}`,
+              ...ListMarkup.#descriptionLines(row.description, row.depth),
+            ];
+      })
+      .join("\n");
+  }
+
+  /** The lines of a description, under a task at some depth. */
+  static #descriptionLines(description: string, depth: number): string[] {
+    const lead = "  ".repeat(depth + 1);
+    return description === ""
+      ? []
+      : description
+          .split(/\r?\n/)
+          .map((line) => (line === "" ? `${lead}>` : `${lead}> ${line}`));
+  }
 }
