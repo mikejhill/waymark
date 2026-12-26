@@ -5515,6 +5515,8 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
   const names = page.locator(".view .heading-name");
   await blur(page);
   await page.keyboard.press("ArrowDown");
+  await expect(heading("No Section")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await expect(rows.first()).toHaveClass(/selected/);
   await page.keyboard.press("ArrowDown");
   await expect(heading("Jibs")).toBeFocused();
@@ -5595,6 +5597,7 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
   await blur(page);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   const group = page.locator(".table-group", { hasText: "Headsails" });
   await expect(group).toBeFocused();
   await page.keyboard.press("e");
@@ -5622,6 +5625,7 @@ test("UX-127 one key opens the menu of whatever the keys are at", async ({
     await expect(menuOf(page, title)).toHaveCount(0);
   };
   await blur(page);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   for (const key of [".", "Shift+F10", "ContextMenu"]) {
     await page.keyboard.press(key);
@@ -5657,4 +5661,171 @@ test("UX-127 one key opens the menu of whatever the keys are at", async ({
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press(".");
   await expect(panel.locator('[data-menu="task"] .menu-card')).toBeVisible();
+});
+
+/** Write a project's list as text, from its own page. */
+async function fillList(page: Page, text: string): Promise<void> {
+  await more(page, "Edit as text");
+  await page.getByRole("textbox", { name: "List as Text" }).fill(text);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("textbox", { name: "List as Text" })).toHaveCount(
+    0,
+  );
+}
+
+test("UX-128 Left and Right fold sections and sub-tasks, and so do buttons", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Kite Loft");
+  await fillList(
+    page,
+    "Sweep the loft\n## Frames\nBend the spars\n  Soak them\n    Boil water\n  Clamp them\nGlue the joints",
+  );
+  const rows = page.locator(".view li.task");
+  await expect(rows).toHaveCount(6);
+  const frames = page.locator(".view").getByRole("heading", { name: "Frames" });
+  await blur(page);
+  for (let at = 0; at < 3; at += 1) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(frames).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(rows).toHaveCount(1);
+  // Again changes nothing: Left only folds, and Right only unfolds.
+  await page.keyboard.press("ArrowLeft");
+  await expect(rows).toHaveCount(1);
+  await expect(frames).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(rows).toHaveCount(6);
+
+  await page.keyboard.press("ArrowDown");
+  const parent = rows.filter({ hasText: "Bend the spars" });
+  await expect(parent).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(rows).toHaveCount(3);
+  await expect(parent).toHaveClass(/selected/);
+  await expect(parent).toContainText("0/2");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.filter({ hasText: "Glue the joints" })).toHaveClass(
+    /selected/,
+  );
+  // It stays that way.
+  await synced(page);
+  await page.reload();
+  await expect(rows).toHaveCount(3);
+  const fold = page.getByRole("button", {
+    name: "Show Sub-Tasks of Bend the spars",
+  });
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
+  await expect(rows).toHaveCount(6);
+  await expect(page.locator(".panel")).toHaveCount(0);
+});
+
+test("UX-129 Everything shows projects with their sections, which fold and change in place", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newProject(page, "Boat Shed");
+  await fillList(page, "Order varnish\n## Hull\nSand the keel");
+  await page.getByRole("link", { name: "Everything", exact: true }).click();
+  const region = (name: string): Locator =>
+    page.locator(".view").getByRole("region", { name, exact: true });
+  const project = region("Boat Shed").getByRole("heading");
+  const hull = region("Hull").getByRole("heading");
+  await expect(hull).toBeVisible();
+  // The heading has the count of all that is under it.
+  await expect(project).toContainText("2");
+
+  // The keys go from the task before it to the section, and to the project.
+  await region("Boat Shed").locator(".task-body").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowDown");
+  await expect(hull).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".view").getByText("Sand the keel")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("e");
+  await page.getByRole("textbox", { name: "Section Name" }).fill("Keel");
+  await page.keyboard.press("Enter");
+  const keel = region("Keel").getByRole("heading");
+  await expect(keel).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(project).toBeFocused();
+  await page.keyboard.press(".");
+  await expect(menuOf(page, "Place")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(project).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(keel).toHaveCount(0);
+  await expect(page.locator(".view").getByText("Order varnish")).toHaveCount(0);
+  await expect(project).toContainText("2");
+  await page.getByRole("button", { name: "Show Tasks in Boat Shed" }).click();
+
+  // A task added there goes to that project and section.
+  await page.getByRole("button", { name: "Add Task to Keel" }).click();
+  await page.keyboard.type("Fill the gaps");
+  await page.keyboard.press("Enter");
+  await expect(region("Keel").locator("li.task")).toHaveCount(2);
+  await project.getByRole("link", { name: "Boat Shed" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Boat Shed", level: 1 }),
+  ).toBeVisible();
+  await expect(region("Keel").locator("li.task")).toHaveCount(2);
+
+  // In a table, a folded project keeps its row, also when it was the last thing there.
+  await page.goto("/#/everything");
+  await expect(project).toBeVisible();
+  await page.keyboard.press("v");
+  await page
+    .getByRole("group", { name: "Display" })
+    .getByLabel("Layout")
+    .selectOption("Table");
+  await page.keyboard.press("Escape");
+  const unfolded = page.locator(
+    ".task-table .section-fold[aria-expanded=true]",
+  );
+  await expect(unfolded.first()).toBeVisible();
+  while ((await unfolded.count()) > 0) {
+    await unfolded.first().click();
+  }
+  const row = page.locator(".table-group", { hasText: "Boat Shed" });
+  await row.getByRole("button", { name: "Show Tasks in Boat Shed" }).click();
+  await expect(
+    page.locator(".table-task", { hasText: "Order varnish" }),
+  ).toBeVisible();
+});
+
+test("UX-130 Page Down and Page Up go through search results by the page", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await dialog.getByRole("textbox").fill("e");
+  const rows = dialog.locator(".found li button");
+  const at = (): Promise<number> =>
+    rows.evaluateAll((all) =>
+      all.findIndex((row) => row.getAttribute("aria-current") === "true"),
+    );
+  const last = (await rows.count()) - 1;
+  expect(last).toBeGreaterThan(10);
+  await page.keyboard.press("PageDown");
+  const first = await at();
+  expect(first).toBeGreaterThan(2);
+  expect(first).toBeLessThan(last);
+  await expect(rows.nth(first)).toBeInViewport();
+  for (let pages = 0; pages < last; pages += 1) {
+    await page.keyboard.press("PageDown");
+  }
+  // At the end it stays there, and does not start over.
+  expect(await at()).toBe(last);
+  await page.keyboard.press("PageUp");
+  expect(await at()).toBeLessThan(last);
+  for (let pages = 0; pages < last; pages += 1) {
+    await page.keyboard.press("PageUp");
+  }
+  expect(await at()).toBe(0);
 });

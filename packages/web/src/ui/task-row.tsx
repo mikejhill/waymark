@@ -10,6 +10,7 @@ import {
   assigneeName,
   commentCountOf,
   dateTextOf,
+  foldTask,
   mayRestore,
   plainFirstLine,
   restore,
@@ -21,7 +22,7 @@ import {
   type SwipeAction,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
-import { Icon, type IconName } from "./icons.js";
+import { FoldMark, Icon, type IconName } from "./icons.js";
 import { useIsLeaving } from "./leaving.js";
 import { reachField } from "./reach-field.js";
 import { useTaskTouch, type SwipeSide, type TaskTouch } from "./task-touch.js";
@@ -33,6 +34,8 @@ export const DRAG_TYPE = "application/x-waymark-task";
 export interface TaskRowProps {
   readonly task: Task;
   readonly depth: number;
+  /** Whether its sub-tasks follow it in the list, to hide or show. */
+  readonly isParent?: boolean;
   readonly state: WorkspaceState;
   readonly today: PlainDate;
   readonly selected: boolean;
@@ -84,6 +87,35 @@ export function Check(props: {
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M3.5 8.4 6.6 11.5 12.5 4.9" pathLength={1} />
       </svg>
+    </button>
+  );
+}
+
+/** The button that hides a task's sub-tasks, for the reader alone; none for a task without them. */
+export function TaskFold(props: {
+  readonly task: Task;
+  readonly isParent: boolean | undefined;
+}): ReactElement | null {
+  const controller = useController();
+  if (props.isParent !== true) {
+    return null;
+  }
+  const { id, title, collapsed } = props.task;
+  return (
+    <button
+      type="button"
+      className="icon-button task-fold"
+      // The arrow keys do it for the task they are at.
+      tabIndex={-1}
+      aria-expanded={!collapsed}
+      aria-label={`Show Sub-Tasks of ${title}`}
+      title={collapsed ? "Show Sub-Tasks" : "Hide Sub-Tasks"}
+      onClick={(event) => {
+        event.stopPropagation();
+        controller.run(foldTask(controller.context(), id, !collapsed), null);
+      }}
+    >
+      <FoldMark folded={collapsed} />
     </button>
   );
 }
@@ -445,6 +477,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
           </span>
         ) : null}
       </button>
+      <TaskFold task={task} isParent={props.isParent} />
       {props.trashed &&
       mayRestore(props.state, { kind: "task", id: task.id }) ? (
         <button

@@ -1,4 +1,4 @@
-/** @file A section's heading: press it to rename, drag it to reorder, and a menu for the rest. */
+/** @file The headings of a list. A section's can be pressed to rename, dragged to reorder, and has a menu for the rest. */
 
 import {
   useEffect,
@@ -8,26 +8,34 @@ import {
   type ReactElement,
 } from "react";
 
-import type { Section } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
   acceptsTasks,
   addSection,
+  foldGroup,
+  hashOf,
   moveSection,
   placeSection,
   rename,
-  toggleFold,
+  topCount,
   trash,
+  type TaskGroup,
+  type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { FoldMark } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { Menu } from "./menu.js";
-import { FoldMark } from "./place-lists.js";
-import { landOnSection } from "./section-keys.js";
+import { landOnHeading } from "./section-keys.js";
 
 /** The type of a dragged section. */
 const SECTION_TYPE = "application/x-waymark-section";
+
+/** The type that says which project a dragged section is in, as its data cannot be read before the drop. */
+function sectionIn(projectId: string): string {
+  return `${SECTION_TYPE}-in-${projectId.toLowerCase()}`;
+}
 
 /** What can be done with a section. */
 export function SectionItems(props: {
@@ -131,12 +139,15 @@ function SectionName(props: {
         // The keys go on from the heading, unless a press elsewhere has taken them.
         setTimeout(() => {
           if (document.activeElement === document.body) {
-            landOnSection(id);
+            landOnHeading(id);
           }
         });
       }}
       onDragStart={(event) => {
         event.dataTransfer.setData(SECTION_TYPE, id);
+        const { section } = controller.context().state;
+        const projectId = section.get(id)?.projectId ?? "";
+        event.dataTransfer.setData(sectionIn(projectId), id);
         event.dataTransfer.effectAllowed = "move";
       }}
       onSubmit={(text) => {
@@ -149,41 +160,45 @@ function SectionName(props: {
   );
 }
 
-/** The button that folds a section's tasks away, for the reader alone. */
-export function SectionFold(props: {
-  readonly section: Section;
-}): ReactElement {
+/** The button that hides what is under a heading, for the reader alone; none where nothing keeps it. */
+export function GroupFold(props: {
+  readonly group: TaskGroup;
+  readonly title: string;
+}): ReactElement | null {
   const controller = useController();
-  const { id, name, collapsed } = props.section;
+  const { group, title } = props;
+  if (group.fold === undefined) {
+    return null;
+  }
+  const { folded } = group.fold;
   return (
     <button
       type="button"
       className="icon-button section-fold"
-      aria-expanded={!collapsed}
-      aria-label={`Show Tasks in ${name}`}
-      title={collapsed ? "Show Tasks" : "Hide Tasks"}
+      aria-expanded={!folded}
+      aria-label={`Show Tasks in ${title}`}
+      title={folded ? "Show Tasks" : "Hide Tasks"}
       onClick={() => {
-        controller.run(toggleFold(controller.context(), "section", id), null);
+        controller.run(foldGroup(controller.context(), group, !folded), null);
       }}
     >
-      <FoldMark folded={collapsed} />
+      <FoldMark folded={folded} />
     </button>
   );
 }
 
-/** What the element of a section's heading needs, for the arrow keys to stop at it and for its menu. */
-export function useSectionStop(
-  section: Section | undefined,
+/** What the element of a heading needs, for the arrow keys to stop at it and for the menu of a section. */
+export function useHeadingStop(
+  { key, sectionId }: TaskGroup,
   state: WorkspaceState,
 ): HTMLAttributes<HTMLElement> {
   const controller = useController();
-  if (section === undefined) {
-    return {};
-  }
-  const { id, projectId } = section;
+  const section = state.section.get(sectionId ?? "");
+  const isEditable =
+    section !== undefined && acceptsTasks(state, section.projectId);
   const names = {
-    "data-section": acceptsTasks(state, projectId) ? id : undefined,
-    "data-section-stop": id,
+    "data-section": isEditable ? section.id : undefined,
+    "data-heading-stop": key,
   };
   return {
     ...names,
@@ -197,23 +212,60 @@ export function useSectionStop(
   };
 }
 
-/** A section's heading: its name, how many tasks it has, and its menu for those who may change it. */
-export function SectionHeading(props: {
-  readonly section: Section;
-  readonly count: number;
+/** A heading's name: that of a project leads to it, and that of a section can be changed. */
+export function GroupName(props: {
+  readonly group: TaskGroup;
+  readonly title: string;
   readonly state: WorkspaceState;
 }): ReactElement {
-  const { state } = props;
-  const { id, name, projectId } = props.section;
-  const stop = useSectionStop(props.section, state);
-  const editable = acceptsTasks(state, projectId);
+  const { group, title, state } = props;
+  if (group.projectId !== undefined) {
+    return (
+      <a
+        className="group-name"
+        href={hashOf(projectRef(state, group.projectId))}
+        draggable={false}
+        title="Open the project"
+      >
+        {title}
+      </a>
+    );
+  }
+  const section = state.section.get(group.sectionId ?? "");
+  return section !== undefined && acceptsTasks(state, section.projectId) ? (
+    <SectionName id={section.id} name={title} />
+  ) : (
+    <span className="group-name">{title}</span>
+  );
+}
+
+/** Where a project is shown: the Inbox has a page of its own. */
+function projectRef(state: WorkspaceState, id: string): ViewRef {
+  return state.project.get(id)?.isInbox === true
+    ? { kind: "builtin", id: "inbox" }
+    : { kind: "project", id };
+}
+
+/** A group's heading: its name, how many tasks it has, and a section's menu for those who may change it. */
+export function GroupHeading(props: {
+  readonly group: TaskGroup;
+  readonly title: string;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const { group, title, state } = props;
+  const section = state.section.get(group.sectionId ?? "");
+  const stop = useHeadingStop(group, state);
+  // Under a project's heading, a section's is one level down.
+  const Heading = group.within === undefined ? "h2" : "h3";
   return (
-    <h2 className="group-heading" {...stop}>
-      <SectionFold section={props.section} />
-      {editable ? <SectionName id={id} name={name} /> : <span>{name}</span>}
-      <span className="count">{String(props.count)}</span>
-      {editable ? <SectionMenu id={id} name={name} state={state} /> : null}
-    </h2>
+    <Heading className="group-heading" {...stop}>
+      <GroupFold group={group} title={title} />
+      <GroupName group={group} title={title} state={state} />
+      <span className="count">{String(group.count ?? topCount(group))}</span>
+      {section !== undefined && acceptsTasks(state, section.projectId) ? (
+        <SectionMenu id={section.id} name={title} state={state} />
+      ) : null}
+    </Heading>
   );
 }
 
@@ -286,11 +338,19 @@ export function useSectionDrops(board: boolean): SectionDrops {
       window.removeEventListener("dragend", clear);
     };
   }, []);
-  const holds = (event: DragEvent): boolean =>
-    event.dataTransfer.types.includes(SECTION_TYPE);
+  /** The section the pointer is over, when the one dragged is of the same project. */
+  const targetOf = (event: DragEvent): HTMLElement | null => {
+    const group = groupAt(event);
+    const { section } = controller.context().state;
+    const over = section.get(group?.dataset["sectionGroup"] ?? "");
+    return over !== undefined &&
+      event.dataTransfer.types.includes(sectionIn(over.projectId))
+      ? group
+      : null;
+  };
   return {
     onDragOver: (event) => {
-      const group = holds(event) ? groupAt(event) : null;
+      const group = targetOf(event);
       if (group === null) {
         mark(null);
         return;
@@ -306,7 +366,7 @@ export function useSectionDrops(board: boolean): SectionDrops {
       }
     },
     onDrop: (event) => {
-      const group = holds(event) ? groupAt(event) : null;
+      const group = targetOf(event);
       mark(null);
       if (group === null) {
         return;

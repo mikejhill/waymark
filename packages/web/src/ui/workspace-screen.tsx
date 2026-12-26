@@ -38,6 +38,10 @@ import {
   completedFor,
   dateTextOf,
   displayOf,
+  foldAway,
+  foldGroup,
+  foldKey,
+  foldTask,
   hashOf,
   homeView,
   indent,
@@ -58,7 +62,9 @@ import {
   type ResolvedView,
   type KeyedField,
   type ShortcutAction,
+  type TaskGroup,
   calendarDates,
+  type CalendarSpan,
   calendarDays,
   calendarTray,
   type ViewRef,
@@ -99,10 +105,10 @@ import { usePointing, type Pointing } from "./pointing.js";
 import { QuickAdd } from "./quick-add.js";
 import { noteRecent, recentKeys } from "./recents.js";
 import {
-  focusedSection,
-  landOnSection,
-  leaveSection,
-  sectionAround,
+  focusedHeading,
+  headingAround,
+  landOnHeading,
+  leaveHeading,
   sectionKeys,
   stopsIn,
   type Stop,
@@ -190,7 +196,7 @@ function menuPlace(pointing: Pointing): Element | "panel" | null {
   const focused = document.activeElement;
   const at =
     focused?.closest<HTMLElement>(
-      ".place-row, .team-heading, [data-section], [data-task-id]",
+      ".place-row, .team-heading, [data-heading-stop], [data-task-id]",
     ) ?? null;
   if (pointing.taskId === null) {
     return (
@@ -539,7 +545,12 @@ function AboutScreen(props: {
   }
 }
 
-/** What the keys go through in a view: its tasks, each once, and the headings of its sections. */
+/** Whether a layout is one of the calendars. */
+function isCalendar(layout: DisplayOptions["layout"]): layout is CalendarSpan {
+  return ["day", "week", "month"].includes(layout);
+}
+
+/** What the keys go through in a view: its tasks, each once, and its headings. */
 function stopsOnScreen(
   view: ResolvedView,
   viewRef: ViewRef,
@@ -549,8 +560,8 @@ function stopsOnScreen(
   anchor: PlainDate,
 ): readonly Stop[] {
   const { layout } = display;
-  if (layout === "list" || layout === "board" || layout === "table") {
-    return stopsIn(view, state, layout);
+  if (!isCalendar(layout)) {
+    return stopsIn(view, layout);
   }
   const { weekStart } = dateTextOf(state);
   const days = calendarDays(view, calendarDates(layout, anchor, weekStart));
@@ -604,7 +615,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Drawn when there is time, so that a long list does not hold up the pointer.
   const point = useCallback((taskId: string) => {
-    leaveSection();
+    leaveHeading();
     startTransition(() => {
       setSelectedId(taskId);
     });
@@ -664,22 +675,24 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const { leaving, leave, stop } = useLeaving();
   const shown = useMemo(() => withLeaving(state, leaving), [state, leaving]);
   const key = viewKey(state, viewRef);
-  const display = displayOf(state, key);
-  const view = useMemo(
-    () =>
-      arrange(
-        resolveView(shown, viewRef, now),
-        display,
-        display.showCompleted ? completedFor(shown, viewRef, now) : [],
-        { state: shown, today: localDate(shown, now) },
-      ),
-    [shown, viewRef, now, display],
-  );
+  const display = useMemo(() => displayOf(state, key), [state, key]);
+  const view = useMemo(() => {
+    const arranged = arrange(
+      resolveView(shown, viewRef, now),
+      display,
+      display.showCompleted ? completedFor(shown, viewRef, now) : [],
+      { state: shown, today: localDate(shown, now) },
+    );
+    // A calendar has no headings to fold tasks under.
+    return isCalendar(display.layout)
+      ? arranged
+      : foldAway(arranged, shown, foldKey(key, viewRef));
+  }, [shown, viewRef, now, display, key]);
   const { anchor, turn } = useCalendarPage(state, viewRef, now);
   const stops = useMemo(
     () =>
       stopsOnScreen(view, viewRef, display, state, now, anchor).filter(
-        (stop) => stop.kind === "section" || !leaving.has(stop.task.id),
+        (stop) => stop.kind === "heading" || !leaving.has(stop.task.id),
       ),
     [view, viewRef, display, state, now, anchor, leaving],
   );
@@ -1177,7 +1190,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
     const openToChange = (): Task | undefined => {
       const task =
         // On a section, a key is not for a task beside it.
-        openId === null || focusedSection() !== null
+        openId === null || focusedHeading() !== null
           ? undefined
           : controller.context().state.task.get(openId);
       return task?.deletedAt === null && isDrawn(task) ? task : undefined;
@@ -1205,7 +1218,7 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
         visible.slice(0, last).findLast(stays);
       // One place at a time: a section that had the focus is not what the next key is for.
       if (next !== undefined) {
-        leaveSection();
+        leaveHeading();
       }
       controller.selectTask(next?.id ?? null);
     };
@@ -1216,15 +1229,17 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
           .querySelector(`[data-task-id="${stop.task.id}"]`)
           ?.scrollIntoView({ block: "nearest" });
       } else if (stop !== undefined) {
-        landOnSection(stop.id);
+        landOnHeading(stop.group.key);
       }
     };
-    const indexOf = (section: string | null, task: Task | undefined): number =>
+    const indexOf = (heading: string | null, task: Task | undefined): number =>
       stops.findIndex((stop) =>
-        stop.kind === "section" ? stop.id === section : stop.task === task,
+        stop.kind === "heading"
+          ? stop.group.key === heading
+          : stop.task === task,
       );
     const move = (step: number): void => {
-      const section = pointing.taskId === null ? sectionAround() : null;
+      const heading = pointing.taskId === null ? headingAround() : null;
       const taken = take();
       const task =
         taken !== undefined && visible.includes(taken) ? taken : selected;
@@ -1232,30 +1247,72 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      const fromEnd = section === null && task === undefined && step < 0;
+      const fromEnd = heading === null && task === undefined && step < 0;
       const index = fromEnd
         ? stops.length
-        : indexOf(section, section === null ? task : undefined);
+        : indexOf(heading, heading === null ? task : undefined);
       go(stops[Math.min(Math.max(index + step, 0), stops.length - 1)]);
     };
     // Once a section is gone, the keys go on from the next one, or from what was before it.
     const onSection = sectionKeys(controller, (id) => {
       const at = indexOf(id, undefined);
       go(
-        stops.slice(at + 1).find(({ kind }) => kind === "section") ??
+        stops.slice(at + 1).find(({ kind }) => kind === "heading") ??
           stops[at - 1],
       );
     });
     // A key is for the section whose heading has the focus, or else for a task.
-    const orSection =
-      (work: (id: string) => void, forTask: () => void) => (): void => {
-        const id = focusedSection();
-        if (id === null) {
+    const orHeading =
+      (work: (key: string) => void, forTask: () => void) => (): void => {
+        const key = focusedHeading();
+        if (key === null) {
           forTask();
         } else {
-          work(id);
+          work(key);
         }
       };
+    const groupOf = (key: string): TaskGroup | undefined =>
+      stops
+        .flatMap((stop) => (stop.kind === "heading" ? [stop.group] : []))
+        .find((group) => group.key === key);
+    // Another heading has nothing to rename, move, or delete.
+    const orSection = (
+      work: (id: string) => void,
+      forTask: () => void,
+    ): (() => void) =>
+      orHeading((key) => {
+        const id = groupOf(key)?.sectionId ?? null;
+        if (id !== null) {
+          work(id);
+        }
+      }, forTask);
+    const setFolded = (group: TaskGroup, folded: boolean): void => {
+      controller.run(foldGroup(controller.context(), group, folded), null);
+    };
+    const toggleGroup = (key: string): void => {
+      const group = groupOf(key);
+      if (group !== undefined) {
+        setFolded(group, group.fold?.folded !== true);
+      }
+    };
+    // Hide or show what is under the heading or the task the keys are at.
+    const fold = (folded: boolean): void => {
+      const heading = groupOf(focusedHeading() ?? "");
+      if (heading !== undefined && pointing.taskId === null) {
+        setFolded(heading, folded);
+        return;
+      }
+      const task = focusedTask() ?? take();
+      const isParent = stops.some(
+        (stop) =>
+          stop.kind === "task" &&
+          stop.task.id === task?.id &&
+          stop.isParent === true,
+      );
+      if (task !== undefined && isParent) {
+        controller.run(foldTask(controller.context(), task.id, folded), null);
+      }
+    };
     const withSelected = (work: (task: Task) => void) => (): void => {
       const task = takeToChange();
       if (task !== undefined) {
@@ -1339,7 +1396,13 @@ function useKeyboard(deps: KeyboardDeps): Record<ShortcutAction, () => void> {
           move(-1);
         }
       },
-      open: orSection(onSection.fold, () => {
+      fold: () => {
+        fold(true);
+      },
+      unfold: () => {
+        fold(false);
+      },
+      open: orHeading(toggleGroup, () => {
         const task = focusedTask() ?? take();
         if (task === undefined) {
           return;

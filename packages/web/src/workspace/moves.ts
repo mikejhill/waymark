@@ -14,6 +14,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
+import { foldTask } from "./folding.js";
 import type { DropTarget, TaskGroup } from "./views.js";
 
 /** Tasks that are not under another of the tasks: the ones a move or delete acts on directly. */
@@ -278,7 +279,11 @@ export function indent(context: ActionContext, task: Task): Command[] {
   if (above === undefined) {
     return [];
   }
-  return placeAt(context, task, { ...spotOf(above), parentId: above.id }, null);
+  return [
+    ...placeAt(context, task, { ...spotOf(above), parentId: above.id }, null),
+    // It stays in sight.
+    ...foldTask(context, above.id, false),
+  ];
 }
 
 /** Commands lifting a sub-task out to sit right after its parent. */

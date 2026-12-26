@@ -18,15 +18,14 @@ import type { WorkspaceState } from "@waymark/sync";
 import {
   dropTasks,
   headingOf,
-  isFolded,
-  topCount,
   type ResolvedView,
   type TaskGroup,
   type TaskNode,
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
-import { SectionHeading, useSectionDrops } from "./section-heading.js";
+import { GroupHeading, useSectionDrops } from "./section-heading.js";
+import { isGroupShown } from "./section-keys.js";
 import { Shuffle } from "./shuffle.js";
 import { DRAG_TYPE, TaskRow } from "./task-row.js";
 
@@ -78,28 +77,6 @@ function beforeIdOf(event: DragEvent, group: TaskGroup): string | null {
   return next?.task.id ?? null;
 }
 
-/** A group's heading; a section's can be changed. */
-function GroupHeading(props: {
-  readonly group: TaskGroup;
-  readonly title: string | null;
-  readonly state: WorkspaceState;
-}): ReactElement | null {
-  const { group, title, state } = props;
-  if (title === null) {
-    return null;
-  }
-  const count = topCount(group);
-  const section = state.section.get(group.sectionId ?? "");
-  return section === undefined ? (
-    <h2 className="group-heading">
-      <span>{title}</span>
-      <span className="count">{String(count)}</span>
-    </h2>
-  ) : (
-    <SectionHeading section={section} count={count} state={state} />
-  );
-}
-
 /** What each kind of view says when it is empty. */
 const EMPTY: Readonly<Record<ViewRef["kind"], string>> = {
   builtin: "Nothing here yet.",
@@ -143,10 +120,10 @@ function draggable({ kind }: ViewRef): boolean {
 
 /** The tasks a group shows: none while it is folded, and on a board no sub-tasks. */
 function nodesShown(
-  { state, layout }: Pick<GroupsProps, "state" | "layout">,
+  layout: GroupsProps["layout"],
   group: TaskGroup,
 ): readonly TaskNode[] {
-  if (isFolded(state, group)) {
+  if (group.fold?.folded === true) {
     return [];
   }
   return layout === "board"
@@ -155,8 +132,13 @@ function nodesShown(
 }
 
 /** A group's classes: how it is laid out, whether it is folded, and where a drop would land. */
-function groupClass(board: boolean, folded: boolean, atEnd: boolean): string {
-  return `group${board ? " column" : ""}${folded ? " folded" : ""}${atEnd ? " drop-end" : ""}`;
+function groupClass(
+  board: boolean,
+  { within, projectId }: TaskGroup,
+  folded: boolean,
+  atEnd: boolean,
+): string {
+  return `group${board ? " column" : ""}${within === undefined ? "" : " within"}${projectId === undefined ? "" : " project"}${folded ? " folded" : ""}${atEnd ? " drop-end" : ""}`;
 }
 
 /** One group: its heading and its tasks, taking drops when it stands for something. */
@@ -176,8 +158,8 @@ function Group(
 ): ReactElement {
   const { group, title, hint } = props;
   const board = props.layout === "board";
-  const folded = isFolded(props.state, group);
-  const nodes = nodesShown(props, group);
+  const folded = group.fold?.folded === true;
+  const nodes = nodesShown(props.layout, group);
   const accepts = group.drop !== undefined;
   const dragProps = accepts
     ? {
@@ -215,25 +197,29 @@ function Group(
   const atEnd = hint?.groupKey === group.key && hint.beforeId === null;
   return (
     <section
-      className={groupClass(board, folded, atEnd)}
+      className={groupClass(board, group, folded, atEnd)}
       data-leg={group.key}
       data-section-group={group.sectionId ?? undefined}
       aria-label={title ?? props.view.title}
       {...dragProps}
     >
-      <GroupHeading group={group} title={title} state={props.state} />
+      {title === null ? null : (
+        <GroupHeading group={group} title={title} state={props.state} />
+      )}
       <ul className="tasks">
         {nodes.map((node) => (
           <TaskRow
             key={node.task.id}
             task={node.task}
             depth={board ? 0 : node.depth}
+            isParent={!board && node.isParent === true}
             state={props.state}
             today={props.today}
             selected={node.task.id === props.selectedId}
             marked={props.marked.has(node.task.id)}
             showProject={
-              !isOneProject(props.viewRef) && group.drop?.kind !== "project"
+              !isOneProject(props.viewRef) &&
+              (group.projectId ?? group.within) === undefined
             }
             trashed={props.viewRef.kind === "trash"}
             dropBefore={
@@ -306,11 +292,8 @@ export function Groups(props: GroupsProps): ReactElement {
           : `Moved ${String(tasks.length)} tasks`,
       );
     };
-  const groups = view.groups.filter(
-    (group) =>
-      group.nodes.length > 0 ||
-      group.sectionId !== null ||
-      props.layout === "board",
+  const groups = view.groups.filter((group) =>
+    isGroupShown(group, props.layout),
   );
   const shown = groups.map((group) => (
     <Group
@@ -357,10 +340,11 @@ export function Groups(props: GroupsProps): ReactElement {
   );
 }
 
-/** How many groups come before the line: new tasks go to no section, and are not completed. */
+/** How many groups come before the line: new tasks go to no section of the project shown, and are not completed. */
 function endOfLoose(groups: readonly TaskGroup[]): number {
   const at = groups.findIndex(
-    (group) => group.sectionId !== null || group.key === "completed",
+    ({ key, sectionId, within }) =>
+      (sectionId !== null && within === undefined) || key === "completed",
   );
   return at === -1 ? groups.length : at;
 }

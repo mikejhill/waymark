@@ -13,9 +13,10 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController } from "./controller.js";
+import { FoldMark } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import type { PlaceItem } from "./place-drops.js";
-import { FoldMark, NavLink, type PlacesProps } from "./place-lists.js";
+import { NavLink, type PlacesProps } from "./place-lists.js";
 
 /** A button that folds or unfolds a team or folder. */
 function Fold(props: {

@@ -1295,6 +1295,10 @@ code.query-chip {
   margin-top: calc(var(--space-4) * -1);
 }
 
+.group.folded + .add-line {
+  margin-top: 0;
+}
+
 /* A button where a line will be, so its words start where a task's would. */
 button.quiet.add-button {
   justify-content: flex-start;
@@ -1896,7 +1900,37 @@ button.capture-add {
   inset-inline-end: -7px;
 }
 
-.group[data-leg="overdue"] .group-heading > span:first-child {
+/* A section inside a project, on a page with several, is lighter than the project it is in. */
+.group.within .group-heading {
+  border-bottom-width: 1px;
+  font-size: var(--type-small);
+  color: var(--ink-2);
+}
+
+a.group-name {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.group-name:hover {
+  text-decoration: underline;
+}
+
+/* The mark that hides sub-tasks ends the row, clear of what the title is pressed for. */
+.icon-button.task-fold {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  /* On the axis of the menus of the headings. */
+  margin: 0 -12px 0 0;
+  color: var(--ink-2);
+}
+
+.task-fold .fold-mark {
+  margin: 0;
+}
+
+.group[data-leg="overdue"] .group-heading > .group-name {
   color: var(--overdue);
 }
 
@@ -4606,6 +4640,12 @@ button.reaction[aria-pressed="true"] {
     width: 32px;
     min-height: 40px;
     margin-inline: -7px -5px;
+  }
+
+  .icon-button.task-fold {
+    width: 44px;
+    min-height: 40px;
+    margin: -8px -17px -8px 0;
   }
 
   .grip {

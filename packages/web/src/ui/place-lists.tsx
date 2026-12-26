@@ -27,7 +27,7 @@ import {
   type ViewRef,
 } from "../workspace/index.js";
 import { useController, type Controller } from "./controller.js";
-import { Icon } from "./icons.js";
+import { FoldMark, Icon } from "./icons.js";
 import { InlineInput } from "./inline-input.js";
 import { NewFilter } from "./new-filter.js";
 import type { PlaceItem } from "./place-drops.js";
@@ -90,16 +90,6 @@ export function NavLink(props: NavLinkProps): ReactElement {
         {count === 0 ? null : <span className="count">{String(count)}</span>}
       </a>
     </li>
-  );
-}
-
-/** The mark that says whether what is under a heading shows. */
-export function FoldMark(props: { readonly folded: boolean }): ReactElement {
-  return (
-    <span
-      className={`fold-mark${props.folded ? " folded" : ""}`}
-      aria-hidden="true"
-    />
   );
 }
 

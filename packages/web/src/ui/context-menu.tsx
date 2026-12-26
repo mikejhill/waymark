@@ -55,8 +55,8 @@ const CLICK_FOLLOWS_MS = 600;
 /** The place a row in a list of places is for, also from its buttons. */
 function placeAt(element: Element): Target | null {
   const link = element
-    .closest(".place-row, .team-heading")
-    ?.querySelector(":scope > a");
+    .closest(".place-row, .team-heading, .group-heading, .table-group")
+    ?.querySelector(":scope > a, th > a");
   return link === null || link === undefined
     ? null
     : {

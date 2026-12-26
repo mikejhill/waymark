@@ -250,19 +250,6 @@ function taskText(
   );
 }
 
-/** The tasks as they are when no one has folded their sub-tasks away. */
-function unfolded(state: WorkspaceState): WorkspaceState {
-  return {
-    ...state,
-    task: new Map(
-      [...state.task].map(([id, task]) => [
-        id,
-        task.collapsed ? { ...task, collapsed: false } : task,
-      ]),
-    ),
-  };
-}
-
 /**
  * What is in a project, in the order shown, numbered from 1. Sub-tasks that are folded away are
  * there too: what a text leaves out is deleted, so nothing may be left out of it unseen.
@@ -271,7 +258,7 @@ export function listEntries(
   ref: ViewRef,
   context: Pick<ActionContext, "state" | "now">,
 ): ListEntry[] {
-  const view = resolveView(unfolded(context.state), ref, context.now);
+  const view = resolveView(context.state, ref, context.now);
   const { projectId } = view.defaults;
   const contexts = [0, 1].map((depth) => rowContext(context, projectId, depth));
   const entries: ListEntry[] = [];

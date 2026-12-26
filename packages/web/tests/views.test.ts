@@ -90,7 +90,11 @@ describe("resolveView", () => {
     const ws = seeded();
     const ref = { kind: "builtin", id: "everything" } as const;
     const { groups, count } = resolveView(ws.state, ref, ws.now);
-    expect(groups.map(({ title }) => title)).toEqual(["Inbox", "Home"]);
+    expect(groups.map(({ title }) => title)).toEqual([
+      "Inbox",
+      "Home",
+      "Garden",
+    ]);
     expect(count).toBe(
       [...ws.state.task.values()].filter((task) => task.completedAt === null)
         .length,
@@ -130,30 +134,6 @@ describe("resolveView", () => {
     expect(view.groups.map(topCount)).toEqual([1, 1]);
     expect(view.count).toBe(2);
     expect(view.query).toBe("#Home");
-  });
-
-  it("hides sub-tasks of a collapsed parent", () => {
-    const ws = seeded();
-    const parent = ws.task("Weed beds");
-    ws.run(
-      addTask(ws.context(), ws.draft("Buy seeds"), NO_DEFAULTS, {
-        parentId: parent.id,
-      }),
-    );
-    ws.run([
-      {
-        id: "x",
-        type: "update",
-        at: ws.now.toISOString(),
-        target: { kind: "task", id: parent.id, changes: { collapsed: true } },
-      },
-    ]);
-    const view = resolveView(
-      ws.state,
-      { kind: "project", id: ws.projectId("Home") },
-      ws.now,
-    );
-    expect(outline(view)[1]).toEqual(["Garden", ["Weed beds"]]);
   });
 
   it("names a missing project instead of failing", () => {

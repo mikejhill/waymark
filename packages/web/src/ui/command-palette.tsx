@@ -243,6 +243,29 @@ const MOVES = new Map([
   ["ArrowUp", -1],
 ]);
 
+const PAGES = new Map([
+  ["PageDown", 1],
+  ["PageUp", -1],
+]);
+
+/** The row a page further on or back from one, by what is in sight of the list; at an end, the last one there. */
+function pageFrom(list: HTMLElement | null, at: number, step: number): number {
+  const rows = [...(list?.querySelectorAll("li") ?? [])];
+  const from = rows[at];
+  if (list === null || from === undefined) {
+    return at;
+  }
+  const { top, height } = from.getBoundingClientRect();
+  // A row of the page before stays in sight.
+  const reach = Math.max(list.clientHeight - height, height);
+  const isWithin = (row: Element): boolean =>
+    Math.abs(row.getBoundingClientRect().top - top) <= reach;
+  // A heading between two rows can be as high as the list; then it is one row on.
+  return step === 1
+    ? Math.min(Math.max(rows.findLastIndex(isWithin), at + 1), rows.length - 1)
+    : Math.max(Math.min(rows.findIndex(isWithin), at - 1), 0);
+}
+
 /** The signs that keep the search to one kind, to press or to type. */
 function Scopes(props: {
   readonly typed: string;
@@ -322,11 +345,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       return;
     }
     const move = MOVES.get(event.key);
+    const page = PAGES.get(event.key);
     if (move !== undefined) {
       event.preventDefault();
       setActive(
         (current) => (current + move + rows.length) % Math.max(rows.length, 1),
       );
+    } else if (page !== undefined) {
+      event.preventDefault();
+      setActive((current) => pageFrom(list.current, current, page));
     } else if (event.key === "Enter") {
       event.preventDefault();
       run(rows[active]);

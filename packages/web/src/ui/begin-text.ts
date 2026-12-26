@@ -55,12 +55,16 @@ export function textToAdd(
   sectionId: string | null,
 ): UnfinishedText {
   const usual = targetOf(view, state);
+  const section = state.section.get(sectionId ?? "");
   return {
     kind: "add",
     list: view.title,
     text,
     viewRef,
-    target: sectionId === null ? usual : { ...usual, sectionId },
+    target:
+      section === undefined
+        ? usual
+        : { ...usual, projectId: section.projectId, sectionId },
     opened: state,
     openedAt: now,
   };
