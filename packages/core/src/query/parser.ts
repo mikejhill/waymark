@@ -163,7 +163,7 @@ export class TermParser {
     ["yesterday", -1],
   ]);
   static readonly #keyed =
-    /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*(.+)$/;
+    /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*\S/;
   static readonly #within = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
 
   readonly #context: DateContext;
