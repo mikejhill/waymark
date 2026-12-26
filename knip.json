@@ -6,7 +6,7 @@
       "project": ["scripts/**/*.ts", "*.{mjs,ts}"]
     },
     "packages/*": {
-      "entry": ["tests/**/*.test.{ts,tsx}"],
+      "entry": ["tests/**/*.{test,bench}.{ts,tsx}"],
       "project": ["{src,tests,e2e}/**/*.{ts,tsx}"]
     },
     "packages/server": {
@@ -14,7 +14,7 @@
         "src/{main,health,reset-password}.ts",
         "tests/**/*.test.{ts,tsx}"
       ],
-      "project": ["{src,tests}/**/*.ts"]
+      "project": ["{src,tests,scripts}/**/*.ts"]
     }
   }
 }

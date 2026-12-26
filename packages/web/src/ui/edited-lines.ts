@@ -58,9 +58,11 @@ export class EditedLines {
 
   /** Where the lines under a selection begin and end. */
   static #linesAt({ text, start, end }: Selected): readonly [number, number] {
-    const stop = text.indexOf("\n", end);
+    // A selection that ends in front of a line does not hold it.
+    const last = end > start && text[end - 1] === "\n" ? end - 1 : end;
+    const stop = text.indexOf("\n", last);
     return [
-      text.lastIndexOf("\n", start - 1) + 1,
+      start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1,
       stop === -1 ? text.length : stop,
     ];
   }
@@ -68,16 +70,29 @@ export class EditedLines {
   /** Indent the lines under the selection by one level, or outdent them. */
   static #indent(from: Selected, outdent: boolean): Selected {
     const { text, start, end } = from;
-    const [top] = EditedLines.#linesAt(from);
-    const changed = text
-      .slice(top, end)
-      .split("\n")
-      .map((line) => (outdent ? line.replace(/^ {1,2}|^\t/, "") : `  ${line}`))
-      .join("\n");
+    const [top, bottom] = EditedLines.#linesAt(from);
+    const lines = text.slice(top, bottom).split("\n");
+    const moved = lines.map((line) =>
+      outdent ? line.replace(/^ {1,2}|^\t/, "") : `  ${line}`,
+    );
+    // Where a place in the text goes: with its line, but not in front of it.
+    const placed = (at: number): number => {
+      let before = top;
+      let after = top;
+      for (const [index, line] of lines.entries()) {
+        const now = moved[index] ?? line;
+        if (at <= before + line.length) {
+          return after + Math.max(0, at - before + now.length - line.length);
+        }
+        before += line.length + 1;
+        after += now.length + 1;
+      }
+      return after + at - before;
+    };
     return {
-      text: text.slice(0, top) + changed + text.slice(end),
-      start: Math.max(top, start + (outdent ? -2 : 2)),
-      end: Math.max(top, top + changed.length),
+      text: text.slice(0, top) + moved.join("\n") + text.slice(bottom),
+      start: placed(start),
+      end: placed(end),
     };
   }
 

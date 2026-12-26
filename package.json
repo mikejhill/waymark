@@ -26,6 +26,8 @@
     "boundaries": "pnpm -r run boundaries",
     "unused": "node --conditions=@waymark/source node_modules/knip/bin/knip.js",
     "test": "pnpm -r run test",
+    "test:performance": "pnpm -r run test:performance",
+    "test:load": "pnpm --filter @waymark/server run test:load",
     "dev:check": "node scripts/check-dev.ts",
     "e2e": "pnpm --filter @waymark/web run e2e",
     "mutation": "pnpm --filter @waymark/core --filter @waymark/sync --workspace-concurrency 1 run mutation && node scripts/mutation-score.ts",
