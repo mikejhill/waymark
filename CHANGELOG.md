@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/mikejhill/waymark/compare/v1.10.0...v1.11.0) (2026-12-26)
+
+
+### Features
+
+* fold headings and sub-tasks with the arrows ([#101](https://github.com/mikejhill/waymark/issues/101)) ([0c4c612](https://github.com/mikejhill/waymark/commit/0c4c6125d2df189ba48f8bf6fd461c3d0ffcd0f3))
+
 ## [1.10.0](https://github.com/mikejhill/waymark/compare/v1.9.0...v1.10.0) (2026-12-26)
 
 
