@@ -8,7 +8,7 @@ import {
   OfflineError,
   type SessionInfo,
   type SessionUser,
-} from "../src/sync/index.js";
+} from "../src/sync/index.ts";
 
 const SAM: SessionUser = { id: "u1", name: "Sam", owner: true };
 const ANA: SessionUser = { id: "u2", name: "Ana", owner: false };
@@ -85,19 +85,19 @@ describe("opening Waymark", () => {
   it("remembers who the server says is signed in", async () => {
     const memory = memoryOf(null);
     const server = new Server(session(SAM));
-    expect((await findSession(server, memory)).user).toEqual(SAM);
-    expect(memory.read()).toEqual(SAM);
+    expect((await findSession(server, memory)).user).toStrictEqual(SAM);
+    expect(memory.read()).toStrictEqual(SAM);
     expect(server.resumed).toBeNull();
   });
 
   it("goes on as whoever was signed in when the server is out of reach", async () => {
     const server = new Server(null);
-    expect(await findSession(server, memoryOf(SAM))).toEqual({
+    expect(await findSession(server, memoryOf(SAM))).toStrictEqual({
       setupRequired: false,
       resetsByEmail: false,
       user: SAM,
     });
-    expect(server.resumed).toEqual(SAM);
+    expect(server.resumed).toStrictEqual(SAM);
   });
 
   it("needs the server once the session would have ended", async () => {
@@ -112,11 +112,11 @@ describe("opening Waymark", () => {
     const server = new Server(null);
     const found = findSession(server, memory);
     memory.keep(session(ANA));
-    expect((await found).user).toEqual(ANA);
-    expect(server.resumed).toEqual(ANA);
+    expect((await found).user).toStrictEqual(ANA);
+    expect(server.resumed).toStrictEqual(ANA);
     // The tab that Sam had open hears that Sam is signed out.
     memory.forget(SAM);
-    expect(memory.read()).toEqual(ANA);
+    expect(memory.read()).toStrictEqual(ANA);
     memory.forget(ANA);
     expect(memory.read()).toBeNull();
   });
@@ -125,13 +125,13 @@ describe("opening Waymark", () => {
     const memory = memoryOf(SAM);
     const answers = [session(SAM), session(ANA)];
     const server = {
-      session: () => Promise.resolve(answers.shift() ?? session(null)),
+      session: async () => Promise.resolve(answers.shift() ?? session(null)),
       resume: () => undefined,
     };
     const found = findSession(server, memory);
     memory.keep(session(ANA));
-    expect((await found).user).toEqual(ANA);
-    expect(memory.read()).toEqual(ANA);
+    expect((await found).user).toStrictEqual(ANA);
+    expect(memory.read()).toStrictEqual(ANA);
   });
 
   it("needs the server when nobody was", async () => {

@@ -6,5 +6,5 @@ export {
   nextOccurrence,
   type Advance,
   type Completion,
-} from "./engine.js";
-export type { Frequency, NthWeekday, RecurrenceRule } from "./rule.js";
+} from "./engine.ts";
+export type { Frequency, NthWeekday, RecurrenceRule } from "./rule.ts";

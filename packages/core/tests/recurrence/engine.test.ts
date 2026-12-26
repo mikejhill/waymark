@@ -12,7 +12,7 @@ import {
   type Completion,
   type PlainDate,
   type RecurrenceRule,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 /** A rule with defaults for every field. */
 function rule(overrides: Partial<RecurrenceRule>): RecurrenceRule {
@@ -106,7 +106,7 @@ describe("advancing on completion", () => {
 
   it("moves a schedule-based task to its next occurrence", () => {
     const result = advance(rule({}), today, null, done, formatIsoDate);
-    expect(result?.date).toEqual(parseIsoDate("2026-12-18"));
+    expect(result?.date).toStrictEqual(parseIsoDate("2026-12-18"));
   });
 
   it("skips occurrences that are already past for overdue tasks", () => {
@@ -117,7 +117,7 @@ describe("advancing on completion", () => {
       done,
       formatIsoDate,
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       date: parseIsoDate("2026-12-18"),
       time: 540,
       anchor: "2026-12-17",
@@ -132,7 +132,7 @@ describe("advancing on completion", () => {
       done,
       formatIsoDate,
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       date: parseIsoDate("2026-12-20"),
       time: null,
       anchor: "2026-12-17",
@@ -147,7 +147,7 @@ describe("advancing on completion", () => {
       doneAt("2026-12-17", "21:30"),
       formatIsoDate,
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       date: parseIsoDate("2026-12-18"),
       time: 120,
       anchor: "2026-12-17",
@@ -177,7 +177,7 @@ describe("advancing on completion", () => {
       doneAt("2026-12-17", "11:15"),
       formatIsoDate,
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       date: today,
       time: 12 * 60,
       anchor: "2026-12-17",
@@ -192,7 +192,7 @@ describe("advancing on completion", () => {
       doneAt("2026-12-17", "12:00"),
       formatIsoDate,
     );
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       date: today,
       time: 14 * 60,
       anchor: "2026-12-17",

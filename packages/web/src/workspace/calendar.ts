@@ -23,9 +23,9 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { tasksOf } from "./arrange.js";
-import type { DateText } from "./date-text.js";
-import type { ResolvedView, ViewRef } from "./views.js";
+import { tasksOf } from "./arrange.ts";
+import type { DateText } from "./date-text.ts";
+import type { ResolvedView, ViewRef } from "./views.ts";
 
 /** How much time one calendar page covers. */
 export type CalendarSpan = "day" | "week" | "month";
@@ -34,10 +34,10 @@ export type CalendarSpan = "day" | "week" | "month";
 export const DAY_MINUTES = 24 * 60;
 
 /** How long a timed task without a duration is drawn. */
-export const DEFAULT_BLOCK_MINUTES = 30;
+const DEFAULT_BLOCK_MINUTES = 30;
 
 /** Dragging moves and sizes tasks in steps of this many minutes. */
-export const SNAP_MINUTES = 15;
+const SNAP_MINUTES = 15;
 
 /** A timed task on a day, beside the ones it overlaps. */
 export interface CalendarBlock {
@@ -121,7 +121,7 @@ export function pageTitle(
 }
 
 /** Place timed tasks in lanes, so ones that overlap sit side by side. */
-export function layOut(tasks: readonly Task[]): CalendarBlock[] {
+function layOut(tasks: readonly Task[]): CalendarBlock[] {
   const spans = tasks
     .flatMap((task) => {
       const time = task.due?.time ?? null;

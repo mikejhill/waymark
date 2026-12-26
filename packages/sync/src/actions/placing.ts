@@ -2,8 +2,8 @@
 
 import { compareKeys, keysBetween, type Task } from "@waymark/core";
 
-import type { Command } from "../commands.js";
-import { updateTask, type ActionContext } from "./actions.js";
+import type { Command } from "../commands.ts";
+import { updateTask, type ActionContext } from "./actions.ts";
 
 /** Where a task sits among its siblings. */
 export interface Spot {

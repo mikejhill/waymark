@@ -2,12 +2,11 @@
 
 import { randomUUID } from "node:crypto";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
-import type { SessionRecord, SqliteStore } from "../store/index.js";
-
-import type { Place } from "./place.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
+import type { SessionRecord, SqliteStore } from "../store/index.ts";
+import type { Place } from "./place.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SESSION_MS = 30 * DAY_MS;

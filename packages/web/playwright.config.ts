@@ -42,7 +42,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "tsx --conditions=@waymark/source e2e/serve.ts",
+      command: "node --conditions=@waymark/source e2e/serve.ts",
       url: `https://127.0.0.1:${String(port)}/api/health`,
       ignoreHTTPSErrors: true,
       env: { WAYMARK_E2E_PORT: String(port) },
@@ -50,7 +50,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: "tsx --conditions=@waymark/source e2e/serve.ts",
+      command: "node --conditions=@waymark/source e2e/serve.ts",
       url: `http://127.0.0.1:${String(plainPort)}/api/health`,
       env: { WAYMARK_E2E_PORT: String(plainPort), WAYMARK_PLAIN_HTTP: "true" },
       reuseExistingServer: false,

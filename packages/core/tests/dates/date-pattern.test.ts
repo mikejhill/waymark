@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { DatePattern, parseTaskLine, plainDate } from "../../src/index.js";
-import { lineContext } from "../context.js";
+import { DatePattern, parseTaskLine, plainDate } from "../../src/index.ts";
+import { lineContext } from "../context.ts";
 
 const DAY = plainDate(2027, 1, 5);
 

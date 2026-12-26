@@ -11,4 +11,4 @@ export {
   type Progress,
   type ProgressPlan,
   type Streak,
-} from "./progress.js";
+} from "./progress.ts";

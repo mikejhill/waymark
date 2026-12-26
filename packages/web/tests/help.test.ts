@@ -1,15 +1,14 @@
 /** @file Tests that Help tells the truth: every example does what the text beside it says. */
 
-import { describe, expect, it } from "vitest";
-
 import { FILTER_WORDS, parseQuery, parseTaskLine } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   FILTER_GUIDE,
   lineContextFor,
   TASK_SYNTAX,
-} from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 const ws = new Workspace();
 const context = {
@@ -43,7 +42,7 @@ describe("Help", () => {
   });
 
   it("leaves out no word that filters know", () => {
-    expect(written).toEqual(expect.arrayContaining([...FILTER_WORDS]));
+    expect(written).toStrictEqual(expect.arrayContaining([...FILTER_WORDS]));
   });
 
   it.each(

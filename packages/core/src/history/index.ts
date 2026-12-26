@@ -9,4 +9,4 @@ export {
   type ActivityKind,
   type HistoryFilter,
   type HistoryPage,
-} from "./activity.js";
+} from "./activity.ts";

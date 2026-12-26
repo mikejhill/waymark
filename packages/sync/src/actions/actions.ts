@@ -14,11 +14,11 @@ import {
   type TaskDraft,
 } from "@waymark/core";
 
-import { occurrenceOf, type Command, type UpdateTarget } from "../commands.js";
-import { inboxOf, type EntityKind, type WorkspaceState } from "../state.js";
-import { localDate } from "./context.js";
-import { keyAfterLast, live, projectNamed } from "./entities.js";
-import { assigneeIn } from "./people.js";
+import { occurrenceOf, type Command, type UpdateTarget } from "../commands.ts";
+import { inboxOf, type EntityKind, type WorkspaceState } from "../state.ts";
+import { localDate } from "./context.ts";
+import { keyAfterLast, live, projectNamed } from "./entities.ts";
+import { assigneeIn } from "./people.ts";
 
 /** What every command builder needs. */
 export interface ActionContext {

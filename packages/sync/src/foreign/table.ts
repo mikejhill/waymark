@@ -15,8 +15,8 @@ import {
   type ForeignFile,
   type ForeignList,
   type ForeignTask,
-} from "./list.js";
-import { readDue, readReminders, zoneNamed } from "./when.js";
+} from "./list.ts";
+import { readDue, readReminders, zoneNamed } from "./when.ts";
 
 /** The columns of a table, with the names apps give them; the first that is there counts. */
 const COLUMNS = {

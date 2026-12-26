@@ -4,10 +4,10 @@ import { randomUUID } from "node:crypto";
 
 import type { Attachment } from "@waymark/core";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { FileRecord, SqliteStore } from "../store/index.js";
-import type { BlobStore } from "./blob-store.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { FileRecord, SqliteStore } from "../store/index.ts";
+import type { BlobStore } from "./blob-store.ts";
 
 /** The largest file one upload may carry. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;

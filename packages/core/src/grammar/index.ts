@@ -7,7 +7,7 @@ export {
   type DateContext,
   type DateTimeValue,
   type TimeValue,
-} from "./date-phrase.js";
+} from "./date-phrase.ts";
 export {
   escapeTitle,
   formatDateText,
@@ -19,8 +19,8 @@ export {
   recurrencePhrase,
   type DateWording,
   type LineFields,
-} from "./format.js";
-export { parseRecurrence, type RecurrenceValue } from "./recurrence-phrase.js";
+} from "./format.ts";
+export { parseRecurrence, type RecurrenceValue } from "./recurrence-phrase.ts";
 export {
   parseTaskLine,
   type LineContext,
@@ -28,7 +28,7 @@ export {
   type NameContext,
   type TaskDraft,
   type TokenKind,
-} from "./task-line.js";
+} from "./task-line.ts";
 export {
   offsetsAfterEdit,
   suggestionsAt,
@@ -36,5 +36,5 @@ export {
   type LineEdit,
   type SuggestedKind,
   type Suggestions,
-} from "./suggest.js";
-export { splitWords, type Match, type Word } from "./words.js";
+} from "./suggest.ts";
+export { splitWords, type Match, type Word } from "./words.ts";

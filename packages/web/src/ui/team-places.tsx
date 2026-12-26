@@ -1,8 +1,7 @@
 /** @file What belongs to a team, listed in the sidebar. */
 
-import type { ReactElement } from "react";
-
 import type { Project, Team } from "@waymark/core";
+import type { ReactElement } from "react";
 
 import {
   addProject,
@@ -11,12 +10,12 @@ import {
   mayEdit,
   toggleFold,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { FoldMark } from "./icons.js";
-import { InlineInput } from "./inline-input.js";
-import type { PlaceItem } from "./place-drops.js";
-import { NavLink, type PlacesProps } from "./place-lists.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { FoldMark } from "./icons.tsx";
+import { InlineInput } from "./inline-input.tsx";
+import type { PlaceItem } from "./place-drops.ts";
+import { NavLink, type PlacesProps } from "./place-lists.tsx";
 
 /** A button that folds or unfolds a team or folder. */
 function Fold(props: {

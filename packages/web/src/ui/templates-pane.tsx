@@ -1,9 +1,8 @@
 /** @file The Templates screen: start a project from one, and write, change, or share your own. */
 
-import { useState, type ReactElement } from "react";
-
 import type { Template, TemplateRow } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
+import { useState, type ReactElement } from "react";
 
 import {
   addTemplate,
@@ -19,11 +18,11 @@ import {
   templateText,
   trash,
   usualStart,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { InlineInput } from "./inline-input.js";
-import { OfferSelect } from "./team-actions.js";
-import { TextEditor } from "./text-editor.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
+import { OfferSelect } from "./team-actions.tsx";
+import { TextEditor } from "./text-editor.tsx";
 
 /** Run commands unless the server would turn them down; then say why. */
 function runIfValid(

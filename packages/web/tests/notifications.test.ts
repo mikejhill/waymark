@@ -1,13 +1,12 @@
 /** @file Tests for reading, snoozing, and scheduling around notifications. */
 
-import { describe, expect, it } from "vitest";
-
 import {
   autoReminderOf,
   emailOf,
   mutedNewsOf,
   timeZoneOf,
 } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
 import {
   addTask,
@@ -24,8 +23,8 @@ import {
   snoozeUntil,
   trash,
   unreadNotifications,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 
 const MINUTE = 60_000;
 
@@ -61,7 +60,7 @@ function titles(list: readonly { readonly title: string }[]): string[] {
 
 describe("notification list", () => {
   it("shows the newest first", () => {
-    expect(titles(shownNotifications(workspace().state))).toEqual([
+    expect(titles(shownNotifications(workspace().state))).toStrictEqual([
       "Late",
       "Early",
     ]);
@@ -70,7 +69,7 @@ describe("notification list", () => {
   it("keeps read notifications but stops counting them", () => {
     const ws = workspace();
     ws.run(markRead(ws.context(), unreadNotifications(ws.state).slice(0, 1)));
-    expect(titles(unreadNotifications(ws.state))).toEqual(["Early"]);
+    expect(titles(unreadNotifications(ws.state))).toStrictEqual(["Early"]);
     expect(shownNotifications(ws.state)).toHaveLength(2);
     expect(markRead(ws.context(), shownNotifications(ws.state))).toHaveLength(
       1,
@@ -84,9 +83,9 @@ describe("notification list", () => {
       const until = new Date(ws.now.getTime() + MINUTE);
       ws.run(snooze(ws.context(), late, until));
     }
-    expect(titles(shownNotifications(ws.state))).toEqual(["Early"]);
+    expect(titles(shownNotifications(ws.state))).toStrictEqual(["Early"]);
     ws.run(trash(ws.context(), "task", ws.task("Early").id));
-    expect(shownNotifications(ws.state)).toEqual([]);
+    expect(shownNotifications(ws.state)).toStrictEqual([]);
   });
 });
 
@@ -138,7 +137,7 @@ describe("the next reminder", () => {
     if (late !== undefined) {
       ws.run(snooze(ws.context(), late, until));
     }
-    expect(nextReminder(ws.state, now, MINUTE)).toEqual(until);
+    expect(nextReminder(ws.state, now, MINUTE)).toStrictEqual(until);
   });
 });
 
@@ -148,7 +147,7 @@ describe("the daily plan", () => {
     ws.run(setDailyPlan(ws.context(), "10:00"));
     const before = new Date("2026-12-17T09:30:00.000Z");
     const at = new Date("2026-12-17T10:00:00.000Z");
-    expect(nextReminder(ws.state, before, 60 * MINUTE)).toEqual(at);
+    expect(nextReminder(ws.state, before, 60 * MINUTE)).toStrictEqual(at);
     expect(nextReminder(ws.state, at, 60 * MINUTE)).toBeNull();
   });
 });
@@ -203,9 +202,9 @@ describe("news", () => {
       snoozedUntil: null,
     };
     ws.run([{ id: at, type: "put", target: { kind: "notification", value } }]);
-    expect(titles(shownNotifications(ws.state))).toEqual(["Trip"]);
+    expect(titles(shownNotifications(ws.state))).toStrictEqual(["Trip"]);
     ws.run(trash(ws.context(), "project", value.projectId));
-    expect(shownNotifications(ws.state)).toEqual([]);
+    expect(shownNotifications(ws.state)).toStrictEqual([]);
   });
 
   it("can be turned off and on by kind", () => {
@@ -213,6 +212,6 @@ describe("news", () => {
     ws.run(setNewsWanted(ws.context(), "assigned", false));
     ws.run(setNewsWanted(ws.context(), "completed", false));
     ws.run(setNewsWanted(ws.context(), "assigned", true));
-    expect([...mutedNewsOf(ws.state)]).toEqual(["completed"]);
+    expect([...mutedNewsOf(ws.state)]).toStrictEqual(["completed"]);
   });
 });

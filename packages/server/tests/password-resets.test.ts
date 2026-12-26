@@ -2,16 +2,15 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { resetFromHost, totp } from "../src/auth/index.js";
-import { PushService } from "../src/push/index.js";
-
+import { resetFromHost, totp } from "../src/auth/index.ts";
+import { PushService } from "../src/push/index.ts";
 import {
   harness,
   send,
   sessionCookie,
   signedIn,
   type Harness,
-} from "./harness.js";
+} from "./harness.ts";
 
 const PASSWORD = "correct horse battery";
 const NEXT = "seven violet anchors";
@@ -73,7 +72,7 @@ async function setAddress(
   const code = /^\d{6}/.exec(h.mailSender.sent.at(-1)?.subject ?? "")?.[0];
   expect(h.mailSender.sent.at(-1)?.to).toBe(address);
   const accepted = await send(h, "POST", `${path}/accept`, { code }, cookie);
-  expect(await accepted.json()).toEqual({ address });
+  expect(await accepted.json()).toStrictEqual({ address });
 }
 
 /** Ask for a link by email. */
@@ -96,7 +95,7 @@ describe("a link from the owner", () => {
     const token = await linkFor(h, owner, id);
     expect(h.alerts.at(-1)).toMatchObject({ userId: id });
     const named = await send(h, "POST", "/api/reset/check", { token });
-    expect(await named.json()).toEqual({ name: "Robin" });
+    expect(await named.json()).toStrictEqual({ name: "Robin" });
     expect(await reset(h, token, "short")).toBe(400);
     expect(await reset(h, token)).toBe(200);
     expect(await reset(h, token)).toBe(403);
@@ -270,7 +269,7 @@ describe("a link by email", () => {
     await setAddress(h, robin);
     h.mailSender.failure = new Error("down");
     await ask(h);
-    expect(h.store.passwordResets(id)).toEqual([]);
+    expect(h.store.passwordResets(id)).toStrictEqual([]);
     const events = h.store.securityEvents(id, 10).map(({ event }) => event);
     expect(events).not.toContain("resetSent");
     h.mailSender.failure = null;
@@ -431,7 +430,7 @@ describe("the command on the server", () => {
       text,
     )?.[1];
     expect(await reset(h, token ?? "")).toBe(200);
-    expect(h.alerts.slice(-2).map(({ title }) => title)).toEqual([
+    expect(h.alerts.slice(-2).map(({ title }) => title)).toStrictEqual([
       "Your Waymark password was reset",
       "Two-step sign-in is off for your Waymark account",
     ]);

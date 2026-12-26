@@ -8,7 +8,7 @@ import {
   type DayTally,
   type Progress,
   type ProgressPlan,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 /** A Friday. */
 const TODAY = plainDate(2026, 12, 18);
@@ -46,13 +46,13 @@ describe("today and this week", () => {
       ],
       TODAY,
     );
-    expect(days.at(-1)).toEqual({
+    expect(days.at(-1)).toStrictEqual({
       from: "2026-12-18",
       count: 3,
       goal: 2,
       rest: false,
     });
-    expect(weeks).toEqual([
+    expect(weeks).toStrictEqual([
       { from: "2026-12-14", count: 4, goal: 5, rest: false },
     ]);
   });
@@ -61,7 +61,7 @@ describe("today and this week", () => {
     const { days, weeks, dayStreak } = progress({});
     expect(days).toHaveLength(5);
     expect(weeks).toHaveLength(1);
-    expect(dayStreak).toEqual({ current: 0, best: 0 });
+    expect(dayStreak).toStrictEqual({ current: 0, best: 0 });
   });
 });
 
@@ -73,7 +73,7 @@ describe("day streaks", () => {
     ["pass over days off", { 11: 2, 14: 2, 15: 2, 16: 2, 17: 2 }, 5, 5],
     ["count a day off that was used", { 11: 2, 12: 2, 14: 2 }, 0, 3],
   ])("%s", (_name, counts, current, best) => {
-    expect(progress(counts).dayStreak).toEqual({ current, best });
+    expect(progress(counts).dayStreak).toStrictEqual({ current, best });
   });
 
   it("pass over a break, also one that has not ended", () => {
@@ -109,7 +109,7 @@ describe("day streaks", () => {
 
 describe("week streaks", () => {
   it("count weeks in a row and wait for this one", () => {
-    expect(progress({ 2: 5, 9: 5, 14: 1 }).weekStreak).toEqual({
+    expect(progress({ 2: 5, 9: 5, 14: 1 }).weekStreak).toStrictEqual({
       current: 2,
       best: 2,
     });

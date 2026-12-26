@@ -1,7 +1,5 @@
 /** @file The progress screen: goals, streaks, and how far projects are, for people who turn it on. */
 
-import { useEffect, useState, type ReactElement } from "react";
-
 import {
   parseIsoDate,
   progressFor,
@@ -15,6 +13,7 @@ import {
   type ProgressSetting,
   type WorkspaceState,
 } from "@waymark/sync";
+import { useEffect, useState, type ReactElement } from "react";
 
 import {
   dateTextOf,
@@ -29,9 +28,9 @@ import {
   turnOffProgress,
   turnOnProgress,
   type ProjectProgress,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useSyncStatus } from "./workspace-store.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useSyncStatus } from "./workspace-store.ts";
 
 /** How much of the past the charts show. */
 const DAYS_SHOWN = 14;

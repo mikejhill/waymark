@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": [
+    "scripts",
+    "eslint-types.d.ts",
+    "*.config.mjs",
+    ".dependency-cruiser.mjs"
+  ]
+}

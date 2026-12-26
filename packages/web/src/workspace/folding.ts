@@ -7,9 +7,9 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { hashOf } from "./routes.js";
-import { setSetting } from "./settings.js";
-import { foldedParts } from "./sidebar-parts.js";
+import { hashOf } from "./routes.ts";
+import { setSetting } from "./settings.ts";
+import { foldedParts } from "./sidebar-parts.ts";
 import {
   headingOf,
   isRecord,
@@ -18,7 +18,7 @@ import {
   type TaskGroup,
   type TaskNode,
   type ViewRef,
-} from "./views.js";
+} from "./views.ts";
 
 /** Where it is kept that a group is folded: with its section or project, or by its name in a view. */
 type FoldPlace = NonNullable<TaskGroup["fold"]>["place"];

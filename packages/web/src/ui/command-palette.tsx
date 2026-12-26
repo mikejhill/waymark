@@ -1,5 +1,6 @@
 /** @file The search: find a task or place, or run a command, from one field (P5). */
 
+import type { WorkspaceState } from "@waymark/sync";
 import {
   Fragment,
   useEffect,
@@ -9,8 +10,6 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from "react";
-
-import type { WorkspaceState } from "@waymark/sync";
 
 import {
   find,
@@ -22,11 +21,11 @@ import {
   type FindCommand,
   type FoundGroup,
   type ViewRef,
-} from "../workspace/index.js";
-import { useFocusOnMount } from "./focus.js";
-import { Icon, type IconName } from "./icons.js";
-import { Overlay } from "./overlays.js";
-import { COMMAND_ICONS, iconOf } from "./place-icons.js";
+} from "../workspace/index.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Icon, type IconName } from "./icons.tsx";
+import { Overlay } from "./overlays.tsx";
+import { COMMAND_ICONS, iconOf } from "./place-icons.ts";
 
 /** What the search can do, by the names its commands have. */
 export type Commands = Readonly<Record<FindCommand, () => void>>;

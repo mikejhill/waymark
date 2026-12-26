@@ -3,7 +3,7 @@
 import { formatTaskLine, type LineContext, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import { assigneeName } from "./people.js";
+import { assigneeName } from "./people.ts";
 
 /** The full task line for a task, for editing as text (P8). */
 export function taskLineOf(

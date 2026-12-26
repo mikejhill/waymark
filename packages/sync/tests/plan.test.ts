@@ -1,11 +1,10 @@
 /** @file Tests for the daily plan: which tasks it holds, in what order, in which zone. */
 
+import type { Task } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import type { Task } from "@waymark/core";
-
-import { planFor, withChange, type WorkspaceState } from "../src/index.js";
-import { seeded, T0, T1, task } from "./fixtures.js";
+import { planFor, withChange, type WorkspaceState } from "../src/index.ts";
+import { seeded, T0, T1, task } from "./fixtures.ts";
 
 const NOON = new Date("2026-12-17T12:00:00.000Z");
 
@@ -45,8 +44,8 @@ describe("the daily plan", () => {
       ),
       NOON,
     );
-    expect(ids(plan.overdue)).toEqual(["old", "recent"]);
-    expect(ids(plan.today)).toEqual(["now"]);
+    expect(ids(plan.overdue)).toStrictEqual(["old", "recent"]);
+    expect(ids(plan.today)).toStrictEqual(["now"]);
   });
 
   it("puts timed tasks first, then sorts by priority and place", () => {
@@ -61,7 +60,7 @@ describe("the daily plan", () => {
       ),
       NOON,
     );
-    expect(ids(plan.today)).toEqual([
+    expect(ids(plan.today)).toStrictEqual([
       "morning",
       "evening",
       "urgent",
@@ -78,7 +77,7 @@ describe("the daily plan", () => {
       ),
       NOON,
     );
-    expect(ids(plan.today)).toEqual([]);
+    expect(ids(plan.today)).toStrictEqual([]);
   });
 
   it("uses the day in the account's time zone", () => {
@@ -95,6 +94,6 @@ describe("the daily plan", () => {
       entity,
     });
     const evening = new Date("2026-12-17T20:00:00.000Z");
-    expect(ids(planFor(state, evening).today)).toEqual(["t"]);
+    expect(ids(planFor(state, evening).today)).toStrictEqual(["t"]);
   });
 });

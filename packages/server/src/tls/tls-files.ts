@@ -15,14 +15,14 @@ import path from "node:path";
 
 import { AppError } from "@waymark/core";
 
-import type { Clock } from "../shared/clock.js";
-import type { TlsSettings } from "../shared/config.js";
+import type { Clock } from "../shared/clock.ts";
+import type { TlsSettings } from "../shared/config.ts";
 import {
   selfSigned,
   stillServes,
   whyNot,
   type KeyPair,
-} from "./certificate.js";
+} from "./certificate.ts";
 
 /** A made certificate is replaced when it has less than this left. */
 const RENEW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -123,10 +123,10 @@ export class TlsFiles {
         cert: readFileSync(this.certFile, "utf8"),
         key: readFileSync(this.#keyFile, "utf8"),
       };
-    } catch (cause) {
+    } catch (error) {
       throw new TlsError(
         `Cannot read the certificate ${this.certFile} and its key`,
-        { cause },
+        { cause: error },
       );
     }
   }
@@ -152,9 +152,11 @@ function inTurn<T>(dir: string, action: () => T): T {
     try {
       mkdirSync(turn);
       break;
-    } catch (cause) {
+    } catch (error) {
       if (Date.now() - start > 2 * LEFT_BEHIND_MS) {
-        throw new TlsError(`Cannot write a certificate to ${dir}`, { cause });
+        throw new TlsError(`Cannot write a certificate to ${dir}`, {
+          cause: error,
+        });
       }
       if (ageOf(turn) > LEFT_BEHIND_MS) {
         rmSync(turn, { recursive: true, force: true });

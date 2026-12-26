@@ -17,8 +17,8 @@ import {
   trash,
   trashOf,
   type ThingKind,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 
 /** A project with a section and tasks, one of them below another. */
 function garden(): Workspace {
@@ -78,13 +78,13 @@ describe("the trash", () => {
   it("lists a project once, with the tasks that went along", () => {
     const ws = garden();
     discard(ws, "project", ws.projectId("Garden"));
-    expect(listed(ws)).toEqual({
+    expect(listed(ws)).toStrictEqual({
       things: [["Project", "Garden", null, ["Rake", "Weed"]]],
       tasks: [],
     });
     expect(resolveView(ws.state, { kind: "trash" }, ws.now).count).toBe(1);
     ws.run(restore(ws.context(), "project", ws.projectId("Garden")));
-    expect(listed(ws)).toEqual({ things: [], tasks: [] });
+    expect(listed(ws)).toStrictEqual({ things: [], tasks: [] });
   });
 
   it("keeps apart what was deleted at another time, newest first", () => {
@@ -92,7 +92,7 @@ describe("the trash", () => {
     discard(ws, "task", ws.task("Rake").id);
     discard(ws, "section", sectionOf(ws));
     discard(ws, "project", ws.projectId("Garden"));
-    expect(listed(ws)).toEqual({
+    expect(listed(ws)).toStrictEqual({
       things: [
         ["Project", "Garden", null, []],
         ["Section", "Beds", "Garden", ["Weed"]],
@@ -101,7 +101,7 @@ describe("the trash", () => {
     });
     ws.run(restore(ws.context(), "section", sectionOf(ws)));
     // The project comes back too, for the section to be seen.
-    expect(listed(ws)).toEqual({ things: [], tasks: ["Rake"] });
+    expect(listed(ws)).toStrictEqual({ things: [], tasks: ["Rake"] });
   });
 
   it("shows sub-tasks below the task they were deleted with", () => {
@@ -116,7 +116,7 @@ describe("the trash", () => {
       }),
     };
     discard(ws, "task", parent.id);
-    expect(listed(ws).tasks).toEqual(["Rake", "  Leaves"]);
+    expect(listed(ws).tasks).toStrictEqual(["Rake", "  Leaves"]);
   });
 
   it("lists labels and comments, but not a comment whose task is gone", () => {
@@ -132,7 +132,7 @@ describe("the trash", () => {
       ["Label", "mud", null, []],
       ["Comment", "Wet", "Rake", []],
     ];
-    expect(new Set(listed(ws).things)).toEqual(new Set(things));
+    expect(new Set(listed(ws).things)).toStrictEqual(new Set(things));
     ws.run(
       trash(
         { ...ws.context(), now: new Date(ws.now.getTime() + 60_000) },
@@ -140,7 +140,7 @@ describe("the trash", () => {
         taskId,
       ),
     );
-    expect(listed(ws)).toEqual({ things: [things[0]], tasks: ["Rake"] });
+    expect(listed(ws)).toStrictEqual({ things: [things[0]], tasks: ["Rake"] });
   });
 
   it("brings back a team, and what is in it once the team is back", () => {
@@ -162,14 +162,14 @@ describe("the trash", () => {
     );
     discard(ws, "view", [...ws.state.view.keys()][0] ?? "");
     discard(ws, "template", [...ws.state.template.keys()][0] ?? "");
-    expect(names(ws)).toEqual(["Crew", "Soon", "Trip"]);
+    expect(names(ws)).toStrictEqual(["Crew", "Soon", "Trip"]);
     for (const { kind, id } of trashOf(ws.state).things) {
       ws.run(restore(ws.context(), kind, id));
     }
     expect(ws.state.project.get(ws.projectId("Maps"))?.deletedAt).toBeNull();
-    expect(names(ws)).toEqual(["Shelf"]);
+    expect(names(ws)).toStrictEqual(["Shelf"]);
     ws.run(restore(ws.context(), "folder", folderId));
-    expect(names(ws)).toEqual([]);
+    expect(names(ws)).toStrictEqual([]);
   });
 
   it("does not offer a label whose name another one has now", () => {
@@ -191,12 +191,12 @@ describe("the trash", () => {
     discard(ws, "section", sectionOf(ws));
     const offered = (): boolean[] =>
       trashOf(ws.state).things.map((thing) => thing.restorable);
-    expect(offered()).toEqual([true]);
+    expect(offered()).toStrictEqual([true]);
     ws.state = { ...ws.state, userId: "ana" };
     discard(ws, "project", ws.projectId("Trip"));
-    expect(offered()).toEqual([true, true]);
+    expect(offered()).toStrictEqual([true, true]);
     ws.state = { ...ws.state, userId: "sam" };
-    expect(offered()).toEqual([false, false]);
+    expect(offered()).toStrictEqual([false, false]);
   });
 
   it("offers a shared project only to its owner", () => {
@@ -204,8 +204,8 @@ describe("the trash", () => {
     discard(ws, "project", ws.projectId("Trip"));
     const restorable = (): boolean[] =>
       trashOf(ws.state).things.map((thing) => thing.restorable);
-    expect(restorable()).toEqual([true]);
+    expect(restorable()).toStrictEqual([true]);
     ws.state = { ...ws.state, userId: "sam" };
-    expect(restorable()).toEqual([false]);
+    expect(restorable()).toStrictEqual([false]);
   });
 });

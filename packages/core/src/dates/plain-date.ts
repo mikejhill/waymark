@@ -1,6 +1,6 @@
 /** @file Calendar dates without time zones, and the arithmetic the grammar and recurrence need. */
 
-import { ValidationError } from "../shared/errors.js";
+import { ValidationError } from "../shared/errors.ts";
 
 /** A calendar date with no time or time zone. Months and days count from 1. */
 export interface PlainDate {

@@ -1,10 +1,9 @@
 /** @file What would make a task match a query, for tasks that are dropped on a filter. */
 
-import type { Task } from "../model/index.js";
-
-import { matches } from "./evaluate.js";
-import type { QueryNode } from "./parser.js";
-import type { QueryContext, Wish } from "./terms.js";
+import type { Task } from "../model/index.ts";
+import { matches } from "./evaluate.ts";
+import type { QueryNode } from "./parser.ts";
+import type { QueryContext, Wish } from "./terms.ts";
 
 /** The most ways to keep for one expression, so that a long query does not multiply them. */
 const MAX_WAYS = 16;

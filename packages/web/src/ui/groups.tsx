@@ -4,6 +4,8 @@
  * day, a priority, a project, or a label.
  */
 
+import type { PlainDate, Task } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
 import {
   Fragment,
   useEffect,
@@ -12,9 +14,6 @@ import {
   type ReactElement,
 } from "react";
 
-import type { PlainDate, Task } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
-
 import {
   dropTasks,
   headingOf,
@@ -22,12 +21,12 @@ import {
   type TaskGroup,
   type TaskNode,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { GroupHeading, useSectionDrops } from "./section-heading.js";
-import { isGroupShown } from "./section-keys.js";
-import { Shuffle } from "./shuffle.js";
-import { DRAG_TYPE, TaskRow } from "./task-row.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { GroupHeading, useSectionDrops } from "./section-heading.tsx";
+import { isGroupShown } from "./section-keys.ts";
+import { Shuffle } from "./shuffle.tsx";
+import { DRAG_TYPE, TaskRow } from "./task-row.tsx";
 
 /** Group list settings. */
 export interface GroupsProps {

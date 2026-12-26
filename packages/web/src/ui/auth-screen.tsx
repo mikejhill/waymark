@@ -2,15 +2,14 @@
 
 import { useState, type ReactElement, type SyntheticEvent } from "react";
 
-import { useFocusOnMount } from "./focus.js";
-
-import { paletteOf } from "../workspace/index.js";
-import { Logo } from "./logo.js";
-import { PASSWORD_HINT, PasswordField } from "./password-field.js";
-import { readLook } from "./theme.js";
+import { paletteOf } from "../workspace/index.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Logo } from "./logo.tsx";
+import { PASSWORD_HINT, PasswordField } from "./password-field.tsx";
+import { readLook } from "./theme.ts";
 
 /** Setting up the server, joining by invite, or signing in. */
-export type AuthMode = "setup" | "join" | "signIn";
+type AuthMode = "setup" | "join" | "signIn";
 
 /** What the form says in each mode. */
 const WORDS: Readonly<

@@ -19,8 +19,8 @@ import {
   type DisplayOptions,
   type ResolvedView,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** Group titles with their task titles. */
 function outline(view: ResolvedView): [string | null, string[]][] {
@@ -66,13 +66,13 @@ describe("arrange", () => {
   it("keeps the view's own groups and order by default", () => {
     const ws = seeded();
     const ref: ViewRef = { kind: "builtin", id: "today" };
-    expect(outline(shown(ws, ref, {}))).toEqual(
+    expect(outline(shown(ws, ref, {}))).toStrictEqual(
       outline(resolveView(ws.state, ref, ws.now)),
     );
   });
 
   it("groups by date with overdue first and undated tasks last", () => {
-    expect(outline(shown(seeded(), ALL, { grouping: "date" }))).toEqual([
+    expect(outline(shown(seeded(), ALL, { grouping: "date" }))).toStrictEqual([
       ["Overdue", ["Pay bill"]],
       ["Today · Thurs, Dec 17", ["Call bank"]],
       ["Tomorrow · Fri, Dec 18", ["Buy paint"]],
@@ -85,18 +85,20 @@ describe("arrange", () => {
       outline(shown(seeded(), ALL, { grouping: "priority" })).map(
         ([title]) => title,
       ),
-    ).toEqual(["Priority 1", "Priority 2", "Priority 4"]);
+    ).toStrictEqual(["Priority 1", "Priority 2", "Priority 4"]);
   });
 
   it("groups by project with the Inbox first", () => {
-    expect(outline(shown(seeded(), ALL, { grouping: "project" }))).toEqual([
+    expect(
+      outline(shown(seeded(), ALL, { grouping: "project" })),
+    ).toStrictEqual([
       ["Inbox", ["Pay bill", "Call bank", "Someday idea"]],
       ["Home", ["Buy paint"]],
     ]);
   });
 
   it("lists a task under each of its labels, and unlabeled tasks last", () => {
-    expect(outline(shown(seeded(), ALL, { grouping: "label" }))).toEqual([
+    expect(outline(shown(seeded(), ALL, { grouping: "label" }))).toStrictEqual([
       ["@errands", ["Buy paint"]],
       ["@phone", ["Call bank", "Buy paint"]],
       ["No Label", ["Pay bill", "Someday idea"]],
@@ -111,7 +113,7 @@ describe("arrange", () => {
         grouping: "none",
       },
     );
-    expect(outline(view)).toEqual([[null, ["Pay bill", "Call bank"]]]);
+    expect(outline(view)).toStrictEqual([[null, ["Pay bill", "Call bank"]]]);
   });
 
   it("sorts by name, in either direction", () => {
@@ -119,13 +121,13 @@ describe("arrange", () => {
       shown(seeded(), ALL, { sorting: "name", descending }).groups.flatMap(
         (group) => group.nodes.map((node) => node.task.title),
       );
-    expect(names(false)).toEqual([
+    expect(names(false)).toStrictEqual([
       "Buy paint",
       "Call bank",
       "Pay bill",
       "Someday idea",
     ]);
-    expect(names(true)).toEqual([...names(false)].reverse());
+    expect(names(true)).toStrictEqual([...names(false)].reverse());
   });
 
   it("adds a Completed group, newest first, only when asked", () => {
@@ -133,10 +135,9 @@ describe("arrange", () => {
     ws.run(toggleComplete(ws.context(), ws.task("Someday idea")));
     const inbox: ViewRef = { kind: "builtin", id: "inbox" };
     expect(outline(shown(ws, inbox, {})).at(-1)?.[0]).not.toBe("Completed");
-    expect(outline(shown(ws, inbox, { showCompleted: true })).at(-1)).toEqual([
-      "Completed",
-      ["Someday idea"],
-    ]);
+    expect(
+      outline(shown(ws, inbox, { showCompleted: true })).at(-1),
+    ).toStrictEqual(["Completed", ["Someday idea"]]);
   });
 });
 
@@ -148,13 +149,17 @@ describe("completedFor", () => {
     const savedId = [...ws.state.view.keys()][0] ?? "";
     const titles = (ref: ViewRef): string[] =>
       completedFor(ws.state, ref, ws.now).map((task) => task.title);
-    expect(titles({ kind: "project", id: ws.projectId("Home") })).toEqual([
+    expect(titles({ kind: "project", id: ws.projectId("Home") })).toStrictEqual(
+      ["Buy paint"],
+    );
+    expect(titles({ kind: "label", name: "phone" })).toStrictEqual([
       "Buy paint",
     ]);
-    expect(titles({ kind: "label", name: "phone" })).toEqual(["Buy paint"]);
-    expect(titles({ kind: "saved", id: savedId })).toEqual(["Buy paint"]);
-    expect(titles({ kind: "builtin", id: "upcoming" })).toEqual(["Buy paint"]);
-    expect(titles({ kind: "trash" })).toEqual([]);
+    expect(titles({ kind: "saved", id: savedId })).toStrictEqual(["Buy paint"]);
+    expect(titles({ kind: "builtin", id: "upcoming" })).toStrictEqual([
+      "Buy paint",
+    ]);
+    expect(titles({ kind: "trash" })).toStrictEqual([]);
   });
 });
 
@@ -164,7 +169,9 @@ describe("Completed view", () => {
     ws.run(toggleComplete(ws.context(), ws.task("Call bank")));
     const view = resolveView(ws.state, { kind: "completed" }, ws.now);
     expect(view.title).toBe("Completed");
-    expect(outline(view)).toEqual([["Today · Thurs, Dec 17", ["Call bank"]]]);
+    expect(outline(view)).toStrictEqual([
+      ["Today · Thurs, Dec 17", ["Call bank"]],
+    ]);
   });
 });
 
@@ -188,7 +195,7 @@ describe("display settings", () => {
 
   it("saves options on first change and updates them after", () => {
     const ws = seeded();
-    expect(displayOf(ws.state, "today")).toEqual(DEFAULT_DISPLAY);
+    expect(displayOf(ws.state, "today")).toStrictEqual(DEFAULT_DISPLAY);
     const first = ws.run(
       setDisplay(ws.context(), "today", { grouping: "label" }),
     );
@@ -197,11 +204,11 @@ describe("display settings", () => {
       setDisplay(ws.context(), "today", { showCompleted: true }),
     );
     expect(second[0]?.type).toBe("update");
-    expect(displayOf(ws.state, "today")).toEqual({
+    expect(displayOf(ws.state, "today")).toStrictEqual({
       ...DEFAULT_DISPLAY,
       grouping: "label",
       showCompleted: true,
     });
-    expect(displayOf(ws.state, null)).toEqual(DEFAULT_DISPLAY);
+    expect(displayOf(ws.state, null)).toStrictEqual(DEFAULT_DISPLAY);
   });
 });

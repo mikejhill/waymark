@@ -2,8 +2,6 @@
 
 import { randomUUID } from "node:crypto";
 
-import { z } from "zod";
-
 import { formatIsoDate, keyBetween, type Notification } from "@waymark/core";
 import {
   applyCommand,
@@ -38,13 +36,13 @@ import {
   type EntityKind,
   type WorkspaceState,
 } from "@waymark/sync";
+import { z } from "zod";
 
-import type { Clock } from "../shared/clock.js";
-import type { EntityRow, SqliteStore } from "../store/index.js";
-
-import { activityFor, type ActivityDraft } from "./activity.js";
-import { changesFor, recipients } from "./fan-out.js";
-import { newsFor, type News } from "./news.js";
+import type { Clock } from "../shared/clock.ts";
+import type { EntityRow, SqliteStore } from "../store/index.ts";
+import { activityFor, type ActivityDraft } from "./activity.ts";
+import { changesFor, recipients } from "./fan-out.ts";
+import { newsFor, type News } from "./news.ts";
 
 /** The outcome of one command in a batch. */
 export interface CommandResult {

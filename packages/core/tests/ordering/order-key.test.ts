@@ -8,7 +8,7 @@ import {
   keysBetween,
   keyBetween,
   ValidationError,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 describe("ordering keys", () => {
   it("creates a first key with room on both sides", () => {
@@ -26,12 +26,12 @@ describe("ordering keys", () => {
     const keys = keysBetween(low, high, 1000);
     expect(new Set(keys).size).toBe(1000);
     const all = [low ?? "", ...keys, high ?? "zzzzzzzz"];
-    expect(all).toEqual(all.toSorted(compareKeys));
+    expect(all).toStrictEqual(all.toSorted(compareKeys));
     expect(Math.max(...keys.map((key) => key.length))).toBeLessThan(20);
   });
 
   it("gives no keys when none are asked for", () => {
-    expect(keysBetween("V", "W", 0)).toEqual([]);
+    expect(keysBetween("V", "W", 0)).toStrictEqual([]);
   });
 
   it("always finds a key strictly between two keys", () => {

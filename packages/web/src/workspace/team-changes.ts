@@ -12,8 +12,8 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { isOwner, mayEdit } from "./people.js";
-import { contentsOfTeam, folderOf, teamsOf } from "./teams.js";
+import { isOwner, mayEdit } from "./people.ts";
+import { contentsOfTeam, folderOf, teamsOf } from "./teams.ts";
 
 /** A place a project can go: no team, a team, or a folder in one. */
 export interface ProjectPlace {

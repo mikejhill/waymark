@@ -1,5 +1,6 @@
 /** @file Markdown drawn as elements: nothing in a text is ever used as HTML, so none of it can run (P5). */
 
+import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
 import {
   createContext,
   Fragment,
@@ -10,9 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
-
-import { boxCount } from "../workspace/index.js";
+import { boxCount } from "../workspace/index.ts";
 
 /** A text longer than this is shown as it is, so that a page of it cannot hold up the app. */
 const LONGEST = 50_000;

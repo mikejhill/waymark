@@ -1,7 +1,5 @@
 /** @file A task's fields, one to a row, each with a control of its own (P1, P4): where it belongs, then when it is planned. */
 
-import type { ReactElement, ReactNode } from "react";
-
 import {
   compareDates,
   formatTimeShort,
@@ -12,6 +10,7 @@ import {
   type Task,
 } from "@waymark/core";
 import { membersOf, type WorkspaceState } from "@waymark/sync";
+import type { ReactElement, ReactNode } from "react";
 
 import {
   assign,
@@ -32,15 +31,15 @@ import {
   updateTask,
   type DateText,
   type TaskField,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { DatePicker } from "./date-picker.js";
-import { useDates } from "./dates.js";
-import { Icon, type IconName } from "./icons.js";
-import { LabelPicker } from "./label-picker.js";
-import { Menu } from "./menu.js";
-import { PickList, type PickItem } from "./pick-list.js";
-import { ReminderPicker } from "./reminder-picker.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { DatePicker } from "./date-picker.tsx";
+import { useDates } from "./dates.ts";
+import { Icon, type IconName } from "./icons.tsx";
+import { LabelPicker } from "./label-picker.tsx";
+import { Menu } from "./menu.tsx";
+import { PickList, type PickItem } from "./pick-list.tsx";
+import { ReminderPicker } from "./reminder-picker.tsx";
 
 /** What every field needs. */
 export interface FieldProps {

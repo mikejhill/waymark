@@ -26,8 +26,8 @@ import {
   trash,
   viewKey,
   viewOf,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** The project with a name. */
 function projectNamed(ws: Workspace, name: string): Project {
@@ -107,12 +107,12 @@ describe("what a team holds", () => {
     ws.run(offerToTeam(ws.context(), "label", onlyLabel(ws).id, teamId));
     ws.run(offerToTeam(ws.context(), "view", viewId, teamId));
     const { loose, shelves, labels, views } = contentsOfTeam(ws.state, teamId);
-    expect(loose.map(({ name }) => name)).toEqual(["Maps"]);
-    expect(shelves.map((s) => s.projects.map(({ name }) => name))).toEqual([
-      ["Signs"],
-    ]);
-    expect(labels.map(({ name }) => name)).toEqual(["urgent"]);
-    expect(views.map(({ name }) => name)).toEqual(["Soon"]);
+    expect(loose.map(({ name }) => name)).toStrictEqual(["Maps"]);
+    expect(
+      shelves.map((s) => s.projects.map(({ name }) => name)),
+    ).toStrictEqual([["Signs"]]);
+    expect(labels.map(({ name }) => name)).toStrictEqual(["urgent"]);
+    expect(views.map(({ name }) => name)).toStrictEqual(["Soon"]);
   });
 
   it("shows the projects of a trashed folder as loose", () => {
@@ -120,8 +120,8 @@ describe("what a team holds", () => {
     const { teamId, folderId } = ids(ws);
     ws.run(trash(ws.context(), "folder", folderId));
     const { loose, shelves } = contentsOfTeam(ws.state, teamId);
-    expect(loose.map(({ name }) => name)).toEqual(["Maps", "Signs"]);
-    expect(shelves).toEqual([]);
+    expect(loose.map(({ name }) => name)).toStrictEqual(["Maps", "Signs"]);
+    expect(shelves).toStrictEqual([]);
     expect(placeOf(ws.state, projectNamed(ws, "Signs"))).toBe(teamId);
   });
 
@@ -149,7 +149,7 @@ describe("moving a project", () => {
     expect(projectNamed(ws, "Garden")).toMatchObject({ parentId: null });
     expect(
       contentsOfTeam(ws.state, teamId).loose.map(({ name }) => name),
-    ).toEqual(["Maps", "Home"]);
+    ).toStrictEqual(["Maps", "Home"]);
   });
 
   it.each<[Role, string, string[]]>([
@@ -161,7 +161,7 @@ describe("moving a project", () => {
     const ws = crew();
     joinAs(ws, role);
     const places = placesFor(ws.state, projectNamed(ws, name));
-    expect(places.map(({ label }) => label)).toEqual(labels);
+    expect(places.map(({ label }) => label)).toStrictEqual(labels);
   });
 });
 
@@ -181,14 +181,14 @@ describe("the team view", () => {
     });
     expect(
       view.groups.map(({ title, nodes }) => [title, nodes[0]?.task.title]),
-    ).toEqual([
+    ).toStrictEqual([
       ["Maps", "Draw"],
       ["Signs", "Paint"],
     ]);
     ws.run(toggleComplete(ws.context(), ws.task("Draw")));
     expect(
       completedFor(ws.state, ref, ws.now).map(({ title }) => title),
-    ).toEqual(["Draw"]);
+    ).toStrictEqual(["Draw"]);
   });
 
   it("has a query that finds the same tasks", () => {
@@ -198,13 +198,15 @@ describe("the team view", () => {
     }
     const ref = { kind: "query", query: 'team: "cr*"' } as const;
     const { groups } = resolveView(ws.state, ref, ws.now);
-    expect(groups[0]?.nodes.map(({ task }) => task.title)).toEqual(["Draw"]);
+    expect(groups[0]?.nodes.map(({ task }) => task.title)).toStrictEqual([
+      "Draw",
+    ]);
   });
 
   it("has an address and its own display options", () => {
     const ws = crew();
     const ref = { kind: "team", id: ids(ws).teamId } as const;
-    expect(viewOf(hashOf(ref))).toEqual(ref);
+    expect(viewOf(hashOf(ref))).toStrictEqual(ref);
     expect(viewKey(ws.state, ref)).toBe(`team/${ref.id}`);
     expect(
       resolveView(ws.state, { kind: "team", id: "gone" }, ws.now).title,
@@ -217,7 +219,7 @@ describe("people in a team", () => {
     const ws = crew();
     joinAs(ws, "owner");
     const people = lineContextFor(ws.state, ws.now).people;
-    expect(people?.get("signs")).toEqual(["Me", "Bo", "me"]);
+    expect(people?.get("signs")).toStrictEqual(["Me", "Bo", "me"]);
     expect(people?.has("home")).toBe(false);
   });
 });

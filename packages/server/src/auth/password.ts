@@ -8,7 +8,7 @@ import {
   type Argon2Parameters,
 } from "node:crypto";
 
-import { HttpError } from "../shared/errors.js";
+import { HttpError } from "../shared/errors.ts";
 
 const KEY_LENGTH = 32;
 /** The second recommended option of RFC 9106, for when 2 GiB of memory for each hash is too much. */
@@ -65,7 +65,7 @@ export class WorkQueue {
 }
 
 /** Promise wrapper for `crypto.argon2`. */
-function argon2id(parameters: Argon2Parameters): Promise<Buffer> {
+async function argon2id(parameters: Argon2Parameters): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     argon2("argon2id", parameters, (error, key) => {
       if (error === null) {
@@ -78,7 +78,7 @@ function argon2id(parameters: Argon2Parameters): Promise<Buffer> {
 }
 
 /** What a password hashes to with Argon2id. */
-function argon2Key(
+async function argon2Key(
   password: string,
   nonce: Buffer,
   cost: { memory: number; passes: number; parallelism: number },
@@ -93,7 +93,7 @@ function argon2Key(
 }
 
 /** What a password hashes to with scrypt, as before Waymark 1.7. */
-function scryptKey(
+async function scryptKey(
   password: string,
   salt: Buffer,
   [cost, blockSize, parallelization]: readonly [number, number, number],
@@ -124,7 +124,9 @@ export class PasswordHasher {
   /** Hash a password as `argon2id$memory$passes$parallelism$salt$hash`. */
   async hash(password: string): Promise<string> {
     const salt = randomBytes(16);
-    const key = await this.#queue.run(() => argon2Key(password, salt, COST));
+    const key = await this.#queue.run(async () =>
+      argon2Key(password, salt, COST),
+    );
     return `${CURRENT}${salt.toString("base64url")}$${key.toString("base64url")}`;
   }
 
@@ -142,7 +144,7 @@ export class PasswordHasher {
     const cost = [Number(a), Number(b), Number(c)] as const;
     const nonce = Buffer.from(salt, "base64url");
     const expected = Buffer.from(hash, "base64url");
-    const actual = await this.#queue.run(() =>
+    const actual = await this.#queue.run(async () =>
       scheme === "argon2id"
         ? argon2Key(password, nonce, {
             memory: cost[0],

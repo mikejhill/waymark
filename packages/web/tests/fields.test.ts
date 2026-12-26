@@ -1,8 +1,7 @@
 /** @file Tests for changing one field of a task at a time. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Reminder } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addProject,
@@ -19,8 +18,8 @@ import {
   reminderText,
   setArchived,
   toggleLabel,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with one task from a line. */
 function holding(line: string): Workspace {
@@ -70,7 +69,7 @@ describe("changeDue", () => {
     });
     ws.run(changeDue(ws.context(), ws.task("Call Sam"), { kind: "none" }));
     expect(ws.task("Call Sam").due).toBeNull();
-    expect(changeDue(ws.context(), ws.task("Call Sam"), at)).toEqual([]);
+    expect(changeDue(ws.context(), ws.task("Call Sam"), at)).toStrictEqual([]);
   });
 });
 
@@ -96,9 +95,9 @@ describe("labels", () => {
   it("puts a new label on a task and takes it off again", () => {
     const ws = holding("Paint fence");
     ws.run(toggleLabel(ws.context(), ws.task("Paint fence"), "garden"));
-    expect(ws.task("Paint fence").labels).toEqual(["garden"]);
+    expect(ws.task("Paint fence").labels).toStrictEqual(["garden"]);
     ws.run(toggleLabel(ws.context(), ws.task("Paint fence"), "Garden"));
-    expect(ws.task("Paint fence").labels).toEqual([]);
+    expect(ws.task("Paint fence").labels).toStrictEqual([]);
   });
 
   it.each([
@@ -117,7 +116,7 @@ describe("places", () => {
     ws.run(addProject(ws.context(), "Home", null));
     ws.run(addProject(ws.context(), "Old", null));
     ws.run(setArchived(ws.context(), ws.projectId("Old"), true));
-    expect(projectChoices(ws.state).map(({ name }) => name)).toEqual([
+    expect(projectChoices(ws.state).map(({ name }) => name)).toStrictEqual([
       "Inbox",
       "Home",
     ]);

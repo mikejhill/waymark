@@ -11,9 +11,9 @@ import {
 } from "@waymark/core";
 import { localDate, type WorkspaceState } from "@waymark/sync";
 
-import type { DisplayOptions } from "./arrange.js";
-import { assigneeName } from "./people.js";
-import { dateTextOf } from "./date-text.js";
+import type { DisplayOptions } from "./arrange.ts";
+import { dateTextOf } from "./date-text.ts";
+import { assigneeName } from "./people.ts";
 
 /** What each column is called. */
 export const COLUMN_NAMES: Readonly<Record<Column, string>> = {

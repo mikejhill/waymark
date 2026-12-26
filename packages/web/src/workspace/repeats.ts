@@ -14,7 +14,7 @@ import {
   type Weekday,
 } from "@waymark/core";
 
-import type { DateText } from "./date-text.js";
+import type { DateText } from "./date-text.ts";
 
 /** The weekdays, Monday first. */
 export const WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];

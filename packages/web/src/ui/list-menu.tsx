@@ -1,9 +1,8 @@
 /** @file Menu items for a project's list: keep it as a template, add one to it, and CSV files in and out. */
 
-import { useState, type ReactElement } from "react";
-
 import { ValidationError } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useState, type ReactElement } from "react";
 
 import {
   acceptsTasks,
@@ -16,11 +15,11 @@ import {
   STARTERS,
   templatesOf,
   usualStart,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { downloadText } from "./download.js";
-import { useFocusOnMount } from "./focus.js";
-import { InlineInput } from "./inline-input.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { downloadText } from "./download.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { InlineInput } from "./inline-input.tsx";
 
 /** The project a menu is for. */
 interface ListMenuProps {

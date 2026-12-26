@@ -10,9 +10,9 @@ import {
   type ReactNode,
 } from "react";
 
-import type { QueryProblem } from "../workspace/index.js";
-import { useFocusOnMount } from "./focus.js";
-import { selectProblem } from "./marked-query.js";
+import type { QueryProblem } from "../workspace/index.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { selectProblem } from "./marked-query.tsx";
 
 /** Inline input settings. */
 export interface InlineInputProps {

@@ -2,9 +2,9 @@
 
 import type { Comment, Member, Role, Task } from "@waymark/core";
 
-import type { Command } from "./commands.js";
-import { CommandError } from "./errors.js";
-import type { Change, Entity, EntityKind, WorkspaceState } from "./state.js";
+import type { Command } from "./commands.ts";
+import { CommandError } from "./errors.ts";
+import type { Change, Entity, EntityKind, WorkspaceState } from "./state.ts";
 
 /** Roles from the least to the most able. */
 const RANK: Readonly<Record<Role, number>> = {

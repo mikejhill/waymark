@@ -18,13 +18,13 @@ import {
   type ForeignFile,
 } from "@waymark/sync";
 
-import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
-import type { HistoryService } from "../history/index.js";
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
-import { readZip, writeZip, type ZipEntry } from "./zip.js";
+import { MAX_FILE_BYTES, type FileService } from "../files/index.ts";
+import type { HistoryService } from "../history/index.ts";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
+import { readZip, writeZip, type ZipEntry } from "./zip.ts";
 
 /** The largest export that can be read back. */
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
@@ -48,7 +48,7 @@ export interface ImportSummary {
 }
 
 /** A file that could not be read. */
-export interface UnreadFile {
+interface UnreadFile {
   readonly name: string;
   readonly reason: string;
 }

@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { formatReminder, parseTaskLine } from "../../src/index.js";
-import { lineContext } from "../context.js";
+import { formatReminder, parseTaskLine } from "../../src/index.ts";
+import { lineContext } from "../context.ts";
 
 /** Parse a line with the shared context. */
 const parse = (line: string): ReturnType<typeof parseTaskLine> =>
@@ -18,14 +18,14 @@ describe("reminders in the task line", () => {
   ])("reads the offset in %s", (line, minutes) => {
     const draft = parse(line);
     expect(draft.title).toBe("Call mom");
-    expect(draft.reminders).toEqual([{ kind: "before", minutes }]);
+    expect(draft.reminders).toStrictEqual([{ kind: "before", minutes }]);
   });
 
   it("reads a date and time without taking it for the due date", () => {
     const draft = parse("Pack bags friday !tomorrow 9am");
     expect(draft.due?.date).toBe("2026-12-18");
     expect(draft.due?.time).toBeNull();
-    expect(draft.reminders).toEqual([
+    expect(draft.reminders).toStrictEqual([
       {
         kind: "at",
         due: {
@@ -57,7 +57,7 @@ describe("reminders in the task line", () => {
     "Wait \\!30m",
     "Pack !tomorrow",
   ])("finds no reminder in %s", (line) => {
-    expect(parse(line).reminders).toEqual([]);
+    expect(parse(line).reminders).toStrictEqual([]);
   });
 
   it("writes reminders back in their short form", () => {

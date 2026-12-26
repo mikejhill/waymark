@@ -1,8 +1,7 @@
 /** @file Show a look: the theme, the palette, and the icon in the browser tab. The last one is kept on the device, so the page starts in it. */
 
-import { useEffect, useRef } from "react";
-
 import type { WorkspaceState } from "@waymark/sync";
+import { useEffect, useRef } from "react";
 
 import {
   hasLook,
@@ -16,8 +15,8 @@ import {
   setLook,
   USUAL_LOOK,
   type Look,
-} from "../workspace/index.js";
-import type { Controller } from "./controller.js";
+} from "../workspace/index.ts";
+import type { Controller } from "./controller.ts";
 
 const KEY = "waymark.look";
 

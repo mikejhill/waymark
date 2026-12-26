@@ -15,8 +15,8 @@ import {
   taskFindKey,
   toggleFavorite,
   type FindRequest,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with a few of everything. */
 function filled(): Workspace {
@@ -65,14 +65,14 @@ describe("find", () => {
       hashOf({ kind: "project", id: ws.projectId("Garden") }),
     ];
     const groups = shown(ws, "", { recent });
-    expect(Object.keys(groups)).toEqual([
+    expect(Object.keys(groups)).toStrictEqual([
       "Recent",
       "Go To",
       "Favorites",
       "Commands",
     ]);
-    expect(groups["Recent"]).toEqual(["Pay rent", "Garden"]);
-    expect(groups["Favorites"]).toEqual(["House"]);
+    expect(groups["Recent"]).toStrictEqual(["Pay rent", "Garden"]);
+    expect(groups["Favorites"]).toStrictEqual(["House"]);
     expect(groups["Go To"]).toContain("Today");
   });
 
@@ -93,13 +93,13 @@ describe("find", () => {
 
   it("puts the heading with the closest fit first, and tasks among equals", () => {
     const ws = filled();
-    expect(Object.keys(shown(ws, "garden"))).toEqual([
+    expect(Object.keys(shown(ws, "garden"))).toStrictEqual([
       "Projects",
       "Tasks",
       "Labels",
       "Filters",
     ]);
-    expect(shown(ws, "garden")["Tasks"]).toEqual([
+    expect(shown(ws, "garden")["Tasks"]).toStrictEqual([
       "Garden chairs",
       "Rake the garden",
     ]);
@@ -110,8 +110,8 @@ describe("find", () => {
     const ws = filled();
     ws.run(addProject(ws.context(), "Garage", null));
     const recent = [hashOf({ kind: "project", id: ws.projectId("Garage") })];
-    expect(shown(ws, "gar")["Projects"]).toEqual(["Garden", "Garage"]);
-    expect(shown(ws, "gar", { recent })["Projects"]).toEqual([
+    expect(shown(ws, "gar")["Projects"]).toStrictEqual(["Garden", "Garage"]);
+    expect(shown(ws, "gar", { recent })["Projects"]).toStrictEqual([
       "Garage",
       "Garden",
     ]);
@@ -119,29 +119,31 @@ describe("find", () => {
 
   it("finds a setting by where it is", () => {
     const groups = shown(filled(), "settings data");
-    expect(Object.entries(groups)).toEqual([["Settings", ["Your Data"]]]);
+    expect(Object.entries(groups)).toStrictEqual([["Settings", ["Your Data"]]]);
   });
 
   it("finds a phrase in quotes", () => {
     const groups = shown(filled(), '"rake the"');
-    expect(Object.entries(groups)).toEqual([["Tasks", ["Rake the garden"]]]);
+    expect(Object.entries(groups)).toStrictEqual([
+      ["Tasks", ["Rake the garden"]],
+    ]);
   });
 
   it("keeps to one kind after its sign, and lists all of it", () => {
     const ws = filled();
-    expect(Object.entries(shown(ws, "#"))).toEqual([
+    expect(Object.entries(shown(ws, "#"))).toStrictEqual([
       ["Projects", ["Garden", "House", "Old Shed"]],
     ]);
-    expect(Object.entries(shown(ws, "@ga"))).toEqual([
+    expect(Object.entries(shown(ws, "@ga"))).toStrictEqual([
       ["Labels", ["garden-tools"]],
     ]);
-    expect(shown(ws, "> new")["Commands"]).toEqual([
+    expect(shown(ws, "> new")["Commands"]).toStrictEqual([
       "New Project",
       "New Filter",
       "New Label",
       "New Team",
     ]);
-    expect(shown(ws, "#nothing")).toEqual({});
+    expect(shown(ws, "#nothing")).toStrictEqual({});
   });
 
   it("shows the first of many, and all when asked", () => {
@@ -168,23 +170,25 @@ describe("scopeOf", () => {
       scope: { title: "Projects" },
       text: "gar",
     });
-    expect(scopeOf("a # b")).toEqual({ scope: null, text: "a # b" });
+    expect(scopeOf("a # b")).toStrictEqual({ scope: null, text: "a # b" });
   });
 });
 
 describe("markedParts", () => {
   it("marks each word where one starts, or else where it is", () => {
-    expect(markedParts("Unpaint, then paint it", "paint THEN")).toEqual([
+    expect(markedParts("Unpaint, then paint it", "paint THEN")).toStrictEqual([
       { text: "Unpaint, ", found: false },
       { text: "then", found: true },
       { text: " ", found: false },
       { text: "paint", found: true },
       { text: " it", found: false },
     ]);
-    expect(markedParts("Garden", "#den")).toEqual([
+    expect(markedParts("Garden", "#den")).toStrictEqual([
       { text: "Gar", found: false },
       { text: "den", found: true },
     ]);
-    expect(markedParts("Plain", "")).toEqual([{ text: "Plain", found: false }]);
+    expect(markedParts("Plain", "")).toStrictEqual([
+      { text: "Plain", found: false },
+    ]);
   });
 });

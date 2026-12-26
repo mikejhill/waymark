@@ -1,7 +1,7 @@
 /** @file Public surface of the query feature. */
 
-export { matches } from "./evaluate.js";
-export { FILTER_WORDS, parseQuery, type QueryNode } from "./parser.js";
-export { waysToMatch } from "./wishes.js";
-export type { DateOp, QueryContext, Term, Wish } from "./terms.js";
-export { searchParts } from "./terms.js";
+export { matches } from "./evaluate.ts";
+export { FILTER_WORDS, parseQuery, type QueryNode } from "./parser.ts";
+export { waysToMatch } from "./wishes.ts";
+export type { DateOp, QueryContext, Term, Wish } from "./terms.ts";
+export { searchParts } from "./terms.ts";

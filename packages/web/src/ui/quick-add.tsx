@@ -1,9 +1,8 @@
 /** @file Quick add: a small panel that takes a task from anywhere, without leaving the page (P1). */
 
-import { useMemo, useState, type ReactElement } from "react";
-
 import { parseTaskLine } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useMemo, useState, type ReactElement } from "react";
 
 import {
   beginLine,
@@ -14,13 +13,13 @@ import {
   takesTasks,
   type ResolvedView,
   type ViewRef,
-} from "../workspace/index.js";
-import { CaptureLine, readerOf } from "./capture-line.js";
-import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { Icon } from "./icons.js";
-import { Overlay } from "./overlays.js";
-import { useUnfinished } from "./unfinished.js";
+} from "../workspace/index.ts";
+import { CaptureLine, readerOf } from "./capture-line.tsx";
+import { useController } from "./controller.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Icon } from "./icons.tsx";
+import { Overlay } from "./overlays.tsx";
+import { useUnfinished } from "./unfinished.ts";
 
 const DRAFT = "quick-add";
 

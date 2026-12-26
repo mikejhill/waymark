@@ -13,7 +13,7 @@ import {
 } from "@waymark/core";
 import { z } from "zod";
 
-import { inPieces } from "./pieces.js";
+import { inPieces } from "./pieces.ts";
 import {
   commentSchema,
   displaySchema,
@@ -30,8 +30,8 @@ import {
   teamSchema,
   templateSchema,
   viewSchema,
-} from "./schemas.js";
-import { inboxOf, type Change, type WorkspaceState } from "./state.js";
+} from "./schemas.ts";
+import { inboxOf, type Change, type WorkspaceState } from "./state.ts";
 
 /** The version of the format this code writes, and the newest it reads. */
 export const ARCHIVE_VERSION = 1;

@@ -10,7 +10,7 @@
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm run clean && tsc -p tsconfig.build.json",
-    "dev": "tsx watch --conditions=@waymark/source src/main.ts",
+    "dev": "node --watch --conditions=@waymark/source src/main.ts",
     "start": "node dist/main.js",
     "typecheck": "tsc",
     "boundaries": "depcruise --config ../../.dependency-cruiser.mjs src",

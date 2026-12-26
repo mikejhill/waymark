@@ -2,13 +2,13 @@
 
 import { ImapFlow } from "imapflow";
 
-import { RECIPIENT_HEADERS } from "./address.js";
+import { RECIPIENT_HEADERS } from "./address.ts";
 import type {
   Mailbox,
   MailCursor,
   MailMessage,
   MailVisitor,
-} from "./mailbox.js";
+} from "./mailbox.ts";
 
 const TIMEOUT_MS = 30_000;
 

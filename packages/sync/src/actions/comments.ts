@@ -2,8 +2,8 @@
 
 import type { Attachment, Comment } from "@waymark/core";
 
-import type { Command } from "../commands.js";
-import type { ActionContext } from "./actions.js";
+import type { Command } from "../commands.ts";
+import type { ActionContext } from "./actions.ts";
 
 /** What a comment is on: a task or a project. */
 export type CommentOwner =

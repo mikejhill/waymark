@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { newId } from "../src/sync/index.js";
+import { newId } from "../src/sync/index.ts";
 
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -15,7 +15,7 @@ const plainHttp = {
 describe("newId", () => {
   it("makes a UUID where the browser has no randomUUID", () => {
     const ids = Array.from({ length: 200 }, () => newId(plainHttp));
-    expect(ids.filter((id) => !UUID_V4.test(id))).toEqual([]);
+    expect(ids.filter((id) => !UUID_V4.test(id))).toStrictEqual([]);
     expect(new Set(ids).size).toBe(200);
   });
 

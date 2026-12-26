@@ -9,8 +9,8 @@ import {
   type Place,
   type SessionUser,
   type SignedIn,
-} from "../auth/index.js";
-import { HttpError } from "../shared/errors.js";
+} from "../auth/index.ts";
+import { HttpError } from "../shared/errors.ts";
 
 /** Request-scoped values set by middleware. */
 export interface Variables {

@@ -24,12 +24,12 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { bulkLabel, countOf, type BulkResult } from "./bulk.js";
-import { queryProblem } from "./filters.js";
-import { dropInProject, dueOn, topmost } from "./moves.js";
-import { ownFilters } from "./ordering.js";
-import { contentsOfTeam, teamsOf } from "./teams.js";
-import { acceptsTasks, type ViewRef } from "./views.js";
+import { bulkLabel, countOf, type BulkResult } from "./bulk.ts";
+import { queryProblem } from "./filters.ts";
+import { dropInProject, dueOn, topmost } from "./moves.ts";
+import { ownFilters } from "./ordering.ts";
+import { contentsOfTeam, teamsOf } from "./teams.ts";
+import { acceptsTasks, type ViewRef } from "./views.ts";
 
 /** Whether tasks can be put in a view at all; what a filter can take depends on the filter. */
 export function takesByHand(ref: ViewRef): boolean {

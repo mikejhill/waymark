@@ -1,8 +1,7 @@
 /** @file Appearance settings: light or dark, a palette, and animations. Choices show at once and follow the account. */
 
-import type { ReactElement } from "react";
-
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   lookOf,
@@ -13,9 +12,9 @@ import {
   type Look,
   type Palette,
   type Theme,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { Logo } from "./logo.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { Logo } from "./logo.tsx";
 
 const THEMES: readonly (readonly [Theme, string])[] = [
   ["system", "System"],

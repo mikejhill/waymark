@@ -14,8 +14,8 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { foldTask } from "./folding.js";
-import type { DropTarget, TaskGroup } from "./views.js";
+import { foldTask } from "./folding.ts";
+import type { DropTarget, TaskGroup } from "./views.ts";
 
 /** Tasks that are not under another of the tasks: the ones a move or delete acts on directly. */
 export function topmost(state: WorkspaceState, tasks: readonly Task[]): Task[] {

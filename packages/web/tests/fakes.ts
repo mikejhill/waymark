@@ -31,7 +31,7 @@ import {
   type Transport,
   type BackupReport,
   type ImportSummary,
-} from "../src/sync/index.js";
+} from "../src/sync/index.ts";
 
 export const NOW = new Date(2026, 11, 17, 9, 30);
 export const AT = "2026-12-17T09:00:00.000Z";

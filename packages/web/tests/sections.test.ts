@@ -8,8 +8,8 @@ import {
   inOrder,
   moveSection,
   placeSection,
-} from "../src/workspace/index.js";
-import { Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { Workspace } from "./workspace-fixtures.ts";
 
 /** A project with three sections, and one section elsewhere. */
 function seeded(): Workspace {
@@ -48,9 +48,9 @@ describe("ordering sections", () => {
       idOf(ws, "After"),
     ];
     ws.run(placeSection(ws.context(), after, before, false));
-    expect(names(ws)).toEqual(["After", "Before", "During"]);
+    expect(names(ws)).toStrictEqual(["After", "Before", "During"]);
     ws.run(placeSection(ws.context(), after, during, true));
-    expect(names(ws)).toEqual(["Before", "During", "After"]);
+    expect(names(ws)).toStrictEqual(["Before", "During", "After"]);
   });
 
   it("does nothing where it stands already, on itself, or in another project", () => {
@@ -64,17 +64,17 @@ describe("ordering sections", () => {
     ] as const) {
       expect(
         placeSection(ws.context(), during, idOf(ws, other), after),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     }
   });
 
   it("moves a section by one, and not past the ends", () => {
     const ws = seeded();
     ws.run(moveSection(ws.context(), idOf(ws, "Before"), 1));
-    expect(names(ws)).toEqual(["During", "Before", "After"]);
+    expect(names(ws)).toStrictEqual(["During", "Before", "After"]);
     ws.run(moveSection(ws.context(), idOf(ws, "After"), -1));
-    expect(names(ws)).toEqual(["During", "After", "Before"]);
-    expect(moveSection(ws.context(), idOf(ws, "During"), -1)).toEqual([]);
-    expect(moveSection(ws.context(), idOf(ws, "Before"), 1)).toEqual([]);
+    expect(names(ws)).toStrictEqual(["During", "After", "Before"]);
+    expect(moveSection(ws.context(), idOf(ws, "During"), -1)).toStrictEqual([]);
+    expect(moveSection(ws.context(), idOf(ws, "Before"), 1)).toStrictEqual([]);
   });
 });

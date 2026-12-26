@@ -1,5 +1,6 @@
 /** @file The sub-tasks of a task that is being added: one line each, with an empty one at the end (P1). */
 
+import { parseTaskLine, type LineContext } from "@waymark/core";
 import {
   useLayoutEffect,
   useMemo,
@@ -9,12 +10,10 @@ import {
   type ReactElement,
 } from "react";
 
-import { parseTaskLine, type LineContext } from "@waymark/core";
-
-import { Icon } from "./icons.js";
-import { LineLayer } from "./line-layer.js";
-import { isSave } from "./save-key.js";
-import { useSuggesting } from "./suggest.js";
+import { Icon } from "./icons.tsx";
+import { LineLayer } from "./line-layer.tsx";
+import { isSave } from "./save-key.ts";
+import { useSuggesting } from "./suggest.tsx";
 
 /** Settings of the sub-tasks. */
 export interface NewSubTasksProps {

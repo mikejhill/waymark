@@ -7,8 +7,8 @@ import {
   parseQuery,
   sortTasks,
   type Due,
-} from "../../src/index.js";
-import { lineContext, makeTask } from "../context.js";
+} from "../../src/index.ts";
+import { lineContext, makeTask } from "../context.ts";
 
 describe("built-in views", () => {
   it.each(BUILTIN_VIEWS)("defines $name with a valid query", (view) => {
@@ -62,6 +62,8 @@ describe("sorting", () => {
     ["name", ["b", "d", "c", "a"]],
     ["created", ["c", "a", "b", "d"]],
   ] as const)("sorts by %s", (mode, expected) => {
-    expect(sortTasks(tasks, mode).map((task) => task.id)).toEqual(expected);
+    expect(sortTasks(tasks, mode).map((task) => task.id)).toStrictEqual(
+      expected,
+    );
   });
 });

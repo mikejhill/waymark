@@ -9,8 +9,7 @@ import {
   decodeCommand,
   type Command,
   type WorkspaceState,
-} from "../src/index.js";
-
+} from "../src/index.ts";
 import {
   T1,
   T2,
@@ -22,7 +21,7 @@ import {
   section,
   seeded,
   task,
-} from "./fixtures.js";
+} from "./fixtures.ts";
 
 const daily = {
   date: "2026-12-17",
@@ -125,7 +124,7 @@ describe("trash", () => {
         entityId: "parent",
       },
     ]);
-    expect([...state.task.values()].map((t) => t.deletedAt)).toEqual([
+    expect([...state.task.values()].map((t) => t.deletedAt)).toStrictEqual([
       T1,
       T1,
       T1,
@@ -169,7 +168,7 @@ describe("trash", () => {
       kind: "task",
       entityId: "parent",
     });
-    expect(result.changes).toEqual([]);
+    expect(result.changes).toStrictEqual([]);
   });
 
   it("trashes a project with its sub-projects, sections, and tasks", () => {
@@ -393,7 +392,7 @@ describe("completion", () => {
         taskId: "t1",
         today: "2026-12-17",
       }).changes,
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("refuses to complete a task without a checkbox", () => {

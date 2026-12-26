@@ -7,7 +7,7 @@ import {
   isActivityEvent,
   type ActivityEvent,
   type ActivityKind,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 describe("activityPhrase", () => {
   it.each<[ActivityEvent, ActivityKind, string, string]>([

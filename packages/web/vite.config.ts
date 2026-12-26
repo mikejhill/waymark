@@ -10,9 +10,9 @@ import {
   type ServerOptions,
 } from "vite";
 
-import { systemClock } from "../server/src/shared/clock.js";
-import { loadConfig } from "../server/src/shared/config.js";
-import { TlsFiles } from "../server/src/tls/index.js";
+import { systemClock } from "../server/src/shared/clock.ts";
+import { loadConfig } from "../server/src/shared/config.ts";
+import { TlsFiles } from "../server/src/tls/index.ts";
 import metadata from "./package.json" with { type: "json" };
 
 /** Serve the dev app like the API server `pnpm dev` starts: over HTTPS, unless plain HTTP is asked for. */

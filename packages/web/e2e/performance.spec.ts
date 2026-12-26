@@ -10,7 +10,7 @@ import { gzipSync } from "node:zlib";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { capture, more, newProject, signIn, synced } from "./helpers.js";
+import { capture, more, newProject, signIn, synced } from "./helpers.ts";
 
 /** How many tasks the long project holds. */
 const TASKS = 2_000;
@@ -143,7 +143,9 @@ test("UX-46 the app stays light to load", async () => {
     wanted: (name: string) => boolean,
   ): Promise<number> => {
     const files = await Promise.all(
-      names.filter(wanted).map((name) => readFile(path.join(assets, name))),
+      names
+        .filter(wanted)
+        .map(async (name) => readFile(path.join(assets, name))),
     );
     return files.reduce((sum, file) => sum + gzipSync(file).length, 0) / 1024;
   };
@@ -192,7 +194,7 @@ test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
   const line = ".view .capture-input";
   withinBudget(
     "typing",
-    await times(7, (index) =>
+    await times(7, async (index) =>
       untilDrawn(page, line, "type", "a step on".slice(0, index + 2)),
     ),
   );
@@ -200,12 +202,12 @@ test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
 
   withinBudget(
     "pointing",
-    await times(7, (index) => untilSelected(page, index)),
+    await times(7, async (index) => untilSelected(page, index)),
   );
 
   withinBudget(
     "completing",
-    await times(5, () =>
+    await times(5, async () =>
       untilDrawn(page, ".view li.task .check[aria-checked='false']", "click"),
     ),
   );
@@ -242,7 +244,7 @@ test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
   // Everything the server holds for this account, as a new device would ask for it.
   withinBudget(
     "changes",
-    await times(3, () =>
+    await times(3, async () =>
       page.evaluate(async () => {
         const start = performance.now();
         const answer = await fetch("/api/sync/changes?since=0");

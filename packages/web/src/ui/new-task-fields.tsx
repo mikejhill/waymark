@@ -1,6 +1,13 @@
 /** @file The fields under a new task: each shows what it will be and what to type for it, and can be picked instead (P1). */
 
 import {
+  parseIsoDate,
+  type LineToken,
+  type Task,
+  type TokenKind,
+} from "@waymark/core";
+import { localDate, membersOf } from "@waymark/sync";
+import {
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,14 +16,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-
-import {
-  parseIsoDate,
-  type LineToken,
-  type Task,
-  type TokenKind,
-} from "@waymark/core";
-import { localDate, membersOf } from "@waymark/sync";
 
 import {
   assigneeName,
@@ -34,15 +33,15 @@ import {
   type DateText,
   type Picks,
   type TaskField,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { DatePicker } from "./date-picker.js";
-import { useDates } from "./dates.js";
-import { Icon, type IconName } from "./icons.js";
-import { LabelPicker } from "./label-picker.js";
-import { Menu } from "./menu.js";
-import { PickList } from "./pick-list.js";
-import { ReminderPicker } from "./reminder-picker.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { DatePicker } from "./date-picker.tsx";
+import { useDates } from "./dates.ts";
+import { Icon, type IconName } from "./icons.tsx";
+import { LabelPicker } from "./label-picker.tsx";
+import { Menu } from "./menu.tsx";
+import { PickList } from "./pick-list.tsx";
+import { ReminderPicker } from "./reminder-picker.tsx";
 
 /** Settings of the fields. */
 export interface NewTaskFieldsProps {

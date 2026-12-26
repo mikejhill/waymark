@@ -1,6 +1,6 @@
 /** @file Local dates and times in a named time zone, as instants and back. */
 
-import { plainDate, toEpochDay, type PlainDate } from "./plain-date.js";
+import { plainDate, toEpochDay, type PlainDate } from "./plain-date.ts";
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;

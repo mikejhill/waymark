@@ -7,7 +7,7 @@ import {
   emptyState,
   type Command,
   type WorkspaceState,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 export const T0 = "2026-12-17T09:00:00.000Z";
 export const T1 = "2026-12-17T10:00:00.000Z";

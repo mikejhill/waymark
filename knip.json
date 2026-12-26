@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      "project": ["scripts/**/*.ts", "*.{mjs,ts}"]
+    },
+    "packages/*": {
+      "entry": ["tests/**/*.test.{ts,tsx}"],
+      "project": ["{src,tests,e2e}/**/*.{ts,tsx}"]
+    },
+    "packages/server": {
+      "entry": [
+        "src/{main,health,reset-password}.ts",
+        "tests/**/*.test.{ts,tsx}"
+      ],
+      "project": ["{src,tests}/**/*.ts"]
+    }
+  }
+}

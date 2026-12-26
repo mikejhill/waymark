@@ -6,21 +6,20 @@ import {
   formatIsoDate,
   type PlainDate,
   type Weekday,
-} from "../dates/index.js";
+} from "../dates/index.ts";
 import {
   nextOccurrence,
   type Frequency,
   type NthWeekday,
   type RecurrenceRule,
-} from "../recurrence/index.js";
-
+} from "../recurrence/index.ts";
 import {
   parseDate,
   parseMonthStart,
   parseTime,
   type DateContext,
   type TimeValue,
-} from "./date-phrase.js";
+} from "./date-phrase.ts";
 import {
   MONTH_NAMES,
   UNIT_NAMES,
@@ -30,7 +29,7 @@ import {
   wordAt,
   type Match,
   type Word,
-} from "./words.js";
+} from "./words.ts";
 
 /** The pattern part of a rule, before bounds and anchor are known. */
 interface Pattern {

@@ -17,8 +17,8 @@ import {
   viewOf,
   type ManagedPlace,
   type PlaceChange,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** What a part of the page lists, whatever the headings. */
 function listed(ws: Workspace, part: string, text = ""): ManagedPlace[] {
@@ -55,16 +55,16 @@ function shed(): Workspace {
 describe("managedIn", () => {
   it("lists one kind of place at a time, with archived projects apart", () => {
     const ws = shed();
-    expect(names(ws, "projects")).toEqual(["Shed", "Bench"]);
-    expect(names(ws, "labels")).toEqual(["@steel", "@wood"]);
-    expect(names(ws, "labels", " WOO")).toEqual(["@wood"]);
+    expect(names(ws, "projects")).toStrictEqual(["Shed", "Bench"]);
+    expect(names(ws, "labels")).toStrictEqual(["@steel", "@wood"]);
+    expect(names(ws, "labels", " WOO")).toStrictEqual(["@wood"]);
     change(ws, listed(ws, "projects", "Bench"), "archive");
     expect(
       managedIn(ws.state, "projects").map(({ title, places }) => [
         title,
         places.length,
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       [null, 1],
       ["Archived Projects", 1],
     ]);
@@ -77,10 +77,10 @@ describe("managedIn", () => {
     const part = teamPart(team?.id ?? "");
     ws.run(addProject(ws.context(), "Trail", null, team?.id ?? ""));
     expect(manageParts(ws.state)).toContainEqual([part, "Crew"]);
-    expect(names(ws, part)).toEqual(["Trail"]);
+    expect(names(ws, part)).toStrictEqual(["Trail"]);
     expect(names(ws, "projects")).not.toContain("Trail");
     change(ws, listed(ws, part), "archive");
-    expect(names(ws, part)).toEqual(["Trail"]);
+    expect(names(ws, part)).toStrictEqual(["Trail"]);
     expect(names(ws, "projects")).not.toContain("Trail");
   });
 });
@@ -89,13 +89,13 @@ describe("changePlaces", () => {
   it("takes two labels off a task that has both", () => {
     const ws = shed();
     expect(change(ws, listed(ws, "labels"), "delete")).toBe("Deleted 2 labels");
-    expect(ws.task("Sharpen the plane").labels).toEqual([]);
+    expect(ws.task("Sharpen the plane").labels).toStrictEqual([]);
   });
 
   it("deletes a project along with one inside it", () => {
     const ws = shed();
     change(ws, listed(ws, "projects"), "delete");
-    expect(names(ws, "projects")).toEqual([]);
+    expect(names(ws, "projects")).toStrictEqual([]);
   });
 
   it("says what goes along with a project", () => {
@@ -103,14 +103,14 @@ describe("changePlaces", () => {
     expect(change(ws, listed(ws, "projects", "Shed"), "delete")).toBe(
       "Deleted Shed, with 1 project inside",
     );
-    expect(names(ws, "projects")).toEqual([]);
+    expect(names(ws, "projects")).toStrictEqual([]);
   });
 
   it("changes only what is not that way already", () => {
     const ws = shed();
     change(ws, listed(ws, "projects", "Shed"), "favorite");
     const both = listed(ws, "projects");
-    expect(changesFor(both)).toEqual(["favorite", "archive", "delete"]);
+    expect(changesFor(both)).toStrictEqual(["favorite", "archive", "delete"]);
     expect(change(ws, both, "favorite")).toBe("Added to favorites: Bench");
     expect(changesFor(listed(ws, "projects"))[0]).toBe("unfavorite");
     expect(changePlaces(ws.context(), both, "unarchive").ok).toBe(false);
@@ -118,8 +118,11 @@ describe("changePlaces", () => {
 
   it("offers archiving for projects alone, and nothing for nothing", () => {
     const ws = shed();
-    expect(changesFor(listed(ws, "labels"))).toEqual(["favorite", "delete"]);
-    expect(changesFor([])).toEqual([]);
+    expect(changesFor(listed(ws, "labels"))).toStrictEqual([
+      "favorite",
+      "delete",
+    ]);
+    expect(changesFor([])).toStrictEqual([]);
   });
 });
 
@@ -136,8 +139,8 @@ describe("placeRenamed", () => {
       const result = place && placeRenamed(ws.context(), place, name);
       ws.run(result?.ok === true ? result.commands : []);
     }
-    expect(names(ws, "filters")).toEqual(["Now"]);
-    expect(ws.task("Sharpen the plane").labels).toEqual(["iron", "wood"]);
+    expect(names(ws, "filters")).toStrictEqual(["Now"]);
+    expect(ws.task("Sharpen the plane").labels).toStrictEqual(["iron", "wood"]);
   });
 
   it("says why a label cannot have a name", () => {
@@ -159,6 +162,6 @@ describe("the address of the page", () => {
   );
 
   it("is still found by its old name", () => {
-    expect(viewOf("#/browse")).toEqual({ kind: "manage" });
+    expect(viewOf("#/browse")).toStrictEqual({ kind: "manage" });
   });
 });

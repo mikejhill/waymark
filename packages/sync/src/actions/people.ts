@@ -1,7 +1,7 @@
 /** @file Find the person a task line names. */
 
-import { membersOf } from "../access.js";
-import type { WorkspaceState } from "../state.js";
+import { membersOf } from "../access.ts";
+import type { WorkspaceState } from "../state.ts";
 
 /** The member of a project a line names, with `me` for the user, or null. */
 export function assigneeIn(

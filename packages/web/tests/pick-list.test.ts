@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { fewOf, itemsLike, type PickItem } from "../src/ui/pick-list.js";
+import { fewOf, itemsLike, type PickItem } from "../src/ui/pick-list.tsx";
 
 const ITEMS: readonly PickItem[] = [
   ["a", "Attic"],
@@ -16,19 +16,19 @@ const names = (typed: string): string[] =>
 
 describe("itemsLike", () => {
   it("keeps the order while nothing is typed", () => {
-    expect(names(" ")).toEqual(["Attic", "Bathroom", "The bath"]);
+    expect(names(" ")).toStrictEqual(["Attic", "Bathroom", "The bath"]);
   });
 
   it("finds names that hold what was typed, those that begin with it first", () => {
-    expect(names("BATH")).toEqual(["Bathroom", "The bath"]);
-    expect(names("cellar")).toEqual([]);
+    expect(names("BATH")).toStrictEqual(["Bathroom", "The bath"]);
+    expect(names("cellar")).toStrictEqual([]);
   });
 
   it("puts the very name that was typed before longer ones", () => {
     const works = ["Work 1", "Homework", "Work"].map(
       (each) => [each, each] as const,
     );
-    expect(itemsLike(works, "work").map(([id]) => id)).toEqual([
+    expect(itemsLike(works, "work").map(([id]) => id)).toStrictEqual([
       "Work",
       "Work 1",
       "Homework",

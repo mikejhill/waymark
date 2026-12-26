@@ -13,7 +13,7 @@ import {
   toggleMark,
   type Selection,
   type TextChange,
-} from "../src/workspace/index.js";
+} from "../src/workspace/index.ts";
 
 /** A text whose selection is between two bars, or whose caret is at one. */
 function at(marked: string): Selection {

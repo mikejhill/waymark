@@ -11,9 +11,8 @@ import {
   weekday,
   type PlainDate,
   type TimeZone,
-} from "../dates/index.js";
-
-import type { RecurrenceRule } from "./rule.js";
+} from "../dates/index.ts";
+import type { RecurrenceRule } from "./rule.ts";
 
 /** Weeks start on Monday for "every other week" counting. */
 const WEEK_START = 1;

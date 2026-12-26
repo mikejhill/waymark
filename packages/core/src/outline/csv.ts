@@ -8,11 +8,10 @@ import {
   type LineFields,
   type TaskDraft,
   type TokenKind,
-} from "../grammar/index.js";
-import type { Due, Reminder } from "../model/index.js";
-import { ValidationError } from "../shared/errors.js";
-
-import type { OutlineRow } from "./outline.js";
+} from "../grammar/index.ts";
+import type { Due, Reminder } from "../model/index.ts";
+import { ValidationError } from "../shared/errors.ts";
+import type { OutlineRow } from "./outline.ts";
 
 /** A section or task to write to a file. */
 export type CsvTask =

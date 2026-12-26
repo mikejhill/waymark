@@ -2,17 +2,17 @@
 
 import { useState, type ReactElement, type SubmitEvent } from "react";
 
-import type { Webhook, WebhookAction } from "../sync/index.js";
-import type { DateText } from "../workspace/index.js";
-import { useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
+import type { Webhook, WebhookAction } from "../sync/index.ts";
+import type { DateText } from "../workspace/index.ts";
+import { useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
 import {
   EndButton,
   IntegrationSection,
   SecretField,
   useServerList,
-} from "./integration-parts.js";
+} from "./integration-parts.tsx";
 
 /** What a webhook can be told about, and what each is called. */
 const TOPICS: readonly (readonly [string, string])[] = [
@@ -124,16 +124,19 @@ export function WebhookSettings(): ReactElement {
   const { items, error, run } = useServerList(webhooks.list);
   const { confirmed, form } = useConfirmation();
   const [secret, setSecret] = useState<string | null>(null);
-  const create = (url: string, topics: readonly string[]): Promise<boolean> =>
+  const create = async (
+    url: string,
+    topics: readonly string[],
+  ): Promise<boolean> =>
     run(async () => {
-      setSecret(await confirmed(() => webhooks.create(url, topics)));
+      setSecret(await confirmed(async () => webhooks.create(url, topics)));
     });
   const act = async (
     { id, url }: Webhook,
     action: WebhookAction,
     done: string,
   ): Promise<void> => {
-    if (await run(() => webhooks.act(id, action))) {
+    if (await run(async () => webhooks.act(id, action))) {
       notify(`${done} ${url}`);
     }
   };

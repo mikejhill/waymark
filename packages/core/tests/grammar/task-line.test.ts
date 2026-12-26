@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { parseTaskLine, type TaskDraft } from "../../src/index.js";
-import { lineContext } from "../context.js";
+import { parseTaskLine, type TaskDraft } from "../../src/index.ts";
+import { lineContext } from "../context.ts";
 
 /** Parse with the shared fixed context. */
 function parse(
@@ -220,13 +220,13 @@ describe("recurrence", () => {
     expect(
       parse("Pay every 2 months on the 1st and last day").due?.recurrence
         ?.monthDays,
-    ).toEqual([1, -1]);
+    ).toStrictEqual([1, -1]);
   });
 
   it("reads each weekday once", () => {
-    expect(parse("Run every mon, mon, wed").due?.recurrence?.weekdays).toEqual([
-      1, 3,
-    ]);
+    expect(
+      parse("Run every mon, mon, wed").due?.recurrence?.weekdays,
+    ).toStrictEqual([1, 3]);
   });
 
   it("leaves an interval's on as text when no days follow", () => {
@@ -308,7 +308,7 @@ describe("other tokens", () => {
       token.kind,
       line.slice(token.start, token.end),
     ]);
-    expect(kinds).toEqual([
+    expect(kinds).toStrictEqual([
       ["priority", "p1"],
       ["due", "tomorrow"],
       ["label", "@bills"],

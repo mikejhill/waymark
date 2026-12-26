@@ -9,7 +9,7 @@ import {
   templateLine,
   templateRows,
   type LineFields,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const SAVED = plainDate(2026, 12, 18);
 const USED = plainDate(2027, 3, 1);

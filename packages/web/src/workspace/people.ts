@@ -1,7 +1,6 @@
 /** @file People in shared projects: who a task is for, and what the user may do. */
 
-import type { Project } from "@waymark/core";
-import type { Task } from "@waymark/core";
+import type { Project, Task } from "@waymark/core";
 import { membersOf, roleOf, type WorkspaceState } from "@waymark/sync";
 
 /** Whether the user may change a project's tasks; true for a project that is not shared. */

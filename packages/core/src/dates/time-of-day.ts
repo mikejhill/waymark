@@ -1,6 +1,6 @@
 /** @file Times of day as minutes since midnight, and their `HH:MM` text form. */
 
-import { ValidationError } from "../shared/errors.js";
+import { ValidationError } from "../shared/errors.ts";
 
 const HH_MM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 

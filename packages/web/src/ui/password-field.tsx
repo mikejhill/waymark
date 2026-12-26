@@ -3,7 +3,7 @@
 import { useId, useState, type ReactElement, type Ref } from "react";
 
 /** The shortest password that a new one may be; the server also refuses ones that are easy to guess. */
-export const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 12;
 
 /** What to say under the field for a new password. */
 export const PASSWORD_HINT = `Use at least ${String(MIN_PASSWORD)} characters. A few words that do not belong together work well.`;

@@ -1,8 +1,7 @@
 /** @file Tests for the command builders behind each user action. */
 
-import { describe, expect, it } from "vitest";
-
 import { parseTaskLine } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addLabel,
@@ -19,8 +18,8 @@ import {
   trash,
   updateTask,
   withChange,
-} from "../src/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace.js";
+} from "../src/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace.ts";
 
 describe("addTask", () => {
   it("puts a plain task in the Inbox with default priority", () => {
@@ -66,7 +65,7 @@ describe("addTask", () => {
         (command) => command.type === "put" && command.target.kind === "label",
       ),
     ).toHaveLength(1);
-    expect(ws.task("Pay").labels).toEqual(["Bills", "home"]);
+    expect(ws.task("Pay").labels).toStrictEqual(["Bills", "home"]);
   });
 
   it("uses the view's project, section, label, and date defaults", () => {
@@ -169,7 +168,7 @@ describe("next week", () => {
         deletedAt: null,
       },
     });
-    expect([monthFirst, line()]).toEqual(["2026-12-20", "2026-12-21"]);
+    expect([monthFirst, line()]).toStrictEqual(["2026-12-20", "2026-12-21"]);
   });
 });
 
@@ -228,7 +227,7 @@ describe("editTaskLine", () => {
     });
     expect(
       editTaskLine(ws.context(), ws.task("Pay the rent"), shown, shown),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("moves sub-tasks along when the project changes", () => {
@@ -307,12 +306,12 @@ describe("projects with the same name", () => {
     ws.run(addSection(ws.context(), shared, "Tickets"));
     ws.run(addSection(ws.context(), own, "Packing"));
     const context = lineContextFor(ws.state, ws.now);
-    expect(context.sections.get("trip")).toEqual(["Packing"]);
+    expect(context.sections.get("trip")).toStrictEqual(["Packing"]);
     expect(context.people?.get("trip")).toBeUndefined();
     const open = lineContextFor(ws.state, ws.now, [], shared);
-    expect(open.sections.get("trip")).toEqual(["Tickets"]);
-    expect(open.sections.get("")).toEqual(["Tickets"]);
-    expect(open.people?.get("trip")).toEqual(["Ana", "me"]);
+    expect(open.sections.get("trip")).toStrictEqual(["Tickets"]);
+    expect(open.sections.get("")).toStrictEqual(["Tickets"]);
+    expect(open.people?.get("trip")).toStrictEqual(["Ana", "me"]);
   });
 
   it("leaves a task where it is when its line is edited", () => {
@@ -372,12 +371,12 @@ describe("simple actions", () => {
     ws.run(addView(ws.context(), "Focus", "today & p1"));
     expect(
       [...ws.state.view.values()].map((view) => [view.name, view.query]),
-    ).toEqual([["Focus", "today & p1"]]);
+    ).toStrictEqual([["Focus", "today & p1"]]);
   });
 
   it("does nothing when the label already exists", () => {
     const ws = new Workspace();
     ws.run(addLabel(ws.context(), "home"));
-    expect(addLabel(ws.context(), "Home")).toEqual([]);
+    expect(addLabel(ws.context(), "Home")).toStrictEqual([]);
   });
 });

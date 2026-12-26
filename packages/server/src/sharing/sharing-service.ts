@@ -11,16 +11,16 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { SqliteStore } from "../store/index.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { SqliteStore } from "../store/index.ts";
 import {
   attach,
   detach,
   type ActivityDraft,
   type News,
   type WorkspaceService,
-} from "../workspace/index.js";
+} from "../workspace/index.ts";
 
 /** Roles that can be given; a project has one owner. */
 const GIVEN: ReadonlySet<string> = new Set(["editor", "commenter", "viewer"]);

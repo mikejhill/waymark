@@ -8,10 +8,10 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import { ServerError } from "../sync/index.js";
-import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { PasswordField } from "./password-field.js";
+import { ServerError } from "../sync/index.ts";
+import { useController } from "./controller.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { PasswordField } from "./password-field.tsx";
 
 /** The person chose not to go on, which is nothing to tell them about. */
 export class CanceledError extends Error {}
@@ -40,8 +40,8 @@ function ConfirmPassword(props: Waiting): ReactElement {
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
     setBusy(true);
-    security.confirm(password).then(props.goOn, (problem: unknown) => {
-      setError(problemText(problem));
+    security.confirm(password).then(props.goOn, (error_: unknown) => {
+      setError(problemText(error_));
       setBusy(false);
       input.current?.focus();
     });

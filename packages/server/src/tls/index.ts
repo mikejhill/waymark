@@ -5,4 +5,4 @@ export {
   TlsError,
   TlsFiles,
   type LoadedPair,
-} from "./tls-files.js";
+} from "./tls-files.ts";

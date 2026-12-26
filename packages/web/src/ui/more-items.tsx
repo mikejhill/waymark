@@ -1,9 +1,8 @@
 /** @file What can be done with a view, for its More button and for the menu of its link: rename, move, archive, delete. */
 
-import type { ReactElement } from "react";
-
 import type { Label, Project } from "@waymark/core";
 import { live, type WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   addProject,
@@ -27,17 +26,17 @@ import {
   toggleFavorite,
   trash,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { ListItems } from "./later-panes.js";
-import { InlineInput } from "./inline-input.js";
-import { isHere, leaveView } from "./leave-view.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
+import { ListItems } from "./later-panes.tsx";
+import { isHere, leaveView } from "./leave-view.ts";
 import {
   DeleteTeam,
   OfferSelect,
   PlaceSelect,
   TeamItems,
-} from "./team-actions.js";
+} from "./team-actions.tsx";
 
 /** What the menu is about. */
 export interface MoreProps {

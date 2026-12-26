@@ -8,13 +8,13 @@ import {
   namesPrivateAddress,
   outOfBounds,
   publicLookup,
-} from "../shared/public-address.js";
+} from "../shared/public-address.ts";
 import type {
   PushSender,
   PushSubscription,
   SendOutcome,
   VapidKeys,
-} from "./push-service.js";
+} from "./push-service.ts";
 
 /** A reminder is of no use hours late, so push services may drop it after this. */
 const TTL_SECONDS = 4 * 60 * 60;
@@ -63,7 +63,6 @@ export class WebPushSender implements PushSender {
         throw outOfBounds();
       }
       await sendNotification({ endpoint, keys: { p256dh, auth } }, message, {
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- the library names it after the HTTP header
         TTL: TTL_SECONDS,
         timeout: TIMEOUT_MS,
         agent: PUBLIC_ONLY,

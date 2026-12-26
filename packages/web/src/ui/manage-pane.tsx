@@ -3,6 +3,7 @@
  * arrange, favorite, archive, and delete them, one by one or several at once.
  */
 
+import type { WorkspaceState } from "@waymark/sync";
 import {
   useEffect,
   useRef,
@@ -11,8 +12,6 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from "react";
-
-import type { WorkspaceState } from "@waymark/sync";
 
 import {
   addLabel,
@@ -32,13 +31,13 @@ import {
   type PlaceChange,
   type SidebarPart,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { Icon } from "./icons.js";
-import { EditingInput, InlineInput } from "./inline-input.js";
-import { NewFilter } from "./new-filter.js";
-import { usePlaceDrops } from "./place-drops.js";
-import { LibraryLinks } from "./place-lists.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { Icon } from "./icons.tsx";
+import { EditingInput, InlineInput } from "./inline-input.tsx";
+import { NewFilter } from "./new-filter.tsx";
+import { usePlaceDrops } from "./place-drops.ts";
+import { LibraryLinks } from "./place-lists.tsx";
 
 /** The page's part of the address. */
 type ManageRef = Extract<ViewRef, { readonly kind: "manage" }>;

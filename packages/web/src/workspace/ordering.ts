@@ -17,7 +17,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { mayEdit } from "./people.js";
+import { mayEdit } from "./people.ts";
 
 /** What people arrange. */
 export type ArrangedKind = "project" | "label" | "view";

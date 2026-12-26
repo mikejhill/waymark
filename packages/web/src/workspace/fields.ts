@@ -25,10 +25,10 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import type { DateText } from "./date-text.js";
-import { dueOn } from "./moves.js";
-import { repeating } from "./repeats.js";
-import { acceptsTasks } from "./views.js";
+import type { DateText } from "./date-text.ts";
+import { dueOn } from "./moves.ts";
+import { repeating } from "./repeats.ts";
+import { acceptsTasks } from "./views.ts";
 
 /** What was picked for a date: a day, everything a phrase says, a time, how it repeats, or no date at all. */
 export type DateChange =

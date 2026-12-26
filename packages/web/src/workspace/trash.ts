@@ -3,7 +3,7 @@
 import { compareKeys, type Comment, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
-import { isOwner, mayComment, mayEdit } from "./people.js";
+import { isOwner, mayComment, mayEdit } from "./people.ts";
 
 /** The kinds the Trash lists besides tasks, by what they are called. */
 const THINGS = {
@@ -46,7 +46,7 @@ export interface TrashedThing {
 }
 
 /** A deleted task, below the parent it was deleted with. */
-export interface TrashedTask {
+interface TrashedTask {
   readonly task: Task;
   readonly depth: number;
 }

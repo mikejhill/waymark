@@ -21,8 +21,8 @@ import {
   resolveView,
   type ResolvedView,
   type TaskGroup,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A Home project with tasks A, B, C and a Later section. */
 function seeded(): { ws: Workspace; projectId: string } {
@@ -65,14 +65,14 @@ describe("dropTask", () => {
     let view = home(ws, projectId);
     const loose = group(view, "none");
     ws.run(dropTask(ws.context(), ws.task("C"), loose, loose, ws.task("A").id));
-    expect(outline(home(ws, projectId))[0]).toEqual(["C", "A", "B"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["C", "A", "B"]);
     view = home(ws, projectId);
     const later = view.groups[1];
     if (later === undefined) {
       throw new Error("No Later section");
     }
     ws.run(dropTask(ws.context(), ws.task("A"), loose, later, null));
-    expect(outline(home(ws, projectId))).toEqual([["C", "B"], ["A"]]);
+    expect(outline(home(ws, projectId))).toStrictEqual([["C", "B"], ["A"]]);
   });
 
   it("drops beside a sub-task as its sibling", () => {
@@ -80,7 +80,7 @@ describe("dropTask", () => {
     ws.run(indent(ws.context(), ws.task("B")));
     const loose = group(home(ws, projectId), "none");
     ws.run(dropTask(ws.context(), ws.task("C"), loose, loose, ws.task("B").id));
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", "  C", "  B"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "  C", "  B"]);
   });
 
   it("ignores a drop on itself or into a group that stands for nothing", () => {
@@ -88,7 +88,7 @@ describe("dropTask", () => {
     const loose = group(home(ws, projectId), "none");
     expect(
       dropTask(ws.context(), ws.task("A"), loose, loose, ws.task("A").id),
-    ).toEqual([]);
+    ).toStrictEqual([]);
     expect(
       dropTask(
         ws.context(),
@@ -97,7 +97,7 @@ describe("dropTask", () => {
         { key: "x", title: null, sectionId: null, nodes: [] },
         null,
       ),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("applies a day, priority, project, or label from the group", () => {
@@ -153,7 +153,7 @@ describe("dropTask", () => {
         null,
       ),
     );
-    expect(ws.task("D").labels).toEqual(["errands"]);
+    expect(ws.task("D").labels).toStrictEqual(["errands"]);
     ws.run(
       dropTask(
         ws.context(),
@@ -166,7 +166,7 @@ describe("dropTask", () => {
         null,
       ),
     );
-    expect(ws.task("D").labels).toEqual([]);
+    expect(ws.task("D").labels).toStrictEqual([]);
     ws.run(
       dropTask(
         ws.context(),
@@ -195,7 +195,7 @@ describe("dueOn", () => {
       time: "07:00",
       text: "every mon 7am",
     });
-    expect(dueOn(ws.context(), ws.task("Run"), "2027-02-01")).toEqual([]);
+    expect(dueOn(ws.context(), ws.task("Run"), "2027-02-01")).toStrictEqual([]);
     ws.run(dueOn(ws.context(), ws.task("Run"), null));
     expect(ws.task("Run").due).toBeNull();
   });
@@ -205,14 +205,14 @@ describe("keyboard moves", () => {
   it("moves a task up and down and stops at the ends", () => {
     const { ws, projectId } = seeded();
     ws.run(moveByOne(ws.context(), ws.task("B"), -1));
-    expect(outline(home(ws, projectId))[0]).toEqual(["B", "A", "C"]);
-    expect(moveByOne(ws.context(), ws.task("B"), -1)).toEqual([]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["B", "A", "C"]);
+    expect(moveByOne(ws.context(), ws.task("B"), -1)).toStrictEqual([]);
     ws.run(moveByOne(ws.context(), ws.task("B"), 1));
     ws.run(moveByOne(ws.context(), ws.task("B"), 1));
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", "C", "B"]);
-    expect(moveByOne(ws.context(), ws.task("B"), 1)).toEqual([]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "C", "B"]);
+    expect(moveByOne(ws.context(), ws.task("B"), 1)).toStrictEqual([]);
     ws.run(moveByOne(ws.context(), ws.task("A"), 1));
-    expect(outline(home(ws, projectId))[0]).toEqual(["C", "A", "B"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["C", "A", "B"]);
   });
 
   it("lands between tasks that two devices gave the same order", () => {
@@ -221,7 +221,7 @@ describe("keyboard moves", () => {
     ws.run(updateTask(ws.context(), ws.task("B"), { order }));
     const spot = { projectId, sectionId: null, parentId: null };
     ws.run(placeAt(ws.context(), ws.task("C"), spot, ws.task("B").id));
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", "C", "B"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "C", "B"]);
   });
 
   it("takes sub-tasks along to another section", () => {
@@ -238,13 +238,13 @@ describe("keyboard moves", () => {
 
   it("indents under the task above and outdents to just after the parent", () => {
     const { ws, projectId } = seeded();
-    expect(indent(ws.context(), ws.task("A"))).toEqual([]);
+    expect(indent(ws.context(), ws.task("A"))).toStrictEqual([]);
     ws.run(indent(ws.context(), ws.task("B")));
     ws.run(indent(ws.context(), ws.task("C")));
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", "  B", "  C"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "  B", "  C"]);
     ws.run(outdent(ws.context(), ws.task("B")));
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", "  C", "B"]);
-    expect(outdent(ws.context(), ws.task("A"))).toEqual([]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "  C", "B"]);
+    expect(outdent(ws.context(), ws.task("A"))).toStrictEqual([]);
   });
 
   it("maps Ctrl with an arrow to a move, and leaves Alt to the browser", () => {
@@ -302,7 +302,7 @@ describe("dropTasks", () => {
       ],
     ],
   ] as const)("moves %j to %s before %s", (titles, key, before, expected) => {
-    expect(drop(titles, key, before)).toEqual(expected);
+    expect(drop(titles, key, before)).toStrictEqual(expected);
   });
 
   it("takes sub-tasks along with their parents, and never into themselves", () => {
@@ -313,9 +313,11 @@ describe("dropTasks", () => {
       throw new Error("No such group");
     }
     const dragged = ["A", "B"].map((title) => ({ task: ws.task(title), from }));
-    expect(dropTasks(ws.context(), dragged, from, ws.task("B").id)).toEqual([]);
+    expect(
+      dropTasks(ws.context(), dragged, from, ws.task("B").id),
+    ).toStrictEqual([]);
     ws.run(dropTasks(ws.context(), dragged, later, null));
-    expect(outline(home(ws, projectId))).toEqual([["C"], ["A", "  B"]]);
+    expect(outline(home(ws, projectId))).toStrictEqual([["C"], ["A", "  B"]]);
   });
 
   it("gives many tasks dropped in one narrow place keys that can be saved", () => {
@@ -338,7 +340,12 @@ describe("dropTasks", () => {
         ws.task("B").id,
       ),
     );
-    expect(outline(home(ws, projectId))[0]).toEqual(["A", ...titles, "B", "C"]);
+    expect(outline(home(ws, projectId))[0]).toStrictEqual([
+      "A",
+      ...titles,
+      "B",
+      "C",
+    ]);
     expect(
       Math.max(...titles.map((title) => ws.task(title).order.length)),
     ).toBeLessThan(20);

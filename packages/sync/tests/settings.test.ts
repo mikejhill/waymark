@@ -15,8 +15,8 @@ import {
   withChange,
   type Command,
   type WorkspaceState,
-} from "../src/index.js";
-import { seeded, T0, T1, task } from "./fixtures.js";
+} from "../src/index.ts";
+import { seeded, T0, T1, task } from "./fixtures.ts";
 
 /** A workspace with one setting. */
 function withSetting(

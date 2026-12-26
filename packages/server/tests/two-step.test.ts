@@ -2,15 +2,14 @@
 
 import { describe, expect, it } from "vitest";
 
-import { base32, totp } from "../src/auth/index.js";
-
+import { base32, totp } from "../src/auth/index.ts";
 import {
   harness,
   send,
   sessionCookie,
   signedIn,
   type Harness,
-} from "./harness.js";
+} from "./harness.ts";
 
 const PASSWORD = "correct horse battery";
 const SECOND = 1000;
@@ -18,7 +17,7 @@ const MINUTE = 60 * SECOND;
 const FAR = { "x-forwarded-for": "198.51.100.7" };
 
 /** Post something as the account of a cookie. */
-function post(
+async function post(
   h: Harness,
   path: string,
   body: object,
@@ -36,7 +35,7 @@ async function passwordStep(h: Harness, name = "Mika"): Promise<string> {
 }
 
 /** Send a code. */
-function codeStep(
+async function codeStep(
   h: Harness,
   challenge: string,
   code: string,
@@ -123,7 +122,7 @@ describe("two-step sign-in", () => {
     expect(sessionCookie(without)).not.toBe("");
     const { codes } = await turnOn(h, cookie);
     expect(new Set(codes).size).toBe(10);
-    expect(await status(h, cookie)).toEqual({ on: true, codesLeft: 10 });
+    expect(await status(h, cookie)).toStrictEqual({ on: true, codesLeft: 10 });
     const again = await post(h, "/api/account/two-step/start", {}, cookie);
     expect(again.status).toBe(409);
   });
@@ -145,7 +144,7 @@ describe("two-step sign-in", () => {
     const code = totp(secret, new Date(h.clock.now().getTime() - 30 * SECOND));
     const response = await codeStep(h, await passwordStep(h), code);
     const cookie = sessionCookie(response);
-    expect(await status(h, cookie)).toEqual({ on: true, codesLeft: 10 });
+    expect(await status(h, cookie)).toStrictEqual({ on: true, codesLeft: 10 });
 
     const again = await codeStep(h, await passwordStep(h), code);
     expect(again.status).toBe(401);
@@ -160,7 +159,7 @@ describe("two-step sign-in", () => {
     const typed = ` ${(codes[0] ?? "").toLowerCase().replace("-", " ")}`;
     const response = await codeStep(h, await passwordStep(h), typed);
     const cookie = sessionCookie(response);
-    expect(await status(h, cookie)).toEqual({ on: true, codesLeft: 9 });
+    expect(await status(h, cookie)).toStrictEqual({ on: true, codesLeft: 9 });
     expect(h.alerts.at(-1)?.title).toBe("A recovery code signed in to Waymark");
     const again = await codeStep(h, await passwordStep(h), typed);
     expect(again.status).toBe(401);
@@ -223,11 +222,11 @@ describe("two-step sign-in", () => {
     const pending = await passwordStep(h);
     expect((await codeStep(h, pending, codes[0] ?? "")).status).toBe(401);
     expect((await post(h, `${path}/off`, {}, cookie)).status).toBe(200);
-    expect(await status(h, cookie)).toEqual({ on: false, codesLeft: 0 });
+    expect(await status(h, cookie)).toStrictEqual({ on: false, codesLeft: 0 });
     expect(await codeOf(await codeStep(h, pending, fresh[0] ?? ""))).toBe(
       "signInAgain",
     );
-    expect(h.alerts.map(({ title }) => title)).toEqual([
+    expect(h.alerts.map(({ title }) => title)).toStrictEqual([
       "Two-step sign-in is on for your Waymark account",
       "Someone has your Waymark password",
       "Two-step sign-in is off for your Waymark account",
@@ -254,15 +253,15 @@ describe("two-step sign-in", () => {
       };
       return people.map((person) => person.twoStep);
     };
-    expect(await listed(owner)).toEqual([true, true]);
-    expect(await listed(robin)).toEqual([undefined, undefined]);
+    expect(await listed(owner)).toStrictEqual([true, true]);
+    expect(await listed(robin)).toStrictEqual([undefined, undefined]);
     const [mika, other] = h.store.users();
-    const off = (id = "", cookie = owner): Promise<Response> =>
+    const off = async (id = "", cookie = owner): Promise<Response> =>
       post(h, "/api/people/two-step-off", { id }, cookie);
     expect((await off(mika?.id, robin)).status).toBe(403);
     expect((await off(other?.id)).status).toBe(200);
     expect(h.alerts.at(-1)?.userId).toBe(other?.id);
-    expect(await listed(owner)).toEqual([true, false]);
+    expect(await listed(owner)).toStrictEqual([true, false]);
   });
 
   it("ends a second step when it is turned off and on again", async () => {

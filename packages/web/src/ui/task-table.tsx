@@ -1,9 +1,8 @@
 /** @file A view as a table: one row per task and the columns chosen in the Display menu. */
 
-import type { ReactElement } from "react";
-
 import type { Column, PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   cellText,
@@ -17,15 +16,15 @@ import {
   type ResolvedView,
   type TaskGroup,
   type TaskNode,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useIsLeaving } from "./leaving.js";
-import { GroupFold, GroupName, useHeadingStop } from "./section-heading.js";
-import { isGroupShown } from "./section-keys.js";
-import { Check, TaskFold } from "./task-row.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useIsLeaving } from "./leaving.ts";
+import { GroupFold, GroupName, useHeadingStop } from "./section-heading.tsx";
+import { isGroupShown } from "./section-keys.ts";
+import { Check, TaskFold } from "./task-row.tsx";
 
 /** Table settings. */
-export interface TaskTableProps {
+interface TaskTableProps {
   readonly view: ResolvedView;
   /** Where a sort is saved, or null when the view cannot save one. */
   readonly viewKey: string | null;

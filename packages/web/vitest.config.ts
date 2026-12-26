@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: { conditions },
   ssr: { resolve: { conditions } },
   test: {
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
     // Read the real stylesheet, so tests can compare palettes with it.
     css: { include: [/styles\.css/] },
     restoreMocks: true,

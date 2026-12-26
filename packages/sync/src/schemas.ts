@@ -93,7 +93,7 @@ export const dueSchema = z.object({
 });
 
 /** A reminder; one with its own date always has a time. */
-export const reminderSchema = z.discriminatedUnion("kind", [
+const reminderSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("before"),
     minutes: z.number().int().min(0).max(525_600),

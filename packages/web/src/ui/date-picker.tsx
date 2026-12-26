@@ -1,14 +1,6 @@
 /** @file Picking a date: type it, press a near day, or find it on a month; then its time, its length, and how it repeats (P1). */
 
 import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactElement,
-} from "react";
-
-import {
   addDays,
   formatIsoDate,
   formatTimeShort,
@@ -21,6 +13,13 @@ import {
   type RecurrenceRule,
 } from "@waymark/core";
 import { localDate } from "@waymark/sync";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
 
 import {
   calendarDates,
@@ -32,12 +31,12 @@ import {
   weekdayInitials,
   type DateChange,
   type DateText,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useDates } from "./dates.js";
-import { useFocusForKeys } from "./focus.js";
-import { Icon } from "./icons.js";
-import { RepeatField } from "./later-panes.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useDates } from "./dates.ts";
+import { useFocusForKeys } from "./focus.ts";
+import { Icon } from "./icons.tsx";
+import { RepeatField } from "./later-panes.tsx";
 
 /** Date picker settings. */
 export interface DatePickerProps {

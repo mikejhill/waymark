@@ -1,9 +1,8 @@
 /** @file The main pane: a view's title, its query, the capture line, and its grouped tasks (P1, P2). */
 
-import { useState, type ReactElement } from "react";
-
 import type { PlainDate, Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useState, type ReactElement } from "react";
 
 import {
   acceptsTasks,
@@ -25,26 +24,26 @@ import {
   type FilterResult,
   type ResolvedView,
   type ViewRef,
-} from "../workspace/index.js";
-import { AddLine, AddToSection, type AddPlace } from "./add-line.js";
-import { useController } from "./controller.js";
-import { DescriptionField } from "./description-field.js";
-import { InlineInput } from "./inline-input.js";
-import { MarkedQuery } from "./marked-query.js";
-import type { UnfinishedText } from "./drafts.js";
-import { Calendar } from "./later-calendar.js";
+} from "../workspace/index.ts";
+import { AddLine, AddToSection, type AddPlace } from "./add-line.tsx";
+import { textOfList, textToAdd } from "./begin-text.ts";
+import { useController } from "./controller.ts";
+import { DescriptionField } from "./description-field.tsx";
+import type { UnfinishedText } from "./drafts.ts";
+import { emptyMessage, Groups } from "./groups.tsx";
+import { InlineInput } from "./inline-input.tsx";
+import { Calendar } from "./later-calendar.tsx";
 import {
   Comments,
   ListText,
   TaskTable,
   TrashedThings,
   FromTemplate,
-} from "./later-panes.js";
-import { textOfList, textToAdd } from "./begin-text.js";
-import { emptyMessage, Groups } from "./groups.js";
-import { isGroupShown } from "./section-keys.js";
-import { TeamFolders } from "./team-actions.js";
-import { ViewActions } from "./view-actions.js";
+} from "./later-panes.tsx";
+import { MarkedQuery } from "./marked-query.tsx";
+import { isGroupShown } from "./section-keys.ts";
+import { TeamFolders } from "./team-actions.tsx";
+import { ViewActions } from "./view-actions.tsx";
 
 /** View pane settings. */
 export interface ViewPaneProps {

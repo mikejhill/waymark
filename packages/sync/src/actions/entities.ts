@@ -2,8 +2,8 @@
 
 import { compareKeys, keyBetween, type Project } from "@waymark/core";
 
-import { membersOf } from "../access.js";
-import type { WorkspaceState } from "../state.js";
+import { membersOf } from "../access.ts";
+import type { WorkspaceState } from "../state.ts";
 
 /** A key after the last of some ordered siblings. */
 export function keyAfterLast(

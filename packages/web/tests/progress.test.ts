@@ -19,8 +19,8 @@ import {
   turnOffProgress,
   turnOnProgress,
   type ActionContext,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** Run plan changes one after another, each on its own day of December. */
 function plan(
@@ -38,7 +38,7 @@ function plan(
 
 describe("the plan", () => {
   it("starts with goals and weekends off", () => {
-    expect(plan([18, turnOnProgress])).toEqual({
+    expect(plan([18, turnOnProgress])).toStrictEqual({
       on: true,
       goals: [{ from: "2026-12-18", daily: 5, weekly: 25 }],
       daysOff: [6, 0],
@@ -53,7 +53,7 @@ describe("the plan", () => {
       [18, turnOffProgress],
       [19, turnOnProgress],
     )?.goals;
-    expect(goals).toEqual([{ from: "2026-12-17", daily: 3, weekly: 0 }]);
+    expect(goals).toStrictEqual([{ from: "2026-12-17", daily: 3, weekly: 0 }]);
   });
 
   it("keeps earlier goals for earlier days", () => {
@@ -61,7 +61,7 @@ describe("the plan", () => {
       [17, turnOnProgress],
       [18, (context) => setGoals(context, 8, 25)],
     )?.goals;
-    expect(goals?.map(({ from, daily }) => [from, daily])).toEqual([
+    expect(goals?.map(({ from, daily }) => [from, daily])).toStrictEqual([
       ["2026-12-17", 5],
       ["2026-12-18", 8],
     ]);
@@ -73,16 +73,16 @@ describe("the plan", () => {
       [18, (context) => setDayOff(context, 5, true)],
       [18, (context) => setDayOff(context, 0, false)],
     );
-    expect(setting?.daysOff).toEqual([6, 5]);
+    expect(setting?.daysOff).toStrictEqual([6, 5]);
   });
 
   it("ends a break the day before, and forgets one that ends the day it began", () => {
     expect(
       plan([14, turnOnProgress], [15, startBreak], [18, endBreak])?.breaks,
-    ).toEqual([{ from: "2026-12-15", to: "2026-12-17" }]);
+    ).toStrictEqual([{ from: "2026-12-15", to: "2026-12-17" }]);
     expect(
       plan([14, turnOnProgress], [15, startBreak], [15, endBreak])?.breaks,
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it("does nothing before it is turned on", () => {
@@ -122,7 +122,7 @@ describe("projects", () => {
         overdue,
         recent,
       ]),
-    ).toEqual([
+    ).toStrictEqual([
       ["Home", 1, 1, 1, 1],
       ["Attic", 0, 1, 0, 0],
     ]);

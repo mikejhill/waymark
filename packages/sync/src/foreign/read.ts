@@ -6,10 +6,10 @@ import {
   type TimeZone,
 } from "@waymark/core";
 
-import { readCalendar } from "./calendar.js";
-import { readDocument } from "./documents.js";
-import type { ForeignFile } from "./list.js";
-import { readTable } from "./table.js";
+import { readCalendar } from "./calendar.ts";
+import { readDocument } from "./documents.ts";
+import type { ForeignFile } from "./list.ts";
+import { readTable } from "./table.ts";
 
 /** What reading a file needs from its surroundings. */
 export interface ForeignContext {

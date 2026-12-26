@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { leftOut, sizeText, summaryText } from "../src/ui/data-settings.js";
+import { leftOut, sizeText, summaryText } from "../src/ui/data-settings.tsx";
 
 describe("what an import added", () => {
   it("always names tasks and projects", () => {
@@ -33,14 +33,14 @@ describe("what an import added", () => {
 
   it("names each file it could not read, and counts what it left out", () => {
     const added = { tasks: 0, projects: 0, comments: 0, files: 0 };
-    expect(leftOut({ ...added, skipped: 0, unread: [] })).toEqual([]);
+    expect(leftOut({ ...added, skipped: 0, unread: [] })).toStrictEqual([]);
     expect(
       leftOut({
         ...added,
         skipped: 1,
         unread: [{ name: "a.csv", reason: "No columns" }],
       }),
-    ).toEqual([
+    ).toStrictEqual([
       "a.csv: No columns",
       "1 line or item that held no task, or belonged to nothing in the file",
     ]);

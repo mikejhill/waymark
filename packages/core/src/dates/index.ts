@@ -19,7 +19,7 @@ export {
   weekday,
   type PlainDate,
   type Weekday,
-} from "./plain-date.js";
-export { TimeZone } from "./time-zone.js";
-export { formatTime, formatTimeShort, parseTime } from "./time-of-day.js";
-export * from "./date-pattern.js";
+} from "./plain-date.ts";
+export { TimeZone } from "./time-zone.ts";
+export { formatTime, formatTimeShort, parseTime } from "./time-of-day.ts";
+export * from "./date-pattern.ts";

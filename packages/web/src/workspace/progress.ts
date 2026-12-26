@@ -18,7 +18,7 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { setSetting } from "./settings.js";
+import { setSetting } from "./settings.ts";
 
 /** Earlier goals and breaks to keep; more than anyone needs, and few enough to store. */
 const KEPT = 50;

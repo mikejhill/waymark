@@ -32,4 +32,4 @@ export {
   type Task,
   type Template,
   type TemplateRow,
-} from "./entities.js";
+} from "./entities.ts";

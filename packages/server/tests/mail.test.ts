@@ -1,13 +1,12 @@
 /** @file Tests for email: what reminders and the daily plan say, and sending them over SMTP. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Notification, Task } from "@waymark/core";
 import { inboxOf, type Command } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
-import { MailService, SmtpSender, type Mail } from "../src/mail/index.js";
-import { harness, send, signedIn, type Harness } from "./harness.js";
-import { SmtpSink } from "./smtp-sink.js";
+import { MailService, SmtpSender, type Mail } from "../src/mail/index.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
+import { SmtpSink } from "./smtp-sink.ts";
 
 const AT = "2026-12-17T09:00:00.000Z";
 const BASE = { createdAt: AT, updatedAt: AT, deletedAt: null };
@@ -88,7 +87,7 @@ async function desk(
   set(h, "email", ADDRESS);
   const sent: Mail[] = [];
   const record = {
-    send: (mail: Mail): Promise<void> => {
+    send: async (mail: Mail): Promise<void> => {
       sent.push(mail);
       return Promise.resolve();
     },
@@ -108,7 +107,7 @@ describe("reminder email", () => {
     const { h, mail, sent, userId } = await desk();
     addTask(h, "t1", "Call mom", "2026-12-17", "17:00");
     expect(await mail.deliver(userId, note("t1", "Call mom"))).toBe(true);
-    expect(sent).toEqual([
+    expect(sent).toStrictEqual([
       {
         to: ADDRESS,
         subject: "Reminder: Call mom",
@@ -135,7 +134,7 @@ describe("reminder email", () => {
       actor: "Bo",
       projectId: "p1",
     });
-    expect(sent.map(({ subject, text }) => [subject, text])).toEqual([
+    expect(sent.map(({ subject, text }) => [subject, text])).toStrictEqual([
       [
         "Call mom",
         "Call mom\nBo commented: Done?\n\nOpen: https://tasks.example.com/?task=t1\n",
@@ -159,7 +158,7 @@ describe("reminder email", () => {
     expect(await none.deliver(userId, note("t1", "Call mom"))).toBe(false);
     set(h, "email", "");
     expect(await mail.deliver(userId, note("t1", "Call mom"))).toBe(false);
-    expect(sent).toEqual([]);
+    expect(sent).toStrictEqual([]);
   });
 });
 
@@ -207,7 +206,7 @@ describe("sending over SMTP", () => {
       text: "Call mom\n",
     });
     sink.close();
-    expect(sink.recipients).toEqual([ADDRESS]);
+    expect(sink.recipients).toStrictEqual([ADDRESS]);
     expect(sink.messages[0]).toContain("From: waymark@example.com");
     expect(sink.messages[0]).toContain("Call mom");
   });
@@ -216,8 +215,8 @@ describe("sending over SMTP", () => {
     const { h, cookie } = await desk();
     expect(
       await (await send(h, "GET", "/api/mail", undefined, cookie)).json(),
-    ).toEqual({ configured: true });
-    const test = (): Promise<Response> =>
+    ).toStrictEqual({ configured: true });
+    const test = async (): Promise<Response> =>
       send(h, "POST", "/api/mail/test", {}, cookie);
     expect((await test()).status).toBe(200);
     expect(h.mailSender.sent).toMatchObject([{ to: ADDRESS }]);

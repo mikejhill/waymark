@@ -13,8 +13,8 @@ import {
   type Reminder,
 } from "@waymark/core";
 
-import { below } from "./list.js";
-import { readRule } from "./rule.js";
+import { below } from "./list.ts";
+import { readRule } from "./rule.ts";
 
 const MOMENT =
   /^(\d{4})-?(\d\d)-?(\d\d)(?:[T ]([01]\d|2[0-3]):?([0-5]\d)(?::?[0-5]\d(?:\.\d{1,9})?)?(Z|[+-]\d\d:?\d\d)?)?$/;

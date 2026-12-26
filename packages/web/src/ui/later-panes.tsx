@@ -2,8 +2,8 @@
 
 import type { ComponentType, ReactElement } from "react";
 
-import { FIELD, later, LAYOUT, PAGE, type StandIn } from "./later.js";
-import type * as lesserPanes from "./lesser-panes.js";
+import { FIELD, later, LAYOUT, PAGE, type StandIn } from "./later.tsx";
+import type * as lesserPanes from "./lesser-panes.ts";
 
 /** A text as it was typed. */
 function Typed(props: { readonly text: string }): ReactElement {
@@ -15,7 +15,7 @@ function lesser<P extends object>(
   pick: (panes: typeof lesserPanes) => ComponentType<P>,
   standIn: StandIn<P> = PAGE,
 ): ComponentType<P> {
-  return later(async () => pick(await import("./lesser-panes.js")), standIn);
+  return later(async () => pick(await import("./lesser-panes.ts")), standIn);
 }
 
 export const ChangesPane = lesser((panes) => panes.ChangesPane);

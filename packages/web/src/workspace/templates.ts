@@ -36,8 +36,8 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import { assigneeName } from "./people.js";
-import { readList, writeList } from "./list-lines.js";
+import { readList, writeList } from "./list-lines.ts";
+import { assigneeName } from "./people.ts";
 
 /** The user's templates and their teams', in order. */
 export function templatesOf(state: WorkspaceState): Template[] {

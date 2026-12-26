@@ -1,6 +1,6 @@
 /** @file Push notifications on this device: ask the browser, and tell the server. */
 
-import type { PushRegistration, Transport } from "../sync/index.js";
+import type { PushRegistration, Transport } from "../sync/index.ts";
 
 /**
  * Where this device stands. `unsupported` covers browsers without push and pages not served

@@ -1,8 +1,7 @@
 /** @file Picking a reminder: some time before a task is due, or a date and time of its own. */
 
-import { useState, type ReactElement } from "react";
-
 import type { Due, Reminder } from "@waymark/core";
+import { useState, type ReactElement } from "react";
 
 import {
   lengthText,
@@ -10,9 +9,9 @@ import {
   reminderText,
   repeating,
   type DateChange,
-} from "../workspace/index.js";
-import { DatePicker } from "./date-picker.js";
-import { useDates } from "./dates.js";
+} from "../workspace/index.ts";
+import { DatePicker } from "./date-picker.tsx";
+import { useDates } from "./dates.ts";
 
 /** The time a reminder has until another is set. */
 const MORNING = "09:00";

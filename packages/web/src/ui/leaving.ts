@@ -1,5 +1,7 @@
 /** @file Completed tasks stay a moment, crossed out and fading, so it is clear what happened (P6). */
 
+import type { Task } from "@waymark/core";
+import type { Command, WorkspaceState } from "@waymark/sync";
 import {
   createContext,
   useCallback,
@@ -8,9 +10,6 @@ import {
   useRef,
   useState,
 } from "react";
-
-import type { Task } from "@waymark/core";
-import type { Command, WorkspaceState } from "@waymark/sync";
 
 /** How long a completed task stays, as long as its animation in the stylesheet. */
 const LEAVE_MS = 300;

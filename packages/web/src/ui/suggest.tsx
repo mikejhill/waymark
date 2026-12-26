@@ -1,6 +1,16 @@
 /** @file The list of names under a task line while `#`, `/`, `@`, or `+` is being typed. */
 
 import {
+  parseTaskLine,
+  suggestionsAt,
+  withSuggestion,
+  type LineContext,
+  type LineEdit,
+  type SuggestedKind,
+  type Suggestions,
+} from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
+import {
   useEffect,
   useId,
   useLayoutEffect,
@@ -11,25 +21,13 @@ import {
 } from "react";
 
 import {
-  parseTaskLine,
-  suggestionsAt,
-  withSuggestion,
-  type LineContext,
-  type LineEdit,
-  type SuggestedKind,
-  type Suggestions,
-} from "@waymark/core";
-
-import type { WorkspaceState } from "@waymark/sync";
-
-import {
   acceptsTasks,
   addProject,
   addSection,
   projectIdFor,
-} from "../workspace/index.js";
-import { useController, type Controller } from "./controller.js";
-import { SHOWN } from "./pick-list.js";
+} from "../workspace/index.ts";
+import { useController, type Controller } from "./controller.ts";
+import { SHOWN } from "./pick-list.tsx";
 
 /** What each kind is called, its sigil, and its list. */
 const KINDS: Readonly<

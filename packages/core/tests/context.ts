@@ -6,7 +6,7 @@ import type {
   Project,
   Section,
   Task,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 /** Thursday, 17 December 2026. */
 export const TODAY: PlainDate = { year: 2026, month: 12, day: 17 };

@@ -1,7 +1,5 @@
 /** @file General settings: how dates are written, the time zone, where the app opens, swipes, and signing out. */
 
-import { useId, useMemo, useState, type ReactElement } from "react";
-
 import {
   DatePattern,
   MAX_DATE_PATTERN,
@@ -14,6 +12,7 @@ import {
   timeZoneOf,
   type WorkspaceState,
 } from "@waymark/sync";
+import { useId, useMemo, useState, type ReactElement } from "react";
 
 import {
   dateTextIn,
@@ -28,10 +27,10 @@ import {
   swipeActionsOf,
   setTimeZone,
   type DateFormat,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { deviceTimeZone } from "./time-zone.js";
-import { VERSION } from "./version.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { deviceTimeZone } from "./time-zone.ts";
+import { VERSION } from "./version.ts";
 
 const EXAMPLE = plainDate(2026, 12, 17);
 

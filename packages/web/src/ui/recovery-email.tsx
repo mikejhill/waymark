@@ -7,11 +7,11 @@ import {
   type SyntheticEvent,
 } from "react";
 
-import type { RecoveryEmailStatus } from "../sync/index.js";
-import { problemText, useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { useFocusOnMount } from "./focus.js";
-import { EndButton, IntegrationSection } from "./integration-parts.js";
+import type { RecoveryEmailStatus } from "../sync/index.ts";
+import { problemText, useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { EndButton, IntegrationSection } from "./integration-parts.tsx";
 
 /** What is being done. */
 type Step =
@@ -109,8 +109,8 @@ export function RecoveryEmail(props: {
     setError(null);
     try {
       await confirmed(work);
-    } catch (problem: unknown) {
-      setError(problemText(problem));
+    } catch (error_: unknown) {
+      setError(problemText(error_));
     }
   };
   const stop = (): void => {
@@ -173,7 +173,7 @@ export function RecoveryEmail(props: {
           action="Send Code"
           isCode={false}
           onCancel={stop}
-          onSubmit={(value) =>
+          onSubmit={async (value) =>
             run(async () => {
               await security.proposeRecoveryEmail(value);
               setStep({ kind: "code", address: value });
@@ -189,7 +189,7 @@ export function RecoveryEmail(props: {
           action="Save Address"
           isCode
           onCancel={stop}
-          onSubmit={(value) =>
+          onSubmit={async (value) =>
             run(async () => {
               const next = await security.acceptRecoveryEmail(value);
               notify(`Your recovery email is ${next}`);

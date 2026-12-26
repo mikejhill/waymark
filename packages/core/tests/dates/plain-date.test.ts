@@ -17,11 +17,15 @@ import {
   startOfWeek,
   weekday,
   ValidationError,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 describe("plain dates", () => {
   it("normalizes overflowing days into the next month", () => {
-    expect(plainDate(2027, 1, 32)).toEqual({ year: 2027, month: 2, day: 1 });
+    expect(plainDate(2027, 1, 32)).toStrictEqual({
+      year: 2027,
+      month: 2,
+      day: 1,
+    });
   });
 
   it("round-trips ISO text", () => {
@@ -36,12 +40,12 @@ describe("plain dates", () => {
   );
 
   it("clamps month arithmetic to the end of shorter months", () => {
-    expect(addMonths({ year: 2027, month: 1, day: 31 }, 1)).toEqual({
+    expect(addMonths({ year: 2027, month: 1, day: 31 }, 1)).toStrictEqual({
       year: 2027,
       month: 2,
       day: 28,
     });
-    expect(addMonths({ year: 2027, month: 1, day: 15 }, -2)).toEqual({
+    expect(addMonths({ year: 2027, month: 1, day: 15 }, -2)).toStrictEqual({
       year: 2026,
       month: 11,
       day: 15,
@@ -51,7 +55,11 @@ describe("plain dates", () => {
   it("knows weekdays, week starts, and month ends", () => {
     const today = { year: 2026, month: 12, day: 17 };
     expect(weekday(today)).toBe(4);
-    expect(startOfWeek(today, 1)).toEqual({ year: 2026, month: 12, day: 14 });
+    expect(startOfWeek(today, 1)).toStrictEqual({
+      year: 2026,
+      month: 12,
+      day: 14,
+    });
     expect(endOfMonth(today).day).toBe(31);
     expect(daysInMonth(2028, 2)).toBe(29);
     expect(sameDate(addDays(today, 15), { year: 2027, month: 1, day: 1 })).toBe(

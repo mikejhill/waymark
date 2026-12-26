@@ -1,9 +1,8 @@
 /** @file Evaluate parsed queries against tasks. */
 
-import type { Task } from "../model/index.js";
-
-import type { QueryNode } from "./parser.js";
-import type { QueryContext } from "./terms.js";
+import type { Task } from "../model/index.ts";
+import type { QueryNode } from "./parser.ts";
+import type { QueryContext } from "./terms.ts";
 
 /** True when the task matches the expression. */
 export function matches(

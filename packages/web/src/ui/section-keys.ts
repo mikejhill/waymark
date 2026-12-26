@@ -1,8 +1,7 @@
 /** @file The headings of a list as stops for the keys, beside the tasks (P5). */
 
-import { flushSync } from "react-dom";
-
 import type { Task } from "@waymark/core";
+import { flushSync } from "react-dom";
 
 import {
   acceptsTasks,
@@ -11,9 +10,9 @@ import {
   trash,
   type ResolvedView,
   type TaskGroup,
-} from "../workspace/index.js";
-import type { Controller } from "./controller.js";
-import { askForMenu } from "./reach-field.js";
+} from "../workspace/index.ts";
+import type { Controller } from "./controller.ts";
+import { askForMenu } from "./reach-field.ts";
 
 /** What the keys stop at in a list: a task, or the heading of a group. */
 export type Stop =

@@ -11,37 +11,36 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { secureHeaders } from "hono/secure-headers";
 
-import { API_PATH, publicApi, type ApiService } from "../api/index.js";
+import { API_PATH, publicApi, type ApiService } from "../api/index.ts";
+import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.ts";
 import type {
   AuthService,
   Place,
   NewSession,
   SecurityEvent,
   SessionUser,
-} from "../auth/index.js";
-import { MAX_ARCHIVE_BYTES, type ArchiveService } from "../archive/index.js";
-import type { BackupService } from "../backups/index.js";
-import { MAX_FILE_BYTES, type FileService } from "../files/index.js";
-import type { FeedService } from "../feed/index.js";
-import type { InboundService } from "../inbound/index.js";
-import type { HistoryService } from "../history/index.js";
-import type { MailService } from "../mail/index.js";
-import type { PeopleService } from "../people/index.js";
-import type { PushService, PushSubscription } from "../push/index.js";
-import { HttpError } from "../shared/errors.js";
-import type { SharingService } from "../sharing/index.js";
-import type { Logger } from "../shared/logger.js";
-import type { TokenService } from "../tokens/index.js";
-import type { WebhookService } from "../webhooks/index.js";
-import type { CommandResult, WorkspaceService } from "../workspace/index.js";
-
+} from "../auth/index.ts";
+import type { BackupService } from "../backups/index.ts";
+import type { FeedService } from "../feed/index.ts";
+import { MAX_FILE_BYTES, type FileService } from "../files/index.ts";
+import type { HistoryService } from "../history/index.ts";
+import type { InboundService } from "../inbound/index.ts";
+import type { MailService } from "../mail/index.ts";
+import type { PeopleService } from "../people/index.ts";
+import type { PushService, PushSubscription } from "../push/index.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { Logger } from "../shared/logger.ts";
+import type { SharingService } from "../sharing/index.ts";
+import type { TokenService } from "../tokens/index.ts";
+import type { WebhookService } from "../webhooks/index.ts";
+import type { CommandResult, WorkspaceService } from "../workspace/index.ts";
 import {
   ACCOUNT_PATH,
   accountRoutes,
   RECOVERY_EMAIL_PATH,
   resetRoutes,
   TWO_STEP_PATH,
-} from "./account-routes.js";
+} from "./account-routes.ts";
 import {
   jsonBody,
   listField,
@@ -50,7 +49,7 @@ import {
   type App,
   type AppContext,
   type Variables,
-} from "./request.js";
+} from "./request.ts";
 
 /** What the app needs from the rest of the server. */
 export interface AppDependencies {
@@ -710,7 +709,7 @@ function apiRoutes(app: App, deps: AppDependencies): void {
   app.post("/api/sign-in", async (context) => {
     const { name, password } = credentials(await jsonBody(context));
     const place = context.get("place");
-    const next = await loggingRefusals(place, () =>
+    const next = await loggingRefusals(place, async () =>
       deps.auth.signIn(name, password, place),
     );
     return "challenge" in next
@@ -951,7 +950,7 @@ export function createApp(deps: AppDependencies): App {
   };
   app.use(
     "/api/*",
-    (context: Context<{ Variables: Variables }, string>, next) =>
+    async (context: Context<{ Variables: Variables }, string>, next) =>
       limitFor(context.req.path)(context, next),
   );
   app.use("/api/*", async (context, next) => {

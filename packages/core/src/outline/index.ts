@@ -6,10 +6,10 @@ export {
   writeCsv,
   type CsvTask,
   type CsvTable,
-} from "./csv.js";
+} from "./csv.ts";
 export {
   templateContext,
   templateLine,
   templateRows,
   type OutlineRow,
-} from "./outline.js";
+} from "./outline.ts";

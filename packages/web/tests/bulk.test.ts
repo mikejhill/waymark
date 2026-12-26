@@ -1,8 +1,7 @@
 /** @file Tests for bulk actions: one change applied to many tasks at once. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Task } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addProject,
@@ -19,8 +18,8 @@ import {
   toggleComplete,
   topmost,
   type BulkResult,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 /** A workspace with three Inbox tasks, the first with a sub-task. */
 function seeded(): Workspace {
@@ -74,9 +73,9 @@ describe("bulk actions", () => {
       bulkPriority(ws.context(), tasks(ws, "Call taxi", "Book hotel"), 1),
     );
     expect(label).toBe("Set priority 1 on 2 tasks");
-    expect(tasks(ws, "Call taxi", "Book hotel").map((t) => t.priority)).toEqual(
-      [1, 1],
-    );
+    expect(
+      tasks(ws, "Call taxi", "Book hotel").map((t) => t.priority),
+    ).toStrictEqual([1, 1]);
   });
 
   it("schedules tasks on a day, keeping each one's time, and clears them", () => {
@@ -101,14 +100,16 @@ describe("bulk actions", () => {
         bulkDue(ws.context(), both(), { kind: "day", date: "2026-12-24" }),
       ),
     ).toBe("Scheduled 2 tasks");
-    expect(both().map((task) => [task.due?.date, task.due?.time])).toEqual([
+    expect(
+      both().map((task) => [task.due?.date, task.due?.time]),
+    ).toStrictEqual([
       ["2026-12-24", "09:00"],
       ["2026-12-24", "14:30"],
     ]);
     expect(apply(ws, bulkDue(ws.context(), both(), { kind: "none" }))).toBe(
       "Cleared the date of 2 tasks",
     );
-    expect(both().map((task) => task.due)).toEqual([null, null]);
+    expect(both().map((task) => task.due)).toStrictEqual([null, null]);
   });
 
   it("moves tasks to a project, taking sub-tasks along", () => {
@@ -120,10 +121,9 @@ describe("bulk actions", () => {
       bulkMove(ws.context(), tasks(ws, "Pack bags", "Socks"), trip),
     );
     expect(label).toBe("Moved 1 task");
-    expect(tasks(ws, "Pack bags", "Socks").map((t) => t.projectId)).toEqual([
-      trip,
-      trip,
-    ]);
+    expect(
+      tasks(ws, "Pack bags", "Socks").map((t) => t.projectId),
+    ).toStrictEqual([trip, trip]);
     expect(ws.task("Socks").parentId).toBe(ws.task("Pack bags").id);
   });
 
@@ -142,10 +142,9 @@ describe("bulk actions", () => {
       bulkLabel(ws.context(), tasks(ws, "Call taxi", "Book hotel"), "Calls"),
     );
     expect(label).toBe("Added @calls to 1 task");
-    expect(tasks(ws, "Call taxi", "Book hotel").map((t) => t.labels)).toEqual([
-      ["calls"],
-      ["calls"],
-    ]);
+    expect(
+      tasks(ws, "Call taxi", "Book hotel").map((t) => t.labels),
+    ).toStrictEqual([["calls"], ["calls"]]);
     expect(ws.state.label.size).toBe(1);
   });
 
@@ -153,13 +152,16 @@ describe("bulk actions", () => {
     const ws = seeded();
     expect(
       bulkLabel(ws.context(), tasks(ws, "Call taxi"), "two words"),
-    ).toEqual({ ok: false, error: "A label is one word without spaces." });
+    ).toStrictEqual({
+      ok: false,
+      error: "A label is one word without spaces.",
+    });
   });
 
   it("deletes parents with their sub-tasks as one entry each", () => {
     const ws = seeded();
     const marked = tasks(ws, "Pack bags", "Socks", "Call taxi");
-    expect(topmost(ws.state, marked).map((task) => task.title)).toEqual([
+    expect(topmost(ws.state, marked).map((task) => task.title)).toStrictEqual([
       "Pack bags",
       "Call taxi",
     ]);

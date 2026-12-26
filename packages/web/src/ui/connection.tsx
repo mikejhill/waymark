@@ -2,8 +2,8 @@
 
 import type { ReactElement } from "react";
 
-import type { SyncStatus } from "../sync/index.js";
-import { Icon } from "./icons.js";
+import type { SyncStatus } from "../sync/index.ts";
+import { Icon } from "./icons.tsx";
 
 /** What an open connection says to those who listen rather than look. */
 function quietText(status: SyncStatus): string {

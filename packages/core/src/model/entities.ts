@@ -1,6 +1,6 @@
 /** @file Entity types shared by every package: tasks, projects, sections, labels, and saved views. */
 
-import type { RecurrenceRule } from "../recurrence/index.js";
+import type { RecurrenceRule } from "../recurrence/index.ts";
 
 /** Task priority: 1 is the most urgent, 4 is the default "no priority". */
 export type Priority = 1 | 2 | 3 | 4;

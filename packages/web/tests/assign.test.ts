@@ -21,10 +21,9 @@ import {
   resolveView,
   taskLineOf,
   todayCount,
-} from "../src/workspace/index.js";
-
-import { INBOX } from "./fakes.js";
-import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { INBOX } from "./fakes.ts";
+import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 
 describe("assigning", () => {
   it("reads names in a task line and writes them back", () => {
@@ -40,8 +39,8 @@ describe("assigning", () => {
   it("ignores people without the project", () => {
     const ws = team();
     ws.run(addTask(ws.context(), ws.draft("Alone"), NO_DEFAULTS));
-    expect(assign(ws.context(), ws.task("Alone"), "sam")).toEqual([]);
-    expect(assign(ws.context(), ws.task("Pack"), "sam")).toEqual([]);
+    expect(assign(ws.context(), ws.task("Alone"), "sam")).toStrictEqual([]);
+    expect(assign(ws.context(), ws.task("Pack"), "sam")).toStrictEqual([]);
   });
 
   it("keeps other people's tasks out of Today", () => {
@@ -69,7 +68,7 @@ describe("assigning", () => {
       [],
       { state: ws.state, today: localDate(ws.state, ws.now) },
     );
-    expect(view.groups.map(({ title }) => title)).toEqual([
+    expect(view.groups.map(({ title }) => title)).toStrictEqual([
       "Ana",
       "Sam",
       "Unassigned",

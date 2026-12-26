@@ -15,18 +15,18 @@ import {
   type WorkspaceState,
 } from "@waymark/sync";
 
-import type { BulkResult } from "./bulk.js";
-import { labelName } from "./fields.js";
+import type { BulkResult } from "./bulk.ts";
+import { labelName } from "./fields.ts";
 import {
   ownFilters,
   ownLabels,
   projectTree,
   type ArrangedKind,
-} from "./ordering.js";
-import { mayEdit, mayEnd } from "./people.js";
-import { archivedProjects } from "./places.js";
-import { contentsOfTeam, teamsOf } from "./teams.js";
-import type { ViewRef } from "./views.js";
+} from "./ordering.ts";
+import { mayEdit, mayEnd } from "./people.ts";
+import { archivedProjects } from "./places.ts";
+import { contentsOfTeam, teamsOf } from "./teams.ts";
+import type { ViewRef } from "./views.ts";
 
 /** A project, label, or filter as the Manage page lists it. */
 export interface ManagedPlace {
@@ -301,7 +301,7 @@ const NOUNS: Readonly<Record<ArrangedKind, readonly [string, string]>> = {
 };
 
 /** "3 projects", or the name of a single one. */
-export function namesOf(places: readonly ManagedPlace[]): string {
+function namesOf(places: readonly ManagedPlace[]): string {
   const [first] = places;
   if (first === undefined || places.length === 1) {
     return first?.title ?? "nothing";

@@ -12,8 +12,7 @@ import {
   type DatePattern,
   type PlainDate,
   type Weekday,
-} from "../dates/index.js";
-
+} from "../dates/index.ts";
 import {
   MONTH_NAMES,
   UNIT_NAMES,
@@ -23,7 +22,7 @@ import {
   wordAt,
   type Match,
   type Word,
-} from "./words.js";
+} from "./words.ts";
 
 /** Settings that change how dates are read. */
 export interface DateContext {
@@ -227,7 +226,7 @@ const thisPeriod: Rule<PlainDate> = (words, index, { today }) => {
 };
 
 /** Add `count` units to a date. */
-export function addUnits(
+function addUnits(
   date: PlainDate,
   count: number,
   unit: string,

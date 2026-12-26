@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
-import type { Person } from "../sync/index.js";
-import { addTeam } from "../workspace/index.js";
-import { problemText, useConfirmation } from "./confirm-password.js";
-import { useController } from "./controller.js";
-import { InlineInput } from "./inline-input.js";
-import { EndButton, SecretField } from "./integration-parts.js";
-import { openTeam } from "./team-actions.js";
+import type { Person } from "../sync/index.ts";
+import { addTeam } from "../workspace/index.ts";
+import { problemText, useConfirmation } from "./confirm-password.tsx";
+import { useController } from "./controller.ts";
+import { InlineInput } from "./inline-input.tsx";
+import { EndButton, SecretField } from "./integration-parts.tsx";
+import { openTeam } from "./team-actions.tsx";
 
 /** One person, whom the owner can remove after a second press. */
 function PersonRow(props: {
@@ -203,7 +203,7 @@ export function PeopleSettings(): ReactElement {
               const token = await people.makeReset(person.id);
               setReset({ name: person.name, token });
             }}
-            onRemove={() => people.remove(person.id).then(load)}
+            onRemove={async () => people.remove(person.id).then(load)}
             onError={fail}
           />
         ))}
@@ -219,7 +219,10 @@ export function PeopleSettings(): ReactElement {
       {user.owner ? (
         <>
           {form}
-          <Invite invite={() => confirmed(people.invite)} onError={fail} />
+          <Invite
+            invite={async () => confirmed(people.invite)}
+            onError={fail}
+          />
         </>
       ) : (
         <p className="hint">The owner can invite more people.</p>

@@ -13,7 +13,7 @@ import {
   project,
   section,
   task,
-} from "./sharing-fixtures.js";
+} from "./sharing-fixtures.ts";
 
 const CREW: Team = {
   ...BASE,
@@ -141,10 +141,10 @@ describe("a team", () => {
   it("gives everything in it to everyone in it", () => {
     const group = crew();
     const everything = ["crew", "shelf", "l1", "v1", "plan"];
-    expect(held(group.state("bo"))).toEqual(everything);
+    expect(held(group.state("bo"))).toStrictEqual(everything);
     expect(group.state("bo").task.has("p1")).toBe(true);
     group.h.sharing.add("ana", "crew", "cy", "viewer");
-    expect(held(group.state("cy"))).toEqual(everything);
+    expect(held(group.state("cy"))).toStrictEqual(everything);
     expect(group.state("cy").task.has("p1")).toBe(true);
     expect(group.state("cy").project.has("team")).toBe(false);
     expect([...group.state("cy").notification.values()]).toMatchObject([
@@ -240,7 +240,7 @@ describe("ending a team", () => {
     expect(group.state("bo").task.get("p1")?.deletedAt).toBeNull();
     expect(change("ana", "purge")).toBeNull();
     for (const userId of ["ana", "bo"]) {
-      expect(held(group.state(userId))).toEqual([]);
+      expect(held(group.state(userId))).toStrictEqual([]);
       expect(group.state(userId).member.size).toBe(0);
     }
   });
@@ -262,11 +262,11 @@ describe("ending a team", () => {
     group.h.sharing.add("ana", "crew", "cy", "editor");
     group.update("ana", "p1", { assigneeId: "bo" });
     group.h.sharing.remove("bo", "crew", "bo");
-    expect(held(group.state("bo"))).toEqual([]);
+    expect(held(group.state("bo"))).toStrictEqual([]);
     expect(group.state("bo").task.has("p1")).toBe(false);
     expect(group.state("cy").task.get("p1")?.assigneeId).toBeNull();
     group.h.sharing.removeUser("ana");
-    expect([...group.state("cy").member.values()]).toEqual([]);
+    expect([...group.state("cy").member.values()]).toStrictEqual([]);
     expect(held(group.state("cy"))).toContain("plan");
   });
 });

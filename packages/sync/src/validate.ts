@@ -9,14 +9,14 @@ import type {
   Task,
 } from "@waymark/core";
 
-import { CommandError } from "./errors.js";
+import { CommandError } from "./errors.ts";
 import type {
   Change,
   Entity,
   EntityKind,
   EntityMap,
   WorkspaceState,
-} from "./state.js";
+} from "./state.ts";
 
 /** Tasks nest at most this many levels below a top-level task. */
 export const MAX_TASK_DEPTH = 4;

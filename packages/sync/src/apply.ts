@@ -11,14 +11,16 @@ import {
   type Task,
 } from "@waymark/core";
 
+import { membersOf } from "./access.ts";
 import {
   occurrenceOf,
   type Command,
   type PutTarget,
   type UpdateTarget,
-} from "./commands.js";
-import { membersOf } from "./access.js";
-import { CommandError } from "./errors.js";
+} from "./commands.ts";
+import { CommandError } from "./errors.ts";
+import { MAX_DUE_TEXT } from "./schemas.ts";
+import { timeZoneOf } from "./settings.ts";
 import {
   inboxOf,
   withChange,
@@ -27,10 +29,8 @@ import {
   type EntityKind,
   type EntityMap,
   type WorkspaceState,
-} from "./state.js";
-import { MAX_DUE_TEXT } from "./schemas.js";
-import { timeZoneOf } from "./settings.js";
-import { validateChanges } from "./validate.js";
+} from "./state.ts";
+import { validateChanges } from "./validate.ts";
 
 /** The result of applying one command. */
 export interface Applied {

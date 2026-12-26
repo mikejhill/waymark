@@ -1,5 +1,7 @@
 /** @file The task panel: a task's title, fields, notes, sub-tasks, and comments, each edited in place (P4). */
 
+import { compareKeys, parseTaskLine, type Task } from "@waymark/core";
+import type { WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
   useEffect,
@@ -10,9 +12,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-
-import { compareKeys, parseTaskLine, type Task } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
 
 import {
   acceptsTasks,
@@ -29,25 +28,25 @@ import {
   trash,
   updateTask,
   type AddDefaults,
-} from "../workspace/index.js";
-import { CaptureLine } from "./capture-line.js";
-import { useController } from "./controller.js";
-import { DescriptionField } from "./description-field.js";
+} from "../workspace/index.ts";
+import { CaptureLine } from "./capture-line.tsx";
+import { useController } from "./controller.ts";
+import { DescriptionField } from "./description-field.tsx";
 import {
   isEmptyLine,
   NOTHING,
   taskLineKey,
   type UnfinishedLine,
-} from "./drafts.js";
-import { useFieldDraft } from "./field-draft.js";
-import { useFocusOnMount } from "./focus.js";
-import { Icon } from "./icons.js";
-import { Comments } from "./later-panes.js";
-import { Menu } from "./menu.js";
-import { onPanelKey } from "./panel-keys.js";
-import { TaskFields } from "./task-fields.js";
-import { Check, TaskRow } from "./task-row.js";
-import { useUnfinished } from "./unfinished.js";
+} from "./drafts.ts";
+import { useFieldDraft } from "./field-draft.ts";
+import { useFocusOnMount } from "./focus.ts";
+import { Icon } from "./icons.tsx";
+import { Comments } from "./later-panes.tsx";
+import { Menu } from "./menu.tsx";
+import { onPanelKey } from "./panel-keys.ts";
+import { TaskFields } from "./task-fields.tsx";
+import { Check, TaskRow } from "./task-row.tsx";
+import { useUnfinished } from "./unfinished.ts";
 
 /** Task panel settings. */
 export interface TaskPanelProps {

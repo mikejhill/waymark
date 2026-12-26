@@ -12,8 +12,8 @@ import {
   taskLineOf,
   viewOf,
   type ViewRef,
-} from "../src/workspace/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.js";
+} from "../src/workspace/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 
 describe("taskLineOf", () => {
   it("writes a task back as a line that parses to the same task (P8)", () => {
@@ -66,12 +66,12 @@ describe("routes", () => {
     { kind: "trash" },
     { kind: "completed" },
   ])("round-trips %j through the URL hash", (ref) => {
-    expect(viewOf(hashOf(ref))).toEqual(ref);
+    expect(viewOf(hashOf(ref))).toStrictEqual(ref);
   });
 
   it("falls back to Today for unknown hashes", () => {
-    expect(viewOf("#/nowhere")).toEqual({ kind: "builtin", id: "today" });
-    expect(viewOf("")).toEqual({ kind: "builtin", id: "today" });
+    expect(viewOf("#/nowhere")).toStrictEqual({ kind: "builtin", id: "today" });
+    expect(viewOf("")).toStrictEqual({ kind: "builtin", id: "today" });
   });
 
   it("quotes names that need it", () => {

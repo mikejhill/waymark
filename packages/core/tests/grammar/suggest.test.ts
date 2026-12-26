@@ -7,8 +7,8 @@ import {
   parseTaskLine,
   suggestionsAt,
   withSuggestion,
-} from "../../src/index.js";
-import { lineContext } from "../context.js";
+} from "../../src/index.ts";
+import { lineContext } from "../context.ts";
 
 const context = lineContext({
   projects: ["Inbox", "Home", "Home Improvement", "Work", "Homework"],
@@ -44,8 +44,8 @@ describe("suggestionsAt", () => {
   });
 
   it("puts names that start with the text before names that contain it", () => {
-    expect(offered("#work")?.names).toEqual(["Work", "Homework"]);
-    expect(offered("#imp")?.names).toEqual(["Home Improvement"]);
+    expect(offered("#work")?.names).toStrictEqual(["Work", "Homework"]);
+    expect(offered("#imp")?.names).toStrictEqual(["Home Improvement"]);
   });
 
   it("leaves Enter alone once the name is complete", () => {
@@ -57,7 +57,9 @@ describe("suggestionsAt", () => {
   });
 
   it("keeps offering a name with spaces while it still fits", () => {
-    expect(offered("Paint #Home Im")?.names).toEqual(["Home Improvement"]);
+    expect(offered("Paint #Home Im")?.names).toStrictEqual([
+      "Home Improvement",
+    ]);
     expect(offered("Paint #Home tomorrow")).toBeNull();
   });
 
@@ -114,9 +116,9 @@ describe("suggestionsAt", () => {
   });
 
   it("offers the sections and people of the project in the line", () => {
-    expect(offered("Buy #Home /")?.names).toEqual(["Garden", "Supplies"]);
-    expect(offered("Buy /")?.names).toEqual(["Later"]);
-    expect(offered("Buy #Home +a")?.names).toEqual(["Ana"]);
+    expect(offered("Buy #Home /")?.names).toStrictEqual(["Garden", "Supplies"]);
+    expect(offered("Buy /")?.names).toStrictEqual(["Later"]);
+    expect(offered("Buy #Home +a")?.names).toStrictEqual(["Ana"]);
     expect(offered("Buy +a")).toBeNull();
   });
 
@@ -156,7 +158,7 @@ describe("after a name that was filled in", () => {
 
   it("offers no longer name for what the title begins with", () => {
     const filled = { ...named, written: [0] };
-    expect(suggestionsAt("#Home Im", 8, named)?.names).toEqual([
+    expect(suggestionsAt("#Home Im", 8, named)?.names).toStrictEqual([
       "Home Improvement",
     ]);
     expect(suggestionsAt("#Home Im", 8, filled)).toBeNull();
@@ -225,27 +227,33 @@ describe("withSuggestion", () => {
     const next =
       suggestions && withSuggestion(line, suggestions, "Work", disabled);
     expect(next?.line).toBe("Buy #Work tomorrow");
-    expect(next?.disabled).toEqual([next?.line.indexOf("tomorrow")]);
+    expect(next?.disabled).toStrictEqual([next?.line.indexOf("tomorrow")]);
   });
 });
 
 describe("offsetsAfterEdit", () => {
   it("moves offsets along with the text, and drops the ones typed over", () => {
-    expect(offsetsAfterEdit("a tomorrow", "ab tomorrow", 2, [2])).toEqual([3]);
-    expect(offsetsAfterEdit("a tomorrow", "a tomorrow b", 12, [2])).toEqual([
+    expect(offsetsAfterEdit("a tomorrow", "ab tomorrow", 2, [2])).toStrictEqual(
+      [3],
+    );
+    expect(
+      offsetsAfterEdit("a tomorrow", "a tomorrow b", 12, [2]),
+    ).toStrictEqual([2]);
+    expect(offsetsAfterEdit("a friday p1", "a p1", 2, [2, 9])).toStrictEqual([
       2,
     ]);
-    expect(offsetsAfterEdit("a friday p1", "a p1", 2, [2, 9])).toEqual([2]);
-    expect(offsetsAfterEdit("a tomorrow", "", 0, [2])).toEqual([]);
+    expect(offsetsAfterEdit("a tomorrow", "", 0, [2])).toStrictEqual([]);
   });
 
   it("goes by the caret where the texts could mean two edits", () => {
     expect(
       offsetsAfterEdit("Doctor #Work", "Doctor #Home #Work", 13, [7]),
-    ).toEqual([13]);
+    ).toStrictEqual([13]);
   });
 
   it("compares the texts when the caret is somewhere else", () => {
-    expect(offsetsAfterEdit("a friday", "ab c friday", 0, [2])).toEqual([5]);
+    expect(offsetsAfterEdit("a friday", "ab c friday", 0, [2])).toStrictEqual([
+      5,
+    ]);
   });
 });

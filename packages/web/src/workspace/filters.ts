@@ -9,7 +9,7 @@ import {
   type Command,
 } from "@waymark/sync";
 
-import { mayEdit } from "./people.js";
+import { mayEdit } from "./people.ts";
 
 /** The longest name a filter can have. */
 const MAX_NAME = 60;

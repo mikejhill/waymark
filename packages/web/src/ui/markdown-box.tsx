@@ -20,9 +20,9 @@ import {
   toggleMark,
   type Selection,
   type TextChange,
-} from "../workspace/index.js";
-import { Icon, type IconName } from "./icons.js";
-import { Markdown } from "./later-panes.js";
+} from "../workspace/index.ts";
+import { Icon, type IconName } from "./icons.tsx";
+import { Markdown } from "./later-panes.tsx";
 
 /** Settings of the box: those of a text field, which tells its text as it changes. */
 export interface MarkdownBoxProps extends Omit<

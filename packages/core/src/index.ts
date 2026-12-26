@@ -1,15 +1,15 @@
 /** @file Public API of the Waymark domain core. */
 
-export * from "./dates/index.js";
-export * from "./grammar/index.js";
-export * from "./model/index.js";
-export * from "./ordering/index.js";
-export * from "./outline/index.js";
-export * from "./people/index.js";
-export * from "./query/index.js";
-export * from "./recurrence/index.js";
-export * from "./reminders/index.js";
-export * from "./views/index.js";
-export { AppError, QueryError, ValidationError } from "./shared/errors.js";
-export * from "./history/index.js";
-export * from "./progress/index.js";
+export * from "./dates/index.ts";
+export * from "./grammar/index.ts";
+export * from "./model/index.ts";
+export * from "./ordering/index.ts";
+export * from "./outline/index.ts";
+export * from "./people/index.ts";
+export * from "./query/index.ts";
+export * from "./recurrence/index.ts";
+export * from "./reminders/index.ts";
+export * from "./views/index.ts";
+export { AppError, QueryError, ValidationError } from "./shared/errors.ts";
+export * from "./history/index.ts";
+export * from "./progress/index.ts";

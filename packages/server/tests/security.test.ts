@@ -11,8 +11,7 @@ import {
   requireGoodPassword,
   requireNoWait,
   WorkQueue,
-} from "../src/auth/index.js";
-
+} from "../src/auth/index.ts";
 import {
   FakeClock,
   harness,
@@ -20,7 +19,7 @@ import {
   sessionCookie,
   signedIn,
   type Harness,
-} from "./harness.js";
+} from "./harness.ts";
 
 const PASSWORD = "correct horse battery";
 const NEXT = "purple lantern seventeen";
@@ -49,7 +48,7 @@ interface Report {
 }
 
 /** Sign in as the owner; returns the response. */
-function signIn(
+async function signIn(
   h: Harness,
   password = PASSWORD,
   more: Readonly<Record<string, string>> = PHONE,
@@ -111,22 +110,24 @@ describe("password hashes", () => {
     const queue = new WorkQueue(1, 1);
     let release = (): void => undefined;
     const first = queue.run(
-      () =>
+      async () =>
         new Promise<string>((resolve) => {
           release = () => {
             resolve("first");
           };
         }),
     );
-    const second = queue.run(() => Promise.reject(new Error("second")));
-    await expect(queue.run(() => Promise.resolve())).rejects.toMatchObject({
+    const second = queue.run(async () => Promise.reject(new Error("second")));
+    await expect(
+      queue.run(async () => Promise.resolve()),
+    ).rejects.toMatchObject({
       status: 429,
       retryAfter: 5,
     });
     release();
     await expect(first).resolves.toBe("first");
     await expect(second).rejects.toThrow("second");
-    await expect(queue.run(() => Promise.resolve("third"))).resolves.toBe(
+    await expect(queue.run(async () => Promise.resolve("third"))).resolves.toBe(
       "third",
     );
   });
@@ -316,10 +317,10 @@ describe("sign-in", () => {
     const h = harness();
     await signedIn(h);
     await signIn(h, PASSWORD, {});
-    expect(h.alerts).toEqual([]);
+    expect(h.alerts).toStrictEqual([]);
     await signIn(h);
     await signIn(h);
-    expect(h.alerts.map(({ title }) => title)).toEqual([
+    expect(h.alerts.map(({ title }) => title)).toStrictEqual([
       "New sign-in to Waymark",
     ]);
     expect(h.alerts[0]?.body).toContain(
@@ -329,7 +330,7 @@ describe("sign-in", () => {
       await signIn(h, "nope nope nope");
       h.clock.advance(4 * MINUTE);
     }
-    expect(h.alerts.map(({ title }) => title)).toEqual([
+    expect(h.alerts.map(({ title }) => title)).toStrictEqual([
       "New sign-in to Waymark",
       "Wrong passwords for your Waymark account",
     ]);
@@ -353,7 +354,7 @@ describe("the Security page", () => {
       { device: "", address: "unknown", current: true },
       { device: "Safari on iPhone", address: "198.51.100.7", current: false },
     ]);
-    expect(events.map(({ event }) => event)).toEqual([
+    expect(events.map(({ event }) => event)).toStrictEqual([
       "signedIn",
       "accountMade",
     ]);
@@ -384,13 +385,13 @@ describe("the Security page", () => {
     const id = (await report(h, laptop)).devices.find(
       ({ current }) => !current,
     )?.id;
-    const end = (): Promise<Response> =>
+    const end = async (): Promise<Response> =>
       send(h, "POST", "/api/account/sessions/end", { id }, laptop);
     expect((await end()).status).toBe(200);
     expect(await works(h, phone)).toBe(false);
     expect(await works(h, laptop)).toBe(true);
     await send(h, "POST", "/api/push/test", {}, laptop);
-    expect(h.pushSender.sent).toEqual([]);
+    expect(h.pushSender.sent).toStrictEqual([]);
     expect((await end()).status).toBe(404);
     expect((await report(h, laptop)).events[0]).toMatchObject({
       event: "deviceEnded",
@@ -435,19 +436,19 @@ describe("the Security page", () => {
       {},
       laptop,
     );
-    expect(await response.json()).toEqual({ ended: 1 });
+    expect(await response.json()).toStrictEqual({ ended: 1 });
     const renewed = sessionCookie(response);
     expect(await works(h, phone)).toBe(false);
     expect(await works(h, laptop)).toBe(false);
     expect(await works(h, renewed)).toBe(true);
     await send(h, "POST", "/api/push/test", {}, renewed);
-    expect(h.pushSender.sent).toEqual([]);
+    expect(h.pushSender.sent).toStrictEqual([]);
   });
 });
 
 describe("changing the password", () => {
   /** Ask for the change. */
-  const change = (
+  const change = async (
     h: Harness,
     cookie: string,
     current: string,
@@ -464,7 +465,7 @@ describe("changing the password", () => {
     expect(wrong.status).toBe(403);
     expect(await codeOf(wrong)).toBe("forbidden");
     const changed = await change(h, laptop, PASSWORD, NEXT);
-    expect(await changed.json()).toEqual({ ended: 1 });
+    expect(await changed.json()).toStrictEqual({ ended: 1 });
     expect(await works(h, sessionCookie(changed))).toBe(true);
     expect(await works(h, laptop)).toBe(false);
     expect(await works(h, phone)).toBe(false);
@@ -504,7 +505,7 @@ describe("changing the password", () => {
       change(h, cookie, PASSWORD, "marble kitchen satellite"),
     ]);
     const statuses = answers.map(({ status }) => status);
-    expect(statuses.toSorted()).toEqual([200, 409]);
+    expect(statuses.toSorted()).toStrictEqual([200, 409]);
     const next = statuses[0] === 200 ? NEXT : "marble kitchen satellite";
     expect((await signIn(h, next)).status).toBe(200);
   });
@@ -516,7 +517,7 @@ describe("changing the password", () => {
       .mockImplementation(() => {
         throw new Error("disk full");
       });
-    const setup = (): Promise<Response> =>
+    const setup = async (): Promise<Response> =>
       send(h, "POST", "/api/setup", { name: "Mika", password: PASSWORD });
     expect((await setup()).status).toBe(500);
     expect(h.store.countUsers()).toBe(0);
@@ -531,9 +532,9 @@ describe("changing the password", () => {
     );
     expect((await send(h, "POST", "/api/feed", {}, cookie)).status).toBe(500);
     const list = await send(h, "GET", "/api/tokens", undefined, cookie);
-    expect(await list.json()).toEqual({ tokens: [] });
+    expect(await list.json()).toStrictEqual({ tokens: [] });
     const feed = await send(h, "GET", "/api/feed", undefined, cookie);
-    expect(await feed.json()).toEqual({ active: false });
+    expect(await feed.json()).toStrictEqual({ active: false });
   });
 
   it("changes nothing when it cannot be noted", async () => {
@@ -591,11 +592,12 @@ describe("steps that give lasting access", () => {
       const h = harness();
       const cookie = await signedIn(h);
       h.clock.advance(16 * MINUTE);
-      const act = (): Promise<Response> => send(h, "POST", url, body, cookie);
+      const act = async (): Promise<Response> =>
+        send(h, "POST", url, body, cookie);
       const refused = await act();
       expect(refused.status).toBe(403);
       expect(await codeOf(refused)).toBe("confirmPassword");
-      const confirm = (password: string): Promise<Response> =>
+      const confirm = async (password: string): Promise<Response> =>
         send(h, "POST", "/api/account/confirm", { password }, cookie);
       expect((await confirm("nope nope nope")).status).toBe(403);
       expect((await confirm(PASSWORD)).status).toBe(200);
@@ -619,7 +621,7 @@ describe("steps that give lasting access", () => {
       { id: "x" },
       cookie,
     );
-    expect([read.status, revoke.status]).toEqual([200, 200]);
+    expect([read.status, revoke.status]).toStrictEqual([200, 200]);
   });
 });
 
@@ -631,15 +633,15 @@ describe("notifications after signing in again", () => {
     await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
     await send(h, "POST", "/api/sign-out", {}, phone);
     await send(h, "POST", "/api/push/test", {}, laptop);
-    expect(h.pushSender.sent).toEqual([]);
+    expect(h.pushSender.sent).toStrictEqual([]);
 
     const again = sessionCookie(await signIn(h));
     // The server no longer knows for whom they were on; only the browser can say that.
     const unknown = await send(h, "POST", "/api/push/renew", DEVICE, again);
-    expect(await unknown.json()).toEqual({ subscribed: false });
+    expect(await unknown.json()).toStrictEqual({ subscribed: false });
     await send(h, "POST", "/api/push/subscribe", DEVICE, again);
     const renewed = await send(h, "POST", "/api/push/renew", DEVICE, again);
-    expect(await renewed.json()).toEqual({ subscribed: true });
+    expect(await renewed.json()).toStrictEqual({ subscribed: true });
     await send(h, "POST", "/api/push/test", {}, laptop);
     expect(h.pushSender.sent).toHaveLength(1);
 
@@ -654,7 +656,7 @@ describe("notifications after signing in again", () => {
       }),
     );
     const refused = await send(h, "POST", "/api/push/renew", DEVICE, guest);
-    expect(await refused.json()).toEqual({ subscribed: false });
+    expect(await refused.json()).toStrictEqual({ subscribed: false });
   });
 });
 
@@ -665,7 +667,7 @@ describe("notifications of a session that is over", () => {
     await send(h, "POST", "/api/push/subscribe", DEVICE, phone);
     h.clock.advance(31 * 24 * 60 * MINUTE);
     const cookie = sessionCookie(await signIn(h));
-    const test = (): Promise<Response> =>
+    const test = async (): Promise<Response> =>
       send(h, "POST", "/api/push/test", {}, cookie);
     await test();
     await test();
@@ -675,7 +677,7 @@ describe("notifications of a session that is over", () => {
     // Signing in on that device again is all it takes.
     const again = sessionCookie(await signIn(h));
     const renewed = await send(h, "POST", "/api/push/renew", DEVICE, again);
-    expect(await renewed.json()).toEqual({ subscribed: true });
+    expect(await renewed.json()).toStrictEqual({ subscribed: true });
     await test();
     expect(h.pushSender.sent).toHaveLength(2);
     expect(h.pushSender.sent[1]?.message).toContain("Notifications Work");
@@ -691,6 +693,6 @@ describe("cleaning up", () => {
     const cookie = sessionCookie(await signIn(h));
     const { devices, events } = await report(h, cookie);
     expect(devices).toHaveLength(1);
-    expect(events.map(({ event }) => event)).toEqual(["signedIn"]);
+    expect(events.map(({ event }) => event)).toStrictEqual(["signedIn"]);
   });
 });

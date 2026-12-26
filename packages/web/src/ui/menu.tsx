@@ -9,10 +9,10 @@ import {
   type ReactElement,
 } from "react";
 
-import type { TaskField } from "../workspace/index.js";
-import { moveInCard } from "./arrows.js";
-import { useDismiss } from "./dismiss.js";
-import { Icon, type IconName } from "./icons.js";
+import type { TaskField } from "../workspace/index.ts";
+import { moveInCard } from "./arrows.ts";
+import { useDismiss } from "./dismiss.ts";
+import { Icon, type IconName } from "./icons.tsx";
 
 /** Menu settings. */
 export interface MenuProps {

@@ -1,19 +1,18 @@
 /** @file The buttons in a view's header: Share and Display, with everything used less often under More. */
 
-import type { ReactElement } from "react";
-
 import type { Project } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   hashOf,
   type DisplayOptions,
   type ViewRef,
-} from "../workspace/index.js";
-import { DisplayMenu } from "./display-menu.js";
-import { Menu } from "./menu.js";
-import { hasMore, MoreItems } from "./more-items.js";
-import { ShareMenu } from "./share-menu.js";
+} from "../workspace/index.ts";
+import { DisplayMenu } from "./display-menu.tsx";
+import { Menu } from "./menu.tsx";
+import { hasMore, MoreItems } from "./more-items.tsx";
+import { ShareMenu } from "./share-menu.tsx";
 
 /** Header button settings. */
 export interface ViewActionsProps {

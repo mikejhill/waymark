@@ -21,7 +21,7 @@ import {
   lostChange,
   unreadableChange,
   type LostChange,
-} from "./lost-change.js";
+} from "./lost-change.ts";
 import {
   OfflineError,
   ServerError,
@@ -30,7 +30,7 @@ import {
   type SnapshotStorage,
   type Timers,
   type Transport,
-} from "./ports.js";
+} from "./ports.ts";
 
 /** What the sync indicator shows. */
 export type SyncState =

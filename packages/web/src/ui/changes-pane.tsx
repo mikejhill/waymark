@@ -1,12 +1,11 @@
 /** @file What is new in each version, from the changelog this copy of the app was built with. */
 
-import { useEffect, useState, type ReactElement } from "react";
-
 import { parseIsoDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useEffect, useState, type ReactElement } from "react";
 
-import { dateTextOf, releasesOf, type Release } from "../workspace/index.js";
-import { VERSION } from "./version.js";
+import { dateTextOf, releasesOf, type Release } from "../workspace/index.ts";
+import { VERSION } from "./version.ts";
 
 const RELEASES = "https://github.com/mikejhill/waymark/releases";
 

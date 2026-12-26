@@ -8,8 +8,8 @@ import {
   type ListTarget,
   type ResolvedView,
   type ViewRef,
-} from "../workspace/index.js";
-import type { UnfinishedText } from "./drafts.js";
+} from "../workspace/index.ts";
+import type { UnfinishedText } from "./drafts.ts";
 
 /** Where new rows go for a view: its defaults, or the Inbox. */
 function targetOf(view: ResolvedView, state: WorkspaceState): ListTarget {

@@ -84,7 +84,7 @@ function sayDue(due: Due, context: LineContext, today: string): string {
 }
 
 /** Write a reminder the same way. */
-export function sayReminder(
+function sayReminder(
   reminder: Reminder,
   context: LineContext,
   today: string,

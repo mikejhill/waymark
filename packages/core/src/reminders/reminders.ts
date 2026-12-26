@@ -7,9 +7,9 @@ import {
   parseTime,
   type PlainDate,
   type TimeZone,
-} from "../dates/index.js";
-import type { Due, Reminder, Task } from "../model/index.js";
-import { isOccurrence, type RecurrenceRule } from "../recurrence/index.js";
+} from "../dates/index.ts";
+import type { Due, Reminder, Task } from "../model/index.ts";
+import { isOccurrence, type RecurrenceRule } from "../recurrence/index.ts";
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 3_600_000;

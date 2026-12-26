@@ -11,19 +11,19 @@ import {
 } from "@waymark/sync";
 import { simpleParser, type ParsedMail } from "mailparser";
 
-import type { ApiService } from "../api/index.js";
-import type { FileService } from "../files/index.js";
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import type { MailAddressRecord, SqliteStore } from "../store/index.js";
-import type { WorkspaceService } from "../workspace/index.js";
+import type { ApiService } from "../api/index.ts";
+import type { FileService } from "../files/index.ts";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import type { MailAddressRecord, SqliteStore } from "../store/index.ts";
+import type { WorkspaceService } from "../workspace/index.ts";
 import {
   addressWith,
   newMailSecret,
   RECIPIENT_HEADERS,
   secretsIn,
-} from "./address.js";
-import type { Mailbox, MailCursor, MailMessage } from "./mailbox.js";
+} from "./address.ts";
+import type { Mailbox, MailCursor, MailMessage } from "./mailbox.ts";
 
 const CURSOR_KEY = "mailCursor";
 const TAKEN_KEY = "mailTaken";
@@ -115,7 +115,7 @@ function descriptionOf(
 }
 
 /** Read a message. */
-function parse(source: Buffer | string): Promise<ParsedMail> {
+async function parse(source: Buffer | string): Promise<ParsedMail> {
   return simpleParser(source, {
     skipTextToHtml: true,
     skipImageLinks: true,

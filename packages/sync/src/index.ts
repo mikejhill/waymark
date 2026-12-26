@@ -10,11 +10,11 @@ export {
   sameExcept,
   signCommand,
   spaceOf,
-} from "./access.js";
-export * from "./actions/index.js";
-export * from "./foreign/index.js";
-export { applyCommand, holdsLive, type Applied } from "./apply.js";
-export { doneOf, undoCommands, type Done, type UndoContext } from "./undo.js";
+} from "./access.ts";
+export * from "./actions/index.ts";
+export * from "./foreign/index.ts";
+export { applyCommand, holdsLive, type Applied } from "./apply.ts";
+export { doneOf, undoCommands, type Done, type UndoContext } from "./undo.ts";
 export {
   ARCHIVE_VERSION,
   archiveEntities,
@@ -22,7 +22,7 @@ export {
   planImport,
   type Archive,
   type ImportPlan,
-} from "./archive.js";
+} from "./archive.ts";
 export {
   commandSchema,
   decodeCommand,
@@ -31,9 +31,9 @@ export {
   type CommandType,
   type PutTarget,
   type UpdateTarget,
-} from "./commands.js";
-export { isActiveTask, isMine, planFor, type DailyPlan } from "./plan.js";
-export { CommandError, type CommandErrorCode } from "./errors.js";
+} from "./commands.ts";
+export { isActiveTask, isMine, planFor, type DailyPlan } from "./plan.ts";
+export { CommandError, type CommandErrorCode } from "./errors.ts";
 export {
   dueSchema,
   folderSchema,
@@ -51,7 +51,7 @@ export {
   notificationSchema,
   displaySchema,
   settingSchema,
-} from "./schemas.js";
+} from "./schemas.ts";
 export {
   ENTITY_KINDS,
   emptyState,
@@ -62,12 +62,12 @@ export {
   type EntityKind,
   type EntityMap,
   type WorkspaceState,
-} from "./state.js";
+} from "./state.ts";
 export {
   MAX_PROJECT_DEPTH,
   MAX_TASK_DEPTH,
   validateChanges,
-} from "./validate.js";
+} from "./validate.ts";
 export {
   dateFormatOf,
   NAMED_DATE_FORMATS,
@@ -83,4 +83,4 @@ export {
   weekStartOf,
   progressSettingOf,
   type ProgressSetting,
-} from "./settings.js";
+} from "./settings.ts";

@@ -3,10 +3,9 @@
 import { describe, expect, it } from "vitest";
 
 import server from "../package.json" with { type: "json" };
-import { openApi } from "../src/api/openapi.js";
-import { API_PATH } from "../src/api/routes.js";
-
-import { harness, send, signedIn, type Harness } from "./harness.js";
+import { openApi } from "../src/api/openapi.ts";
+import { API_PATH } from "../src/api/routes.ts";
+import { harness, send, signedIn, type Harness } from "./harness.ts";
 
 /** A value decoded from a response. */
 type Json = Record<string, unknown>;
@@ -108,7 +107,7 @@ describe("tokens", () => {
     const list = await (
       await send(h, "GET", "/api/tokens", undefined, cookie)
     ).json();
-    expect(list).toEqual({
+    expect(list).toStrictEqual({
       tokens: [
         {
           id: expect.any(String) as string,
@@ -142,11 +141,10 @@ describe("tokens", () => {
   it("can be limited to reading", async () => {
     const { h, cookie } = await connected();
     const reader = new Client(h, await token(h, cookie, "read"));
-    expect(await reader.names("/projects")).toEqual(["Inbox"]);
-    expect(await reader.fails("POST", "/tasks", { title: "No" })).toEqual([
-      403,
-      "This token can only read",
-    ]);
+    expect(await reader.names("/projects")).toStrictEqual(["Inbox"]);
+    expect(await reader.fails("POST", "/tasks", { title: "No" })).toStrictEqual(
+      [403, "This token can only read"],
+    );
   });
 
   it.each([
@@ -288,14 +286,14 @@ describe("tasks", () => {
     const id = idOf(await api.ok("POST", "/tasks", { title: "Milk" }));
     const done = await api.ok("POST", `/tasks/${id}/complete`);
     expect(done["completedAt"]).toBe("2026-12-17T09:00:00.000Z");
-    expect(await api.ok("POST", `/tasks/${id}/complete`)).toEqual(done);
-    expect(await api.names("/tasks")).toEqual([]);
-    expect(await api.names("/tasks?status=completed")).toEqual(["Milk"]);
+    expect(await api.ok("POST", `/tasks/${id}/complete`)).toStrictEqual(done);
+    expect(await api.names("/tasks")).toStrictEqual([]);
+    expect(await api.names("/tasks?status=completed")).toStrictEqual(["Milk"]);
     expect(await api.ok("POST", `/tasks/${id}/reopen`)).toMatchObject({
       completedAt: null,
     });
     expect((await api.send("DELETE", `/tasks/${id}`)).status).toBe(204);
-    expect(await api.fails("GET", `/tasks/${id}`)).toEqual([
+    expect(await api.fails("GET", `/tasks/${id}`)).toStrictEqual([
       404,
       "No such task",
     ]);
@@ -316,16 +314,23 @@ describe("tasks", () => {
       h.clock.advance(1000);
     }
     const query = encodeURIComponent("today & #Trip");
-    expect(await api.names(`/tasks?query=${query}`)).toEqual(["C"]);
-    expect(await api.names(`/tasks?projectId=${trip}`)).toEqual(["B", "C"]);
+    expect(await api.names(`/tasks?query=${query}`)).toStrictEqual(["C"]);
+    expect(await api.names(`/tasks?projectId=${trip}`)).toStrictEqual([
+      "B",
+      "C",
+    ]);
     const first = (await api.ok(
       "GET",
       "/tasks?limit=3",
     )) as unknown as PageJson;
-    expect(first.items.map((item) => item["title"])).toEqual(["A", "B", "C"]);
+    expect(first.items.map((item) => item["title"])).toStrictEqual([
+      "A",
+      "B",
+      "C",
+    ]);
     expect(
       await api.names(`/tasks?limit=3&cursor=${first.nextCursor ?? ""}`),
-    ).toEqual(["D"]);
+    ).toStrictEqual(["D"]);
     expect(await api.ok("GET", "/tasks?limit=4")).toMatchObject({
       nextCursor: null,
     });
@@ -333,10 +338,10 @@ describe("tasks", () => {
 
   it("say what is wrong, and then change nothing", async () => {
     const { api } = await connected();
-    const fails = (body: unknown): Promise<[number, string]> =>
+    const fails = async (body: unknown): Promise<[number, string]> =>
       api.fails("POST", "/tasks", body);
-    expect(await fails({})).toEqual([400, "Send either line or title"]);
-    expect(await fails({ title: "x", when: "now" })).toEqual([
+    expect(await fails({})).toStrictEqual([400, "Send either line or title"]);
+    expect(await fails({ title: "x", when: "now" })).toStrictEqual([
       400,
       'Unrecognized key: "when"',
     ]);
@@ -348,7 +353,7 @@ describe("tasks", () => {
       400,
       expect.any(String),
     ]);
-    expect(await fails({ title: "x", projectId: "nope" })).toEqual([
+    expect(await fails({ title: "x", projectId: "nope" })).toStrictEqual([
       404,
       "No such project",
     ]);
@@ -358,8 +363,8 @@ describe("tasks", () => {
     ]);
     const bad = await api.send("POST", "/tasks");
     expect(bad.status).toBe(400);
-    expect(await api.names("/tasks?status=all")).toEqual([]);
-    expect(await api.names("/labels")).toEqual([]);
+    expect(await api.names("/tasks?status=all")).toStrictEqual([]);
+    expect(await api.names("/labels")).toStrictEqual([]);
   });
 });
 
@@ -390,18 +395,24 @@ describe("projects, sections, labels, and comments", () => {
       await api.ok("POST", "/sections", { projectId: id, name: "Before" }),
     );
     await api.ok("PATCH", `/sections/${section}`, { name: "After" });
-    expect(await api.names(`/sections?projectId=${id}`)).toEqual(["After"]);
+    expect(await api.names(`/sections?projectId=${id}`)).toStrictEqual([
+      "After",
+    ]);
 
     const label = await api.ok("POST", "/labels", { name: "bag" });
-    expect(await api.ok("POST", "/labels", { name: "BAG" })).toEqual(label);
-    expect(await api.names("/labels")).toEqual(["bag"]);
+    expect(await api.ok("POST", "/labels", { name: "BAG" })).toStrictEqual(
+      label,
+    );
+    expect(await api.names("/labels")).toStrictEqual(["bag"]);
 
     const comment = idOf(
       await api.ok("POST", "/comments", { projectId: id, body: "Hello" }),
     );
     await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" });
-    expect(await api.names(`/comments?projectId=${id}`)).toEqual(["Goodbye"]);
-    expect(await api.names("/comments?taskId=other")).toEqual([]);
+    expect(await api.names(`/comments?projectId=${id}`)).toStrictEqual([
+      "Goodbye",
+    ]);
+    expect(await api.names("/comments?taskId=other")).toStrictEqual([]);
 
     for (const path of [
       `/comments/${comment}`,

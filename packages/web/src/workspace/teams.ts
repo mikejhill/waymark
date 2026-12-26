@@ -9,10 +9,10 @@ import {
 } from "@waymark/core";
 import { live, type WorkspaceState } from "@waymark/sync";
 
-import { inOrder } from "./ordering.js";
+import { inOrder } from "./ordering.ts";
 
 /** A folder with its projects. */
-export interface Shelf {
+interface Shelf {
   readonly folder: Folder;
   readonly projects: readonly Project[];
 }

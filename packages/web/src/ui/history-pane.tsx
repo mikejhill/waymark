@@ -1,7 +1,5 @@
 /** @file The history screen: what happened, by day, narrowed by project, person, and kind of change. */
 
-import { useEffect, useMemo, useState, type ReactElement } from "react";
-
 import {
   isActivityEvent,
   type Activity,
@@ -9,6 +7,7 @@ import {
   type HistoryFilter,
 } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 
 import {
   dateTextOf,
@@ -20,15 +19,15 @@ import {
   peopleIn,
   type HistoryLine,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { emptyMessage } from "./groups.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { emptyMessage } from "./groups.tsx";
 
 /** The view this screen shows. */
 type HistoryRef = Extract<ViewRef, { kind: "history" }>;
 
 /** Screen settings. */
-export interface HistoryPaneProps {
+interface HistoryPaneProps {
   readonly viewRef: HistoryRef;
   readonly state: WorkspaceState;
   readonly now: Date;

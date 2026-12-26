@@ -2,7 +2,7 @@
 
 import type { ReactElement } from "react";
 
-import type { QueryProblem } from "../workspace/index.js";
+import type { QueryProblem } from "../workspace/index.ts";
 
 /** Put the cursor on the part of a query that is wrong, ready to be typed over. */
 export function selectProblem(

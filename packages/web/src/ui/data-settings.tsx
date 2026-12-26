@@ -1,13 +1,12 @@
 /** @file Your Data settings: take everything out, add an export, and see the server's backups. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
-import type { WorkspaceState } from "@waymark/sync";
-
-import type { BackupReport, ImportSummary } from "../sync/index.js";
-import { dateTextOf } from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { useSyncStatus } from "./workspace-store.js";
+import type { BackupReport, ImportSummary } from "../sync/index.ts";
+import { dateTextOf } from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { useSyncStatus } from "./workspace-store.ts";
 
 /** What the app can do with everything at once. */
 export interface DataActions {
@@ -78,8 +77,8 @@ function Transfer(props: {
           notify(summaryText(added));
           setLeft(leftOut(added));
         },
-        (problem: unknown) => {
-          onError(problem instanceof Error ? problem.message : "Try again.");
+        (error: unknown) => {
+          onError(error instanceof Error ? error.message : "Try again.");
         },
       )
       .finally(() => {
@@ -182,9 +181,9 @@ function Backups(props: {
   const [report, setReport] = useState<BackupReport | null>(null);
   const [busy, setBusy] = useState(false);
   const show = useCallback(
-    (load: () => Promise<BackupReport>) =>
-      load().then(setReport, (problem: unknown) => {
-        onError(problem instanceof Error ? problem.message : "Try again.");
+    async (load: () => Promise<BackupReport>) =>
+      load().then(setReport, (error: unknown) => {
+        onError(error instanceof Error ? error.message : "Try again.");
       }),
     [onError],
   );

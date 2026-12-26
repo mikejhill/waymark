@@ -11,7 +11,7 @@ import {
   withChange,
   type Command,
   type WorkspaceState,
-} from "../src/index.js";
+} from "../src/index.ts";
 import {
   label,
   nextId,
@@ -23,7 +23,7 @@ import {
   T1,
   task,
   team,
-} from "./fixtures.js";
+} from "./fixtures.ts";
 
 const BASE = { createdAt: T0, updatedAt: T0, deletedAt: null };
 
@@ -132,7 +132,7 @@ describe("templates", () => {
         at: T1,
         target: { kind: "template", id: "trip", changes: { name: "Journey" } },
       }),
-    ).toEqual(["owner", "editor"]);
+    ).toStrictEqual(["owner", "editor"]);
   });
 
   it("go to the trash with their team, and come back with it", () => {
@@ -297,6 +297,6 @@ describe("team roles", () => {
       ["owner", "editor", "commenter", "viewer"],
     ],
   ])("who may %s", (_name, command, roles) => {
-    expect(allowedFor(command)).toEqual(roles);
+    expect(allowedFor(command)).toStrictEqual(roles);
   });
 });

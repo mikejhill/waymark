@@ -1,5 +1,6 @@
 /** @file The headings of a list. A section's can be pressed to rename, dragged to reorder, and has a menu for the rest. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import {
   useEffect,
   useRef,
@@ -7,8 +8,6 @@ import {
   type HTMLAttributes,
   type ReactElement,
 } from "react";
-
-import type { WorkspaceState } from "@waymark/sync";
 
 import {
   acceptsTasks,
@@ -22,12 +21,12 @@ import {
   trash,
   type TaskGroup,
   type ViewRef,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { FoldMark } from "./icons.js";
-import { InlineInput } from "./inline-input.js";
-import { Menu } from "./menu.js";
-import { landOnHeading } from "./section-keys.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { FoldMark } from "./icons.tsx";
+import { InlineInput } from "./inline-input.tsx";
+import { Menu } from "./menu.tsx";
+import { landOnHeading } from "./section-keys.ts";
 
 /** The type of a dragged section. */
 const SECTION_TYPE = "application/x-waymark-section";

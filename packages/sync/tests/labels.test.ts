@@ -1,8 +1,7 @@
 /** @file Tests for renaming and deleting labels along with their names on tasks. */
 
-import { describe, expect, it } from "vitest";
-
 import type { Label } from "@waymark/core";
+import { describe, expect, it } from "vitest";
 
 import {
   addLabel,
@@ -15,8 +14,8 @@ import {
   trash,
   updateTask,
   withChange,
-} from "../src/index.js";
-import { NO_DEFAULTS, Workspace } from "./workspace.js";
+} from "../src/index.ts";
+import { NO_DEFAULTS, Workspace } from "./workspace.ts";
 
 /** A workspace with tasks written as lines. */
 function seeded(...lines: string[]): Workspace {
@@ -68,8 +67,8 @@ describe("renameLabel", () => {
       updateTask(ws.context(), ws.task("Tent"), { labels: ["GEAR", "wet"] }),
     );
     ws.run(renameLabel(ws.context(), label(ws, "gear"), "Kit"));
-    expect(ws.task("Tent").labels).toEqual(["Kit", "wet"]);
-    expect(ws.task("Read").labels).toEqual(["quiet"]);
+    expect(ws.task("Tent").labels).toStrictEqual(["Kit", "wet"]);
+    expect(ws.task("Read").labels).toStrictEqual(["quiet"]);
     expect(label(ws, "Kit").name).toBe("Kit");
   });
 
@@ -85,9 +84,9 @@ describe("deleteLabel", () => {
   it("takes the label off its tasks and leaves their other labels", () => {
     const ws = seeded("Tent @gear @wet", "Rope @gear");
     ws.run(deleteLabel(ws.context(), label(ws, "gear")));
-    expect(ws.task("Tent").labels).toEqual(["wet"]);
-    expect(ws.task("Rope").labels).toEqual([]);
-    expect(live(ws.state.label).map(({ name }) => name)).toEqual(["wet"]);
+    expect(ws.task("Tent").labels).toStrictEqual(["wet"]);
+    expect(ws.task("Rope").labels).toStrictEqual([]);
+    expect(live(ws.state.label).map(({ name }) => name)).toStrictEqual(["wet"]);
   });
 
   it("deletes a label no task has", () => {
@@ -102,12 +101,12 @@ describe("tasksLabeled", () => {
     const ws = seeded("Tent @gear #Trip", "Rope @gear");
     const own = label(ws, "gear");
     const shared = inTeam(ws, "Trip", "gear");
-    expect(tasksLabeled(ws.state, own).map(({ title }) => title)).toEqual([
-      "Rope",
-    ]);
-    expect(tasksLabeled(ws.state, shared).map(({ title }) => title)).toEqual([
-      "Tent",
-    ]);
+    expect(tasksLabeled(ws.state, own).map(({ title }) => title)).toStrictEqual(
+      ["Rope"],
+    );
+    expect(
+      tasksLabeled(ws.state, shared).map(({ title }) => title),
+    ).toStrictEqual(["Tent"]);
   });
 
   it("finds a team's label on other tasks only when no other team has it", () => {
@@ -116,9 +115,9 @@ describe("tasksLabeled", () => {
     ws.run(trash(ws.context(), "label", label(ws, "gear").id));
     const titles = (): string[] =>
       tasksLabeled(ws.state, shared).map(({ title }) => title);
-    expect(titles()).toEqual(["Tent", "Rope"]);
+    expect(titles()).toStrictEqual(["Tent", "Rope"]);
     const entity = { ...shared, id: "other-label", teamId: "club" };
     ws.state = withChange(ws.state, { kind: "label", id: entity.id, entity });
-    expect(titles()).toEqual(["Tent"]);
+    expect(titles()).toStrictEqual(["Tent"]);
   });
 });

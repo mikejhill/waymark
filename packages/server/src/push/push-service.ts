@@ -2,13 +2,13 @@
 
 import { isIP } from "node:net";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
 import type {
   SessionRecord,
   SqliteStore,
   SubscriptionRecord,
-} from "../store/index.js";
+} from "../store/index.ts";
 
 /** Where a browser asked for pushes to go, and the keys that encrypt them. */
 export interface PushSubscription {

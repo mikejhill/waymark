@@ -3,9 +3,9 @@
 import { copyFile, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { fileIdsIn, type SqliteStore } from "../store/index.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { fileIdsIn, type SqliteStore } from "../store/index.ts";
 
 /** Where backups go, and how many to keep. */
 export interface BackupOptions {
@@ -121,7 +121,7 @@ export class BackupService {
     if (this.#options.keep === 0) {
       return null;
     }
-    const [newest] = await this.#noting(() => this.#list());
+    const [newest] = await this.#noting(async () => this.#list());
     const age =
       newest === undefined
         ? Infinity
@@ -133,7 +133,7 @@ export class BackupService {
    * Make a backup now. A second call while one is being made waits for the same one.
    * @throws HttpError when backups are turned off.
    */
-  make(): Promise<Backup> {
+  async make(): Promise<Backup> {
     if (this.#options.keep === 0) {
       throw new HttpError(
         400,

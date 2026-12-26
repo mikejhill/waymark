@@ -5,15 +5,14 @@ import {
   parseIsoDate,
   parseTime,
   type PlainDate,
-} from "../dates/index.js";
-import type { Due, Priority, Reminder } from "../model/index.js";
-import type { RecurrenceRule } from "../recurrence/index.js";
-
+} from "../dates/index.ts";
+import type { Due, Priority, Reminder } from "../model/index.ts";
+import type { RecurrenceRule } from "../recurrence/index.ts";
 import {
   parseTaskLine,
   type LineContext,
   type TokenKind,
-} from "./task-line.js";
+} from "./task-line.ts";
 
 const MONTHS = [
   "jan",
@@ -194,7 +193,7 @@ export function formatDue(due: Due): string {
  * The phrase the user typed when it still means the same date and time today ("tomorrow 9am"),
  * otherwise the canonical absolute form, so the line keeps meaning the same thing (P8).
  */
-export function dueText(due: Due, context: LineContext): string {
+function dueText(due: Due, context: LineContext): string {
   if (due.recurrence !== null || due.text.trim() === "") {
     return formatDue(due);
   }

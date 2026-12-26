@@ -1,8 +1,7 @@
 /** @file What is in the Trash besides tasks, each with a way back (P4). */
 
-import { useMemo, type ReactElement } from "react";
-
 import type { WorkspaceState } from "@waymark/sync";
+import { useMemo, type ReactElement } from "react";
 
 import {
   countOf,
@@ -11,8 +10,8 @@ import {
   restore,
   trashOf,
   type TrashedThing,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
 
 /** The tasks that went with something, each to bring back with its sub-tasks and the project it is in. */
 function HeldTasks(props: {

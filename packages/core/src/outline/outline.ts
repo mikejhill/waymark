@@ -6,7 +6,7 @@ import {
   parseIsoDate,
   parseTime,
   type PlainDate,
-} from "../dates/index.js";
+} from "../dates/index.ts";
 import {
   formatTaskLine,
   parseTaskLine,
@@ -14,8 +14,8 @@ import {
   type LineContext,
   type LineFields,
   type TaskDraft,
-} from "../grammar/index.js";
-import type { Due, TemplateRow } from "../model/index.js";
+} from "../grammar/index.ts";
+import type { Due, TemplateRow } from "../model/index.ts";
 
 /** A row of a list that is about to become a section or a task. */
 export type OutlineRow =

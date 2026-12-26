@@ -7,7 +7,7 @@ import {
 } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import { HistoryService } from "../src/history/index.js";
+import { HistoryService } from "../src/history/index.ts";
 import {
   AT,
   comment,
@@ -16,7 +16,7 @@ import {
   project,
   section,
   task,
-} from "./sharing-fixtures.js";
+} from "./sharing-fixtures.ts";
 
 const ALL: HistoryFilter = {
   projectId: null,
@@ -69,7 +69,7 @@ describe("what is recorded", () => {
       at: AT,
       taskId: "t1",
     });
-    expect(told(group, "ana")).toEqual([
+    expect(told(group, "ana")).toStrictEqual([
       "ana added team",
       "ana added s1",
       "ana added t1",
@@ -86,7 +86,7 @@ describe("what is recorded", () => {
     const group = new Group();
     group.remove("ana", "delete", "project", "team");
     group.remove("ana", "restore", "project", "team");
-    expect(told(group, "ana").slice(4)).toEqual([
+    expect(told(group, "ana").slice(4)).toStrictEqual([
       "ana deleted team",
       "ana restored team",
     ]);
@@ -159,23 +159,23 @@ describe("who can read it", () => {
     const group = new Group();
     group.put("ana", { kind: "project", value: project("private") });
     group.share("bo");
-    expect(told(group, "bo")).toEqual([
+    expect(told(group, "bo")).toStrictEqual([
       "ana added team",
       "ana added s1",
       "ana added t1",
       "ana commented on t1: c1",
       "ana added bo to team",
     ]);
-    expect(told(group, "cy")).toEqual([]);
+    expect(told(group, "cy")).toStrictEqual([]);
     group.h.sharing.remove("bo", "team", "bo");
-    expect(told(group, "bo")).toEqual([]);
+    expect(told(group, "bo")).toStrictEqual([]);
     expect(told(group, "ana").at(-1)).toBe("bo left team");
   });
 
   it("does not let a filter name a project they do not have", () => {
     const group = new Group();
-    expect(entries(group, "bo", { projectId: "team" })).toEqual([]);
-    expect(entries(group, "bo", { taskId: "t1" })).toEqual([]);
+    expect(entries(group, "bo", { projectId: "team" })).toStrictEqual([]);
+    expect(entries(group, "bo", { taskId: "t1" })).toStrictEqual([]);
   });
 
   it("does not show what happened to a task before it was shared", () => {
@@ -185,10 +185,10 @@ describe("who can read it", () => {
     group.put("ana", { kind: "task", value: task("secret", "private") });
     group.update("ana", "secret", { title: "Gift" });
     group.update("ana", "secret", { projectId: "team" });
-    expect(told(group, "bo", { taskId: "secret" })).toEqual([
+    expect(told(group, "bo", { taskId: "secret" })).toStrictEqual([
       "ana moved Gift to team",
     ]);
-    expect(told(group, "ana", { taskId: "secret" })).toEqual([
+    expect(told(group, "ana", { taskId: "secret" })).toStrictEqual([
       "ana added secret",
       "ana changed the title of Gift",
       "ana moved Gift to team",
@@ -203,7 +203,7 @@ describe("a task that leaves a shared project", () => {
     group.put("ana", { kind: "project", value: project("private") });
     group.update("ana", "t1", { projectId: "private", sectionId: null });
     expect(told(group, "bo").at(-1)).toBe("ana moved t1 out of team");
-    expect(told(group, "ana").slice(-2)).toEqual([
+    expect(told(group, "ana").slice(-2)).toStrictEqual([
       "ana moved t1 out of team",
       "ana moved t1 to private",
     ]);
@@ -216,14 +216,13 @@ describe("filters and pages", () => {
     group.share("bo");
     group.put("bo", { kind: "comment", value: comment("c2", "t1") });
     group.put("bo", { kind: "section", value: section("s2", "team") });
-    expect(told(group, "ana", { actorId: "bo" })).toEqual([
+    expect(told(group, "ana", { actorId: "bo" })).toStrictEqual([
       "bo commented on t1: c2",
       "bo added s2",
     ]);
-    expect(told(group, "ana", { taskId: "t1", event: "commented" })).toEqual([
-      "ana commented on t1: c1",
-      "bo commented on t1: c2",
-    ]);
+    expect(
+      told(group, "ana", { taskId: "t1", event: "commented" }),
+    ).toStrictEqual(["ana commented on t1: c1", "bo commented on t1: c2"]);
   });
 
   it("come in pages that do not overlap", () => {
@@ -235,8 +234,8 @@ describe("filters and pages", () => {
     const first = history.read("ana", ALL);
     const before = first.entries.at(-1)?.seq ?? 0;
     const second = history.read("ana", { ...ALL, before });
-    expect([first.entries.length, first.more]).toEqual([50, true]);
-    expect([second.entries.length, second.more]).toEqual([14, false]);
+    expect([first.entries.length, first.more]).toStrictEqual([50, true]);
+    expect([second.entries.length, second.more]).toStrictEqual([14, false]);
     expect(second.entries[0]?.seq).toBeLessThan(before);
   });
 });
@@ -245,9 +244,12 @@ describe("when it goes away", () => {
   it("is with what was deleted for good", () => {
     const group = new Group();
     group.remove("ana", "purge", "task", "t1");
-    expect(told(group, "ana")).toEqual(["ana added team", "ana added s1"]);
+    expect(told(group, "ana")).toStrictEqual([
+      "ana added team",
+      "ana added s1",
+    ]);
     group.remove("ana", "purge", "project", "team");
-    expect(told(group, "ana")).toEqual([]);
+    expect(told(group, "ana")).toStrictEqual([]);
   });
 
   it("is with the account of the last person who had the project", async () => {
@@ -261,7 +263,7 @@ describe("when it goes away", () => {
       projectIds: ids,
       limit: 100,
     });
-    expect(new Set(rows.map(({ projectId }) => projectId))).toEqual(
+    expect(new Set(rows.map(({ projectId }) => projectId))).toStrictEqual(
       new Set(["team"]),
     );
     expect(told(group, "ana").at(-1)).toBe("bo left team");
@@ -293,10 +295,10 @@ describe("the tally of completions", () => {
     complete(group, "ana", "t1", "2026-12-16");
     complete(group, "ana", "t2", "2026-12-16");
     complete(group, "bo", "t3", "2026-12-17");
-    expect(group.h.store.completionTallies("ana")).toEqual([
+    expect(group.h.store.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: "team", count: 2 },
     ]);
-    expect(group.h.store.completionTallies("bo")).toEqual([
+    expect(group.h.store.completionTallies("bo")).toStrictEqual([
       { day: "2026-12-17", projectId: "team", count: 1 },
     ]);
   });
@@ -310,7 +312,7 @@ describe("the tally of completions", () => {
       at: AT,
       taskId: "t1",
     });
-    expect(group.h.store.completionTallies("ana")).toEqual([]);
+    expect(group.h.store.completionTallies("ana")).toStrictEqual([]);
   });
 
   it("takes back a repeating task when completing it is undone", () => {
@@ -335,7 +337,7 @@ describe("the tally of completions", () => {
     complete(group, "ana", "t1", "2026-12-16");
     complete(group, "ana", "t1", "2026-12-17");
     group.update("ana", "t1", { due, completionCount: 1 });
-    expect(group.h.store.completionTallies("ana")).toEqual([
+    expect(group.h.store.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: "team", count: 1 },
     ]);
   });
@@ -344,7 +346,7 @@ describe("the tally of completions", () => {
     const group = new Group();
     complete(group, "ana", "t1", "2026-12-16");
     group.remove("ana", "purge", "project", "team");
-    expect(group.h.store.completionTallies("ana")).toEqual([
+    expect(group.h.store.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: null, count: 1 },
     ]);
   });

@@ -10,14 +10,14 @@ import {
   type QueryContext,
   type Task,
   type Due,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 import {
   TODAY,
   lineContext,
   makeProject,
   makeSection,
   makeTask,
-} from "../context.js";
+} from "../context.ts";
 
 /** The part of a query an error points at: from where, and up to where. */
 function errorSpan(query: string): readonly [number, number] | null {
@@ -142,7 +142,7 @@ describe("evaluation", () => {
     ["all", ["overdue", "today", "tomorrow", "later", "undated", "heading"]],
     ["view all & recurring", []],
   ])("%s matches %j", (query, expected) => {
-    expect(ids(query)).toEqual(expected);
+    expect(ids(query)).toStrictEqual(expected);
   });
 
   it("splits comma-separated lists", () => {
@@ -243,7 +243,7 @@ describe("errors", () => {
     ['#"Unclosed', 1, 2],
     ["(today) p1", 8, 10],
   ])("rejects %j from %i to %i", (query, start, end) => {
-    expect(errorSpan(query)).toEqual([start, end]);
+    expect(errorSpan(query)).toStrictEqual([start, end]);
   });
 
   it("suggests search for unknown words", () => {
@@ -282,6 +282,6 @@ describe("people", () => {
       tasks
         .filter((task) => node !== undefined && matches(task, node, people))
         .map(({ id }) => id),
-    ).toEqual(ids);
+    ).toStrictEqual(ids);
   });
 });

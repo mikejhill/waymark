@@ -1,9 +1,8 @@
 /** @file Tests for how the history screen groups entries and writes them as Markdown. */
 
 import { plainDate, TimeZone, type Activity } from "@waymark/core";
-import { describe, expect, it } from "vitest";
-
 import { emptyState } from "@waymark/sync";
+import { describe, expect, it } from "vitest";
 
 import {
   dateTextIn,
@@ -12,7 +11,7 @@ import {
   historyMarkdown,
   viewOf,
   type ViewRef,
-} from "../src/workspace/index.js";
+} from "../src/workspace/index.ts";
 
 /** An entry at a moment. */
 function entry(
@@ -52,13 +51,16 @@ const DATES = dateTextIn("month-first", new TimeZone("America/New_York"));
 describe("historyDays", () => {
   it("groups by the day where the account is, newest first, and calls the reader You", () => {
     const days = historyDays(ENTRIES, "ana", TODAY, DATES);
-    expect(days.map(({ key }) => key)).toEqual(["2026-12-18", "2026-12-16"]);
+    expect(days.map(({ key }) => key)).toStrictEqual([
+      "2026-12-18",
+      "2026-12-16",
+    ]);
     expect(days[0]?.title).toContain("Today");
-    expect(days[0]?.lines.map(({ time }) => time)).toEqual([
+    expect(days[0]?.lines.map(({ time }) => time)).toStrictEqual([
       "9:05am",
       "12:01am",
     ]);
-    expect(days[0]?.lines.map(({ who }) => who)).toEqual(["You", "Bo"]);
+    expect(days[0]?.lines.map(({ who }) => who)).toStrictEqual(["You", "Bo"]);
   });
 });
 
@@ -84,6 +86,6 @@ describe("addresses", () => {
     [{ kind: "history", of: "task", id: "t1" }, "#/history/task/t1"],
   ])("round trip %o", (ref, hash) => {
     expect(hashOf(ref)).toBe(hash);
-    expect(viewOf(hash)).toEqual(ref);
+    expect(viewOf(hash)).toStrictEqual(ref);
   });
 });

@@ -1,6 +1,6 @@
 /** @file Fractional ordering keys: strings that sort between any two neighbors without renumbering. */
 
-import { ValidationError } from "../shared/errors.js";
+import { ValidationError } from "../shared/errors.ts";
 
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const BASE = DIGITS.length;

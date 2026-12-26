@@ -9,8 +9,8 @@ import {
   remindersOf,
   TimeZone,
   type Task,
-} from "../../src/index.js";
-import { lineContext, makeTask } from "../context.js";
+} from "../../src/index.ts";
+import { lineContext, makeTask } from "../context.ts";
 
 const NEW_YORK = new TimeZone("America/New_York");
 const DAY = 86_400_000;
@@ -44,16 +44,20 @@ function timesOf(
 describe("which reminders apply", () => {
   it("uses the automatic reminder when the task has none of its own", () => {
     const task = taskFrom("Call mom tomorrow at 5pm");
-    expect(remindersOf(task, 30)).toEqual([{ kind: "before", minutes: 30 }]);
+    expect(remindersOf(task, 30)).toStrictEqual([
+      { kind: "before", minutes: 30 },
+    ]);
   });
 
   it("uses only the task's own reminders when it has some", () => {
     const task = taskFrom("Call mom tomorrow at 5pm !1h");
-    expect(remindersOf(task, 30)).toEqual([{ kind: "before", minutes: 60 }]);
+    expect(remindersOf(task, 30)).toStrictEqual([
+      { kind: "before", minutes: 60 },
+    ]);
   });
 
   it("uses none when automatic reminders are off", () => {
-    expect(remindersOf(taskFrom("Call tomorrow 5pm"), null)).toEqual([]);
+    expect(remindersOf(taskFrom("Call tomorrow 5pm"), null)).toStrictEqual([]);
   });
 });
 
@@ -62,24 +66,23 @@ describe("reminder times", () => {
   const to = "2026-12-21T15:00:00.000Z";
 
   it("counts back from the due time", () => {
-    expect(timesOf("Call mom tomorrow at 5pm !1h !10m", from, to)).toEqual([
-      "2026-12-18T21:00:00.000Z",
-      "2026-12-18T21:50:00.000Z",
-    ]);
+    expect(
+      timesOf("Call mom tomorrow at 5pm !1h !10m", from, to),
+    ).toStrictEqual(["2026-12-18T21:00:00.000Z", "2026-12-18T21:50:00.000Z"]);
   });
 
   it("has nothing to count back from without a due time", () => {
-    expect(timesOf("Call mom tomorrow !30m", from, to)).toEqual([]);
+    expect(timesOf("Call mom tomorrow !30m", from, to)).toStrictEqual([]);
   });
 
   it("goes off at its own date and time", () => {
-    expect(timesOf("Pack !tomorrow 9am", from, to)).toEqual([
+    expect(timesOf("Pack !tomorrow 9am", from, to)).toStrictEqual([
       "2026-12-18T14:00:00.000Z",
     ]);
   });
 
   it("repeats on a schedule of its own", () => {
-    expect(timesOf("Drink water !every day at 9am", from, to)).toEqual([
+    expect(timesOf("Drink water !every day at 9am", from, to)).toStrictEqual([
       "2026-12-18T14:00:00.000Z",
       "2026-12-19T14:00:00.000Z",
       "2026-12-20T14:00:00.000Z",
@@ -89,7 +92,7 @@ describe("reminder times", () => {
 
   it("repeats every few hours from the first time", () => {
     const line = "Stretch !every 4 hours at 1pm until dec 17";
-    expect(timesOf(line, from, to)).toEqual([
+    expect(timesOf(line, from, to)).toStrictEqual([
       "2026-12-17T18:00:00.000Z",
       "2026-12-17T22:00:00.000Z",
       "2026-12-18T02:00:00.000Z",
@@ -99,8 +102,8 @@ describe("reminder times", () => {
   it("includes the end of the span but not its start", () => {
     const line = "Pack !tomorrow 9am";
     const instant = "2026-12-18T14:00:00.000Z";
-    expect(timesOf(line, instant, to)).toEqual([]);
-    expect(timesOf(line, from, instant)).toEqual([instant]);
+    expect(timesOf(line, instant, to)).toStrictEqual([]);
+    expect(timesOf(line, from, instant)).toStrictEqual([instant]);
   });
 
   it("lists two reminders for the same moment once", () => {
@@ -114,7 +117,7 @@ describe("time zones", () => {
   it("turns local times into instants and back", () => {
     const instant = NEW_YORK.instant(plainDate(2026, 7, 4), 9 * 60);
     expect(new Date(instant).toISOString()).toBe("2026-07-04T13:00:00.000Z");
-    expect(NEW_YORK.local(instant)).toEqual({
+    expect(NEW_YORK.local(instant)).toStrictEqual({
       date: plainDate(2026, 7, 4),
       minutes: 540,
     });

@@ -2,7 +2,7 @@
 
 import { createTransport, type Transporter } from "nodemailer";
 
-import type { Mail, MailSender } from "./mail-service.js";
+import type { Mail, MailSender } from "./mail-service.ts";
 
 const TIMEOUT_MS = 15_000;
 

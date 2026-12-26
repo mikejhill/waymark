@@ -10,8 +10,7 @@ import {
   type Command,
   type Done,
   type WorkspaceState,
-} from "../src/index.js";
-
+} from "../src/index.ts";
 import {
   applyAll,
   nextId,
@@ -22,7 +21,7 @@ import {
   T1,
   T2,
   task,
-} from "./fixtures.js";
+} from "./fixtures.ts";
 
 const CONTEXT = { now: new Date("2026-12-17T12:00:00.000Z"), newId: nextId };
 
@@ -136,8 +135,8 @@ describe("undo", () => {
   ])("takes back %s", (_name, commands) => {
     const before = home();
     const { state, done } = act(before, commands);
-    expect(live(state)).not.toEqual(live(before));
-    expect(live(undone(state, done))).toEqual(live(before));
+    expect(live(state)).not.toStrictEqual(live(before));
+    expect(live(undone(state, done))).toStrictEqual(live(before));
   });
 
   it("keeps what changed since, and still takes back the rest", () => {
@@ -154,7 +153,7 @@ describe("undo", () => {
   it("has nothing to do when everything changed since", () => {
     const { state, done } = act(home(), [edit("t1", { title: "Mine" })]);
     const later = applyAll(state, [edit("t1", { title: "Theirs" })]);
-    expect(undoCommands(later, done, CONTEXT)).toEqual([]);
+    expect(undoCommands(later, done, CONTEXT)).toStrictEqual([]);
   });
 
   it("puts what it made in the trash, with what others added to it", () => {
@@ -208,7 +207,7 @@ describe("undo", () => {
       { id: nextId(), type: "restore", at: T2, kind: "task", entityId: "a1" },
     ]);
     const again = undone(restored.state, restored.done);
-    expect(live(undone(again, deleted.done))).toEqual(live(start));
+    expect(live(undone(again, deleted.done))).toStrictEqual(live(start));
   });
 
   it("takes sub-tasks others added along when it takes back a move", () => {
@@ -244,7 +243,7 @@ describe("undo", () => {
     const { state, done } = act(home(), [setting("dark")]);
     expect(undone(state, done).setting.has("theme")).toBe(false);
     const later = applyAll(state, [setting("light")]);
-    expect(undoCommands(later, done, CONTEXT)).toEqual([]);
+    expect(undoCommands(later, done, CONTEXT)).toStrictEqual([]);
   });
 
   it("does not bring back what someone removed for good", () => {
@@ -252,7 +251,7 @@ describe("undo", () => {
     const later = applyAll(state, [
       { id: nextId(), type: "purge", kind: "task", entityId: "a1" },
     ]);
-    expect(undoCommands(later, done, CONTEXT)).toEqual([]);
+    expect(undoCommands(later, done, CONTEXT)).toStrictEqual([]);
   });
 });
 

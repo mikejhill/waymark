@@ -2,23 +2,22 @@
 
 import { randomInt } from "node:crypto";
 
-import type { Clock } from "../shared/clock.js";
-import { HttpError } from "../shared/errors.js";
-import { hashSecret, newSecret } from "../shared/secret.js";
+import type { Clock } from "../shared/clock.ts";
+import { HttpError } from "../shared/errors.ts";
+import { hashSecret, newSecret } from "../shared/secret.ts";
 import type {
   PasswordResetRecord,
   SessionRecord,
   SqliteStore,
   UserRecord,
-} from "../store/index.js";
-
-import { Attempts, requireNoWait } from "./attempts.js";
-import { requireGoodPassword } from "./password-rules.js";
-import type { PasswordHasher } from "./password.js";
-import { networkOf, type Place } from "./place.js";
-import type { SecurityLog } from "./security-log.js";
-import type { Sessions } from "./sessions.js";
-import { TwoStep } from "./two-step.js";
+} from "../store/index.ts";
+import { Attempts, requireNoWait } from "./attempts.ts";
+import { requireGoodPassword } from "./password-rules.ts";
+import type { PasswordHasher } from "./password.ts";
+import { networkOf, type Place } from "./place.ts";
+import type { SecurityLog } from "./security-log.ts";
+import type { Sessions } from "./sessions.ts";
+import { TwoStep } from "./two-step.ts";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;

@@ -12,7 +12,7 @@ import {
   type CsvTask,
   type LineContext,
   type OutlineRow,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const CONTEXT: LineContext = {
   ...templateContext(plainDate(2026, 12, 18)),
@@ -49,7 +49,7 @@ describe("writeCsv", () => {
         description: "Light",
       }),
     ]);
-    expect(csv.split("\r\n")).toEqual([
+    expect(csv.split("\r\n")).toStrictEqual([
       "\uFEFFType,Title,Description,Indent,Date,Deadline,Duration,Reminders,Priority,Labels,Assignee",
       "section,Before,,,,,,,,,",
       "task,Pack,Light,2,2027-01-05 09:00,2027-01-06,45m,30m,1,bag,Sam",
@@ -63,7 +63,7 @@ describe("writeCsv", () => {
       { kind: "section", name: "'=1" },
     ]);
     expect(csv).toContain('"\'=HYPERLINK(""http://x"")"');
-    expect(readCsv(csv, CONTEXT).rows).toEqual([
+    expect(readCsv(csv, CONTEXT).rows).toStrictEqual([
       { kind: "section", name: '=HYPERLINK("http://x")' },
       { kind: "section", name: "'=1" },
     ]);
@@ -90,7 +90,7 @@ describe("readCsv", () => {
     });
     expect(read.due?.date).toBe(draft.due?.date);
     expect(read.due?.time).toBe(draft.due?.time);
-    expect(read.due?.recurrence).toEqual(draft.due?.recurrence);
+    expect(read.due?.recurrence).toStrictEqual(draft.due?.recurrence);
     expect(read.reminders).toHaveLength(draft.reminders.length);
   });
 
@@ -176,7 +176,7 @@ describe("readCsv", () => {
   it("keeps a cell that says something else than its column", () => {
     const row = onlyTask("Title,Date,Labels\nBook,p1,bag\n");
     expect(row.draft).toMatchObject({ priority: null, due: null });
-    expect(row.draft.labels).toEqual(["bag"]);
+    expect(row.draft.labels).toStrictEqual(["bag"]);
     expect(row.description).toBe("Date: p1");
     const mixed = onlyTask("Title,Date,Priority\nBook,2027-01-05 p1,3\n");
     expect(mixed.draft).toMatchObject({

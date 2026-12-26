@@ -1,9 +1,8 @@
 /** @file The bulk bar: shown while tasks are selected, it applies one change to all of them. */
 
-import type { ReactElement } from "react";
-
 import type { Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
+import type { ReactElement } from "react";
 
 import {
   bulkComplete,
@@ -18,13 +17,13 @@ import {
   putIn,
   type ActionContext,
   type BulkResult,
-} from "../workspace/index.js";
-import { useController } from "./controller.js";
-import { DatePicker } from "./date-picker.js";
-import { Icon, type IconName } from "./icons.js";
-import { LabelPicker } from "./label-picker.js";
-import { Menu } from "./menu.js";
-import { PickList } from "./pick-list.js";
+} from "../workspace/index.ts";
+import { useController } from "./controller.ts";
+import { DatePicker } from "./date-picker.tsx";
+import { Icon, type IconName } from "./icons.tsx";
+import { LabelPicker } from "./label-picker.tsx";
+import { Menu } from "./menu.tsx";
+import { PickList } from "./pick-list.tsx";
 
 /** Bulk bar settings. */
 export interface BulkBarProps {

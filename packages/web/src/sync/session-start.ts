@@ -5,7 +5,7 @@ import type {
   SessionUser,
   Transport,
   UserMemory,
-} from "./ports.js";
+} from "./ports.ts";
 
 const KEY = "waymark.user";
 

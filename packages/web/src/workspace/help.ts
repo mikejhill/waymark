@@ -100,7 +100,7 @@ export const TASK_SYNTAX: readonly SyntaxRow[] = [
 ];
 
 /** A filter and what it finds. */
-export interface FilterRow {
+interface FilterRow {
   readonly query: string;
   /** Other ways to write it, or others like it. */
   readonly also?: readonly string[];

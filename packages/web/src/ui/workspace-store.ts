@@ -1,5 +1,6 @@
 /** @file React bindings for the sync engine: subscribe to state and status, and a ticking clock. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import {
   createContext,
   useContext,
@@ -8,9 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import type { WorkspaceState } from "@waymark/sync";
-
-import type { SyncEngine, SyncStatus } from "../sync/index.js";
+import type { SyncEngine, SyncStatus } from "../sync/index.ts";
 
 /** The engine for the signed-in user; provided by the app shell. */
 export const EngineContext = createContext<SyncEngine | null>(null);

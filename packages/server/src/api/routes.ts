@@ -2,11 +2,11 @@
 
 import { Hono, type Context } from "hono";
 
-import { HttpError } from "../shared/errors.js";
-import type { Bearer, TokenService } from "../tokens/index.js";
-import type { ApiService } from "./api-service.js";
-import { openApi } from "./openapi.js";
-import { OPERATIONS, type Operation } from "./operations.js";
+import { HttpError } from "../shared/errors.ts";
+import type { Bearer, TokenService } from "../tokens/index.ts";
+import type { ApiService } from "./api-service.ts";
+import { openApi } from "./openapi.ts";
+import { OPERATIONS, type Operation } from "./operations.ts";
 
 /** Where the API lives. The number changes only when existing programs would break. */
 export const API_PATH = "/api/v1";

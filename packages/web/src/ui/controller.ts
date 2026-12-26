@@ -1,7 +1,5 @@
 /** @file What the workspace screen offers its children: run commands, navigate, and select tasks. */
 
-import { createContext, useContext } from "react";
-
 import type {
   Attachment,
   DayTally,
@@ -11,8 +9,9 @@ import type {
   Task,
 } from "@waymark/core";
 import type { Command } from "@waymark/sync";
+import { createContext, useContext } from "react";
 
-import type { PushDevice } from "../push/index.js";
+import type { PushDevice } from "../push/index.ts";
 import type {
   ApiToken,
   Person,
@@ -23,9 +22,9 @@ import type {
   MailAddresses,
   Webhook,
   WebhookAction,
-} from "../sync/index.js";
-import type { ActionContext, ViewRef } from "../workspace/index.js";
-import type { Drafts } from "./drafts.js";
+} from "../sync/index.ts";
+import type { ActionContext, ViewRef } from "../workspace/index.ts";
+import type { Drafts } from "./drafts.ts";
 
 /** How a command run is announced. */
 export interface RunOptions {

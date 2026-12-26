@@ -1,6 +1,6 @@
 /** @file The recurrence rule: what "every ..." phrases parse into. */
 
-import type { Weekday } from "../dates/index.js";
+import type { Weekday } from "../dates/index.ts";
 
 /** How often a rule repeats. */
 export type Frequency = "hour" | "day" | "week" | "month" | "year";
