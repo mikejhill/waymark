@@ -1,15 +1,10 @@
 /** @file Tests for reading, snoozing, and scheduling around notifications. */
 
-import {
-  autoReminderOf,
-  emailOf,
-  mutedNewsOf,
-  timeZoneOf,
-} from "@waymark/sync";
+import { AccountSettings } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
-  addTask,
+  TaskLineActions,
   isEmailAddress,
   markRead,
   nextReminder,
@@ -21,7 +16,7 @@ import {
   shownNotifications,
   snooze,
   snoozeUntil,
-  trash,
+  EntityActions,
   unreadNotifications,
 } from "../src/workspace/index.ts";
 import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
@@ -36,7 +31,7 @@ function workspace(): Workspace {
     ["Early", "2026-12-17T08:00:00.000Z"],
     ["Late", "2026-12-17T09:00:00.000Z"],
   ] as const) {
-    ws.run(addTask(ws.context(), ws.draft(title), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(title), NO_DEFAULTS));
     const value = {
       id: `n-${title}`,
       createdAt: at,
@@ -84,7 +79,7 @@ describe("notification list", () => {
       ws.run(snooze(ws.context(), late, until));
     }
     expect(titles(shownNotifications(ws.state))).toStrictEqual(["Early"]);
-    ws.run(trash(ws.context(), "task", ws.task("Early").id));
+    ws.run(new EntityActions(ws.context()).trash("task", ws.task("Early").id));
     expect(shownNotifications(ws.state)).toStrictEqual([]);
   });
 });
@@ -121,7 +116,9 @@ describe("the next reminder", () => {
   it("is the earliest one in the window", () => {
     const ws = workspace();
     for (const line of ["One !jan 5 2027 at 9am", "Two dec 18 2026 at 9am"]) {
-      ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+      );
     }
     expect(nextReminder(ws.state, now, MINUTE)?.toISOString()).toBe(
       "2026-12-18T08:30:00.000Z",
@@ -156,9 +153,9 @@ describe("email addresses", () => {
   it("can be set and cleared", () => {
     const ws = workspace();
     ws.run(setEmail(ws.context(), "mika@example.com"));
-    expect(emailOf(ws.state)).toBe("mika@example.com");
+    expect(new AccountSettings(ws.state).email()).toBe("mika@example.com");
     ws.run(setEmail(ws.context(), ""));
-    expect(emailOf(ws.state)).toBeNull();
+    expect(new AccountSettings(ws.state).email()).toBeNull();
   });
 
   it.each([
@@ -179,8 +176,8 @@ describe("reminder settings", () => {
     ws.run(setAutoReminder(ws.context(), "60"));
     ws.run(setAutoReminder(ws.context(), "0"));
     ws.run(setTimeZone(ws.context(), "Asia/Tokyo"));
-    expect(autoReminderOf(ws.state)).toBe(0);
-    expect(timeZoneOf(ws.state).name).toBe("Asia/Tokyo");
+    expect(new AccountSettings(ws.state).autoReminder()).toBe(0);
+    expect(new AccountSettings(ws.state).timeZone().name).toBe("Asia/Tokyo");
   });
 });
 
@@ -203,7 +200,7 @@ describe("news", () => {
     };
     ws.run([{ id: at, type: "put", target: { kind: "notification", value } }]);
     expect(titles(shownNotifications(ws.state))).toStrictEqual(["Trip"]);
-    ws.run(trash(ws.context(), "project", value.projectId));
+    ws.run(new EntityActions(ws.context()).trash("project", value.projectId));
     expect(shownNotifications(ws.state)).toStrictEqual([]);
   });
 
@@ -212,6 +209,8 @@ describe("news", () => {
     ws.run(setNewsWanted(ws.context(), "assigned", false));
     ws.run(setNewsWanted(ws.context(), "completed", false));
     ws.run(setNewsWanted(ws.context(), "assigned", true));
-    expect([...mutedNewsOf(ws.state)]).toStrictEqual(["completed"]);
+    expect([...new AccountSettings(ws.state).mutedNews()]).toStrictEqual([
+      "completed",
+    ]);
   });
 });

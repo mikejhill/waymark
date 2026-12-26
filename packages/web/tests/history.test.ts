@@ -1,7 +1,7 @@
 /** @file Tests for how the history screen groups entries and writes them as Markdown. */
 
 import { Dates, TimeZone, type Activity } from "@waymark/core";
-import { emptyState } from "@waymark/sync";
+import { WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -69,7 +69,7 @@ describe("historyMarkdown", () => {
     const text = historyMarkdown(
       "History",
       historyDays(ENTRIES, "ana", TODAY, DATES),
-      emptyState(),
+      WorkspaceStates.empty(),
     );
     expect(text.startsWith("# History\n\n## Today")).toBe(true);
     expect(text).toContain("You completed **Pay rent**\n");

@@ -17,19 +17,15 @@ import {
 } from "@waymark/core";
 import {
   type ActionContext,
-  addProject,
-  addSection,
-  addTask,
-  applyCommand,
-  base,
+  ProjectActions,
+  TaskLineActions,
+  CommandRunner,
+  EntityActions,
   type Command,
-  decodeCommand,
-  keyAfterLast,
-  lineContextFor,
-  live,
-  localDate,
+  Commands,
+  Lookup,
+  ReadingContexts,
   MAX_TASK_DEPTH,
-  updateCommand,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -38,14 +34,14 @@ import { assigneeName } from "./people.ts";
 
 /** The user's templates and their teams', in order. */
 export function templatesOf(state: WorkspaceState): Template[] {
-  return live(state.template).sort((a, b) =>
+  return Lookup.live(state.template).sort((a, b) =>
     OrderKeys.compare(a.order, b.order),
   );
 }
 
 /** A project's unarchived sections, in order. */
 function sectionsOf(state: WorkspaceState, projectId: string): Section[] {
-  return live(state.section)
+  return Lookup.live(state.section)
     .filter(
       (section) =>
         section.projectId === projectId && section.archivedAt === null,
@@ -58,7 +54,7 @@ export function projectRows(
   state: WorkspaceState,
   projectId: string,
 ): CsvTask[] {
-  const open = live(state.task).filter(
+  const open = Lookup.live(state.task).filter(
     (task) => task.projectId === projectId && task.completedAt === null,
   );
   const ids = new Set(open.map(({ id }) => id));
@@ -120,9 +116,9 @@ function newTemplate(
   rows: readonly TemplateRow[],
 ): Command[] {
   const value: Template = {
-    ...base(context),
+    ...new EntityActions(context).base(),
     name,
-    order: keyAfterLast(templatesOf(context.state)),
+    order: Lookup.keyAfterLast(templatesOf(context.state)),
     rows,
   };
   return [
@@ -137,7 +133,10 @@ export function saveAsTemplate(
   name: string,
 ): Command[] {
   const rows = projectRows(context.state, projectId);
-  const start = firstDay(rows, localDate(context.state, context.now));
+  const start = firstDay(
+    rows,
+    new ReadingContexts(context.state).localDate(context.now),
+  );
   return newTemplate(
     context,
     name,
@@ -196,7 +195,7 @@ export function editTemplate(
   text: string,
 ): Command[] {
   return [
-    updateCommand(context, {
+    new EntityActions(context).update({
       kind: "template",
       id: template.id,
       changes: { rows: rowsFromText(text) },
@@ -218,7 +217,7 @@ class Batch {
     let created: string | null = null;
     let { state } = this.context;
     for (const command of commands) {
-      state = applyCommand(state, command).state;
+      state = CommandRunner.apply(state, command).state;
       created = command.type === "put" ? command.target.value.id : created;
     }
     this.commands.push(...commands);
@@ -242,14 +241,16 @@ function addRows(
         (section) => section.name.toLowerCase() === name.toLowerCase(),
       );
       sectionId =
-        existing?.id ?? batch.add(addSection(batch.context, projectId, name));
+        existing?.id ??
+        batch.add(
+          new ProjectActions(batch.context).addSection(projectId, name),
+        );
       parents.length = 0;
       continue;
     }
     parents.length = Math.min(row.depth, parents.length, MAX_TASK_DEPTH);
     const id = batch.add(
-      addTask(
-        batch.context,
+      new TaskLineActions(batch.context).add(
         row.draft,
         { projectId, sectionId, due: null, labels: [] },
         { parentId: parents.at(-1) ?? null, description: row.description },
@@ -277,7 +278,8 @@ export function startFromTemplate(
 ): StartedProject {
   const batch = new Batch(context);
   const { name, start, teamId } = options;
-  const projectId = batch.add(addProject(context, name, null, teamId)) ?? "";
+  const projectId =
+    batch.add(new ProjectActions(context).add(name, null, teamId)) ?? "";
   addRows(batch, projectId, Templates.rows(rows, Dates.parse(start)));
   return { projectId, commands: batch.commands };
 }
@@ -312,7 +314,7 @@ export function importCsv(
   text: string,
 ): CsvImport {
   const { rows, skipped } = CsvReader.read(text, {
-    ...lineContextFor(context.state, context.now, [], projectId),
+    ...new ReadingContexts(context.state).forLine(context.now, [], projectId),
     // A file's rows all go to this project, so # and / are plain text.
     projects: [],
     sections: new Map(),
@@ -329,7 +331,7 @@ export function importCsv(
 /** Why the server would turn commands down, such as a template that is too long; null when it would not. */
 export function problemWith(commands: readonly Command[]): string | null {
   for (const command of commands) {
-    const decoded = decodeCommand(command);
+    const decoded = Commands.decode(command);
     if (!decoded.ok) {
       return decoded.error;
     }
@@ -342,7 +344,9 @@ export function usualStart({
   state,
   now,
 }: Pick<ActionContext, "state" | "now">): string {
-  return Dates.format(Dates.addDays(localDate(state, now), 1));
+  return Dates.format(
+    Dates.addDays(new ReadingContexts(state).localDate(now), 1),
+  );
 }
 
 /** A template that comes with the app. */

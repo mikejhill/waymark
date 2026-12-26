@@ -12,9 +12,8 @@ import {
 import {
   type ActionContext,
   type Command,
-  isActiveTask,
-  isMine,
-  updateTask,
+  Planner,
+  TaskActions,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -191,7 +190,8 @@ export function calendarTray(
     ref.kind === "builtin" && (ref.id === "today" || ref.id === "upcoming");
   const pool = everywhere
     ? [...state.task.values()].filter(
-        (task) => isActiveTask(state, task) && isMine(state, task),
+        (task) =>
+          new Planner(state).isActive(task) && new Planner(state).isMine(task),
       )
     : open;
   return {
@@ -228,7 +228,7 @@ export function schedule(
   }
   const recurrence = task.due?.recurrence ?? null;
   // Without a phrase, the task line writes the date and time out itself.
-  return updateTask(context, task, {
+  return new TaskActions(context).update(task, {
     due: { date, time, recurrence, text: "" },
   });
 }
@@ -245,5 +245,5 @@ export function resize(
   );
   return task.durationMinutes === durationMinutes
     ? []
-    : updateTask(context, task, { durationMinutes });
+    : new TaskActions(context).update(task, { durationMinutes });
 }

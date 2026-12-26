@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { stopsIn } from "../src/ui/section-keys.ts";
 import {
-  addSection,
+  ProjectActions,
   foldAway,
   foldGroup,
   newTask,
@@ -17,8 +17,8 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 function sail(): Workspace {
   const ws = new Workspace();
   const inbox = ws.projectId("Inbox");
-  ws.run(addSection(ws.context(), inbox, "Jibs"));
-  ws.run(addSection(ws.context(), inbox, "Spare"));
+  ws.run(new ProjectActions(ws.context()).addSection(inbox, "Jibs"));
+  ws.run(new ProjectActions(ws.context()).addSection(inbox, "Spare"));
   for (const line of ["Sweep", "Patch /Jibs"]) {
     ws.run(
       newTask(ws.context(), ws.draft(line), NO_DEFAULTS, {

@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   FILTER_GUIDE,
-  lineContextFor,
+  ReadingContexts,
   TASK_SYNTAX,
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
 const ws = new Workspace();
 const context = {
-  ...lineContextFor(ws.state, ws.now),
+  ...new ReadingContexts(ws.state).forLine(ws.now),
   projects: ["Home"],
   sections: new Map([["home", ["Supplies"]]]),
   people: new Map([["home", ["Ana"]]]),

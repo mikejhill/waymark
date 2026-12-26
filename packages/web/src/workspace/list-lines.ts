@@ -5,9 +5,9 @@
  * so that what a line stands for is never guessed.
  */
 
-import { TaskLineText, type Task } from "@waymark/core";
+import { TaskLineText, type LineContext, type Task } from "@waymark/core";
 import {
-  lineContextFor,
+  ReadingContexts,
   type ActionContext,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -219,8 +219,8 @@ export function rowContext(
   { state, now }: Pick<ActionContext, "state" | "now">,
   projectId: string | null,
   depth: number,
-): ReturnType<typeof lineContextFor> {
-  const context = lineContextFor(state, now, [], projectId);
+): LineContext {
+  const context = new ReadingContexts(state).forLine(now, [], projectId);
   return depth === 0
     ? context
     : { ...context, projects: [], sections: new Map() };
@@ -230,7 +230,7 @@ export function rowContext(
 function taskText(
   task: Task,
   state: WorkspaceState,
-  context: ReturnType<typeof lineContextFor>,
+  context: LineContext,
 ): string {
   return TaskLineText.format(
     {

@@ -5,12 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFilter,
-  addProject,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   filtersTaking,
   ownFilters,
   putIn,
-  setArchived,
   takesByHand,
   type ViewRef,
 } from "../src/workspace/index.ts";
@@ -19,9 +18,9 @@ import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
 /** A workspace with a project, and tasks written as lines. */
 function seeded(...lines: string[]): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Trail", null));
+  ws.run(new ProjectActions(ws.context()).add("Trail", null));
   for (const line of lines) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   return ws;
 }
@@ -53,7 +52,7 @@ describe("putIn", () => {
   it("moves tasks to a project, sub-tasks with their parents", () => {
     const ws = seeded("Boots", "Rope");
     ws.run(
-      addTask(ws.context(), ws.draft("Laces"), NO_DEFAULTS, {
+      new TaskLineActions(ws.context()).add(ws.draft("Laces"), NO_DEFAULTS, {
         parentId: ws.task("Boots").id,
       }),
     );
@@ -72,7 +71,7 @@ describe("putIn", () => {
   it("does not add to an archived project", () => {
     const ws = seeded("Boots");
     const id = ws.projectId("Trail");
-    ws.run(setArchived(ws.context(), id, true));
+    ws.run(new ProjectActions(ws.context()).setArchived(id, true));
     expect(put(ws, { kind: "project", id }, "Boots")).toBe(
       "You cannot add tasks to Trail.",
     );
@@ -120,7 +119,7 @@ describe("putIn", () => {
   it("goes another way when a project is not there, or two have its name", () => {
     const query = "#Trail | @gear";
     const ws = seeded("Boots");
-    ws.run(addProject(ws.context(), "Trail", null));
+    ws.run(new ProjectActions(ws.context()).add("Trail", null));
     expect(filtered(ws, query, "Boots")).toMatchObject({
       projectId: "inbox",
       labels: ["gear"],
@@ -132,8 +131,10 @@ describe("putIn", () => {
 
   it("does not pick a project when an archived one has the same name", () => {
     const ws = seeded("Boots");
-    ws.run(setArchived(ws.context(), ws.projectId("Trail"), true));
-    ws.run(addProject(ws.context(), "Trail", null));
+    ws.run(
+      new ProjectActions(ws.context()).setArchived(ws.projectId("Trail"), true),
+    );
+    ws.run(new ProjectActions(ws.context()).add("Trail", null));
     expect(filtered(ws, "#Trail", "Boots")).toContain("cannot be set");
     expect(ws.task("Boots").projectId).toBe("inbox");
   });

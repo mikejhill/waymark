@@ -1,13 +1,7 @@
 /** @file Notification settings: automatic reminders, the daily plan, news of what others do, and where they arrive. */
 
 import { TimeOfDay, type NewsEvent } from "@waymark/core";
-import {
-  autoReminderOf,
-  dailyPlanOf,
-  mutedNewsOf,
-  NO_AUTO_REMINDER,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { AccountSettings, type WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
 import {
@@ -20,7 +14,7 @@ import { MailSettings } from "./mail-settings.tsx";
 import { PushSettings } from "./push-settings.tsx";
 
 const CHOICES: readonly (readonly [string, string])[] = [
-  [NO_AUTO_REMINDER, "Off"],
+  [AccountSettings.noAutoReminder, "Off"],
   ["0", "When It Starts"],
   ["10", "10 Minutes Before"],
   ["30", "30 Minutes Before"],
@@ -47,7 +41,7 @@ function DailyPlanChoice(props: {
       <label className="field">
         <span>Daily Plan</span>
         <select
-          value={dailyPlanOf(props.state) ?? ""}
+          value={new AccountSettings(props.state).dailyPlan() ?? ""}
           onChange={(event) => {
             controller.run(
               setDailyPlan(controller.context(), event.target.value),
@@ -84,7 +78,7 @@ function NewsChoices(props: {
   readonly state: WorkspaceState;
 }): ReactElement | null {
   const controller = useController();
-  const muted = mutedNewsOf(props.state);
+  const muted = new AccountSettings(props.state).mutedNews();
   if (props.state.member.size === 0) {
     return null;
   }
@@ -123,8 +117,9 @@ export function ReminderSettings(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const controller = useController();
-  const automatic = autoReminderOf(props.state);
-  const value = automatic === null ? NO_AUTO_REMINDER : String(automatic);
+  const automatic = new AccountSettings(props.state).autoReminder();
+  const value =
+    automatic === null ? AccountSettings.noAutoReminder : String(automatic);
   return (
     <div className="reminder-settings">
       <label className="field">

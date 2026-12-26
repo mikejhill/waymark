@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SyncEngine, type EngineOptions } from "../src/sync/index.ts";
 import {
-  addProject,
-  addTask,
-  lineContextFor,
+  ProjectActions,
+  TaskLineActions,
+  ReadingContexts,
   type AddDefaults,
 } from "../src/workspace/index.ts";
 import {
@@ -56,9 +56,8 @@ function add(
 ): Command[] {
   const ids = idSource(`${line.replace(/\W/g, "")}-`);
   const context = { state: engine.state, now: NOW, newId: ids };
-  return addTask(
-    context,
-    TaskLineParser.parse(line, lineContextFor(engine.state, NOW)),
+  return new TaskLineActions(context).add(
+    TaskLineParser.parse(line, new ReadingContexts(engine.state).forLine(NOW)),
     defaults,
   );
 }
@@ -185,11 +184,11 @@ describe("SyncEngine", () => {
   it("drops a queued command the server state no longer allows, and says why", async () => {
     const { engine, server, storage } = setup();
     await engine.start();
-    const project = addProject(
-      { state: engine.state, now: NOW, newId: idSource("p") },
-      "Garden",
-      null,
-    );
+    const project = new ProjectActions({
+      state: engine.state,
+      now: NOW,
+      newId: idSource("p"),
+    }).add("Garden", null);
     for (const command of project) {
       server.apply(command);
     }

@@ -1,9 +1,9 @@
 /** @file Putting a project's sections in another order. */
 
 import {
-  keyBefore,
-  live,
-  updateCommand,
+  Placing,
+  Lookup,
+  EntityActions,
   type ActionContext,
   type Command,
 } from "@waymark/sync";
@@ -23,16 +23,16 @@ export function placeSection(
     return [];
   }
   const all = inOrder(
-    live(section).filter((each) => each.projectId === projectId),
+    Lookup.live(section).filter((each) => each.projectId === projectId),
   );
   const others = all.filter((each) => each.id !== id);
   const at = others.findIndex((each) => each.id === otherId) + (after ? 1 : 0);
   if (all[at]?.id === id) {
     return [];
   }
-  const { order, moved } = keyBefore(others, others[at]?.id ?? null);
+  const { order, moved } = Placing.keyBefore(others, others[at]?.id ?? null);
   return [...moved, { item: { id }, order }].map((each) =>
-    updateCommand(context, {
+    new EntityActions(context).update({
       kind: "section",
       id: each.item.id,
       changes: { order: each.order },
@@ -49,7 +49,7 @@ export function moveSection(
   const { section } = context.state;
   const projectId = section.get(id)?.projectId;
   const all = inOrder(
-    live(section).filter((each) => each.projectId === projectId),
+    Lookup.live(section).filter((each) => each.projectId === projectId),
   );
   const other = all[all.findIndex((each) => each.id === id) + step];
   return other === undefined

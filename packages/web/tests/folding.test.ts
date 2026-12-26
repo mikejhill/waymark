@@ -3,9 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addSection,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   arrange,
   DEFAULT_DISPLAY,
   foldAway,
@@ -14,7 +13,7 @@ import {
   foldPart,
   foldTask,
   indent,
-  localDate,
+  ReadingContexts,
   resolveView,
   type DisplayOptions,
   type ResolvedView,
@@ -28,12 +27,14 @@ const EVERYTHING: ViewRef = { kind: "builtin", id: "everything" };
 /** Two projects; one has a section with a task, an empty section, and a task with sub-tasks. */
 function yard(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Yard", null));
+  ws.run(new ProjectActions(ws.context()).add("Yard", null));
   for (const name of ["Beds", "Bare"]) {
-    ws.run(addSection(ws.context(), ws.projectId("Yard"), name));
+    ws.run(
+      new ProjectActions(ws.context()).addSection(ws.projectId("Yard"), name),
+    );
   }
   for (const line of ["Call Ann", "Rake #Yard", "Sow #Yard /Beds"]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   for (const [line, parent] of [
     ["Dig", "Sow"],
@@ -41,7 +42,7 @@ function yard(): Workspace {
     ["Water", "Sow"],
   ] as const) {
     ws.run(
-      addTask(ws.context(), ws.draft(line), NO_DEFAULTS, {
+      new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS, {
         parentId: ws.task(parent).id,
       }),
     );
@@ -59,7 +60,7 @@ function shown(
     resolveView(ws.state, ref, ws.now),
     { ...DEFAULT_DISPLAY, ...options },
     [],
-    { state: ws.state, today: localDate(ws.state, ws.now) },
+    { state: ws.state, today: new ReadingContexts(ws.state).localDate(ws.now) },
   );
   return foldAway(view, ws.state, "a view");
 }
@@ -242,7 +243,12 @@ describe("foldTask", () => {
   it("shows a task that is moved under a folded one", () => {
     const ws = yard();
     ws.run(foldTask(ws.context(), ws.task("Sow").id, true));
-    ws.run(addTask(ws.context(), ws.draft("Weed #Yard /Beds"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Weed #Yard /Beds"),
+        NO_DEFAULTS,
+      ),
+    );
     ws.run(indent(ws.context(), ws.task("Weed")));
     expect(ws.task("Sow").collapsed).toBe(false);
   });

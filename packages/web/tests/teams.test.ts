@@ -1,29 +1,28 @@
 /** @file Tests for teams: what they hold, where projects can go, and the view of a team. */
 
 import type { Label, Member, Project, Role } from "@waymark/core";
-import { withChange } from "@waymark/sync";
+import { WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
   addFolder,
-  addLabel,
-  addProject,
-  addTask,
+  LabelNames,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   addTeam,
-  addView,
+  EntityActions,
   completedFor,
   contentsOfTeam,
   hashOf,
-  lineContextFor,
+  ReadingContexts,
   moveProject,
   offerToTeam,
   placeOf,
   placesFor,
   resolveView,
   teamsOf,
-  toggleComplete,
   toggleFold,
-  trash,
   viewKey,
   viewOf,
 } from "../src/workspace/index.ts";
@@ -61,16 +60,16 @@ function crew(): Workspace {
   ws.run(addTeam(ws.context(), "Crew"));
   const { teamId } = ids(ws);
   ws.run(addFolder(ws.context(), teamId, "Shelf"));
-  ws.run(addProject(ws.context(), "Maps", null, teamId));
-  ws.run(addProject(ws.context(), "Signs", null, teamId));
+  ws.run(new ProjectActions(ws.context()).add("Maps", null, teamId));
+  ws.run(new ProjectActions(ws.context()).add("Signs", null, teamId));
   ws.run(
     moveProject(ws.context(), projectNamed(ws, "Signs"), {
       teamId,
       folderId: ids(ws).folderId,
     }),
   );
-  ws.run(addProject(ws.context(), "Home", null));
-  ws.run(addProject(ws.context(), "Garden", ws.projectId("Home")));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
+  ws.run(new ProjectActions(ws.context()).add("Garden", ws.projectId("Home")));
   return ws;
 }
 
@@ -93,7 +92,11 @@ function joinAs(ws: Workspace, role: Role): void {
       updatedAt: at,
       deletedAt: null,
     };
-    ws.state = withChange(ws.state, { kind: "member", id: entity.id, entity });
+    ws.state = WorkspaceStates.withChange(ws.state, {
+      kind: "member",
+      id: entity.id,
+      entity,
+    });
   }
 }
 
@@ -101,8 +104,8 @@ describe("what a team holds", () => {
   it("is its projects, on shelves or loose, with its labels and views", () => {
     const ws = crew();
     const { teamId } = ids(ws);
-    ws.run(addLabel(ws.context(), "urgent"));
-    ws.run(addView(ws.context(), "Soon", "p1"));
+    ws.run(new LabelNames(ws.context()).add("urgent"));
+    ws.run(new EntityActions(ws.context()).addView("Soon", "p1"));
     const viewId = [...ws.state.view.keys()][0] ?? "";
     ws.run(offerToTeam(ws.context(), "label", onlyLabel(ws).id, teamId));
     ws.run(offerToTeam(ws.context(), "view", viewId, teamId));
@@ -118,7 +121,7 @@ describe("what a team holds", () => {
   it("shows the projects of a trashed folder as loose", () => {
     const ws = crew();
     const { teamId, folderId } = ids(ws);
-    ws.run(trash(ws.context(), "folder", folderId));
+    ws.run(new EntityActions(ws.context()).trash("folder", folderId));
     const { loose, shelves } = contentsOfTeam(ws.state, teamId);
     expect(loose.map(({ name }) => name)).toStrictEqual(["Maps", "Signs"]);
     expect(shelves).toStrictEqual([]);
@@ -170,7 +173,9 @@ describe("the team view", () => {
     const ws = crew();
     const { teamId } = ids(ws);
     for (const line of ["Draw #Maps", "Paint #Signs", "Rest #Home"]) {
-      ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+      );
     }
     const ref = { kind: "team", id: teamId } as const;
     const view = resolveView(ws.state, ref, ws.now);
@@ -185,7 +190,7 @@ describe("the team view", () => {
       ["Maps", "Draw"],
       ["Signs", "Paint"],
     ]);
-    ws.run(toggleComplete(ws.context(), ws.task("Draw")));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Draw")));
     expect(
       completedFor(ws.state, ref, ws.now).map(({ title }) => title),
     ).toStrictEqual(["Draw"]);
@@ -194,7 +199,9 @@ describe("the team view", () => {
   it("has a query that finds the same tasks", () => {
     const ws = crew();
     for (const line of ["Draw #Maps", "Rest #Home"]) {
-      ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+      );
     }
     const ref = { kind: "query", query: 'team: "cr*"' } as const;
     const { groups } = resolveView(ws.state, ref, ws.now);
@@ -218,7 +225,7 @@ describe("people in a team", () => {
   it("can be named in a task line for any of its projects", () => {
     const ws = crew();
     joinAs(ws, "owner");
-    const people = lineContextFor(ws.state, ws.now).people;
+    const people = new ReadingContexts(ws.state).forLine(ws.now).people;
     expect(people?.get("signs")).toStrictEqual(["Me", "Bo", "me"]);
     expect(people?.has("home")).toBe(false);
   });

@@ -12,25 +12,21 @@ import {
   type TaskDraft,
 } from "@waymark/core";
 import {
-  addComment,
-  addLabel,
-  addProject,
-  addSection,
-  addTask,
+  CommentActions,
+  LabelNames,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   CommandError,
-  editComment,
-  deleteLabel,
-  ensureLabels,
-  inboxOf,
-  isActiveTask,
-  lineContextFor,
-  live,
-  placeAt,
-  queryContextFor,
-  timeZoneNameOf,
-  toggleComplete,
-  trash,
-  updateCommand,
+  LabelActions,
+  WorkspaceStates,
+  Planner,
+  ReadingContexts,
+  Lookup,
+  Placing,
+  type Spot,
+  AccountSettings,
+  EntityActions,
   type ActionContext,
   type Command,
   type WorkspaceState,
@@ -255,8 +251,8 @@ export class ApiService {
       found(context.state, kind, id);
       const label = kind === "label" ? context.state.label.get(id) : undefined;
       return label === undefined
-        ? trash(context, kind, id)
-        : deleteLabel(context, label);
+        ? new EntityActions(context).trash(kind, id)
+        : new LabelActions(context).delete(label);
     });
   }
 
@@ -266,8 +262,8 @@ export class ApiService {
     return {
       id: userId,
       name: this.#store.findUser({ id: userId })?.name ?? "",
-      timeZone: timeZoneNameOf(state) ?? "UTC",
-      inboxId: inboxOf(state)?.id ?? "",
+      timeZone: new AccountSettings(state).timeZoneName() ?? "UTC",
+      inboxId: WorkspaceStates.inboxOf(state)?.id ?? "",
     };
   }
 
@@ -278,11 +274,11 @@ export class ApiService {
     const state = this.#workspace.state(userId);
     const { projectId, sectionId, status, query } = filter;
     const matching = query === undefined ? null : this.#matcher(state, query);
-    const tasks = live(state.task).filter(
+    const tasks = Lookup.live(state.task).filter(
       (task) =>
         (status === "all" ||
           (status === "open"
-            ? isActiveTask(state, task)
+            ? new Planner(state).isActive(task)
             : task.completedAt !== null)) &&
         (projectId === undefined || task.projectId === projectId) &&
         (sectionId === undefined || task.sectionId === sectionId) &&
@@ -297,9 +293,9 @@ export class ApiService {
     try {
       const lists = QueryParser.parse(
         query,
-        lineContextFor(state, now, [], null),
+        new ReadingContexts(state).forLine(now, [], null),
       );
-      const context = queryContextFor(state, now);
+      const context = new ReadingContexts(state).forQuery(now);
       return (task) =>
         lists.some((list) => QueryMatcher.matches(task, list, context));
     } catch (error: unknown) {
@@ -326,7 +322,7 @@ export class ApiService {
   ): TaskDraft {
     return TaskLineParser.parse(
       line,
-      lineContextFor(state, now, [], projectId),
+      new ReadingContexts(state).forLine(now, [], projectId),
     );
   }
 
@@ -366,8 +362,7 @@ export class ApiService {
           ? plainDraft(title ?? "")
           : this.#draft(context, line, place.projectId);
       const draft = merged(written, input, this.#when(context, input.due));
-      const commands = addTask(
-        context,
+      const commands = new TaskLineActions(context).add(
         {
           ...draft,
           // Where it goes was sent as ids, so a name in the line does not move it.
@@ -396,7 +391,7 @@ export class ApiService {
     const state = this.#act(userId, (context) => {
       const task = found(context.state, "task", id);
       const { due, labels, projectId, sectionId, parentId, ...fields } = input;
-      const named = ensureLabels(context, labels ?? []);
+      const named = new LabelNames(context).ensure(labels ?? []);
       const changes = {
         ...this.#when(context, due),
         ...sent(fields),
@@ -409,10 +404,12 @@ export class ApiService {
       });
       return [
         ...named.commands,
-        ...(spot === null ? [] : placeAt(context, task, spot, null)),
+        ...(spot === null
+          ? []
+          : new Placing(context).placeAt(task, spot, null)),
         ...(Object.keys(changes).length === 0
           ? []
-          : [updateCommand(context, { kind: "task", id, changes })]),
+          : [new EntityActions(context).update({ kind: "task", id, changes })]),
       ];
     });
     return taskView(found(state, "task", id));
@@ -424,7 +421,7 @@ export class ApiService {
       const task = found(context.state, "task", id);
       return (task.completedAt !== null) === completed
         ? []
-        : toggleComplete(context, task);
+        : new TaskActions(context).toggleComplete(task);
     });
     return taskView(found(state, "task", id));
   }
@@ -434,7 +431,7 @@ export class ApiService {
   /** Every project, archived ones included. */
   projects(userId: string, filter: z.output<typeof pageFilter>): Page<object> {
     const { project } = this.#workspace.state(userId);
-    return paged(live(project), filter, projectView);
+    return paged(Lookup.live(project), filter, projectView);
   }
 
   /** One project. */
@@ -452,8 +449,9 @@ export class ApiService {
           : found(context.state, "project", parentId);
       const team = teamId ?? parent?.teamId ?? null;
       const changes = sent({ description, color });
-      return addProject(context, name, parent?.id ?? null, team).map(
-        (command) =>
+      return new ProjectActions(context)
+        .add(name, parent?.id ?? null, team)
+        .map((command) =>
           command.type === "put" && command.target.kind === "project"
             ? {
                 ...command,
@@ -463,7 +461,7 @@ export class ApiService {
                 },
               }
             : command,
-      );
+        );
     });
     return projectView(project);
   }
@@ -486,7 +484,9 @@ export class ApiService {
               ? context.now.toISOString()
               : null,
       });
-      return [updateCommand(context, { kind: "project", id, changes })];
+      return [
+        new EntityActions(context).update({ kind: "project", id, changes }),
+      ];
     });
     return projectView(found(state, "project", id));
   }
@@ -500,7 +500,7 @@ export class ApiService {
   ): Page<object> {
     const { section } = this.#workspace.state(userId);
     return paged(
-      live(section).filter(
+      Lookup.live(section).filter(
         ({ projectId }) =>
           filter.projectId === undefined || projectId === filter.projectId,
       ),
@@ -513,7 +513,7 @@ export class ApiService {
   addSection(userId: string, projectId: string, name: string): object {
     const section = this.#create(userId, "section", (context) => {
       found(context.state, "project", projectId);
-      return addSection(context, projectId, name);
+      return new ProjectActions(context).addSection(projectId, name);
     });
     return sectionView(section);
   }
@@ -523,7 +523,11 @@ export class ApiService {
     const state = this.#act(userId, (context) => {
       found(context.state, "section", id);
       return [
-        updateCommand(context, { kind: "section", id, changes: { name } }),
+        new EntityActions(context).update({
+          kind: "section",
+          id,
+          changes: { name },
+        }),
       ];
     });
     return sectionView(found(state, "section", id));
@@ -534,13 +538,15 @@ export class ApiService {
   /** Labels. */
   labels(userId: string, filter: z.output<typeof pageFilter>): Page<object> {
     const { label } = this.#workspace.state(userId);
-    return paged(live(label), filter, labelView);
+    return paged(Lookup.live(label), filter, labelView);
   }
 
   /** Add a label, or return the one that already has the name. */
   addLabel(userId: string, name: string): object {
-    const state = this.#act(userId, (context) => addLabel(context, name));
-    const label = live(state.label).find(
+    const state = this.#act(userId, (context) =>
+      new LabelNames(context).add(name),
+    );
+    const label = Lookup.live(state.label).find(
       (item) => item.name.toLowerCase() === name.toLowerCase(),
     );
     if (label === undefined) {
@@ -558,7 +564,7 @@ export class ApiService {
   ): Page<object> {
     const { comment } = this.#workspace.state(userId);
     return paged(
-      live(comment).filter(
+      Lookup.live(comment).filter(
         ({ taskId, projectId }) =>
           (filter.taskId === undefined || taskId === filter.taskId) &&
           (filter.projectId === undefined || projectId === filter.projectId),
@@ -574,7 +580,7 @@ export class ApiService {
     const comment = this.#create(userId, "comment", (context) => {
       const kind = taskId === undefined ? "project" : "task";
       const { id } = found(context.state, kind, taskId ?? projectId ?? "");
-      return addComment(context, { kind, id }, body, []);
+      return new CommentActions(context).add({ kind, id }, body, []);
     });
     return commentView(comment);
   }
@@ -582,7 +588,10 @@ export class ApiService {
   /** Change a comment's text. */
   editComment(userId: string, id: string, body: string): object {
     const state = this.#act(userId, (context) =>
-      editComment(context, found(context.state, "comment", id), body),
+      new CommentActions(context).edit(
+        found(context.state, "comment", id),
+        body,
+      ),
     );
     return commentView(found(state, "comment", id));
   }
@@ -613,7 +622,7 @@ function spotFor(
   state: WorkspaceState,
   task: Task,
   wanted: Wanted,
-): Parameters<typeof placeAt>[2] | null {
+): Spot | null {
   const { projectId, sectionId, parentId } = wanted;
   if (typeof parentId === "string") {
     const parent = found(state, "task", parentId);

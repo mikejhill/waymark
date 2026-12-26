@@ -9,15 +9,14 @@ import {
   addFilter,
   changeFilter,
   commentsOn,
-  describeProject,
+  ProjectActions,
   hashOf,
-  localDate,
+  ReadingContexts,
   mayComment,
   mayEdit,
   mayEnd,
   ownFilter,
   queryProblem,
-  setArchived,
   takesTasks,
   type CalendarSpan,
   type DisplayOptions,
@@ -157,7 +156,10 @@ function ProjectDescription(props: {
         editable={editable}
         onSave={(description) =>
           controller.run(
-            describeProject(controller.context(), project.id, description),
+            new ProjectActions(controller.context()).describe(
+              project.id,
+              description,
+            ),
             "Edited description",
           )
         }
@@ -196,7 +198,7 @@ function ViewTasks(
         view={view}
         viewRef={viewRef}
         state={state}
-        today={localDate(state, now)}
+        today={new ReadingContexts(state).localDate(now)}
         selectedId={props.selectedId}
         marked={props.marked}
         layout={layout}
@@ -252,7 +254,7 @@ function WideLayout(
       viewKey={props.viewKey}
       display={props.display}
       state={state}
-      today={localDate(state, now)}
+      today={new ReadingContexts(state).localDate(now)}
       selectedId={selectedId}
       marked={props.marked}
     />
@@ -279,7 +281,10 @@ function ProjectNotices(props: {
               className="small"
               onClick={() => {
                 controller.run(
-                  setArchived(controller.context(), projectId, false),
+                  new ProjectActions(controller.context()).setArchived(
+                    projectId,
+                    false,
+                  ),
                   `Unarchived ${project.name}`,
                 );
               }}

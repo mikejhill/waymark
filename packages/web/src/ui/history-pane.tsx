@@ -15,7 +15,7 @@ import {
   hashOf,
   historyDays,
   historyMarkdown,
-  localDate,
+  ReadingContexts,
   peopleIn,
   type HistoryLine,
   type ViewRef,
@@ -180,7 +180,7 @@ function Entries(
   const { user, notify } = useController();
   const { state, title } = props;
   const { loaded, failed, next } = useHistory(props.filter);
-  const today = localDate(state, props.now);
+  const today = new ReadingContexts(state).localDate(props.now);
   const days = historyDays(
     loaded?.entries ?? [],
     user.id,

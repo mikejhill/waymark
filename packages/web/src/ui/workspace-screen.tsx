@@ -8,8 +8,7 @@ import {
   type Task,
 } from "@waymark/core";
 import {
-  dateFormatOf,
-  timeZoneNameOf,
+  AccountSettings,
   type Command,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -48,7 +47,7 @@ import {
   isRecord,
   nextReminder,
   outdent,
-  localDate,
+  ReadingContexts,
   REGIONAL_FORMAT,
   resolveView,
   setSetting,
@@ -568,7 +567,7 @@ function stopsOnScreen(
     view,
     viewRef,
     state,
-    localDate(state, now),
+    new ReadingContexts(state).localDate(now),
   );
   const planned = days.flatMap(({ allDay, blocks }) => [
     ...allDay,
@@ -591,7 +590,10 @@ function useCalendarPage(
     readonly date: PlainDate;
   } | null>(null);
   const here = hashOf(viewRef);
-  const today = useMemo(() => localDate(state, now), [state, now]);
+  const today = useMemo(
+    () => new ReadingContexts(state).localDate(now),
+    [state, now],
+  );
   const turn = (to: PlainDate): void => {
     // Following today again keeps the page right past midnight.
     setTurned(Dates.isSame(to, today) ? null : { view: here, date: to });
@@ -680,7 +682,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       resolveView(shown, viewRef, now),
       display,
       display.showCompleted ? completedFor(shown, viewRef, now) : [],
-      { state: shown, today: localDate(shown, now) },
+      { state: shown, today: new ReadingContexts(shown).localDate(now) },
     );
     // A calendar has no headings to fold tasks under.
     return isCalendar(display.layout)
@@ -1045,7 +1047,9 @@ function useReminderClock(controller: Controller): void {
   const synced = useSyncStatus().state === "synced";
   const now = useNow();
   const zoneMissing =
-    synced && state.project.size > 0 && timeZoneNameOf(state) === null;
+    synced &&
+    state.project.size > 0 &&
+    new AccountSettings(state).timeZoneName() === null;
   useEffect(() => {
     if (zoneMissing) {
       controller.run(setTimeZone(controller.context(), deviceTimeZone()), null);
@@ -1053,7 +1057,9 @@ function useReminderClock(controller: Controller): void {
   }, [zoneMissing, controller]);
   // Set from the first device, so the server reads typed dates the way they are shown here.
   const formatMissing =
-    synced && state.project.size > 0 && dateFormatOf(state) === null;
+    synced &&
+    state.project.size > 0 &&
+    new AccountSettings(state).dateFormat() === null;
   useEffect(() => {
     if (formatMissing) {
       controller.run(

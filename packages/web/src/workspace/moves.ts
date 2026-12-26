@@ -4,13 +4,10 @@ import { OrderKeys, type Task } from "@waymark/core";
 import {
   type ActionContext,
   type Command,
-  keyBefore,
-  makeRoom,
-  membersOf,
-  placeAt,
-  siblingsAt,
+  Placing,
+  Access,
   type Spot,
-  updateTask,
+  TaskActions,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -74,7 +71,7 @@ function placeAll(
   if (isWithin(context, spot.parentId, moving)) {
     return [];
   }
-  const all = siblingsAt(context, spot, "");
+  const all = new Placing(context).siblingsAt(spot, "");
   const at =
     beforeId === null
       ? all.length
@@ -84,7 +81,7 @@ function placeAll(
     all.slice(at === -1 ? all.length : at).find((task) => !moving.has(task.id))
       ?.id ?? null;
   const staying = all.filter((task) => !moving.has(task.id));
-  const { order, moved } = keyBefore(staying, anchor);
+  const { order, moved } = Placing.keyBefore(staying, anchor);
   const next =
     moved.find(({ item }) => item.id === anchor)?.order ??
     staying.find((task) => task.id === anchor)?.order ??
@@ -94,9 +91,12 @@ function placeAll(
     ...OrderKeys.manyBetween(order, next, tasks.length - 1),
   ];
   return [
-    ...makeRoom(context, moved),
+    ...new Placing(context).makeRoom(moved),
     ...tasks.flatMap((task, index) =>
-      updateTask(context, task, { ...spot, order: orders[index] ?? order }),
+      new TaskActions(context).update(task, {
+        ...spot,
+        order: orders[index] ?? order,
+      }),
     ),
   ];
 }
@@ -143,12 +143,12 @@ export function assign(
   task: Task,
   userId: string | null,
 ): Command[] {
-  const members = membersOf(context.state, task.projectId);
+  const members = new Access(context.state).membersOf(task.projectId);
   const known =
     userId === null || members.some((member) => member.userId === userId);
   return !known || (task.assigneeId ?? null) === userId
     ? []
-    : updateTask(context, task, { assigneeId: userId });
+    : new TaskActions(context).update(task, { assigneeId: userId });
 }
 
 /** A dragged task and the group it was dragged out of. */
@@ -215,11 +215,13 @@ function becoming(
     case "date":
       return dueOn(context, task, target.date);
     case "priority":
-      return updateTask(context, task, { priority: target.priority });
+      return new TaskActions(context).update(task, {
+        priority: target.priority,
+      });
     case "assignee":
       return assign(context, task, target.userId);
     case "label":
-      return updateTask(context, task, {
+      return new TaskActions(context).update(task, {
         labels: relabel(task, from?.drop, target.label),
       });
   }
@@ -232,7 +234,7 @@ export function dueOn(
   date: string | null,
 ): Command[] {
   if (date === null) {
-    return updateTask(context, task, { due: null });
+    return new TaskActions(context).update(task, { due: null });
   }
   if (task.due?.date === date) {
     return [];
@@ -245,7 +247,7 @@ export function dueOn(
           date,
           text: task.due.recurrence === null ? date : task.due.text,
         };
-  return updateTask(context, task, { due });
+  return new TaskActions(context).update(task, { due });
 }
 
 /** The spot a task sits in now. */
@@ -263,7 +265,7 @@ export function moveByOne(
   task: Task,
   step: -1 | 1,
 ): Command[] {
-  const siblings = siblingsAt(context, spotOf(task), "");
+  const siblings = new Placing(context).siblingsAt(spotOf(task), "");
   const index = siblings.findIndex((sibling) => sibling.id === task.id);
   const others = siblings.filter((sibling) => sibling.id !== task.id);
   const target = index + step;
@@ -271,19 +273,29 @@ export function moveByOne(
     return [];
   }
   // Among the others, whoever stands at `target` is the one to land before.
-  const { order, moved } = keyBefore(others, others[target]?.id ?? null);
-  return [...makeRoom(context, moved), ...updateTask(context, task, { order })];
+  const { order, moved } = Placing.keyBefore(
+    others,
+    others[target]?.id ?? null,
+  );
+  return [
+    ...new Placing(context).makeRoom(moved),
+    ...new TaskActions(context).update(task, { order }),
+  ];
 }
 
 /** Commands making a task a sub-task of the sibling above it. */
 export function indent(context: ActionContext, task: Task): Command[] {
-  const siblings = siblingsAt(context, spotOf(task), "");
+  const siblings = new Placing(context).siblingsAt(spotOf(task), "");
   const above = siblings[siblings.findIndex((s) => s.id === task.id) - 1];
   if (above === undefined) {
     return [];
   }
   return [
-    ...placeAt(context, task, { ...spotOf(above), parentId: above.id }, null),
+    ...new Placing(context).placeAt(
+      task,
+      { ...spotOf(above), parentId: above.id },
+      null,
+    ),
     // It stays in sight.
     ...foldTask(context, above.id, false),
   ];
@@ -296,7 +308,7 @@ export function outdent(context: ActionContext, task: Task): Command[] {
   if (parent === undefined) {
     return [];
   }
-  const after = siblingsAt(context, spotOf(parent), "");
+  const after = new Placing(context).siblingsAt(spotOf(parent), "");
   const next = after[after.findIndex((s) => s.id === parent.id) + 1];
-  return placeAt(context, task, spotOf(parent), next?.id ?? null);
+  return new Placing(context).placeAt(task, spotOf(parent), next?.id ?? null);
 }

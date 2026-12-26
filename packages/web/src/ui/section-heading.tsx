@@ -11,14 +11,13 @@ import {
 
 import {
   acceptsTasks,
-  addSection,
+  ProjectActions,
   foldGroup,
   hashOf,
   moveSection,
   placeSection,
-  rename,
+  EntityActions,
   topCount,
-  trash,
   type TaskGroup,
   type ViewRef,
 } from "../workspace/index.ts";
@@ -65,7 +64,11 @@ export function SectionItems(props: {
           initial={section.name}
           onSubmit={(name) => {
             controller.run(
-              rename(controller.context(), "section", id, name),
+              new EntityActions(controller.context()).rename(
+                "section",
+                id,
+                name,
+              ),
               "Renamed section",
             );
             close();
@@ -92,7 +95,10 @@ export function SectionItems(props: {
           placeholder="Section name"
           onSubmit={(name) => {
             controller.run(
-              addSection(controller.context(), section.projectId, name),
+              new ProjectActions(controller.context()).addSection(
+                section.projectId,
+                name,
+              ),
               "Added section",
             );
             close();
@@ -105,7 +111,7 @@ export function SectionItems(props: {
           className="menu-item danger"
           onClick={() => {
             controller.run(
-              trash(controller.context(), "section", id),
+              new EntityActions(controller.context()).trash("section", id),
               `Deleted ${section.name}`,
             );
             close();
@@ -151,7 +157,7 @@ function SectionName(props: {
       }}
       onSubmit={(text) => {
         controller.run(
-          rename(controller.context(), "section", id, text),
+          new EntityActions(controller.context()).rename("section", id, text),
           "Renamed section",
         );
       }}

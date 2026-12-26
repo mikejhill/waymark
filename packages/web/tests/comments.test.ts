@@ -3,19 +3,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addComment,
-  addProject,
-  addTask,
+  CommentActions,
+  ProjectActions,
+  TaskLineActions,
   commentCounts,
   commentsOn,
-  editComment,
   fileUrl,
   isPicture,
-  removeComment,
   resolveView,
   sizeText,
   toggleReaction,
-  trash,
+  EntityActions,
   type CommentOwner,
 } from "../src/workspace/index.ts";
 import { NO_DEFAULTS, team, Workspace } from "./workspace-fixtures.ts";
@@ -31,17 +29,23 @@ const RECEIPT = {
 /** A workspace with a Fix gate task, and its owner. */
 function seeded(): { ws: Workspace; owner: CommentOwner } {
   const ws = new Workspace();
-  ws.run(addTask(ws.context(), ws.draft("Fix gate"), NO_DEFAULTS));
+  ws.run(
+    new TaskLineActions(ws.context()).add(ws.draft("Fix gate"), NO_DEFAULTS),
+  );
   return { ws, owner: { kind: "task", id: ws.task("Fix gate").id } };
 }
 
 describe("comments", () => {
   it("adds comments oldest first and skips empty ones", () => {
     const { ws, owner } = seeded();
-    ws.run(addComment(ws.context(), owner, "  Hinge is bent  ", []));
+    ws.run(
+      new CommentActions(ws.context()).add(owner, "  Hinge is bent  ", []),
+    );
     const later = { ...ws.context(), now: new Date(ws.now.getTime() + 60_000) };
-    ws.run(addComment(later, owner, "", [PICTURE]));
-    expect(addComment(ws.context(), owner, "   ", [])).toStrictEqual([]);
+    ws.run(new CommentActions(later).add(owner, "", [PICTURE]));
+    expect(
+      new CommentActions(ws.context()).add(owner, "   ", []),
+    ).toStrictEqual([]);
     expect(
       commentsOn(ws.state, owner).map((c) => [c.body, c.attachments.length]),
     ).toStrictEqual([
@@ -54,8 +58,8 @@ describe("comments", () => {
   it("orders comments made at the same moment by id", () => {
     const { ws, owner } = seeded();
     ws.run([
-      ...addComment(ws.context(), owner, "first", []),
-      ...addComment(ws.context(), owner, "second", []),
+      ...new CommentActions(ws.context()).add(owner, "first", []),
+      ...new CommentActions(ws.context()).add(owner, "second", []),
     ]);
     const ids = commentsOn(ws.state, owner).map((c) => c.id);
     expect(ids).toStrictEqual([...ids].sort());
@@ -63,37 +67,47 @@ describe("comments", () => {
 
   it("edits text but never leaves a comment empty, and removes one for good", () => {
     const { ws, owner } = seeded();
-    ws.run(addComment(ws.context(), owner, "Hinge", []));
+    ws.run(new CommentActions(ws.context()).add(owner, "Hinge", []));
     const comment = commentsOn(ws.state, owner)[0];
     if (comment === undefined) {
       throw new Error("No comment");
     }
-    expect(editComment(ws.context(), comment, "Hinge")).toStrictEqual([]);
-    expect(editComment(ws.context(), comment, " ")).toStrictEqual([]);
-    ws.run(editComment(ws.context(), comment, "Hinge and latch"));
+    expect(
+      new CommentActions(ws.context()).edit(comment, "Hinge"),
+    ).toStrictEqual([]);
+    expect(new CommentActions(ws.context()).edit(comment, " ")).toStrictEqual(
+      [],
+    );
+    ws.run(new CommentActions(ws.context()).edit(comment, "Hinge and latch"));
     expect(commentsOn(ws.state, owner)[0]?.body).toBe("Hinge and latch");
-    ws.run(removeComment(ws.context(), comment));
+    ws.run(new CommentActions(ws.context()).remove(comment));
     expect(commentsOn(ws.state, owner)).toStrictEqual([]);
   });
 
   it("keeps project comments apart and hides comments of trashed tasks", () => {
     const { ws, owner } = seeded();
-    ws.run(addProject(ws.context(), "Yard", null));
+    ws.run(new ProjectActions(ws.context()).add("Yard", null));
     const project: CommentOwner = { kind: "project", id: ws.projectId("Yard") };
-    ws.run(addComment(ws.context(), project, "Spring list", []));
-    ws.run(addComment(ws.context(), owner, "Hinge", []));
+    ws.run(new CommentActions(ws.context()).add(project, "Spring list", []));
+    ws.run(new CommentActions(ws.context()).add(owner, "Hinge", []));
     expect(commentsOn(ws.state, project).map((c) => c.body)).toStrictEqual([
       "Spring list",
     ]);
-    ws.run(trash(ws.context(), "task", owner.id));
+    ws.run(new EntityActions(ws.context()).trash("task", owner.id));
     expect(commentsOn(ws.state, owner)).toStrictEqual([]);
     expect(commentCounts(ws.state).size).toBe(0);
   });
 
   it("finds tasks by the text and file names of their comments", () => {
     const { ws, owner } = seeded();
-    ws.run(addTask(ws.context(), ws.draft("Pay rent"), NO_DEFAULTS));
-    ws.run(addComment(ws.context(), owner, "Ask about the LATCH", [RECEIPT]));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Pay rent"), NO_DEFAULTS),
+    );
+    ws.run(
+      new CommentActions(ws.context()).add(owner, "Ask about the LATCH", [
+        RECEIPT,
+      ]),
+    );
     const search = (text: string): string[] =>
       resolveView(
         ws.state,
@@ -121,7 +135,7 @@ describe("reactions", () => {
   it("are added and taken back by the same press", () => {
     const ws = team();
     const owner: CommentOwner = { kind: "task", id: ws.task("Pack").id };
-    ws.run(addComment(ws.context(), owner, "Bring the tent", []));
+    ws.run(new CommentActions(ws.context()).add(owner, "Bring the tent", []));
     const press = (): unknown => {
       const [comment] = commentsOn(ws.state, owner);
       if (comment === undefined) {

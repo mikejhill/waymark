@@ -9,9 +9,7 @@ import type {
   Task,
 } from "@waymark/core";
 import {
-  membersOf,
-  projectOf,
-  spaceOf,
+  Access,
   type Change,
   type Command,
   type WorkspaceState,
@@ -175,7 +173,7 @@ function commentEntries(
   after: WorkspaceState,
   comment: Comment,
 ): ActivityDraft[] {
-  const projectId = projectOf(after, "comment", comment.id);
+  const projectId = new Access(after).projectOf("comment", comment.id);
   const title =
     after.task.get(comment.taskId ?? "")?.title ??
     after.project.get(comment.projectId ?? "")?.name ??
@@ -220,7 +218,7 @@ function entriesFor(
     event,
     kind,
     entityId: id,
-    projectId: projectOf(after, kind, id) ?? id,
+    projectId: new Access(after).projectOf(kind, id) ?? id,
     taskId: kind === "task" ? id : null,
     title: "title" in entity ? entity.title : entity.name,
     detail,
@@ -238,8 +236,9 @@ function departures(
   if (
     old === undefined ||
     now === undefined ||
-    spaceOf(before, "task", id) === spaceOf(after, "task", id) ||
-    membersOf(before, old.projectId).length === 0
+    new Access(before).spaceOf("task", id) ===
+      new Access(after).spaceOf("task", id) ||
+    new Access(before).membersOf(old.projectId).length === 0
   ) {
     return [];
   }

@@ -4,7 +4,7 @@ import { Dates, type Due, type RecurrenceRule } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addTask,
+  TaskLineActions,
   bulkDue,
   changeDue,
   dateTextOf,
@@ -115,7 +115,9 @@ describe("repeating", () => {
       "Oil the hands jan 5 2031",
       "Dust the case jan 20 2031",
     ]) {
-      ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS),
+      );
     }
     const tasks = [ws.task("Oil the hands"), ws.task("Dust the case")];
     const daily = withFrequency(null, "day", "2031-01-05");
@@ -165,7 +167,12 @@ describe("a rule of one's own", () => {
 describe("changeDue with a repeat", () => {
   it("sets it on the task", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Feed the cat"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Feed the cat"),
+        NO_DEFAULTS,
+      ),
+    );
     const [daily = null] = usualRepeats(FRIDAY);
     const change = { kind: "repeat", rule: daily, today: TODAY } as const;
     ws.run(changeDue(ws.context(), ws.task("Feed the cat"), change));

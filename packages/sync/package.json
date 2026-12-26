@@ -4,6 +4,7 @@
   "private": true,
   "description": "Waymark sync protocol: commands, validation, and the apply function shared by server and clients.",
   "type": "module",
+  "sideEffects": false,
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {

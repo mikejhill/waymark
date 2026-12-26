@@ -4,13 +4,12 @@ import { COLUMNS } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addSection,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   cellText,
   columnSort,
   DEFAULT_DISPLAY,
-  localDate,
+  ReadingContexts,
   nextSort,
   toggleColumn,
 } from "../src/workspace/index.ts";
@@ -19,12 +18,22 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 /** Every cell of the only task typed as a line. */
 function cells(line: string): string[] {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
-  ws.run(addSection(ws.context(), ws.projectId("Home"), "Errands"));
-  ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
+  ws.run(
+    new ProjectActions(ws.context()).addSection(
+      ws.projectId("Home"),
+      "Errands",
+    ),
+  );
+  ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   const task = ws.task("Call");
   return COLUMNS.map((column) =>
-    cellText(column, task, ws.state, localDate(ws.state, ws.now)),
+    cellText(
+      column,
+      task,
+      ws.state,
+      new ReadingContexts(ws.state).localDate(ws.now),
+    ),
   );
 }
 

@@ -6,7 +6,7 @@ import {
   type Task,
   type TokenKind,
 } from "@waymark/core";
-import { localDate, membersOf } from "@waymark/sync";
+import { ReadingContexts, Access } from "@waymark/sync";
 import {
   useEffect,
   useLayoutEffect,
@@ -292,7 +292,7 @@ function PriorityPick(props: NewTaskFieldsProps): ReactElement {
 function AssigneePick(props: NewTaskFieldsProps): ReactElement | null {
   const { state } = useController().context();
   const { task, tokens, onPick } = props;
-  const members = membersOf(state, task.projectId);
+  const members = new Access(state).membersOf(task.projectId);
   if (members.length === 0) {
     return null;
   }
@@ -407,7 +407,7 @@ function DeadlinePick(props: NewTaskFieldsProps): ReactElement {
             ? "Deadline"
             : dates.label(
                 Dates.parse(deadline),
-                localDate(context.state, context.now),
+                new ReadingContexts(context.state).localDate(context.now),
               )
         }
         title="Pick a Deadline"

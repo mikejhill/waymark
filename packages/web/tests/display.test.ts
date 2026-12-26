@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   actionFor,
-  addProject,
-  addTask,
+  ProjectActions,
+  TaskLineActions,
   hashOf,
-  lineContextFor,
+  ReadingContexts,
   quoteName,
   taskLineOf,
   viewOf,
@@ -18,10 +18,9 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 describe("taskLineOf", () => {
   it("writes a task back as a line that parses to the same task (P8)", () => {
     const ws = new Workspace();
-    ws.run(addProject(ws.context(), "Home", null));
+    ws.run(new ProjectActions(ws.context()).add("Home", null));
     ws.run(
-      addTask(
-        ws.context(),
+      new TaskLineActions(ws.context()).add(
         ws.draft("Pay rent tomorrow 9am #Home @bills p1"),
         NO_DEFAULTS,
       ),
@@ -29,7 +28,7 @@ describe("taskLineOf", () => {
     const line = taskLineOf(
       ws.task("Pay rent"),
       ws.state,
-      lineContextFor(ws.state, ws.now),
+      new ReadingContexts(ws.state).forLine(ws.now),
     );
     const again = ws.draft(line);
     expect(again).toMatchObject({
@@ -43,12 +42,14 @@ describe("taskLineOf", () => {
 
   it("leaves the Inbox out of the line", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Buy milk"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Buy milk"), NO_DEFAULTS),
+    );
     expect(
       taskLineOf(
         ws.task("Buy milk"),
         ws.state,
-        lineContextFor(ws.state, ws.now),
+        new ReadingContexts(ws.state).forLine(ws.now),
       ),
     ).toBe("Buy milk");
   });

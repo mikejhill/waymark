@@ -10,13 +10,12 @@ import {
   editTemplate,
   mayEdit,
   problemWith,
-  rename,
+  EntityActions,
   STARTERS,
   startFromTemplate,
   teamsOf,
   templatesOf,
   templateText,
-  trash,
   usualStart,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./controller.ts";
@@ -154,7 +153,11 @@ function Changes(props: {
         onSubmit={(name) => {
           runIfValid(
             controller,
-            rename(controller.context(), "template", template.id, name),
+            new EntityActions(controller.context()).rename(
+              "template",
+              template.id,
+              name,
+            ),
             "Renamed template",
           );
         }}
@@ -165,7 +168,10 @@ function Changes(props: {
         className="quiet small"
         onClick={() => {
           controller.run(
-            trash(controller.context(), "template", template.id),
+            new EntityActions(controller.context()).trash(
+              "template",
+              template.id,
+            ),
             `Deleted ${template.name}`,
           );
         }}

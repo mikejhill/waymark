@@ -1,16 +1,14 @@
 /** @file The local-first sync engine: apply commands instantly, queue them, and reconcile with the server (P3, P4). */
 
 import {
-  applyCommand,
-  checkAccess,
+  CommandRunner,
+  AccessCheck,
   CommandError,
-  decodeCommand,
-  doneOf,
-  emptyState,
+  Commands,
+  Undoing,
+  WorkspaceStates,
   ENTITY_KINDS,
-  signCommand,
-  undoCommands,
-  withChange,
+  CommandSigner,
   type Change,
   type Command,
   type Done,
@@ -103,7 +101,10 @@ function applyChanges(
   state: WorkspaceState,
   changes: readonly Change[],
 ): WorkspaceState {
-  return changes.reduce(withChange, state);
+  return changes.reduce(
+    (state, other) => WorkspaceStates.withChange(state, other),
+    state,
+  );
 }
 
 /** Every entity in a state, as changes, for saving a snapshot. */
@@ -153,7 +154,7 @@ export class SyncEngine {
 
   constructor(options: EngineOptions) {
     this.#options = options;
-    this.#base = emptyState(options.userId);
+    this.#base = WorkspaceStates.empty(options.userId);
     this.#view = this.#base;
     this.#timers = options.timers ?? {
       setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
@@ -217,7 +218,7 @@ export class SyncEngine {
     // Changes made while this was read come after the ones that were waiting.
     this.#pending = [...this.#readable(saved.pending), ...this.#pending];
     if (saved.rev > 0) {
-      this.#base = applyChanges(emptyState(userId), saved.changes);
+      this.#base = applyChanges(WorkspaceStates.empty(userId), saved.changes);
       this.#seen = { rev: saved.rev, epoch: saved.epoch };
       this.#rebuild();
       this.#loaded = true;
@@ -240,13 +241,15 @@ export class SyncEngine {
     const authored: Command[] = [];
     try {
       for (const unsigned of commands) {
-        const decoded = decodeCommand(signCommand(state, unsigned, userId));
+        const decoded = Commands.decode(
+          new CommandSigner(state, userId).sign(unsigned),
+        );
         if (!decoded.ok) {
           return { ok: false, error: `Not saved: ${decoded.error}` };
         }
         const { command } = decoded;
-        const result = applyCommand(state, command);
-        checkAccess(state, result.state, result.changes, userId);
+        const result = CommandRunner.apply(state, command);
+        new AccessCheck(state, userId).check(result.state, result.changes);
         authored.push(command);
         state = result.state;
         changes.push(...result.changes);
@@ -260,7 +263,7 @@ export class SyncEngine {
     if (label !== null) {
       this.#undo = [
         ...this.#undo,
-        { label, done: doneOf(before, changes) },
+        { label, done: Undoing.stepsOf(before, changes) },
       ].slice(-MAX_UNDO);
     }
     this.#view = state;
@@ -290,7 +293,7 @@ export class SyncEngine {
   #takeBack(done: Done): string | null {
     const { now, newId } = this.#options;
     try {
-      const commands = undoCommands(this.#view, done, {
+      const commands = Undoing.commandsFor(this.#view, done, {
         now: now?.() ?? new Date(),
         newId,
       });
@@ -395,7 +398,7 @@ export class SyncEngine {
   /** The queued commands that can still be sent; this version may refuse what an older one made. */
   #readable(commands: readonly Command[]): Command[] {
     return commands.filter((command) => {
-      const decoded = decodeCommand(command);
+      const decoded = Commands.decode(command);
       if (!decoded.ok) {
         this.#lost = [...this.#lost, unreadableChange(command, decoded.error)];
         this.#settle([command.id]);
@@ -424,7 +427,7 @@ export class SyncEngine {
       return;
     }
     const base = changeSet.reset
-      ? emptyState(this.#options.userId)
+      ? WorkspaceStates.empty(this.#options.userId)
       : this.#base;
     if (
       this.#seen.epoch !== undefined &&
@@ -444,7 +447,7 @@ export class SyncEngine {
     let state = this.#base;
     for (const command of this.#pending) {
       try {
-        state = applyCommand(state, command).state;
+        state = CommandRunner.apply(state, command).state;
       } catch (error: unknown) {
         if (!(error instanceof CommandError)) {
           throw error;

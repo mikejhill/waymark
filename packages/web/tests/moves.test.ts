@@ -4,20 +4,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   actionFor,
-  addProject,
-  addSection,
-  addTask,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
   arrange,
   DEFAULT_DISPLAY,
   dropTask,
   dropTasks,
   dueOn,
   indent,
-  localDate,
+  ReadingContexts,
   moveByOne,
   outdent,
-  placeAt,
-  updateTask,
+  Placing,
   resolveView,
   type ResolvedView,
   type TaskGroup,
@@ -27,12 +26,15 @@ import { NO_DEFAULTS, Workspace } from "./workspace-fixtures.ts";
 /** A Home project with tasks A, B, C and a Later section. */
 function seeded(): { ws: Workspace; projectId: string } {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
   const projectId = ws.projectId("Home");
-  ws.run(addSection(ws.context(), projectId, "Later"));
+  ws.run(new ProjectActions(ws.context()).addSection(projectId, "Later"));
   for (const title of ["A", "B", "C"]) {
     ws.run(
-      addTask(ws.context(), ws.draft(title), { ...NO_DEFAULTS, projectId }),
+      new TaskLineActions(ws.context()).add(ws.draft(title), {
+        ...NO_DEFAULTS,
+        projectId,
+      }),
     );
   }
   return { ws, projectId };
@@ -102,9 +104,14 @@ describe("dropTask", () => {
 
   it("applies a day, priority, project, or label from the group", () => {
     const { ws, projectId } = seeded();
-    ws.run(addProject(ws.context(), "Work", null));
-    ws.run(addTask(ws.context(), ws.draft("D @calls"), NO_DEFAULTS));
-    const options = { state: ws.state, today: localDate(ws.state, ws.now) };
+    ws.run(new ProjectActions(ws.context()).add("Work", null));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("D @calls"), NO_DEFAULTS),
+    );
+    const options = {
+      state: ws.state,
+      today: new ReadingContexts(ws.state).localDate(ws.now),
+    };
     const by = (grouping: "priority" | "project" | "label"): ResolvedView =>
       arrange(
         resolveView(ws.state, { kind: "builtin", id: "inbox" }, ws.now),
@@ -187,7 +194,12 @@ describe("dropTask", () => {
 describe("dueOn", () => {
   it("keeps the time and repeat of a due date and clears it with null", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Run every mon 7am"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Run every mon 7am"),
+        NO_DEFAULTS,
+      ),
+    );
     const task = ws.task("Run");
     ws.run(dueOn(ws.context(), task, "2027-02-01"));
     expect(ws.task("Run").due).toMatchObject({
@@ -218,9 +230,11 @@ describe("keyboard moves", () => {
   it("lands between tasks that two devices gave the same order", () => {
     const { ws, projectId } = seeded();
     const { order } = ws.task("A");
-    ws.run(updateTask(ws.context(), ws.task("B"), { order }));
+    ws.run(new TaskActions(ws.context()).update(ws.task("B"), { order }));
     const spot = { projectId, sectionId: null, parentId: null };
-    ws.run(placeAt(ws.context(), ws.task("C"), spot, ws.task("B").id));
+    ws.run(
+      new Placing(ws.context()).placeAt(ws.task("C"), spot, ws.task("B").id),
+    );
     expect(outline(home(ws, projectId))[0]).toStrictEqual(["A", "C", "B"]);
   });
 
@@ -229,7 +243,7 @@ describe("keyboard moves", () => {
     ws.run(indent(ws.context(), ws.task("B")));
     const sectionId = [...ws.state.section.keys()][0] ?? null;
     const spot = { projectId, sectionId, parentId: null };
-    ws.run(placeAt(ws.context(), ws.task("A"), spot, null));
+    ws.run(new Placing(ws.context()).placeAt(ws.task("A"), spot, null));
     expect(ws.task("B")).toMatchObject({
       sectionId,
       parentId: ws.task("A").id,
@@ -269,7 +283,12 @@ describe("dropTasks", () => {
     before: string | null,
   ): string[][] {
     const { ws, projectId } = seeded();
-    ws.run(addTask(ws.context(), ws.draft("D"), { ...NO_DEFAULTS, projectId }));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("D"), {
+        ...NO_DEFAULTS,
+        projectId,
+      }),
+    );
     const { groups } = home(ws, projectId);
     const [from, later] = groups;
     const to = key === "loose" ? from : later;
@@ -325,7 +344,10 @@ describe("dropTasks", () => {
     const titles = Array.from({ length: 300 }, (_, n) => `T${String(n)}`);
     for (const title of titles) {
       ws.run(
-        addTask(ws.context(), ws.draft(title), { ...NO_DEFAULTS, projectId }),
+        new TaskLineActions(ws.context()).add(ws.draft(title), {
+          ...NO_DEFAULTS,
+          projectId,
+        }),
       );
     }
     const [from] = home(ws, projectId).groups;
@@ -356,12 +378,17 @@ describe("dropTasks", () => {
     const titles = Array.from({ length: 300 }, (_, n) => `T${String(n)}`);
     for (const title of titles) {
       ws.run(
-        addTask(ws.context(), ws.draft(title), { ...NO_DEFAULTS, projectId }),
+        new TaskLineActions(ws.context()).add(ws.draft(title), {
+          ...NO_DEFAULTS,
+          projectId,
+        }),
       );
-      ws.run(updateTask(ws.context(), ws.task(title), { order: "V" }));
+      ws.run(
+        new TaskActions(ws.context()).update(ws.task(title), { order: "V" }),
+      );
     }
-    ws.run(updateTask(ws.context(), ws.task("A"), { order: "V" }));
-    ws.run(updateTask(ws.context(), ws.task("C"), { order: "V1" }));
+    ws.run(new TaskActions(ws.context()).update(ws.task("A"), { order: "V" }));
+    ws.run(new TaskActions(ws.context()).update(ws.task("C"), { order: "V1" }));
     const [from] = home(ws, projectId).groups;
     const tied = from?.nodes.filter(({ task }) => task.order === "V") ?? [];
     const second = tied[1]?.task.id;

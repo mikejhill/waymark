@@ -4,24 +4,13 @@ import type { DisplaySettings } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  applyCommand,
+  CommandRunner,
   CommandError,
-  decodeCommand,
+  Commands,
   type Command,
   type WorkspaceState,
 } from "../src/index.ts";
-import {
-  T1,
-  T2,
-  applyAll,
-  label,
-  nextId,
-  project,
-  put,
-  section,
-  seeded,
-  task,
-} from "./fixtures.ts";
+import { T1, T2, Sample } from "./fixtures.ts";
 
 const daily = {
   date: "2026-12-17",
@@ -40,34 +29,38 @@ const daily = {
   text: "every day at 9am",
 };
 
-/** Expect a command to be rejected with a code. */
-function expectRejected(
-  state: WorkspaceState,
-  command: Command,
-  code: string,
-): void {
-  try {
-    applyCommand(state, command);
-    expect.unreachable("command was applied");
-  } catch (error: unknown) {
-    expect(error).toBeInstanceOf(CommandError);
-    expect(error instanceof CommandError ? error.code : "").toBe(code);
+/** Runs commands that should be turned down. */
+class Rejections {
+  /** The code a command is rejected with, or null when it is applied. */
+  static codeOf(state: WorkspaceState, command: Command): string | null {
+    try {
+      CommandRunner.apply(state, command);
+      return null;
+    } catch (error: unknown) {
+      if (error instanceof CommandError) {
+        return error.code;
+      }
+      throw error;
+    }
   }
 }
 
 describe("put and update", () => {
   it("creates a task and reports the change", () => {
-    const result = applyCommand(seeded(), put({ kind: "task", value: task() }));
+    const result = CommandRunner.apply(
+      Sample.seeded(),
+      Sample.put({ kind: "task", value: Sample.task() }),
+    );
     expect(result.state.task.get("t1")?.title).toBe("Task");
     expect(result.changes).toHaveLength(1);
   });
 
   it("updates only the fields given and stamps the time", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ priority: 2 }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ priority: 2 }) }),
     ]);
-    const result = applyCommand(state, {
-      id: nextId(),
+    const result = CommandRunner.apply(state, {
+      id: Sample.nextId(),
       type: "update",
       at: T1,
       target: {
@@ -84,40 +77,46 @@ describe("put and update", () => {
   });
 
   it("rejects updates to missing entities", () => {
-    expectRejected(
-      seeded(),
-      {
-        id: nextId(),
+    expect(
+      Rejections.codeOf(Sample.seeded(), {
+        id: Sample.nextId(),
         type: "update",
         at: T1,
         target: { kind: "label", id: "x", changes: {} },
-      },
-      "notFound",
-    );
+      }),
+    ).toBe("notFound");
   });
 });
 
 describe("trash", () => {
   const withTree = (): WorkspaceState =>
-    applyAll(seeded(), [
-      put({
+    Sample.applyAll(Sample.seeded(), [
+      Sample.put({
         kind: "task",
-        value: task({ id: "parent", projectId: "p1", sectionId: "s1" }),
+        value: Sample.task({ id: "parent", projectId: "p1", sectionId: "s1" }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: "child", projectId: "p1", parentId: "parent" }),
+        value: Sample.task({
+          id: "child",
+          projectId: "p1",
+          parentId: "parent",
+        }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: "grandchild", projectId: "p1", parentId: "child" }),
+        value: Sample.task({
+          id: "grandchild",
+          projectId: "p1",
+          parentId: "child",
+        }),
       }),
     ]);
 
   it("trashes a task with its sub-tasks", () => {
-    const state = applyAll(withTree(), [
+    const state = Sample.applyAll(withTree(), [
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "delete",
         at: T1,
         kind: "task",
@@ -132,23 +131,23 @@ describe("trash", () => {
   });
 
   it("restores only what was trashed together", () => {
-    const state = applyAll(withTree(), [
+    const state = Sample.applyAll(withTree(), [
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "delete",
         at: T1,
         kind: "task",
         entityId: "grandchild",
       },
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "delete",
         at: T2,
         kind: "task",
         entityId: "parent",
       },
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "restore",
         at: T2,
         kind: "task",
@@ -161,8 +160,8 @@ describe("trash", () => {
   });
 
   it("ignores restoring something that is not in the trash", () => {
-    const result = applyCommand(withTree(), {
-      id: nextId(),
+    const result = CommandRunner.apply(withTree(), {
+      id: Sample.nextId(),
       type: "restore",
       at: T1,
       kind: "task",
@@ -172,12 +171,18 @@ describe("trash", () => {
   });
 
   it("trashes a project with its sub-projects, sections, and tasks", () => {
-    const state = applyAll(withTree(), [
-      put({
+    const state = Sample.applyAll(withTree(), [
+      Sample.put({
         kind: "project",
-        value: project({ id: "p2", name: "Garden", parentId: "p1" }),
+        value: Sample.project({ id: "p2", name: "Garden", parentId: "p1" }),
       }),
-      { id: nextId(), type: "delete", at: T1, kind: "project", entityId: "p1" },
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "project",
+        entityId: "p1",
+      },
     ]);
     expect(state.project.get("p2")?.deletedAt).toBe(T1);
     expect(state.section.get("s1")?.deletedAt).toBe(T1);
@@ -186,10 +191,22 @@ describe("trash", () => {
   });
 
   it("trashes a section with its tasks, and labels and views on their own", () => {
-    const state = applyAll(withTree(), [
-      put({ kind: "label", value: label() }),
-      { id: nextId(), type: "delete", at: T1, kind: "section", entityId: "s1" },
-      { id: nextId(), type: "delete", at: T1, kind: "label", entityId: "l1" },
+    const state = Sample.applyAll(withTree(), [
+      Sample.put({ kind: "label", value: Sample.label() }),
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "section",
+        entityId: "s1",
+      },
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "label",
+        entityId: "l1",
+      },
     ]);
     expect(state.task.get("parent")?.deletedAt).toBe(T1);
     expect(state.task.get("child")?.deletedAt).toBeNull();
@@ -197,8 +214,8 @@ describe("trash", () => {
   });
 
   it("purges permanently, with dependents", () => {
-    const state = applyAll(withTree(), [
-      { id: nextId(), type: "purge", kind: "project", entityId: "p1" },
+    const state = Sample.applyAll(withTree(), [
+      { id: Sample.nextId(), type: "purge", kind: "project", entityId: "p1" },
     ]);
     expect(state.task.size).toBe(0);
     expect(state.section.size).toBe(0);
@@ -206,32 +223,36 @@ describe("trash", () => {
   });
 
   it("refuses to trash or purge the Inbox", () => {
-    expectRejected(
-      seeded(),
-      {
-        id: nextId(),
+    expect(
+      Rejections.codeOf(Sample.seeded(), {
+        id: Sample.nextId(),
         type: "delete",
         at: T1,
         kind: "project",
         entityId: "inbox",
-      },
-      "forbidden",
-    );
-    expectRejected(
-      seeded(),
-      { id: nextId(), type: "purge", kind: "project", entityId: "inbox" },
-      "forbidden",
-    );
+      }),
+    ).toBe("forbidden");
+    expect(
+      Rejections.codeOf(Sample.seeded(), {
+        id: Sample.nextId(),
+        type: "purge",
+        kind: "project",
+        entityId: "inbox",
+      }),
+    ).toBe("forbidden");
   });
 });
 
 describe("completion", () => {
   it("completes a task and its open sub-tasks", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ id: "parent" }) }),
-      put({ kind: "task", value: task({ id: "child", parentId: "parent" }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ id: "parent" }) }),
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "child", parentId: "parent" }),
+      }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "parent",
@@ -245,10 +266,10 @@ describe("completion", () => {
   });
 
   it("advances a recurring task instead of completing it", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: daily }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: daily }) }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "t1",
@@ -268,15 +289,15 @@ describe("completion", () => {
 
   it("advances a repeat once when two devices complete the same occurrence", () => {
     const complete = (): Command => ({
-      id: nextId(),
+      id: Sample.nextId(),
       type: "complete",
       at: T1,
       taskId: "t1",
       today: "2026-12-17",
       occurrence: "2026-12-17T09:00/0",
     });
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: daily }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: daily }) }),
       complete(),
       complete(),
     ]);
@@ -293,15 +314,15 @@ describe("completion", () => {
       recurrence: { ...daily.recurrence, basis: "completion" as const },
     };
     const complete = (): Command => ({
-      id: nextId(),
+      id: Sample.nextId(),
       type: "complete",
       at: T1,
       taskId: "t1",
       today: "2026-12-17",
       occurrence: "2026-12-18T09:00/0",
     });
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: early }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: early }) }),
       complete(),
       complete(),
     ]);
@@ -312,13 +333,15 @@ describe("completion", () => {
   });
 
   it("does not complete a task that stopped repeating since the device saw it", () => {
-    const state = applyAll(seeded(), [
-      put({
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({
         kind: "task",
-        value: task({ due: { ...daily, recurrence: null, text: "dec 17" } }),
+        value: Sample.task({
+          due: { ...daily, recurrence: null, text: "dec 17" },
+        }),
       }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "t1",
@@ -339,10 +362,10 @@ describe("completion", () => {
         monthDays: Array.from({ length: 31 }, (_, day) => day + 1),
       },
     };
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: long }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: long }) }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "t1",
@@ -359,10 +382,10 @@ describe("completion", () => {
       ...daily,
       recurrence: { ...daily.recurrence, until: "2026-12-17" },
     };
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: ending }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: ending }) }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "t1",
@@ -373,20 +396,20 @@ describe("completion", () => {
   });
 
   it("completes a recurring task forever", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ due: daily }) }),
-      { id: nextId(), type: "completeForever", at: T1, taskId: "t1" },
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: daily }) }),
+      { id: Sample.nextId(), type: "completeForever", at: T1, taskId: "t1" },
     ]);
     expect(state.task.get("t1")?.completedAt).toBe(T1);
   });
 
   it("does nothing when completing a completed task", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ completedAt: T1 }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ completedAt: T1 }) }),
     ]);
     expect(
-      applyCommand(state, {
-        id: nextId(),
+      CommandRunner.apply(state, {
+        id: Sample.nextId(),
         type: "complete",
         at: T2,
         taskId: "t1",
@@ -396,34 +419,35 @@ describe("completion", () => {
   });
 
   it("refuses to complete a task without a checkbox", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ uncompletable: true }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ uncompletable: true }) }),
     ]);
-    expectRejected(
-      state,
-      {
-        id: nextId(),
+    expect(
+      Rejections.codeOf(state, {
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "t1",
         today: "2026-12-17",
-      },
-      "invalid",
-    );
+      }),
+    ).toBe("invalid");
   });
 
   it("reopens a task and its completed ancestors", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ id: "parent" }) }),
-      put({ kind: "task", value: task({ id: "child", parentId: "parent" }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ id: "parent" }) }),
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "child", parentId: "parent" }),
+      }),
       {
-        id: nextId(),
+        id: Sample.nextId(),
         type: "complete",
         at: T1,
         taskId: "parent",
         today: "2026-12-17",
       },
-      { id: nextId(), type: "uncomplete", at: T2, taskId: "child" },
+      { id: Sample.nextId(), type: "uncomplete", at: T2, taskId: "child" },
     ]);
     expect(state.task.get("parent")?.completedAt).toBeNull();
     expect(state.task.get("child")?.completedAt).toBeNull();
@@ -434,51 +458,57 @@ describe("validation", () => {
   it.each([
     [
       "a task in a missing project",
-      put({ kind: "task", value: task({ projectId: "nope" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ projectId: "nope" }) }),
     ],
     [
       "a task in a section of another project",
-      put({ kind: "task", value: task({ sectionId: "s1" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ sectionId: "s1" }) }),
     ],
     [
       "a task in a missing section",
-      put({ kind: "task", value: task({ sectionId: "nope" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ sectionId: "nope" }) }),
     ],
     [
       "a sub-task of a missing parent",
-      put({ kind: "task", value: task({ parentId: "nope" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ parentId: "nope" }) }),
     ],
     [
       "a sub-task of itself",
-      put({ kind: "task", value: task({ parentId: "t1" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ parentId: "t1" }) }),
     ],
     [
       "a section in a missing project",
-      put({ kind: "section", value: section({ projectId: "nope" }) }),
+      Sample.put({
+        kind: "section",
+        value: Sample.section({ projectId: "nope" }),
+      }),
     ],
     [
       "a project in a missing project",
-      put({ kind: "project", value: project({ id: "p2", parentId: "nope" }) }),
+      Sample.put({
+        kind: "project",
+        value: Sample.project({ id: "p2", parentId: "nope" }),
+      }),
     ],
     [
       "a second Inbox",
-      put({
+      Sample.put({
         kind: "project",
-        value: project({ id: "p2", name: "Inbox", isInbox: true }),
+        value: Sample.project({ id: "p2", name: "Inbox", isInbox: true }),
       }),
     ],
     [
       "a renamed Inbox",
-      put({
+      Sample.put({
         kind: "project",
-        value: project({ id: "inbox", name: "Mailbox", isInbox: true }),
+        value: Sample.project({ id: "inbox", name: "Mailbox", isInbox: true }),
       }),
     ],
     [
       "a nested Inbox",
-      put({
+      Sample.put({
         kind: "project",
-        value: project({
+        value: Sample.project({
           id: "inbox",
           name: "Inbox",
           isInbox: true,
@@ -487,62 +517,92 @@ describe("validation", () => {
       }),
     ],
   ])("rejects %s", (_name, command) => {
-    expectRejected(seeded(), command, "invalid");
+    expect(Rejections.codeOf(Sample.seeded(), command)).toBe("invalid");
   });
 
   it("rejects a sub-task in a different project from its parent", () => {
-    const state = applyAll(seeded(), [
-      put({ kind: "task", value: task({ id: "parent", projectId: "p1" }) }),
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "parent", projectId: "p1" }),
+      }),
     ]);
-    expectRejected(
-      state,
-      put({ kind: "task", value: task({ parentId: "parent" }) }),
-      "invalid",
-    );
+    expect(
+      Rejections.codeOf(
+        state,
+        Sample.put({
+          kind: "task",
+          value: Sample.task({ parentId: "parent" }),
+        }),
+      ),
+    ).toBe("invalid");
   });
 
   it("limits sub-task depth", () => {
     const chain = ["a", "b", "c", "d", "e"].map((id, index, ids) =>
-      put({
+      Sample.put({
         kind: "task",
-        value: task({
+        value: Sample.task({
           id,
           parentId: index === 0 ? null : (ids[index - 1] ?? null),
         }),
       }),
     );
-    const state = applyAll(seeded(), chain);
-    expectRejected(
-      state,
-      put({ kind: "task", value: task({ id: "f", parentId: "e" }) }),
-      "invalid",
-    );
+    const state = Sample.applyAll(Sample.seeded(), chain);
+    expect(
+      Rejections.codeOf(
+        state,
+        Sample.put({
+          kind: "task",
+          value: Sample.task({ id: "f", parentId: "e" }),
+        }),
+      ),
+    ).toBe("invalid");
   });
 
   it("rejects duplicate label names, ignoring case and trashed labels", () => {
-    const state = applyAll(seeded(), [put({ kind: "label", value: label() })]);
-    expectRejected(
-      state,
-      put({ kind: "label", value: label({ id: "l2", name: "Bills" }) }),
-      "invalid",
-    );
-    const trashed = applyAll(state, [
-      { id: nextId(), type: "delete", at: T1, kind: "label", entityId: "l1" },
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "label", value: Sample.label() }),
+    ]);
+    expect(
+      Rejections.codeOf(
+        state,
+        Sample.put({
+          kind: "label",
+          value: Sample.label({ id: "l2", name: "Bills" }),
+        }),
+      ),
+    ).toBe("invalid");
+    const trashed = Sample.applyAll(state, [
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "label",
+        entityId: "l1",
+      },
     ]);
     expect(() =>
-      applyCommand(
+      CommandRunner.apply(
         trashed,
-        put({ kind: "label", value: label({ id: "l2", name: "Bills" }) }),
+        Sample.put({
+          kind: "label",
+          value: Sample.label({ id: "l2", name: "Bills" }),
+        }),
       ),
     ).not.toThrow();
   });
 
   it("rejects removing the Inbox by replacing it", () => {
-    expectRejected(
-      seeded(),
-      put({ kind: "project", value: project({ id: "inbox", name: "Inbox" }) }),
-      "forbidden",
-    );
+    expect(
+      Rejections.codeOf(
+        Sample.seeded(),
+        Sample.put({
+          kind: "project",
+          value: Sample.project({ id: "inbox", name: "Inbox" }),
+        }),
+      ),
+    ).toBe("forbidden");
   });
 
   it("accepts saved views", () => {
@@ -558,8 +618,10 @@ describe("validation", () => {
       deletedAt: null,
     };
     expect(
-      applyCommand(seeded(), put({ kind: "view", value: view })).state.view
-        .size,
+      CommandRunner.apply(
+        Sample.seeded(),
+        Sample.put({ kind: "view", value: view }),
+      ).state.view.size,
     ).toBe(1);
   });
   it("stores display options under the view's key and rejects bad keys", () => {
@@ -573,13 +635,13 @@ describe("validation", () => {
       updatedAt: T1,
       deletedAt: null,
     };
-    const state = applyCommand(
-      seeded(),
-      put({ kind: "display", value: display }),
+    const state = CommandRunner.apply(
+      Sample.seeded(),
+      Sample.put({ kind: "display", value: display }),
     ).state;
     expect(state.display.get("project/p1")?.grouping).toBe("label");
     expect(
-      decodeCommand({
+      Commands.decode({
         id: "c",
         type: "put",
         target: { kind: "display", value: { ...display, id: "../etc" } },
@@ -590,7 +652,7 @@ describe("validation", () => {
 
 describe("decoding", () => {
   it("accepts a valid command", () => {
-    const decoded = decodeCommand({
+    const decoded = Commands.decode({
       id: "c1",
       type: "complete",
       at: T1,
@@ -601,18 +663,32 @@ describe("decoding", () => {
   });
 
   it("names the first invalid field", () => {
-    const decoded = decodeCommand({
+    const decoded = Commands.decode({
       id: "c1",
       type: "put",
-      target: { kind: "task", value: { ...task(), priority: 9 } },
+      target: { kind: "task", value: { ...Sample.task(), priority: 9 } },
     });
     expect(decoded).toMatchObject({ ok: false });
     expect(decoded.ok ? "" : decoded.error).toMatch(/^target\.value\.priority/);
   });
 
+  it("says in words what is wrong with it", () => {
+    expect(
+      Commands.decode({
+        id: "c1",
+        type: "put",
+        target: { kind: "task", value: { ...Sample.task(), title: 5 } },
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error:
+        "target.value.title: Invalid input: expected string, received number",
+    });
+  });
+
   it("rejects unknown command types", () => {
-    expect(decodeCommand({ id: "c1", type: "explode" }).ok).toBe(false);
-    expect(decodeCommand("nonsense")).toMatchObject({
+    expect(Commands.decode({ id: "c1", type: "explode" }).ok).toBe(false);
+    expect(Commands.decode("nonsense")).toMatchObject({
       ok: false,
       error: expect.stringMatching(/^command/) as unknown,
     });

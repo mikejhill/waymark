@@ -12,7 +12,7 @@ import {
   type Task,
   type TokenKind,
 } from "@waymark/core";
-import { localDate, membersOf, type ActionContext } from "@waymark/sync";
+import { ReadingContexts, Access, type ActionContext } from "@waymark/sync";
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
@@ -94,13 +94,13 @@ export function wordsFor(
   task: Task,
   context: LineContext,
 ): Readonly<Record<TokenKind, readonly string[]>> {
-  const today = Dates.format(localDate(state, now));
+  const today = Dates.format(new ReadingContexts(state).localDate(now));
   const { due, deadline, durationMinutes, sectionId, assigneeId } = task;
   const said = (sign: string, name: string | undefined): readonly string[] =>
     name === undefined ? [] : [`${sign}${name}`];
-  const person = membersOf(state, task.projectId).find(
-    ({ userId }) => userId === assigneeId,
-  )?.name;
+  const person = new Access(state)
+    .membersOf(task.projectId)
+    .find(({ userId }) => userId === assigneeId)?.name;
   return {
     project: said("#", state.project.get(task.projectId)?.name),
     section: said("/", state.section.get(sectionId ?? "")?.name),

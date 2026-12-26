@@ -22,9 +22,8 @@ import {
 
 import {
   acceptsTasks,
-  addProject,
-  addSection,
-  projectIdFor,
+  ProjectActions,
+  Destinations,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./controller.ts";
 import { SHOWN } from "./pick-list.tsx";
@@ -157,7 +156,11 @@ function rowAfter(key: string, active: number, count: number): number {
 function projectOf(line: SuggestingLine, state: WorkspaceState): string {
   const { projectName } = TaskLineParser.parse(line.text, line.context);
   const projectId = line.projectId ?? null;
-  return projectIdFor(state, projectName, projectId, line.atHand ?? projectId);
+  return new Destinations(state).projectIdFor(
+    projectName,
+    projectId,
+    line.atHand ?? projectId,
+  );
 }
 
 /** Whether a suggestion is for a place the task can go to. */
@@ -203,12 +206,15 @@ function make(
   switch (kind) {
     case "project":
       return controller.run(
-        addProject(context, name, null),
+        new ProjectActions(context).add(name, null),
         `Added project ${name}`,
       );
     case "section":
       return controller.run(
-        addSection(context, projectOf(line, context.state), name),
+        new ProjectActions(context).addSection(
+          projectOf(line, context.state),
+          name,
+        ),
         `Added section ${name}`,
       );
     case "label":

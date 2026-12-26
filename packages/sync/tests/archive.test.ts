@@ -11,169 +11,125 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import {
-  applyCommand,
-  archiveEntities,
-  archiveSchema,
+  CommandRunner,
+  Archives,
   ARCHIVE_VERSION,
-  planImport,
-  validateChanges,
-  withChange,
+  Importer,
+  Validator,
+  WorkspaceStates,
   type Archive,
   type Command,
   type EntityKind,
   type ImportPlan,
   type WorkspaceState,
 } from "../src/index.ts";
-import {
-  label,
-  nextId,
-  project,
-  put,
-  section,
-  seeded,
-  T0,
-  T1,
-  task,
-  team,
-} from "./fixtures.ts";
+import { Sample, T0, T1 } from "./fixtures.ts";
 
 const BASE = { createdAt: T0, updatedAt: T0, deletedAt: null };
 
 /** The user whose workspace is exported; the fixtures call them `me`. */
 const USER = { id: "me", name: "Mika" };
 
-/** Apply commands to the fixture workspace. */
-function built(commands: readonly Command[]): WorkspaceState {
-  return commands.reduce(
-    (state, command) => applyCommand(state, command).state,
-    seeded(),
-  );
-}
-
-/** A workspace as it looks after it was written to a file and read back. */
-function archived(state: WorkspaceState, more: Partial<Archive> = {}): Archive {
-  const document = {
-    format: "waymark",
-    version: ARCHIVE_VERSION,
-    exportedAt: T1,
-    user: USER,
-    entities: archiveEntities(state),
-    ...more,
-  };
-  return archiveSchema.parse(JSON.parse(JSON.stringify(document)));
-}
-
-/** Plan an import with ids `new1`, `new2`, and so on. */
-function planned(
-  state: WorkspaceState,
-  archive: Archive,
-  files = new Map<string, Comment["attachments"][number]>(),
-): ImportPlan {
-  let count = 0;
-  return planImport(state, archive, {
-    newId: () => `new${String(++count)}`,
-    files,
-  });
-}
-
-/** The workspace after an import, which must keep every rule. */
-function imported(state: WorkspaceState, archive: Archive): WorkspaceState {
-  const { changes } = planned(state, archive);
-  const after = changes.reduce(withChange, state);
-  validateChanges(after, changes);
-  return after;
-}
-
-/** The things of one kind that an import added. */
-function added<K extends EntityKind>(
-  before: WorkspaceState,
-  after: WorkspaceState,
-  kind: K,
-): WorkspaceState[K] extends ReadonlyMap<string, infer T> ? T[] : never {
-  /**
-   *
-   */
-  type Added =
-    WorkspaceState[K] extends ReadonlyMap<string, infer T> ? T[] : never;
-  return [...after[kind].values()].filter(
-    ({ id }) => !before[kind].has(id),
-  ) as Added;
-}
-
-/** The Inbox's id. */
-function inboxId(state: WorkspaceState): string {
-  return [...state.project.values()].find(({ isInbox }) => isInbox)?.id ?? "";
-}
-
 describe("a round trip", () => {
   it("keeps every kind, the trash included", () => {
-    const state = built([
-      put({ kind: "project", value: project({ id: "trip", name: "Trip" }) }),
-      put({
-        kind: "task",
-        value: task({ id: "pack", title: "pack", projectId: "trip" }),
+    const state = Moving.built([
+      Sample.put({
+        kind: "project",
+        value: Sample.project({ id: "trip", name: "Trip" }),
       }),
-      { id: nextId(), type: "delete", at: T1, kind: "task", entityId: "pack" },
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "pack", title: "pack", projectId: "trip" }),
+      }),
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "task",
+        entityId: "pack",
+      },
     ]);
-    expect(archived(state).entities).toStrictEqual(archiveEntities(state));
-    expect(archived(state).entities.task.at(-1)?.deletedAt).toBe(T1);
+    expect(Moving.archived(state).entities).toStrictEqual(
+      Archives.entitiesOf(state),
+    );
+    expect(Moving.archived(state).entities.task.at(-1)?.deletedAt).toBe(T1);
   });
 });
 
 describe("importing", () => {
-  it("leaves out the trash and whatever was in it", () => {
-    const start = built([
-      put({ kind: "project", value: project({ id: "trip", name: "Trip" }) }),
-      put({
-        kind: "task",
-        value: task({ id: "pack", title: "pack", projectId: "trip" }),
+  it("takes its ids from a source that keeps count itself", () => {
+    const state = Moving.built([
+      Sample.put({
+        kind: "project",
+        value: Sample.project({ id: "trip", name: "Trip" }),
       }),
     ]);
-    const { state } = applyCommand(start, {
-      id: nextId(),
+    const { changes } = Importer.plan(
+      Sample.seeded(),
+      Moving.archived(state),
+      new CountingIds(),
+    );
+    const ids = changes.map(({ id }) => id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((id) => id.startsWith("counted"))).toBe(true);
+  });
+
+  it("leaves out the trash and whatever was in it", () => {
+    const start = Moving.built([
+      Sample.put({
+        kind: "project",
+        value: Sample.project({ id: "trip", name: "Trip" }),
+      }),
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "pack", title: "pack", projectId: "trip" }),
+      }),
+    ]);
+    const { state } = CommandRunner.apply(start, {
+      id: Sample.nextId(),
       type: "delete",
       at: T1,
       kind: "project",
       entityId: "trip",
     });
-    const before = seeded();
-    const after = imported(before, archived(state));
+    const before = Sample.seeded();
+    const after = Moving.imported(before, Moving.archived(state));
     expect(
-      added(before, after, "project").map(({ name }) => name),
+      Moving.added(before, after, "project").map(({ name }) => name),
     ).not.toContain("Trip");
     expect(
-      added(before, after, "task").map(({ title }) => title),
+      Moving.added(before, after, "task").map(({ title }) => title),
     ).not.toContain("pack");
   });
 
   it("puts what was in the Inbox after what is in this one", () => {
-    const state = built([
-      put({
+    const state = Moving.built([
+      Sample.put({
         kind: "section",
-        value: section({
+        value: Sample.section({
           id: "later",
           name: "Later",
-          projectId: inboxId(seeded()),
+          projectId: Moving.inboxId(Sample.seeded()),
         }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({
+        value: Sample.task({
           id: "milk",
           title: "milk",
-          projectId: inboxId(seeded()),
+          projectId: Moving.inboxId(Sample.seeded()),
           order: "A",
         }),
       }),
     ]);
-    const after = imported(state, archived(state));
-    const inbox = inboxId(state);
+    const after = Moving.imported(state, Moving.archived(state));
+    const inbox = Moving.inboxId(state);
     const [oldTask, newTask] = [...after.task.values()]
       .filter(({ title }) => title === "milk")
       .sort((a, b) => (a.order < b.order ? -1 : 1));
     expect(oldTask?.id).toBe("milk");
     expect(newTask?.projectId).toBe(inbox);
-    const newSection = added(state, after, "section").find(
+    const newSection = Moving.added(state, after, "section").find(
       ({ name }) => name === "Later",
     );
     expect(newSection?.projectId).toBe(inbox);
@@ -181,23 +137,32 @@ describe("importing", () => {
   });
 
   it("makes labels with one name into one", () => {
-    const old = built([
-      put({ kind: "label", value: label({ id: "a", name: "Errands" }) }),
-      put({ kind: "label", value: label({ id: "b", name: "calm" }) }),
+    const old = Moving.built([
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "a", name: "Errands" }),
+      }),
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "b", name: "calm" }),
+      }),
     ]);
-    const state = built([
-      put({ kind: "label", value: label({ id: "mine", name: "errands" }) }),
+    const state = Moving.built([
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "mine", name: "errands" }),
+      }),
     ]);
-    const after = imported(state, archived(old));
-    const names = added(state, after, "label").map(({ name }) => name);
+    const after = Moving.imported(state, Moving.archived(old));
+    const names = Moving.added(state, after, "label").map(({ name }) => name);
     expect(names).toContain("calm");
     expect(names).not.toContain("Errands");
   });
 
   it("brings teams along, owned by whoever imports them", () => {
-    let old = built([
-      put({ kind: "team", value: team() }),
-      put({
+    let old = Moving.built([
+      Sample.put({ kind: "team", value: Sample.team() }),
+      Sample.put({
         kind: "folder",
         value: {
           ...BASE,
@@ -208,18 +173,18 @@ describe("importing", () => {
           collapsed: false,
         },
       }),
-      put({
+      Sample.put({
         kind: "project",
-        value: project({
+        value: Sample.project({
           id: "plan",
           name: "Plan",
           teamId: "team1",
           folderId: "shelf",
         }),
       }),
-      put({
+      Sample.put({
         kind: "label",
-        value: label({ id: "shared", name: "shared", teamId: "team1" }),
+        value: Sample.label({ id: "shared", name: "shared", teamId: "team1" }),
       }),
     ]);
     const entity: Member = {
@@ -230,18 +195,22 @@ describe("importing", () => {
       name: "Bo",
       role: "editor",
     };
-    old = withChange(old, { kind: "member", id: entity.id, entity });
-    const before = seeded();
-    const after = imported(before, archived(old));
-    const [newTeam] = added(before, after, "team");
-    const [shelf] = added(before, after, "folder");
-    const plan = added(before, after, "project").find(
+    old = WorkspaceStates.withChange(old, {
+      kind: "member",
+      id: entity.id,
+      entity,
+    });
+    const before = Sample.seeded();
+    const after = Moving.imported(before, Moving.archived(old));
+    const [newTeam] = Moving.added(before, after, "team");
+    const [shelf] = Moving.added(before, after, "folder");
+    const plan = Moving.added(before, after, "project").find(
       ({ name }) => name === "Plan",
     );
     expect(shelf?.teamId).toBe(newTeam?.id);
     expect(plan).toMatchObject({ teamId: newTeam?.id, folderId: shelf?.id });
     expect(
-      added(before, after, "label").find(({ name }) => name === "shared")
+      Moving.added(before, after, "label").find(({ name }) => name === "shared")
         ?.teamId,
     ).toBe(newTeam?.id);
     expect(after.member.size).toBe(0);
@@ -249,22 +218,33 @@ describe("importing", () => {
 
   it("keeps only the importer's own assignments", () => {
     const assigned = (id: string, assigneeId: string): Task =>
-      task({ id, title: id, projectId: "plan", assigneeId });
-    let old = built([
-      put({ kind: "project", value: project({ id: "plan", name: "Plan" }) }),
+      Sample.task({ id, title: id, projectId: "plan", assigneeId });
+    let old = Moving.built([
+      Sample.put({
+        kind: "project",
+        value: Sample.project({ id: "plan", name: "Plan" }),
+      }),
     ]);
     for (const entity of [assigned("mine", "me"), assigned("theirs", "bo")]) {
-      old = withChange(old, { kind: "task", id: entity.id, entity });
+      old = WorkspaceStates.withChange(old, {
+        kind: "task",
+        id: entity.id,
+        entity,
+      });
     }
-    const before = { ...seeded(), userId: "you" };
-    const tasks = added(before, imported(before, archived(old)), "task");
+    const before = { ...Sample.seeded(), userId: "you" };
+    const tasks = Moving.added(
+      before,
+      Moving.imported(before, Moving.archived(old)),
+      "task",
+    );
     const who = new Map(tasks.map((item) => [item.title, item.assigneeId]));
     expect([who.get("mine"), who.get("theirs")]).toStrictEqual(["you", null]);
   });
 
   it("keeps the display options and settings already chosen here", () => {
     const display = (id: string, sorting: "name" | "priority"): Command =>
-      put({
+      Sample.put({
         kind: "display",
         value: {
           ...BASE,
@@ -276,21 +256,24 @@ describe("importing", () => {
         },
       });
     const home = (value: string): Command =>
-      put({ kind: "setting", value: { ...BASE, id: "homeView", value } });
-    const old = built([display("today", "name"), home("#/upcoming")]);
-    const state = built([display("today", "priority"), home("#/today")]);
-    const after = imported(state, archived(old));
+      Sample.put({
+        kind: "setting",
+        value: { ...BASE, id: "homeView", value },
+      });
+    const old = Moving.built([display("today", "name"), home("#/upcoming")]);
+    const state = Moving.built([display("today", "priority"), home("#/today")]);
+    const after = Moving.imported(state, Moving.archived(old));
     expect(after.display.get("today")?.sorting).toBe("priority");
     expect(after.setting.get("homeView")?.value).toBe("#/today");
-    const fresh = imported(seeded(), archived(old));
+    const fresh = Moving.imported(Sample.seeded(), Moving.archived(old));
     expect(fresh.display.get("today")?.sorting).toBe("name");
     expect(fresh.setting.get("homeView")?.value).toBe("#/upcoming");
   });
 
   it("keeps the count of what was done, without projects that are gone", () => {
-    const { completions } = planned(
-      seeded(),
-      archived(seeded(), {
+    const { completions } = Moving.planned(
+      Sample.seeded(),
+      Moving.archived(Sample.seeded(), {
         completions: [{ day: "2026-12-01", projectId: "gone", count: 3 }],
       }),
     );
@@ -300,25 +283,25 @@ describe("importing", () => {
   });
 
   it("tells things of different kinds with one id apart", () => {
-    const inbox = inboxId(seeded());
-    const old = built([
-      put({
+    const inbox = Moving.inboxId(Sample.seeded());
+    const old = Moving.built([
+      Sample.put({
         kind: "project",
-        value: project({ id: "same", name: "Trip" }),
+        value: Sample.project({ id: "same", name: "Trip" }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: inbox, title: "pack", projectId: inbox }),
+        value: Sample.task({ id: inbox, title: "pack", projectId: inbox }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: "same", title: "hat", projectId: "same" }),
+        value: Sample.task({ id: "same", title: "hat", projectId: "same" }),
       }),
     ]);
-    const before = seeded();
-    const after = imported(before, archived(old));
-    const tasks = added(before, after, "task");
-    const trip = added(before, after, "project").find(
+    const before = Sample.seeded();
+    const after = Moving.imported(before, Moving.archived(old));
+    const tasks = Moving.added(before, after, "task");
+    const trip = Moving.added(before, after, "project").find(
       ({ name }) => name === "Trip",
     );
     expect(tasks.find(({ title }) => title === "pack")?.projectId).toBe(inbox);
@@ -328,20 +311,20 @@ describe("importing", () => {
   });
 
   it("turns down two things of one kind with the same id", () => {
-    const archive = archived(seeded());
+    const archive = Moving.archived(Sample.seeded());
     const [first] = archive.entities.project;
     const twice = {
       ...archive,
       entities: { ...archive.entities, project: [first, first] },
     };
-    expect(archiveSchema.safeParse(twice).error?.issues[0]).toMatchObject({
+    expect(Archives.schema.safeParse(twice).error?.issues[0]).toMatchObject({
       path: ["entities", "project"],
       message: "two have the same id",
     });
   });
 
   it("keeps tasks whose project is missing in the Inbox, and counts what has no place", () => {
-    const archive = archived(seeded());
+    const archive = Moving.archived(Sample.seeded());
     const comment: Comment = {
       ...BASE,
       id: "lost",
@@ -354,30 +337,40 @@ describe("importing", () => {
       ...archive,
       entities: {
         ...archive.entities,
-        section: [section({ id: "s", name: "S", projectId: "nowhere" })],
+        section: [Sample.section({ id: "s", name: "S", projectId: "nowhere" })],
         task: [
-          task({ id: "a", title: "a", projectId: "nowhere", sectionId: "s" }),
-          task({ id: "b", title: "b", projectId: "nowhere", parentId: "a" }),
-          task({ id: "c", title: "c", parentId: "a" }),
+          Sample.task({
+            id: "a",
+            title: "a",
+            projectId: "nowhere",
+            sectionId: "s",
+          }),
+          Sample.task({
+            id: "b",
+            title: "b",
+            projectId: "nowhere",
+            parentId: "a",
+          }),
+          Sample.task({ id: "c", title: "c", parentId: "a" }),
         ],
         comment: [comment],
       },
     };
-    const before = seeded();
-    const after = imported(before, lost);
+    const before = Sample.seeded();
+    const after = Moving.imported(before, lost);
     const tasks = new Map(
-      added(before, after, "task").map((item) => [item.title, item]),
+      Moving.added(before, after, "task").map((item) => [item.title, item]),
     );
-    const inbox = inboxId(before);
+    const inbox = Moving.inboxId(before);
     expect(tasks.get("a")).toMatchObject({ projectId: inbox, sectionId: null });
     expect(tasks.get("b")?.parentId).toBe(tasks.get("a")?.id);
     expect(tasks.has("c")).toBe(true);
-    expect(planned(before, lost).skipped).toBe(2);
+    expect(Moving.planned(before, lost).skipped).toBe(2);
   });
 
   it("goes on in a second comment when a writer's name makes one too long", () => {
-    const start = built([
-      put({ kind: "task", value: task({ id: "t", title: "t" }) }),
+    const start = Moving.built([
+      Sample.put({ kind: "task", value: Sample.task({ id: "t", title: "t" }) }),
     ]);
     const comment: Comment = {
       ...BASE,
@@ -391,10 +384,14 @@ describe("importing", () => {
     const reply: Comment = { ...comment, id: "next", body: "Yes" };
     const old = [comment, reply].reduce(
       (state, entity) =>
-        withChange(state, { kind: "comment", id: entity.id, entity }),
+        WorkspaceStates.withChange(state, {
+          kind: "comment",
+          id: entity.id,
+          entity,
+        }),
       start,
     );
-    const after = imported(seeded(), archived(old));
+    const after = Moving.imported(Sample.seeded(), Moving.archived(old));
     const bodies = [...after.comment.values()]
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
       .map(({ body }) => body);
@@ -405,73 +402,143 @@ describe("importing", () => {
   });
 });
 
-/** A saved view with defaults. */
-function view(overrides: Partial<SavedView> = {}): SavedView {
-  return {
-    ...BASE,
-    id: "v1",
-    name: "Soon",
-    query: "7 days",
-    color: "teal",
-    order: "V",
-    favorite: false,
-    ...overrides,
-  };
-}
+/** Moves workspaces through archives, and makes what they hold. */
+class Moving {
+  /** Apply commands to the fixture workspace. */
+  static built(commands: readonly Command[]): WorkspaceState {
+    return commands.reduce(
+      (state, command) => CommandRunner.apply(state, command).state,
+      Sample.seeded(),
+    );
+  }
 
-/** A template with defaults. */
-function template(overrides: Partial<Template> = {}): Template {
-  return {
-    ...BASE,
-    id: "k1",
-    name: "Trip",
-    order: "V",
-    rows: [{ kind: "section", name: "Before" }],
-    ...overrides,
-  };
-}
+  /** A workspace as it looks after it was written to a file and read back. */
+  static archived(state: WorkspaceState, more: Partial<Archive> = {}): Archive {
+    const document = {
+      format: "waymark",
+      version: ARCHIVE_VERSION,
+      exportedAt: T1,
+      user: USER,
+      entities: Archives.entitiesOf(state),
+      ...more,
+    };
+    return Archives.schema.parse(JSON.parse(JSON.stringify(document)));
+  }
 
-/** A comment on a task with defaults. */
-function comment(overrides: Partial<Comment> = {}): Comment {
-  return {
-    ...BASE,
-    id: "n1",
-    taskId: "t1",
-    projectId: null,
-    body: "Hello",
-    attachments: [],
-    ...overrides,
-  };
-}
+  /** Plan an import with ids `new1`, `new2`, and so on. */
+  static planned(
+    state: WorkspaceState,
+    archive: Archive,
+    files = new Map<string, Comment["attachments"][number]>(),
+  ): ImportPlan {
+    let count = 0;
+    return Importer.plan(state, archive, {
+      newId: () => `new${String(++count)}`,
+      files,
+    });
+  }
 
-/** A display setting that differs from the default by its sorting. */
-function display(id: string): Command {
-  return put({
-    kind: "display",
-    value: {
+  /** The workspace after an import, which must keep every rule. */
+  static imported(state: WorkspaceState, archive: Archive): WorkspaceState {
+    const { changes } = Moving.planned(state, archive);
+    const after = changes.reduce(
+      (current, change) => WorkspaceStates.withChange(current, change),
+      state,
+    );
+    new Validator(after).check(changes);
+    return after;
+  }
+
+  /** The things of one kind that an import added. */
+  static added<K extends EntityKind>(
+    before: WorkspaceState,
+    after: WorkspaceState,
+    kind: K,
+  ): WorkspaceState[K] extends ReadonlyMap<string, infer T> ? T[] : never {
+    /** Entities of the kind that was asked for. */
+    type Added =
+      WorkspaceState[K] extends ReadonlyMap<string, infer T> ? T[] : never;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the kind names the map its entities come from
+    return [...after[kind].values()].filter(
+      ({ id }) => !before[kind].has(id),
+    ) as Added;
+  }
+
+  /** Which project is the Inbox. */
+  static inboxId(state: WorkspaceState): string {
+    return [...state.project.values()].find(({ isInbox }) => isInbox)?.id ?? "";
+  }
+
+  /** A saved view with defaults. */
+  static view(overrides: Partial<SavedView> = {}): SavedView {
+    return {
       ...BASE,
-      id,
-      grouping: "none",
-      sorting: "name",
-      descending: false,
-      showCompleted: false,
-    },
-  });
-}
+      id: "v1",
+      name: "Soon",
+      query: "7 days",
+      color: "teal",
+      order: "V",
+      favorite: false,
+      ...overrides,
+    };
+  }
 
-/** The names of things in the order they are shown, which no two may share. */
-function inOrder(
-  items: Iterable<{
-    readonly order: string;
-    readonly name?: string;
-    readonly title?: string;
-  }>,
-): (string | undefined)[] {
-  const all = [...items];
-  expect(new Set(all.map(({ order }) => order)).size).toBe(all.length);
-  return all
-    .sort((a, b) => (a.order < b.order ? -1 : 1))
-    .map(({ name, title }) => name ?? title);
+  /** A template with defaults. */
+  static template(overrides: Partial<Template> = {}): Template {
+    return {
+      ...BASE,
+      id: "k1",
+      name: "Trip",
+      order: "V",
+      rows: [{ kind: "section", name: "Before" }],
+      ...overrides,
+    };
+  }
+
+  /** A comment on a task with defaults. */
+  static comment(overrides: Partial<Comment> = {}): Comment {
+    return {
+      ...BASE,
+      id: "n1",
+      taskId: "t1",
+      projectId: null,
+      body: "Hello",
+      attachments: [],
+      ...overrides,
+    };
+  }
+
+  /** A display setting that differs from the default by its sorting. */
+  static display(id: string): Command {
+    return Sample.put({
+      kind: "display",
+      value: {
+        ...BASE,
+        id,
+        grouping: "none",
+        sorting: "name",
+        descending: false,
+        showCompleted: false,
+      },
+    });
+  }
+
+  /** The names of things in the order they are shown, which no two may share. */
+  static inOrder(
+    items: Iterable<{
+      readonly order: string;
+      readonly name?: string;
+      readonly title?: string;
+    }>,
+  ): (string | undefined)[] {
+    const all = [...items];
+    if (new Set(all.map(({ order }) => order)).size !== all.length) {
+      throw new Error("Two things share a place");
+    }
+    return all
+      .sort((a, b) => (a.order < b.order ? -1 : 1))
+      .map(({ name, title }) => name ?? title);
+  }
 }
 
 describe("what an export holds", () => {
@@ -494,34 +561,41 @@ describe("what an export holds", () => {
       snoozedUntil: null,
     };
     const state = [
-      { kind: "view", id: "v1", entity: view() } as const,
-      { kind: "template", id: "k1", entity: template() } as const,
+      { kind: "view", id: "v1", entity: Moving.view() } as const,
+      { kind: "template", id: "k1", entity: Moving.template() } as const,
       { kind: "member", id: "m1", entity: person } as const,
       { kind: "notification", id: "news", entity: news } as const,
-    ].reduce<WorkspaceState>(withChange, seeded());
-    expect(archived(state).entities).toMatchObject({
-      view: [view()],
-      template: [template()],
+    ].reduce<WorkspaceState>(
+      (current, change) => WorkspaceStates.withChange(current, change),
+      Sample.seeded(),
+    );
+    expect(Moving.archived(state).entities).toMatchObject({
+      view: [Moving.view()],
+      template: [Moving.template()],
       member: [person],
       notification: [news],
     });
   });
 
   it("leaves out a setting that this version does not know", () => {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a setting from a later version
     const entity = { ...BASE, id: "unheardOf", value: "x" } as never;
-    const state = withChange(seeded(), {
+    const state = WorkspaceStates.withChange(Sample.seeded(), {
       kind: "setting",
       id: "unheardOf",
       entity,
     });
-    expect(archiveEntities(state).setting).toStrictEqual([]);
+    expect(Archives.entitiesOf(state).setting).toStrictEqual([]);
   });
 
   it("counts up to a million completions", () => {
     const day = { day: "2026-12-01", projectId: null, count: 10_000 };
     const full = Array.from({ length: 100 }, () => day);
     const read = (completions: Archive["completions"]): boolean =>
-      archiveSchema.safeParse({ ...archived(seeded()), completions }).success;
+      Archives.schema.safeParse({
+        ...Moving.archived(Sample.seeded()),
+        completions,
+      }).success;
     expect(read(full)).toBe(true);
     expect(read([...full, { ...day, count: 1 }])).toBe(false);
   });
@@ -536,72 +610,96 @@ describe("where imported things go", () => {
         const order = "cks"[place] ?? "";
         const value = { id: name, name, order };
         return [
-          put({ kind: "project", value: project(value) }),
-          put({ kind: "label", value: label(value) }),
-          put({ kind: "view", value: view(value) }),
-          put({ kind: "template", value: template(value) }),
-          put({ kind: "team", value: team(value) }),
-          put({ kind: "task", value: task({ id: name, title: name, order }) }),
-          put({
+          Sample.put({ kind: "project", value: Sample.project(value) }),
+          Sample.put({ kind: "label", value: Sample.label(value) }),
+          Sample.put({ kind: "view", value: Moving.view(value) }),
+          Sample.put({ kind: "template", value: Moving.template(value) }),
+          Sample.put({ kind: "team", value: Sample.team(value) }),
+          Sample.put({
+            kind: "task",
+            value: Sample.task({ id: name, title: name, order }),
+          }),
+          Sample.put({
             kind: "section",
-            value: section({ ...value, projectId: inboxId(seeded()) }),
+            value: Sample.section({
+              ...value,
+              projectId: Moving.inboxId(Sample.seeded()),
+            }),
           }),
         ];
       });
-    const after = imported(
-      built(listed(["b", "c", "a"])),
-      archived(built(listed(["z", "x", "y"]))),
+    const after = Moving.imported(
+      Moving.built(listed(["b", "c", "a"])),
+      Moving.archived(Moving.built(listed(["z", "x", "y"]))),
     );
     const all = ["b", "c", "a", "z", "x", "y"];
     // Both workspaces have a project named Home.
     expect(
-      inOrder(
+      Moving.inOrder(
         [...after.project.values()].filter(({ name }) => name.length === 1),
       ),
     ).toStrictEqual(all);
-    expect(inOrder(after.label.values())).toStrictEqual(all);
-    expect(inOrder(after.view.values())).toStrictEqual(all);
-    expect(inOrder(after.template.values())).toStrictEqual(all);
-    expect(inOrder(after.team.values())).toStrictEqual(all);
-    expect(inOrder(after.task.values())).toStrictEqual(all);
+    expect(Moving.inOrder(after.label.values())).toStrictEqual(all);
+    expect(Moving.inOrder(after.view.values())).toStrictEqual(all);
+    expect(Moving.inOrder(after.template.values())).toStrictEqual(all);
+    expect(Moving.inOrder(after.team.values())).toStrictEqual(all);
+    expect(Moving.inOrder(after.task.values())).toStrictEqual(all);
     expect(
-      inOrder(
+      Moving.inOrder(
         [...after.section.values()].filter(
-          ({ projectId }) => projectId === inboxId(after),
+          ({ projectId }) => projectId === Moving.inboxId(after),
         ),
       ),
     ).toStrictEqual(all);
   });
 
   it("leaves the order inside a project, a section, and a task alone", () => {
-    const old = built([
-      put({
+    const old = Moving.built([
+      Sample.put({
         kind: "project",
-        value: project({ id: "sub", name: "Sub", parentId: "p1", order: "c" }),
+        value: Sample.project({
+          id: "sub",
+          name: "Sub",
+          parentId: "p1",
+          order: "c",
+        }),
       }),
-      put({
+      Sample.put({
         kind: "section",
-        value: section({ id: "in", projectId: "inbox", name: "In" }),
+        value: Sample.section({ id: "in", projectId: "inbox", name: "In" }),
       }),
       ...[
-        task({ id: "a", title: "in project", projectId: "p1", order: "c" }),
-        task({ id: "b", title: "in section", sectionId: "in", order: "d" }),
-        task({ id: "top", title: "top" }),
-        task({ id: "c", title: "in task", parentId: "top", order: "e" }),
-      ].map((value) => put({ kind: "task", value })),
+        Sample.task({
+          id: "a",
+          title: "in project",
+          projectId: "p1",
+          order: "c",
+        }),
+        Sample.task({
+          id: "b",
+          title: "in section",
+          sectionId: "in",
+          order: "d",
+        }),
+        Sample.task({ id: "top", title: "top" }),
+        Sample.task({ id: "c", title: "in task", parentId: "top", order: "e" }),
+      ].map((value) => Sample.put({ kind: "task", value })),
     ]);
-    const before = built([
-      put({ kind: "task", value: task({ id: "z", title: "z", order: "x" }) }),
+    const before = Moving.built([
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "z", title: "z", order: "x" }),
+      }),
     ]);
-    const after = imported(before, archived(old));
+    const after = Moving.imported(before, Moving.archived(old));
     const orders = new Map(
       [
-        ...added(before, after, "task"),
-        ...added(before, after, "project").map((item) => ({
+        ...Moving.added(before, after, "task"),
+        ...Moving.added(before, after, "project").map((item) => ({
           title: item.name,
           order: item.order,
         })),
-        ...added(before, after, "section").map((item) => ({
+        ...Moving.added(before, after, "section").map((item) => ({
           title: item.name,
           order: item.order,
         })),
@@ -617,30 +715,40 @@ describe("where imported things go", () => {
   });
 
   it("points sections, tasks, and sub-projects at the new ones", () => {
-    const old = built([
-      put({
+    const old = Moving.built([
+      Sample.put({
         kind: "project",
-        value: project({ id: "sub", name: "Sub", parentId: "p1" }),
+        value: Sample.project({ id: "sub", name: "Sub", parentId: "p1" }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: "a", title: "a", projectId: "p1", sectionId: "s1" }),
+        value: Sample.task({
+          id: "a",
+          title: "a",
+          projectId: "p1",
+          sectionId: "s1",
+        }),
       }),
-      put({
+      Sample.put({
         kind: "task",
-        value: task({ id: "b", title: "b", projectId: "p1", parentId: "a" }),
+        value: Sample.task({
+          id: "b",
+          title: "b",
+          projectId: "p1",
+          parentId: "a",
+        }),
       }),
     ]);
-    const before = seeded();
-    const after = imported(before, archived(old));
-    const home = added(before, after, "project").find(
+    const before = Sample.seeded();
+    const after = Moving.imported(before, Moving.archived(old));
+    const home = Moving.added(before, after, "project").find(
       ({ name }) => name === "Home",
     );
-    const sub = added(before, after, "project").find(
+    const sub = Moving.added(before, after, "project").find(
       ({ name }) => name === "Sub",
     );
-    const [errands] = added(before, after, "section");
-    const tasks = added(before, after, "task");
+    const [errands] = Moving.added(before, after, "section");
+    const tasks = Moving.added(before, after, "task");
     const a = tasks.find(({ title }) => title === "a");
     const b = tasks.find(({ title }) => title === "b");
     expect(home?.id).not.toBe("p1");
@@ -651,20 +759,32 @@ describe("where imported things go", () => {
   });
 
   it("does not make a label into a team's or a deleted one of that name", () => {
-    const old = built([
-      put({ kind: "label", value: label({ id: "a", name: "calm" }) }),
-    ]);
-    const state = built([
-      put({ kind: "team", value: team() }),
-      put({
+    const old = Moving.built([
+      Sample.put({
         kind: "label",
-        value: label({ id: "theirs", name: "calm", teamId: "team1" }),
+        value: Sample.label({ id: "a", name: "calm" }),
       }),
-      put({ kind: "label", value: label({ id: "gone", name: "calm" }) }),
-      { id: nextId(), type: "delete", at: T1, kind: "label", entityId: "gone" },
     ]);
-    const after = imported(state, archived(old));
-    expect(added(state, after, "label")).toMatchObject([
+    const state = Moving.built([
+      Sample.put({ kind: "team", value: Sample.team() }),
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "theirs", name: "calm", teamId: "team1" }),
+      }),
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "gone", name: "calm" }),
+      }),
+      {
+        id: Sample.nextId(),
+        type: "delete",
+        at: T1,
+        kind: "label",
+        entityId: "gone",
+      },
+    ]);
+    const after = Moving.imported(state, Moving.archived(old));
+    expect(Moving.added(state, after, "label")).toMatchObject([
       { name: "calm", deletedAt: null },
     ]);
   });
@@ -672,17 +792,17 @@ describe("where imported things go", () => {
 
 describe("imported settings", () => {
   it("points display options and the first view at the new project", () => {
-    const old = built([
-      display("project/p1"),
-      display("project/gone"),
-      put({
+    const old = Moving.built([
+      Moving.display("project/p1"),
+      Moving.display("project/gone"),
+      Sample.put({
         kind: "setting",
         value: { ...BASE, id: "homeView", value: "#/project/p1" },
       }),
     ]);
-    const before = seeded();
-    const after = imported(before, archived(old));
-    const [home] = added(before, after, "project");
+    const before = Sample.seeded();
+    const after = Moving.imported(before, Moving.archived(old));
+    const [home] = Moving.added(before, after, "project");
     const id = `project/${home?.id ?? ""}`;
     expect([...after.display.values()]).toMatchObject([
       { id, sorting: "name" },
@@ -693,13 +813,13 @@ describe("imported settings", () => {
   });
 
   it("takes neither where email goes nor a first view outside the app", () => {
-    const archive = archived(seeded());
+    const archive = Moving.archived(Sample.seeded());
     const setting: Archive["entities"]["setting"] = [
       { ...BASE, id: "homeView", value: "https://example.com" },
       { ...BASE, id: "email", value: "other@example.com" },
       { ...BASE, id: "theme", value: "dark" },
     ];
-    const { changes } = planned(seeded(), {
+    const { changes } = Moving.planned(Sample.seeded(), {
       ...archive,
       entities: { ...archive.entities, setting },
     });
@@ -711,7 +831,7 @@ describe("imported settings", () => {
 
 describe("imported comments", () => {
   /** An export of one task with comments on it, and of Bo, who is in Home. */
-  function discussed(...comments: readonly Comment[]): Archive {
+  function discussed(...written: readonly Comment[]): Archive {
     const bo: Member = {
       ...BASE,
       id: "m",
@@ -720,14 +840,20 @@ describe("imported comments", () => {
       name: "Bo",
       role: "editor",
     };
-    const start = withChange(
-      built([put({ kind: "task", value: task({ projectId: "p1" }) })]),
+    const start = WorkspaceStates.withChange(
+      Moving.built([
+        Sample.put({ kind: "task", value: Sample.task({ projectId: "p1" }) }),
+      ]),
       { kind: "member", id: "m", entity: bo },
     );
-    return archived(
-      comments.reduce(
+    return Moving.archived(
+      written.reduce(
         (state, entity) =>
-          withChange(state, { kind: "comment", id: entity.id, entity }),
+          WorkspaceStates.withChange(state, {
+            kind: "comment",
+            id: entity.id,
+            entity,
+          }),
         start,
       ),
     );
@@ -743,13 +869,13 @@ describe("imported comments", () => {
   }
 
   it("say who wrote them, unless it was the user", () => {
-    const plan = planned(
-      { ...seeded(), userId: "you" },
+    const plan = Moving.planned(
+      { ...Sample.seeded(), userId: "you" },
       discussed(
-        comment({ id: "1", authorId: "bo", body: "Bo's" }),
-        comment({ id: "2", authorId: "me", body: "mine" }),
-        comment({ id: "3", body: "older" }),
-        comment({ id: "4", authorId: "cy", body: "Cy's" }),
+        Moving.comment({ id: "1", authorId: "bo", body: "Bo's" }),
+        Moving.comment({ id: "2", authorId: "me", body: "mine" }),
+        Moving.comment({ id: "3", body: "older" }),
+        Moving.comment({ id: "4", authorId: "cy", body: "Cy's" }),
       ),
     );
     const found = comments(plan);
@@ -772,12 +898,20 @@ describe("imported comments", () => {
       size: 1,
     });
     const stored = file("stored");
-    const plan = planned(
-      seeded(),
+    const plan = Moving.planned(
+      Sample.seeded(),
       discussed(
-        comment({ id: "1", body: "all", attachments: [file("a")] }),
-        comment({ id: "2", body: "one", attachments: [file("a"), file("b")] }),
-        comment({ id: "3", body: "two", attachments: [file("b"), file("c")] }),
+        Moving.comment({ id: "1", body: "all", attachments: [file("a")] }),
+        Moving.comment({
+          id: "2",
+          body: "one",
+          attachments: [file("a"), file("b")],
+        }),
+        Moving.comment({
+          id: "3",
+          body: "two",
+          attachments: [file("b"), file("c")],
+        }),
       ),
       new Map([["a", stored]]),
     );
@@ -794,26 +928,35 @@ describe("imported comments", () => {
   });
 
   it("stay on their task or project, with their time", () => {
-    const old = built([
-      put({ kind: "task", value: task({ id: "a", title: "a" }) }),
-      put({ kind: "task", value: task({ id: "b", title: "b" }) }),
+    const old = Moving.built([
+      Sample.put({ kind: "task", value: Sample.task({ id: "a", title: "a" }) }),
+      Sample.put({ kind: "task", value: Sample.task({ id: "b", title: "b" }) }),
     ]);
-    const archive = archived(
+    const archive = Moving.archived(
       [
-        comment({ id: "1", taskId: "a", body: "on a" }),
-        comment({ id: "2", taskId: "b", body: "on b", createdAt: T1 }),
-        comment({ id: "3", taskId: null, projectId: "p1", body: "on Home" }),
+        Moving.comment({ id: "1", taskId: "a", body: "on a" }),
+        Moving.comment({ id: "2", taskId: "b", body: "on b", createdAt: T1 }),
+        Moving.comment({
+          id: "3",
+          taskId: null,
+          projectId: "p1",
+          body: "on Home",
+        }),
       ].reduce(
         (state, entity) =>
-          withChange(state, { kind: "comment", id: entity.id, entity }),
+          WorkspaceStates.withChange(state, {
+            kind: "comment",
+            id: entity.id,
+            entity,
+          }),
         old,
       ),
     );
-    const before = seeded();
-    const after = imported(before, archive);
-    const [home] = added(before, after, "project");
+    const before = Sample.seeded();
+    const after = Moving.imported(before, archive);
+    const [home] = Moving.added(before, after, "project");
     const tasks = new Map(
-      added(before, after, "task").map(({ title, id }) => [title, id]),
+      Moving.added(before, after, "task").map(({ title, id }) => [title, id]),
     );
     const found = (body: string): Comment | undefined =>
       [...after.comment.values()].find((item) => item.body === body);
@@ -839,18 +982,18 @@ describe("imported comments", () => {
 describe("what an import leaves out", () => {
   /** An export of the fixture workspace with some kinds replaced. */
   function holding(entities: Partial<Archive["entities"]>): Archive {
-    const archive = archived(seeded());
+    const archive = Moving.archived(Sample.seeded());
     return { ...archive, entities: { ...archive.entities, ...entities } };
   }
 
   it("does not count or keep what is in a deleted project", () => {
     const archive = holding({
-      project: [project({ id: "gone", name: "Gone", deletedAt: T1 })],
-      section: [section({ id: "s", projectId: "gone" })],
-      task: [task({ id: "t", projectId: "gone" })],
-      comment: [comment({ id: "n", taskId: null, projectId: "gone" })],
+      project: [Sample.project({ id: "gone", name: "Gone", deletedAt: T1 })],
+      section: [Sample.section({ id: "s", projectId: "gone" })],
+      task: [Sample.task({ id: "t", projectId: "gone" })],
+      comment: [Moving.comment({ id: "n", taskId: null, projectId: "gone" })],
     });
-    const plan = planned(seeded(), archive);
+    const plan = Moving.planned(Sample.seeded(), archive);
     expect(plan.changes).toStrictEqual([]);
     expect(plan.skipped).toBe(0);
   });
@@ -867,9 +1010,11 @@ describe("what an import leaves out", () => {
           collapsed: false,
         },
       ],
-      comment: [comment({ id: "n", taskId: null, projectId: "nowhere" })],
+      comment: [
+        Moving.comment({ id: "n", taskId: null, projectId: "nowhere" }),
+      ],
     });
-    const plan = planned(seeded(), archive);
+    const plan = Moving.planned(Sample.seeded(), archive);
     expect(plan.skipped).toBe(2);
     expect(
       plan.changes.filter(
@@ -879,19 +1024,22 @@ describe("what an import leaves out", () => {
   });
 
   it("keeps a team's label apart from the user's own of that name", () => {
-    const state = built([
-      put({ kind: "label", value: label({ id: "mine", name: "calm" }) }),
+    const state = Moving.built([
+      Sample.put({
+        kind: "label",
+        value: Sample.label({ id: "mine", name: "calm" }),
+      }),
     ]);
     const archive = holding({
-      team: [team()],
+      team: [Sample.team()],
       label: [
-        label({ id: "theirs", name: "calm", teamId: "team1" }),
-        label({ id: "old", name: "calm", deletedAt: T1 }),
+        Sample.label({ id: "theirs", name: "calm", teamId: "team1" }),
+        Sample.label({ id: "old", name: "calm", deletedAt: T1 }),
       ],
     });
-    const after = imported(state, archive);
-    const [crew] = added(state, after, "team");
-    expect(added(state, after, "label")).toMatchObject([
+    const after = Moving.imported(state, archive);
+    const [crew] = Moving.added(state, after, "team");
+    expect(Moving.added(state, after, "label")).toMatchObject([
       { name: "calm", teamId: crew?.id },
     ]);
   });
@@ -899,13 +1047,13 @@ describe("what an import leaves out", () => {
   it("takes a task out of a section or task of another project", () => {
     const archive = holding({
       project: [
-        project({ id: "a", name: "A" }),
-        project({ id: "b", name: "B" }),
+        Sample.project({ id: "a", name: "A" }),
+        Sample.project({ id: "b", name: "B" }),
       ],
-      section: [section({ id: "s", projectId: "a" })],
+      section: [Sample.section({ id: "s", projectId: "a" })],
       task: [
-        task({ id: "top", title: "top", projectId: "a" }),
-        task({
+        Sample.task({ id: "top", title: "top", projectId: "a" }),
+        Sample.task({
           id: "t",
           title: "stray",
           projectId: "b",
@@ -914,12 +1062,12 @@ describe("what an import leaves out", () => {
         }),
       ],
     });
-    const before = seeded();
-    const after = imported(before, archive);
-    const stray = added(before, after, "task").find(
+    const before = Sample.seeded();
+    const after = Moving.imported(before, archive);
+    const stray = Moving.added(before, after, "task").find(
       ({ title }) => title === "stray",
     );
-    const own = added(before, after, "project").find(
+    const own = Moving.added(before, after, "project").find(
       ({ name }) => name === "B",
     );
     expect(own).toBeDefined();
@@ -930,3 +1078,15 @@ describe("what an import leaves out", () => {
     });
   });
 });
+
+/** Import options whose id source is a method that needs its object. */
+class CountingIds {
+  readonly files = new Map<string, Comment["attachments"][number]>();
+  #count = 0;
+
+  /** The next id. */
+  newId(): string {
+    this.#count += 1;
+    return `counted${String(this.#count)}`;
+  }
+}

@@ -1,13 +1,12 @@
 /** @file What can be done with a view, for its More button and for the menu of its link: rename, move, archive, delete. */
 
 import type { Label, Project } from "@waymark/core";
-import { live, type WorkspaceState } from "@waymark/sync";
+import { Lookup, type WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
 import {
-  addProject,
-  addSection,
-  deleteLabel,
+  ProjectActions,
+  LabelActions,
   hashOf,
   holdsProjects,
   homeView,
@@ -20,11 +19,8 @@ import {
   ownFilter,
   placeInside,
   projectsAround,
-  rename,
-  setArchived,
+  EntityActions,
   setHomeView,
-  toggleFavorite,
-  trash,
   type ViewRef,
 } from "../workspace/index.ts";
 import { useController } from "./controller.ts";
@@ -73,7 +69,7 @@ function labelOf(
   const meant = id === undefined ? undefined : state.label.get(id);
   return (
     meant ??
-    live(state.label)
+    Lookup.live(state.label)
       .filter((label) => label.name === name)
       .sort((a, b) => Number(!isPersonal(a)) - Number(!isPersonal(b)))[0]
   );
@@ -128,7 +124,10 @@ function PlaceItems(props: ItemsProps): ReactElement {
           className="menu-item"
           onClick={() => {
             controller.run(
-              toggleFavorite(controller.context(), target.kind, target.id),
+              new EntityActions(controller.context()).toggleFavorite(
+                target.kind,
+                target.id,
+              ),
               target.favorite ? "Removed from favorites" : "Added to favorites",
               { silent: true },
             );
@@ -180,7 +179,7 @@ function FilterItems(
         initial={filter.name}
         onSubmit={(name) => {
           controller.run(
-            rename(controller.context(), "view", id, name),
+            new EntityActions(controller.context()).rename("view", id, name),
             "Renamed filter",
           );
           close();
@@ -192,7 +191,7 @@ function FilterItems(
         onClick={() => {
           if (
             controller.run(
-              trash(controller.context(), "view", id),
+              new EntityActions(controller.context()).trash("view", id),
               `Deleted ${filter.name}`,
             )
           ) {
@@ -250,7 +249,7 @@ function LabelItems(
         onClick={() => {
           if (
             controller.run(
-              deleteLabel(controller.context(), label),
+              new LabelActions(controller.context()).delete(label),
               `Deleted @${label.name}, also from its tasks`,
             )
           ) {
@@ -283,7 +282,7 @@ function ProjectItems(
           placeholder="Section name"
           onSubmit={(text) => {
             controller.run(
-              addSection(controller.context(), id, text),
+              new ProjectActions(controller.context()).addSection(id, text),
               "Added section",
             );
             close();
@@ -298,7 +297,11 @@ function ProjectItems(
           initial={name}
           onSubmit={(text) => {
             controller.run(
-              rename(controller.context(), "project", id, text),
+              new EntityActions(controller.context()).rename(
+                "project",
+                id,
+                text,
+              ),
               "Renamed project",
             );
             close();
@@ -324,7 +327,7 @@ function ProjectItems(
           placeholder="Project name"
           onSubmit={(text) => {
             controller.run(
-              addProject(controller.context(), text, id),
+              new ProjectActions(controller.context()).add(text, id),
               `Added a project inside ${name}`,
             );
             close();
@@ -391,7 +394,10 @@ function EndingItems(props: {
         onClick={() => {
           const archived = project.archivedAt === null;
           controller.run(
-            setArchived(controller.context(), project.id, archived),
+            new ProjectActions(controller.context()).setArchived(
+              project.id,
+              archived,
+            ),
             archived
               ? `Archived ${project.name}`
               : `Unarchived ${project.name}`,
@@ -407,7 +413,10 @@ function EndingItems(props: {
         onClick={() => {
           if (
             controller.run(
-              trash(controller.context(), "project", project.id),
+              new EntityActions(controller.context()).trash(
+                "project",
+                project.id,
+              ),
               `Deleted ${project.name}`,
             )
           ) {

@@ -1,7 +1,7 @@
 /** @file Lists of places: favorites, projects, labels, filters, and the library, for the sidebar. */
 
 import {
-  progressSettingOf,
+  AccountSettings,
   type Command,
   type WorkspaceState,
 } from "@waymark/sync";
@@ -13,8 +13,8 @@ import {
 } from "react";
 
 import {
-  addLabel,
-  addProject,
+  LabelNames,
+  ProjectActions,
   favoritesOf,
   foldedParts,
   foldPart,
@@ -194,7 +194,7 @@ export function Projects(props: PlacesProps): ReactElement {
             runIn(
               controller,
               "projects",
-              addProject(controller.context(), name, null),
+              new ProjectActions(controller.context()).add(name, null),
               "Added project",
             );
           }}
@@ -235,7 +235,7 @@ export function Labels(props: PlacesProps): ReactElement {
             runIn(
               controller,
               "labels",
-              addLabel(controller.context(), name.replace(/^@/, "")),
+              new LabelNames(controller.context()).add(name.replace(/^@/, "")),
               "Added label",
             );
           }}
@@ -314,7 +314,7 @@ export function LibraryLinks(props: PlacesProps): ReactElement {
   const places: readonly (readonly [ViewRef, string])[] = [
     [{ kind: "completed" }, "Completed"],
     [{ kind: "history", of: "all", id: "" }, "History"],
-    ...(progressSettingOf(props.state)?.on === true
+    ...(new AccountSettings(props.state).progress()?.on === true
       ? ([[{ kind: "progress" }, "Progress"]] as const)
       : []),
     [{ kind: "templates" }, "Templates"],

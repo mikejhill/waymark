@@ -1,21 +1,19 @@
 /** @file Tests for giving tasks to people: lines, views, grouping, and drops. */
 
-import { withChange } from "@waymark/sync";
+import { WorkspaceStates } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import {
-  addTask,
+  TaskLineActions,
   arrange,
   assign,
   assigneeName,
   cellText,
   DEFAULT_DISPLAY,
   dropTask,
-  editTaskLine,
-  lineContextFor,
+  ReadingContexts,
   listEntries,
   writeList,
-  localDate,
   mayComment,
   mayEdit,
   resolveView,
@@ -30,15 +28,22 @@ describe("assigning", () => {
     const ws = team();
     expect(ws.task("Pack").assigneeId).toBe("sam");
     expect(ws.task("Book").assigneeId).toBe("ana");
-    const context = lineContextFor(ws.state, ws.now);
+    const context = new ReadingContexts(ws.state).forLine(ws.now);
     expect(taskLineOf(ws.task("Pack"), ws.state, context)).toContain("+Sam");
-    ws.run(editTaskLine(ws.context(), ws.task("Pack"), ws.draft("Pack #Trip")));
+    ws.run(
+      new TaskLineActions(ws.context()).editLine(
+        ws.task("Pack"),
+        ws.draft("Pack #Trip"),
+      ),
+    );
     expect(ws.task("Pack").assigneeId).toBeNull();
   });
 
   it("ignores people without the project", () => {
     const ws = team();
-    ws.run(addTask(ws.context(), ws.draft("Alone"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Alone"), NO_DEFAULTS),
+    );
     expect(assign(ws.context(), ws.task("Alone"), "sam")).toStrictEqual([]);
     expect(assign(ws.context(), ws.task("Pack"), "sam")).toStrictEqual([]);
   });
@@ -52,7 +57,12 @@ describe("assigning", () => {
     const ws = team();
     const pack = ws.task("Pack");
     expect(
-      cellText("assignee", pack, ws.state, localDate(ws.state, ws.now)),
+      cellText(
+        "assignee",
+        pack,
+        ws.state,
+        new ReadingContexts(ws.state).localDate(ws.now),
+      ),
     ).toBe("Sam");
     const ref = { kind: "project", id: ws.projectId("Trip") } as const;
     const lines = writeList(listEntries(ref, ws.context())).split("\n");
@@ -66,7 +76,10 @@ describe("assigning", () => {
       resolveView(ws.state, ref, ws.now),
       { ...DEFAULT_DISPLAY, grouping: "assignee" },
       [],
-      { state: ws.state, today: localDate(ws.state, ws.now) },
+      {
+        state: ws.state,
+        today: new ReadingContexts(ws.state).localDate(ws.now),
+      },
     );
     expect(view.groups.map(({ title }) => title)).toStrictEqual([
       "Ana",
@@ -95,7 +108,7 @@ describe("what the user may do", () => {
     if (own === undefined) {
       throw new Error("No member");
     }
-    ws.state = withChange(ws.state, {
+    ws.state = WorkspaceStates.withChange(ws.state, {
       kind: "member",
       id: own.id,
       entity: { ...own, role },

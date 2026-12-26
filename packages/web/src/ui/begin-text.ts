@@ -1,6 +1,6 @@
 /** @file Beginning to write a list as text: what is kept from then on, until it is saved or put away. */
 
-import { inboxOf, type WorkspaceState } from "@waymark/sync";
+import { WorkspaceStates, type WorkspaceState } from "@waymark/sync";
 
 import {
   resolveView,
@@ -14,7 +14,8 @@ import type { UnfinishedText } from "./drafts.ts";
 /** Where new rows go for a view: its defaults, or the Inbox. */
 function targetOf(view: ResolvedView, state: WorkspaceState): ListTarget {
   return {
-    projectId: view.defaults.projectId ?? inboxOf(state)?.id ?? "",
+    projectId:
+      view.defaults.projectId ?? WorkspaceStates.inboxOf(state)?.id ?? "",
     sectionId: view.defaults.sectionId,
     dueToday: view.defaults.due === "today",
     labels: view.defaults.labels,

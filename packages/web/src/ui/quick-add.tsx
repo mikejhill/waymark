@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactElement } from "react";
 
 import {
   beginLine,
-  lineContextFor,
+  ReadingContexts,
   newTask,
   newTaskSoFar,
   NO_DEFAULTS,
@@ -61,7 +61,7 @@ export function QuickAdd(props: {
     ? view.defaults
     : NO_DEFAULTS;
   const context = useMemo(
-    () => lineContextFor(state, now, [], null),
+    () => new ReadingContexts(state).forLine(now, [], null),
     [state, now],
   );
   // The line says where the task goes and when, so taking the words out takes that away.

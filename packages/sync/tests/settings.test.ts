@@ -3,63 +3,65 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  applyCommand,
-  autoReminderOf,
-  commandSchema,
+  CommandRunner,
+  AccountSettings,
+  Commands,
   CommandError,
-  dailyPlanOf,
-  emailOf,
-  timeZoneNameOf,
-  timeZoneOf,
-  weekStartOf,
-  withChange,
+  WorkspaceStates,
   type Command,
   type WorkspaceState,
 } from "../src/index.ts";
-import { seeded, T0, T1, task } from "./fixtures.ts";
+import { Sample, T0, T1 } from "./fixtures.ts";
 
-/** A workspace with one setting. */
-function withSetting(
-  id:
-    | "timeZone"
-    | "autoReminder"
-    | "email"
-    | "dailyPlan"
-    | "dateFormat"
-    | "datePattern",
-  value: string,
-): WorkspaceState {
-  const entity = { id, value, createdAt: T0, updatedAt: T0, deletedAt: null };
-  return withChange(seeded(), { kind: "setting", id, entity });
-}
+/** Makes workspaces with a setting or a notification. */
+class Stored {
+  /** A workspace with one setting. */
+  static withSetting(
+    id:
+      | "timeZone"
+      | "autoReminder"
+      | "email"
+      | "dailyPlan"
+      | "dateFormat"
+      | "datePattern",
+    value: string,
+  ): WorkspaceState {
+    const entity = { id, value, createdAt: T0, updatedAt: T0, deletedAt: null };
+    return WorkspaceStates.withChange(Sample.seeded(), {
+      kind: "setting",
+      id,
+      entity,
+    });
+  }
 
-/** A command adding a notification about a task, or the daily plan. */
-function notify(taskId: string | null): Command {
-  return {
-    id: "n",
-    type: "put",
-    target: {
-      kind: "notification",
-      value: {
-        id: "n1",
-        createdAt: T0,
-        updatedAt: T0,
-        deletedAt: null,
-        taskId,
-        title: "Task",
-        at: T0,
-        readAt: null,
-        snoozedUntil: null,
+  /** A command adding a notification about a task, or the daily plan. */
+  static notify(taskId: string | null): Command {
+    return {
+      id: "n",
+      type: "put",
+      target: {
+        kind: "notification",
+        value: {
+          id: "n1",
+          createdAt: T0,
+          updatedAt: T0,
+          deletedAt: null,
+          taskId,
+          title: "Task",
+          at: T0,
+          readAt: null,
+          snoozedUntil: null,
+        },
       },
-    },
-  };
+    };
+  }
 }
 
 describe("settings", () => {
   it("has defaults", () => {
-    expect(autoReminderOf(seeded())).toBe(30);
-    expect(timeZoneNameOf(seeded())).toBeNull();
-    expect(timeZoneOf(seeded()).name).toBe("UTC");
+    expect(new AccountSettings(Sample.seeded()).autoReminder()).toBe(30);
+    expect(new AccountSettings(Sample.seeded()).timeZoneName()).toBeNull();
+    expect(new AccountSettings(Sample.seeded()).timeZone().name).toBe("UTC");
   });
 
   it.each([
@@ -68,16 +70,24 @@ describe("settings", () => {
     ["120", 120],
     ["soon", 30],
   ])("reads the automatic reminder %s", (value, minutes) => {
-    expect(autoReminderOf(withSetting("autoReminder", value))).toBe(minutes);
+    expect(
+      new AccountSettings(
+        Stored.withSetting("autoReminder", value),
+      ).autoReminder(),
+    ).toBe(minutes);
   });
 
   it("has no daily plan or email until they are set", () => {
-    expect(dailyPlanOf(seeded())).toBeNull();
-    expect(emailOf(seeded())).toBeNull();
-    expect(emailOf(withSetting("email", ""))).toBeNull();
-    expect(emailOf(withSetting("email", "mika@example.com"))).toBe(
-      "mika@example.com",
-    );
+    expect(new AccountSettings(Sample.seeded()).dailyPlan()).toBeNull();
+    expect(new AccountSettings(Sample.seeded()).email()).toBeNull();
+    expect(
+      new AccountSettings(Stored.withSetting("email", "")).email(),
+    ).toBeNull();
+    expect(
+      new AccountSettings(
+        Stored.withSetting("email", "mika@example.com"),
+      ).email(),
+    ).toBe("mika@example.com");
   });
 
   it.each([
@@ -87,14 +97,22 @@ describe("settings", () => {
     ["8am", null],
     ["", null],
   ])("reads the daily plan time %j", (value, time) => {
-    expect(dailyPlanOf(withSetting("dailyPlan", value))).toBe(time);
+    expect(
+      new AccountSettings(Stored.withSetting("dailyPlan", value)).dailyPlan(),
+    ).toBe(time);
   });
 
   it("falls back to UTC for a zone it does not know", () => {
-    expect(timeZoneOf(withSetting("timeZone", "Asia/Tokyo")).name).toBe(
-      "Asia/Tokyo",
-    );
-    expect(timeZoneOf(withSetting("timeZone", "Mars/Base")).name).toBe("UTC");
+    expect(
+      new AccountSettings(
+        Stored.withSetting("timeZone", "Asia/Tokyo"),
+      ).timeZone().name,
+    ).toBe("Asia/Tokyo");
+    expect(
+      new AccountSettings(
+        Stored.withSetting("timeZone", "Mars/Base"),
+      ).timeZone().name,
+    ).toBe("UTC");
   });
 
   it.each([
@@ -104,28 +122,30 @@ describe("settings", () => {
     ["datePattern", "ddd d MMM yyyy", 1],
     ["datePattern", "ddd MMM d yyyy", 0],
   ] as const)("starts weeks for %s %s on day %i", (id, value, day) => {
-    expect(weekStartOf(withSetting(id, value))).toBe(day);
+    expect(new AccountSettings(Stored.withSetting(id, value)).weekStart()).toBe(
+      day,
+    );
   });
 
   it("starts weeks on Sunday when no date format is set", () => {
-    expect(weekStartOf(seeded())).toBe(0);
+    expect(new AccountSettings(Sample.seeded()).weekStart()).toBe(0);
   });
 });
 
 describe("notifications", () => {
   it("can be about the day instead of a task", () => {
-    const { state } = applyCommand(seeded(), notify(null));
+    const { state } = CommandRunner.apply(Sample.seeded(), Stored.notify(null));
     expect(state.notification.get("n1")?.taskId).toBeNull();
   });
 
   it("goes away with its task", () => {
-    let state = withChange(seeded(), {
+    let state = WorkspaceStates.withChange(Sample.seeded(), {
       kind: "task",
       id: "t1",
-      entity: task({ id: "t1" }),
+      entity: Sample.task({ id: "t1" }),
     });
-    state = applyCommand(state, notify("t1")).state;
-    state = applyCommand(state, {
+    state = CommandRunner.apply(state, Stored.notify("t1")).state;
+    state = CommandRunner.apply(state, {
       id: "d",
       type: "delete",
       kind: "task",
@@ -133,7 +153,7 @@ describe("notifications", () => {
       at: T1,
     }).state;
     expect(state.notification.get("n1")?.deletedAt).toBe(T1);
-    state = applyCommand(state, {
+    state = CommandRunner.apply(state, {
       id: "p",
       type: "purge",
       kind: "task",
@@ -143,7 +163,9 @@ describe("notifications", () => {
   });
 
   it("must be about a task that exists", () => {
-    expect(() => applyCommand(seeded(), notify("nope"))).toThrow(CommandError);
+    expect(() =>
+      CommandRunner.apply(Sample.seeded(), Stored.notify("nope")),
+    ).toThrow(CommandError);
   });
 });
 
@@ -155,10 +177,12 @@ describe("reminders", () => {
       type: "put",
       target: {
         kind: "task",
-        value: task({ reminders: [{ kind: "at", due: { ...due, time } }] }),
+        value: Sample.task({
+          reminders: [{ kind: "at", due: { ...due, time } }],
+        }),
       },
     });
-    expect(commandSchema.safeParse(command("09:00")).success).toBe(true);
-    expect(commandSchema.safeParse(command(null)).success).toBe(false);
+    expect(Commands.schema.safeParse(command("09:00")).success).toBe(true);
+    expect(Commands.schema.safeParse(command(null)).success).toBe(false);
   });
 });

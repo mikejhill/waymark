@@ -4,8 +4,8 @@ import type { Project } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addLabel,
-  addProject,
+  LabelNames,
+  ProjectActions,
   addTeam,
   ownLabels,
   placeBeside,
@@ -14,7 +14,6 @@ import {
   placeInside,
   projectsAround,
   projectTree,
-  setArchived,
   teamsOf,
 } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
@@ -23,9 +22,9 @@ import { Workspace } from "./workspace-fixtures.ts";
 function shelf(): Workspace {
   const ws = new Workspace();
   for (const name of ["Ash", "Birch", "Cedar"]) {
-    ws.run(addProject(ws.context(), name, null));
+    ws.run(new ProjectActions(ws.context()).add(name, null));
   }
-  ws.run(addProject(ws.context(), "Acorn", ws.projectId("Ash")));
+  ws.run(new ProjectActions(ws.context()).add("Acorn", ws.projectId("Ash")));
   return ws;
 }
 
@@ -82,8 +81,8 @@ describe("placeInside", () => {
         ({ project }) => project.name,
       );
     expect(around("Ash")).toStrictEqual(["Birch", "Cedar"]);
-    ws.run(addProject(ws.context(), "Bud", ws.projectId("Acorn")));
-    ws.run(addProject(ws.context(), "Cup", ws.projectId("Bud")));
+    ws.run(new ProjectActions(ws.context()).add("Bud", ws.projectId("Acorn")));
+    ws.run(new ProjectActions(ws.context()).add("Cup", ws.projectId("Bud")));
     expect(holdsProjects(ws.state, projectOf(ws, "Bud"))).toBe(true);
     expect(holdsProjects(ws.state, projectOf(ws, "Cup"))).toBe(false);
     expect(around("Birch")).toStrictEqual(["Ash", "Acorn", "Bud", "Cedar"]);
@@ -111,7 +110,13 @@ describe("placeBeside", () => {
   it("does nothing under itself, where it already is, or into a team", () => {
     const ws = shelf();
     ws.run(addTeam(ws.context(), "Crew"));
-    ws.run(addProject(ws.context(), "Dogwood", null, teamsOf(ws.state)[0]?.id));
+    ws.run(
+      new ProjectActions(ws.context()).add(
+        "Dogwood",
+        null,
+        teamsOf(ws.state)[0]?.id,
+      ),
+    );
     for (const [name, other, after] of [
       ["Ash", "Acorn", true],
       ["Ash", "Birch", false],
@@ -134,7 +139,7 @@ describe("placeBeside", () => {
   it("does nothing with a label dropped on itself", () => {
     const ws = new Workspace();
     for (const name of ["one", "two", "three"]) {
-      ws.run(addLabel(ws.context(), name));
+      ws.run(new LabelNames(ws.context()).add(name));
     }
     const id = ownLabels(ws.state)[1]?.id ?? "";
     expect(placeBeside(ws.context(), "label", id, id, true)).toStrictEqual([]);
@@ -143,9 +148,9 @@ describe("placeBeside", () => {
 
   it("does not nest projects deeper than they can go", () => {
     const ws = shelf();
-    ws.run(addProject(ws.context(), "Bud", ws.projectId("Birch")));
-    ws.run(addProject(ws.context(), "Cup", ws.projectId("Acorn")));
-    ws.run(addProject(ws.context(), "Dew", ws.projectId("Cup")));
+    ws.run(new ProjectActions(ws.context()).add("Bud", ws.projectId("Birch")));
+    ws.run(new ProjectActions(ws.context()).add("Cup", ws.projectId("Acorn")));
+    ws.run(new ProjectActions(ws.context()).add("Dew", ws.projectId("Cup")));
     move(ws, "Ash", "Bud", true);
     expect(listed(ws)[0]).toBe("Ash");
     move(ws, "Acorn", "Bud", true);
@@ -154,7 +159,9 @@ describe("placeBeside", () => {
 
   it("lists a project whose parent is archived at the top", () => {
     const ws = shelf();
-    ws.run(setArchived(ws.context(), ws.projectId("Ash"), true));
+    ws.run(
+      new ProjectActions(ws.context()).setArchived(ws.projectId("Ash"), true),
+    );
     expect(listed(ws)).toHaveLength(3);
     move(ws, "Cedar", "Acorn", false);
     expect(listed(ws).indexOf("Cedar")).toBe(listed(ws).indexOf("Acorn") - 1);
@@ -162,14 +169,14 @@ describe("placeBeside", () => {
 
   it("lists a project under the Inbox at the top", () => {
     const ws = shelf();
-    ws.run(addProject(ws.context(), "Elm", "inbox"));
+    ws.run(new ProjectActions(ws.context()).add("Elm", "inbox"));
     expect(listed(ws)).toContain("Elm");
   });
 
   it("tells apart labels that two devices gave one place", () => {
     const ws = new Workspace();
     for (const name of ["one", "two", "three"]) {
-      ws.run(addLabel(ws.context(), name));
+      ws.run(new LabelNames(ws.context()).add(name));
     }
     const [one, two, three] = ownLabels(ws.state);
     if (one === undefined || two === undefined || three === undefined) {

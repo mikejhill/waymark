@@ -1,7 +1,7 @@
 /** @file Tests for email: what reminders and the daily plan say, and sending them over SMTP. */
 
 import type { Notification, Task } from "@waymark/core";
-import { inboxOf, type Command } from "@waymark/sync";
+import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import { MailService, SmtpSender, type Mail } from "../src/mail/index.ts";
@@ -42,7 +42,7 @@ function addTask(
     id,
     title,
     description: "",
-    projectId: inboxOf(state)?.id ?? "",
+    projectId: WorkspaceStates.inboxOf(state)?.id ?? "",
     sectionId: null,
     parentId: null,
     order: "V",

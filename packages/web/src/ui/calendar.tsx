@@ -29,9 +29,7 @@ import {
   type DateText,
   dueOn,
   hashOf,
-  lineContextFor,
-  localDate,
-  localMinutes,
+  ReadingContexts,
   pageTitle,
   resize,
   schedule,
@@ -526,7 +524,7 @@ function AddAt(props: {
   }, [slot]);
   const { projectId } = view.defaults;
   const context = useMemo(
-    () => lineContextFor(state, now, [], projectId),
+    () => new ReadingContexts(state).forLine(now, [], projectId),
     [state, now, projectId],
   );
   const defaults = {
@@ -607,7 +605,7 @@ function Pages(props: {
 /** The calendar. */
 export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
-  const today = localDate(state, now);
+  const today = new ReadingContexts(state).localDate(now);
   const [slot, setSlot] = useState<Slot | null>(null);
   const plan = usePlan(state, props.marked);
   const shown = props.anchor;
@@ -618,7 +616,7 @@ export function Calendar(props: CalendarProps): ReactElement {
   const parts = {
     selectedId,
     today,
-    nowMinutes: localMinutes(state, now),
+    nowMinutes: new ReadingContexts(state).localMinutes(now),
     dates,
     plan,
     onAdd: takes ? setSlot : null,

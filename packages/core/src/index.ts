@@ -70,7 +70,7 @@ export {
   type Template,
   type TemplateRow,
 } from "./model/index.ts";
-export { OrderKeys } from "./ordering/index.ts";
+export { Comparison, OrderKeys } from "./ordering/index.ts";
 export {
   CsvCells,
   CsvReader,

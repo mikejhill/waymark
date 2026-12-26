@@ -4,8 +4,8 @@ import { TimeZone, ValidationError } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  foreignArchive,
-  readForeign,
+  ArchiveBuilder,
+  ForeignReader,
   type Archive,
   type ForeignContext,
 } from "../src/index.ts";
@@ -23,54 +23,57 @@ const CONTEXT: ForeignContext = {
   },
 };
 
-/** Read a file into an archive. */
-function read(name: string, source: string): Archive {
-  const { lists } = readForeign(name, source, CONTEXT);
-  return foreignArchive(lists, NOW);
-}
-
-/** An archive's tasks as an outline: `Project / Section: > Title`. */
-function outline({ entities }: Archive): string[] {
-  const nameOf = (
-    items: readonly { readonly id: string; readonly name: string }[],
-    id: string | null,
-  ): string => items.find((item) => item.id === id)?.name ?? "-";
-  const depth = (id: string | null): string => {
-    const parent = entities.task.find((task) => task.id === id);
-    return parent === undefined ? "" : `> ${depth(parent.parentId)}`;
-  };
-  return entities.task.map(
-    (task) =>
-      `${nameOf(entities.project, task.projectId)} / ${nameOf(entities.section, task.sectionId)}: ${depth(task.parentId)}${task.title}`,
-  );
-}
-
-/** The only task in a file. */
-function only(name: string, source: string): Archive["entities"]["task"][0] {
-  const [task] = read(name, source).entities.task;
-  if (task === undefined) {
-    throw new Error("The file has no task");
+/** Reads files of other apps. */
+class Files {
+  /** Read a file into an archive. */
+  static read(name: string, source: string): Archive {
+    const { lists } = ForeignReader.read(name, source, CONTEXT);
+    return ArchiveBuilder.build(lists, NOW);
   }
-  return task;
-}
 
-/** An iCalendar file with one to-do. */
-function todo(...lines: string[]): string {
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "BEGIN:VTODO",
-    "SUMMARY:It",
-    ...lines,
-    "END:VTODO",
-    "END:VCALENDAR",
-    "",
-  ].join("\r\n");
+  /** An archive's tasks as an outline: `Project / Section: > Title`. */
+  static outline({ entities }: Archive): string[] {
+    const nameOf = (
+      items: readonly { readonly id: string; readonly name: string }[],
+      id: string | null,
+    ): string => items.find((item) => item.id === id)?.name ?? "-";
+    const depth = (id: string | null): string => {
+      const parent = entities.task.find((task) => task.id === id);
+      return parent === undefined ? "" : `> ${depth(parent.parentId)}`;
+    };
+    return entities.task.map(
+      (task) =>
+        `${nameOf(entities.project, task.projectId)} / ${nameOf(entities.section, task.sectionId)}: ${depth(task.parentId)}${task.title}`,
+    );
+  }
+
+  /** The only task in a file. */
+  static only(name: string, source: string): Archive["entities"]["task"][0] {
+    const [task, another] = Files.read(name, source).entities.task;
+    if (task === undefined || another !== undefined) {
+      throw new Error("The file does not have one task");
+    }
+    return task;
+  }
+
+  /** An iCalendar file with one to-do. */
+  static todo(...lines: string[]): string {
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "BEGIN:VTODO",
+      "SUMMARY:It",
+      ...lines,
+      "END:VTODO",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+  }
 }
 
 describe("CSV outlines", () => {
   it("become a project named after the file, with sections and sub-tasks", () => {
-    const archive = read(
+    const archive = Files.read(
       "backup/Garden [2203306141].csv",
       [
         "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,DATE",
@@ -81,7 +84,7 @@ describe("CSV outlines", () => {
         "task,Dig,,4,1,every monday",
       ].join("\n"),
     );
-    expect(outline(archive)).toStrictEqual([
+    expect(Files.outline(archive)).toStrictEqual([
       "Garden / -: Order seeds",
       "Garden / -: > Compare prices",
       "Garden / Beds: Dig",
@@ -97,9 +100,9 @@ describe("CSV outlines", () => {
   });
 
   it("go to the Inbox when the file is called that, and need a title column", () => {
-    const { entities } = read("inbox.csv", "Title\nCall Ana\n");
+    const { entities } = Files.read("inbox.csv", "Title\nCall Ana\n");
     expect(entities.project).toMatchObject([{ name: "Inbox", isInbox: true }]);
-    expect(() => read("x.csv", "a,b\n1,2\n")).toThrow(ValidationError);
+    expect(() => Files.read("x.csv", "a,b\n1,2\n")).toThrow(ValidationError);
   });
 });
 
@@ -116,10 +119,14 @@ describe("CSV tables", () => {
   ].join("\n");
 
   it("keep every list, folder, sub-task, and date", () => {
-    const { lists, skipped } = readForeign("backup.csv", backup, CONTEXT);
-    const archive = foreignArchive(lists, NOW);
+    const { lists, skipped } = ForeignReader.read(
+      "backup.csv",
+      backup,
+      CONTEXT,
+    );
+    const archive = ArchiveBuilder.build(lists, NOW);
     expect(skipped).toBe(1);
-    expect(outline(archive)).toStrictEqual([
+    expect(Files.outline(archive)).toStrictEqual([
       "Chores / -: Water plants",
       "Chores / -: > Fill the can",
       "Inbox / -: Think",
@@ -148,26 +155,30 @@ describe("CSV tables", () => {
   it("keep times and reminders they cannot read as text", () => {
     const row = (due: string, reminder: string): string =>
       `Title,List Name,Due Date,Reminder\nT,Home,${due},${reminder}\n`;
-    expect(only("x.csv", row("2027-01-15 09:75", "-PT30M"))).toMatchObject({
+    expect(
+      Files.only("x.csv", row("2027-01-15 09:75", "-PT30M")),
+    ).toMatchObject({
       due: null,
       reminders: [],
       description: "Due: 2027-01-15 09:75\nReminders: -PT30M",
     });
     expect(
-      only("x.csv", row("2027-01-15 09:15", "-PT3600S -PT90S")),
+      Files.only("x.csv", row("2027-01-15 09:15", "-PT3600S -PT90S")),
     ).toMatchObject({
       due: { date: "2027-01-15", time: "09:15" },
       reminders: [{ kind: "before", minutes: 60 }],
       description: "Reminders: -PT90S",
     });
-    expect(only("x.csv", row("2027-01-15T09:15:00+99:99", ""))).toMatchObject({
+    expect(
+      Files.only("x.csv", row("2027-01-15T09:15:00+99:99", "")),
+    ).toMatchObject({
       due: null,
       description: "Due: 2027-01-15T09:15:00+99:99",
     });
   });
 
   it("move times from the time zone they name", () => {
-    const task = only(
+    const task = Files.only(
       "x.csv",
       "Title,List Name,Due Date,Timezone\nT,Home,2027-03-04 15:00,Europe/Berlin\n",
     );
@@ -175,7 +186,7 @@ describe("CSV tables", () => {
   });
 
   it("find parents by title, and put their sub-tasks with them", () => {
-    const archive = read(
+    const archive = Files.read(
       "export.csv",
       [
         "Task ID,Completed At,Name,Section/Column,Assignee,Due Date,Tags,Notes,Projects,Parent task",
@@ -183,7 +194,7 @@ describe("CSV tables", () => {
         "12,2027-02-01,Book a band,,,,,,,Plan the party",
       ].join("\n"),
     );
-    expect(outline(archive)).toStrictEqual([
+    expect(Files.outline(archive)).toStrictEqual([
       "Summer / Soon: Plan the party",
       "Summer / Soon: > Book a band",
     ]);
@@ -258,8 +269,8 @@ describe("a Trello board", () => {
   };
 
   it("keeps its lists, cards, checklists, and comments, but nothing archived", () => {
-    const archive = read("export.json", JSON.stringify(board));
-    expect(outline(archive)).toStrictEqual([
+    const archive = Files.read("export.json", JSON.stringify(board));
+    expect(Files.outline(archive)).toStrictEqual([
       "Boat / -: Stray",
       "Boat / Doing: Paint",
       "Boat / Doing: > Buy",
@@ -288,7 +299,7 @@ describe("a Trello board", () => {
 
 describe("Google Tasks", () => {
   it("keeps each list, sub-tasks, and the day whatever the time zone", () => {
-    const archive = read(
+    const archive = Files.read(
       "Takeout/Tasks/Tasks.json",
       JSON.stringify({
         kind: "tasks#taskLists",
@@ -316,7 +327,7 @@ describe("Google Tasks", () => {
         ],
       }),
     );
-    expect(outline(archive)).toStrictEqual([
+    expect(Files.outline(archive)).toStrictEqual([
       "Errands / -: > Stamps",
       "Errands / -: Post office",
     ]);
@@ -330,9 +341,9 @@ describe("Google Tasks", () => {
 
 describe("iCalendar to-dos", () => {
   it("keep their text, labels, priority, and state", () => {
-    const task = only(
+    const task = Files.only(
       "reminders.ics",
-      todo(
+      Files.todo(
         "UID:1",
         'DUE;TZID="Home: x":20270304T090000',
         "DESCRIPTION:Line one\\nline two\\, and a lo",
@@ -365,9 +376,9 @@ describe("iCalendar to-dos", () => {
   });
 
   it("move times from their own time zone, and keep the days they leave out", () => {
-    const task = only(
+    const task = Files.only(
       "x.ics",
-      todo(
+      Files.todo(
         "DTSTART;TZID=Europe/Berlin:20270301T080000",
         "DUE;TZID=/example.org/Europe/Berlin:20270304T150000",
         "RRULE:FREQ=WEEKLY;BYDAY=TH",
@@ -395,27 +406,33 @@ describe("iCalendar to-dos", () => {
   });
 
   it("say when a rule names a weekday that is another one here", () => {
-    const task = only(
+    const task = Files.only(
       "x.ics",
-      todo("DUE;TZID=Asia/Tokyo:20270305T080000", "RRULE:FREQ=WEEKLY;BYDAY=FR"),
+      Files.todo(
+        "DUE;TZID=Asia/Tokyo:20270305T080000",
+        "RRULE:FREQ=WEEKLY;BYDAY=FR",
+      ),
     );
     expect(task).toMatchObject({
       due: { date: "2027-03-04", time: "18:00", recurrence: null },
       description: "Repeats: FREQ=WEEKLY;BYDAY=FR\nTime zone: Asia/Tokyo",
     });
-    const utc = todo("DUE:20270305T020000Z", "RRULE:FREQ=WEEKLY;BYDAY=FR");
-    expect(only("x.ics", utc)).toMatchObject({
+    const utc = Files.todo(
+      "DUE:20270305T020000Z",
+      "RRULE:FREQ=WEEKLY;BYDAY=FR",
+    );
+    expect(Files.only("x.ics", utc)).toMatchObject({
       due: { date: "2027-03-04", time: "21:00", recurrence: null },
       description: "Repeats: FREQ=WEEKLY;BYDAY=FR\nTime zone: UTC",
     });
-    const long = todo(`DUE;TZID=${"a".repeat(100_000)}:20270305T020000`);
-    expect(only("x.ics", long).due?.time).toBe("02:00");
+    const long = Files.todo(`DUE;TZID=${"a".repeat(100_000)}:20270305T020000`);
+    expect(Files.only("x.ics", long).due?.time).toBe("02:00");
   });
 
   it("say when they start at the same time of day in another time zone", () => {
-    const task = only(
+    const task = Files.only(
       "x.ics",
-      todo(
+      Files.todo(
         "DTSTART;TZID=Europe/Berlin:20270304T090000",
         "DUE;TZID=America/New_York:20270304T090000",
       ),
@@ -442,11 +459,11 @@ describe("iCalendar to-dos", () => {
       "END:VTODO",
       "END:VCALENDAR",
     ].join("\n");
-    expect(outline(read("x.ics", source))).toStrictEqual([
+    expect(Files.outline(Files.read("x.ics", source))).toStrictEqual([
       "x / -: Plan",
       "x / -: > Invite",
     ]);
-    expect(readForeign("x.ics", source, CONTEXT).skipped).toBe(1);
+    expect(ForeignReader.read("x.ics", source, CONTEXT).skipped).toBe(1);
   });
 
   it.each([
@@ -458,9 +475,9 @@ describe("iCalendar to-dos", () => {
     ["FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=4", "every mar 4"],
     ["RRULE:FREQ=DAILY;UNTIL=20270401", "every day"],
   ])("repeat as before: %s", (rule, phrase) => {
-    const task = only(
+    const task = Files.only(
       "x.ics",
-      todo("DUE;VALUE=DATE:20270304", `RRULE:${rule}`),
+      Files.todo("DUE;VALUE=DATE:20270304", `RRULE:${rule}`),
     );
     expect(task.due?.text.startsWith(phrase)).toBe(true);
     expect(task.description).toBe("");
@@ -479,9 +496,15 @@ describe("iCalendar to-dos", () => {
   ])(
     "say so in the description when Waymark cannot repeat that way: %s",
     (rule) => {
-      const task = only("x.ics", todo("DUE:20270304T250000Z", `RRULE:${rule}`));
+      const task = Files.only(
+        "x.ics",
+        Files.todo("DUE:20270304T250000Z", `RRULE:${rule}`),
+      );
       expect(task.due).toBeNull();
-      const dated = only("x.ics", todo("DUE:20270304", `RRULE:${rule}`));
+      const dated = Files.only(
+        "x.ics",
+        Files.todo("DUE:20270304", `RRULE:${rule}`),
+      );
       expect(dated).toMatchObject({
         description: `Repeats: ${rule}`,
         due: { date: "2027-03-04", recurrence: null },
@@ -490,7 +513,7 @@ describe("iCalendar to-dos", () => {
   );
 
   it("need to be there", () => {
-    expect(() => read("x.ics", "BEGIN:VCALENDAR\nEND:VCALENDAR")).toThrow(
+    expect(() => Files.read("x.ics", "BEGIN:VCALENDAR\nEND:VCALENDAR")).toThrow(
       "no to-dos",
     );
   });
@@ -500,7 +523,7 @@ describe("what does not fit", () => {
   it("is made to: deep or circular sub-tasks, long titles, and empty ones", () => {
     const line = (id: number, parent: number | string, title = "T"): string =>
       `${title},${String(id)},${String(parent)}`;
-    const archive = read(
+    const archive = Files.read(
       "x.csv",
       [
         "Title,taskId,parentId",
@@ -512,20 +535,20 @@ describe("what does not fit", () => {
       ].join("\n"),
     );
     expect(
-      outline(archive).map((text) => text.split(">").length - 1),
+      Files.outline(archive).map((text) => text.split(">").length - 1),
     ).toStrictEqual([0, 1, 2, 3, 4, 4, 4, 0, 0, 0]);
     expect(archive.entities.task[0]?.title).toHaveLength(500);
     expect(archive.entities.task[0]?.description).toHaveLength(600);
-    expect(only("x.ics", todo().replace("SUMMARY:It", "X:y")).title).toBe(
-      "Untitled",
-    );
+    expect(
+      Files.only("x.ics", Files.todo().replace("SUMMARY:It", "X:y")).title,
+    ).toBe("Untitled");
   });
 
   it("goes on in comments when a description is too long", () => {
     const words = Array.from({ length: 6000 }, (_, n) => `n${String(n)}`).join(
       " ",
     );
-    const { entities } = read(
+    const { entities } = Files.read(
       "x.csv",
       `Title,List Name,Notes\nT,Home,${words}\n`,
     );
@@ -544,7 +567,7 @@ describe("what does not fit", () => {
 
   it("is named in the description when a task has more labels than it can hold", () => {
     const names = Array.from({ length: 52 }, (_, n) => `l${String(n)}`);
-    const task = only(
+    const task = Files.only(
       "x.csv",
       `Title,List Name,Tags\nT,Home,"${names.join(",")}"\n`,
     );
@@ -553,6 +576,6 @@ describe("what does not fit", () => {
   });
 
   it.each(["{", "[]", '{"kind":"other"}'])("is turned down: %s", (json) => {
-    expect(() => read("x.json", json)).toThrow("JSON file");
+    expect(() => Files.read("x.json", json)).toThrow("JSON file");
   });
 });

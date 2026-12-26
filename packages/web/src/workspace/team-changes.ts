@@ -3,12 +3,10 @@
 import type { Folder, Project, Team } from "@waymark/core";
 import {
   type ActionContext,
-  base,
+  EntityActions,
   type Command,
-  keyAfterLast,
-  live,
-  membersOf,
-  updateCommand,
+  Lookup,
+  Access,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -44,7 +42,7 @@ export function placesFor(
   // A project shared by itself has its own members, and only a team's owner may take one out.
   const stuck =
     current === null
-      ? membersOf(state, project.id).length > 0
+      ? new Access(state).membersOf(project.id).length > 0
       : !isOwner(state, current);
   const teams = teamsOf(state).filter(
     ({ id }) => mayEdit(state, id) && (id === current || !stuck),
@@ -72,10 +70,10 @@ export function placesFor(
 /** Commands creating a team. */
 export function addTeam(context: ActionContext, name: string): Command[] {
   const value: Team = {
-    ...base(context),
+    ...new EntityActions(context).base(),
     name,
     color: "slate",
-    order: keyAfterLast(live(context.state.team)),
+    order: Lookup.keyAfterLast(Lookup.live(context.state.team)),
     collapsed: false,
   };
   return [
@@ -89,14 +87,14 @@ export function addFolder(
   teamId: string,
   name: string,
 ): Command[] {
-  const siblings = live(context.state.folder).filter(
+  const siblings = Lookup.live(context.state.folder).filter(
     (folder) => folder.teamId === teamId,
   );
   const value: Folder = {
-    ...base(context),
+    ...new EntityActions(context).base(),
     teamId,
     name,
-    order: keyAfterLast(siblings),
+    order: Lookup.keyAfterLast(siblings),
     collapsed: false,
   };
   return [
@@ -123,20 +121,20 @@ export function moveProject(
   );
   return [
     ...children.map((child) =>
-      updateCommand(context, {
+      new EntityActions(context).update({
         kind: "project",
         id: child.id,
         changes: { parentId: project.parentId },
       }),
     ),
-    updateCommand(context, {
+    new EntityActions(context).update({
       kind: "project",
       id: project.id,
       changes: {
         parentId: null,
         teamId,
         folderId,
-        order: keyAfterLast(siblings),
+        order: Lookup.keyAfterLast(siblings),
       },
     }),
   ];
@@ -149,7 +147,7 @@ export function offerToTeam(
   id: string,
   teamId: string | null,
 ): Command[] {
-  return [updateCommand(context, { kind, id, changes: { teamId } })];
+  return [new EntityActions(context).update({ kind, id, changes: { teamId } })];
 }
 
 /** Commands folding or unfolding a team or folder in the sidebar, for the user alone. */
@@ -159,5 +157,7 @@ export function toggleFold(
   id: string,
 ): Command[] {
   const collapsed = context.state[kind].get(id)?.collapsed !== true;
-  return [updateCommand(context, { kind, id, changes: { collapsed } })];
+  return [
+    new EntityActions(context).update({ kind, id, changes: { collapsed } }),
+  ];
 }

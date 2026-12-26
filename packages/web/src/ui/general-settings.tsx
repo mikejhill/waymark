@@ -6,12 +6,7 @@ import {
   Dates,
   type DatePatternProblem,
 } from "@waymark/core";
-import {
-  dateFormatOf,
-  NAMED_DATE_FORMATS,
-  timeZoneOf,
-  type WorkspaceState,
-} from "@waymark/sync";
+import { AccountSettings, type WorkspaceState } from "@waymark/sync";
 import { useId, useMemo, useState, type ReactElement } from "react";
 
 import {
@@ -102,7 +97,8 @@ function DateFormatChoice(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const controller = useController();
-  const format = dateFormatOf(props.state) ?? REGIONAL_FORMAT;
+  const format =
+    new AccountSettings(props.state).dateFormat() ?? REGIONAL_FORMAT;
   const change = (value: DateFormat): void => {
     controller.run(
       setDateFormat(controller.context(), value),
@@ -116,14 +112,14 @@ function DateFormatChoice(props: {
         <select
           value={format instanceof DatePattern ? CUSTOM : format}
           onChange={(event) => {
-            const named = NAMED_DATE_FORMATS.find(
+            const named = AccountSettings.namedDateFormats.find(
               (name) => name === event.target.value,
             );
             // One's own starts as what was chosen before.
             change(named ?? dateTextIn(format).pattern);
           }}
         >
-          {NAMED_DATE_FORMATS.map((name) => (
+          {AccountSettings.namedDateFormats.map((name) => (
             <option key={name} value={name}>
               {dateTextIn(name).weekday(EXAMPLE)}
             </option>
@@ -151,7 +147,7 @@ function TimeZoneChoice(props: {
   readonly state: WorkspaceState;
 }): ReactElement {
   const controller = useController();
-  const zone = timeZoneOf(props.state).name;
+  const zone = new AccountSettings(props.state).timeZone().name;
   const device = deviceTimeZone();
   const zones = useMemo(
     () =>

@@ -9,10 +9,10 @@ import {
 import {
   type ActionContext,
   type Command,
-  isActiveTask,
-  localDate,
+  Planner,
+  ReadingContexts,
   type ProgressSetting,
-  progressSettingOf,
+  AccountSettings,
   type WorkspaceState,
 } from "@waymark/sync";
 
@@ -27,7 +27,9 @@ const FIRST_WEEKLY = 25;
 
 /** The context's date. */
 function todayOf(context: ActionContext): string {
-  return Dates.format(localDate(context.state, context.now));
+  return Dates.format(
+    new ReadingContexts(context.state).localDate(context.now),
+  );
 }
 
 /** Commands changing part of the plan; none when progress was never turned on. */
@@ -35,7 +37,7 @@ function change(
   context: ActionContext,
   edit: (setting: ProgressSetting, today: string) => Partial<ProgressSetting>,
 ): Command[] {
-  const setting = progressSettingOf(context.state);
+  const setting = new AccountSettings(context.state).progress();
   return setting === null
     ? []
     : setSetting(
@@ -47,7 +49,7 @@ function change(
 
 /** Commands turning progress on, with the goals it had before if it had any. */
 export function turnOnProgress(context: ActionContext): Command[] {
-  if (progressSettingOf(context.state) !== null) {
+  if (new AccountSettings(context.state).progress() !== null) {
     return change(context, () => ({ on: true }));
   }
   const first: ProgressSetting = {
@@ -132,7 +134,7 @@ export function projectProgress(
   since: string,
   now: Date,
 ): ProjectProgress[] {
-  const today = Dates.format(localDate(state, now));
+  const today = Dates.format(new ReadingContexts(state).localDate(now));
   const tasks = Map.groupBy(
     [...state.task.values()].filter(
       ({ deletedAt, uncompletable }) => deletedAt === null && !uncompletable,
@@ -146,7 +148,7 @@ export function projectProgress(
     )
     .map((project) => {
       const all = tasks.get(project.id) ?? [];
-      const open = all.filter((task) => isActiveTask(state, task));
+      const open = all.filter((task) => new Planner(state).isActive(task));
       return {
         project,
         done: all.length - open.length,

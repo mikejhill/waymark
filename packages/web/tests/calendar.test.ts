@@ -4,12 +4,11 @@ import { Dates, type PlainDate } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
-  addTask,
+  TaskLineActions,
   calendarDates,
   calendarDays,
   calendarTray,
-  lineContextFor,
-  localDate,
+  ReadingContexts,
   dateTextIn,
   pageTitle,
   resize,
@@ -32,7 +31,7 @@ const INBOX_VIEW: ViewRef = { kind: "builtin", id: "inbox" };
 function having(...lines: readonly string[]): Workspace {
   const ws = new Workspace(new Date(2026, 11, 17, 9));
   for (const line of lines) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   return ws;
 }
@@ -60,7 +59,7 @@ function trayOf(
     viewOf(ws, ref),
     ref,
     ws.state,
-    localDate(ws.state, ws.now),
+    new ReadingContexts(ws.state).localDate(ws.now),
   );
   return {
     overdue: tray.overdue.map((task) => task.title),
@@ -70,7 +69,11 @@ function trayOf(
 
 /** A task's line as the panel shows it. */
 function lineOf(ws: Workspace, title: string): string {
-  return taskLineOf(ws.task(title), ws.state, lineContextFor(ws.state, ws.now));
+  return taskLineOf(
+    ws.task(title),
+    ws.state,
+    new ReadingContexts(ws.state).forLine(ws.now),
+  );
 }
 
 describe("calendar pages", () => {

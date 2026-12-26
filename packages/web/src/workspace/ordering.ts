@@ -7,11 +7,10 @@ import {
   type SavedView,
 } from "@waymark/core";
 import {
-  keyAfterLast,
-  keyBefore,
-  live,
+  Lookup,
+  Placing,
   MAX_PROJECT_DEPTH,
-  updateCommand,
+  EntityActions,
   type ActionContext,
   type Command,
   type WorkspaceState,
@@ -78,12 +77,12 @@ export function projectTree(
 
 /** The user's own labels, in order. */
 export function ownLabels(state: WorkspaceState): Label[] {
-  return inOrder(live(state.label).filter(isPersonal));
+  return inOrder(Lookup.live(state.label).filter(isPersonal));
 }
 
 /** The user's own filters, in order. */
 export function ownFilters(state: WorkspaceState): SavedView[] {
-  return inOrder(live(state.view).filter(isPersonal));
+  return inOrder(Lookup.live(state.view).filter(isPersonal));
 }
 
 /** Where a project hangs; labels and filters hang nowhere. */
@@ -99,7 +98,7 @@ function besides(
   kind: ArrangedKind,
   item: Arranged,
 ): Arranged[] {
-  const all: readonly Arranged[] = live<Arranged>(state[kind]);
+  const all: readonly Arranged[] = Lookup.live<Arranged>(state[kind]);
   return inOrder(
     all.filter(
       (other) =>
@@ -134,7 +133,7 @@ function rearrange(
   beside?: Arranged,
 ): Command {
   if (kind !== "project") {
-    return updateCommand(context, { kind, id, changes: { order } });
+    return new EntityActions(context).update({ kind, id, changes: { order } });
   }
   const place =
     beside !== undefined && "parentId" in beside
@@ -143,7 +142,11 @@ function rearrange(
           ...(isPersonal(beside) ? {} : { folderId: beside.folderId ?? null }),
         }
       : {};
-  return updateCommand(context, { kind, id, changes: { ...place, order } });
+  return new EntityActions(context).update({
+    kind,
+    id,
+    changes: { ...place, order },
+  });
 }
 
 /** How many projects a project is under. */
@@ -200,13 +203,13 @@ function slotFor(
   id: string,
   otherId: string,
   after: boolean,
-): ReturnType<typeof keyBefore<Arranged>> | null {
+): ReturnType<typeof Placing.keyBefore<Arranged>> | null {
   const others = siblings.filter((sibling) => sibling.id !== id);
   const at =
     others.findIndex((sibling) => sibling.id === otherId) + (after ? 1 : 0);
   return siblings.findIndex((sibling) => sibling.id === id) === at
     ? null
-    : keyBefore(others, others[at]?.id ?? null);
+    : Placing.keyBefore(others, others[at]?.id ?? null);
 }
 
 /**
@@ -271,15 +274,15 @@ export function placeInside(
   if (project.parentId === parentId) {
     return [];
   }
-  const siblings = live(context.state.project).filter(
+  const siblings = Lookup.live(context.state.project).filter(
     (other) =>
       other.parentId === parentId && isPersonal(other) && !other.isInbox,
   );
   return [
-    updateCommand(context, {
+    new EntityActions(context).update({
       kind: "project",
       id: project.id,
-      changes: { parentId, order: keyAfterLast(siblings) },
+      changes: { parentId, order: Lookup.keyAfterLast(siblings) },
     }),
   ];
 }

@@ -3,19 +3,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  addProject,
-  addSection,
-  addTask,
-  addView,
+  ProjectActions,
+  TaskActions,
+  TaskLineActions,
+  EntityActions,
   findTasks,
   hashOf,
   resolveView,
-  setArchived,
   takesTasks,
   todayCount,
-  toggleComplete,
   topCount,
-  trash,
   viewOf,
   type ResolvedView,
   type ViewRef,
@@ -33,8 +30,10 @@ function outline(view: ResolvedView): [string | null, string[]][] {
 /** A workspace with tasks spread over dates and projects. */
 function seeded(): Workspace {
   const ws = new Workspace();
-  ws.run(addProject(ws.context(), "Home", null));
-  ws.run(addSection(ws.context(), ws.projectId("Home"), "Garden"));
+  ws.run(new ProjectActions(ws.context()).add("Home", null));
+  ws.run(
+    new ProjectActions(ws.context()).addSection(ws.projectId("Home"), "Garden"),
+  );
   for (const line of [
     "Pay bill yesterday",
     "Call bank p1 today",
@@ -43,7 +42,7 @@ function seeded(): Workspace {
     "Someday idea",
     "Weed beds #Home /Garden @outside",
   ]) {
-    ws.run(addTask(ws.context(), ws.draft(line), NO_DEFAULTS));
+    ws.run(new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS));
   }
   return ws;
 }
@@ -66,7 +65,9 @@ describe("resolveView", () => {
 
   it("leaves the Today group untitled when nothing is overdue", () => {
     const ws = new Workspace();
-    ws.run(addTask(ws.context(), ws.draft("Now today"), NO_DEFAULTS));
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft("Now today"), NO_DEFAULTS),
+    );
     expect(
       outline(resolveView(ws.state, { kind: "builtin", id: "today" }, ws.now)),
     ).toStrictEqual([[null, ["Now"]]]);
@@ -116,9 +117,13 @@ describe("resolveView", () => {
   it("groups a project by section, with sub-tasks under their parents", () => {
     const ws = seeded();
     ws.run(
-      addTask(ws.context(), ws.draft("Buy seeds"), NO_DEFAULTS, {
-        parentId: ws.task("Weed beds").id,
-      }),
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Buy seeds"),
+        NO_DEFAULTS,
+        {
+          parentId: ws.task("Weed beds").id,
+        },
+      ),
     );
     const view = resolveView(
       ws.state,
@@ -158,7 +163,7 @@ describe("resolveView", () => {
 
   it("runs saved and ad hoc queries, one group per comma-separated list", () => {
     const ws = seeded();
-    ws.run(addView(ws.context(), "Urgent", "p1"));
+    ws.run(new EntityActions(ws.context()).addView("Urgent", "p1"));
     const savedId = [...ws.state.view.values()][0]?.id ?? "";
     expect(
       outline(resolveView(ws.state, { kind: "saved", id: savedId }, ws.now)),
@@ -190,8 +195,10 @@ describe("resolveView", () => {
 
   it("leaves completed and trashed tasks out of views and lists trash newest first", () => {
     const ws = seeded();
-    ws.run(toggleComplete(ws.context(), ws.task("Call bank")));
-    ws.run(trash(ws.context(), "task", ws.task("Email boss").id));
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Call bank")));
+    ws.run(
+      new EntityActions(ws.context()).trash("task", ws.task("Email boss").id),
+    );
     const today = resolveView(
       ws.state,
       { kind: "builtin", id: "today" },
@@ -210,7 +217,7 @@ describe("an archived project", () => {
     const ref: ViewRef = { kind: "project", id };
     const before = resolveView(ws.state, ref, ws.now);
     expect(takesTasks(ws.state, ref, before)).toBe(true);
-    ws.run(setArchived(ws.context(), id, true));
+    ws.run(new ProjectActions(ws.context()).setArchived(id, true));
     const after = resolveView(ws.state, ref, ws.now);
     expect(outline(after)).toStrictEqual(outline(before));
     expect(takesTasks(ws.state, ref, after)).toBe(false);
@@ -232,7 +239,9 @@ describe("findTasks", () => {
       "Paint the door",
       "Paint the fence",
     ]) {
-      ws.run(addTask(ws.context(), ws.draft(title), NO_DEFAULTS));
+      ws.run(
+        new TaskLineActions(ws.context()).add(ws.draft(title), NO_DEFAULTS),
+      );
     }
     const titles = (typed: string, limit = 8): string[] =>
       findTasks(ws.state, typed, limit).map((task) => task.title);
