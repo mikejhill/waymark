@@ -1,10 +1,10 @@
 /** @file Email: writes reminders and the daily plan as plain text and sends them to the account's address. */
 
 import {
-  DateText,
-  TimeOfDay,
-  NewsText,
   Dates,
+  DateText,
+  NewsText,
+  TimeOfDay,
   type Notification,
   type Task,
 } from "@waymark/core";
@@ -12,6 +12,7 @@ import { AccountSettings, Planner, type WorkspaceState } from "@waymark/sync";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
+import { Logger } from "../shared/logger.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
 
 /** One plain-text message. */
@@ -27,15 +28,18 @@ export interface MailSender {
   send(mail: Mail): Promise<void>;
 }
 
-/** A task's date and time in words, or an empty string without a date. */
-function dueWords(task: Task): string {
-  if (task.due === null) {
-    return "";
-  }
-  const date = DateText.date(Dates.parse(task.due.date));
-  return task.due.time === null
-    ? date
-    : `${date} at ${TimeOfDay.formatShort(TimeOfDay.parse(task.due.time))}`;
+/** What `MailService` works with. */
+export interface MailServiceDependencies {
+  /** The mail server, or null when the owner set none up. */
+  readonly sender: MailSender | null;
+  /** The users' tasks and settings. */
+  readonly workspace: WorkspaceService;
+  /** The time source. */
+  readonly clock: Clock;
+  /** Where people reach this server, for links; or null to leave links out. */
+  readonly publicUrl: string | null;
+  /** Told why the mail server refused a message. */
+  readonly onError: (message: string) => void;
 }
 
 /** Sends a user's notifications by email when the server and the account are set up for it. */
@@ -46,21 +50,13 @@ export class MailService {
   readonly #publicUrl: string | null;
   readonly #onError: (message: string) => void;
 
-  /**
-   * Create the service.
-   * @param sender - The mail server, or null when the owner set none up.
-   * @param workspace - The users' tasks and settings.
-   * @param clock - The time source.
-   * @param publicUrl - Where people reach this server, for links; or null to leave links out.
-   * @param onError - Told why the mail server refused a message.
-   */
-  constructor(
-    sender: MailSender | null,
-    workspace: WorkspaceService,
-    clock: Clock,
-    publicUrl: string | null,
-    onError: (message: string) => void,
-  ) {
+  constructor({
+    sender,
+    workspace,
+    clock,
+    publicUrl,
+    onError,
+  }: MailServiceDependencies) {
     this.#sender = sender;
     this.#workspace = workspace;
     this.#clock = clock;
@@ -191,7 +187,7 @@ export class MailService {
       await sender.send(mail);
       return true;
     } catch (error: unknown) {
-      this.#onError(error instanceof Error ? error.message : String(error));
+      this.#onError(Logger.textOf(error));
       return false;
     }
   }
@@ -225,7 +221,7 @@ export class MailService {
     if (task === undefined) {
       return "";
     }
-    const due = dueWords(task);
+    const due = MailService.#dueWords(task);
     const project = state.project.get(task.projectId);
     return this.#body(
       [
@@ -254,7 +250,7 @@ export class MailService {
         list(
           "Overdue",
           plan.overdue,
-          (task) => `${task.title} (${dueWords(task)})`,
+          (task) => `${task.title} (${MailService.#dueWords(task)})`,
         ),
         list("Today", plan.today, (task) =>
           task.due?.time === null || task.due === null
@@ -271,5 +267,16 @@ export class MailService {
     const link =
       this.#publicUrl === null ? null : `\nOpen: ${this.#publicUrl}/${path}`;
     return `${[...lines, link].filter((line) => line !== null).join("\n")}\n`;
+  }
+
+  /** A task's date and time in words, or an empty string without a date. */
+  static #dueWords(task: Task): string {
+    if (task.due === null) {
+      return "";
+    }
+    const date = DateText.date(Dates.parse(task.due.date));
+    return task.due.time === null
+      ? date
+      : `${date} at ${TimeOfDay.formatShort(TimeOfDay.parse(task.due.time))}`;
   }
 }

@@ -11,14 +11,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer, get } from "node:https";
-import type { AddressInfo } from "node:net";
 import { hostname, tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { selfSigned } from "../src/tls/certificate.ts";
-import { fingerprint, TlsError, TlsFiles } from "../src/tls/index.ts";
+import { Certificates } from "../src/tls/certificate.ts";
+import { TlsError, TlsFiles } from "../src/tls/index.ts";
+import { Harness } from "./harness.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -61,7 +61,7 @@ describe("the certificate", () => {
     }
     expect(cert.ca).toBe(false);
     expect(cert.verify(cert.publicKey)).toBe(true);
-    expect(fingerprint(pair.cert)).toBe(cert.fingerprint256);
+    expect(TlsFiles.fingerprint(pair.cert)).toBe(cert.fingerprint256);
   });
 
   it("serves a connection that trusts it", async () => {
@@ -72,7 +72,7 @@ describe("the certificate", () => {
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
-    const { port } = server.address() as AddressInfo;
+    const { port } = Harness.addressOf(server);
     const status = await new Promise((resolve, reject) => {
       get({ host: "127.0.0.1", port, ca: cert, agent: false }, (response) => {
         response.resume();
@@ -152,7 +152,7 @@ describe("the certificate", () => {
     writeFileSync(settings.cert, cert);
     writeFileSync(settings.key, "");
     expect(() => files.load()).toThrow("not complete");
-    const other = selfSigned(["localhost"], now);
+    const other = Certificates.selfSigned(["localhost"], now);
     writeFileSync(settings.key, other.key);
     expect(() => files.load()).toThrow("does not belong");
     writeFileSync(settings.key, key);

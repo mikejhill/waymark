@@ -3,12 +3,6 @@
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
 
-/** How many keys to remember, so that made-up ones cannot fill the memory. */
-const MAX_TRACKED = 10_000;
-/** Guesses are forgotten this long after the last one. */
-const FORGET_MS = 60 * 60 * 1000;
-const MAX_WAIT_MS = 15 * 60 * 1000;
-
 /** How many wrong guesses are free, and how long the first wait after them is; each next one doubles. */
 export interface Allowance {
   readonly free: number;
@@ -24,36 +18,14 @@ interface Tally {
   readonly last: number;
 }
 
-/** A length of time in words, rounded up. */
-function inWords(ms: number): string {
-  const seconds = Math.ceil(ms / 1000);
-  if (seconds < 60) {
-    return `${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`;
-  }
-  const minutes = Math.ceil(seconds / 60);
-  return `${String(minutes)} ${minutes === 1 ? "minute" : "minutes"}`;
-}
-
-/**
- * Throw when there is still time to wait.
- * @throws HttpError that says how long.
- */
-export function requireNoWait(
-  ms: number,
-  what: "wrong tries" | "requests" = "wrong tries",
-): void {
-  if (ms > 0) {
-    throw new HttpError(
-      429,
-      "tooManyRequests",
-      `Too many ${what}; try again in ${inWords(ms)}`,
-      Math.ceil(ms / 1000),
-    );
-  }
-}
-
 /** Counts wrong guesses by key and says how long the next one has to wait. */
 export class Attempts {
+  /** How many keys to remember, so that made-up ones cannot fill the memory. */
+  static readonly #maxTracked = 10_000;
+  /** Guesses are forgotten this long after the last one. */
+  static readonly #forgetMs = 60 * 60 * 1000;
+  static readonly #maxWaitMs = 15 * 60 * 1000;
+
   readonly #clock: Clock;
   readonly #allowance: Allowance;
   readonly #tallies = new Map<string, Tally>();
@@ -63,12 +35,30 @@ export class Attempts {
     this.#allowance = allowance;
   }
 
+  /**
+   * Throw when there is still time to wait.
+   * @throws HttpError that says how long.
+   */
+  static requireNoWait(
+    ms: number,
+    what: "wrong tries" | "requests" = "wrong tries",
+  ): void {
+    if (ms > 0) {
+      throw new HttpError(
+        429,
+        "tooManyRequests",
+        `Too many ${what}; try again in ${Attempts.#inWords(ms)}`,
+        Math.ceil(ms / 1000),
+      );
+    }
+  }
+
   /** What is remembered for a key, unless it is too old to count. */
   #tally(key: string): Tally | null {
     const tally = this.#tallies.get(key);
     return tally === undefined ||
       (tally.open === 0 &&
-        this.#clock.now().getTime() - tally.last >= FORGET_MS)
+        this.#clock.now().getTime() - tally.last >= Attempts.#forgetMs)
       ? null
       : tally;
   }
@@ -82,7 +72,10 @@ export class Attempts {
       return 0;
     }
     const now = this.#clock.now().getTime();
-    const wait = Math.min(MAX_WAIT_MS, firstWaitMs * 2 ** (count - free));
+    const wait = Math.min(
+      Attempts.#maxWaitMs,
+      firstWaitMs * 2 ** (count - free),
+    );
     return Math.max(0, (tally.open > 0 ? now : tally.last) + wait - now);
   }
 
@@ -97,7 +90,7 @@ export class Attempts {
     this.#tallies.delete(key);
     this.#tallies.set(key, { wrong, open: open + 1, last });
     const [oldest] = this.#tallies.keys();
-    if (this.#tallies.size > MAX_TRACKED && oldest !== undefined) {
+    if (this.#tallies.size > Attempts.#maxTracked && oldest !== undefined) {
       this.#tallies.delete(oldest);
     }
   }
@@ -133,5 +126,15 @@ export class Attempts {
         this.#tallies.delete(key);
       }
     }
+  }
+
+  /** A length of time in words, rounded up. */
+  static #inWords(ms: number): string {
+    const seconds = Math.ceil(ms / 1000);
+    if (seconds < 60) {
+      return `${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`;
+    }
+    const minutes = Math.ceil(seconds / 60);
+    return `${String(minutes)} ${minutes === 1 ? "minute" : "minutes"}`;
   }
 }

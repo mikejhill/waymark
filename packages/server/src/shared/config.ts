@@ -37,217 +37,235 @@ export interface ServerConfig {
   readonly backups: { readonly dir: string; readonly keep: number };
 }
 
-/** The port for HTTPS, unless another is set. */
-const HTTPS_PORT = 8443;
-
-/** The port for plain HTTP, unless another is set. */
-const PLAIN_PORT = 8080;
-
-/** More names than this make a certificate that some programs refuse for its size. */
-const MAX_NAMES = 100;
-
 /** A configuration value is missing or malformed. */
 export class ConfigError extends AppError {}
 
-/** Read a boolean variable. */
-function readBoolean(
-  name: string,
-  value: string | undefined,
-  fallback: boolean,
-): boolean {
-  if (value === undefined || value === "") {
-    return fallback;
-  }
-  if (value === "true" || value === "1") {
-    return true;
-  }
-  if (value === "false" || value === "0") {
-    return false;
-  }
-  throw new ConfigError(`${name} must be true or false, not "${value}"`);
-}
+/** Reads the configuration from the environment. */
+export class ConfigReader {
+  /** The port for HTTPS, unless another is set. */
+  static readonly #httpsPort = 8443;
+  /** The port for plain HTTP, unless another is set. */
+  static readonly #plainPort = 8080;
+  /** More names than this make a certificate that some programs refuse for its size. */
+  static readonly #maxNames = 100;
 
-/** Read the TCP port, or take the usual one for the way Waymark is served. */
-function readPort(value: string | undefined, usual: number): number {
-  const port = value === undefined || value === "" ? usual : Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new ConfigError(
-      `WAYMARK_PORT must be a port number, not "${value ?? ""}"`,
-    );
-  }
-  return port;
-}
-
-/** Read how many backups to keep. */
-function readKeep(value: string | undefined): number {
-  const keep = value === undefined || value === "" ? 7 : Number(value);
-  if (!Number.isInteger(keep) || keep < 0 || keep > 365) {
-    throw new ConfigError(
-      `WAYMARK_BACKUP_KEEP must be a number from 0 to 365, not "${value ?? ""}"`,
-    );
-  }
-  return keep;
-}
-
-/** Read an optional https or http address, without a trailing slash. */
-function readUrl(name: string, value: string | undefined): string | null {
-  if (value === undefined || value === "") {
-    return null;
-  }
-  if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
-    throw new ConfigError(`${name} must be a web address, not "${value}"`);
-  }
-  return value.replace(/\/$/, "");
-}
-
-/** Read the other names the certificate is for. */
-function readNames(value: string | undefined): string[] {
-  const names = (value ?? "")
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter((name) => name !== "");
-  const wrong = names.find(
-    (name) =>
-      // An address with a zone, such as fe80::1%eth0, means something on one device only.
-      name.includes("%") ||
-      (isIP(name) === 0 && !/^(?:\*\.)?[a-z0-9.-]{1,253}$/.test(name)),
-  );
-  if (wrong !== undefined) {
-    throw new ConfigError(
-      `WAYMARK_TLS_NAMES must be host names or IP addresses with commas between them, not "${wrong}"`,
-    );
-  }
-  if (names.length > MAX_NAMES) {
-    throw new ConfigError(
-      `WAYMARK_TLS_NAMES can hold ${String(MAX_NAMES)} names at most`,
-    );
-  }
-  return names;
-}
-
-/** Read how to serve HTTPS; without a word about it, with a certificate made for the purpose. */
-function readTls(
-  env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
-  dataDir: string,
-): TlsSettings | null {
-  const cert = env["WAYMARK_TLS_CERT"] ?? "";
-  const key = env["WAYMARK_TLS_KEY"] ?? "";
-  const plain = readBoolean(
-    "WAYMARK_PLAIN_HTTP",
-    env["WAYMARK_PLAIN_HTTP"],
-    false,
-  );
-  if ((cert === "") !== (key === "")) {
-    throw new ConfigError(
-      "WAYMARK_TLS_CERT and WAYMARK_TLS_KEY must be set together",
-    );
-  }
-  if (plain && cert !== "") {
-    throw new ConfigError(
-      "WAYMARK_PLAIN_HTTP cannot be true when WAYMARK_TLS_CERT is set",
-    );
-  }
-  if (plain) {
-    return null;
-  }
-  return cert === ""
-    ? {
-        kind: "made",
-        dir: path.join(dataDir, "tls"),
-        names: readNames(env["WAYMARK_TLS_NAMES"]),
-      }
-    : {
-        kind: "files",
-        cert: path.resolve(cwd, cert),
-        key: path.resolve(cwd, key),
-      };
-}
-
-/** Read the mail server and sender, which are set together. */
-function readSmtp(
-  url: string | undefined,
-  from: string | undefined,
-): ServerConfig["smtp"] {
-  if ((url ?? "") === "" && (from ?? "") === "") {
-    return null;
-  }
-  if (url === undefined || !/^smtps?:\/\/./.test(url) || !URL.canParse(url)) {
-    // The address may hold a password, so it is never repeated.
-    throw new ConfigError(
-      "WAYMARK_SMTP_URL must look like smtps://user:password@mail.example.com",
-    );
-  }
-  if (!from?.includes("@")) {
-    throw new ConfigError(
-      "WAYMARK_MAIL_FROM must be the address email comes from",
-    );
-  }
-  return { url, from };
-}
-
-/** Read the mailbox to take tasks from and its addresses, which are set together. */
-function readInbound(
-  url: string | undefined,
-  pattern: string | undefined,
-): ServerConfig["inbound"] {
-  if (`${url ?? ""}${pattern ?? ""}` === "") {
-    return null;
-  }
-  if (url === undefined || !/^imaps?:\/\/./.test(url) || !URL.canParse(url)) {
-    // The address may hold a password, so it is never repeated.
-    throw new ConfigError(
-      "WAYMARK_IMAP_URL must look like imaps://user:password@mail.example.com",
-    );
-  }
-  if (pattern === undefined || !/^[^@*\s]*\*[^@*\s]*@[^@*\s]+$/.test(pattern)) {
-    throw new ConfigError(
-      "WAYMARK_MAIL_IN must be an address with a star where its secret goes, such as tasks+*@example.com",
-    );
-  }
-  return { url, pattern };
-}
-
-/**
- * Decode settings from the environment.
- * @throws ConfigError naming the variable that is wrong.
- */
-export function loadConfig(
-  env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
-): ServerConfig {
-  const webDir = env["WAYMARK_WEB_DIR"];
-  const dataDir = path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data");
-  const backupDir = env["WAYMARK_BACKUP_DIR"] ?? "";
-  const tls = readTls(env, cwd, dataDir);
-  return {
-    dataDir,
-    host: env["WAYMARK_HOST"] ?? "0.0.0.0",
-    port: readPort(env["WAYMARK_PORT"], tls === null ? PLAIN_PORT : HTTPS_PORT),
-    webDir:
-      webDir === undefined || webDir === "" ? null : path.resolve(cwd, webDir),
-    tls,
-    // Where Waymark itself serves HTTPS there is nothing to choose.
-    secureCookies:
-      readBoolean(
-        "WAYMARK_SECURE_COOKIES",
-        env["WAYMARK_SECURE_COOKIES"],
+  /**
+   * Decode settings from the environment.
+   * @throws ConfigError naming the variable that is wrong.
+   */
+  static read(
+    env: Readonly<Record<string, string | undefined>>,
+    cwd: string,
+  ): ServerConfig {
+    const webDir = env["WAYMARK_WEB_DIR"];
+    const dataDir = path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data");
+    const backupDir = env["WAYMARK_BACKUP_DIR"] ?? "";
+    const tls = ConfigReader.#readTls(env, cwd, dataDir);
+    return {
+      dataDir,
+      host: env["WAYMARK_HOST"] ?? "0.0.0.0",
+      port: ConfigReader.#readPort(
+        env["WAYMARK_PORT"],
+        tls === null ? ConfigReader.#plainPort : ConfigReader.#httpsPort,
+      ),
+      webDir:
+        webDir === undefined || webDir === ""
+          ? null
+          : path.resolve(cwd, webDir),
+      tls,
+      // Where Waymark itself serves HTTPS there is nothing to choose.
+      secureCookies:
+        ConfigReader.#readBoolean(
+          "WAYMARK_SECURE_COOKIES",
+          env["WAYMARK_SECURE_COOKIES"],
+          false,
+        ) || tls !== null,
+      behindProxy: ConfigReader.#readBoolean(
+        "WAYMARK_BEHIND_PROXY",
+        env["WAYMARK_BEHIND_PROXY"],
         false,
-      ) || tls !== null,
-    behindProxy: readBoolean(
-      "WAYMARK_BEHIND_PROXY",
-      env["WAYMARK_BEHIND_PROXY"],
+      ),
+      publicUrl: ConfigReader.#readUrl(
+        "WAYMARK_PUBLIC_URL",
+        env["WAYMARK_PUBLIC_URL"],
+      ),
+      smtp: ConfigReader.#readSmtp(
+        env["WAYMARK_SMTP_URL"],
+        env["WAYMARK_MAIL_FROM"],
+      ),
+      inbound: ConfigReader.#readInbound(
+        env["WAYMARK_IMAP_URL"],
+        env["WAYMARK_MAIL_IN"],
+      ),
+      backups: {
+        dir:
+          backupDir === ""
+            ? path.join(dataDir, "backups")
+            : path.resolve(cwd, backupDir),
+        keep: ConfigReader.#readKeep(env["WAYMARK_BACKUP_KEEP"]),
+      },
+    };
+  }
+
+  /** Read a boolean variable. */
+  static #readBoolean(
+    name: string,
+    value: string | undefined,
+    fallback: boolean,
+  ): boolean {
+    if (value === undefined || value === "") {
+      return fallback;
+    }
+    if (value === "true" || value === "1") {
+      return true;
+    }
+    if (value === "false" || value === "0") {
+      return false;
+    }
+    throw new ConfigError(`${name} must be true or false, not "${value}"`);
+  }
+
+  /** Read the TCP port, or take the usual one for the way Waymark is served. */
+  static #readPort(value: string | undefined, usual: number): number {
+    const port = value === undefined || value === "" ? usual : Number(value);
+    if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+      throw new ConfigError(
+        `WAYMARK_PORT must be a port number, not "${value ?? ""}"`,
+      );
+    }
+    return port;
+  }
+
+  /** Read how many backups to keep. */
+  static #readKeep(value: string | undefined): number {
+    const keep = value === undefined || value === "" ? 7 : Number(value);
+    if (!Number.isInteger(keep) || keep < 0 || keep > 365) {
+      throw new ConfigError(
+        `WAYMARK_BACKUP_KEEP must be a number from 0 to 365, not "${value ?? ""}"`,
+      );
+    }
+    return keep;
+  }
+
+  /** Read an optional https or http address, without a trailing slash. */
+  static #readUrl(name: string, value: string | undefined): string | null {
+    if (value === undefined || value === "") {
+      return null;
+    }
+    if (!URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
+      throw new ConfigError(`${name} must be a web address, not "${value}"`);
+    }
+    return value.replace(/\/$/, "");
+  }
+
+  /** Read the other names the certificate is for. */
+  static #readNames(value: string | undefined): string[] {
+    const names = (value ?? "")
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name !== "");
+    const wrong = names.find(
+      (name) =>
+        // An address with a zone, such as fe80::1%eth0, means something on one device only.
+        name.includes("%") ||
+        (isIP(name) === 0 && !/^(?:\*\.)?[a-z0-9.-]{1,253}$/.test(name)),
+    );
+    if (wrong !== undefined) {
+      throw new ConfigError(
+        `WAYMARK_TLS_NAMES must be host names or IP addresses with commas between them, not "${wrong}"`,
+      );
+    }
+    if (names.length > ConfigReader.#maxNames) {
+      throw new ConfigError(
+        `WAYMARK_TLS_NAMES can hold ${String(ConfigReader.#maxNames)} names at most`,
+      );
+    }
+    return names;
+  }
+
+  /** Read how to serve HTTPS; without a word about it, with a certificate made for the purpose. */
+  static #readTls(
+    env: Readonly<Record<string, string | undefined>>,
+    cwd: string,
+    dataDir: string,
+  ): TlsSettings | null {
+    const cert = env["WAYMARK_TLS_CERT"] ?? "";
+    const key = env["WAYMARK_TLS_KEY"] ?? "";
+    const plain = ConfigReader.#readBoolean(
+      "WAYMARK_PLAIN_HTTP",
+      env["WAYMARK_PLAIN_HTTP"],
       false,
-    ),
-    publicUrl: readUrl("WAYMARK_PUBLIC_URL", env["WAYMARK_PUBLIC_URL"]),
-    smtp: readSmtp(env["WAYMARK_SMTP_URL"], env["WAYMARK_MAIL_FROM"]),
-    inbound: readInbound(env["WAYMARK_IMAP_URL"], env["WAYMARK_MAIL_IN"]),
-    backups: {
-      dir:
-        backupDir === ""
-          ? path.join(dataDir, "backups")
-          : path.resolve(cwd, backupDir),
-      keep: readKeep(env["WAYMARK_BACKUP_KEEP"]),
-    },
-  };
+    );
+    if ((cert === "") !== (key === "")) {
+      throw new ConfigError(
+        "WAYMARK_TLS_CERT and WAYMARK_TLS_KEY must be set together",
+      );
+    }
+    if (plain && cert !== "") {
+      throw new ConfigError(
+        "WAYMARK_PLAIN_HTTP cannot be true when WAYMARK_TLS_CERT is set",
+      );
+    }
+    if (plain) {
+      return null;
+    }
+    return cert === ""
+      ? {
+          kind: "made",
+          dir: path.join(dataDir, "tls"),
+          names: ConfigReader.#readNames(env["WAYMARK_TLS_NAMES"]),
+        }
+      : {
+          kind: "files",
+          cert: path.resolve(cwd, cert),
+          key: path.resolve(cwd, key),
+        };
+  }
+
+  /** Read the mail server and sender, which are set together. */
+  static #readSmtp(
+    url: string | undefined,
+    from: string | undefined,
+  ): ServerConfig["smtp"] {
+    if ((url ?? "") === "" && (from ?? "") === "") {
+      return null;
+    }
+    if (url === undefined || !/^smtps?:\/\/./.test(url) || !URL.canParse(url)) {
+      // The address may hold a password, so it is never repeated.
+      throw new ConfigError(
+        "WAYMARK_SMTP_URL must look like smtps://user:password@mail.example.com",
+      );
+    }
+    if (from?.includes("@") !== true) {
+      throw new ConfigError(
+        "WAYMARK_MAIL_FROM must be the address email comes from",
+      );
+    }
+    return { url, from };
+  }
+
+  /** Read the mailbox to take tasks from and its addresses, which are set together. */
+  static #readInbound(
+    url: string | undefined,
+    pattern: string | undefined,
+  ): ServerConfig["inbound"] {
+    if (`${url ?? ""}${pattern ?? ""}` === "") {
+      return null;
+    }
+    if (url === undefined || !/^imaps?:\/\/./.test(url) || !URL.canParse(url)) {
+      // The address may hold a password, so it is never repeated.
+      throw new ConfigError(
+        "WAYMARK_IMAP_URL must look like imaps://user:password@mail.example.com",
+      );
+    }
+    if (
+      pattern === undefined ||
+      !/^[^@*\s]*\*[^@*\s]*@[^@*\s]+$/.test(pattern)
+    ) {
+      throw new ConfigError(
+        "WAYMARK_MAIL_IN must be an address with a star where its secret goes, such as tasks+*@example.com",
+      );
+    }
+    return { url, pattern };
+  }
 }

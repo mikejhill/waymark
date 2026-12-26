@@ -259,8 +259,13 @@ export default defineConfig(
   },
   {
     // Entry files: one statement starts one class
-    files: ["**/src/main.ts", "**/scripts/**/*.{ts,mts}"],
+    files: [
+      "**/src/main.ts",
+      "packages/server/src/{health,reset-password}.ts",
+      "**/scripts/**/*.{ts,mts}",
+    ],
     rules: {
+      "unicorn/no-process-exit": "off",
       "no-restricted-syntax": ["error", ...CLASS_FIRST, ...ONE_START_STATEMENT],
       "no-restricted-properties": "off",
     },
@@ -317,7 +322,7 @@ export default defineConfig(
   {
     // Still to be moved into classes; each stage of the rewrite takes its package out of here
     files: [
-      "packages/{server,web}/{src,tests,e2e}/**/*.{ts,tsx}",
+      "packages/web/{src,tests,e2e}/**/*.{ts,tsx}",
       "packages/web/*.config.ts",
     ],
     rules: {

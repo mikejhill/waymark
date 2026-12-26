@@ -4,19 +4,8 @@ import { randomUUID } from "node:crypto";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
-import { hashSecret, newSecret } from "../shared/secret.ts";
+import { Secrets } from "../shared/secret.ts";
 import type { SqliteStore, TokenRecord } from "../store/index.ts";
-
-/** Marks a secret as Waymark's, so that secret scanners and people recognize it. */
-const PREFIX = "waymark_";
-const MAX_TOKENS = 50;
-const MAX_NAME = 60;
-const MAX_DAYS = 3650;
-/** How long a token works when nobody says. */
-const USUAL_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** How exactly the last use is known; writing it on every request would be waste. */
-const USE_STEP_MS = 60 * 1000;
 
 /** Who a request is from, and what it may do. */
 export interface Bearer {
@@ -24,23 +13,19 @@ export interface Bearer {
   readonly canWrite: boolean;
 }
 
-/** When a token that lasts some days ends, or null for one that goes on. */
-function endAfter(now: Date, days: number | null): string | null {
-  if (days === null) {
-    return null;
-  }
-  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
-    throw new HttpError(
-      400,
-      "badRequest",
-      `A token can last from 1 to ${String(MAX_DAYS)} days`,
-    );
-  }
-  return new Date(now.getTime() + days * DAY_MS).toISOString();
-}
-
 /** Makes, lists, checks, and revokes tokens. */
 export class TokenService {
+  /** Marks a secret as Waymark's, so that secret scanners and people recognize it. */
+  static readonly #prefix = "waymark_";
+  static readonly #maxTokens = 50;
+  static readonly #maxName = 60;
+  static readonly #maxDays = 3650;
+  /** How long a token works when nobody says. */
+  static readonly #usualDays = 90;
+  static readonly #dayMs = 24 * 60 * 60 * 1000;
+  /** How exactly the last use is known; writing it on every request would be waste. */
+  static readonly #useStepMs = 60 * 1000;
+
   readonly #store: SqliteStore;
   readonly #clock: Clock;
 
@@ -51,7 +36,7 @@ export class TokenService {
 
   /** A user's tokens, without their secrets, oldest first. */
   list(userId: string): TokenRecord[] {
-    return this.#store.tokens(userId);
+    return this.#store.tokens.of(userId);
   }
 
   /**
@@ -66,20 +51,20 @@ export class TokenService {
     userId: string,
     name: string,
     access: string,
-    days: number | null = USUAL_DAYS,
+    days: number | null = TokenService.#usualDays,
   ): string {
     const cleanName = name.trim();
-    if (cleanName === "" || cleanName.length > MAX_NAME) {
+    if (cleanName === "" || cleanName.length > TokenService.#maxName) {
       throw new HttpError(
         400,
         "badRequest",
-        `Name the token in up to ${String(MAX_NAME)} characters`,
+        `Name the token in up to ${String(TokenService.#maxName)} characters`,
       );
     }
     if (access !== "read" && access !== "write") {
       throw new HttpError(400, "badRequest", "Access is read or write");
     }
-    if (this.list(userId).length >= MAX_TOKENS) {
+    if (this.list(userId).length >= TokenService.#maxTokens) {
       throw new HttpError(
         409,
         "conflict",
@@ -87,9 +72,9 @@ export class TokenService {
       );
     }
     const now = this.#clock.now();
-    const expiresAt = endAfter(now, days);
-    const secret = `${PREFIX}${newSecret()}`;
-    this.#store.insertToken(userId, hashSecret(secret), {
+    const expiresAt = TokenService.#endAfter(now, days);
+    const secret = `${TokenService.#prefix}${Secrets.create()}`;
+    this.#store.tokens.insert(userId, Secrets.hash(secret), {
       id: randomUUID(),
       name: cleanName,
       access,
@@ -102,7 +87,7 @@ export class TokenService {
 
   /** Stop a token from working. */
   revoke(userId: string, id: string): void {
-    this.#store.deleteToken(userId, id);
+    this.#store.tokens.delete(userId, id);
   }
 
   /**
@@ -113,7 +98,7 @@ export class TokenService {
     const [scheme = "", secret = ""] = (header ?? "").split(" ");
     const found =
       scheme.toLowerCase() === "bearer"
-        ? this.#store.findToken(hashSecret(secret))
+        ? this.#store.tokens.find(Secrets.hash(secret))
         : null;
     if (found === null) {
       throw new HttpError(
@@ -134,10 +119,25 @@ export class TokenService {
     const last = token.lastUsedAt;
     if (
       last === null ||
-      now.getTime() - new Date(last).getTime() >= USE_STEP_MS
+      now.getTime() - new Date(last).getTime() >= TokenService.#useStepMs
     ) {
-      this.#store.setTokenUsed(token.id, now.toISOString());
+      this.#store.tokens.setUsed(token.id, now.toISOString());
     }
     return { userId, canWrite: token.access === "write" };
+  }
+
+  /** When a token that lasts some days ends, or null for one that goes on. */
+  static #endAfter(now: Date, days: number | null): string | null {
+    if (days === null) {
+      return null;
+    }
+    if (!Number.isInteger(days) || days < 1 || days > TokenService.#maxDays) {
+      throw new HttpError(
+        400,
+        "badRequest",
+        `A token can last from 1 to ${String(TokenService.#maxDays)} days`,
+      );
+    }
+    return new Date(now.getTime() + days * TokenService.#dayMs).toISOString();
   }
 }

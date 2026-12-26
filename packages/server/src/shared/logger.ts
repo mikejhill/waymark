@@ -19,6 +19,16 @@ export class Logger {
     this.#now = now;
   }
 
+  /** What an error says, for a log event. */
+  static textOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  /** Write an event about something that went wrong. */
+  failed(message: string, error: unknown): void {
+    this.log("error", message, { error: Logger.textOf(error) });
+  }
+
   /** Write one event. */
   log(
     level: LogLevel,

@@ -7,101 +7,43 @@ import path from "node:path";
 import type { Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
-import { harness, send, sessionCookie, signedIn } from "./harness.ts";
-
-const T = "2026-12-17T09:00:00.000Z";
-
-/** A task with defaults, in the given project. */
-function task(
-  projectId: string,
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    id: "t1",
-    title: "Buy milk",
-    description: "",
-    projectId,
-    sectionId: null,
-    parentId: null,
-    order: "V",
-    priority: 4,
-    labels: [],
-    due: null,
-    deadline: null,
-    durationMinutes: null,
-    uncompletable: false,
-    completedAt: null,
-    completionCount: 0,
-    collapsed: false,
-    createdAt: T,
-    updatedAt: T,
-    deletedAt: null,
-    ...overrides,
-  };
-}
-
-/** Read a JSON response as a loose record for assertions. */
-async function json(response: Response): Promise<Record<string, unknown>> {
-  const value: unknown = await response.json();
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/** The Inbox id from a fresh workspace. */
-async function inboxId(
-  h: ReturnType<typeof harness>,
-  cookie: string,
-): Promise<string> {
-  const body = await json(
-    await send(h, "GET", "/api/sync/changes?since=0", undefined, cookie),
-  );
-  const changes = body["changes"] as {
-    kind: string;
-    id: string;
-    entity: { isInbox?: boolean };
-  }[];
-  return changes.find((change) => change.entity.isInbox === true)?.id ?? "";
-}
-
-/** The query part that says a device has seen a revision of this server. */
-function seen(h: ReturnType<typeof harness>, rev: number): string {
-  return `since=${String(rev)}&epoch=${h.workspace.epoch()}`;
-}
+import { Harness } from "./harness.ts";
 
 describe("setup and sign-in", () => {
   it("reports health", async () => {
-    const response = await send(harness(), "GET", "/api/health");
-    expect(await json(response)).toStrictEqual({
+    const response = await Harness.open().send("GET", "/api/health");
+    expect(await Requests.json(response)).toStrictEqual({
       status: "ok",
       version: "test",
     });
   });
 
   it("asks for setup on a new server, then creates the owner and an Inbox", async () => {
-    const h = harness();
-    expect(await json(await send(h, "GET", "/api/session"))).toStrictEqual({
+    const h = Harness.open();
+    expect(
+      await Requests.json(await h.send("GET", "/api/session")),
+    ).toStrictEqual({
       setupRequired: true,
       resetsByEmail: false,
       user: null,
       expiresAt: null,
     });
-    const cookie = await signedIn(h);
+    const cookie = await h.signIn();
     expect(cookie).toMatch(/^waymark_session=/);
-    const session = await json(
-      await send(h, "GET", "/api/session", undefined, cookie),
+    const session = await Requests.json(
+      await h.send("GET", "/api/session", undefined, cookie),
     );
     expect(session).toMatchObject({
       setupRequired: false,
       user: { name: "Mika" },
     });
-    expect(await inboxId(h, cookie)).not.toBe("");
+    expect(await Requests.inboxId(h, cookie)).not.toBe("");
   });
 
   it("refuses a second setup", async () => {
-    const h = harness();
-    await signedIn(h);
-    const response = await send(h, "POST", "/api/setup", {
+    const h = Harness.open();
+    await h.signIn();
+    const response = await h.send("POST", "/api/setup", {
       name: "Eve",
       password: "another long one",
     });
@@ -114,13 +56,13 @@ describe("setup and sign-in", () => {
     [{ name: "Mika" }, 400],
     [{ name: 3, password: "long enough pass" }, 400],
   ])("rejects setup details %j", async (body, status) => {
-    expect((await send(harness(), "POST", "/api/setup", body)).status).toBe(
+    expect((await Harness.open().send("POST", "/api/setup", body)).status).toBe(
       status,
     );
   });
 
   it("rejects a body that is not JSON", async () => {
-    const h = harness();
+    const h = Harness.open();
     const response = await h.app.request("/api/setup", {
       method: "POST",
       headers: { "x-waymark-client": "test" },
@@ -130,41 +72,41 @@ describe("setup and sign-in", () => {
   });
 
   it("signs in with the right password and refuses the wrong one", async () => {
-    const h = harness();
-    await signedIn(h);
-    const wrong = await send(h, "POST", "/api/sign-in", {
+    const h = Harness.open();
+    await h.signIn();
+    const wrong = await h.send("POST", "/api/sign-in", {
       name: "mika",
       password: "wrong password!",
     });
     expect(wrong.status).toBe(401);
-    const right = await send(h, "POST", "/api/sign-in", {
+    const right = await h.send("POST", "/api/sign-in", {
       name: "mika",
       password: "correct horse battery",
     });
     expect(right.status).toBe(200);
-    expect(sessionCookie(right)).toMatch(/^waymark_session=/);
+    expect(Harness.cookieOf(right)).toMatch(/^waymark_session=/);
   });
 
   it("makes each try after five wrong ones wait", async () => {
-    const h = harness();
-    await signedIn(h);
+    const h = Harness.open();
+    await h.signIn();
     for (let attempt = 0; attempt < 5; attempt++) {
-      await send(h, "POST", "/api/sign-in", {
+      await h.send("POST", "/api/sign-in", {
         name: "Mika",
         password: "nope nope nope",
       });
     }
-    const blocked = await send(h, "POST", "/api/sign-in", {
+    const blocked = await h.send("POST", "/api/sign-in", {
       name: "Mika",
       password: "correct horse battery",
     });
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).toBe("30");
-    expect(JSON.stringify(await json(blocked))).toContain(
+    expect(JSON.stringify(await Requests.json(blocked))).toContain(
       "try again in 30 seconds",
     );
     h.clock.advance(30 * 1000);
-    const allowed = await send(h, "POST", "/api/sign-in", {
+    const allowed = await h.send("POST", "/api/sign-in", {
       name: "Mika",
       password: "correct horse battery",
     });
@@ -172,8 +114,8 @@ describe("setup and sign-in", () => {
   });
 
   it("does not let a made-up forwarding header start the count again", async () => {
-    const h = harness();
-    await signedIn(h);
+    const h = Harness.open();
+    await h.signIn();
     const attempt = async (forwarded: string): Promise<Response> =>
       Promise.resolve(
         h.app.request("/api/sign-in", {
@@ -201,25 +143,25 @@ describe("setup and sign-in", () => {
   });
 
   it("signs out and forgets the session", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    await send(h, "POST", "/api/sign-out", {}, cookie);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    await h.send("POST", "/api/sign-out", {}, cookie);
     expect(
-      (await send(h, "GET", "/api/sync/changes", undefined, cookie)).status,
+      (await h.send("GET", "/api/sync/changes", undefined, cookie)).status,
     ).toBe(401);
   });
 
   it("expires sessions after 30 days", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     h.clock.advance(31 * 24 * 60 * 60 * 1000);
     expect(
-      (await send(h, "GET", "/api/sync/changes", undefined, cookie)).status,
+      (await h.send("GET", "/api/sync/changes", undefined, cookie)).status,
     ).toBe(401);
   });
 
   it("requires the client header on writes", async () => {
-    const h = harness();
+    const h = Harness.open();
     const response = await h.app.request("/api/setup", {
       method: "POST",
       body: "{}",
@@ -228,31 +170,30 @@ describe("setup and sign-in", () => {
   });
 
   it("answers unknown API routes with 404", async () => {
-    expect((await send(harness(), "GET", "/api/nope")).status).toBe(404);
+    expect((await Harness.open().send("GET", "/api/nope")).status).toBe(404);
   });
 });
 
 describe("sync", () => {
   it("applies commands and returns the changes since the client's revision", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
-    const response = await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
+    const response = await h.send(
       "POST",
-      `/api/sync/commands?${seen(h, 1)}`,
+      `/api/sync/commands?${Requests.seen(h, 1)}`,
       {
         commands: [
           {
             id: "c1",
             type: "put",
-            target: { kind: "task", value: task(inbox) },
+            target: { kind: "task", value: Requests.task(inbox) },
           },
         ],
       },
       cookie,
     );
-    const body = await json(response);
+    const body = await Requests.json(response);
     expect(body["results"]).toStrictEqual([
       { id: "c1", status: "applied", error: null },
     ]);
@@ -263,12 +204,11 @@ describe("sync", () => {
   });
 
   it("reports rejected commands without failing the batch", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
-    const body = await json(
-      await send(
-        h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
+    const body = await Requests.json(
+      await h.send(
         "POST",
         "/api/sync/commands",
         {
@@ -276,12 +216,12 @@ describe("sync", () => {
             {
               id: "bad",
               type: "put",
-              target: { kind: "task", value: task("missing") },
+              target: { kind: "task", value: Requests.task("missing") },
             },
             {
               id: "good",
               type: "put",
-              target: { kind: "task", value: task(inbox) },
+              target: { kind: "task", value: Requests.task(inbox) },
             },
           ],
         },
@@ -301,17 +241,26 @@ describe("sync", () => {
   });
 
   it("treats a retried command as already applied", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
     const batch = {
       commands: [
-        { id: "c1", type: "put", target: { kind: "task", value: task(inbox) } },
+        {
+          id: "c1",
+          type: "put",
+          target: { kind: "task", value: Requests.task(inbox) },
+        },
       ],
     };
-    await send(h, "POST", "/api/sync/commands", batch, cookie);
-    const retry = await json(
-      await send(h, "POST", `/api/sync/commands?${seen(h, 2)}`, batch, cookie),
+    await h.send("POST", "/api/sync/commands", batch, cookie);
+    const retry = await Requests.json(
+      await h.send(
+        "POST",
+        `/api/sync/commands?${Requests.seen(h, 2)}`,
+        batch,
+        cookie,
+      ),
     );
     expect(retry).toMatchObject({
       rev: 2,
@@ -321,45 +270,43 @@ describe("sync", () => {
   });
 
   it("rejects malformed batches with the failing index", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const response = await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const response = await h.send(
       "POST",
       "/api/sync/commands",
       { commands: [{ type: "boom" }] },
       cookie,
     );
     expect(response.status).toBe(400);
-    expect(JSON.stringify(await json(response))).toContain(
+    expect(JSON.stringify(await Requests.json(response))).toContain(
       "Command 0 is invalid",
     );
     expect(
-      (await send(h, "POST", "/api/sync/commands", { nope: 1 }, cookie)).status,
+      (await h.send("POST", "/api/sync/commands", { nope: 1 }, cookie)).status,
     ).toBe(400);
     expect(
-      (await send(h, "GET", "/api/sync/changes?since=-1", undefined, cookie))
+      (await h.send("GET", "/api/sync/changes?since=-1", undefined, cookie))
         .status,
     ).toBe(400);
   });
 
   it("tells a client ahead of the server to reload everything", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const body = await json(
-      await send(h, "GET", "/api/sync/changes?since=99", undefined, cookie),
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const body = await Requests.json(
+      await h.send("GET", "/api/sync/changes?since=99", undefined, cookie),
     );
     expect(body).toMatchObject({ rev: 1, reset: true });
     expect(body["changes"]).toHaveLength(1);
   });
 
   it("tells a client of another epoch to reload everything", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     const since = async (epoch: string): Promise<Record<string, unknown>> =>
-      json(
-        await send(
-          h,
+      Requests.json(
+        await h.send(
           "GET",
           `/api/sync/changes?since=1&epoch=${epoch}`,
           undefined,
@@ -376,9 +323,9 @@ describe("sync", () => {
   });
 
   it("refuses to go on for a tab whose account is not the one signed in", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const userId = h.store.userIds()[0] ?? "";
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const userId = h.store.users.ids()[0] ?? "";
     const as = async (id: string): Promise<number> =>
       (
         await h.app.request("/api/sync/changes?since=0", {
@@ -390,37 +337,38 @@ describe("sync", () => {
   });
 
   it("applies nothing from a device that last saw another epoch", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const value = task(await inboxId(h, cookie));
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const value = Requests.task(await Requests.inboxId(h, cookie));
     const body = {
       commands: [{ id: "c1", type: "put", target: { kind: "task", value } }],
     };
     const post = async (query: string): Promise<Record<string, unknown>> =>
-      json(await send(h, "POST", `/api/sync/commands?${query}`, body, cookie));
+      Requests.json(
+        await h.send("POST", `/api/sync/commands?${query}`, body, cookie),
+      );
     expect(await post("since=1&epoch=old")).toMatchObject({
       results: [],
       reset: true,
       rev: 1,
     });
-    expect(await post(seen(h, 1))).toMatchObject({
+    expect(await post(Requests.seen(h, 1))).toMatchObject({
       results: [{ id: "c1", status: "applied" }],
       rev: 2,
     });
   });
 
   it("rejects an invalid command without holding up the others", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
     const put = (id: string, changes: Record<string, unknown>): unknown => ({
       id,
       type: "put",
-      target: { kind: "task", value: task(inbox, { ...changes, id }) },
+      target: { kind: "task", value: Requests.task(inbox, { ...changes, id }) },
     });
-    const body = await json(
-      await send(
-        h,
+    const body = await Requests.json(
+      await h.send(
         "POST",
         "/api/sync/commands",
         { commands: [put("a", { deadline: "2026-02-30" }), put("b", {})] },
@@ -434,16 +382,16 @@ describe("sync", () => {
   });
 
   it("keeps what an earlier version stored, without what is invalid", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const userId = h.store.userIds()[0] ?? "";
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const userId = h.store.users.ids()[0] ?? "";
     const due = {
       date: "2026-02-30",
       time: "09:00",
       recurrence: null,
       text: "",
     };
-    const value = task(await inboxId(h, cookie), {
+    const value = Requests.task(await Requests.inboxId(h, cookie), {
       deadline: "2026-02-30",
       reminders: [
         { kind: "at", due },
@@ -454,7 +402,11 @@ describe("sync", () => {
       ["t1", JSON.stringify(value)],
       ["t2", "not JSON"],
     ] as const) {
-      h.store.putEntity(userId, { kind: "task", id, rev: 1, data }, T);
+      h.store.entities.put(
+        userId,
+        { kind: "task", id, rev: 1, data },
+        Requests.t,
+      );
     }
     h.workspace.invalidate();
     expect([...h.workspace.state(userId).task.values()]).toMatchObject([
@@ -468,8 +420,8 @@ describe("sync", () => {
   });
 
   it("tells a page from before an update to reload, and keeps its changes out", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     const response = await h.app.request("/api/sync/changes?since=0", {
       headers: { cookie, "x-waymark-client": "web" },
     });
@@ -477,11 +429,10 @@ describe("sync", () => {
   });
 
   it("does not apply changes from a device that has not seen this run of revisions", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const body = await json(
-      await send(
-        h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const body = await Requests.json(
+      await h.send(
         "POST",
         "/api/sync/commands?since=3",
         {
@@ -489,7 +440,7 @@ describe("sync", () => {
             {
               id: "a",
               type: "put",
-              target: { kind: "task", value: task("x") },
+              target: { kind: "task", value: Requests.task("x") },
             },
           ],
         },
@@ -500,11 +451,10 @@ describe("sync", () => {
   });
 
   it("returns tombstones for purged entities", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
-    await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
@@ -512,18 +462,17 @@ describe("sync", () => {
           {
             id: "c1",
             type: "put",
-            target: { kind: "task", value: task(inbox) },
+            target: { kind: "task", value: Requests.task(inbox) },
           },
           { id: "c2", type: "purge", kind: "task", entityId: "t1" },
         ],
       },
       cookie,
     );
-    const body = await json(
-      await send(
-        h,
+    const body = await Requests.json(
+      await h.send(
         "GET",
-        `/api/sync/changes?${seen(h, 2)}`,
+        `/api/sync/changes?${Requests.seen(h, 2)}`,
         undefined,
         cookie,
       ),
@@ -534,9 +483,9 @@ describe("sync", () => {
   });
 
   it("forgets changes and removals after a year, and lets devices from before start afresh", async () => {
-    const h = harness();
-    await signedIn(h);
-    const userId = h.store.userIds()[0] ?? "";
+    const h = Harness.open();
+    await h.signIn();
+    const userId = h.store.users.ids()[0] ?? "";
     const at = h.clock.now().toISOString();
     const label = (id: string): Command => ({
       id: `add ${id}`,
@@ -579,23 +528,22 @@ describe("sync", () => {
     expect(idsSince(0)).toStrictEqual([false, "kept"]);
 
     h.clock.advance(364 * 24 * 60 * 60 * 1000);
-    expect(h.workspace.forgetOldChanges()).toBe(0);
+    expect(h.workspace.upkeep.forgetOldChanges()).toBe(0);
     h.workspace.apply(userId, [label("recent")]);
     h.clock.advance(2 * 24 * 60 * 60 * 1000);
-    expect(h.workspace.forgetOldChanges()).toBe(4);
-    expect(h.store.findCommand(userId, "purge")).toBeNull();
-    expect(h.store.findCommand(userId, "add recent")).not.toBeNull();
+    expect(h.workspace.upkeep.forgetOldChanges()).toBe(4);
+    expect(h.store.commands.find(userId, "purge")).toBeNull();
+    expect(h.store.commands.find(userId, "add recent")).not.toBeNull();
     expect(idsSince(early)).toStrictEqual([true, "kept", "recent"]);
     expect(idsSince(late)).toStrictEqual([false, "recent"]);
-    expect(h.workspace.forgetOldChanges()).toBe(0);
+    expect(h.workspace.upkeep.forgetOldChanges()).toBe(0);
   });
 
   it("purges trash older than 30 days", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
-    await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
@@ -603,34 +551,39 @@ describe("sync", () => {
           {
             id: "c1",
             type: "put",
-            target: { kind: "task", value: task(inbox) },
+            target: { kind: "task", value: Requests.task(inbox) },
           },
           {
             id: "c2",
             type: "put",
             target: {
               kind: "task",
-              value: task(inbox, { id: "t2", parentId: "t1" }),
+              value: Requests.task(inbox, { id: "t2", parentId: "t1" }),
             },
           },
-          { id: "c3", type: "delete", at: T, kind: "task", entityId: "t1" },
+          {
+            id: "c3",
+            type: "delete",
+            at: Requests.t,
+            kind: "task",
+            entityId: "t1",
+          },
         ],
       },
       cookie,
     );
-    const userId = h.store.userIds()[0] ?? "";
-    expect(h.workspace.purgeExpiredTrash()).toBe(0);
+    const userId = h.store.users.ids()[0] ?? "";
+    expect(h.workspace.upkeep.purgeExpiredTrash()).toBe(0);
     h.clock.advance(31 * 24 * 60 * 60 * 1000);
-    expect(h.workspace.purgeExpiredTrash()).toBe(1);
+    expect(h.workspace.upkeep.purgeExpiredTrash()).toBe(1);
     expect(h.workspace.state(userId).task.size).toBe(0);
   });
 
   it("reloads state from storage after the cache is dropped", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
-    await send(
-      h,
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
@@ -638,13 +591,13 @@ describe("sync", () => {
           {
             id: "c1",
             type: "put",
-            target: { kind: "task", value: task(inbox) },
+            target: { kind: "task", value: Requests.task(inbox) },
           },
         ],
       },
       cookie,
     );
-    const userId = h.store.userIds()[0] ?? "";
+    const userId = h.store.users.ids()[0] ?? "";
     h.workspace.invalidate();
     expect(h.workspace.state(userId).task.get("t1")?.title).toBe("Buy milk");
   });
@@ -657,7 +610,7 @@ describe("web app", () => {
       path.join(dir, "index.html"),
       "<!doctype html><title>Waymark</title>",
     );
-    const h = harness(dir);
+    const h = Harness.open({ webDir: dir });
     const page = await h.app.request("/today");
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("<title>Waymark</title>");
@@ -669,118 +622,195 @@ describe("web app", () => {
   });
 });
 
-/** A comment on task t1 with defaults. */
-function comment(
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    id: "k1",
-    taskId: "t1",
-    projectId: null,
-    body: "Call first",
-    attachments: [],
-    createdAt: T,
-    updatedAt: T,
-    deletedAt: null,
-    ...overrides,
-  };
+/** A file on its way to the server. */
+interface Upload {
+  readonly name: string;
+  readonly type: string;
+  readonly bytes: Uint8Array;
 }
 
-/** Upload bytes as a file and return the response. */
-async function upload(
-  h: ReturnType<typeof harness>,
-  cookie: string,
-  name: string,
-  type: string,
-  bytes: Uint8Array,
-): Promise<Response> {
-  return h.app.request("/api/files", {
-    method: "POST",
-    headers: {
-      "x-waymark-client": "test",
-      "x-file-name": encodeURIComponent(name),
-      "content-type": type,
-      cookie,
-    },
-    body: bytes,
-  });
+/** Makes what these tests send, and reads what comes back. */
+class Requests {
+  static readonly t = "2026-12-17T09:00:00.000Z";
+
+  /** A task with defaults, in the given project. */
+  static task(
+    projectId: string,
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      id: "t1",
+      title: "Buy milk",
+      description: "",
+      projectId,
+      sectionId: null,
+      parentId: null,
+      order: "V",
+      priority: 4,
+      labels: [],
+      due: null,
+      deadline: null,
+      durationMinutes: null,
+      uncompletable: false,
+      completedAt: null,
+      completionCount: 0,
+      collapsed: false,
+      createdAt: Requests.t,
+      updatedAt: Requests.t,
+      deletedAt: null,
+      ...overrides,
+    };
+  }
+
+  /** Read a JSON response as a loose record for assertions. */
+  static async json(response: Response): Promise<Record<string, unknown>> {
+    return Harness.json<Record<string, unknown>>(response);
+  }
+
+  /** The Inbox id from a fresh workspace. */
+  static async inboxId(h: Harness, cookie: string): Promise<string> {
+    const { changes } = await Harness.json<{
+      changes: {
+        kind: string;
+        id: string;
+        entity: { isInbox?: boolean };
+      }[];
+    }>(await h.send("GET", "/api/sync/changes?since=0", undefined, cookie));
+    return changes.find((change) => change.entity.isInbox === true)?.id ?? "";
+  }
+
+  /** The query part that says a device has seen a revision of this server. */
+  static seen(h: Harness, rev: number): string {
+    return `since=${String(rev)}&epoch=${h.workspace.epoch()}`;
+  }
+
+  /** A comment on task t1 with defaults. */
+  static comment(
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      id: "k1",
+      taskId: "t1",
+      projectId: null,
+      body: "Call first",
+      attachments: [],
+      createdAt: Requests.t,
+      updatedAt: Requests.t,
+      deletedAt: null,
+      ...overrides,
+    };
+  }
+
+  /** Upload bytes as a file and return the response. */
+  static async upload(
+    h: Harness,
+    cookie: string,
+    { name, type, bytes }: Upload,
+  ): Promise<Response> {
+    return h.app.request("/api/files", {
+      method: "POST",
+      headers: {
+        "x-waymark-client": "test",
+        "x-file-name": encodeURIComponent(name),
+        "content-type": type,
+        cookie,
+      },
+      body: bytes,
+    });
+  }
 }
 
 describe("comments and files", () => {
   it("keeps comments with their task through trash, restore, and purge", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
     const put = (id: string, kind: string, value: unknown): unknown => ({
       id,
       type: "put",
       target: { kind, value },
     });
-    const body = await json(
-      await send(
-        h,
+    const body = await Requests.json(
+      await h.send(
         "POST",
         "/api/sync/commands",
         {
           commands: [
-            put("c1", "task", task(inbox)),
-            put("c2", "comment", comment()),
-            put("c3", "comment", comment({ id: "k2", taskId: "missing" })),
+            put("c1", "task", Requests.task(inbox)),
+            put("c2", "comment", Requests.comment()),
+            put(
+              "c3",
+              "comment",
+              Requests.comment({ id: "k2", taskId: "missing" }),
+            ),
             put(
               "c6",
               "comment",
-              comment({ id: "k5", taskId: null, projectId: inbox }),
+              Requests.comment({ id: "k5", taskId: null, projectId: inbox }),
             ),
           ],
         },
         cookie,
       ),
     );
-    expect(
-      (body["results"] as { status: string }[]).map((r) => r.status),
-    ).toStrictEqual(["applied", "applied", "rejected", "applied"]);
+    expect(body["results"]).toMatchObject([
+      { status: "applied" },
+      { status: "applied" },
+      { status: "rejected" },
+      { status: "applied" },
+    ]);
     for (const invalid of [
-      comment({ id: "k3", body: " " }),
-      comment({ id: "k4", projectId: inbox }),
+      Requests.comment({ id: "k3", body: " " }),
+      Requests.comment({ id: "k4", projectId: inbox }),
     ]) {
-      const refused = await send(
-        h,
+      const refused = await h.send(
         "POST",
         "/api/sync/commands",
         { commands: [put("c9", "comment", invalid)] },
         cookie,
       );
-      expect(await json(refused)).toMatchObject({
+      expect(await Requests.json(refused)).toMatchObject({
         results: [{ id: "c9", status: "rejected" }],
       });
     }
-    const userId = h.store.userIds()[0] ?? "";
-    await send(
-      h,
+    const userId = h.store.users.ids()[0] ?? "";
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
         commands: [
-          { id: "d1", type: "delete", at: T, kind: "task", entityId: "t1" },
+          {
+            id: "d1",
+            type: "delete",
+            at: Requests.t,
+            kind: "task",
+            entityId: "t1",
+          },
         ],
       },
       cookie,
     );
-    expect(h.workspace.state(userId).comment.get("k1")?.deletedAt).toBe(T);
-    await send(
-      h,
+    expect(h.workspace.state(userId).comment.get("k1")?.deletedAt).toBe(
+      Requests.t,
+    );
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
         commands: [
-          { id: "d2", type: "restore", at: T, kind: "task", entityId: "t1" },
+          {
+            id: "d2",
+            type: "restore",
+            at: Requests.t,
+            kind: "task",
+            entityId: "t1",
+          },
         ],
       },
       cookie,
     );
     expect(h.workspace.state(userId).comment.get("k1")?.deletedAt).toBeNull();
-    await send(
-      h,
+    await h.send(
       "POST",
       "/api/sync/commands",
       { commands: [{ id: "d3", type: "purge", kind: "task", entityId: "t1" }] },
@@ -790,19 +820,17 @@ describe("comments and files", () => {
   });
 
   it("stores a file and serves it only to its owner, safely", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const response = await upload(
-      h,
-      cookie,
-      "plan ü.png",
-      "image/png",
-      new Uint8Array([1, 2, 3]),
-    );
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const response = await Requests.upload(h, cookie, {
+      name: "plan ü.png",
+      type: "image/png",
+      bytes: new Uint8Array([1, 2, 3]),
+    });
     expect(response.status).toBe(200);
-    const { attachment } = (await response.json()) as {
+    const { attachment } = await Harness.json<{
       attachment: { id: string; name: string; type: string; size: number };
-    };
+    }>(response);
     expect(attachment).toMatchObject({
       name: "plan ü.png",
       type: "image/png",
@@ -818,15 +846,13 @@ describe("comments and files", () => {
     expect(new Uint8Array(await image.arrayBuffer())).toStrictEqual(
       new Uint8Array([1, 2, 3]),
     );
-    const page = await upload(
-      h,
-      cookie,
-      "a/b.html",
-      "text/html",
-      new Uint8Array([60]),
-    );
+    const page = await Requests.upload(h, cookie, {
+      name: "a/b.html",
+      type: "text/html",
+      bytes: new Uint8Array([60]),
+    });
     const pageId = (
-      (await page.json()) as { attachment: { id: string; name: string } }
+      await Harness.json<{ attachment: { id: string; name: string } }>(page)
     ).attachment;
     expect(pageId.name).toBe("ab.html");
     const served = await h.app.request(`/api/files/${pageId.id}`, {
@@ -849,13 +875,25 @@ describe("comments and files", () => {
   });
 
   it("refuses empty, unnamed, and badly named uploads", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
+    const h = Harness.open();
+    const cookie = await h.signIn();
     expect(
-      (await upload(h, cookie, "a.txt", "text/plain", new Uint8Array())).status,
+      (
+        await Requests.upload(h, cookie, {
+          name: "a.txt",
+          type: "text/plain",
+          bytes: new Uint8Array(),
+        })
+      ).status,
     ).toBe(400);
     expect(
-      (await upload(h, cookie, "", "text/plain", new Uint8Array([1]))).status,
+      (
+        await Requests.upload(h, cookie, {
+          name: "",
+          type: "text/plain",
+          bytes: new Uint8Array([1]),
+        })
+      ).status,
     ).toBe(400);
     const bad = await h.app.request("/api/files", {
       method: "POST",
@@ -867,26 +905,38 @@ describe("comments and files", () => {
       body: new Uint8Array([1]),
     });
     expect(bad.status).toBe(400);
-    const odd = await upload(h, cookie, "x", "not a type", new Uint8Array([1]));
+    const odd = await Requests.upload(h, cookie, {
+      name: "x",
+      type: "not a type",
+      bytes: new Uint8Array([1]),
+    });
     expect(
-      ((await odd.json()) as { attachment: { type: string } }).attachment.type,
+      (await Harness.json<{ attachment: { type: string } }>(odd)).attachment
+        .type,
     ).toBe("application/octet-stream");
   });
 
   it("removes files no comment points at after a day", async () => {
-    const h = harness();
-    const cookie = await signedIn(h);
-    const inbox = await inboxId(h, cookie);
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    const inbox = await Requests.inboxId(h, cookie);
     const kept = (
-      (await (
-        await upload(h, cookie, "kept.txt", "text/plain", new Uint8Array([1]))
-      ).json()) as {
+      await Harness.json<{
         attachment: { id: string; name: string; type: string; size: number };
-      }
+      }>(
+        await Requests.upload(h, cookie, {
+          name: "kept.txt",
+          type: "text/plain",
+          bytes: new Uint8Array([1]),
+        }),
+      )
     ).attachment;
-    await upload(h, cookie, "dropped.txt", "text/plain", new Uint8Array([2]));
-    await send(
-      h,
+    await Requests.upload(h, cookie, {
+      name: "dropped.txt",
+      type: "text/plain",
+      bytes: new Uint8Array([2]),
+    });
+    await h.send(
       "POST",
       "/api/sync/commands",
       {
@@ -896,7 +946,7 @@ describe("comments and files", () => {
             type: "put",
             target: {
               kind: "comment",
-              value: comment({
+              value: Requests.comment({
                 taskId: null,
                 projectId: inbox,
                 body: "",
@@ -908,8 +958,8 @@ describe("comments and files", () => {
       },
       cookie,
     );
-    const userId = h.store.userIds()[0] ?? "";
-    const inUse = h.workspace.filesInUse();
+    const userId = h.store.users.ids()[0] ?? "";
+    const inUse = h.workspace.attachments.idsInUse();
     expect(await h.files.removeUnused(inUse)).toBe(0);
     h.clock.advance(25 * 60 * 60 * 1000);
     expect(await h.files.removeUnused(inUse)).toBe(1);

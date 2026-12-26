@@ -10,16 +10,6 @@ import {
 
 import { HttpError } from "../shared/errors.ts";
 
-const KEY_LENGTH = 32;
-/** The second recommended option of RFC 9106, for when 2 GiB of memory for each hash is too much. */
-const COST = { memory: 65_536, passes: 3, parallelism: 4 } as const;
-/** How every hash made now begins; any other is made again at the next sign-in. */
-const CURRENT = `argon2id$${String(COST.memory)}$${String(COST.passes)}$${String(COST.parallelism)}$`;
-
-/** How many hashes are worked out at once, and how many can wait, so that a flood cannot take the server. */
-const AT_ONCE = 2;
-const CAN_WAIT = 40;
-
 /** Lets a few pieces of slow work run at a time and turns more away once too many wait. */
 export class WorkQueue {
   readonly #atOnce: number;
@@ -64,60 +54,80 @@ export class WorkQueue {
   }
 }
 
-/** Promise wrapper for `crypto.argon2`. */
-async function argon2id(parameters: Argon2Parameters): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    argon2("argon2id", parameters, (error, key) => {
-      if (error === null) {
-        resolve(key);
-      } else {
-        reject(error);
-      }
+/** Derives keys from passwords, slowly on purpose. */
+class KeyDerivation {
+  static readonly #keyLength = 32;
+
+  /** What a password hashes to with Argon2id. */
+  static async argon2(
+    password: string,
+    nonce: Buffer,
+    cost: { memory: number; passes: number; parallelism: number },
+  ): Promise<Buffer> {
+    return KeyDerivation.#argon2id({
+      // The same letters can be typed as different code points on another keyboard.
+      message: password.normalize("NFC"),
+      nonce,
+      tagLength: KeyDerivation.#keyLength,
+      ...cost,
     });
-  });
-}
+  }
 
-/** What a password hashes to with Argon2id. */
-async function argon2Key(
-  password: string,
-  nonce: Buffer,
-  cost: { memory: number; passes: number; parallelism: number },
-): Promise<Buffer> {
-  return argon2id({
-    // The same letters can be typed as different code points on another keyboard.
-    message: password.normalize("NFC"),
-    nonce,
-    tagLength: KEY_LENGTH,
-    ...cost,
-  });
-}
+  /** What a password hashes to with scrypt, as before Waymark 1.7. */
+  static async scrypt(
+    password: string,
+    salt: Buffer,
+    [cost, blockSize, parallelization]: readonly [number, number, number],
+  ): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      scrypt(
+        password,
+        salt,
+        KeyDerivation.#keyLength,
+        { cost, blockSize, parallelization, maxmem: 128 * 1024 * 1024 },
+        (error, key) => {
+          if (error === null) {
+            resolve(key);
+          } else {
+            reject(error);
+          }
+        },
+      );
+    });
+  }
 
-/** What a password hashes to with scrypt, as before Waymark 1.7. */
-async function scryptKey(
-  password: string,
-  salt: Buffer,
-  [cost, blockSize, parallelization]: readonly [number, number, number],
-): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(
-      password,
-      salt,
-      KEY_LENGTH,
-      { cost, blockSize, parallelization, maxmem: 128 * 1024 * 1024 },
-      (error, key) => {
+  /** Promise wrapper for `crypto.argon2`. */
+  static async #argon2id(parameters: Argon2Parameters): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      argon2("argon2id", parameters, (error, key) => {
         if (error === null) {
           resolve(key);
         } else {
           reject(error);
         }
-      },
-    );
-  });
+      });
+    });
+  }
 }
 
 /** Hashes and checks passwords, a few at a time. */
 export class PasswordHasher {
-  readonly #queue = new WorkQueue(AT_ONCE, CAN_WAIT);
+  /** The second recommended option of RFC 9106, for when 2 GiB of memory for each hash is too much. */
+  static readonly #cost = {
+    memory: 65_536,
+    passes: 3,
+    parallelism: 4,
+  } as const;
+  /** How every hash made now begins; any other is made again at the next sign-in. */
+  static readonly #current = `argon2id$${String(PasswordHasher.#cost.memory)}$${String(PasswordHasher.#cost.passes)}$${String(PasswordHasher.#cost.parallelism)}$`;
+  /** How many hashes are worked out at once, and how many can wait, so that a flood cannot take the server. */
+  static readonly #atOnce = 2;
+  static readonly #canWait = 40;
+
+  readonly #queue = new WorkQueue(
+    PasswordHasher.#atOnce,
+    PasswordHasher.#canWait,
+  );
   /** The hash of a password nobody has, for a name nobody has. */
   #nobody: Promise<string> | null = null;
 
@@ -125,9 +135,9 @@ export class PasswordHasher {
   async hash(password: string): Promise<string> {
     const salt = randomBytes(16);
     const key = await this.#queue.run(async () =>
-      argon2Key(password, salt, COST),
+      KeyDerivation.argon2(password, salt, PasswordHasher.#cost),
     );
-    return `${CURRENT}${salt.toString("base64url")}$${key.toString("base64url")}`;
+    return `${PasswordHasher.#current}${salt.toString("base64url")}$${key.toString("base64url")}`;
   }
 
   /**
@@ -146,12 +156,12 @@ export class PasswordHasher {
     const expected = Buffer.from(hash, "base64url");
     const actual = await this.#queue.run(async () =>
       scheme === "argon2id"
-        ? argon2Key(password, nonce, {
+        ? KeyDerivation.argon2(password, nonce, {
             memory: cost[0],
             passes: cost[1],
             parallelism: cost[2],
           })
-        : scryptKey(password, nonce, cost),
+        : KeyDerivation.scrypt(password, nonce, cost),
     );
     return (
       actual.length === expected.length &&
@@ -161,8 +171,8 @@ export class PasswordHasher {
   }
 
   /** Whether a stored hash was made in an older way than hashes are now. */
-  isOutdated(stored: string): boolean {
-    return !stored.startsWith(CURRENT);
+  static isOutdated(stored: string): boolean {
+    return !stored.startsWith(PasswordHasher.#current);
   }
 
   /** Work out the stand-in hash once; a failure is not kept. */

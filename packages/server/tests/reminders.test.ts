@@ -5,13 +5,11 @@ import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it, vi } from "vitest";
 
 import { ReminderService } from "../src/reminders/index.ts";
-import { harness, signedIn, type Harness } from "./harness.ts";
+import { Harness, Ids } from "./harness.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-
-let counter = 0;
 
 /** A harness with a signed-in owner in New York, where it is 4am on Thursday, December 17. */
 class Desk {
@@ -20,13 +18,13 @@ class Desk {
 
   private constructor(h: Harness) {
     this.h = h;
-    this.userId = h.store.userIds()[0] ?? "";
+    this.userId = h.store.users.ids()[0] ?? "";
   }
 
   /** Sign in, set the time zone, and run the first check. */
   static async open(): Promise<Desk> {
-    const h = harness();
-    await signedIn(h);
+    const h = Harness.open();
+    await h.signIn();
     const desk = new Desk(h);
     desk.set("timeZone", "America/New_York");
     h.reminders.check();
@@ -50,7 +48,7 @@ class Desk {
   /** Change a setting. */
   set(id: "timeZone" | "autoReminder", value: string): void {
     this.apply({
-      id: `c${String(++counter)}`,
+      id: Ids.next(),
       type: "put",
       target: { kind: "setting", value: { ...this.#base(), id, value } },
     });
@@ -66,7 +64,7 @@ class Desk {
       projects: [],
       sections: new Map(),
     });
-    const id = `t${String(++counter)}`;
+    const id = Ids.next();
     const value: Task = {
       ...this.#base(),
       id,
@@ -89,7 +87,7 @@ class Desk {
       collapsed: false,
     };
     this.apply({
-      id: `c${String(++counter)}`,
+      id: Ids.next(),
       type: "put",
       target: { kind: "task", value },
     });
@@ -99,7 +97,7 @@ class Desk {
   /** Change the only notification. */
   change(changes: { readAt?: string; snoozedUntil?: string }): void {
     this.apply({
-      id: `c${String(++counter)}`,
+      id: Ids.next(),
       type: "update",
       at: this.h.clock.now().toISOString(),
       target: { kind: "notification", id: this.notes()[0]?.id ?? "", changes },
@@ -186,7 +184,12 @@ describe("reminders coming due", () => {
     const { store, workspace, clock } = desk.h;
     clock.advance(6 * HOUR);
     expect(
-      new ReminderService(store, workspace, clock, () => undefined).check(),
+      new ReminderService({
+        store,
+        workspace,
+        clock,
+        deliver: () => undefined,
+      }).check(),
     ).toBe(1);
   });
 });
@@ -235,7 +238,7 @@ describe("snooze and cleanup", () => {
   it("still notifies everyone else when one account cannot be read", async () => {
     const desk = await Desk.open();
     desk.add("Call mom today at 9am");
-    desk.h.store.insertUser({
+    desk.h.store.users.insert({
       id: "000",
       name: "Robin",
       passwordHash: "x",

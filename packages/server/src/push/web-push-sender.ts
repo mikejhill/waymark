@@ -4,11 +4,7 @@ import { Agent } from "node:https";
 
 import { generateVAPIDKeys, sendNotification } from "web-push";
 
-import {
-  namesPrivateAddress,
-  outOfBounds,
-  publicLookup,
-} from "../shared/public-address.ts";
+import { PublicAddresses } from "../shared/public-address.ts";
 import type {
   PushSender,
   PushSubscription,
@@ -16,26 +12,18 @@ import type {
   VapidKeys,
 } from "./push-service.ts";
 
-/** A reminder is of no use hours late, so push services may drop it after this. */
-const TTL_SECONDS = 4 * 60 * 60;
-
-const TIMEOUT_MS = 10_000;
-
-/** Any name can be registered as a push service, so it may not lead into the server's network. */
-const PUBLIC_ONLY = new Agent({ lookup: publicLookup });
-
-/** The HTTP status a push service answered with, or null when it did not answer. */
-function statusOf(error: unknown): number | null {
-  return typeof error === "object" &&
-    error !== null &&
-    "statusCode" in error &&
-    typeof error.statusCode === "number"
-    ? error.statusCode
-    : null;
-}
-
 /** The real sender. */
 export class WebPushSender implements PushSender {
+  /** A reminder is of no use hours late, so push services may drop it after this. */
+  static readonly #ttlSeconds = 4 * 60 * 60;
+  static readonly #timeoutMs = 10_000;
+  /** Any name can be registered as a push service, so it may not lead into the server's network. */
+  static readonly #publicOnly = new Agent({
+    lookup: (hostname, options, callback) => {
+      PublicAddresses.lookup(hostname, options, callback);
+    },
+  });
+
   readonly #contact: string;
 
   /**
@@ -59,20 +47,20 @@ export class WebPushSender implements PushSender {
   ): Promise<SendOutcome> {
     const { endpoint, p256dh, auth } = subscription;
     try {
-      if (namesPrivateAddress(new URL(endpoint))) {
-        throw outOfBounds();
+      if (PublicAddresses.isNamedPrivate(new URL(endpoint))) {
+        throw PublicAddresses.outOfBounds();
       }
       await sendNotification({ endpoint, keys: { p256dh, auth } }, message, {
-        TTL: TTL_SECONDS,
-        timeout: TIMEOUT_MS,
-        agent: PUBLIC_ONLY,
+        TTL: WebPushSender.#ttlSeconds,
+        timeout: WebPushSender.#timeoutMs,
+        agent: WebPushSender.#publicOnly,
         urgency: "high",
         contentEncoding: "aes128gcm",
         vapidDetails: { subject: this.#contact, ...keys },
       });
       return "sent";
     } catch (error: unknown) {
-      const status = statusOf(error);
+      const status = WebPushSender.#statusOf(error);
       if (status === 404 || status === 410) {
         return "gone";
       }
@@ -83,5 +71,15 @@ export class WebPushSender implements PushSender {
         { cause: error },
       );
     }
+  }
+
+  /** The HTTP status a push service answered with, or null when it did not answer. */
+  static #statusOf(error: unknown): number | null {
+    return typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+      ? error.statusCode
+      : null;
   }
 }

@@ -10,11 +10,6 @@ import type {
   MailVisitor,
 } from "./mailbox.ts";
 
-const TIMEOUT_MS = 30_000;
-
-/** Of larger messages, only the headers are read. */
-const MAX_BYTES = 35 * 1024 * 1024;
-
 /** A wanted message before it is read. */
 interface Found {
   readonly uid: number;
@@ -23,6 +18,10 @@ interface Found {
 
 /** The real mailbox. It connects for each visit, so a lost connection heals itself. */
 export class ImapMailbox implements Mailbox {
+  static readonly #timeoutMs = 30_000;
+  /** Of larger messages, only the headers are read. */
+  static readonly #maxBytes = 35 * 1024 * 1024;
+
   readonly #url: URL;
 
   /**
@@ -49,9 +48,9 @@ export class ImapMailbox implements Mailbox {
         pass: decodeURIComponent(password),
       },
       logger: false,
-      connectionTimeout: TIMEOUT_MS,
-      greetingTimeout: TIMEOUT_MS,
-      socketTimeout: TIMEOUT_MS,
+      connectionTimeout: ImapMailbox.#timeoutMs,
+      greetingTimeout: ImapMailbox.#timeoutMs,
+      socketTimeout: ImapMailbox.#timeoutMs,
     });
     // A dropped connection also fails the call that was waiting, which reports it.
     client.on("error", () => undefined);
@@ -115,7 +114,7 @@ export class ImapMailbox implements Mailbox {
     client: ImapFlow,
     { uid, size }: Found,
   ): Promise<MailMessage | null> {
-    const isCut = size > MAX_BYTES;
+    const isCut = size > ImapMailbox.#maxBytes;
     const message = await client.fetchOne(
       String(uid),
       isCut ? { headers: true } : { source: true },

@@ -7,4 +7,9 @@ export interface Clock {
 }
 
 /** The real clock. */
-export const systemClock: Clock = { now: () => new Date() };
+export class SystemClock implements Clock {
+  /** The current instant. */
+  now(): Date {
+    return new Date();
+  }
+}

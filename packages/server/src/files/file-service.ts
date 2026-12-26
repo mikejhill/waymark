@@ -12,30 +12,33 @@ import type { BlobStore } from "./blob-store.ts";
 /** The largest file one upload may carry. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-/** Files no comment points at are removed once they are this old. */
-const UNUSED_GRACE_MS = 24 * 60 * 60 * 1000;
-
-const MEDIA_TYPE = /^[\w.+-]+\/[\w.+-]+$/;
-
 /** A file read back: its details and bytes. */
 export interface StoredFile {
   readonly file: FileRecord;
   readonly bytes: Uint8Array;
 }
 
+/** What `FileService` works with. */
+export interface FileServiceDependencies {
+  /** Where file details are recorded. */
+  readonly store: SqliteStore;
+  /** Where the bytes are kept. */
+  readonly blobs: BlobStore;
+  /** The time source. */
+  readonly clock: Clock;
+}
+
 /** Keeps each user's attached files. */
 export class FileService {
+  /** Files no comment points at are removed once they are this old. */
+  static readonly #unusedGraceMs = 24 * 60 * 60 * 1000;
+  static readonly #mediaType = /^[\w.+-]+\/[\w.+-]+$/;
+
   readonly #store: SqliteStore;
   readonly #blobs: BlobStore;
   readonly #clock: Clock;
 
-  /**
-   * Create the service.
-   * @param store - Where file details are recorded.
-   * @param blobs - Where the bytes are kept.
-   * @param clock - The time source.
-   */
-  constructor(store: SqliteStore, blobs: BlobStore, clock: Clock) {
+  constructor({ store, blobs, clock }: FileServiceDependencies) {
     this.#store = store;
     this.#blobs = blobs;
     this.#clock = clock;
@@ -70,20 +73,19 @@ export class FileService {
       id: randomUUID(),
       userId,
       name: cleanName,
-      type: MEDIA_TYPE.test(type)
+      type: FileService.#mediaType.test(type)
         ? type.toLowerCase()
         : "application/octet-stream",
       size: bytes.byteLength,
       createdAt: this.#clock.now().toISOString(),
     };
     await this.#blobs.write(file.id, bytes);
-    this.#store.insertFile(file);
+    this.#store.files.insert(file);
     return { id: file.id, name: file.name, type: file.type, size: file.size };
   }
 
   /**
-   * Read a file the user stored, or one a comment they can see points at.
-   * @param visible - The file ids the user's comments point at.
+   * Read a file the user stored, or one that `visible`, the files of the comments they can see, has.
    * @throws HttpError when the user has no such file.
    */
   async open(
@@ -91,7 +93,7 @@ export class FileService {
     id: string,
     visible: ReadonlySet<string> = new Set(),
   ): Promise<StoredFile> {
-    const file = this.#store.findFile(id);
+    const file = this.#store.files.find(id);
     const allowed = file?.userId === userId || visible.has(id);
     const bytes =
       file === null || !allowed ? null : await this.#blobs.read(file.id);
@@ -107,27 +109,27 @@ export class FileService {
     id: string,
     visible: ReadonlySet<string>,
   ): Promise<Uint8Array | null> {
-    const file = this.#store.findFile(id);
+    const file = this.#store.files.find(id);
     const allowed = file?.userId === userId || visible.has(id);
     // Only files the server stored are read: an id in a comment is whatever was sent.
     return file !== null && allowed ? this.#blobs.read(file.id) : null;
   }
 
   /**
-   * Remove the files of a user who is being removed.
-   * @param inUse - Files other people's comments still point at; these pass to `heirId`.
+   * Remove the files of a user who is being removed. Those `inUse`, in other people's comments,
+   * pass to `heirId`.
    */
   async removeAll(
     userId: string,
     inUse: ReadonlySet<string>,
     heirId: string,
   ): Promise<void> {
-    for (const id of this.#store.fileIds(userId)) {
+    for (const id of this.#store.files.ids(userId)) {
       if (inUse.has(id)) {
-        this.#store.setFileUser(id, heirId);
+        this.#store.files.setUser(id, heirId);
       } else {
         await this.#blobs.remove(id);
-        this.#store.deleteFile(id);
+        this.#store.files.delete(id);
       }
     }
   }
@@ -135,7 +137,7 @@ export class FileService {
   /** Remove files just stored, whose comment could not be kept. */
   async discard(files: readonly Attachment[]): Promise<void> {
     for (const { id } of files) {
-      this.#store.deleteFile(id);
+      this.#store.files.delete(id);
       await this.#blobs.remove(id);
     }
   }
@@ -146,14 +148,14 @@ export class FileService {
    */
   async removeUnused(inUse: ReadonlySet<string>): Promise<number> {
     const cutoff = new Date(
-      this.#clock.now().getTime() - UNUSED_GRACE_MS,
+      this.#clock.now().getTime() - FileService.#unusedGraceMs,
     ).toISOString();
-    const unused = this.#store
-      .filesBefore(cutoff)
+    const unused = this.#store.files
+      .before(cutoff)
       .filter((file) => !inUse.has(file.id));
     // All records go before the first wait, so no comment can point at a file on its way out.
     for (const file of unused) {
-      this.#store.deleteFile(file.id);
+      this.#store.files.delete(file.id);
     }
     for (const file of unused) {
       await this.#blobs.remove(file.id);

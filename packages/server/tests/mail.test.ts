@@ -5,111 +5,113 @@ import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import { MailService, SmtpSender, type Mail } from "../src/mail/index.ts";
-import { harness, send, signedIn, type Harness } from "./harness.ts";
+import { Harness, Ids } from "./harness.ts";
 import { SmtpSink } from "./smtp-sink.ts";
 
-const AT = "2026-12-17T09:00:00.000Z";
-const BASE = { createdAt: AT, updatedAt: AT, deletedAt: null };
-const ADDRESS = "mika@example.com";
-
-let counter = 0;
-
-/** Apply one entity as the owner. */
-function put(
-  h: Harness,
-  target: Extract<Command, { type: "put" }>["target"],
-): void {
-  const id = `m${String(++counter)}`;
-  h.workspace.apply(h.store.userIds()[0] ?? "", [{ id, type: "put", target }]);
-}
-
-/** Change a setting. */
-function set(h: Harness, id: "email" | "dailyPlan", value: string): void {
-  put(h, { kind: "setting", value: { ...BASE, id, value } });
-}
-
-/** Add a task due on a date, with an optional time. */
-function addTask(
-  h: Harness,
-  id: string,
-  title: string,
-  date: string,
-  time: string | null = null,
-): void {
-  const state = h.workspace.state(h.store.userIds()[0] ?? "");
-  const value: Task = {
-    ...BASE,
-    id,
-    title,
-    description: "",
-    projectId: WorkspaceStates.inboxOf(state)?.id ?? "",
-    sectionId: null,
-    parentId: null,
-    order: "V",
-    priority: 4,
-    labels: [],
-    due: { date, time, recurrence: null, text: "" },
-    deadline: null,
-    durationMinutes: null,
-    uncompletable: false,
-    completedAt: null,
-    completionCount: 0,
-    collapsed: false,
+/** Sets up people who get email. */
+class Desks {
+  static readonly #at = "2026-12-17T09:00:00.000Z";
+  static readonly #base = {
+    createdAt: Desks.#at,
+    updatedAt: Desks.#at,
+    deletedAt: null,
   };
-  put(h, { kind: "task", value });
-}
+  static readonly address = "mika@example.com";
 
-/** A notification about a task, or the daily plan. */
-function note(taskId: string | null, title: string): Notification {
-  return {
-    ...BASE,
-    id: "n",
-    taskId,
-    title,
-    at: AT,
-    readAt: null,
-    snoozedUntil: null,
-  };
-}
+  /** Change a setting. */
+  static set(h: Harness, id: "email" | "dailyPlan", value: string): void {
+    Desks.#put(h, { kind: "setting", value: { ...Desks.#base, id, value } });
+  }
 
-/** A signed-in owner with an address, and a mail service that records. */
-async function desk(
-  publicUrl: string | null = "https://tasks.example.com",
-): Promise<{
-  readonly h: Harness;
-  readonly cookie: string;
-  readonly sent: Mail[];
-  readonly mail: MailService;
-  readonly userId: string;
-}> {
-  const h = harness();
-  const cookie = await signedIn(h);
-  set(h, "email", ADDRESS);
-  const sent: Mail[] = [];
-  const record = {
-    send: async (mail: Mail): Promise<void> => {
-      sent.push(mail);
-      return Promise.resolve();
-    },
-  };
-  const mail = new MailService(
-    record,
-    h.workspace,
-    h.clock,
-    publicUrl,
-    () => undefined,
-  );
-  return { h, cookie, sent, mail, userId: h.store.userIds()[0] ?? "" };
+  /** Add a task due on a date, with a time after it or none. */
+  static addTask(h: Harness, id: string, title: string, due: string): void {
+    const [date = "", time = null] = due.split(" ");
+    const state = h.workspace.state(h.store.users.ids()[0] ?? "");
+    const value: Task = {
+      ...Desks.#base,
+      id,
+      title,
+      description: "",
+      projectId: WorkspaceStates.inboxOf(state)?.id ?? "",
+      sectionId: null,
+      parentId: null,
+      order: "V",
+      priority: 4,
+      labels: [],
+      due: { date, time, recurrence: null, text: "" },
+      deadline: null,
+      durationMinutes: null,
+      uncompletable: false,
+      completedAt: null,
+      completionCount: 0,
+      collapsed: false,
+    };
+    Desks.#put(h, { kind: "task", value });
+  }
+
+  /** A notification about a task, or the daily plan. */
+  static note(taskId: string | null, title: string): Notification {
+    return {
+      ...Desks.#base,
+      id: "n",
+      taskId,
+      title,
+      at: Desks.#at,
+      readAt: null,
+      snoozedUntil: null,
+    };
+  }
+
+  /** A signed-in owner with an address, and a mail service that records. */
+  static async desk(
+    publicUrl: string | null = "https://tasks.example.com",
+  ): Promise<{
+    readonly h: Harness;
+    readonly cookie: string;
+    readonly sent: Mail[];
+    readonly mail: MailService;
+    readonly userId: string;
+  }> {
+    const h = Harness.open();
+    const cookie = await h.signIn();
+    Desks.set(h, "email", Desks.address);
+    const sent: Mail[] = [];
+    const record = {
+      send: async (mail: Mail): Promise<void> => {
+        sent.push(mail);
+        return Promise.resolve();
+      },
+    };
+    const mail = new MailService({
+      sender: record,
+      workspace: h.workspace,
+      clock: h.clock,
+      publicUrl,
+      onError: () => undefined,
+    });
+    return { h, cookie, sent, mail, userId: h.store.users.ids()[0] ?? "" };
+  }
+
+  /** Apply one entity as the owner. */
+  static #put(
+    h: Harness,
+    target: Extract<Command, { type: "put" }>["target"],
+  ): void {
+    const id = Ids.next();
+    h.workspace.apply(h.store.users.ids()[0] ?? "", [
+      { id, type: "put", target },
+    ]);
+  }
 }
 
 describe("reminder email", () => {
   it("says what is due, where, and links to the task", async () => {
-    const { h, mail, sent, userId } = await desk();
-    addTask(h, "t1", "Call mom", "2026-12-17", "17:00");
-    expect(await mail.deliver(userId, note("t1", "Call mom"))).toBe(true);
+    const { h, mail, sent, userId } = await Desks.desk();
+    Desks.addTask(h, "t1", "Call mom", "2026-12-17 17:00");
+    expect(await mail.deliver(userId, Desks.note("t1", "Call mom"))).toBe(true);
     expect(sent).toStrictEqual([
       {
-        to: ADDRESS,
+        to: Desks.address,
         subject: "Reminder: Call mom",
         text: "Call mom\nDue dec 17 2026 at 5pm\nIn Inbox\n\nOpen: https://tasks.example.com/?task=t1\n",
       },
@@ -117,19 +119,19 @@ describe("reminder email", () => {
   });
 
   it("leaves the link out when the server does not know its address", async () => {
-    const { h, mail, sent, userId } = await desk(null);
-    addTask(h, "t1", "Call mom", "2026-12-17");
-    await mail.deliver(userId, note("t1", "Call mom"));
+    const { h, mail, sent, userId } = await Desks.desk(null);
+    Desks.addTask(h, "t1", "Call mom", "2026-12-17");
+    await mail.deliver(userId, Desks.note("t1", "Call mom"));
     expect(sent[0]?.text).toBe("Call mom\nDue dec 17 2026\nIn Inbox\n");
   });
 
   it("says what someone else did", async () => {
-    const { h, mail, sent, userId } = await desk();
-    addTask(h, "t1", "Call mom", "2026-12-17");
+    const { h, mail, sent, userId } = await Desks.desk();
+    Desks.addTask(h, "t1", "Call mom", "2026-12-17");
     const news = { event: "commented", actor: "Bo", text: "Done?" } as const;
-    await mail.deliver(userId, { ...note("t1", "Call mom"), ...news });
+    await mail.deliver(userId, { ...Desks.note("t1", "Call mom"), ...news });
     await mail.deliver(userId, {
-      ...note(null, "Trip"),
+      ...Desks.note(null, "Trip"),
       event: "shared",
       actor: "Bo",
       projectId: "p1",
@@ -147,30 +149,79 @@ describe("reminder email", () => {
   });
 
   it("is not sent without an address or a mail server", async () => {
-    const { h, mail, sent, userId } = await desk();
-    const none = new MailService(
-      null,
-      h.workspace,
-      h.clock,
-      null,
-      () => undefined,
+    const { h, mail, sent, userId } = await Desks.desk();
+    const none = new MailService({
+      sender: null,
+      workspace: h.workspace,
+      clock: h.clock,
+      publicUrl: null,
+      onError: () => undefined,
+    });
+    expect(await none.deliver(userId, Desks.note("t1", "Call mom"))).toBe(
+      false,
     );
-    expect(await none.deliver(userId, note("t1", "Call mom"))).toBe(false);
-    set(h, "email", "");
-    expect(await mail.deliver(userId, note("t1", "Call mom"))).toBe(false);
+    Desks.set(h, "email", "");
+    expect(await mail.deliver(userId, Desks.note("t1", "Call mom"))).toBe(
+      false,
+    );
     expect(sent).toStrictEqual([]);
+  });
+});
+
+describe("account email", () => {
+  it("does nothing without a mail server", async () => {
+    const { h, userId } = await Desks.desk();
+    const none = new MailService({
+      sender: null,
+      workspace: h.workspace,
+      clock: h.clock,
+      publicUrl: null,
+      onError: () => undefined,
+    });
+    expect([none.configured, none.available]).toStrictEqual([false, false]);
+    await none.alert(userId, "Signed in", "On a phone");
+    expect(await none.code(Desks.address, "123456")).toBe(false);
+    expect(await none.link(Desks.address, "Mika", "token")).toBe(false);
+    expect(await none.replaced(Desks.address, "Mika")).toBe(false);
+    await expect(none.test(userId)).rejects.toThrow("Set up email first");
+  });
+
+  it("goes once to each address, and links to the settings", async () => {
+    const { mail, sent, userId } = await Desks.desk();
+    await mail.alert(userId, "Signed in", "On a phone", Desks.address);
+    await mail.alert(userId, "Signed in", "On a phone", "other@example.com");
+    expect(sent.map(({ to }) => to)).toStrictEqual([
+      Desks.address,
+      Desks.address,
+      "other@example.com",
+    ]);
+    expect(sent[0]?.text).toContain("/#/settings/security");
+  });
+
+  it("says in the log and to the tester when the mail server refuses", async () => {
+    const { h, userId } = await Desks.desk();
+    const reasons: string[] = [];
+    const refused = new MailService({
+      sender: { send: async () => Promise.reject(new Error("Mailbox full")) },
+      workspace: h.workspace,
+      clock: h.clock,
+      publicUrl: null,
+      onError: (reason) => reasons.push(reason),
+    });
+    await expect(refused.test(userId)).rejects.toThrow("did not accept");
+    expect(reasons).toStrictEqual(["Mailbox full"]);
   });
 });
 
 describe("the daily plan", () => {
   it("arrives once at the chosen time and lists overdue and today", async () => {
-    const { h, mail, sent, userId } = await desk();
+    const { h, mail, sent, userId } = await Desks.desk();
     h.reminders.check();
-    set(h, "dailyPlan", "10:00");
-    addTask(h, "t1", "Old bill", "2026-12-15");
-    addTask(h, "t2", "Call mom", "2026-12-17", "17:00");
-    addTask(h, "t3", "Water plants", "2026-12-17");
-    addTask(h, "t4", "Next week", "2026-12-24");
+    Desks.set(h, "dailyPlan", "10:00");
+    Desks.addTask(h, "t1", "Old bill", "2026-12-15");
+    Desks.addTask(h, "t2", "Call mom", "2026-12-17 17:00");
+    Desks.addTask(h, "t3", "Water plants", "2026-12-17");
+    Desks.addTask(h, "t4", "Next week", "2026-12-24");
     h.clock.advance(59 * 60_000);
     expect(h.reminders.check()).toBe(0);
     h.clock.advance(60_000);
@@ -181,16 +232,16 @@ describe("the daily plan", () => {
       taskId: null,
       title: "Plan your day: 2 due today, 1 overdue",
     });
-    await mail.deliver(userId, plan ?? note(null, ""));
+    await mail.deliver(userId, plan ?? Desks.note(null, ""));
     expect(sent[0]?.text).toBe(
       "Overdue\n- Old bill (dec 15 2026)\n\nToday\n- 5pm Call mom\n- Water plants\n\n\nOpen: https://tasks.example.com/#/today\n",
     );
   });
 
   it("stays quiet on a day with nothing due", async () => {
-    const { h } = await desk();
+    const { h } = await Desks.desk();
     h.reminders.check();
-    set(h, "dailyPlan", "10:00");
+    Desks.set(h, "dailyPlan", "10:00");
     h.clock.advance(2 * 60 * 60_000);
     expect(h.reminders.check()).toBe(0);
   });
@@ -201,28 +252,28 @@ describe("sending over SMTP", () => {
     const sink = new SmtpSink();
     const sender = new SmtpSender(await sink.listen(), "waymark@example.com");
     await sender.send({
-      to: ADDRESS,
+      to: Desks.address,
       subject: "Reminder: Bcc: other@example.com",
       text: "Call mom\n",
     });
     sink.close();
-    expect(sink.recipients).toStrictEqual([ADDRESS]);
+    expect(sink.recipients).toStrictEqual([Desks.address]);
     expect(sink.messages[0]).toContain("From: waymark@example.com");
     expect(sink.messages[0]).toContain("Call mom");
   });
 
   it("answers the test button through the API", async () => {
-    const { h, cookie } = await desk();
+    const { h, cookie } = await Desks.desk();
     expect(
-      await (await send(h, "GET", "/api/mail", undefined, cookie)).json(),
+      await (await h.send("GET", "/api/mail", undefined, cookie)).json(),
     ).toStrictEqual({ configured: true });
     const test = async (): Promise<Response> =>
-      send(h, "POST", "/api/mail/test", {}, cookie);
+      h.send("POST", "/api/mail/test", {}, cookie);
     expect((await test()).status).toBe(200);
-    expect(h.mailSender.sent).toMatchObject([{ to: ADDRESS }]);
+    expect(h.mailSender.sent).toMatchObject([{ to: Desks.address }]);
     h.mailSender.failure = new Error("refused");
     expect((await test()).status).toBe(502);
-    set(h, "email", "");
+    Desks.set(h, "email", "");
     expect((await test()).status).toBe(409);
   });
 });

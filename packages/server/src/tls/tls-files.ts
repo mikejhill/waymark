@@ -17,21 +17,7 @@ import { AppError } from "@waymark/core";
 
 import type { Clock } from "../shared/clock.ts";
 import type { TlsSettings } from "../shared/config.ts";
-import {
-  selfSigned,
-  stillServes,
-  whyNot,
-  type KeyPair,
-} from "./certificate.ts";
-
-/** A made certificate is replaced when it has less than this left. */
-const RENEW_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** What every made certificate is for, whatever else the owner asks for. */
-const LOCAL_NAMES = ["localhost", "127.0.0.1", "::1"] as const;
-
-/** Making one takes milliseconds: after this long, whoever had the turn was stopped. */
-const LEFT_BEHIND_MS = 30 * 1000;
+import { Certificates, type KeyPair } from "./certificate.ts";
 
 /** The certificate cannot be read. */
 export class TlsError extends AppError {}
@@ -43,6 +29,11 @@ export interface LoadedPair extends KeyPair {
 
 /** The server's certificate and key on disk. */
 export class TlsFiles {
+  /** A made certificate is replaced when it has less than this left. */
+  static readonly #renewMs = 30 * 24 * 60 * 60 * 1000;
+  /** What every made certificate is for, whatever else the owner asks for. */
+  static readonly #localNames = ["localhost", "127.0.0.1", "::1"] as const;
+
   readonly #settings: TlsSettings;
   readonly #clock: Clock;
 
@@ -73,21 +64,30 @@ export class TlsFiles {
     const settings = this.#settings;
     if (settings.kind === "files") {
       const pair = this.#read();
-      const problem = whyNot(pair, this.#clock.now());
+      const problem = Certificates.whyNot(pair, this.#clock.now());
       if (problem !== null) {
         throw new TlsError(`The certificate ${this.certFile} ${problem}`);
       }
       return { ...pair, made: false };
     }
-    const names = [...LOCAL_NAMES, ...settings.names];
+    const names = [...TlsFiles.#localNames, ...settings.names];
     return (
       this.#current(names) ??
       // The server and the web app's dev server may both find none and start at the same time.
-      inTurn(
+      Turns.take(
         settings.dir,
         () => this.#current(names) ?? this.#make(settings.dir, names),
       )
     );
+  }
+
+  /** A certificate's SHA-256 fingerprint, as browsers show it. */
+  static fingerprint(cert: string): string {
+    return createHash("sha256")
+      .update(new X509Certificate(cert).raw)
+      .digest("hex")
+      .toUpperCase()
+      .replace(/..(?=.)/g, "$&:");
   }
 
   /** The certificate there is, if it serves for these names. */
@@ -97,7 +97,12 @@ export class TlsFiles {
     }
     const pair = this.#read();
     const now = this.#clock.now();
-    return stillServes(pair, names, now, new Date(now.getTime() + RENEW_MS))
+    return Certificates.stillServes(
+      pair,
+      names,
+      now,
+      new Date(now.getTime() + TlsFiles.#renewMs),
+    )
       ? { ...pair, made: false }
       : null;
   }
@@ -106,13 +111,13 @@ export class TlsFiles {
   #make(dir: string, names: readonly string[]): LoadedPair {
     // This computer's name goes in too, but is not asked for later: a container gets a new one
     // each time, and a new certificate would have to be trusted again.
-    const pair = selfSigned(
-      [...new Set([...names, ...ownName()])],
+    const pair = Certificates.selfSigned(
+      [...new Set([...names, ...TlsFiles.#ownName()])],
       this.#clock.now(),
     );
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    replace(this.#keyFile, pair.key, 0o600);
-    replace(this.certFile, pair.cert, 0o644);
+    TlsFiles.#replace(this.#keyFile, pair.key, 0o600);
+    TlsFiles.#replace(this.certFile, pair.cert, 0o644);
     return { ...pair, made: true };
   }
 
@@ -130,65 +135,64 @@ export class TlsFiles {
       );
     }
   }
+
+  /** This computer's name, if it can stand in a certificate. */
+  static #ownName(): string[] {
+    const name = hostname().toLowerCase();
+    return /^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}$/.test(name)
+      ? [name]
+      : [];
+  }
+
+  /** Write a file so that a crash leaves the old one or the new one, never half of it. */
+  static #replace(file: string, text: string, mode: number): void {
+    writeFileSync(`${file}.new`, text, { mode });
+    renameSync(`${file}.new`, file);
+  }
 }
 
-/** Wait without doing anything else; only used while starting, or once in two years. */
-function pause(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
+/** Lets one process at a time work in a folder. */
+class Turns {
+  /** Making one takes milliseconds: after this long, whoever had the turn was stopped. */
+  static readonly #leftBehindMs = 30 * 1000;
 
-/** How long ago a folder was made, or 0 when it is gone. */
-function ageOf(folder: string): number {
-  const found = statSync(folder, { throwIfNoEntry: false });
-  return found === undefined ? 0 : Date.now() - found.mtimeMs;
-}
-
-/** Do something while no other Waymark process does it: whoever makes the folder goes first. */
-function inTurn<T>(dir: string, action: () => T): T {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const turn = path.join(dir, "making");
-  const start = Date.now();
-  for (;;) {
-    try {
-      mkdirSync(turn);
-      break;
-    } catch (error) {
-      if (Date.now() - start > 2 * LEFT_BEHIND_MS) {
-        throw new TlsError(`Cannot write a certificate to ${dir}`, {
-          cause: error,
-        });
-      }
-      if (ageOf(turn) > LEFT_BEHIND_MS) {
-        rmSync(turn, { recursive: true, force: true });
-      } else {
-        pause(50);
+  /** Do something while no other Waymark process does it: whoever makes the folder goes first. */
+  static take<T>(dir: string, action: () => T): T {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const turn = path.join(dir, "making");
+    const start = Date.now();
+    for (;;) {
+      try {
+        mkdirSync(turn);
+        break;
+      } catch (error) {
+        if (Date.now() - start > 2 * Turns.#leftBehindMs) {
+          throw new TlsError(`Cannot write a certificate to ${dir}`, {
+            cause: error,
+          });
+        }
+        if (Turns.#ageOf(turn) > Turns.#leftBehindMs) {
+          rmSync(turn, { recursive: true, force: true });
+        } else {
+          Turns.#pause(50);
+        }
       }
     }
+    try {
+      return action();
+    } finally {
+      rmSync(turn, { recursive: true, force: true });
+    }
   }
-  try {
-    return action();
-  } finally {
-    rmSync(turn, { recursive: true, force: true });
+
+  /** Wait without doing anything else; only used while starting, or once in two years. */
+  static #pause(ms: number): void {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   }
-}
 
-/** This computer's name, if it can stand in a certificate. */
-function ownName(): string[] {
-  const name = hostname().toLowerCase();
-  return /^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,8}$/.test(name) ? [name] : [];
-}
-
-/** Write a file so that a crash leaves the old one or the new one, never half of it. */
-function replace(file: string, text: string, mode: number): void {
-  writeFileSync(`${file}.new`, text, { mode });
-  renameSync(`${file}.new`, file);
-}
-
-/** A certificate's SHA-256 fingerprint, as browsers show it. */
-export function fingerprint(cert: string): string {
-  return createHash("sha256")
-    .update(new X509Certificate(cert).raw)
-    .digest("hex")
-    .toUpperCase()
-    .replace(/..(?=.)/g, "$&:");
+  /** How long ago a folder was made, or 0 when it is gone. */
+  static #ageOf(folder: string): number {
+    const found = statSync(folder, { throwIfNoEntry: false });
+    return found === undefined ? 0 : Date.now() - found.mtimeMs;
+  }
 }

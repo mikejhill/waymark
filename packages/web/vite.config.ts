@@ -10,18 +10,19 @@ import {
   type ServerOptions,
 } from "vite";
 
-import { systemClock } from "../server/src/shared/clock.ts";
-import { loadConfig } from "../server/src/shared/config.ts";
+import { SystemClock } from "../server/src/shared/clock.ts";
+import { ConfigReader } from "../server/src/shared/config.ts";
 import { TlsFiles } from "../server/src/tls/index.ts";
 import metadata from "./package.json" with { type: "json" };
 
 /** Serve the dev app like the API server `pnpm dev` starts: over HTTPS, unless plain HTTP is asked for. */
 function devServer(): ServerOptions {
-  const { tls, port } = loadConfig(
+  const { tls, port } = ConfigReader.read(
     process.env,
     path.resolve(import.meta.dirname, "..", "server"),
   );
-  const pair = tls === null ? null : new TlsFiles(tls, systemClock).load();
+  const pair =
+    tls === null ? null : new TlsFiles(tls, new SystemClock()).load();
   const api: ProxyOptions = {
     target: `${pair === null ? "http" : "https"}://localhost:${String(port)}`,
     ...(pair === null ? {} : { ca: pair.cert }),
