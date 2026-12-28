@@ -58,7 +58,9 @@
   --sidebar: 256px;
   --radius: 6px;
   --radius-card: 10px;
-  --quick: 0.1s;
+  /* How long movement takes, as a part of the usual time; motion.ts sets it */
+  --pace: 1;
+  --quick: calc(0.1s * var(--pace));
   --settle: cubic-bezier(0.2, 0, 0, 1);
   --shadow: 0 8px 28px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 55%));
   --font-body:
@@ -2173,12 +2175,12 @@ a.group-name:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .check[aria-checked="true"] {
-    animation: check-fill 0.22s ease-out;
+    animation: check-fill calc(0.22s * var(--pace)) ease-out;
   }
 
   .check[aria-checked="true"] path {
     stroke-dasharray: 1;
-    animation: check-draw 0.22s ease-out;
+    animation: check-draw calc(0.22s * var(--pace)) ease-out;
   }
 }
 
@@ -3799,10 +3801,10 @@ button.bulk-action:hover,
   }
 }
 
-/* A task on its way out: crossed out, then gone. As long as LEAVE_MS in leaving.ts. */
+/* A task on its way out: crossed out, then gone. As long as leaveMs in departures.ts. */
 .leaving {
   pointer-events: none;
-  animation: leave 0.3s ease-in forwards;
+  animation: leave calc(0.3s * var(--pace)) ease-in forwards;
 }
 
 @keyframes leave {
@@ -4724,45 +4726,45 @@ ul.left-out li {
       color var(--quick) ease-out;
   }
 
-  button:active:not(:disabled) {
+  :root:not([data-motion="off"]) button:active:not(:disabled) {
     transform: scale(0.97);
   }
 
   .view {
-    animation: appear 0.12s ease-out;
+    animation: appear calc(0.12s * var(--pace)) ease-out;
   }
 
   .menu-card,
   .suggestions {
-    animation: drop 0.12s var(--settle);
+    animation: drop calc(0.12s * var(--pace)) var(--settle);
   }
 
   .menu-card.up,
   .toast {
-    animation: rise 0.16s var(--settle);
+    animation: rise calc(0.16s * var(--pace)) var(--settle);
   }
 
   .palette,
   .quick-add {
-    animation: drop 0.14s var(--settle);
+    animation: drop calc(0.14s * var(--pace)) var(--settle);
   }
 
   .panel-frame {
-    animation: slide-in 0.16s var(--settle);
+    animation: slide-in calc(0.16s * var(--pace)) var(--settle);
   }
 
   /* Centered by its own translate, which this leaves alone */
   .bulk-bar {
-    animation: rise 0.16s var(--settle);
+    animation: rise calc(0.16s * var(--pace)) var(--settle);
   }
 
   @media (width < 760px) {
     .context-menu .menu-card {
-      animation: rise 0.18s var(--settle);
+      animation: rise calc(0.18s * var(--pace)) var(--settle);
     }
 
     .sidebar:not(.folded) > :not(.brand) {
-      animation: drop 0.14s var(--settle);
+      animation: drop calc(0.14s * var(--pace)) var(--settle);
     }
   }
 }

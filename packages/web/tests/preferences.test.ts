@@ -66,7 +66,7 @@ describe("Preferences", () => {
     const { state } = new Workspace();
     const preferences = new Preferences(state);
     expect(preferences.homeView()).toBe("#/today");
-    expect(preferences.motion()).toBe(true);
+    expect(preferences.motion()).toBe("on");
     expect(preferences.swipes()).toStrictEqual({
       right: "complete",
       left: "schedule",
@@ -77,7 +77,7 @@ describe("Preferences", () => {
     const ws = new Workspace();
     for (const [key, value] of [
       ["homeView", "#/inbox"],
-      ["motion", "off"],
+      ["motion", "fast"],
       ["swipeRight", "select"],
       ["swipeLeft", "sing"],
     ] as const) {
@@ -85,7 +85,7 @@ describe("Preferences", () => {
     }
     const preferences = new Preferences(ws.state);
     expect(preferences.homeView()).toBe("#/inbox");
-    expect(preferences.motion()).toBe(false);
+    expect(preferences.motion()).toBe("fast");
     expect(preferences.swipes()).toStrictEqual({
       right: "select",
       left: "schedule",

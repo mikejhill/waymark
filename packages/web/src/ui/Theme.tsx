@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { Looks, Palettes, Preferences, type Look } from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
+import { Motion } from "./motion.ts";
 
 /** The look this device shows, and the last one it had. */
 export class DeviceLook {
@@ -86,10 +87,10 @@ export function useAccountLook(
   const chosen = Looks.isChosen(state);
   const text = Looks.textOf(Looks.of(state));
   const followed = useRef(false);
-  const moving = new Preferences(state).motion();
+  const pace = new Preferences(state).motion();
   useEffect(() => {
-    document.documentElement.dataset["motion"] = moving ? "on" : "off";
-  }, [moving]);
+    Motion.show(pace);
+  }, [pace]);
   useEffect(() => {
     // Until the account has arrived there is nothing to follow. After that, having nothing
     // chosen means the usual look, as when the first choice is undone.

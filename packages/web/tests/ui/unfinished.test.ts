@@ -1,6 +1,6 @@
 /** @file Tests for what is kept of unfinished lines and texts, and what saving them would do. */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { Departures } from "../../src/ui/departures.ts";
 import { Drafts } from "../../src/ui/drafts.ts";
@@ -174,18 +174,5 @@ describe("Departures", () => {
     expect(shown.task.get(gone[0]?.id ?? "")?.completedAt).toBeNull();
     expect(Departures.withLeaving(ws.state, Departures.none)).toBe(ws.state);
     expect(Departures.completedBy([], before, ws.state)).toStrictEqual([]);
-  });
-
-  it("keeps nothing moving for those who want no movement", () => {
-    const { dataset } = document.documentElement;
-    let wantsNone = false;
-    vi.stubGlobal("matchMedia", () => ({ matches: wantsNone }));
-    expect(Departures.isStill()).toBe(false);
-    wantsNone = true;
-    expect(Departures.isStill()).toBe(true);
-    wantsNone = false;
-    dataset["motion"] = "off";
-    expect(Departures.isStill()).toBe(true);
-    delete dataset["motion"];
   });
 });

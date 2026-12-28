@@ -76,7 +76,12 @@ export { RepeatText } from "./repeat-text.ts";
 export { RepeatRules } from "./repeats.ts";
 export { Routes } from "./routes.ts";
 export { SectionActions } from "./sections.ts";
-export { type SwipeAction, Preferences, SettingActions } from "./settings.ts";
+export {
+  type Pace,
+  type SwipeAction,
+  Preferences,
+  SettingActions,
+} from "./settings.ts";
 export {
   type KeyedField,
   type ShortcutAction,

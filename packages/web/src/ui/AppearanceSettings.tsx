@@ -47,6 +47,7 @@ export function AppearanceSettings(props: {
   const controller = useController();
   const { state } = props;
   const look = Looks.of(state);
+  const pace = new Preferences(state).motion();
   const choose = (changes: Partial<Look>): void => {
     controller.run(Looks.set(controller.context(), changes), "Changed theme", {
       silent: true,
@@ -94,28 +95,27 @@ export function AppearanceSettings(props: {
         ))}
       </fieldset>
       <fieldset className="modes">
-        <legend>Motion</legend>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={new Preferences(state).motion()}
-            onChange={(event) => {
-              controller.run(
-                new SettingActions(controller.context()).set(
-                  "motion",
-                  event.target.checked ? "on" : "off",
-                ),
-                "Changed animations",
-                { silent: true },
-              );
-            }}
-          />
-          Animations
-        </label>
+        <legend>Animations</legend>
+        {Preferences.paces.map(({ value, label }) => (
+          <label key={value} className="toggle">
+            <input
+              type="radio"
+              name="motion"
+              checked={pace === value}
+              onChange={() => {
+                controller.run(
+                  new SettingActions(controller.context()).set("motion", value),
+                  "Changed animations",
+                  { silent: true },
+                );
+              }}
+            />
+            {label}
+          </label>
+        ))}
       </fieldset>
       <p className="hint">
-        Without them everything happens at once. They also stay off on a device
-        that is set to reduce motion.
+        They always stay off on a device that is set to reduce motion.
       </p>
     </>
   );

@@ -54,7 +54,8 @@ or a panel beside the list. There are no modal dialogs.
 Movement shows what happened to a thing, in at most 500 ms, and never delays the next action: a
 completed task is struck through, then fades, and those under it slide up. A moved task slides to
 its new place. What opens comes from where it belongs, in under 200 ms; what closes is gone at
-once. It follows the system's reduced motion setting and can be turned off in Settings.
+once. These are the usual times; Settings makes all of them slower or faster by one factor, or turns
+movement off. It is always off when the system asks for reduced motion.
 
 ### G8. One Axis, Two Heights
 

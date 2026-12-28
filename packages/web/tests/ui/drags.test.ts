@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GroupDrops } from "../../src/ui/group-drops.ts";
+import { Motion } from "../../src/ui/motion.ts";
 import { PlaceDrags } from "../../src/ui/place-drags.ts";
 import { SectionDrags } from "../../src/ui/section-drags.ts";
 import { Slides } from "../../src/ui/slides.ts";
@@ -186,5 +187,20 @@ describe("Slides", () => {
     expect(
       call === undefined ? "still" : (call[0][0]?.transform ?? "appears"),
     ).toBe(seen);
+  });
+
+  it("takes as long as the speed of animations says", () => {
+    const element = document.createElement("p");
+    ReactEvents.place(element, 0);
+    const animate = vi.fn<Element["animate"]>();
+    Object.defineProperty(element, "animate", { value: animate });
+    Motion.show("fast");
+    Slides.animate(element, box(40));
+    Motion.show("on");
+    Slides.animate(element, box(40));
+    expect(animate.mock.calls).toMatchObject([
+      [expect.anything(), { duration: 90 }],
+      [expect.anything(), { duration: 180 }],
+    ]);
   });
 });

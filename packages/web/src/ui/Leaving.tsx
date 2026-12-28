@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { Departures, type LeavingTasks } from "./departures.ts";
+import { Motion } from "./motion.ts";
 
 /** The tasks on their way out of the list around a row. */
 // eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it
@@ -47,7 +48,7 @@ export function useLeaving(): {
       before: WorkspaceState,
       after: WorkspaceState,
     ) => {
-      const tasks = Departures.isStill()
+      const tasks = Motion.isStill()
         ? []
         : Departures.completedBy(commands, before, after);
       if (tasks.length === 0) {
@@ -66,12 +67,15 @@ export function useLeaving(): {
         setLeaving(
           (current) => new Map([...current].filter(([id]) => !gone.has(id))),
         );
-      }, Departures.leaveMs);
+      }, Motion.time(Departures.leaveMs));
       timers.current.add(timer);
     },
     [],
   );
   const stop = useCallback(() => {
+    // Or one of them would end the time of a task that is completed again.
+    timers.current.forEach(clearTimeout);
+    timers.current.clear();
     setLeaving(Departures.none);
   }, []);
   return { leaving, leave, stop };

@@ -8,17 +8,9 @@ export type LeavingTasks = ReadonlyMap<string, Task>;
 
 /** Finds the tasks on their way out of a list, and keeps them in it that long. */
 export class Departures {
-  /** How long a completed task stays, as long as its animation in the stylesheet. */
+  /** How long a completed task usually stays, as long as its animation in the stylesheet. */
   static readonly leaveMs = 300;
   static readonly none: LeavingTasks = new Map();
-
-  /** Whether the reader wants no movement, in Waymark or on the whole device. */
-  static isStill(): boolean {
-    return (
-      document.documentElement.dataset["motion"] === "off" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
-  }
 
   /**
    * The open tasks that commands complete, with the sub-tasks that went with them. A task that

@@ -16,6 +16,9 @@ import type { DateFormat } from "./date-text.ts";
 export type SwipeAction =
   "complete" | "schedule" | "select" | "delete" | "none";
 
+/** How fast animations are; "on" is the usual speed, as it was when they were only on or off. */
+export type Pace = "off" | "slow" | "on" | "fast" | "fastest";
+
 /** What someone chose, or what is usual. */
 export class Preferences {
   /** The swipe actions, in the order they are offered. */
@@ -30,6 +33,18 @@ export class Preferences {
     { value: "none", label: "Nothing" },
   ];
 
+  /** The speeds of animations, in the order they are offered. */
+  static readonly paces: readonly {
+    readonly value: Pace;
+    readonly label: string;
+  }[] = [
+    { value: "off", label: "Off" },
+    { value: "slow", label: "Slow" },
+    { value: "on", label: "Normal" },
+    { value: "fast", label: "Fast" },
+    { value: "fastest", label: "Fastest" },
+  ];
+
   readonly #state: WorkspaceState;
 
   constructor(state: WorkspaceState) {
@@ -42,10 +57,13 @@ export class Preferences {
     return saved?.deletedAt === null ? saved.value : "#/today";
   }
 
-  /** Whether the account wants animations; it does until they are turned off. */
-  motion(): boolean {
+  /** How fast the account wants animations; at the usual speed until another is chosen. */
+  motion(): Pace {
     const saved = this.#state.setting.get("motion");
-    return saved?.deletedAt !== null || saved.value !== "off";
+    const known = Preferences.paces.find(({ value }) => value === saved?.value);
+    return saved?.deletedAt === null && known !== undefined
+      ? known.value
+      : "on";
   }
 
   /** What swiping a task each way does: right completes and left schedules until changed. */

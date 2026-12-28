@@ -1,5 +1,7 @@
 /** @file Rows sliding to where they go. */
 
+import { Motion } from "./motion.ts";
+
 /** Where each row and heading is, by the group and the task it is of. */
 export type Places = ReadonlyMap<string, DOMRect>;
 
@@ -7,11 +9,8 @@ export type Places = ReadonlyMap<string, DOMRect>;
 export class Slides {
   /** The most rows that are followed; more are only put in place, to keep long lists quick. */
   static readonly #most = 300;
-  static readonly slide: KeyframeAnimationOptions = {
-    id: "shuffle",
-    duration: 180,
-    easing: "cubic-bezier(0.2, 0, 0, 1)",
-  };
+  /** What the slides are called, to tell them from other animations. */
+  static readonly id = "shuffle";
 
   /** The rows and headings in a list, or none when there are too many to follow. */
   static movable(root: HTMLElement | null): Map<string, HTMLElement> {
@@ -51,7 +50,7 @@ export class Slides {
     const now = element.getBoundingClientRect();
     if (before === undefined) {
       if (Slides.#isSeen(now)) {
-        element.animate([{ opacity: 0 }, { opacity: 1 }], Slides.slide);
+        element.animate([{ opacity: 0 }, { opacity: 1 }], Slides.#slide());
       }
       return;
     }
@@ -66,9 +65,18 @@ export class Slides {
           { transform: `translate(${String(x)}px, ${String(y)}px)` },
           { transform: "none" },
         ],
-        Slides.slide,
+        Slides.#slide(),
       );
     }
+  }
+
+  /** How a row moves, at the speed the account chose. */
+  static #slide(): KeyframeAnimationOptions {
+    return {
+      id: Slides.id,
+      duration: Motion.time(180),
+      easing: "cubic-bezier(0.2, 0, 0, 1)",
+    };
   }
 
   /** Whether any of a place is on the screen. */
