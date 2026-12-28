@@ -880,10 +880,43 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
   await expect(own).toHaveCount(0);
 
   const appearance = await Steps.openSettings(page, "Appearance");
-  await appearance.getByLabel("Animations").uncheck();
+  const speeds = appearance.getByRole("group", { name: "Animations" });
+  await expect(speeds.getByLabel("Normal")).toBeChecked();
+  await speeds.getByLabel("Off").check();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
-  await appearance.getByLabel("Animations").check();
+  await speeds.getByLabel("Normal").check();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+});
+
+test("UX-131 animations go at the speed the account chose, on every device", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  const other = await (await browser.newContext()).newPage();
+  await Accounts.signIn(other);
+  const appearance = await Steps.openSettings(page, "Appearance");
+  const speeds = appearance.getByRole("group", { name: "Animations" });
+  const opening = async (): Promise<string> =>
+    page
+      .locator(".view")
+      .first()
+      .evaluate((view) => getComputedStyle(view).animationDuration);
+  for (const [speed, time] of [
+    ["Slow", "0.18s"],
+    ["Fast", "0.06s"],
+    ["Fastest", "0.03s"],
+  ] as const) {
+    await speeds.getByLabel(speed, { exact: true }).check();
+    await expect.poll(opening).toBe(time);
+  }
+  await page.reload();
+  await expect(speeds.getByLabel("Fastest")).toBeChecked();
+  await expect.poll(opening).toBe("0.03s");
+  await Steps.synced(page);
+  await other.reload();
+  await expect(other.locator("html")).toHaveAttribute("data-motion", "fastest");
+  await other.context().close();
 });
 
 test("UX-19 selected tasks change together and undo together", async ({
@@ -2363,7 +2396,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await expect(sweep.locator(".due")).toContainText("Tomorrow");
 
   const appearance = await Steps.openSettings(page, "Appearance");
-  await appearance.getByLabel("Animations").uncheck();
+  await appearance.getByLabel("Off", { exact: true }).check();
   await page.getByRole("link", { name: "Finish Line" }).click();
   // Watched from inside the page, as it would be gone before a test could look.
   const seen = page.evaluate(
@@ -2390,7 +2423,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
   await (
     await Steps.openSettings(page, "Appearance")
   )
-    .getByLabel("Animations")
+    .getByLabel("Normal", { exact: true })
     .check();
 });
 

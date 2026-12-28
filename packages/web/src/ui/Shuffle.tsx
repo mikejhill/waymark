@@ -2,7 +2,7 @@
 
 import { Component, createRef, type ReactElement, type ReactNode } from "react";
 
-import { Departures } from "./departures.ts";
+import { Motion } from "./motion.ts";
 import type { SectionDrops } from "./SectionHeading.tsx";
 import { Slides, type Places } from "./slides.ts";
 
@@ -22,7 +22,7 @@ export class Shuffle extends Component<ShuffleProps> {
 
   /** Note where everything is, just before the change is drawn. */
   override getSnapshotBeforeUpdate(previous: ShuffleProps): Places | null {
-    if (previous.order === this.props.order || Departures.isStill()) {
+    if (previous.order === this.props.order || Motion.isStill()) {
       return null;
     }
     return new Map(
@@ -46,7 +46,7 @@ export class Shuffle extends Component<ShuffleProps> {
     // What is still sliding is measured where it is going.
     for (const element of now.values()) {
       for (const running of element.getAnimations()) {
-        if (running.id === Slides.slide.id) {
+        if (running.id === Slides.id) {
           running.cancel();
         }
       }
