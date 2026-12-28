@@ -1379,9 +1379,18 @@ test("UX-26 a view can be a calendar where tasks are planned by dragging", async
 
   await layout("Calendar Month");
   await expect(page.locator(".cal-cell.today")).toContainText("Write report");
+  // The next month's page can start with the last days of this month, today among them;
+  // the page after it never does.
+  const month = page.locator(".cal-pages").getByRole("heading", { level: 2 });
+  const thisMonth = await month.innerText();
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(month).not.toHaveText(thisMonth);
   await page.getByRole("button", { name: "Later", exact: true }).click();
   await expect(page.locator(".cal-cell.today")).toHaveCount(0);
   await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(month).toHaveText(thisMonth);
+  // Late in the month, today is in the lowest rows: a tall window shows it and the tray at once.
+  await page.setViewportSize({ width: 1280, height: 1200 });
   await page
     .locator(".cal-cell.today")
     .getByRole("button", { name: /Write report/ })
