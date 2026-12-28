@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/mikejhill/waymark/compare/v1.11.1...v1.12.0) (2026-12-28)
+
+
+### Features
+
+* choose the speed of animations ([#115](https://github.com/mikejhill/waymark/issues/115)) ([94e8d8c](https://github.com/mikejhill/waymark/commit/94e8d8c5c2ecf44b1612e8aff0c9301f09af3b56))
+
 ## [1.11.1](https://github.com/mikejhill/waymark/compare/v1.11.0...v1.11.1) (2026-12-26)
 
 
