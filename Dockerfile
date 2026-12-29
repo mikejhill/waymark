@@ -1,7 +1,7 @@
 # Waymark: one container serving the API and the web app, with data on a volume.
 
 # Build every package, then keep only the server's production files.
-FROM node:26.15.1-bookworm-slim AS build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /src
 RUN npm install --global pnpm@12.29.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
@@ -17,7 +17,7 @@ RUN pnpm --recursive run build \
   && pnpm --filter @waymark/server deploy --prod --legacy /app \
   && cp -r packages/web/dist /app/web
 
-FROM node:26.15.1-bookworm-slim
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ENV NODE_ENV=production \
     WAYMARK_DATA_DIR=/data \
     WAYMARK_WEB_DIR=/app/web \

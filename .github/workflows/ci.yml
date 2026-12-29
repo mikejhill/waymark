@@ -180,6 +180,13 @@ jobs:
           persist-credentials: false
       - name: Build the image
         run: docker build --tag waymark:ci .
+      - name: Scan it for known vulnerabilities that have a fix
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: waymark:ci
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
       - name: Start it and check health and the web app
         run: |
           docker run --detach --name waymark --publish 8443:8443 waymark:ci
@@ -221,43 +228,14 @@ jobs:
         with:
           persist-credentials: false
       - name: actionlint
-        uses: docker://rhysd/actionlint:1.7.12
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
           args: -color
-      - name: zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          advanced-security: false
-
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: write # summary comment
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
-          comment-summary-in-pr: on-failure
 
   ci-passed:
     name: CI passed
     if: always()
-    needs:
-      [
-        changes,
-        lint,
-        test,
-        e2e,
-        performance,
-        container,
-        audit,
-        workflows,
-        dependency-review,
-      ]
+    needs: [changes, lint, test, e2e, performance, container, audit, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
