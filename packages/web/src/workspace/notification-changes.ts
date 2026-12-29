@@ -20,7 +20,7 @@ export class NotificationChanges {
 
   /** True for text that looks like one email address. */
   static isEmailAddress(text: string): boolean {
-    return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(text);
+    return /^[^\s@<>(),:;"]+@[^\s@<>(),:;"]+\.[^\s@<>(),:;".]+$/.test(text);
   }
 
   /** Commands marking notifications as read; read ones are left alone. */

@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 
 import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
+import { MailAddress } from "../shared/mail-address.ts";
 import type { SessionRecord, SqliteStore } from "../store/index.ts";
 import { Attempts } from "./attempts.ts";
 import type {
@@ -97,7 +98,8 @@ export class RecoveryAddresses {
     const address = typed.trim();
     if (
       address.length > RecoveryAddresses.#maxAddress ||
-      !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(address)
+      !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]+$/.test(address) ||
+      !MailAddress.isPlain(address)
     ) {
       throw new HttpError(400, "badRequest", "That is not an email address");
     }

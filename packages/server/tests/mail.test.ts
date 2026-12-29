@@ -262,6 +262,18 @@ describe("sending over SMTP", () => {
     expect(sink.messages[0]).toContain("Call mom");
   });
 
+  it.each(["mika(work)@example.com", "team:mika@example.com"])(
+    "sends nothing to %s, which would reach another address",
+    async (to) => {
+      const sink = new SmtpSink();
+      const sender = new SmtpSender(await sink.listen(), "waymark@example.com");
+      const sending = sender.send({ to, subject: "Reminder", text: "Call" });
+      await expect(sending).rejects.toThrow("not a plain email address");
+      sink.close();
+      expect(sink.recipients).toStrictEqual([]);
+    },
+  );
+
   it("answers the test button through the API", async () => {
     const { h, cookie } = await Desks.desk();
     expect(
