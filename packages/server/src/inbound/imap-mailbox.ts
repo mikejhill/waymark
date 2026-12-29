@@ -2,6 +2,7 @@
 
 import { ImapFlow } from "imapflow";
 
+import type { InboundSettings } from "../shared/config.ts";
 import { RECIPIENT_HEADERS } from "./address.ts";
 import type {
   Mailbox,
@@ -23,13 +24,15 @@ export class ImapMailbox implements Mailbox {
   static readonly #maxBytes = 35 * 1024 * 1024;
 
   readonly #url: URL;
+  readonly #allowPlain: boolean;
 
   /**
    * Create the mailbox; nothing connects until the first visit.
-   * @param url - `imaps://user:password@host`, with the folder as the path unless it is the inbox.
+   * @param settings - The address has the folder as its path unless it is the inbox.
    */
-  constructor(url: string) {
-    this.#url = new URL(url);
+  constructor(settings: Pick<InboundSettings, "url" | "allowPlain">) {
+    this.#url = new URL(settings.url);
+    this.#allowPlain = settings.allowPlain;
   }
 
   /** Connect, run `work` with the folder open for reading, and disconnect. */
@@ -43,6 +46,8 @@ export class ImapMailbox implements Mailbox {
       host: hostname,
       port: port === "" ? (secure ? 993 : 143) : Number(port),
       secure,
+      // Without this, whoever hides the offer of encryption reads the password.
+      ...(secure || this.#allowPlain ? {} : { doSTARTTLS: true }),
       auth: {
         user: decodeURIComponent(username),
         pass: decodeURIComponent(password),

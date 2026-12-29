@@ -2,6 +2,7 @@
 
 import { createTransport, type Transporter } from "nodemailer";
 
+import type { SmtpSettings } from "../shared/config.ts";
 import { MailAddress } from "../shared/mail-address.ts";
 import type { Mail, MailSender } from "./mail-service.ts";
 
@@ -12,14 +13,12 @@ export class SmtpSender implements MailSender {
   readonly #transport: Transporter;
   readonly #from: string;
 
-  /**
-   * Create the sender; nothing connects until the first message.
-   * @param url - `smtp://` or `smtps://`, with the user and password if the server needs them.
-   * @param from - The address messages come from.
-   */
-  constructor(url: string, from: string) {
+  /** Create the sender; nothing connects until the first message. */
+  constructor({ url, from, allowPlain }: SmtpSettings) {
     this.#transport = createTransport({
       url,
+      // Without this, whoever hides the offer of encryption reads the password and the mail.
+      requireTLS: !allowPlain,
       connectionTimeout: SmtpSender.#timeoutMs,
       greetingTimeout: SmtpSender.#timeoutMs,
       socketTimeout: SmtpSender.#timeoutMs,

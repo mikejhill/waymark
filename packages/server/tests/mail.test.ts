@@ -5,6 +5,7 @@ import { WorkspaceStates, type Command } from "@waymark/sync";
 import { describe, expect, it } from "vitest";
 
 import { MailService, SmtpSender, type Mail } from "../src/mail/index.ts";
+import type { SmtpSettings } from "../src/shared/config.ts";
 import { Harness, Ids } from "./harness.ts";
 import { SmtpSink } from "./smtp-sink.ts";
 
@@ -17,6 +18,11 @@ class Desks {
     deletedAt: null,
   };
   static readonly address = "mika@example.com";
+
+  /** Settings for a mail server. */
+  static smtp(url: string, allowPlain: boolean): SmtpSettings {
+    return { url, from: "waymark@example.com", allowPlain };
+  }
 
   /** Change a setting. */
   static set(h: Harness, id: "email" | "dailyPlan", value: string): void {
@@ -250,7 +256,7 @@ describe("the daily plan", () => {
 describe("sending over SMTP", () => {
   it("delivers to the one address, whatever the title holds", async () => {
     const sink = new SmtpSink();
-    const sender = new SmtpSender(await sink.listen(), "waymark@example.com");
+    const sender = new SmtpSender(Desks.smtp(await sink.listen(), true));
     await sender.send({
       to: Desks.address,
       subject: "Reminder: Bcc: other@example.com",
@@ -266,13 +272,26 @@ describe("sending over SMTP", () => {
     "sends nothing to %s, which would reach another address",
     async (to) => {
       const sink = new SmtpSink();
-      const sender = new SmtpSender(await sink.listen(), "waymark@example.com");
+      const sender = new SmtpSender(Desks.smtp(await sink.listen(), true));
       const sending = sender.send({ to, subject: "Reminder", text: "Call" });
       await expect(sending).rejects.toThrow("not a plain email address");
       sink.close();
       expect(sink.recipients).toStrictEqual([]);
     },
   );
+
+  it("gives no password to a server without encryption, whatever its address says", async () => {
+    const sink = new SmtpSink();
+    const url = (await sink.listen()).replace("//", "//mika:secret@");
+    const sender = new SmtpSender(
+      Desks.smtp(`${url}?requireTLS=false&ignoreTLS=true`, false),
+    );
+    const mail = { to: Desks.address, subject: "Reminder", text: "Call mom" };
+    await expect(sender.send(mail)).rejects.toThrow("STARTTLS");
+    sink.close();
+    expect(sink.commands.at(-1)).toBe("STARTTLS");
+    expect(sink.commands.join()).not.toMatch(/AUTH|MAIL|RCPT/);
+  });
 
   it("answers the test button through the API", async () => {
     const { h, cookie } = await Desks.desk();

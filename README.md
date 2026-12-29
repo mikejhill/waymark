@@ -42,7 +42,8 @@ a certificate the device trusts. Such a reminder goes through the browser maker'
 only the device can read it. Nothing is sent unless you turn it on.
 
 Reminders and an optional daily plan can also come by email, through a mail server you
-choose with `WAYMARK_SMTP_URL` and `WAYMARK_MAIL_FROM`.
+choose with `WAYMARK_SMTP_URL` and `WAYMARK_MAIL_FROM`. The connection to it must be encrypted,
+unless `WAYMARK_PLAIN_SMTP=true` is set.
 
 Email can become tasks, too, once Waymark has a mailbox to read. See
 [email to tasks](docs/email.md).

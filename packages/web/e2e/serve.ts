@@ -27,6 +27,9 @@ class TestServer {
       WAYMARK_PORT: port,
       WAYMARK_SMTP_URL: await sink.listen(Number(port) + 1),
       WAYMARK_MAIL_FROM: "waymark@example.com",
+      // The mail servers above have no encryption.
+      WAYMARK_PLAIN_SMTP: "true",
+      WAYMARK_PLAIN_IMAP: "true",
       // Links that set a new password are emailed, so they need to know where this is.
       WAYMARK_PUBLIC_URL: `https://127.0.0.1:${port}`,
       WAYMARK_IMAP_URL: await mailbox.listen(),

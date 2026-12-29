@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest";
 import { AuthService } from "../src/auth/index.ts";
 import { DiskBlobs } from "../src/files/index.ts";
 import type { Clock } from "../src/shared/clock.ts";
-import { ConfigError, ConfigReader } from "../src/shared/config.ts";
+import {
+  ConfigError,
+  ConfigReader,
+  type ServerConfig,
+} from "../src/shared/config.ts";
 import { HttpError } from "../src/shared/errors.ts";
 import { Logger } from "../src/shared/logger.ts";
 import { SqliteStore } from "../src/store/index.ts";
@@ -111,7 +115,11 @@ describe("configuration", () => {
       host: "127.0.0.1",
       secureCookies: true,
       publicUrl: "https://tasks.example.com",
-      smtp: { url: "smtps://mail.example.com", from: "waymark@example.com" },
+      smtp: {
+        url: "smtps://mail.example.com",
+        from: "waymark@example.com",
+        allowPlain: false,
+      },
       webDir: path.resolve("/srv", "web"),
     });
     // Over HTTPS there is no turning it off; in front of plain HTTP it is the owner's word.
@@ -131,6 +139,31 @@ describe("configuration", () => {
     expect(ConfigReader.read(smtp, "/srv").smtp?.from).toBe(
       "Mika's Tasks <waymark@example.com>",
     );
+  });
+
+  it("lets mail go without encryption only when that is asked for", () => {
+    const read = (env: Record<string, string>): ServerConfig =>
+      ConfigReader.read(
+        {
+          WAYMARK_SMTP_URL: "smtp://mail.example.com",
+          WAYMARK_MAIL_FROM: "waymark@example.com",
+          WAYMARK_IMAP_URL: "imap://mail.example.com",
+          WAYMARK_MAIL_IN: "tasks+*@example.com",
+          ...env,
+        },
+        "/srv",
+      );
+    const either = read({});
+    expect(either.smtp?.allowPlain).toBe(false);
+    expect(either.inbound?.allowPlain).toBe(false);
+    expect(read({ WAYMARK_PLAIN_SMTP: "true" })).toMatchObject({
+      smtp: { allowPlain: true },
+      inbound: { allowPlain: false },
+    });
+    expect(read({ WAYMARK_PLAIN_IMAP: "true" })).toMatchObject({
+      smtp: { allowPlain: false },
+      inbound: { allowPlain: true },
+    });
   });
 
   it("serves plain HTTP only when that is asked for", () => {
@@ -164,6 +197,8 @@ describe("configuration", () => {
     { WAYMARK_PORT: "70000" },
     { WAYMARK_SECURE_COOKIES: "yes" },
     { WAYMARK_PLAIN_HTTP: "yes" },
+    { WAYMARK_PLAIN_SMTP: "yes" },
+    { WAYMARK_PLAIN_IMAP: "yes" },
     { WAYMARK_TLS_CERT: "a.crt" },
     { WAYMARK_TLS_KEY: "a.key" },
     { WAYMARK_PLAIN_HTTP: "true", WAYMARK_TLS_CERT: "a", WAYMARK_TLS_KEY: "b" },

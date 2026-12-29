@@ -25,6 +25,9 @@ WAYMARK_MAIL_IN=tasks+*@example.com
   end: `…@mail.example.com/Tasks`.
 - In `WAYMARK_MAIL_IN`, the star is where each address has its secret. For a catch-all, use
   `*@tasks.example.com`.
+- With `imap://` instead of `imaps://`, the connection must still become encrypted (STARTTLS)
+  before Waymark signs in. For a server that cannot do that, such as one on the same machine,
+  set `WAYMARK_PLAIN_IMAP=true`.
 
 Waymark looks for new email every minute. It only reads: nothing is marked, moved, or deleted,
 and messages for other addresses are left alone, though it looks at who each new message is

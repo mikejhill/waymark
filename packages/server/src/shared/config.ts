@@ -16,6 +16,26 @@ export type TlsSettings =
       readonly names: readonly string[];
     };
 
+/** How to send email. */
+export interface SmtpSettings {
+  /** `smtp://` or `smtps://`, with the user and password if the server needs them. */
+  readonly url: string;
+  /** The address messages come from. */
+  readonly from: string;
+  /** Send even when the server offers no encryption. */
+  readonly allowPlain: boolean;
+}
+
+/** How to read email. */
+export interface InboundSettings {
+  /** `imap://` or `imaps://`, with the user and password. */
+  readonly url: string;
+  /** What the addresses for tasks look like. */
+  readonly pattern: string;
+  /** Sign in even when the server offers no encryption. */
+  readonly allowPlain: boolean;
+}
+
 /** Decoded server settings. */
 export interface ServerConfig {
   readonly dataDir: string;
@@ -32,9 +52,9 @@ export interface ServerConfig {
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
-  readonly smtp: { readonly url: string; readonly from: string } | null;
+  readonly smtp: SmtpSettings | null;
   /** The mailbox tasks are read from and what its addresses look like, or null to read none. */
-  readonly inbound: { readonly url: string; readonly pattern: string } | null;
+  readonly inbound: InboundSettings | null;
   /** Where daily backups go, and how many to keep; 0 keeps none. */
   readonly backups: { readonly dir: string; readonly keep: number };
 }
@@ -94,10 +114,12 @@ export class ConfigReader {
       smtp: ConfigReader.#readSmtp(
         env["WAYMARK_SMTP_URL"],
         env["WAYMARK_MAIL_FROM"],
+        env["WAYMARK_PLAIN_SMTP"],
       ),
       inbound: ConfigReader.#readInbound(
         env["WAYMARK_IMAP_URL"],
         env["WAYMARK_MAIL_IN"],
+        env["WAYMARK_PLAIN_IMAP"],
       ),
       backups: {
         dir:
@@ -228,7 +250,13 @@ export class ConfigReader {
   static #readSmtp(
     url: string | undefined,
     from: string | undefined,
-  ): ServerConfig["smtp"] {
+    plain: string | undefined,
+  ): SmtpSettings | null {
+    const allowPlain = ConfigReader.#readBoolean(
+      "WAYMARK_PLAIN_SMTP",
+      plain,
+      false,
+    );
     if ((url ?? "") === "" && (from ?? "") === "") {
       return null;
     }
@@ -243,14 +271,20 @@ export class ConfigReader {
         "WAYMARK_MAIL_FROM must be the address email comes from, like waymark@example.com or Waymark <waymark@example.com>",
       );
     }
-    return { url, from };
+    return { url, from, allowPlain };
   }
 
   /** Read the mailbox to take tasks from and its addresses, which are set together. */
   static #readInbound(
     url: string | undefined,
     pattern: string | undefined,
-  ): ServerConfig["inbound"] {
+    plain: string | undefined,
+  ): InboundSettings | null {
+    const allowPlain = ConfigReader.#readBoolean(
+      "WAYMARK_PLAIN_IMAP",
+      plain,
+      false,
+    );
     if (`${url ?? ""}${pattern ?? ""}` === "") {
       return null;
     }
@@ -268,6 +302,6 @@ export class ConfigReader {
         "WAYMARK_MAIL_IN must be an address with a star where its secret goes, such as tasks+*@example.com",
       );
     }
-    return { url, pattern };
+    return { url, pattern, allowPlain };
   }
 }
