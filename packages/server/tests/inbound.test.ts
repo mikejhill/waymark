@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MailAddresses } from "../src/inbound/address.ts";
+import { ImapMailbox } from "../src/inbound/index.ts";
 import { ConfigReader } from "../src/shared/config.ts";
 import { Harness } from "./harness.ts";
 import { ImapSource } from "./imap-source.ts";
@@ -431,6 +432,22 @@ describe("InboundService", () => {
         await locked.signIn(),
       );
       expect(answer.status).toBe(502);
+    });
+
+    it("gives no password to a server without encryption", async () => {
+      const source = new ImapSource(() => []);
+      Desk.opened(source);
+      const mailbox = new ImapMailbox({
+        url: await source.listen(),
+        allowPlain: false,
+      });
+      const visitor = {
+        wants: () => true,
+        take: async () => Promise.resolve(),
+      };
+      await expect(mailbox.visit(null, visitor)).rejects.toThrow("STARTTLS");
+      expect(source.commands).toContain("CAPABILITY");
+      expect(source.commands.join()).not.toMatch(/LOGIN|AUTHENTICATE|secret/);
     });
   });
 

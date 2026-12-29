@@ -8,6 +8,8 @@ export class SmtpSink {
   readonly messages: string[] = [];
   /** Every recipient named, in order. */
   readonly recipients: string[] = [];
+  /** Every command received. */
+  readonly commands: string[] = [];
   readonly #server: Server;
 
   constructor() {
@@ -43,6 +45,7 @@ export class SmtpSink {
 
   /** Answer one command. */
   #reply(line: string): string {
+    this.commands.push(line);
     const recipient = /^RCPT TO:<([^>]*)>/i.exec(line)?.[1];
     if (recipient !== undefined) {
       this.recipients.push(recipient);
@@ -50,6 +53,8 @@ export class SmtpSink {
     switch (line.slice(0, 4).toUpperCase()) {
       case "DATA":
         return "354 go on\r\n";
+      case "STAR":
+        return "502 no encryption here\r\n";
       case "QUIT":
         return "221 bye\r\n";
       default:

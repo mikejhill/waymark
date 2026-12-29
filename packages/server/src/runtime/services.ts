@@ -166,7 +166,7 @@ export class Services {
   #makeMail(): MailService {
     const { smtp, publicUrl } = this.#config;
     return new MailService({
-      sender: smtp === null ? null : new SmtpSender(smtp.url, smtp.from),
+      sender: smtp === null ? null : new SmtpSender(smtp),
       workspace: this.workspace,
       clock: this.#clock,
       publicUrl,
@@ -240,7 +240,7 @@ export class Services {
       mail:
         inbound === null
           ? null
-          : { mailbox: new ImapMailbox(inbound.url), pattern: inbound.pattern },
+          : { mailbox: new ImapMailbox(inbound), pattern: inbound.pattern },
       onError: (error) => {
         this.#logger.failed("Could not add a task from an email", error);
       },

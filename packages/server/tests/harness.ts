@@ -273,7 +273,7 @@ export class Harness {
         imapUrl === undefined
           ? null
           : {
-              mailbox: new ImapMailbox(imapUrl),
+              mailbox: new ImapMailbox({ url: imapUrl, allowPlain: true }),
               pattern: "tasks+*@example.com",
             },
       onError: (message) => this.logs.push(message),
