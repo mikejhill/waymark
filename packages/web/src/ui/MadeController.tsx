@@ -9,6 +9,7 @@ import type { ViewRef } from "../workspace/index.ts";
 import { CommandRunner } from "./command-runner.ts";
 import type { Controller, Services } from "./Controller.tsx";
 import type { Drafts } from "./drafts.ts";
+import type { RowWork } from "./RowWork.tsx";
 import type { Toasts } from "./Toasts.tsx";
 import { useEngine } from "./WorkspaceStore.tsx";
 
@@ -28,6 +29,7 @@ interface ControllerParts {
   readonly openTask: (taskId: string | null) => void;
   readonly selectTask: (taskId: string | null) => void;
   readonly toggleMark: (taskId: string) => void;
+  readonly workOn: (work: RowWork | null) => void;
   /** The marked tasks as they are when asked. */
   readonly marked: () => readonly Task[];
 }
@@ -40,7 +42,7 @@ export function useMadeController(parts: ControllerParts): {
   const engine = useEngine();
   const { user, services, drafts, leave, stopLeaving } = parts;
   const { notify, withdrawUndo } = parts.toasts;
-  const { navigate, openTask, selectTask, toggleMark, marked } = parts;
+  const { navigate, openTask, selectTask, toggleMark, workOn, marked } = parts;
   const runner = useMemo(
     () =>
       new CommandRunner({
@@ -60,6 +62,7 @@ export function useMadeController(parts: ControllerParts): {
       openTask,
       selectTask,
       toggleMark,
+      workOn,
       notify,
       context: () => ({
         state: engine.state,
@@ -85,6 +88,7 @@ export function useMadeController(parts: ControllerParts): {
       openTask,
       selectTask,
       toggleMark,
+      workOn,
       notify,
       engine,
       runner,

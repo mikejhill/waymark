@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { AddStops } from "./add-stops.ts";
+
 /**
  * Follows the pointer from task to task, and stays with the last one when it goes elsewhere. Only
  * moving it points at a task: one that a list scrolls under a resting pointer, as the arrow keys
@@ -9,6 +11,8 @@ import { useEffect, useState } from "react";
  */
 export class Pointing {
   #task: HTMLElement | null = null;
+  /** The row that was pointed at last, also once a key has taken over. */
+  #last: HTMLElement | null = null;
   #x = -1;
   #y = -1;
   readonly #onPoint: (taskId: string) => void;
@@ -27,6 +31,14 @@ export class Pointing {
       return null;
     }
     return this.#task.dataset["taskId"] ?? null;
+  }
+
+  /** The group whose row of a task was pointed at last, as a task can be in several; null for none. */
+  groupOf(taskId: string): string | null {
+    const row = this.#last;
+    return row?.isConnected === true && row.dataset["taskId"] === taskId
+      ? (row.dataset["in"] ?? null)
+      : null;
   }
 
   /** Point at what is under a moved mouse. */
@@ -55,6 +67,12 @@ export class Pointing {
     delete document.documentElement.dataset["pointing"];
   }
 
+  /** Forget the row pointed at last too, because the keys have gone on from it. */
+  forget(): void {
+    this.clear();
+    this.#last = null;
+  }
+
   /** Point at the task an element is part of, if it is part of one. */
   #point(element: Element | null): void {
     const task = Pointing.#taskAt(element);
@@ -62,6 +80,7 @@ export class Pointing {
       return;
     }
     this.#task = task;
+    this.#last = task;
     const { taskId } = this;
     if (taskId !== null) {
       this.#onPoint(taskId);
@@ -76,9 +95,12 @@ export class Pointing {
 
 /**
  * The pointer, followed while the screen is there.
- * @param onPoint - Told each time the pointer comes to another task; always the same function.
+ * @param onPoint - Told each time the pointer comes to another task, or null once the focus comes to
+ * a line that adds tasks; always the same function.
  */
-export function usePointing(onPoint: (taskId: string) => void): Pointing {
+export function usePointing(
+  onPoint: (taskId: string | null) => void,
+): Pointing {
   const [pointing] = useState(() => new Pointing(onPoint));
   useEffect(() => {
     const onMove = (event: PointerEvent): void => {
@@ -93,15 +115,27 @@ export function usePointing(onPoint: (taskId: string) => void): Pointing {
         pointing.clear();
       }
     };
+    // Where a task is added, a key is for the line and not for the task highlighted before.
+    const onFocus = ({ target }: FocusEvent): void => {
+      if (
+        target instanceof Element &&
+        target.closest(AddStops.selector) !== null
+      ) {
+        pointing.clear();
+        onPoint(null);
+      }
+    };
+    window.addEventListener("focusin", onFocus);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("focusin", onFocus);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("keydown", onKeyDown);
       pointing.clear();
     };
-  }, [pointing]);
+  }, [pointing, onPoint]);
   return pointing;
 }

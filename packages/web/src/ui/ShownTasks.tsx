@@ -29,7 +29,7 @@ export interface ShownTasks {
   /** The day whose page a calendar shows. */
   readonly anchor: PlainDate;
   readonly turn: (to: PlainDate) => void;
-  /** What the arrows go through: the tasks, and the headings between them. */
+  /** What the arrows go through: the tasks, the headings between them, and the add lines. */
   readonly stops: readonly Stop[];
   /** The tasks among them. */
   readonly visible: readonly Task[];
@@ -98,7 +98,7 @@ export function useShownTasks(
   const stops = useMemo(
     () =>
       ScreenStops.of({ view, viewRef, layout, state, now, anchor }).filter(
-        (stop) => stop.kind === "heading" || !leaving.has(stop.task.id),
+        (stop) => stop.kind !== "task" || !leaving.has(stop.task.id),
       ),
     [view, viewRef, layout, state, now, anchor, leaving],
   );

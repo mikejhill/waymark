@@ -4,6 +4,7 @@ import type { PlainDate } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import {
+  AddPlaces,
   CalendarPages,
   DateFormats,
   ReadingContexts,
@@ -12,6 +13,7 @@ import {
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.ts";
+import { AddStops } from "./add-stops.ts";
 import { ListStops, type Stop } from "./list-stops.ts";
 
 /** A view as it is on the screen. */
@@ -32,11 +34,12 @@ export class ScreenStops {
     return ["day", "week", "month"].includes(layout);
   }
 
-  /** The stops of a view: its tasks, each once, and its headings. */
+  /** The stops of a view: its tasks, each once, its headings, and the lines that add to it. */
   static of(shown: ScreenedView): readonly Stop[] {
     const { view, viewRef, layout, state, now, anchor } = shown;
+    const lines = new AddPlaces(state).linesOf(viewRef, view, layout);
     if (!ScreenStops.isCalendar(layout)) {
-      return ListStops.of(view, layout);
+      return ListStops.of(view, layout, lines);
     }
     const { weekStart } = DateFormats.textOf(state);
     const days = CalendarPages.days(
@@ -53,9 +56,10 @@ export class ScreenStops {
       ...allDay,
       ...blocks.map(({ task }) => task),
     ]);
-    return [...new Set([...overdue, ...undated, ...planned])].map((task) => ({
-      kind: "task",
-      task,
-    }));
+    const tasks = [...new Set([...overdue, ...undated, ...planned])];
+    return [
+      ...tasks.map((task): Stop => ({ kind: "task", task })),
+      ...(lines.own ? [{ kind: "add", key: AddStops.own } as const] : []),
+    ];
   }
 }

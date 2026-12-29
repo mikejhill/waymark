@@ -20,6 +20,7 @@ import {
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { PickList } from "./PickList.tsx";
+import { RowTyping } from "./row-work.ts";
 
 /** Menu settings. */
 interface TaskMenuProps {
@@ -180,16 +181,25 @@ function OneTask(
         />
       ) : null}
       {new ViewContents(state).areTakenBy(task.projectId) ? (
-        <Item
-          text="Duplicate"
-          onPress={() => {
-            close();
-            controller.run(
-              new TaskActions(controller.context()).duplicate(task),
-              "Duplicated task",
-            );
-          }}
-        />
+        <>
+          <Item
+            text="Add sub-task"
+            onPress={() => {
+              close();
+              RowTyping.addSubTask(controller, task);
+            }}
+          />
+          <Item
+            text="Duplicate"
+            onPress={() => {
+              close();
+              controller.run(
+                new TaskActions(controller.context()).duplicate(task),
+                "Duplicated task",
+              );
+            }}
+          />
+        </>
       ) : null}
       <a
         className="menu-item"

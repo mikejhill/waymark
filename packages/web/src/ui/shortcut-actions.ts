@@ -3,21 +3,26 @@
 import type { Priority } from "@waymark/core";
 
 import type {
+  AddSpot,
   KeyedField,
   ShortcutAction,
   ViewRef,
 } from "../workspace/index.ts";
+import { AddStops } from "./add-stops.ts";
+import { Headings } from "./headings.ts";
 import { KeyTargets, type KeyScope } from "./key-targets.ts";
 import { ListTravel } from "./list-travel.ts";
 import { Reach } from "./reach.ts";
+import { SectionDrags } from "./section-drags.ts";
 import { SectionKeys } from "./section-keys.ts";
 import { TaskKeys } from "./task-keys.ts";
 
 /** What the keys can open over the page, and undoing. */
 export interface ShellActions {
   readonly undo: () => void;
-  readonly addTask: () => void;
-  readonly search: () => void;
+  /** Add a task, beside what the keys are at. */
+  readonly addTask: (spot: AddSpot) => void;
+  readonly search: (spot: AddSpot) => void;
   readonly listKeys: () => void;
 }
 
@@ -61,14 +66,12 @@ export class ShortcutActions {
     | "previous"
     | "fold"
     | "unfold"
-    | "open"
-    | "editTitle"
+    | "edit"
     | "moveUp"
     | "moveDown"
     | "delete"
   > {
     const travel = this.#travel;
-    const tasks = this.#tasks;
     return {
       next: () => {
         this.#step(1);
@@ -82,18 +85,8 @@ export class ShortcutActions {
       unfold: () => {
         travel.fold(false);
       },
-      open: () => {
-        if (!travel.toggleHeading()) {
-          tasks.open();
-        }
-      },
-      editTitle: () => {
-        const isOnHeading = travel.withSection((id) => {
-          this.#sections.rename(id);
-        });
-        if (!isOnHeading) {
-          tasks.editTitle();
-        }
+      edit: () => {
+        this.#edit();
       },
       moveUp: () => {
         this.#moveBy(-1);
@@ -110,6 +103,8 @@ export class ShortcutActions {
   /** What changes tasks. */
   #onTasks(): Pick<
     ShortcutHandlers,
+    | "open"
+    | "addSubTask"
     | "complete"
     | "indent"
     | "outdent"
@@ -123,6 +118,12 @@ export class ShortcutActions {
       tasks.setPriority(value);
     };
     return {
+      open: () => {
+        tasks.open();
+      },
+      addSubTask: () => {
+        tasks.addSubTask();
+      },
       complete: () => {
         tasks.complete();
       },
@@ -181,13 +182,17 @@ export class ShortcutActions {
     | "goEverything"
     | "goManage"
   > {
-    const { controller, clearMarks } = this.#scope;
+    const { controller, view } = this.#scope;
     const goTo = (ref: ViewRef) => (): void => {
       controller.navigate(ref);
     };
     return {
-      addTask: this.#shell.addTask,
-      palette: this.#shell.search,
+      addTask: () => {
+        this.#shell.addTask(this.#travel.spot(view));
+      },
+      palette: () => {
+        this.#shell.search(this.#travel.spot(view));
+      },
       undo: this.#shell.undo,
       help: this.#shell.listKeys,
       more: () => {
@@ -197,8 +202,7 @@ export class ShortcutActions {
         Reach.header("display");
       },
       close: () => {
-        controller.openTask(null);
-        clearMarks();
+        this.#stepBack();
       },
       notifications: goTo({ kind: "notifications" }),
       goInbox: goTo({ kind: "builtin", id: "inbox" }),
@@ -213,6 +217,41 @@ export class ShortcutActions {
   #step(step: 1 | -1): void {
     if (!Reach.row(step)) {
       this.#travel.move(step);
+    }
+  }
+
+  /** Edit the name of what is highlighted; a project's leads to it, and an add line is typed in. */
+  #edit(): void {
+    const { pointing, controller } = this.#scope;
+    if (pointing.taskId === null && AddStops.enter()) {
+      return;
+    }
+    const projectId = this.#travel.projectAt();
+    const isOnHeading = this.#travel.withSection((id) => {
+      this.#sections.rename(id);
+    });
+    if (projectId !== null) {
+      controller.navigate(
+        SectionDrags.projectRef(controller.context().state, projectId),
+      );
+    } else if (!isOnHeading) {
+      this.#tasks.editTitle();
+    }
+  }
+
+  /** Undo one step of what the keys did: leave a line, clear the selection, close the task, or highlight nothing. */
+  #stepBack(): void {
+    const { pointing, controller, marked, clearMarks, openId } = this.#scope;
+    if (AddStops.isInside()) {
+      AddStops.stepOut();
+    } else if (marked.length > 0) {
+      clearMarks();
+    } else if (openId === null) {
+      pointing.clear();
+      controller.selectTask(null);
+      Headings.leaveList();
+    } else {
+      controller.openTask(null);
     }
   }
 

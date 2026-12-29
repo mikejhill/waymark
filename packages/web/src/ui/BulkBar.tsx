@@ -8,6 +8,7 @@ import {
   BulkActions,
   FieldChoices,
   Taking,
+  ViewContents,
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.ts";
@@ -17,6 +18,7 @@ import { Icon, type IconName } from "./Icons.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
 import { Menu } from "./Menu.tsx";
 import { PickList } from "./PickList.tsx";
+import { RowTyping } from "./row-work.ts";
 
 /** Bulk bar settings. */
 export interface BulkBarProps {
@@ -103,6 +105,13 @@ export function BulkBar(props: BulkBarProps): ReactElement {
       props.onClear();
     }
   };
+  const [only, another] = marked;
+  const parent =
+    only !== undefined &&
+    another === undefined &&
+    new ViewContents(state).areTakenBy(only.projectId)
+      ? only
+      : null;
   const menu = { className: "bulk-action", up: true } as const;
   return (
     <div
@@ -126,11 +135,22 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="check"
           label="Complete"
-          tip="Complete them all. Key: C"
+          tip="Complete them all. Key: E"
           onPress={() => {
             apply((context) => new BulkActions(context).complete(marked));
           }}
         />
+        {parent === null ? null : (
+          <Action
+            icon="steps"
+            label="Sub-Task"
+            tip="Add a sub-task to it. Key: Shift Q"
+            onPress={() => {
+              props.onClear();
+              RowTyping.addSubTask(controller, parent);
+            }}
+          />
+        )}
         <Menu
           {...menu}
           icon="calendar"

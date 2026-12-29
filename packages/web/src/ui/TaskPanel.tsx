@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -24,21 +23,20 @@ import {
   TaskLineActions,
   TaskLines,
   ViewContents,
-  type AddDefaults,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
 import { Drafts, type UnfinishedLine } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
-import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
 import { Comments } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { PanelKeys } from "./panel-keys.ts";
+import { RowTyping } from "./row-work.ts";
+import { SubTaskDrafts, SubTaskLine } from "./SubTaskLine.tsx";
 import { TaskFields } from "./TaskFields.tsx";
 import { Check, TaskRow } from "./TaskRow.tsx";
-import { useUnfinished } from "./Unfinished.tsx";
 
 /** Task panel settings. */
 export interface TaskPanelProps {
@@ -52,13 +50,6 @@ export interface TaskPanelProps {
   readonly onAsText: (asText: boolean) => void;
   readonly onClose: () => void;
 }
-
-const SUBTASK_DEFAULTS: AddDefaults = {
-  projectId: null,
-  sectionId: null,
-  due: null,
-  labels: [],
-};
 
 /** What can be done with the whole task, deleting it last. */
 function PanelMenu(
@@ -299,7 +290,7 @@ function Title(props: {
       rows={1}
       value={draft ?? task.title}
       onChange={(event) => {
-        setDraft(event.target.value.replaceAll(/\s*\n\s*/g, " "));
+        setDraft(Drafts.oneLine(event.target.value));
       }}
       onBlur={save}
       onKeyDown={(event) => {
@@ -344,19 +335,9 @@ function Description(props: {
 function SubTasks(props: TaskPanelProps): ReactElement {
   const controller = useController();
   const { task, state, now } = props;
-  const draftKey = `sub-task/${task.id}`;
   // A line left unfinished is still open when the reader comes back.
   const [adding, setAdding] = useState(
-    () => !Drafts.isEmpty(controller.drafts.of(draftKey)),
-  );
-  const context = useMemo(
-    () => ({
-      ...new ReadingContexts(state).forLine(now, [], task.projectId),
-      // A sub-task goes where its task is, so a place named in its line is only text.
-      projects: [],
-      sections: new Map<string, readonly string[]>(),
-    }),
-    [state, now, task.projectId],
+    () => !Drafts.isEmpty(controller.drafts.of(SubTaskDrafts.keyOf(task.id))),
   );
   const children = [...state.task.values()]
     .filter((child) => child.parentId === task.id && child.deletedAt === null)
@@ -386,6 +367,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
             selected={child.id === props.selectedId}
             marked={false}
             selectable={false}
+            group={RowTyping.panel}
             showProject={false}
             trashed={false}
           />
@@ -404,50 +386,14 @@ function SubTasks(props: TaskPanelProps): ReactElement {
       )}
       {accepts && adding ? (
         <SubTaskLine
-          draftKey={draftKey}
-          context={context}
+          task={task}
+          state={state}
           onCancel={() => {
             setAdding(false);
           }}
-          onSubmit={(draft, { description }) =>
-            controller.run(
-              new TaskLineActions(controller.context()).add(
-                draft,
-                SUBTASK_DEFAULTS,
-                {
-                  parentId: task.id,
-                  description,
-                },
-              ),
-              "Added sub-task",
-              { silent: true },
-            )
-          }
         />
       ) : null}
     </section>
-  );
-}
-
-/** The line for a new sub-task, ready to type in. */
-function SubTaskLine(
-  props: Pick<
-    ComponentProps<typeof CaptureLine>,
-    "context" | "onCancel" | "onSubmit"
-  > & { readonly draftKey: string },
-): ReactElement {
-  const { draftKey, ...line } = props;
-  const input = useFocusOnMount<HTMLInputElement>();
-  return (
-    <CaptureLine
-      {...line}
-      {...useUnfinished(draftKey)}
-      fixedPlace
-      describable
-      inputRef={input}
-      label="New Sub-Task"
-      placeholder="Add a sub-task"
-    />
   );
 }
 

@@ -8,7 +8,9 @@ import type { KeyScope } from "../../src/ui/key-targets.ts";
 import { ListStops, type Stop } from "../../src/ui/list-stops.ts";
 import { MarkedTasks } from "../../src/ui/marked-tasks.ts";
 import { Pointing } from "../../src/ui/Pointing.tsx";
+import type { RowWork } from "../../src/ui/RowWork.tsx";
 import {
+  AddPlaces,
   Folds,
   ProjectActions,
   TaskLineActions,
@@ -30,6 +32,8 @@ export class Screen {
   readonly pointing = new Pointing((id) => {
     this.selectedId = id;
   });
+  /** What is typed in a row. */
+  work: RowWork | null = null;
   openId: string | null = null;
   selectedId: string | null = null;
   marks: ReadonlySet<string> = MarkedTasks.none;
@@ -53,6 +57,9 @@ export class Screen {
       },
       toggleMark: (id) => {
         this.marks = MarkedTasks.toggled(this.marks, id);
+      },
+      workOn: (work) => {
+        this.work = work;
       },
       notify: (message) => {
         this.said.push(message);
@@ -103,7 +110,12 @@ export class Screen {
 
   /** What the arrows go through. */
   get stops(): readonly Stop[] {
-    return ListStops.of(this.view, "list");
+    const { state } = this.ws;
+    return ListStops.of(
+      this.view,
+      "list",
+      new AddPlaces(state).linesOf(this.viewRef, this.view, "list"),
+    );
   }
 
   /** The tasks in the list. */
@@ -129,6 +141,7 @@ export class Screen {
     const { state } = this.ws;
     return {
       pointing: this.pointing,
+      view: this.view,
       stops: this.stops,
       visible,
       selected: MarkedTasks.selected(
@@ -226,8 +239,13 @@ export class Screen {
   static #htmlOf(stop: Stop): string {
     if (stop.kind === "task") {
       const { id, title } = stop.task;
-      return `<li class="task" data-task-id="${id}">
+      return `<li class="task" data-task-id="${id}" data-in="list">
         <button class="task-body" data-name="${title}"></button></li>`;
+    }
+    if (stop.kind === "add") {
+      return `<li data-add-stop="${stop.key}" data-name="add" tabindex="-1">
+        <div class="add-line"><form class="capture"><div class="capture-field">
+        <input class="capture-input" data-name="new task"></div></form></div></li>`;
     }
     const { key, title } = stop.group;
     return `<li data-heading-stop="${key}" data-name="${title ?? ""}" tabindex="-1">

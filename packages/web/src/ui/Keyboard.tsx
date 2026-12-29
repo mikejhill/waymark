@@ -17,13 +17,14 @@ export function useShortcutActions(
   scope: KeyScope,
   shell: ShellActions,
 ): ShortcutHandlers {
-  const { pointing, stops, visible, selected, marked } = scope;
+  const { pointing, view, stops, visible, selected, marked } = scope;
   const { clearMarks, controller, openId, setAsText } = scope;
   return useMemo(
     () =>
       new ShortcutActions(
         {
           pointing,
+          view,
           stops,
           visible,
           selected,
@@ -37,6 +38,7 @@ export function useShortcutActions(
       ).all(),
     [
       pointing,
+      view,
       stops,
       visible,
       selected,

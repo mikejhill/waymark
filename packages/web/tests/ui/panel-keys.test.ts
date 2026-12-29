@@ -19,7 +19,7 @@ class Panel {
         <p id="between" tabindex="-1"></p>
         <div class="prop-value"><button class="value" id="due"></button></div>
         <div class="prop-value"><div class="menu"><button id="labels"></button>
-          <div class="menu-card"><button id="choice"></button></div></div></div>
+          <div class="menu-card"><button id="choice"></button><input id="find"></div></div></div>
         <div data-stop tabindex="-1" id="comment"><button class="edit" id="edit"></button></div>
         <input type="checkbox" id="check">
         <button class="add-button" id="add"></button>
@@ -70,7 +70,7 @@ describe("PanelKeys", () => {
 
   it.each([
     ["notes", "ArrowDown", "due"],
-    ["due", "j", "labels"],
+    ["due", "ArrowDown", "labels"],
     ["labels", "ArrowUp", "due"],
     ["notes", "k", "notes"],
     ["add", "ArrowDown", "add"],
@@ -123,6 +123,13 @@ describe("PanelKeys", () => {
     PanelKeys.handle(event, panel.toList);
     vi.runAllTimers();
     expect(Panel.focused()).toBe("box");
+  });
+
+  it("goes to the button of a menu whose card had the box", () => {
+    panel.press("find", "Escape");
+    Panel.at("find").remove();
+    vi.runAllTimers();
+    expect(Panel.focused()).toBe("labels");
   });
 
   it("goes to the add button once the box is gone", () => {

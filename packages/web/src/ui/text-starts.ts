@@ -5,6 +5,7 @@ import { WorkspaceStates, type WorkspaceState } from "@waymark/sync";
 import {
   ViewResolver,
   type ActionContext,
+  type AddPlace,
   type ListTarget,
   type ResolvedView,
   type ViewRef,
@@ -30,7 +31,7 @@ export class TextStarts {
     };
   }
 
-  /** Pasted lines to add to a view, or to the section they were pasted into. */
+  /** Pasted lines to add to a view, or to the project or section they were pasted into. */
   static toAdd(
     {
       state,
@@ -44,19 +45,14 @@ export class TextStarts {
       readonly now: Date;
     },
     text: string,
-    sectionId: string | null,
+    place: AddPlace | null,
   ): UnfinishedText {
-    const usual = TextStarts.#targetOf(view, state);
-    const section = state.section.get(sectionId ?? "");
     return {
       kind: "add",
       list: view.title,
       text,
       viewRef,
-      target:
-        section === undefined
-          ? usual
-          : { ...usual, projectId: section.projectId, sectionId },
+      target: { ...TextStarts.#targetOf(view, state), ...place },
       opened: state,
       openedAt: now,
     };

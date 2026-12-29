@@ -18,14 +18,19 @@ export interface FieldDraft {
  */
 export function useFieldDraft(key: string): FieldDraft {
   const { drafts } = useController();
-  const [draft, setDraft] = useState(() => {
+  const [draft, showDraft] = useState(() => {
     const { text } = drafts.of(key);
     return text === "" ? null : text;
   });
+  const setDraft = (text: string): void => {
+    showDraft(text);
+    // Kept from the first letter on: a change made elsewhere can take the field away at any time.
+    drafts.keep(key, { text, disabled: [] });
+  };
   const settle = (saved: boolean): void => {
     drafts.keep(key, { text: saved ? "" : (draft ?? ""), disabled: [] });
     if (saved) {
-      setDraft(null);
+      showDraft(null);
     }
   };
   return { draft, setDraft, settle };

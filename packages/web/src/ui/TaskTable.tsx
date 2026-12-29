@@ -14,10 +14,13 @@ import {
   type TaskNode,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { GroupLists } from "./group-lists.ts";
 import { useIsLeaving } from "./Leaving.tsx";
 import { ListStops } from "./list-stops.ts";
+import { RowTitle } from "./RowTitle.tsx";
+import { useIsTitleTyped, useSubTaskIn } from "./RowWork.tsx";
 import { GroupFold, GroupName, useHeadingStop } from "./SectionHeading.tsx";
-import { Check, TaskFold } from "./TaskRow.tsx";
+import { AddSubTask, Check, TaskFold } from "./TaskRow.tsx";
 
 /** Table settings. */
 interface TaskTableProps {
@@ -29,6 +32,20 @@ interface TaskTableProps {
   readonly today: PlainDate;
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
+  /** The line in which a sub-task of a task is typed. */
+  readonly subTaskLine: (taskId: string) => ReactElement;
+}
+
+/** Where rows begin. */
+class TableIndents {
+  /** The room before a task: a step for each it is under, and one for the project it is listed in. */
+  static of(depth: number, group: TaskGroup): { paddingInlineStart: string } {
+    const isInside =
+      group.projectId !== undefined || group.within !== undefined;
+    return {
+      paddingInlineStart: `${String((depth + (isInside ? 1 : 0)) * 20)}px`,
+    };
+  }
 }
 
 const ARROWS = { ascending: " ↑", descending: " ↓", none: "" } as const;
@@ -71,42 +88,55 @@ function Heading(props: {
 
 /** One task's row. */
 function Row(
-  props: TaskTableProps & { readonly node: TaskNode },
+  props: TaskTableProps & {
+    readonly node: TaskNode;
+    readonly group: TaskGroup;
+  },
 ): ReactElement {
   const controller = useController();
   const { task, depth, isParent } = props.node;
   const selected = task.id === props.selectedId;
   const marked = props.marked.has(task.id);
   const leaving = useIsLeaving(task.id);
+  const isTyped = useIsTitleTyped(task.id, props.group.key);
   return (
     <tr
       className={`${selected ? "selected" : ""}${marked ? " marked" : ""}${leaving ? " done leaving" : task.completedAt === null ? "" : " done"}`}
       data-task-id={task.id}
+      data-in={props.group.key}
     >
       <th scope="row">
-        <div
-          className="table-task"
-          style={{ paddingInlineStart: `${String(depth * 20)}px` }}
-        >
+        <div className="table-task" style={TableIndents.of(depth, props.group)}>
           <Check task={task} />
-          <button
-            type="button"
-            className="table-title"
-            aria-current={selected}
-            onClick={(event) => {
-              controller.selectTask(task.id);
-              if (event.shiftKey || event.ctrlKey || event.metaKey) {
-                controller.toggleMark(task.id);
-              } else {
-                controller.openTask(task.id);
-              }
-            }}
-          >
-            {task.title}
-            {marked ? (
-              <span className="visually-hidden">, selected</span>
-            ) : null}
-          </button>
+          {isTyped ? (
+            <RowTitle task={task} group={props.group.key} />
+          ) : (
+            <button
+              type="button"
+              className="table-title"
+              aria-current={selected}
+              onClick={(event) => {
+                controller.selectTask(task.id);
+                if (event.shiftKey || event.ctrlKey || event.metaKey) {
+                  controller.toggleMark(task.id);
+                } else {
+                  controller.openTask(task.id);
+                }
+              }}
+            >
+              {task.title}
+              {marked ? (
+                <span className="visually-hidden">, selected</span>
+              ) : null}
+            </button>
+          )}
+          {selected && !isTyped && task.deletedAt === null ? (
+            <AddSubTask
+              task={task}
+              state={props.state}
+              group={props.group.key}
+            />
+          ) : null}
           <TaskFold task={task} isParent={isParent} />
         </div>
       </th>
@@ -131,7 +161,7 @@ function GroupRow(props: {
 }): ReactElement {
   const { group, title, span, state } = props;
   const stop = useHeadingStop(group, state);
-  const place = group.within === undefined ? "" : " within";
+  const place = `${group.within === undefined ? "" : " within"}${group.projectId === undefined ? "" : " project"}`;
   return (
     <tr className={`table-group${place}`} data-leg={group.key} {...stop}>
       <th scope="colgroup" colSpan={span}>
@@ -155,20 +185,24 @@ function Group(
 ): ReactElement {
   const { group } = props;
   const title = Views.headingOf(group, props.view.groups);
-  const nodes = group.fold?.folded === true ? [] : group.nodes;
+  const nodes = GroupLists.nodesShown("table", group);
+  const branch = GroupLists.branchOf(nodes, useSubTaskIn(group.key));
+  const span = props.display.columns.length + 1;
   return (
     <>
       {title === null ? null : (
-        <GroupRow
-          group={group}
-          title={title}
-          span={props.display.columns.length + 1}
-          state={props.state}
-        />
+        <GroupRow group={group} title={title} span={span} state={props.state} />
       )}
-      {nodes.map((node) => (
-        <Row key={node.task.id} {...props} node={node} />
-      ))}
+      {nodes.flatMap((node, index) => [
+        <Row key={node.task.id} {...props} node={node} />,
+        branch?.end === index ? (
+          <tr key="sub-task">
+            <td colSpan={span} style={TableIndents.of(branch.depth, group)}>
+              {props.subTaskLine(branch.taskId)}
+            </td>
+          </tr>
+        ) : null,
+      ])}
     </>
   );
 }

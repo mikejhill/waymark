@@ -61,7 +61,7 @@ export class ViewGroups {
     return Map.groupBy(shown, ({ projectId }) => projectId);
   }
 
-  /** Tasks under the name of the project each is in, and there under its sections that have any. */
+  /** Tasks under the name of the project each is in, and there under its sections, also where they are empty, for tasks to be added there. */
   byProject(projects: readonly Project[], tasks: readonly Task[]): TaskGroup[] {
     const kept = new Map<string, Task[]>();
     for (const task of tasks) {
@@ -82,10 +82,15 @@ export class ViewGroups {
       return loose === undefined
         ? []
         : [
-            { ...loose, key: id, title: name, projectId: id, nodes },
-            ...inside
-              .filter((section) => section.nodes.length > 0)
-              .map((section) => ({ ...section, within: id })),
+            {
+              ...loose,
+              key: id,
+              title: name,
+              projectId: id,
+              standing: true,
+              nodes,
+            },
+            ...inside.map((section) => ({ ...section, within: id })),
           ];
     });
   }

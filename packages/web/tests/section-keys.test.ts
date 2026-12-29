@@ -47,7 +47,9 @@ class Sail {
     return ListStops.of(Sail.inboxOf(ws), layout).map((stop) =>
       stop.kind === "task"
         ? stop.task.title
-        : `/${stop.group.title ?? "No Section"}`,
+        : stop.kind === "add"
+          ? "+"
+          : `/${stop.group.title ?? "No Section"}`,
     );
   }
 }

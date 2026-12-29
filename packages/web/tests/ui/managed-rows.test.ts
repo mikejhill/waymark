@@ -67,9 +67,8 @@ describe("ManagedRows", () => {
 
   it.each([
     ["a", "ArrowDown", "b"],
-    ["b", "j", "c"],
+    ["b", "ArrowDown", "c"],
     ["b", "ArrowUp", "a"],
-    ["b", "K", "a"],
     ["c", "ArrowDown", ""],
   ])("from %s, %s goes to '%s'", (from, key, to) => {
     rows.press(from, key);
@@ -79,10 +78,8 @@ describe("ManagedRows", () => {
   it("moves, selects, renames, and marks as a favorite", () => {
     rows.press("a", "ArrowDown", { ctrlKey: true });
     rows.press("b", "ArrowUp", { ctrlKey: true });
-    rows.press("a", " ");
     rows.press("a", "x");
     rows.press("a", "F2");
-    rows.press("a", "e");
     rows.press("a", "f");
     rows.press("c", "f");
     const { move, toggle, rename, change } = rows.actions;
@@ -90,8 +87,8 @@ describe("ManagedRows", () => {
       [{ id: "a" }, 1],
       [{ id: "b" }, -1],
     ]);
-    expect(toggle).toHaveBeenCalledTimes(2);
-    expect(rename).toHaveBeenCalledTimes(2);
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(rename).toHaveBeenCalledOnce();
     expect(change.mock.calls).toMatchObject([
       [[{ id: "a" }], "favorite"],
       [[{ id: "c" }], "unfavorite"],
@@ -101,7 +98,7 @@ describe("ManagedRows", () => {
   it("deletes what is selected, or else the row", () => {
     rows.press("a", "Delete");
     rows.chosen = [Rows.place("b"), Rows.place("c")];
-    rows.press("a", "Backspace");
+    rows.press("a", "Delete");
     expect(rows.actions.change.mock.calls).toMatchObject([
       [[{ id: "a" }], "delete"],
       [[{ id: "b" }, { id: "c" }], "delete"],

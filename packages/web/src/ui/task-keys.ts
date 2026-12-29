@@ -13,6 +13,7 @@ import {
 import { KeyTargets, type KeyScope } from "./key-targets.ts";
 import { PanelKeys } from "./panel-keys.ts";
 import { Reach } from "./reach.ts";
+import { RowTyping } from "./row-work.ts";
 
 /** Does what a key asks for with the task it is for. */
 export class TaskKeys {
@@ -38,12 +39,32 @@ export class TaskKeys {
     }
   }
 
-  /** Open the task with the caret in its title. */
+  /** Edit the title of the task where it is. */
   editTitle(): void {
-    const task = this.#targets.focused() ?? this.#targets.forField();
-    if (task !== undefined) {
-      this.#openNow(task);
-      Reach.field(".panel", "title");
+    const { controller, pointing } = this.#scope;
+    const task = this.#targets.focused() ?? this.#targets.take();
+    if (task === undefined) {
+      return;
+    }
+    if (task.deletedAt === null) {
+      RowTyping.editTitle(controller, task, pointing.groupOf(task.id));
+    } else {
+      controller.notify("Restore this task to change it.");
+    }
+  }
+
+  /** Add a sub-task to the selected task, as the bar does, or else to the one the key is for. */
+  addSubTask(): void {
+    const { controller, pointing, marked, clearMarks } = this.#scope;
+    if (marked.length > 1) {
+      controller.notify("Select one task to add a sub-task to it.");
+      return;
+    }
+    const task =
+      marked[0] ?? this.#targets.focused() ?? this.#targets.forField();
+    if (task?.deletedAt === null) {
+      clearMarks();
+      RowTyping.addSubTask(controller, task, pointing.groupOf(task.id));
     }
   }
 

@@ -110,7 +110,7 @@ describe("find", () => {
       items.map((each) => [each.title, each.keys]),
     );
     expect(keys).toContainEqual(["Inbox", "G then I"]);
-    expect(keys).toContainEqual(["Add a Task", "N"]);
+    expect(keys).toContainEqual(["Add a Task", "Q"]);
     expect(keys).toContainEqual(["Keyboard Shortcuts", "?"]);
   });
 

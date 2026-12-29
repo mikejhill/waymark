@@ -8,7 +8,11 @@ import {
   ShortcutActions,
   type ShellActions,
 } from "../../src/ui/shortcut-actions.ts";
-import { FoldActions, type ShortcutAction } from "../../src/workspace/index.ts";
+import {
+  FoldActions,
+  ProjectActions,
+  type ShortcutAction,
+} from "../../src/workspace/index.ts";
 import { Screen } from "./screen.ts";
 
 /** Presses shortcuts on a screen. */
@@ -40,26 +44,51 @@ class Keys {
 }
 
 describe("shortcuts that go through the list", () => {
-  it("begin at the top going down, and at the bottom going up", () => {
+  it("begin at the top going down, and at the line for new tasks going up", () => {
     expect(Keys.on(Screen.inbox(["One", "Two"]), "next").selected).toBe("One");
-    expect(Keys.on(Screen.inbox(["One", "Two"]), "previous").selected).toBe(
-      "Two",
-    );
+    const screen = Keys.on(Screen.inbox(["One", "Two"]), "previous");
+    expect([screen.focused, screen.selected]).toStrictEqual(["add", null]);
+    expect(Keys.on(screen, "previous").selected).toBe("Two");
   });
 
   it("stop at the ends", () => {
     const screen = Screen.inbox(["One", "Two"]);
-    expect(Keys.on(screen, "next", "next", "next").selected).toBe("Two");
-    expect(Keys.on(screen, "previous", "previous").selected).toBe("One");
+    Keys.on(screen, "next", "next", "next", "next");
+    expect(screen.focused).toBe("add");
+    Keys.on(screen, "previous", "previous", "previous");
+    expect(screen.selected).toBe("One");
   });
 
   it("stop at a section's heading, which then has the focus", () => {
     const screen = Screen.inbox(["One", "Two /Jibs"], ["Jibs"]);
-    // The first heading is that of the tasks in no section.
-    Keys.on(screen, "next", "next", "next");
+    // The first heading is that of the tasks in no section, which end in a line for more.
+    Keys.on(screen, "next", "next", "next", "next");
     expect([screen.focused, screen.selected]).toStrictEqual(["Jibs", null]);
     Keys.on(screen, "next");
     expect([screen.focused, screen.selected]).toStrictEqual(["body", "Two"]);
+    Keys.on(screen, "next");
+    expect([screen.focused, screen.selected]).toStrictEqual(["add", null]);
+  });
+
+  it("type in the line they are at, and leave it an Escape at a time", () => {
+    const screen = Screen.inbox(["One"]);
+    Keys.on(screen, "previous", "edit");
+    expect(screen.focused).toBe("new task");
+    Keys.on(screen, "close");
+    expect(screen.focused).toBe("add");
+    Keys.on(screen, "close");
+    expect(screen.focused).toBe("body");
+  });
+
+  it("press the button that opens a line", () => {
+    const screen = Keys.on(Screen.inbox(["One"]), "previous");
+    const press = vi.fn();
+    const stop = document.querySelector("[data-add-stop]");
+    assert.ok(stop !== null);
+    stop.innerHTML = '<button class="add-button"></button>';
+    stop.firstElementChild?.addEventListener("click", press);
+    Keys.on(screen, "edit");
+    expect(press).toHaveBeenCalledOnce();
   });
 
   it("go on from the task the mouse is on", () => {
@@ -81,21 +110,19 @@ describe("shortcuts that go through the list", () => {
 });
 
 describe("shortcuts on a section", () => {
-  it("fold it and unfold it, and Enter does either", () => {
+  it("fold it and unfold it", () => {
     const screen = Screen.inbox(["Two /Jibs"], ["Jibs"]).focusHeading("Jibs");
     Keys.on(screen, "fold");
     expect(screen.titles).toStrictEqual([]);
     Keys.on(screen.focusHeading("Jibs"), "unfold");
     expect(screen.titles).toStrictEqual(["Two"]);
-    Keys.on(screen.focusHeading("Jibs"), "open");
-    expect(screen.titles).toStrictEqual([]);
   });
 
   it("begin to rename it", () => {
     const screen = Screen.inbox([], ["Jibs"]).focusHeading("Jibs");
     const press = vi.fn();
     document.querySelector(".heading-name")?.addEventListener("click", press);
-    Keys.on(screen, "editTitle");
+    Keys.on(screen, "edit");
     expect(press).toHaveBeenCalledOnce();
   });
 
@@ -114,7 +141,7 @@ describe("shortcuts on a section", () => {
       },
       { once: true },
     );
-    Keys.on(screen, "editTitle");
+    Keys.on(screen, "edit");
     expect(rename).toHaveBeenCalledOnce();
   });
 
@@ -170,7 +197,8 @@ describe("shortcuts on a task", () => {
     Keys.on(
       screen,
       "open",
-      "editTitle",
+      "edit",
+      "addSubTask",
       "asText",
       "due",
       "mark",
@@ -258,9 +286,83 @@ describe("shortcuts on a task", () => {
     expect(Keys.on(screen, "mark").marks.size).toBe(0);
   });
 
-  it("put the caret in its title", () => {
+  it("edit its title in its row, or in its details where it has none", () => {
     const screen = Screen.inbox(["One"]).select("One");
-    expect(Keys.on(screen, "editTitle").focused).toBe("title");
+    const taskId = screen.ws.task("One").id;
+    Keys.on(screen, "edit");
+    expect(screen.work).toStrictEqual({ kind: "title", taskId, group: "list" });
+    expect(screen.openId).toBeNull();
+    screen.controller.openTask(taskId);
+    screen.row("One").remove();
+    expect(Keys.on(screen, "edit").focused).toBe("title");
+  });
+
+  it("add a sub-task under its row, unfolded", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two");
+    Keys.on(screen, "indent");
+    Keys.on(screen.select("One"), "fold", "addSubTask");
+    const taskId = screen.ws.task("One").id;
+    expect(screen.work).toStrictEqual({
+      kind: "subTask",
+      taskId,
+      group: "list",
+    });
+    expect(screen.titles).toStrictEqual(["One", "Two"]);
+  });
+
+  it("add a sub-task to the marked task before another, and to none of several", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two").mark("One");
+    Keys.on(screen, "addSubTask");
+    expect(screen.work?.taskId).toBe(screen.ws.task("One").id);
+    expect(screen.marks.size).toBe(0);
+    screen.work = null;
+    Keys.on(screen.mark("One", "Two"), "addSubTask");
+    expect(screen.work).toBeNull();
+    expect(screen.said.at(-1)).toMatch(/Select one task/);
+  });
+
+  it("are for the row that was pointed at, where a task has several", () => {
+    const screen = Screen.inbox(["One"]).pointAt("One");
+    const first = screen.row("One").cloneNode(true);
+    assert.ok(first instanceof HTMLElement);
+    first.dataset["in"] = "another";
+    screen.row("One").before(first);
+    Keys.on(screen, "edit");
+    expect(screen.work?.group).toBe("list");
+  });
+
+  it("are for the sub-task the keys are at in the details, and not for the open task", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two");
+    Keys.on(screen, "indent");
+    screen.select("One");
+    screen.controller.openTask(screen.ws.task("One").id);
+    const part = document.createElement("button");
+    part.dataset["taskId"] = screen.ws.task("Two").id;
+    document.querySelector(".panel")?.append(part);
+    part.focus();
+    Keys.on(screen, "complete");
+    expect(screen.ws.task("Two").completedAt).not.toBeNull();
+    expect(screen.ws.task("One").completedAt).toBeNull();
+  });
+
+  it("add a sub-task in its details from inside them", () => {
+    const screen = Screen.inbox(["One"]);
+    screen.controller.openTask(screen.ws.task("One").id);
+    const press = vi.fn();
+    const button = document.createElement("button");
+    button.className = "add-button";
+    button.addEventListener("click", press);
+    vi.spyOn(screen.controller, "openTask").mockReturnValue(undefined);
+    document.querySelector(".panel")?.append(button);
+    button.focus();
+    Keys.on(screen, "addSubTask");
+    expect(press).toHaveBeenCalledOnce();
+    expect(screen.work).toBeNull();
+    button.className = "new-sub-task";
+    button.outerHTML =
+      '<div class="new-sub-task"><input class="capture-input" data-name="sub-task"></div>';
+    document.querySelector<HTMLElement>('[data-field="title"]')?.focus();
+    expect(Keys.on(screen, "addSubTask").focused).toBe("sub-task");
   });
 
   it("edit it as one line", () => {
@@ -359,11 +461,43 @@ describe("shortcuts for the page", () => {
     expect(keys.shell[work]).toHaveBeenCalledOnce();
   });
 
-  it("close the task and unmark all", () => {
-    const screen = Screen.inbox(["One"]).mark("One");
-    screen.controller.openTask(screen.ws.task("One").id);
+  it("go back a step at a time: the marks, the open task, and the highlight", () => {
+    const screen = Screen.inbox(["One"]).select("One").mark("One");
+    const { id } = screen.ws.task("One");
+    screen.controller.openTask(id);
     Keys.on(screen, "close");
-    expect([screen.openId, screen.marks.size]).toStrictEqual([null, 0]);
+    expect([screen.openId, screen.marks.size]).toStrictEqual([id, 0]);
+    Keys.on(screen, "close");
+    expect([screen.openId, screen.selected]).toStrictEqual([null, "One"]);
+    Keys.on(screen, "close");
+    expect(screen.selected).toBeNull();
+  });
+
+  it("add a task beside what the keys are at", () => {
+    const screen = Screen.inbox(["One", "Two /Jibs"], ["Jibs"]);
+    const jibs = { title: "Jibs" };
+    const keys = new Keys(screen);
+    keys.press("addTask");
+    keys.press("previous", "addTask", "previous", "addTask");
+    keys.press("previous", "addTask");
+    expect(vi.mocked(keys.shell.addTask).mock.calls).toMatchObject([
+      [{ task: undefined, group: undefined }],
+      [{ group: jibs }],
+      [{ task: { title: "Two" }, group: jibs }],
+      [{ group: jibs }],
+    ]);
+  });
+
+  it("go to the project whose heading has the focus, on a page of several", () => {
+    const { ws } = Screen.inbox(["One"]);
+    const screen = new Screen(ws, { kind: "builtin", id: "everything" });
+    ws.run(new ProjectActions(ws.context()).add("Boat", null));
+    screen.draw();
+    Keys.on(screen, "next", "edit", "next", "next", "next", "edit");
+    expect(screen.navigated).toStrictEqual([
+      { kind: "builtin", id: "inbox" },
+      { kind: "project", id: ws.projectId("Boat") },
+    ]);
   });
 
   it("open the menus of the header, where they are", () => {

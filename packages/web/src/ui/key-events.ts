@@ -1,6 +1,7 @@
 /** @file What a key press on the page is for. */
 
 import { Shortcuts, type ShortcutAction } from "../workspace/index.ts";
+import { AddStops } from "./add-stops.ts";
 import type { Pointing } from "./Pointing.tsx";
 
 /** Tells which key presses are shortcuts, and which are for what has the focus. */
@@ -9,6 +10,7 @@ export class KeyEvents {
   static readonly #once: ReadonlySet<ShortcutAction> = new Set([
     "delete",
     "complete",
+    "edit",
     "open",
   ]);
 
@@ -22,11 +24,8 @@ export class KeyEvents {
       return null;
     }
     const ctrl = event.ctrlKey || event.metaKey;
-    // Shift F10 is the Menu key of a keyboard without one.
-    const key =
-      event.shiftKey && event.key === "F10" ? "ContextMenu" : event.key;
     const action = Shortcuts.actionFor(
-      { key, ctrl, alt: event.altKey },
+      { key: KeyEvents.#keyOf(event), ctrl, alt: event.altKey },
       afterG,
     );
     // In a field or a form only Search is at hand: every other key has a meaning of its own there.
@@ -34,14 +33,15 @@ export class KeyEvents {
       !(
         KeyEvents.#isTyping(event.target) || KeyEvents.#isInForm(event.target)
       ) ||
-      (ctrl && action === "palette");
+      (ctrl && action === "palette") ||
+      AddStops.isLeftBy(event);
     return isFree ? action : null;
   }
 
   /** Whether a key press is the first of the two that go to a place. */
   static isPrefix(event: KeyboardEvent): boolean {
     return (
-      event.key === "g" &&
+      KeyEvents.#keyOf(event) === "g" &&
       !(event.ctrlKey || event.metaKey || KeyEvents.#isTyping(event.target))
     );
   }
@@ -49,6 +49,15 @@ export class KeyEvents {
   /** Whether a held key would do again what it does only once: to one task after another, or undoing it. */
   static isRepeated(event: KeyboardEvent, action: ShortcutAction): boolean {
     return event.repeat && KeyEvents.#once.has(action);
+  }
+
+  /** The key of a press; whether a letter is a capital is up to Shift, whatever Caps Lock says. */
+  static #keyOf({ key, shiftKey }: KeyboardEvent): string {
+    return /^\p{L}$/u.test(key)
+      ? shiftKey
+        ? key.toUpperCase()
+        : key.toLowerCase()
+      : key;
   }
 
   /** Whether a key press belongs to a text field, or to a list of choices, rather than the shortcut map. */
@@ -91,7 +100,7 @@ export class KeyEvents {
     const inList = event.target.closest("[data-task-id]") !== null;
     return (
       event.target.closest("a, button, summary") !== null &&
-      // Enter on a task's row is for the task: it opens it, and then goes into it.
+      // Enter on a task's row is for the task: it edits its title.
       !event.target.matches(".task-body, .table-title") &&
       !(inList && pointing.taskId !== null)
     );

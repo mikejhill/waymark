@@ -1,6 +1,12 @@
 /** @file Public surface of the workspace feature: views, actions, and display helpers. */
 
 export {
+  type AddLines,
+  type AddPlace,
+  type AddSpot,
+  AddPlaces,
+} from "./add-places.ts";
+export {
   type DisplayOptions,
   DEFAULT_DISPLAY,
   Displays,

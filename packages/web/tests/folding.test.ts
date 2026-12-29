@@ -97,12 +97,13 @@ class Yard {
 }
 
 describe("Everything", () => {
-  it("shows the sections that have tasks under their project", () => {
+  it("shows the sections of a project under it, empty ones too", () => {
     const view = Yard.shown(Yard.yard());
     expect(Yard.outline(view)).toStrictEqual([
       ["Inbox", 1, ["Call Ann"]],
       ["Yard", 2, ["Rake"]],
       ["Beds", 1, ["Sow", "Dig", "Rest", "Water"]],
+      ["Bare", 0, []],
     ]);
     expect(Yard.titled(view, "Beds").within).toBe(
       Yard.titled(view, "Yard").key,
@@ -172,7 +173,7 @@ describe("foldGroup", () => {
     ws.run(
       new FoldActions(ws.context()).foldGroup(Yard.titled(view, "Yard"), false),
     );
-    expect(Yard.shown(ws).groups).toHaveLength(3);
+    expect(Yard.shown(ws).groups).toHaveLength(4);
   });
 
   it("folds a section on every page that has it", () => {

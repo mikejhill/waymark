@@ -5,6 +5,8 @@
 
 import type { KeyboardEvent } from "react";
 
+import { FocusReturns } from "./focus-returns.ts";
+
 /** The keys in an open task. */
 export class PanelKeys {
   /** What the keys stop at: the button of each field, and what is around a box of text. */
@@ -15,9 +17,7 @@ export class PanelKeys {
     "textarea, select, input:not([type=checkbox], [type=radio], [type=file])";
   static readonly #steps: ReadonlyMap<string, 1 | -1> = new Map([
     ["ArrowDown", 1],
-    ["j", 1],
     ["ArrowUp", -1],
-    ["k", -1],
   ]);
 
   /** Go into an open task, to its first field. */
@@ -96,13 +96,12 @@ export class PanelKeys {
 
   /** After a box of text is left with a key, go to the stop around it, unless the focus is somewhere by then. */
   static #landAround(panel: HTMLElement, field: Element): void {
-    const stop = field.closest<HTMLElement>("[data-stop]");
+    // A box in the card of a menu is gone with it, and the field is the button of the menu.
+    const stop =
+      field.closest(".menu")?.querySelector<HTMLElement>(":scope > button") ??
+      field.closest<HTMLElement>("[data-stop]");
     // What the key does is drawn by then, such as a line that is gone.
-    setTimeout(() => {
-      const { activeElement } = document;
-      if (activeElement !== document.body && activeElement !== null) {
-        return;
-      }
+    FocusReturns.soon(() => {
       PanelKeys.#land(
         stop?.isConnected === true
           ? stop

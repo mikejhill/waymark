@@ -46,6 +46,17 @@ export class Drafts {
   readonly #lines = new Map<string, UnfinishedLine>();
   readonly #texts = new Map<string, UnfinishedText>();
 
+  /** Text for a field of one line: what was pasted on several is joined with spaces. */
+  static oneLine(text: string): string {
+    return text.includes("\n")
+      ? text
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line !== "")
+          .join(" ")
+      : text;
+  }
+
   /** What was left in a line; empty when nothing was. */
   of(key: string): UnfinishedLine {
     return this.#lines.get(key) ?? Drafts.nothing;

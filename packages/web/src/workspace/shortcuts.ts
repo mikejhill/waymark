@@ -11,13 +11,14 @@ export type KeyedField = Exclude<
 /** A named action the keyboard can trigger. */
 export type ShortcutAction =
   | "addTask"
+  | "addSubTask"
   | "palette"
   | "next"
   | "previous"
+  | "edit"
   | "open"
   | "fold"
   | "unfold"
-  | "editTitle"
   | "complete"
   | "mark"
   | "moveUp"
@@ -65,30 +66,63 @@ export interface KeyPress {
 
 /** What each key does. */
 export class Shortcuts {
-  /** Every shortcut, as Help and the list of shortcuts show them. */
+  /** Every shortcut, as Help and the list of shortcuts show them. Each action has one key (P5). */
   static readonly groups: readonly ShortcutGroup[] = [
     {
       title: "Anywhere",
       shortcuts: [
-        { keys: "N or Q", description: "Add a task" },
-        { keys: "Ctrl K or /", description: "Search or run a command" },
-        { keys: "Z or Ctrl Z", description: "Undo" },
+        { keys: "Q", description: "Add a task" },
+        { keys: "Ctrl K", description: "Search or run a command" },
+        { keys: "Ctrl Z", description: "Undo" },
         { keys: "?", description: "Show these shortcuts" },
         { keys: "M", description: "More for this list" },
         { keys: "V", description: "Display of this list" },
-        {
-          keys: ". or Shift F10",
-          description: "Open the menu of what is selected",
-        },
         { keys: "Ctrl Enter", description: "Save a box of text" },
-        { keys: "Esc", description: "Close, or clear the selection" },
+        { keys: "Esc", description: "One step back" },
       ],
     },
     {
-      title: "Search",
+      title: "Lists",
       shortcuts: [
-        { keys: "↓ / ↑", description: "Next or previous result" },
-        { keys: "Page Down / Up", description: "A page of results on or back" },
+        {
+          keys: "↑ / ↓",
+          description: "Previous or next task, heading, or Add a task",
+        },
+        { keys: "← / →", description: "Hide or show what is under it" },
+        {
+          keys: "Enter",
+          description: "Edit its name, or type in Add a task",
+        },
+        { keys: "Ctrl ↑ / ↓", description: "Move a task or section" },
+        { keys: "Delete", description: "Delete it" },
+        { keys: ".", description: "Open its menu" },
+      ],
+    },
+    {
+      title: "Tasks",
+      shortcuts: [
+        { keys: "O", description: "Open the task, then go to its fields" },
+        { keys: "E", description: "Complete" },
+        { keys: "Shift Q", description: "Add a sub-task" },
+        { keys: "X", description: "Select, for changing several" },
+        { keys: "Ctrl → / ←", description: "Make a sub-task, or lift it out" },
+        { keys: "T", description: "Edit as text" },
+        { keys: "P", description: "Project" },
+        { keys: "S", description: "Section" },
+        { keys: "1 – 4", description: "Priority" },
+        { keys: "A", description: "Assignee" },
+        { keys: "L", description: "Labels" },
+        { keys: "D", description: "Date, time, and repeat" },
+        { keys: "Shift D", description: "Deadline" },
+        { keys: "R", description: "Reminders" },
+      ],
+    },
+    {
+      title: "Open Task",
+      shortcuts: [
+        { keys: "↑ / ↓", description: "Previous or next field" },
+        { keys: "Enter", description: "Edit the field" },
+        { keys: "Esc", description: "Stop editing, then back to the list" },
       ],
     },
     {
@@ -122,79 +156,39 @@ export class Shortcuts {
       ],
     },
     {
+      title: "Search",
+      shortcuts: [
+        { keys: "↑ / ↓", description: "Previous or next result" },
+        { keys: "Page Up / Down", description: "A page of results back or on" },
+        { keys: "Enter", description: "Open it" },
+      ],
+    },
+    {
       title: "Manage",
       shortcuts: [
-        { keys: "J / K or ↓ / ↑", description: "Next or previous row" },
+        { keys: "↑ / ↓", description: "Previous or next row" },
         { keys: "Enter", description: "Open it" },
-        { keys: "X or Space", description: "Select it, or several" },
+        { keys: "F2", description: "Rename" },
         { keys: "F", description: "Favorite" },
-        { keys: "E or F2", description: "Rename" },
+        { keys: "X", description: "Select, for changing several" },
         { keys: "Ctrl ↑ / ↓", description: "Move it up or down" },
-        { keys: ".", description: "Everything else" },
+        { keys: ".", description: "Open its menu" },
         { keys: "Delete", description: "Delete what is selected" },
-      ],
-    },
-    {
-      title: "Tasks",
-      shortcuts: [
-        {
-          keys: "J / K or ↓ / ↑",
-          description: "Next or previous task or heading",
-        },
-        { keys: "Enter", description: "Open the task, then go to its fields" },
-        { keys: "← / →", description: "Hide or show its sub-tasks" },
-        { keys: "X or Shift Click", description: "Select a task, or several" },
-        { keys: "C", description: "Complete the selected tasks" },
-        { keys: "Delete", description: "Delete the selected tasks" },
-        { keys: "Ctrl ↑ / ↓", description: "Move the task up or down" },
-        { keys: "Ctrl → / ←", description: "Make a sub-task, or lift it out" },
-      ],
-    },
-    {
-      title: "Headings",
-      shortcuts: [
-        { keys: "← / →", description: "Hide or show its tasks" },
-        { keys: "Enter", description: "Hide its tasks, or show them again" },
-        { keys: "E", description: "Rename a section" },
-        { keys: "Ctrl ↑ / ↓", description: "Move a section up or down" },
-        { keys: "Delete", description: "Delete a section with its tasks" },
-      ],
-    },
-    {
-      title: "Task Details",
-      shortcuts: [
-        { keys: "J / K or ↓ / ↑", description: "Next or previous field" },
-        { keys: "Enter", description: "Edit the field" },
-        { keys: "Esc", description: "Stop editing, then back to the list" },
-        { keys: "E", description: "Edit the title" },
-        { keys: "T", description: "Edit as text" },
-        { keys: "P", description: "Project" },
-        { keys: "S", description: "Section" },
-        { keys: "1 – 4", description: "Priority" },
-        { keys: "A", description: "Assignee" },
-        { keys: "L", description: "Labels" },
-        { keys: "D", description: "Date, time, and repeat" },
-        { keys: "Shift D", description: "Deadline" },
-        { keys: "R", description: "Reminders" },
       ],
     },
   ];
   static readonly #single: ReadonlyMap<string, ShortcutAction> = new Map([
-    ["n", "addTask"],
     ["q", "addTask"],
-    ["/", "palette"],
-    ["j", "next"],
+    ["Q", "addSubTask"],
     ["ArrowDown", "next"],
-    ["k", "previous"],
     ["ArrowUp", "previous"],
-    ["Enter", "open"],
+    ["Enter", "edit"],
+    ["o", "open"],
     ["ArrowLeft", "fold"],
     ["ArrowRight", "unfold"],
-    ["e", "editTitle"],
-    ["c", "complete"],
+    ["e", "complete"],
     ["x", "mark"],
     ["Delete", "delete"],
-    ["Backspace", "delete"],
     ["1", "priority1"],
     ["2", "priority2"],
     ["3", "priority3"],
@@ -208,10 +202,8 @@ export class Shortcuts {
     ["r", "reminders"],
     ["t", "asText"],
     [".", "taskMenu"],
-    ["ContextMenu", "taskMenu"],
     ["m", "more"],
     ["v", "display"],
-    ["z", "undo"],
     ["?", "help"],
     ["Escape", "close"],
   ]);
@@ -221,8 +213,6 @@ export class Shortcuts {
     ["u", "goUpcoming"],
     ["e", "goEverything"],
     ["m", "goManage"],
-    // What Manage was called before
-    ["b", "goManage"],
     ["n", "notifications"],
   ]);
   /** The arrows belong to Ctrl, since Alt with one is how a browser goes back and forward. */

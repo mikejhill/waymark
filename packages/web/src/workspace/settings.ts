@@ -14,7 +14,7 @@ import type { DateFormat } from "./date-text.ts";
 
 /** What a swipe across a task does. */
 export type SwipeAction =
-  "complete" | "schedule" | "select" | "delete" | "none";
+  "complete" | "schedule" | "subTask" | "select" | "delete" | "none";
 
 /** How fast animations are; "on" is the usual speed, as it was when they were only on or off. */
 export type Pace = "off" | "slow" | "on" | "fast" | "fastest";
@@ -28,6 +28,7 @@ export class Preferences {
   }[] = [
     { value: "complete", label: "Complete" },
     { value: "schedule", label: "Schedule" },
+    { value: "subTask", label: "Add Sub-Task" },
     { value: "select", label: "Select" },
     { value: "delete", label: "Delete" },
     { value: "none", label: "Nothing" },

@@ -9,6 +9,15 @@ import type {
   ViewRef,
 } from "../workspace/index.ts";
 
+/** Where a sub-task is typed in a list. */
+interface Branch {
+  /** The row it goes under. */
+  readonly end: number;
+  readonly depth: number;
+  /** The task it is for. */
+  readonly taskId: string;
+}
+
 /** What the groups of a view show. */
 export class GroupLists {
   /** What each kind of view says when it is empty. */
@@ -63,6 +72,26 @@ export class GroupLists {
     return layout === "board"
       ? group.nodes.filter((node) => node.depth === 0)
       : group.nodes;
+  }
+
+  /** Where the tasks under one end, for another to be typed there, and how deep that one is; null when it is not shown. */
+  static branchOf(
+    nodes: readonly TaskNode[],
+    taskId: string | null,
+  ): Branch | null {
+    const at = nodes.findIndex((node) => node.task.id === taskId);
+    const depth = nodes[at]?.depth;
+    if (depth === undefined) {
+      return null;
+    }
+    const next = nodes.findIndex(
+      (node, index) => index > at && node.depth <= depth,
+    );
+    return {
+      end: (next === -1 ? nodes.length : next) - 1,
+      depth: depth + 1,
+      taskId: nodes[at]?.task.id ?? "",
+    };
   }
 
   /** A group's classes: how it is laid out, whether it is folded, and where a drop would land. */

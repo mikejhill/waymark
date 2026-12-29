@@ -67,11 +67,21 @@ describe("KeyEvents", () => {
     ["Delete", {}, "delete"],
     ["k", { ctrlKey: true }, "palette"],
     ["k", { metaKey: true }, "palette"],
-    ["F10", { shiftKey: true }, "taskMenu"],
+    ["F10", { shiftKey: true }, null],
     ["Delete", { altKey: true }, null],
     ["ArrowLeft", { metaKey: true }, null],
   ] as const)("%s with %o is %s on the page", (key, held, action) => {
     expect(presses.action(Presses.on("#page", key, held))).toBe(action);
+  });
+
+  it("takes a letter for a capital by Shift, and not by Caps Lock", () => {
+    const pressed = (key: string, shiftKey: boolean): ShortcutAction | null =>
+      presses.action(Presses.on("#page", key, { shiftKey }));
+    expect(pressed("Q", false)).toBe("addTask");
+    expect(pressed("q", true)).toBe("addSubTask");
+    expect(pressed("D", false)).toBe("due");
+    expect(pressed("?", true)).toBe("help");
+    expect(KeyEvents.isPrefix(Presses.on("#page", "G"))).toBe(true);
   });
 
   it("leaves every key but Search to fields and forms", () => {
@@ -93,14 +103,30 @@ describe("KeyEvents", () => {
   it("leaves Enter to a control, but not to a task's row", () => {
     expect(presses.action(Presses.on("#link", "Enter"))).toBeNull();
     expect(presses.action(Presses.on("#due", "Enter"))).toBeNull();
-    expect(presses.action(Presses.on("#row", "Enter"))).toBe("open");
-    expect(presses.action(Presses.on("#page", "Enter"))).toBe("open");
+    expect(presses.action(Presses.on("#row", "Enter"))).toBe("edit");
+    expect(presses.action(Presses.on("#page", "Enter"))).toBe("edit");
   });
 
   it("gives Enter to the task pointed at since", () => {
     presses.point();
-    expect(presses.action(Presses.on("#due", "Enter"))).toBe("open");
+    expect(presses.action(Presses.on("#due", "Enter"))).toBe("edit");
     expect(presses.action(Presses.on("#link", "Enter"))).toBeNull();
+  });
+
+  it("takes the arrows from a line for a new task while it is empty", () => {
+    document.body.innerHTML = `
+      <div data-add-stop="s"><div class="add-line"><form class="capture">
+        <div class="capture-field"><input class="capture-input" id="line"></div>
+      </form></div></div>`;
+    expect(presses.action(Presses.on("#line", "ArrowDown"))).toBe("next");
+    expect(presses.action(Presses.on("#line", "ArrowUp"))).toBe("previous");
+    expect(presses.action(Presses.on("#line", "ArrowLeft"))).toBeNull();
+    expect(
+      presses.action(Presses.on("#line", "ArrowDown", { ctrlKey: true })),
+    ).toBeNull();
+    const line = document.querySelector<HTMLInputElement>("#line");
+    line?.setAttribute("value", "Sweep");
+    expect(presses.action(Presses.on("#line", "ArrowDown"))).toBeNull();
   });
 
   it("goes to a place with two keys, outside of fields", () => {
