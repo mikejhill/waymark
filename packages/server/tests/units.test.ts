@@ -123,6 +123,16 @@ describe("configuration", () => {
     ).toBe(true);
   });
 
+  it("takes a sender with a display name", () => {
+    const smtp = {
+      WAYMARK_SMTP_URL: "smtps://mail.example.com",
+      WAYMARK_MAIL_FROM: "Mika's Tasks <waymark@example.com>",
+    };
+    expect(ConfigReader.read(smtp, "/srv").smtp?.from).toBe(
+      "Mika's Tasks <waymark@example.com>",
+    );
+  });
+
   it("serves plain HTTP only when that is asked for", () => {
     const plain = ConfigReader.read({ WAYMARK_PLAIN_HTTP: "true" }, "/srv");
     expect(plain.tls).toBeNull();
@@ -169,6 +179,14 @@ describe("configuration", () => {
     { WAYMARK_SMTP_URL: "mail.example.com", WAYMARK_MAIL_FROM: "a@b.c" },
     { WAYMARK_SMTP_URL: "smtp://mail.example.com" },
     { WAYMARK_MAIL_FROM: "a@b.c" },
+    {
+      WAYMARK_SMTP_URL: "smtp://mail.example.com",
+      WAYMARK_MAIL_FROM: "Waymark <a@example.com> via Tasks",
+    },
+    {
+      WAYMARK_SMTP_URL: "smtp://mail.example.com",
+      WAYMARK_MAIL_FROM: "a@example.com, b@example.com",
+    },
     { WAYMARK_PUBLIC_URL: "ftp://tasks.example.com" },
   ])("rejects %j", (env) => {
     expect(() => ConfigReader.read(env, "/srv")).toThrow(ConfigError);

@@ -313,6 +313,8 @@ describe("the recovery address", () => {
     const post = async (path: string, body: object): Promise<number> =>
       (await h.send("POST", `${PATH}/${path}`, body, robin)).status;
     expect(await post("propose", { address: "robin" })).toBe(400);
+    const other = { address: "robin(work)@example.com" };
+    expect(await post("propose", other)).toBe(400);
     expect(await post("accept", { code: "123456" })).toBe(409);
     expect(await post("propose", { address: Resets.address })).toBe(200);
     const right = (h.mailSender.sent.at(-1)?.subject ?? "").slice(0, 6);

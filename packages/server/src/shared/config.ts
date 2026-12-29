@@ -5,6 +5,8 @@ import path from "node:path";
 
 import { AppError } from "@waymark/core";
 
+import { MailAddress } from "./mail-address.ts";
+
 /** Where the certificate comes from: the owner's own files, or one Waymark makes for these names. */
 export type TlsSettings =
   | { readonly kind: "files"; readonly cert: string; readonly key: string }
@@ -236,9 +238,9 @@ export class ConfigReader {
         "WAYMARK_SMTP_URL must look like smtps://user:password@mail.example.com",
       );
     }
-    if (from?.includes("@") !== true) {
+    if (from === undefined || MailAddress.read(from) === null) {
       throw new ConfigError(
-        "WAYMARK_MAIL_FROM must be the address email comes from",
+        "WAYMARK_MAIL_FROM must be the address email comes from, like waymark@example.com or Waymark <waymark@example.com>",
       );
     }
     return { url, from };

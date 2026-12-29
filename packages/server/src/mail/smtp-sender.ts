@@ -2,6 +2,7 @@
 
 import { createTransport, type Transporter } from "nodemailer";
 
+import { MailAddress } from "../shared/mail-address.ts";
 import type { Mail, MailSender } from "./mail-service.ts";
 
 /** The real sender. */
@@ -29,8 +30,14 @@ export class SmtpSender implements MailSender {
     this.#from = from;
   }
 
-  /** Send one message. */
+  /**
+   * Send one message.
+   * @throws Error when the address would be read as another one.
+   */
   async send(mail: Mail): Promise<void> {
+    if (!MailAddress.isPlain(mail.to)) {
+      throw new Error("The recipient is not a plain email address");
+    }
     await this.#transport.sendMail({
       from: this.#from,
       // As an object, the address is taken whole and cannot name more recipients.
