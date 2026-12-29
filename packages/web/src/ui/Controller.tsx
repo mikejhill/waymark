@@ -25,6 +25,7 @@ import type {
 } from "../sync/index.ts";
 import type { ActionContext, ViewRef } from "../workspace/index.ts";
 import type { Drafts } from "./drafts.ts";
+import type { RowWork } from "./RowWork.tsx";
 
 /** How a command run is announced. */
 export interface RunOptions {
@@ -202,6 +203,8 @@ export interface Controller extends Services {
   readonly marking: () => boolean;
   /** The tasks that go along when one is dragged: all the marked ones, if it is among them. */
   readonly inHand: (taskId: string) => readonly Task[];
+  /** Type in a row of the list, or stop with null. */
+  readonly workOn: (work: RowWork | null) => void;
   readonly notify: (message: string) => void;
   /** Lines left unfinished. */
   readonly drafts: Drafts;

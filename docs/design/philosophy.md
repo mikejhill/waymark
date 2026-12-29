@@ -51,7 +51,7 @@ rules out "Are you sure?" dialogs for routine work.
 
 ### P5. Keyboard Complete, Pointer Friendly
 
-Every action has a key, and one command bar reaches every command, view, and
+Every action has one key, and one command bar reaches every command, view, and
 setting by name. Pointer and touch users get the same actions through visible
 controls and drag and drop. This rules out actions that exist only behind hover
 states or only behind shortcuts.

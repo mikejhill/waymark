@@ -2,6 +2,8 @@
 
 import type { Task } from "@waymark/core";
 
+import type { ResolvedView } from "../workspace/index.ts";
+import { AddStops } from "./add-stops.ts";
 import type { Controller } from "./Controller.tsx";
 import { Headings } from "./headings.ts";
 import type { Stop } from "./list-stops.ts";
@@ -10,7 +12,8 @@ import type { Pointing } from "./Pointing.tsx";
 /** What the keys have to do with: the list as it is, what is selected in it, and what is open. */
 export interface KeyScope {
   readonly pointing: Pointing;
-  /** What the arrows go through: the tasks, and the headings between them. */
+  readonly view: ResolvedView;
+  /** What the arrows go through: the tasks, the headings between them, and the add lines. */
   readonly stops: readonly Stop[];
   readonly visible: readonly Task[];
   readonly selected: Task | undefined;
@@ -60,7 +63,8 @@ export class KeyTargets {
   }
 
   /**
-   * The task the pointer was last on, or else the selected one. Using a key on it selects it. A task
+   * The task the pointer was last on, or else the sub-task the keys are at in the details, or else
+   * the selected one. Using a key on it selects it. A task
    * that is pointed at but cannot be changed, such as a deleted one, takes the key for nothing:
    * it was not meant for another.
    */
@@ -69,6 +73,10 @@ export class KeyTargets {
     const id = pointing.taskId;
     pointing.clear();
     if (id === null) {
+      const part = this.#inDetails();
+      if (part !== undefined) {
+        return part;
+      }
       return selected !== undefined && KeyTargets.isDrawn(selected)
         ? selected
         : undefined;
@@ -146,12 +154,23 @@ export class KeyTargets {
     controller.selectTask(next?.id ?? null);
   }
 
+  /** The sub-task the keys are at in the details of the open task. */
+  #inDetails(): Task | undefined {
+    const row = document.activeElement?.closest<HTMLElement>(
+      ".panel [data-task-id]",
+    );
+    const { state } = this.#scope.controller.context();
+    return state.task.get(row?.dataset["taskId"] ?? "");
+  }
+
   /** The open task, for keys that change one of its fields when nothing is selected. */
   #openToChange(): Task | undefined {
     const { openId, controller } = this.#scope;
     const task =
-      // On a section, a key is not for a task beside it.
-      openId === null || Headings.focused() !== null
+      // On a section or an add line, a key is not for a task beside it.
+      openId === null ||
+      Headings.focused() !== null ||
+      AddStops.around() !== null
         ? undefined
         : controller.context().state.task.get(openId);
     return task?.deletedAt === null && KeyTargets.isDrawn(task)

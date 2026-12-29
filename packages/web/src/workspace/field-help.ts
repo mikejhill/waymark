@@ -26,7 +26,7 @@ interface FieldHelp {
 export class FieldTips {
   /** Every field's purpose. */
   static readonly #help: Readonly<Record<TaskField, FieldHelp>> = {
-    title: { hint: "What needs doing.", key: "E" },
+    title: { hint: "What needs doing.", key: "Enter" },
     description: { hint: "Notes, links, or anything else worth keeping." },
     project: {
       hint: "The list this task belongs to.",

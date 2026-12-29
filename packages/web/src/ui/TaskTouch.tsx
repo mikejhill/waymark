@@ -71,6 +71,41 @@ class TouchMoves {
   }
 }
 
+/** The click that can come when a finger that held a task lets go. */
+class HeldClick {
+  /** Keep it from what has come up under the finger since, such as the bar for selected tasks. */
+  static swallow(): void {
+    const done = new AbortController();
+    const early = { capture: true, signal: done.signal };
+    window.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        done.abort();
+      },
+      early,
+    );
+    // The next press is meant for what is there, and so is a click that comes much later.
+    window.addEventListener(
+      "pointerdown",
+      () => {
+        done.abort();
+      },
+      early,
+    );
+    window.addEventListener(
+      "pointerup",
+      () => {
+        window.setTimeout(() => {
+          done.abort();
+        }, TouchMoves.clickFollowsMs);
+      },
+      early,
+    );
+  }
+}
+
 /**
  * Follow a finger on a task row. A mouse is left alone: it has its own ways.
  * @param can - Whether a swipe that way does anything; one that does not stays put.
@@ -136,6 +171,7 @@ export function useTaskTouch(
           }
           held.mode = "held";
           swallow.current = Number.POSITIVE_INFINITY;
+          HeldClick.swallow();
           onHold();
         }, TouchMoves.holdMs);
       },

@@ -16,10 +16,11 @@ export class HelpTopics {
       title: "Working with Tasks",
       points: [
         "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
+        "Enter edits the title of the task you are at, O opens it, E completes it, and Shift Q adds a sub-task under it. With a mouse, the plus sign on the task adds a sub-task; on a touchscreen, hold the task and choose Sub-Task.",
         "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
         "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, to the list, and then the task closes.",
         "Descriptions are written in Markdown: lists, checkboxes, links, bold, and more. Enter goes on with a list, Tab indents it, and Preview shows how it will look.",
-        "Press N anywhere to add a task. In a list, the line at its end adds to it, and each section has one of its own.",
+        "Press Q anywhere to add a task. It goes to the project, section, or day of the task you are at; press Escape first to leave that task, and it goes to the page you are on. In a list, the line at its end adds to it, and each project and section has one of its own. The up and down arrow keys stop at these lines too, and Enter types in them.",
         "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
         "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
         "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",

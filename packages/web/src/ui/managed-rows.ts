@@ -28,9 +28,7 @@ export class ManagedRows {
   /** What each key does to the row that has the focus. */
   static readonly #keys: ReadonlyMap<string, (at: RowKey) => void> = new Map([
     ["ArrowDown", ({ row }) => ManagedRows.#goBy(row, 1)],
-    ["j", ({ row }) => ManagedRows.#goBy(row, 1)],
     ["ArrowUp", ({ row }) => ManagedRows.#goBy(row, -1)],
-    ["k", ({ row }) => ManagedRows.#goBy(row, -1)],
     [
       "Ctrl ArrowDown",
       ({ place, actions }) => {
@@ -56,12 +54,6 @@ export class ManagedRows {
       },
     ],
     [
-      "e",
-      ({ place, actions }) => {
-        actions.rename(place);
-      },
-    ],
-    [
       "F2",
       ({ place, actions }) => {
         actions.rename(place);
@@ -75,12 +67,6 @@ export class ManagedRows {
     ],
     [
       "Delete",
-      (item) => {
-        ManagedRows.#removeAll(item);
-      },
-    ],
-    [
-      "Backspace",
       (item) => {
         ManagedRows.#removeAll(item);
       },
@@ -110,10 +96,6 @@ export class ManagedRows {
   static keyWork(event: KeyboardEvent): ((at: RowKey) => void) | undefined {
     if (event.altKey || event.metaKey) {
       return undefined;
-    }
-    // On the boxes and buttons of a row, Space presses them.
-    if (event.key === " " && event.target instanceof HTMLAnchorElement) {
-      return ManagedRows.#keys.get("x");
     }
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     return ManagedRows.#keys.get(event.ctrlKey ? `Ctrl ${key}` : key);

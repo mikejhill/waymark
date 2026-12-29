@@ -1,13 +1,17 @@
 /** @file Going through a list with the keys, and folding what is in it. */
 
-import type { Task } from "@waymark/core";
-
-import { FoldActions, type TaskGroup } from "../workspace/index.ts";
+import {
+  FoldActions,
+  type AddSpot,
+  type ResolvedView,
+  type TaskGroup,
+} from "../workspace/index.ts";
+import { AddStops } from "./add-stops.ts";
 import { Headings } from "./headings.ts";
 import type { KeyScope, KeyTargets } from "./key-targets.ts";
 import type { Stop } from "./list-stops.ts";
 
-/** Goes from stop to stop in a list: its tasks, and the headings between them. */
+/** Goes from stop to stop in a list: its tasks, the headings between them, and the add lines. */
 export class ListTravel {
   readonly #scope: KeyScope;
   readonly #targets: KeyTargets;
@@ -20,7 +24,7 @@ export class ListTravel {
   /** Go some stops on or back from where the keys are; the ends stay. */
   move(step: number): void {
     const { pointing, stops, visible, selected } = this.#scope;
-    const heading = pointing.taskId === null ? Headings.around() : null;
+    const here = pointing.taskId === null ? this.#focused() : -1;
     const taken = this.#targets.take();
     const task =
       taken !== undefined && visible.includes(taken) ? taken : selected;
@@ -28,17 +32,20 @@ export class ListTravel {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
-    const fromEnd = heading === null && task === undefined && step < 0;
-    const index = fromEnd
-      ? stops.length
-      : this.#indexOf(heading, heading === null ? task : undefined);
+    const at =
+      here === -1
+        ? stops.findIndex((stop) => stop.kind === "task" && stop.task === task)
+        : here;
+    const index = at === -1 && step < 0 ? stops.length : at;
     this.#go(stops[Math.min(Math.max(index + step, 0), stops.length - 1)]);
   }
 
   /** Once a section is gone, go on from the next one, or from what was before it. */
   goOnAfterSection(id: string): void {
     const { stops } = this.#scope;
-    const at = this.#indexOf(id, undefined);
+    const at = stops.findIndex(
+      (stop) => stop.kind === "heading" && stop.group.key === id,
+    );
     this.#go(
       stops.slice(at + 1).find(({ kind }) => kind === "heading") ??
         stops[at - 1],
@@ -62,17 +69,33 @@ export class ListTravel {
     return true;
   }
 
-  /** Fold or unfold what is under the heading that has the focus; returns whether one has. */
-  toggleHeading(): boolean {
-    const key = Headings.focused();
-    if (key === null) {
-      return false;
+  /** The project whose heading has the focus, on a page with several; null for none. */
+  projectAt(): string | null {
+    return this.#groupOf(Headings.focused() ?? "")?.projectId ?? null;
+  }
+
+  /** What the keys are at, for a new task to go with it; nothing when no part of the list is highlighted. */
+  spot(view: ResolvedView): AddSpot {
+    const { pointing, stops } = this.#scope;
+    const stop = pointing.taskId === null ? stops[this.#focused()] : undefined;
+    if (stop?.kind === "heading") {
+      return { group: stop.group };
     }
-    const group = this.#groupOf(key);
-    if (group !== undefined) {
-      this.#setFolded(group, group.fold?.folded !== true);
+    if (stop?.kind === "add") {
+      return { group: view.groups.find(({ key }) => key === stop.key) };
     }
-    return true;
+    const task = this.#targets.take();
+    const groups = view.groups.filter(
+      ({ nodes, fold }) =>
+        fold?.folded !== true &&
+        nodes.some((node) => node.task.id === task?.id),
+    );
+    // A task with two labels is in two groups, and the one it was pointed at in is meant.
+    const near = pointing.groupOf(task?.id ?? "");
+    return {
+      task,
+      group: groups.find(({ key }) => key === near) ?? groups[0],
+    };
   }
 
   /** Hide or show what is under the heading or the task the keys are at. */
@@ -100,6 +123,7 @@ export class ListTravel {
 
   /** Give a stop the keys, and bring it into sight. */
   #go(stop: Stop | undefined): void {
+    this.#scope.pointing.forget();
     this.#scope.controller.selectTask(
       stop?.kind === "task" ? stop.task.id : null,
     );
@@ -107,15 +131,21 @@ export class ListTravel {
       document
         .querySelector(`[data-task-id="${stop.task.id}"]`)
         ?.scrollIntoView({ block: "nearest" });
+    } else if (stop?.kind === "add") {
+      AddStops.land(stop.key);
     } else if (stop !== undefined) {
       Headings.land(stop.group.key);
     }
   }
 
-  /** Where a heading or a task is among the stops. */
-  #indexOf(heading: string | null, task: Task | undefined): number {
-    return this.#scope.stops.findIndex((stop) =>
-      stop.kind === "heading" ? stop.group.key === heading : stop.task === task,
+  /** Where the heading or add line that the focus is in is among the stops; -1 for none. */
+  #focused(): number {
+    const heading = Headings.around();
+    const line = AddStops.around();
+    return this.#scope.stops.findIndex(
+      (stop) =>
+        (stop.kind === "heading" && stop.group.key === heading) ||
+        (stop.kind === "add" && stop.key === line),
     );
   }
 

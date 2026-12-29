@@ -88,6 +88,8 @@ export interface TaskGroup {
   readonly drop?: DropTarget;
   /** The project a heading stands for, among others in the view. */
   readonly projectId?: string;
+  /** Whether a list shows it also while it is empty, as a page of everything does. */
+  readonly standing?: boolean;
   /** The key of the project's group that a section is under, where a view has several projects. */
   readonly within?: string;
   /** How many tasks are under the heading, also in what is under it. */

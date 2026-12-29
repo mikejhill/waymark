@@ -1293,12 +1293,19 @@ code.query-chip {
   margin-bottom: var(--space-4);
 }
 
-.group + .add-line {
+.group + .add-stop {
   margin-top: calc(var(--space-4) * -1);
 }
 
-.group.folded + .add-line {
+.group.folded + .add-stop {
   margin-top: 0;
+}
+
+/* The line the keys are at looks like the task they are at. */
+.add-stop:focus {
+  outline: 0;
+  border-radius: var(--radius);
+  background: var(--tint-strong);
 }
 
 /* A button where a line will be, so its words start where a task's would. */
@@ -1902,11 +1909,40 @@ button.capture-add {
   inset-inline-end: -7px;
 }
 
-/* A section inside a project, on a page with several, is lighter than the project it is in. */
+/* On a page with several projects, their names stand out at the edge, and all that is in them is a step in. */
+.group.project,
+.group.within {
+  --step: 20px;
+}
+
+.group.project:not(.column) {
+  margin-top: var(--space-6);
+}
+
+.group.project:first-child {
+  margin-top: 0;
+}
+
+.group.project > .group-heading {
+  font-size: var(--type-lead);
+}
+
+.group.project:not(.column) > :not(.group-heading),
+.group.within:not(.column) {
+  margin-inline-start: var(--step);
+}
+
+/* A section is lighter than the project it is in. */
 .group.within .group-heading {
   border-bottom-width: 1px;
-  font-size: var(--type-small);
   color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .group.project,
+  .group.within {
+    --step: 12px;
+  }
 }
 
 a.group-name {
@@ -2047,6 +2083,48 @@ a.group-name:hover {
 
 .task-body:hover {
   background: transparent;
+}
+
+/* A title being typed in its row looks as it did, with a line under it. */
+.row-title {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  field-sizing: content;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 1px 0 var(--accent);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  user-select: text;
+}
+
+.row-title:focus {
+  outline: 0;
+}
+
+.icon-button.row-add {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  /* No taller than the title, so the rows below stay where they are as it comes and goes. */
+  margin: -2px -12px -2px 0;
+  color: var(--ink-2);
+}
+
+/* Clear of the mark that hides sub-tasks. */
+.row-add + .task-fold {
+  margin-inline-start: 6px;
+}
+
+@media (pointer: coarse) {
+  .icon-button.row-add {
+    display: none;
+  }
 }
 
 .task.note .task-title {
@@ -3774,7 +3852,7 @@ button.bulk-action:hover,
 
   .bulk-actions {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
 
   button.bulk-action {
@@ -4440,6 +4518,15 @@ button.bulk-action:hover,
 .task-table .table-group th {
   padding-top: var(--space-4);
   font-weight: 650;
+}
+
+.task-table .table-group.project th {
+  padding-top: var(--space-6);
+  font-size: var(--type-lead);
+}
+
+.task-table .table-group.within th {
+  padding-inline-start: 20px;
 }
 
 .task-table .table-group[data-leg="overdue"] th {

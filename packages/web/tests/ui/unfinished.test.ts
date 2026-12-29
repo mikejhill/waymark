@@ -90,7 +90,7 @@ describe("ListTexts", () => {
     expect(ListTexts.entriesOf({ ...text, kind: "add" })).toStrictEqual([]);
   });
 
-  it("adds pasted lines to the view, or to the section they were pasted in", () => {
+  it("adds pasted lines to the view, or to the project or section they were pasted in", () => {
     const inbox = ws.projectId("Inbox");
     ws.run(new ProjectActions(ws.context()).addSection(inbox, "Jibs"));
     const [sectionId = ""] = [...ws.state.section.keys()];
@@ -105,7 +105,9 @@ describe("ListTexts", () => {
       projectId: inbox,
       sectionId: null,
     });
-    expect(TextStarts.toAdd(at, "Patch", sectionId).target).toMatchObject({
+    expect(
+      TextStarts.toAdd(at, "Patch", { projectId: inbox, sectionId }).target,
+    ).toMatchObject({
       projectId: inbox,
       sectionId,
     });

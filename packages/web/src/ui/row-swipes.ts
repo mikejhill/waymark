@@ -11,6 +11,7 @@ import {
 } from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
 import { Reach } from "./reach.ts";
+import { RowTyping } from "./row-work.ts";
 
 /** The row that is swiped. */
 interface SwipedRow {
@@ -35,6 +36,7 @@ export class RowSwipes {
     if (
       trashed ||
       (action === "complete" && task.uncompletable) ||
+      (action === "subTask" && task.completedAt !== null) ||
       (action === "select" && selectable === false)
     ) {
       return "none";
@@ -68,6 +70,9 @@ export class RowSwipes {
           controller.openTask(task.id);
         });
         Reach.field(".panel", "due");
+        return;
+      case "subTask":
+        RowTyping.addSubTask(controller, task);
         return;
       case "select":
         controller.selectTask(task.id);

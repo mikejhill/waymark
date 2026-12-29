@@ -12,7 +12,14 @@ import {
 } from "react";
 
 import type { SessionUser } from "../sync/index.ts";
-import { Preferences, Routes, TeamActions } from "../workspace/index.ts";
+import {
+  AddPlaces,
+  Preferences,
+  ReadingContexts,
+  Routes,
+  TeamActions,
+  type AddSpot,
+} from "../workspace/index.ts";
 import { BulkBar } from "./BulkBar.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -34,6 +41,7 @@ import { usePointing } from "./Pointing.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useRecent } from "./RecentPlaces.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
+import { RowWorkContext, type RowWork } from "./RowWork.tsx";
 import type { ShellActions } from "./shortcut-actions.ts";
 import { ShortcutsList } from "./ShortcutsList.tsx";
 import { useShownTasks } from "./ShownTasks.tsx";
@@ -88,13 +96,26 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const now = useNow();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Drawn when there is time, so that a long list does not hold up the pointer.
-  const point = useCallback((taskId: string) => {
+  const point = useCallback((taskId: string | null) => {
+    if (taskId === null) {
+      setSelectedId(null);
+      return;
+    }
     Headings.leave();
     startTransition(() => {
       setSelectedId(taskId);
     });
   }, []);
   const pointing = usePointing(point);
+  const [work, setWork] = useState<RowWork | null>(null);
+  const workOn = useCallback(
+    (next: RowWork | null) => {
+      // The keys go on from what is typed, not from where the pointer happens to rest.
+      pointing.clear();
+      setWork(next);
+    },
+    [pointing],
+  );
   const marks = useMarks();
   const { clear: clearMarks } = marks;
   // What was chosen in one view is not meant in the next.
@@ -102,12 +123,27 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     pointing.clear();
     setSelectedId(null);
     clearMarks();
+    setWork(null);
   }, [pointing, clearMarks]);
   const [viewRef, navigate] = useViewRef(leaveView);
   const [drafts] = useState(() => new Drafts());
   const opened = useOpenTask(pointing, drafts, setSelectedId);
-  const { openId, open, setAsText } = opened;
+  const { openId, open: openDetails, setAsText } = opened;
+  const open = useCallback(
+    (taskId: string | null) => {
+      openDetails(taskId);
+      // Its sub-tasks are typed in its details from here on, and not in two places.
+      setWork((current) =>
+        current?.kind === "subTask" && current.taskId === taskId
+          ? null
+          : current,
+      );
+    },
+    [openDetails],
+  );
   const [overlay, setOverlay] = useState<Overlay>(null);
+  // Where the keys were when it was opened, as it takes the focus.
+  const [spot, setSpot] = useState<AddSpot>({});
   const toasts = useToasts();
   useHomeView(state);
 
@@ -131,6 +167,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     openTask: open,
     selectTask: setSelectedId,
     toggleMark: marks.toggle,
+    workOn,
     marked: readMarked,
   });
   const { notify } = toasts;
@@ -145,10 +182,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const shell = useMemo<ShellActions>(
     () => ({
       undo,
-      addTask: () => {
+      addTask: (at) => {
+        setSpot(at);
         setOverlay("add");
       },
-      search: () => {
+      search: (at) => {
+        setSpot(at);
         setOverlay("search");
       },
       listKeys: () => {
@@ -163,6 +202,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const shortcuts = useShortcutActions(
     {
       pointing,
+      view,
       stops,
       visible,
       selected: MarkedTasks.selected(selectedId, visible, openId, state),
@@ -184,7 +224,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const listKey = viewRef.kind === "query" ? "query" : Routes.hashOf(viewRef);
   const openTask = openId === null ? undefined : state.task.get(openId);
   const commands: Commands = {
-    add: shell.addTask,
+    add: () => {
+      shell.addTask(spot);
+    },
     undo,
     shortcuts: shell.listKeys,
     team: () => {
@@ -198,63 +240,70 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
 
   return (
     <ControllerContext.Provider value={controller}>
-      <div
-        className={`shell${openTask === undefined ? "" : " with-panel"}`}
-        inert={covered}
-      >
-        <Sidebar
-          state={state}
-          status={status}
-          current={viewRef}
-          now={now}
-          userName={user.name}
-          onAdd={shell.addTask}
-          onSearch={shell.search}
-          onShortcuts={shell.listKeys}
-          onSignOut={signOut}
-        />
-        <MiddlePane
-          viewRef={viewRef}
-          state={state}
-          now={now}
-          data={props.data}
-          onSignOut={signOut}
+      <RowWorkContext.Provider value={work}>
+        <div
+          className={`shell${openTask === undefined ? "" : " with-panel"}`}
+          inert={covered}
         >
-          <LeavingContext.Provider value={leaving}>
-            <ViewPane
-              key={listKey}
-              view={view}
-              viewRef={viewRef}
-              viewKey={viewKey}
-              display={display}
-              state={state}
-              now={now}
-              selectedId={selectedId}
-              marked={markedIds}
-              anchor={shown.anchor}
-              onTurn={shown.turn}
-            />
-          </LeavingContext.Provider>
-        </MiddlePane>
-        {openTask === undefined ? null : (
-          <div className="panel-frame">
-            <TaskPanel
-              key={openTask.id}
-              task={openTask}
-              state={state}
-              now={now}
-              selectedId={selectedId}
-              asText={opened.asTextId === openTask.id}
-              onAsText={(asText) => {
-                setAsText(asText ? openTask.id : null);
-              }}
-              onClose={() => {
-                open(null);
-              }}
-            />
-          </div>
-        )}
-      </div>
+          <Sidebar
+            state={state}
+            status={status}
+            current={viewRef}
+            now={now}
+            userName={user.name}
+            // A pointer on its way there crosses tasks that are not meant.
+            onAdd={() => {
+              shell.addTask({});
+            }}
+            onSearch={() => {
+              shell.search({});
+            }}
+            onShortcuts={shell.listKeys}
+            onSignOut={signOut}
+          />
+          <MiddlePane
+            viewRef={viewRef}
+            state={state}
+            now={now}
+            data={props.data}
+            onSignOut={signOut}
+          >
+            <LeavingContext.Provider value={leaving}>
+              <ViewPane
+                key={listKey}
+                view={view}
+                viewRef={viewRef}
+                viewKey={viewKey}
+                display={display}
+                state={state}
+                now={now}
+                selectedId={selectedId}
+                marked={markedIds}
+                anchor={shown.anchor}
+                onTurn={shown.turn}
+              />
+            </LeavingContext.Provider>
+          </MiddlePane>
+          {openTask === undefined ? null : (
+            <div className="panel-frame">
+              <TaskPanel
+                key={openTask.id}
+                task={openTask}
+                state={state}
+                now={now}
+                selectedId={selectedId}
+                asText={opened.asTextId === openTask.id}
+                onAsText={(asText) => {
+                  setAsText(asText ? openTask.id : null);
+                }}
+                onClose={() => {
+                  open(null);
+                }}
+              />
+            </div>
+          )}
+        </div>
+      </RowWorkContext.Provider>
       {marked.length === 0 ? null : (
         <BulkBar
           inert={covered}
@@ -284,8 +333,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       ) : null}
       {overlay === "add" ? (
         <QuickAdd
-          view={view}
-          viewRef={viewRef}
+          defaults={new AddPlaces(state).defaultsAt(
+            viewRef,
+            view,
+            spot,
+            new ReadingContexts(state).localDate(now),
+          )}
           state={state}
           now={now}
           onClose={closeOverlay}

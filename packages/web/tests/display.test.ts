@@ -92,7 +92,8 @@ describe("actionFor", () => {
   ): { key: string; ctrl: boolean; alt: boolean } => ({ key, ctrl, alt });
 
   it("maps single keys, Ctrl shortcuts, and g sequences", () => {
-    expect(Shortcuts.actionFor(press("n"), false)).toBe("addTask");
+    expect(Shortcuts.actionFor(press("q"), false)).toBe("addTask");
+    expect(Shortcuts.actionFor(press("Q"), false)).toBe("addSubTask");
     expect(Shortcuts.actionFor(press("ArrowDown"), false)).toBe("next");
     expect(Shortcuts.actionFor(press("K", true), false)).toBe("palette");
     expect(Shortcuts.actionFor(press("t"), true)).toBe("goToday");
@@ -101,8 +102,33 @@ describe("actionFor", () => {
     expect(Shortcuts.actionFor(press("D"), false)).toBe("deadline");
   });
 
+  it("gives every action one key", () => {
+    const signs = [
+      ...Array.from(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890.,/?+-",
+      ),
+      ...["Enter", "Escape", "Delete", "Backspace", "Tab", " ", "ContextMenu"],
+      ...["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "F2", "Insert"],
+    ];
+    const keysOf = new Map<string, string[]>();
+    const note = (action: string | null, key: string): void => {
+      if (action !== null) {
+        keysOf.set(action, [...(keysOf.get(action) ?? []), key]);
+      }
+    };
+    for (const key of signs) {
+      note(Shortcuts.actionFor(press(key), false), key);
+      note(Shortcuts.actionFor(press(key), true), `g ${key}`);
+      // A letter with Ctrl is the same with Shift, as Caps Lock is no other key.
+      if (key.length > 1 || key === key.toLowerCase()) {
+        note(Shortcuts.actionFor(press(key, true), false), `Ctrl ${key}`);
+      }
+    }
+    expect([...keysOf].filter(([, keys]) => keys.length > 1)).toStrictEqual([]);
+  });
+
   it("ignores Alt combinations, unknown keys, and other Ctrl keys", () => {
-    expect(Shortcuts.actionFor(press("n", false, true), false)).toBeNull();
+    expect(Shortcuts.actionFor(press("q", false, true), false)).toBeNull();
     expect(Shortcuts.actionFor(press("y"), false)).toBeNull();
     expect(Shortcuts.actionFor(press("s", true), false)).toBeNull();
   });

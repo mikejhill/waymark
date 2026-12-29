@@ -1,5 +1,7 @@
 /** @file The heading that has the focus. */
 
+import { AddStops } from "./add-stops.ts";
+
 /** The heading that has the focus. */
 export class Headings {
   /** Where a heading says which group it is for. */
@@ -33,13 +35,27 @@ export class Headings {
     heading?.scrollIntoView({ block: "nearest" });
   }
 
-  /** Take the focus from a heading, once a task has the keys. */
-  static leave(): void {
+  /** Take the focus from whatever part of a list has it, so that nothing is highlighted. */
+  static leaveList(): void {
+    const focused = document.activeElement;
     if (
-      Headings.focused() !== null &&
-      document.activeElement instanceof HTMLElement
+      focused instanceof HTMLElement &&
+      focused.closest(
+        `[data-task-id], ${Headings.#selector}, ${AddStops.selector}`,
+      ) !== null
     ) {
-      document.activeElement.blur();
+      focused.blur();
+    }
+  }
+
+  /** Take the focus from a heading or a highlighted add line, once a task has the keys; not from what is typed in. */
+  static leave(): void {
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      focused.matches(`${Headings.#selector}, ${AddStops.selector}`)
+    ) {
+      focused.blur();
     }
   }
 }

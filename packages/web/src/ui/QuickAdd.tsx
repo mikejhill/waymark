@@ -8,10 +8,8 @@ import {
   LinePicks,
   NewTasks,
   ReadingContexts,
-  ViewContents,
   Views,
-  type ResolvedView,
-  type ViewRef,
+  type AddDefaults,
 } from "../workspace/index.ts";
 import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
@@ -46,22 +44,19 @@ class KeepOpen {
   }
 }
 
-/** The panel. A view that takes tasks gives its project, day, and labels; others give the Inbox. */
+/** The panel. What a task gets from where it is added is written in its line. */
 export function QuickAdd(props: {
-  readonly view: ResolvedView;
-  readonly viewRef: ViewRef;
+  /** What the task gets from where the keys are, or from the page. */
+  readonly defaults: AddDefaults;
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly onClose: () => void;
 }): ReactElement {
   const controller = useController();
   const { drafts } = controller;
-  const { view, viewRef, state, now, onClose } = props;
+  const { defaults, state, now, onClose } = props;
   const input = useFocusOnMount<HTMLInputElement>();
   const [keepOpen, setKeepOpen] = useState(() => KeepOpen.isChosen());
-  const defaults = new ViewContents(state).canAdd(viewRef, view)
-    ? view.defaults
-    : Views.noDefaults;
   const context = useMemo(
     () => new ReadingContexts(state).forLine(now, [], null),
     [state, now],

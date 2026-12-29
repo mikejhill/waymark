@@ -24,7 +24,7 @@ in Settings.
 
 ```mermaid
 flowchart LR
-  A[Any page] -->|n, or Add Task| B[Quick add over the page]
+  A[Any page] -->|q, or Add Task| B[Quick add over the page]
   B --> C[Type one line]
   C -->|Enter| D[Saved, back where you were]
   C -->|Ctrl Enter| B
@@ -33,7 +33,11 @@ flowchart LR
 ```
 
 - The panel says where the task will go before Enter is pressed.
-- Inside a list, the line at its end adds in place, and stays open for the next one.
+- It starts from the highlighted item: its project, section, day, or label. Escape clears the
+  highlight, and then it starts from the page.
+- Inside a list, the line at the end of each project and section adds in place, and stays open
+  for the next one. The arrows stop at these lines as they do at tasks.
+- A sub-task is added from its parent's row, with Shift Q, the + on the row, or a hold.
 - An unfinished line is kept when the panel is closed.
 
 ## 2. Work Through Today
@@ -41,9 +45,9 @@ flowchart LR
 ```mermaid
 flowchart LR
   A[Today] --> B[Overdue, then today in order]
-  B -->|Check, or c| C[Struck through, then fades]
+  B -->|Check, or e| C[Struck through, then fades]
   C --> B
-  C -->|Undo, or z| B
+  C -->|Undo, or Ctrl Z| B
   B -->|Not today| D[Date picker] --> B
 ```
 
@@ -64,12 +68,14 @@ flowchart LR
 ```
 
 - A selection ends when its action is done, or with Escape.
+- Enter edits a title in its row, so a list is tidied without opening anything.
+- The [keyboard](keyboard.md) page says how the keys fit together.
 
 ## 4. Change One Task
 
 ```mermaid
 flowchart LR
-  A[Press a task] --> B[Details beside the list]
+  A[Press a task, or o] --> B[Details beside the list]
   B --> C[Press a field] --> D[Pick, or type a phrase] --> B
   B -->|Edit as text| E[The whole task as one line] --> B
 ```

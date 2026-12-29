@@ -17,6 +17,8 @@ import {
 import {
   DropActions,
   Views,
+  type AddLines,
+  type AddPlace,
   type ResolvedView,
   type TaskGroup,
   type ViewRef,
@@ -25,9 +27,11 @@ import { useController } from "./Controller.tsx";
 import { GroupDrops } from "./group-drops.ts";
 import { GroupLists } from "./group-lists.ts";
 import { ListStops } from "./list-stops.ts";
+import { useSubTaskIn } from "./RowWork.tsx";
 import { GroupHeading, useSectionDrops } from "./SectionHeading.tsx";
 import { Shuffle } from "./Shuffle.tsx";
-import { DRAG_TYPE, TaskRow } from "./TaskRow.tsx";
+import { SubTaskInRow } from "./SubTaskLine.tsx";
+import { DRAG_TYPE, RowLook, TaskRow } from "./TaskRow.tsx";
 
 /** Group list settings. */
 export interface GroupsProps {
@@ -40,14 +44,66 @@ export interface GroupsProps {
   readonly layout: "list" | "board";
   /** The line that adds to the view, or null where tasks cannot be added. */
   readonly addLine: ReactElement | null;
-  /** What goes at the end of a section, when tasks can be added to it. */
-  readonly sectionEnd: (sectionId: string) => ReactElement | null;
+  /** Which groups end in a line of their own. */
+  readonly lines: AddLines;
+  /** The line at the end of a group. */
+  readonly lineOf: (group: TaskGroup, place: AddPlace) => ReactElement;
 }
 
 /** Where a dragged task would land: a group, before a task or at the end. */
 interface DropHint {
   readonly groupKey: string;
   readonly beforeId: string | null;
+}
+
+/** The tasks of a group, and under one of them the line for a sub-task while it is typed. */
+function Rows(
+  props: GroupsProps & {
+    readonly group: TaskGroup;
+    readonly hint: DropHint | null;
+  },
+): ReactElement {
+  const { group, hint } = props;
+  const board = props.layout === "board";
+  const nodes = GroupLists.nodesShown(props.layout, group);
+  const branch = GroupLists.branchOf(nodes, useSubTaskIn(group.key));
+  const showProject =
+    !GroupLists.isOneProject(props.viewRef) &&
+    (group.projectId ?? group.within) === undefined;
+  return (
+    <>
+      {/* One list of rows and line, so that the line stays while tasks arrive before it. */}
+      {nodes.flatMap((node, index) => [
+        <TaskRow
+          key={node.task.id}
+          group={group.key}
+          task={node.task}
+          depth={board ? 0 : node.depth}
+          isParent={!board && node.isParent === true}
+          state={props.state}
+          today={props.today}
+          selected={node.task.id === props.selectedId}
+          marked={props.marked.has(node.task.id)}
+          showProject={showProject}
+          trashed={props.viewRef.kind === "trash"}
+          dropBefore={
+            hint?.groupKey === group.key && hint.beforeId === node.task.id
+          }
+          dragKey={
+            GroupLists.isDraggable(props.viewRef)
+              ? `${node.task.id}|${group.key}`
+              : null
+          }
+          dragCount={props.marked.has(node.task.id) ? props.marked.size : 1}
+        />,
+        branch?.end === index ? (
+          <li key="sub-task" style={RowLook.indent(board ? 0 : branch.depth)}>
+            <SubTaskInRow taskId={branch.taskId} state={props.state} />
+          </li>
+        ) : null,
+      ])}
+    </>
+  );
 }
 
 /** One group: its heading and its tasks, taking drops when it stands for something. */
@@ -68,7 +124,7 @@ function Group(
   const { group, title, hint } = props;
   const board = props.layout === "board";
   const folded = group.fold?.folded === true;
-  const nodes = GroupLists.nodesShown(props.layout, group);
+  const place = props.lines.groups.get(group.key);
   const accepts = group.drop !== undefined;
   const dragProps = accepts
     ? {
@@ -116,36 +172,12 @@ function Group(
         <GroupHeading group={group} title={title} state={props.state} />
       )}
       <ul className="tasks">
-        {nodes.map((node) => (
-          <TaskRow
-            key={node.task.id}
-            task={node.task}
-            depth={board ? 0 : node.depth}
-            isParent={!board && node.isParent === true}
-            state={props.state}
-            today={props.today}
-            selected={node.task.id === props.selectedId}
-            marked={props.marked.has(node.task.id)}
-            showProject={
-              !GroupLists.isOneProject(props.viewRef) &&
-              (group.projectId ?? group.within) === undefined
-            }
-            trashed={props.viewRef.kind === "trash"}
-            dropBefore={
-              hint?.groupKey === group.key && hint.beforeId === node.task.id
-            }
-            dragKey={
-              GroupLists.isDraggable(props.viewRef)
-                ? `${node.task.id}|${group.key}`
-                : null
-            }
-            dragCount={props.marked.has(node.task.id) ? props.marked.size : 1}
-          />
-        ))}
+        <Rows {...props} />
       </ul>
-      {group.sectionId === null || folded
-        ? null
-        : props.sectionEnd(group.sectionId)}
+      {place !== undefined &&
+      ListStops.hasLine(group, props.layout, props.lines)
+        ? props.lineOf(group, place)
+        : null}
     </section>
   );
 }

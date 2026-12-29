@@ -5,6 +5,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { useState, type ReactElement } from "react";
 
 import {
+  AddPlaces,
   CommentLists,
   FilterActions,
   People,
@@ -18,7 +19,8 @@ import {
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.ts";
-import { AddLine, AddToSection, type AddPlace } from "./AddLine.tsx";
+import { AddStops } from "./add-stops.ts";
+import { AddLine, AddStop, AddToGroup, type AddLineProps } from "./AddLine.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
 import type { UnfinishedText } from "./drafts.ts";
@@ -35,6 +37,7 @@ import {
 } from "./LaterPanes.tsx";
 import { ListStops } from "./list-stops.ts";
 import { MarkedQuery } from "./MarkedQuery.tsx";
+import { SubTaskInRow } from "./SubTaskLine.tsx";
 import { TeamFolders } from "./TeamActions.tsx";
 import { TextStarts } from "./text-starts.ts";
 import { ViewActions } from "./ViewActions.tsx";
@@ -186,13 +189,19 @@ function EarlierComments(props: {
 
 /** The view's tasks in its chosen layout, ending in a line that adds to them. */
 function ViewTasks(
-  props: ViewPaneProps & { readonly onPasteLines: AddPlace["onPasteLines"] },
+  props: ViewPaneProps & {
+    readonly onPasteLines: AddLineProps["onPasteLines"];
+  },
 ): ReactElement {
   const { view, viewRef, state, now, onPasteLines } = props;
   const { layout } = props.display;
-  const takes = new ViewContents(state).canAdd(viewRef, view);
-  const place = { view, viewRef, state, now, onPasteLines };
-  const addLine = takes ? <AddLine {...place} label="Add Task" /> : null;
+  const lines = new AddPlaces(state).linesOf(viewRef, view, layout);
+  const adding = { view, viewRef, state, now, onPasteLines };
+  const addLine = lines.own ? (
+    <AddStop stop={AddStops.own} title={view.title}>
+      <AddLine {...adding} label="Add Task" />
+    </AddStop>
+  ) : null;
   if (layout === "list" || layout === "board") {
     return (
       <Groups
@@ -204,13 +213,12 @@ function ViewTasks(
         marked={props.marked}
         layout={layout}
         addLine={addLine}
-        sectionEnd={(id) => {
-          const section = state.section.get(id);
-          return section !== undefined &&
-            new ViewContents(state).areTakenBy(section.projectId) ? (
-            <AddToSection {...place} section={section} />
-          ) : null;
-        }}
+        lines={lines}
+        lineOf={({ key, title }, place) => (
+          <AddStop stop={key} title={title ?? view.title}>
+            <AddToGroup {...adding} place={place} title={title ?? view.title} />
+          </AddStop>
+        )}
       />
     );
   }
@@ -263,6 +271,7 @@ function WideLayout(
       today={new ReadingContexts(state).localDate(now)}
       selectedId={selectedId}
       marked={props.marked}
+      subTaskLine={(taskId) => <SubTaskInRow taskId={taskId} state={state} />}
     />
   );
 }
@@ -431,9 +440,9 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       {text !== null && unfinished?.kind === "edit" ? null : (
         <ViewTasks
           {...props}
-          onPasteLines={(pasted, sectionId) => {
+          onPasteLines={(pasted, place) => {
             if (unfinished === null) {
-              open(TextStarts.toAdd(props, pasted, sectionId));
+              open(TextStarts.toAdd(props, pasted, place));
             } else {
               controller.notify(UNFINISHED);
             }

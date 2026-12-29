@@ -14,12 +14,16 @@ import {
   Tallies,
   TaskActions,
   TrashContents,
+  ViewContents,
   type SwipeAction,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { FoldMark, Icon, type IconName } from "./Icons.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
 import { RowSwipes } from "./row-swipes.ts";
+import { RowTyping } from "./row-work.ts";
+import { RowTitle } from "./RowTitle.tsx";
+import { useIsTitleTyped } from "./RowWork.tsx";
 import { useTaskTouch, type SwipeSide, type TaskTouch } from "./TaskTouch.tsx";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
@@ -33,6 +37,8 @@ export interface TaskRowProps {
   readonly isParent?: boolean;
   readonly state: WorkspaceState;
   readonly today: PlainDate;
+  /** The key of the group it is in, which tells it from the same task's row in another. */
+  readonly group: string;
   readonly selected: boolean;
   readonly marked: boolean;
   /** Whether a finger can select the row; not where selected rows are not shown. */
@@ -268,8 +274,56 @@ function Meta(props: TaskRowProps): ReactElement | null {
   return parts.length === 0 ? null : <span className="task-meta">{parts}</span>;
 }
 
+/** What a row says under the title. */
+function RowDetails(props: TaskRowProps): ReactElement {
+  const { description } = props.task;
+  return (
+    <>
+      {description === "" ? null : (
+        <span className="task-description">
+          {PlainMarkdown.firstLine(description)}
+        </span>
+      )}
+      <Meta {...props} />
+    </>
+  );
+}
+
+/** The button of the highlighted task that adds a sub-task to it, for a mouse; a finger holds the row or swipes it. */
+export function AddSubTask(props: {
+  readonly task: Task;
+  readonly state: WorkspaceState;
+  /** The group whose row it is in. */
+  readonly group: string;
+}): ReactElement | null {
+  const controller = useController();
+  const { task, state } = props;
+  return task.completedAt === null &&
+    new ViewContents(state).areTakenBy(task.projectId) ? (
+    <button
+      type="button"
+      className="icon-button row-add"
+      // A key does it for the task the keys are at.
+      tabIndex={-1}
+      aria-label={`Add Sub-Task to ${task.title}`}
+      title="Add Sub-Task. Key: Shift Q"
+      onClick={(event) => {
+        event.stopPropagation();
+        RowTyping.addSubTask(controller, task, props.group);
+      }}
+    >
+      <Icon name="plus" />
+    </button>
+  ) : null;
+}
+
 /** How a row looks. */
-class RowLook {
+export class RowLook {
+  /** The room before a row, by how deep it is under others. */
+  static indent(depth: number): { readonly marginInlineStart: string } {
+    return { marginInlineStart: `${String(depth * 28)}px` };
+  }
+
   /** The row's classes: priority, selection, marks, nesting, and the drop marker. */
   static classOf(props: TaskRowProps, leaving: boolean): string {
     const { task } = props;
@@ -354,22 +408,90 @@ function useRowTouch(
   };
 }
 
+/** What a row says, as a button that opens the task. */
+function Body(
+  props: TaskRowProps & { readonly touch: TaskTouch },
+): ReactElement {
+  const controller = useController();
+  const { task, touch } = props;
+  return (
+    <button
+      type="button"
+      className="task-body"
+      aria-current={props.selected}
+      {...(RowSwipes.isMouse()
+        ? RowDrags.props(props.dragKey ?? null, props.dragCount ?? 1)
+        : {})}
+      onClick={(event) => {
+        controller.selectTask(task.id);
+        // With tasks selected, a tap of a finger adds or takes out another.
+        const adding =
+          props.selectable !== false &&
+          (event.shiftKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            (touch.byTouch(event) && controller.marking()));
+        if (adding) {
+          controller.toggleMark(task.id);
+        } else {
+          controller.openTask(task.id);
+        }
+      }}
+    >
+      <span className="task-title">{task.title}</span>
+      <RowDetails {...props} />
+      {props.marked ? (
+        <span className="visually-hidden">, selected</span>
+      ) : null}
+      {task.priority < 4 ? (
+        <span className="visually-hidden">
+          , priority {String(task.priority)}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** Brings a deleted task back, for those who may. */
+function Restore(
+  props: Pick<TaskRowProps, "task" | "state">,
+): ReactElement | null {
+  const controller = useController();
+  const { task, state } = props;
+  return new TrashContents(state).mayRestore({ kind: "task", id: task.id }) ? (
+    <button
+      type="button"
+      className="quiet"
+      onClick={(event) => {
+        event.stopPropagation();
+        controller.run(
+          new EntityActions(controller.context()).restore("task", task.id),
+          "Restored task",
+        );
+      }}
+    >
+      Restore
+    </button>
+  ) : null;
+}
+
 /** A task row; clicking selects it and opens its details, and a finger can swipe or hold it. */
 export function TaskRow(props: TaskRowProps): ReactElement {
-  const controller = useController();
   const { task } = props;
   const leaving = useIsLeaving(task.id);
+  const isTyped = useIsTitleTyped(task.id, props.group);
   const { touch, className, label } = useRowTouch(props, leaving);
   return (
     <li
       className={`${RowLook.classOf(props, leaving)}${className}`}
       {...touch.rowProps}
       style={{
-        marginInlineStart: `${String(props.depth * 28)}px`,
+        ...RowLook.indent(props.depth),
         ...touch.rowProps.style,
       }}
       data-swipe-label={label}
       data-task-id={task.id}
+      data-in={props.group}
       // Before the checkbox or the body sees it: the end of a swipe or a hold is not a tap.
       onClickCapture={(event) => {
         if (touch.takesClick(event)) {
@@ -384,65 +506,19 @@ export function TaskRow(props: TaskRowProps): ReactElement {
       ) : (
         <Check task={task} />
       )}
-      <button
-        type="button"
-        className="task-body"
-        aria-current={props.selected}
-        {...(RowSwipes.isMouse()
-          ? RowDrags.props(props.dragKey ?? null, props.dragCount ?? 1)
-          : {})}
-        onClick={(event) => {
-          controller.selectTask(task.id);
-          // With tasks selected, a tap of a finger adds or takes out another.
-          const adding =
-            props.selectable !== false &&
-            (event.shiftKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              (touch.byTouch(event) && controller.marking()));
-          if (adding) {
-            controller.toggleMark(task.id);
-          } else {
-            controller.openTask(task.id);
-          }
-        }}
-      >
-        <span className="task-title">{task.title}</span>
-        {task.description === "" ? null : (
-          <span className="task-description">
-            {PlainMarkdown.firstLine(task.description)}
-          </span>
-        )}
-        <Meta {...props} />
-        {props.marked ? (
-          <span className="visually-hidden">, selected</span>
-        ) : null}
-        {task.priority < 4 ? (
-          <span className="visually-hidden">
-            , priority {String(task.priority)}
-          </span>
-        ) : null}
-      </button>
-      <TaskFold task={task} isParent={props.isParent} />
-      {props.trashed &&
-      new TrashContents(props.state).mayRestore({
-        kind: "task",
-        id: task.id,
-      }) ? (
-        <button
-          type="button"
-          className="quiet"
-          onClick={(event) => {
-            event.stopPropagation();
-            controller.run(
-              new EntityActions(controller.context()).restore("task", task.id),
-              "Restored task",
-            );
-          }}
-        >
-          Restore
-        </button>
+      {isTyped ? (
+        <div className="task-body">
+          <RowTitle task={task} group={props.group} />
+          <RowDetails {...props} />
+        </div>
+      ) : (
+        <Body {...props} touch={touch} />
+      )}
+      {props.selected && !props.trashed && !isTyped ? (
+        <AddSubTask task={task} state={props.state} group={props.group} />
       ) : null}
+      <TaskFold task={task} isParent={props.isParent} />
+      {props.trashed ? <Restore task={task} state={props.state} /> : null}
     </li>
   );
 }
