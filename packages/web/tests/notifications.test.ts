@@ -198,6 +198,7 @@ describe("email addresses", () => {
     ["mika@example.com, sam@example.com", false],
     ["Mika <mika@example.com>", false],
     ["mika(work)@example.com", false],
+    ["team:mika@example.com", false],
   ])("judges %s", (text, valid) => {
     expect(NotificationChanges.isEmailAddress(text)).toBe(valid);
   });
