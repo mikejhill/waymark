@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/mikejhill/waymark/compare/v1.12.0...v1.13.0) (2026-12-29)
+
+
+### Features
+
+* add one key per action, and add in place ([#117](https://github.com/mikejhill/waymark/issues/117)) ([0032f77](https://github.com/mikejhill/waymark/commit/0032f774807da566901b3bcdd8212085dbf56bd7))
+
 ## [1.12.0](https://github.com/mikejhill/waymark/compare/v1.11.1...v1.12.0) (2026-12-28)
 
 
