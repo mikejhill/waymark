@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.14.0](https://github.com/mikejhill/waymark/compare/v1.13.0...v1.14.0) (2026-12-29)
+
+
+### Features
+
+* require encrypted mail connections ([#122](https://github.com/mikejhill/waymark/issues/122)) ([2bac529](https://github.com/mikejhill/waymark/commit/2bac529996a3e3fc33bfef67d15be9cf3d670465))
+
+
+### Bug Fixes
+
+* update nodemailer for CVE-2026-160626 ([#120](https://github.com/mikejhill/waymark/issues/120)) ([3930430](https://github.com/mikejhill/waymark/commit/3930430fe3f0404cb84287c3924f286ec6ff130e))
+
 ## [1.13.0](https://github.com/mikejhill/waymark/compare/v1.12.0...v1.13.0) (2026-12-29)
 
 
