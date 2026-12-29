@@ -22,6 +22,10 @@ ENV NODE_ENV=production \
     WAYMARK_DATA_DIR=/data \
     WAYMARK_WEB_DIR=/app/web \
     WAYMARK_HOST=0.0.0.0
+# The server needs only Node.js. The package managers in the base image bring their own
+# dependencies, with their own vulnerabilities.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+  && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 COPY --from=build /app /app
 RUN mkdir -p /data && chown node:node /data
