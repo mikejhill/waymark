@@ -430,28 +430,30 @@ test("UX-15 a view's display options change it at once and are kept", async ({
   await expect(page.getByRole("region", { name: "@eta" })).toHaveCount(0);
 });
 
-test("UX-15 sorting and grouping keep sub-tasks under their task", async ({
+test("UX-15 sorting and grouping keep sub-tasks under their task, placed by the most urgent", async ({
   page,
 }) => {
   await Accounts.signIn(page);
   await Steps.newProject(page, "Trawl Barn");
-  await Steps.capture(page, "Mend the nets p3");
   await Steps.capture(page, "Coil the lines p2");
+  await Steps.capture(page, "Mend the nets p3");
   await Steps.blur(page);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+Q");
   await page.keyboard.type("Buy twine p1");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   const rows = page.locator(".view li.task");
+  // The sub-task is the most urgent, so its task goes before one that is more urgent by itself.
   const isNested = async (): Promise<void> => {
     await expect(rows).toHaveText([
-      /Coil the lines/,
       /Mend the nets/,
       /Buy twine/,
+      /Coil the lines/,
     ]);
-    const parent = await Steps.across(rows.nth(1));
-    const child = await Steps.across(rows.nth(2));
+    const parent = await Steps.across(rows.nth(0));
+    const child = await Steps.across(rows.nth(1));
     expect(child.start).toBeGreaterThan(parent.start);
   };
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -460,12 +462,33 @@ test("UX-15 sorting and grouping keep sub-tasks under their task", async ({
   await isNested();
   await options.getByLabel("Sort By").selectOption("default");
   await options.getByLabel("Group By").selectOption("priority");
-  await expect(page.getByRole("region", { name: "Priority 3" })).toContainText(
+  await expect(page.getByRole("region", { name: "Priority 1" })).toContainText(
     "Buy twine",
   );
   await isNested();
   await page.setViewportSize({ width: 390, height: 800 });
   await isNested();
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // An urgent sub-task takes its task to another group, and the line for the next one goes along.
+  await Steps.capture(page, "Tar the ropes p4");
+  await Steps.blur(page);
+  const tar = rows.filter({ hasText: "Tar the ropes" });
+  await tar.hover();
+  await tar
+    .getByRole("button", { name: "Add Sub-Task to Tar the ropes" })
+    .click();
+  await page.keyboard.type("Heat the tar p1");
+  await page.keyboard.press("Enter");
+  const urgent = page.getByRole("region", { name: "Priority 1" });
+  await expect(urgent).toContainText("Tar the ropes");
+  await expect(
+    urgent.getByRole("textbox", { name: "New Sub-Task" }),
+  ).toBeFocused();
+  await page.keyboard.type("Eat lunch");
+  await page.keyboard.press("Enter");
+  await expect(rows.filter({ hasText: "Eat lunch" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
 });
 
 test("UX-16 completed tasks are listed by day and can be reopened", async ({

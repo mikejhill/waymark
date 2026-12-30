@@ -186,7 +186,10 @@ function Group(
   const { group } = props;
   const title = Views.headingOf(group, props.view.groups);
   const nodes = GroupLists.nodesShown("table", group);
-  const branch = GroupLists.branchOf(nodes, useSubTaskIn(group.key));
+  const branch = GroupLists.branchOf(
+    nodes,
+    useSubTaskIn(group, props.view.groups),
+  );
   const span = props.display.columns.length + 1;
   return (
     <>

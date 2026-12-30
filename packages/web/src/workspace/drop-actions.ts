@@ -25,6 +25,19 @@ export class DropActions {
     this.#context = context;
   }
 
+  /** What a drop into a group did, in words: a task whose fields change can stay in place, as with an urgent sub-task. */
+  static labelOf({ drop }: TaskGroup, count: number): string {
+    if (
+      drop === undefined ||
+      drop.kind === "section" ||
+      drop.kind === "project"
+    ) {
+      return count === 1 ? "Moved task" : `Moved ${String(count)} tasks`;
+    }
+    const field = drop.kind === "label" ? "labels" : drop.kind;
+    return `Changed ${field}${count === 1 ? "" : ` of ${String(count)} tasks`}`;
+  }
+
   /** Commands for dropping a task into a group, before another task or at the end. */
   one(
     task: Task,
@@ -61,7 +74,7 @@ export class DropActions {
         target.projectId,
       );
     }
-    // A sub-task is in the group of its task, whatever it is itself: put back there, it stays as it is.
+    // A task and its sub-tasks are in one group, whatever each is itself: put back there, they stay as they are.
     return dragged.flatMap(({ task, from }) =>
       from?.key === to.key ? [] : this.#becoming(task, from, target),
     );

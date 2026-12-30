@@ -11,6 +11,7 @@ import {
 import type { AddDefaults } from "@waymark/sync";
 
 import type { QueryProblem } from "./filters.ts";
+import { Urgency } from "./urgency.ts";
 
 /** A part of Settings. */
 export type SettingsSection = (typeof Views.settingsSections)[number][0];
@@ -188,7 +189,7 @@ export class Views {
     return `search: ${typed.trim().replaceAll(/[&|!(),"\\]/g, String.raw`\$&`)}`;
   }
 
-  /** Order tasks as a tree: each parent followed by its sub-tasks, also when it is folded. The order is among siblings. */
+  /** Order tasks as a tree: each parent followed by its sub-tasks, also when it is folded. The order is among siblings, each as urgent as the most urgent under it. */
   static asTree(
     tasks: readonly Task[],
     order: SortMode = "manual",
@@ -201,10 +202,22 @@ export class Views {
         task.parentId !== null && ids.has(task.parentId) ? task.parentId : null;
       children.set(parent, [...(children.get(parent) ?? []), task]);
     }
+    const urgent = (task: Task): Task =>
+      Urgency.of(task, (children.get(task.id) ?? []).map(urgent));
     const nodes: TaskNode[] = [];
     const visit = (parent: string | null, depth: number): void => {
-      const siblings = TaskSorter.sort(children.get(parent) ?? [], order);
-      for (const task of descending ? siblings.reverse() : siblings) {
+      const siblings = children.get(parent) ?? [];
+      const own = new Map(siblings.map((task) => [task.id, task]));
+      const sorted = TaskSorter.sort(
+        // What is put in order by hand takes no urgency, and is most of what is shown.
+        order === "manual" ? siblings : siblings.map(urgent),
+        order,
+      );
+      for (const { id } of descending ? sorted.reverse() : sorted) {
+        const task = own.get(id);
+        if (task === undefined) {
+          continue;
+        }
         nodes.push({ task, depth, isParent: children.has(task.id) });
         visit(task.id, depth + 1);
       }

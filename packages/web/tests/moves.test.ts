@@ -168,6 +168,29 @@ describe("dropTask", () => {
     },
   );
 
+  it("says what a drop changed, and that a task moved only where it does", () => {
+    const says = (drop: Required<TaskGroup>["drop"], count = 1): string =>
+      DropActions.labelOf(
+        { key: "x", title: null, sectionId: null, nodes: [], drop },
+        count,
+      );
+    expect([
+      says({ kind: "project", projectId: "p" }),
+      says({ kind: "section", projectId: "p", sectionId: null }, 2),
+      says({ kind: "priority", priority: 2 }),
+      says({ kind: "date", date: null }, 3),
+      says({ kind: "label", label: "calls" }),
+      says({ kind: "assignee", userId: null }),
+    ]).toStrictEqual([
+      "Moved task",
+      "Moved 2 tasks",
+      "Changed priority",
+      "Changed date of 3 tasks",
+      "Changed labels",
+      "Changed assignee",
+    ]);
+  });
+
   it("applies a day, priority, project, or label from the group", () => {
     const { ws, projectId } = Moved.seeded();
     ws.run(new ProjectActions(ws.context()).add("Work", null));

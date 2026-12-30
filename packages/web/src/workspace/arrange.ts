@@ -16,6 +16,7 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import { DateFormats } from "./date-text.ts";
 import { People } from "./people.ts";
+import { Urgency } from "./urgency.ts";
 import {
   Views,
   type DropTarget,
@@ -287,7 +288,7 @@ export class Arranger {
     }
   }
 
-  /** Group tasks by one of the chosen groupings; sub-tasks go where the task at the top goes. */
+  /** Group tasks by one of the chosen groupings; a task with its sub-tasks goes where the most urgent of them would. */
   #regroup(
     trees: readonly (readonly TaskNode[])[],
     grouping: Exclude<Grouping, "default">,
@@ -304,10 +305,10 @@ export class Arranger {
     }
     const groups = new Map<string, { slot: Slot; nodes: TaskNode[] }>();
     for (const tree of trees) {
-      const [top] = tree;
+      const [top, ...under] = tree.map(({ task }) => task);
       for (const slot of top === undefined
         ? []
-        : this.#slotsOf(top.task, grouping)) {
+        : this.#slotsOf(Urgency.of(top, under), grouping)) {
         const entry = groups.get(slot.key) ?? { slot, nodes: [] };
         entry.nodes.push(...tree);
         groups.set(slot.key, entry);

@@ -66,7 +66,10 @@ function Rows(
   const { group, hint } = props;
   const board = props.layout === "board";
   const nodes = GroupLists.nodesShown(props.layout, group);
-  const branch = GroupLists.branchOf(nodes, useSubTaskIn(group.key));
+  const branch = GroupLists.branchOf(
+    nodes,
+    useSubTaskIn(group, props.view.groups),
+  );
   const showProject =
     !GroupLists.isOneProject(props.viewRef) &&
     (group.projectId ?? group.within) === undefined;
@@ -221,9 +224,7 @@ export function Groups(props: GroupsProps): ReactElement {
       }));
       controller.run(
         new DropActions(controller.context()).all(dragged, to, beforeId),
-        tasks.length === 1
-          ? "Moved task"
-          : `Moved ${String(tasks.length)} tasks`,
+        DropActions.labelOf(to, tasks.length),
       );
     };
   const groups = view.groups.filter((group) =>
