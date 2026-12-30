@@ -65,6 +65,7 @@ export class SyntaxGuide {
         "Pay rent every month",
         "Change the filter every! 3 months",
         "Pay rent every 2 months on the 31st",
+        "Mop the floor every monday due dec 31",
       ],
     },
     {

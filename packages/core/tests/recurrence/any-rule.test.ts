@@ -1,14 +1,18 @@
 /** @file Tests that hold for every rule of repeating: it goes forward, and lands on its own days. */
 
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   Dates,
+  DateText,
+  type Due,
+  TaskLineParser,
   Recurrence,
   type RecurrenceRule,
   type Weekday,
 } from "../../src/index.ts";
+import { Sample } from "../context.ts";
 
 /** Makes rules and days. */
 class Any {
@@ -52,6 +56,39 @@ describe("any rule of repeating", () => {
           expect(Dates.format(between)).toBe(Dates.format(day));
         }),
         { numRuns: 200 },
+      );
+    }).not.toThrow();
+  });
+
+  it("is the same rule once written as text and read again, wherever its date was moved", () => {
+    const nextOf = (due: Due): readonly unknown[] => {
+      assert.ok(due.recurrence !== null, "The repeat is lost");
+      const repeat = new Recurrence(due.recurrence);
+      const first = repeat.next(Dates.parse(due.date));
+      assert.ok(first !== null, "The repeat ends");
+      return [due.date, due.time, first, repeat.next(first)];
+    };
+    expect(() => {
+      void fc.assert(
+        fc.property(Any.rule, Any.day, (rule, day) => {
+          // A yearly repeat is on one day of the year.
+          const recurrence =
+            rule.frequency === "year" ? { ...rule, monthDays: [] } : rule;
+          const due: Due = {
+            date: Dates.format(day),
+            time: "09:00",
+            recurrence,
+            text: "",
+          };
+          const again = TaskLineParser.parse(
+            DateText.due(due),
+            Sample.lineContext(),
+          );
+          expect(again.title).toBe("");
+          assert.ok(again.due !== null, "The date is lost");
+          expect(nextOf(again.due)).toStrictEqual(nextOf(due));
+        }),
+        { numRuns: 500 },
       );
     }).not.toThrow();
   });

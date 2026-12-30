@@ -212,6 +212,9 @@ describe("repeats written again after they advance", () => {
     until: null,
   };
 
+  const read = (text: string): Due | null =>
+    TaskLineParser.parse(text, Sample.lineContext()).due;
+
   it("keeps a month-end day after a shorter month", () => {
     const rule = reread(base, "2027-02-28");
     expect(new Recurrence(rule).next(Dates.parse("2027-02-28"))).toStrictEqual(
@@ -255,11 +258,62 @@ describe("repeats written again after they advance", () => {
     );
   });
 
+  it.each([
+    ["week", { weekdays: [1] }, "2027-02-04"],
+    ["week", { weekdays: [1], interval: 2 }, "2027-02-01"],
+    ["day", { interval: 3 }, "2027-02-01"],
+    ["month", {}, "2027-02-10"],
+    ["month", { monthDays: [-1] }, "2027-02-10"],
+    ["month", { nthWeekday: { n: 2, weekday: 2 } }, "2027-02-10"],
+    ["year", { month: 1, monthDays: [31] }, "2027-02-10"],
+    ["year", { interval: 2 }, "2028-02-10"],
+    // Before the repeat starts, and after it ends.
+    ["month", {}, "2027-01-20"],
+    ["day", { until: "2027-02-09" }, "2027-02-10"],
+  ] as const)(
+    "keeps a date moved off a repeat by the %s: %o",
+    (frequency, parts, date) => {
+      const recurrence = { ...base, frequency, ...parts };
+      const due: Due = { date, time: "09:00", recurrence, text: "" };
+      const line = DateText.due(due);
+      expect(line).toContain(" starting jan 31 2027 due ");
+      expect(read(line)).toMatchObject({
+        date: due.date,
+        time: due.time,
+        recurrence: due.recurrence,
+      });
+    },
+  );
+
+  it("keeps the date and the days of a moved repeat from completion", () => {
+    const due: Due = {
+      date: "2027-02-04",
+      time: null,
+      recurrence: {
+        ...base,
+        basis: "completion",
+        frequency: "week",
+        weekdays: [1],
+      },
+      text: "",
+    };
+    expect(read(DateText.due(due))).toMatchObject({
+      date: due.date,
+      time: due.time,
+      recurrence: due.recurrence,
+    });
+  });
+
   it("writes each weekday once", () => {
     const due: Due = {
       date: "2027-01-04",
       time: null,
-      recurrence: { ...base, frequency: "week", weekdays: [1, 1, 3, 1] },
+      recurrence: {
+        ...base,
+        anchor: "2027-01-04",
+        frequency: "week",
+        weekdays: [1, 1, 3, 1],
+      },
       text: "",
     };
     expect(DateText.due(due)).toBe("every mon, wed starting jan 4 2027");

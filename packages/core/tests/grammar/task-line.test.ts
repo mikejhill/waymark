@@ -169,6 +169,7 @@ describe("recurrence", () => {
     ["every 27th january", "2027-01-27", "year", 1],
     ["every year", "2026-12-17", "year", 1],
     ["every 3 months starting jan", "2027-01-01", "month", 3],
+    ["every mon due jan 7 2027", "2027-01-07", "week", 1],
     ["every week starting jan 4", "2027-01-04", "week", 1],
     ["every weekend", "2026-12-19", "week", 1],
     ["every 2 weeks on mon, thu", "2026-12-17", "week", 2],
