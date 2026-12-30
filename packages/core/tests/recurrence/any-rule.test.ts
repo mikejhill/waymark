@@ -8,6 +8,8 @@ import {
   DateText,
   type Due,
   TaskLineParser,
+  TimeOfDay,
+  TimeZone,
   Recurrence,
   type RecurrenceRule,
   type Weekday,
@@ -36,6 +38,23 @@ class Any {
     anchor: Any.day.map((day) => Dates.format(day)),
     until: fc.constant(null),
   });
+
+  /** Every kind of rule, also one by the hour, from completion, or with an end. */
+  static readonly written: fc.Arbitrary<RecurrenceRule> = fc
+    .tuple(
+      Any.rule,
+      fc.constantFrom("schedule", "completion"),
+      fc.boolean(),
+      fc.option(Any.day.map((day) => Dates.format(day))),
+    )
+    .map(([rule, basis, isHourly, until]) => ({
+      ...rule,
+      basis,
+      until,
+      ...(isHourly
+        ? { frequency: "hour" as const, weekdays: [], monthDays: [] }
+        : {}),
+    }));
 }
 
 describe("any rule of repeating", () => {
@@ -62,15 +81,22 @@ describe("any rule of repeating", () => {
 
   it("is the same rule once written as text and read again, wherever its date was moved", () => {
     const nextOf = (due: Due): readonly unknown[] => {
-      assert.ok(due.recurrence !== null, "The repeat is lost");
-      const repeat = new Recurrence(due.recurrence);
-      const first = repeat.next(Dates.parse(due.date));
-      assert.ok(first !== null, "The repeat ends");
-      return [due.date, due.time, first, repeat.next(first)];
+      const rule = due.recurrence;
+      assert.ok(rule !== null, "The repeat is lost");
+      const time = due.time === null ? null : TimeOfDay.parse(due.time);
+      // Done some days early, as that is when a fixed day and a count from completion differ.
+      const today = Dates.addDays(Dates.parse(due.date), -5);
+      const zone = new TimeZone("UTC");
+      const next = new Recurrence(rule).advance(Dates.parse(due.date), time, {
+        today,
+        at: zone.instant(today, 0),
+        zone,
+      });
+      return [due.date, due.time, rule.until, next?.date, next?.time];
     };
     expect(() => {
       void fc.assert(
-        fc.property(Any.rule, Any.day, (rule, day) => {
+        fc.property(Any.written, Any.day, (rule, day) => {
           // A yearly repeat is on one day of the year.
           const recurrence =
             rule.frequency === "year" ? { ...rule, monthDays: [] } : rule;
