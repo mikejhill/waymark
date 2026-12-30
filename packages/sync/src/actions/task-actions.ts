@@ -3,6 +3,8 @@
 import { Dates, type Priority, type Task } from "@waymark/core";
 
 import { Commands, type Command, type UpdateTarget } from "../commands.ts";
+import { Occurrences } from "../occurrences.ts";
+import { AccountSettings } from "../settings.ts";
 import type { ActionContext } from "./action-context.ts";
 import { ReadingContexts } from "./context.ts";
 import { Destinations } from "./destinations.ts";
@@ -56,6 +58,38 @@ export class TaskActions {
         ...(occurrence === null ? {} : { occurrence }),
       },
     ];
+  }
+
+  /** Commands passing over the date of a repeating task; none when it has no next one, or is done. */
+  skip(task: Task): Command[] {
+    const { state, now, newId } = this.#context;
+    const occurrence = Commands.occurrenceOf(task);
+    if (
+      task.due === null ||
+      occurrence === null ||
+      task.completedAt !== null ||
+      task.deletedAt !== null
+    ) {
+      return [];
+    }
+    const today = new ReadingContexts(state).localDate(now);
+    const next = Occurrences.skipping(task.due, {
+      today,
+      at: now.getTime(),
+      zone: new AccountSettings(state).timeZone(),
+    });
+    return next === null
+      ? []
+      : [
+          {
+            id: newId(),
+            type: "skip",
+            at: now.toISOString(),
+            taskId: task.id,
+            today: Dates.format(today),
+            occurrence,
+          },
+        ];
   }
 
   /** Commands copying an open task and its live sub-tasks right below it. */

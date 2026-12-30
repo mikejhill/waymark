@@ -22,6 +22,7 @@ import {
 import { AddStops } from "./add-stops.ts";
 import { AddLine, AddStop, AddToGroup, type AddLineProps } from "./AddLine.tsx";
 import { useController } from "./Controller.tsx";
+import { FocusOffer, PlannedTime } from "./DayFocus.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
 import type { UnfinishedText } from "./drafts.ts";
 import { GroupLists } from "./group-lists.ts";
@@ -37,6 +38,7 @@ import {
 } from "./LaterPanes.tsx";
 import { ListStops } from "./list-stops.ts";
 import { MarkedQuery } from "./MarkedQuery.tsx";
+import { OverdueBar, useOverdue, type Overdue } from "./OverdueTools.tsx";
 import { SubTaskInRow } from "./SubTaskLine.tsx";
 import { TeamFolders } from "./TeamActions.tsx";
 import { TextStarts } from "./text-starts.ts";
@@ -195,6 +197,7 @@ function ViewTasks(
 ): ReactElement {
   const { view, viewRef, state, now, onPasteLines } = props;
   const { layout } = props.display;
+  const overdue = useOverdue(view, viewRef, state);
   const lines = new AddPlaces(state).linesOf(viewRef, view, layout);
   const adding = { view, viewRef, state, now, onPasteLines };
   const addLine = lines.own ? (
@@ -202,29 +205,44 @@ function ViewTasks(
       <AddLine {...adding} label="Add Task" />
     </AddStop>
   ) : null;
+  // By project or priority, and beside a calendar, late tasks have no heading of their own.
+  const bar =
+    GroupLists.isByDay(viewRef) &&
+    !view.groups.some((group) => GroupLists.isLate(group)) ? (
+      <OverdueBar overdue={overdue} />
+    ) : null;
   if (layout === "list" || layout === "board") {
     return (
-      <Groups
-        view={view}
-        viewRef={viewRef}
-        state={state}
-        today={new ReadingContexts(state).localDate(now)}
-        selectedId={props.selectedId}
-        marked={props.marked}
-        layout={layout}
-        addLine={addLine}
-        lines={lines}
-        lineOf={({ key, title }, place) => (
-          <AddStop stop={key} title={title ?? view.title}>
-            <AddToGroup {...adding} place={place} title={title ?? view.title} />
-          </AddStop>
-        )}
-      />
+      <>
+        {bar}
+        <Groups
+          view={view}
+          viewRef={viewRef}
+          state={state}
+          today={new ReadingContexts(state).localDate(now)}
+          selectedId={props.selectedId}
+          marked={props.marked}
+          layout={layout}
+          addLine={addLine}
+          lines={lines}
+          overdue={overdue}
+          lineOf={({ key, title }, place) => (
+            <AddStop stop={key} title={title ?? view.title}>
+              <AddToGroup
+                {...adding}
+                place={place}
+                title={title ?? view.title}
+              />
+            </AddStop>
+          )}
+        />
+      </>
     );
   }
   return (
     <>
-      <WideLayout {...props} layout={layout} />
+      {layout === "table" ? bar : null}
+      <WideLayout {...props} layout={layout} overdue={overdue} />
       {addLine}
     </>
   );
@@ -234,9 +252,10 @@ function ViewTasks(
 function WideLayout(
   props: ViewPaneProps & {
     readonly layout: "table" | CalendarSpan;
+    readonly overdue: Overdue;
   },
 ): ReactElement {
-  const { view, viewRef, state, now, selectedId, layout } = props;
+  const { view, viewRef, state, now, selectedId, layout, overdue } = props;
   if (layout !== "table") {
     return (
       <Calendar
@@ -250,6 +269,7 @@ function WideLayout(
         marked={props.marked}
         anchor={props.anchor}
         onTurn={props.onTurn}
+        overdue={overdue}
       />
     );
   }
@@ -271,6 +291,7 @@ function WideLayout(
       today={new ReadingContexts(state).localDate(now)}
       selectedId={selectedId}
       marked={props.marked}
+      overdue={overdue}
       subTaskLine={(taskId) => <SubTaskInRow taskId={taskId} state={state} />}
     />
   );
@@ -407,6 +428,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       <header className="view-header">
         <h1>{view.title}</h1>
         <ViewCount view={view} viewRef={viewRef} />
+        <PlannedTime view={view} viewRef={viewRef} />
         <ViewActions
           viewRef={viewRef}
           viewKey={props.viewKey}
@@ -427,6 +449,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       </header>
       <QueryBar view={view} viewRef={viewRef} />
       <AboveTasks viewRef={viewRef} state={state} />
+      <FocusOffer viewRef={viewRef} state={state} now={props.now} />
       {choosing && project !== null ? (
         <FromTemplate
           project={project}

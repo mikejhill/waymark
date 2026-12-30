@@ -8,6 +8,7 @@ import {
   type Spot,
 } from "@waymark/sync";
 
+import { FocusActions } from "./focus.ts";
 import { MoveActions } from "./moves.ts";
 import type { DropTarget, TaskGroup } from "./views.ts";
 
@@ -26,16 +27,18 @@ export class DropActions {
   }
 
   /** What a drop into a group did, in words: a task whose fields change can stay in place, as with an urgent sub-task. */
-  static labelOf({ drop }: TaskGroup, count: number): string {
-    if (
+  static labelOf(dragged: readonly Dragged[], { drop }: TaskGroup): string {
+    const { length } = dragged;
+    const isMove =
       drop === undefined ||
-      drop.kind === "section" ||
-      drop.kind === "project"
-    ) {
-      return count === 1 ? "Moved task" : `Moved ${String(count)} tasks`;
+      ["section", "project", "focus"].includes(drop.kind) ||
+      // Out of the focus is a move, whether or not a field changes with it.
+      dragged.some(({ from }) => from?.drop?.kind === "focus");
+    if (isMove) {
+      return length === 1 ? "Moved task" : `Moved ${String(length)} tasks`;
     }
-    const field = drop.kind === "label" ? "labels" : drop.kind;
-    return `Changed ${field}${count === 1 ? "" : ` of ${String(count)} tasks`}`;
+    const of = length === 1 ? "" : ` of ${String(length)} tasks`;
+    return `Changed ${drop.kind === "label" ? "labels" : drop.kind}${of}`;
   }
 
   /** Commands for dropping a task into a group, before another task or at the end. */
@@ -69,15 +72,35 @@ export class DropActions {
       );
     }
     if (target.kind === "project") {
-      return new MoveActions(this.#context).allToProject(
-        MoveActions.topmost(this.#context.state, tasks),
-        target.projectId,
-      );
+      return [
+        ...new MoveActions(this.#context).allToProject(
+          MoveActions.topmost(this.#context.state, tasks),
+          target.projectId,
+        ),
+        ...this.#unfocused(dragged),
+      ];
     }
-    // A task and its sub-tasks are in one group, whatever each is itself: put back there, they stay as they are.
-    return dragged.flatMap(({ task, from }) =>
-      from?.key === to.key ? [] : this.#becoming(task, from, target),
-    );
+    if (target.kind === "focus") {
+      return new FocusActions(this.#context).set(tasks, true);
+    }
+    return [
+      // A task and its sub-tasks are in one group, whatever each is itself, and a task can be on a day for its deadline: put back there, they stay as they are.
+      ...dragged.flatMap(({ task, from }) =>
+        from?.key === to.key ? [] : this.#becoming(task, from, target),
+      ),
+      ...this.#unfocused(dragged),
+    ];
+  }
+
+  /** Commands taking out of the focus what was dragged out of it, in one, as it is kept as a whole. */
+  #unfocused(dragged: readonly Dragged[]): Command[] {
+    const leaving = dragged.filter(({ from }) => from?.drop?.kind === "focus");
+    return leaving.length === 0
+      ? []
+      : new FocusActions(this.#context).set(
+          leaving.map(({ task }) => task),
+          false,
+        );
   }
 
   /** Commands moving a task's due date to another day, keeping its time and repeat. */
@@ -138,7 +161,7 @@ export class DropActions {
   #becoming(
     task: Task,
     from: TaskGroup | undefined,
-    target: Exclude<DropTarget, { kind: "section" | "project" }>,
+    target: Exclude<DropTarget, { kind: "section" | "project" | "focus" }>,
   ): Command[] {
     switch (target.kind) {
       case "date":

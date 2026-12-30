@@ -121,4 +121,16 @@ export class GroupLists {
     );
     return at === -1 ? groups.length : at;
   }
+
+  /** Whether a group is the one of what is late. */
+  static isLate({ key }: TaskGroup): boolean {
+    return key === "overdue";
+  }
+
+  /** Whether a view is about days, so that what is late in it needs catching up with. */
+  static isByDay(ref: ViewRef): boolean {
+    return (
+      ref.kind === "builtin" && (ref.id === "today" || ref.id === "upcoming")
+    );
+  }
 }

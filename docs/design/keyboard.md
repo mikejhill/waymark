@@ -54,8 +54,8 @@ Up and Down stop at headings, tasks, and every "Add a task" line, in the order t
 | Open its menu              | `.`             | `.`          | `.`              |              |
 
 A field of a task has the first letter of its name: `P` project, `S` section, `A` assignee, `L`
-labels, `D` date, `Shift D` deadline, and `R` reminders. `1` to `4` set the priority, and `T`
-edits the whole task as text.
+labels, `D` date, `Shift D` deadline, and `R` reminders. `1` to `4` set the priority, `F` puts the
+task in the focus of today or takes it out, and `T` edits the whole task as text.
 
 ## Where a New Task Goes
 

@@ -196,6 +196,7 @@ export class SyntaxGuide {
           also: ["notes", "uncompletable"],
           meaning: "Notes, which have no checkbox",
         },
+        { query: "focus", meaning: "Chosen to focus on today" },
         { query: "all", also: ["view all"], meaning: "Every open task" },
       ],
     },

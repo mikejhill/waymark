@@ -1,6 +1,6 @@
 /** @file How urgent a task is with all that is under it. */
 
-import { TaskSorter, type Task } from "@waymark/core";
+import { TaskSorter, type SortMode, type Task } from "@waymark/core";
 
 /** Finds how urgent a task is with all that is under it. */
 export class Urgency {
@@ -13,14 +13,14 @@ export class Urgency {
       return task;
     }
     const all = [task, ...under];
-    // Each is the first in the order that begins with it; none of the dates sorts last.
-    const [{ due } = task] = TaskSorter.sort(all, "smart");
-    const [{ priority } = task] = TaskSorter.sort(all, "priority");
-    const deadline = all.reduce<Task["deadline"]>(
-      (first, { deadline: other }) =>
-        first === null || (other !== null && other < first) ? other : first,
-      null,
-    );
-    return { ...task, due, priority, deadline };
+    // The first in the order that begins with a field has the most urgent of it; none sorts last.
+    const first = (order: SortMode): Task =>
+      TaskSorter.sort(all, order)[0] ?? task;
+    return {
+      ...task,
+      due: first("smart").due,
+      priority: first("priority").priority,
+      deadline: first("deadline").deadline,
+    };
   }
 }

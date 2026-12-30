@@ -45,9 +45,9 @@ export class Folds {
    */
   hide(view: ResolvedView, key: string | null): ResolvedView {
     const named = new SidebarParts(this.#state).folded();
-    const isFolded = ({ kind, id }: FoldPlace): boolean =>
+    const isFolded = ({ kind, id, opened }: FoldPlace): boolean =>
       kind === "named"
-        ? named.has(id)
+        ? named.has(id) !== (opened === true)
         : this.#state[kind].get(id)?.collapsed === true;
     const inside = new Map<string, number>();
     for (const group of view.groups.filter(
@@ -88,9 +88,13 @@ export class Folds {
     if (group.projectId !== undefined) {
       return { kind: "project", id: group.projectId };
     }
-    return view === null || Views.headingOf(group, groups) === null
-      ? null
-      : { kind: "named", id: encodeURIComponent(`${view}|${group.key}`) };
+    if (view === null || Views.headingOf(group, groups) === null) {
+      return null;
+    }
+    const name = `${view}|${group.key}`;
+    return group.foldedAtFirst === true
+      ? { kind: "named", id: encodeURIComponent(`${name}|open`), opened: true }
+      : { kind: "named", id: encodeURIComponent(name) };
   }
 
   /** The nodes of a tree without what is under folded tasks. */
@@ -121,9 +125,9 @@ export class FoldActions {
     if (fold === undefined || fold.folded === folded) {
       return [];
     }
-    const { kind, id } = fold.place;
+    const { kind, id, opened } = fold.place;
     return kind === "named"
-      ? this.#nameFolded(id, folded)
+      ? this.#keepName(id, folded !== (opened === true))
       : [
           new EntityActions(this.#context).update({
             kind,
@@ -147,12 +151,12 @@ export class FoldActions {
         ];
   }
 
-  /** Commands keeping the name of a folded group; the oldest go when there are too many, as of days gone by. */
-  #nameFolded(id: string, folded: boolean): Command[] {
+  /** Commands keeping the name of a group that is not as it is at first, or forgetting it; the oldest go when there are too many, as of days gone by. */
+  #keepName(id: string, keep: boolean): Command[] {
     const kept = [...new SidebarParts(this.#context.state).folded()].filter(
       (each) => each !== id && each !== "",
     );
-    const names = folded ? [...kept, id] : kept;
+    const names = keep ? [...kept, id] : kept;
     while (names.join(",").length > Folds.longest) {
       const oldest = names.findIndex((each) => each.includes(Folds.between));
       if (oldest === -1) {

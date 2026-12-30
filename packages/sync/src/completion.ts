@@ -1,18 +1,12 @@
 /** @file Completes and reopens tasks, and moves repeating ones on. */
 
-import {
-  Recurrence,
-  Dates,
-  DateText,
-  TimeOfDay,
-  type Task,
-} from "@waymark/core";
+import { Dates, type Task } from "@waymark/core";
 
 import { Commands, type Command } from "./commands.ts";
 import { Contents } from "./contents.ts";
 import type { Draft } from "./draft.ts";
 import { CommandError } from "./errors.ts";
-import { MAX_DUE_TEXT } from "./schemas.ts";
+import { Occurrences } from "./occurrences.ts";
 import { AccountSettings } from "./settings.ts";
 
 /** Completes and reopens tasks in a draft. */
@@ -65,6 +59,32 @@ export class Completion {
     this.#advanceRecurring(task, at, today);
   }
 
+  /** Apply `skip`. */
+  skip(command: Extract<Command, { type: "skip" }>): void {
+    const { taskId, at, today, occurrence } = command;
+    const task = this.#draft.require("task", taskId);
+    if (
+      task.due === null ||
+      task.completedAt !== null ||
+      task.deletedAt !== null ||
+      Commands.occurrenceOf(task) !== occurrence
+    ) {
+      return;
+    }
+    const due = Occurrences.skipping(task.due, {
+      today: Dates.parse(today),
+      at: Date.parse(at),
+      zone: new AccountSettings(this.#draft.state).timeZone(),
+    });
+    if (due !== null) {
+      this.#draft.set({
+        kind: "task",
+        id: taskId,
+        entity: { ...task, due, updatedAt: at },
+      });
+    }
+  }
+
   /** Apply `uncomplete`, reopening completed ancestors so the task is visible again. */
   uncomplete(taskId: string, at: string): void {
     let task: Task | undefined = this.#draft.require("task", taskId);
@@ -91,29 +111,18 @@ export class Completion {
       this.completeTree(task, at);
       return;
     }
-    const next = new Recurrence(rule).advance(
-      Dates.parse(due.date),
-      due.time === null ? null : TimeOfDay.parse(due.time),
-      {
-        today: Dates.parse(today),
-        at: Date.parse(at),
-        zone: new AccountSettings(this.#draft.state).timeZone(),
-      },
-    );
+    const next = Occurrences.after(due, rule, {
+      today: Dates.parse(today),
+      at: Date.parse(at),
+      zone: new AccountSettings(this.#draft.state).timeZone(),
+    });
     if (next === null) {
       this.completeTree(task, at);
       return;
     }
-    const nextDue = {
-      date: Dates.format(next.date),
-      time: next.time === null ? null : TimeOfDay.format(next.time),
-      recurrence: { ...rule, anchor: next.anchor },
-      text: "",
-    };
-    const text = DateText.recurrence(nextDue.recurrence, nextDue);
     const entity: Task = {
       ...task,
-      due: { ...nextDue, text: text.length > MAX_DUE_TEXT ? "" : text },
+      due: next,
       completionCount: task.completionCount + 1,
       updatedAt: at,
     };

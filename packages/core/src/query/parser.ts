@@ -143,6 +143,7 @@ export class TermParser {
     ["p2", Terms.priority(2)],
     ["p3", Terms.priority(3)],
     ["p4", Terms.priority(4)],
+    ["focus", Terms.focus],
     ["recurring", Terms.recurring],
     ["subtask", Terms.subtask],
     ["subtasks", Terms.subtask],

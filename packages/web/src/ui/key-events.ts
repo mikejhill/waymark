@@ -10,6 +10,7 @@ export class KeyEvents {
   static readonly #once: ReadonlySet<ShortcutAction> = new Set([
     "delete",
     "complete",
+    "focus",
     "edit",
     "open",
   ]);

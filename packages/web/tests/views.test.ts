@@ -13,6 +13,7 @@ import {
   Views,
   type ResolvedView,
   type ViewRef,
+  FocusActions,
 } from "../src/workspace/index.ts";
 import { Workspaces, Workspace } from "./workspace-fixtures.ts";
 
@@ -27,6 +28,30 @@ class Viewed {
   }
 
   /** A workspace with tasks spread over dates and projects. */
+  static with(...lines: readonly string[]): Workspace {
+    const ws = new Workspace();
+    for (const line of lines) {
+      ws.run(
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+        ),
+      );
+    }
+    return ws;
+  }
+
+  /** The groups of Today. */
+  static today(ws: Workspace): [string | null, string[]][] {
+    return Viewed.outline(
+      new ViewResolver(ws.state).resolve(
+        { kind: "builtin", id: "today" },
+        ws.now,
+      ),
+    );
+  }
+
+  /** A workspace with tasks in two projects. */
   static seeded(): Workspace {
     const ws = new Workspace();
     ws.run(new ProjectActions(ws.context()).add("Home", null));
@@ -68,6 +93,69 @@ describe("resolveView", () => {
     ]);
     expect(view.defaults.due).toBe("today");
     expect(new ViewResolver(ws.state).todayCount(ws.now)).toBe(3);
+  });
+
+  it("puts priority before how late a task is, and before its time", () => {
+    const ws = Viewed.with(
+      "Old p4 nov 17 2026",
+      "Late p1 yesterday",
+      "Timed today 5pm p4",
+      "Urgent today p1",
+    );
+    expect(Viewed.today(ws)).toStrictEqual([
+      ["Overdue", ["Late", "Old"]],
+      ["Today · Thurs, Dec 17", ["Urgent", "Timed"]],
+    ]);
+  });
+
+  it("shows deadlines of today and missed ones in Today", () => {
+    const ws = Viewed.with(
+      "Taxes {today}",
+      "Form {yesterday}",
+      "Later {tomorrow}",
+      "Early friday {yesterday}",
+    );
+    expect(Viewed.today(ws)).toStrictEqual([
+      ["Overdue", ["Early", "Form"]],
+      ["Today · Thurs, Dec 17", ["Taxes"]],
+    ]);
+  });
+
+  it("shows what has only a deadline on that day in Upcoming", () => {
+    const ws = Viewed.with("Taxes {tomorrow}", "Pack tomorrow");
+    const view = new ViewResolver(ws.state).resolve(
+      { kind: "builtin", id: "upcoming" },
+      ws.now,
+    );
+    const titles = Viewed.outline(view).find(
+      ([title]) => title === "Tomorrow · Fri, Dec 18",
+    )?.[1];
+    expect(titles).toHaveLength(2);
+    expect(titles).toContain("Taxes");
+  });
+
+  it("puts the focus of the day first, whatever its date", () => {
+    const ws = Viewed.with("Someday idea", "Call today", "Bill yesterday");
+    ws.run(
+      new FocusActions(ws.context()).set(
+        [ws.task("Someday idea"), ws.task("Bill")],
+        true,
+      ),
+    );
+    expect(Viewed.today(ws)).toStrictEqual([
+      ["Focus", ["Bill", "Someday idea"]],
+      ["Today · Thurs, Dec 17", ["Call"]],
+    ]);
+  });
+
+  it("lists by priority what asks for no dates, and by date what does", () => {
+    const ws = Viewed.with("Low today p4 @a", "High friday p1 @a");
+    const titles = (query: string): string[] =>
+      new ViewResolver(ws.state)
+        .resolve({ kind: "query", query }, ws.now)
+        .groups.flatMap(({ nodes }) => nodes.map(({ task }) => task.title));
+    expect(titles("@a")).toStrictEqual(["High", "Low"]);
+    expect(titles("@a & !no date")).toStrictEqual(["Low", "High"]);
   });
 
   it("leaves the Today group untitled when nothing is overdue", () => {

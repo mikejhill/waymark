@@ -1,6 +1,6 @@
 /** @file The menu of a task, or of all the selected ones: what is done to it most, without opening it. */
 
-import { Dates, type Task } from "@waymark/core";
+import type { Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useState, type ReactElement } from "react";
 
@@ -8,18 +8,18 @@ import {
   BulkActions,
   EntityActions,
   FieldChoices,
+  FocusActions,
   People,
-  ReadingContexts,
   Routes,
   TaskActions,
   TrashContents,
   ViewContents,
   type ActionContext,
   type BulkResult,
-  type DateChange,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { PickList } from "./PickList.tsx";
+import { PutOffDays } from "./put-off-days.ts";
 import { RowTyping } from "./row-work.ts";
 
 /** Menu settings. */
@@ -46,23 +46,6 @@ function Item(props: {
   );
 }
 
-/** The days a task is most often put off to. */
-class PutOffDays {
-  /** The days a task is most often put off to. */
-  static from(context: ActionContext): readonly [string, DateChange][] {
-    const today = new ReadingContexts(context.state).localDate(context.now);
-    const day = (away: number): DateChange => ({
-      kind: "day",
-      date: Dates.format(Dates.addDays(today, away)),
-    });
-    return [
-      ["Do today", day(0)],
-      ["Do tomorrow", day(1)],
-      ["Do in a week", day(7)],
-    ];
-  }
-}
-
 /** Change when tasks are due, how much they matter, and where they are. */
 function Changes(
   props: TaskMenuProps & {
@@ -82,7 +65,7 @@ function Changes(
   return (
     <>
       <div className="menu-part">
-        {PutOffDays.from(controller.context()).map(([text, change]) => (
+        {PutOffDays.from(controller.context()).map(({ text, change }) => (
           <Item
             key={text}
             text={text}
@@ -93,6 +76,14 @@ function Changes(
             }}
           />
         ))}
+        {BulkActions.maySkip(tasks) ? (
+          <Item
+            text="Skip to next date"
+            onPress={() => {
+              apply((context) => new BulkActions(context).skip(tasks));
+            }}
+          />
+        ) : null}
         {tasks.some((task) => task.due !== null) ? (
           <Item
             text="Remove date"
@@ -246,6 +237,22 @@ function LiveItems(props: TaskMenuProps): ReactElement {
           ) : null}
         </div>
       )}
+      {tasks.some((task) => task.completedAt === null) ? (
+        <div className="menu-part">
+          <Item
+            text={
+              new FocusActions(controller.context()).holds(
+                tasks.filter((task) => task.completedAt === null),
+              )
+                ? "Remove from today’s focus"
+                : "Focus on it today"
+            }
+            onPress={() => {
+              apply((context) => new BulkActions(context).toggleFocus(tasks));
+            }}
+          />
+        </div>
+      ) : null}
       {editable ? (
         <>
           <Changes {...props} apply={apply} />

@@ -4,6 +4,9 @@ import { Dates, type PlainDate } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  FocusActions,
+  Arranger,
+  DEFAULT_DISPLAY,
   TaskLineActions,
   CalendarPages,
   ReadingContexts,
@@ -60,6 +63,8 @@ class Planned {
     return {
       overdue: tray.overdue.map((task) => task.title),
       undated: tray.undated.map((task) => task.title),
+      focus: tray.focus.map((task) => task.title),
+      dueNow: tray.dueNow.map((task) => task.title),
     };
   }
 
@@ -175,9 +180,56 @@ describe("a calendar day", () => {
 describe("the tray", () => {
   it("holds a view's overdue and undated tasks", () => {
     const ws = Planned.having("Old 2026-12-10", "Now today", "Someday");
-    expect(Planned.trayOf(ws, Planned.inboxView)).toStrictEqual({
+    expect(Planned.trayOf(ws, Planned.inboxView)).toMatchObject({
       overdue: ["Old"],
       undated: ["Someday"],
+    });
+  });
+
+  it("places what has only a deadline on that day, and in Overdue once it is missed", () => {
+    const ws = Planned.having("Taxes {today}", "Form {2026-12-15}", "Someday");
+    expect(Planned.trayOf(ws, Planned.inboxView)).toMatchObject({
+      overdue: ["Form"],
+      undated: ["Someday"],
+    });
+    expect(Planned.dayOf(ws).allDay.map(({ title }) => title)).toStrictEqual([
+      "Taxes",
+    ]);
+  });
+
+  it("puts the most urgent first on Today", () => {
+    const ws = Planned.having("Old dec 10 2026 p4", "Urgent dec 16 2026 p1");
+    expect(
+      Planned.trayOf(ws, { kind: "builtin", id: "today" }).overdue,
+    ).toStrictEqual(["Urgent", "Old"]);
+  });
+
+  it.each([
+    [false, ["Old", "Urgent"]],
+    [true, ["Urgent", "Old"]],
+  ])("follows a chosen sorting, turned around: %s", (descending, titles) => {
+    const ws = Planned.having("Old dec 10 2026 p4", "Urgent dec 16 2026 p1");
+    const ref = { kind: "builtin", id: "today" } as const;
+    const today = new ReadingContexts(ws.state).localDate(ws.now);
+    const view = new Arranger({ state: ws.state, today }).arrange(
+      new ViewResolver(ws.state).resolve(ref, ws.now),
+      { ...DEFAULT_DISPLAY, sorting: "smart", descending },
+      [],
+    );
+    expect(
+      CalendarPages.tray(view, ref, ws.state, today).overdue.map(
+        (task) => task.title,
+      ),
+    ).toStrictEqual(titles);
+  });
+
+  it("holds what Today is about but is planned for another day", () => {
+    const ws = Planned.having("Now today", "Taxes dec 20 {today}", "Idea");
+    ws.run(new FocusActions(ws.context()).set([ws.task("Idea")], true));
+    expect(Planned.trayOf(ws, { kind: "builtin", id: "today" })).toMatchObject({
+      focus: ["Idea"],
+      dueNow: ["Taxes"],
+      undated: [],
     });
   });
 

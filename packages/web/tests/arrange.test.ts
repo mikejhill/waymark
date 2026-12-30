@@ -132,7 +132,7 @@ describe("arrange", () => {
         }),
       ),
     ).toStrictEqual([
-      ["Inbox", ["Pay bill", "Call bank", "Someday idea"]],
+      ["Inbox", ["Call bank", "Pay bill", "Someday idea"]],
       ["Home", ["Buy paint"]],
     ]);
   });
@@ -158,7 +158,7 @@ describe("arrange", () => {
       },
     );
     expect(Arranged.outline(view)).toStrictEqual([
-      [null, ["Pay bill", "Call bank"]],
+      [null, ["Call bank", "Pay bill"]],
     ]);
   });
 
@@ -261,6 +261,27 @@ describe("arrange", () => {
     expect(ws.task("Trip").priority).toBe(3);
     const [first] = Arranged.shown(ws, inbox, { grouping: "date" }).groups;
     expect(first?.nodes[0]?.task).toBe(ws.task("Trip"));
+  });
+
+  it("puts a task with a later date under Overdue for a sub-task whose only day is a missed deadline", () => {
+    const ws = new Workspace();
+    for (const [line, parent] of [
+      ["Move friday", null],
+      ["Sign lease {yesterday}", "Move"],
+      ["Rest today", null],
+    ] as const) {
+      ws.run(
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+          parent === null ? {} : { parentId: ws.task(parent).id },
+        ),
+      );
+    }
+    const inbox: ViewRef = { kind: "builtin", id: "inbox" };
+    expect(
+      Arranged.outline(Arranged.shown(ws, inbox, { grouping: "date" }))[0],
+    ).toStrictEqual(["Overdue", ["Move", "Sign lease"]]);
   });
 
   it("puts a task by the nearest deadline under it when the rest is the same", () => {

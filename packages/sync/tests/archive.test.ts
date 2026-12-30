@@ -812,11 +812,12 @@ describe("imported settings", () => {
     );
   });
 
-  it("takes neither where email goes nor a first view outside the app", () => {
+  it("takes neither where email goes, today's focus, nor a first view outside the app", () => {
     const archive = Moving.archived(Sample.seeded());
     const setting: Archive["entities"]["setting"] = [
       { ...BASE, id: "homeView", value: "https://example.com" },
       { ...BASE, id: "email", value: "other@example.com" },
+      { ...BASE, id: "focus", value: '{"day":"2026-12-17","marks":[]}' },
       { ...BASE, id: "theme", value: "dark" },
     ];
     const { changes } = Moving.planned(Sample.seeded(), {

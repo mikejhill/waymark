@@ -45,6 +45,8 @@ export {
   type PutTarget,
   type UpdateTarget,
 } from "./commands.ts";
+export { FocusMarks } from "./focus.ts";
+export { Occurrences } from "./occurrences.ts";
 export { Planner, type DailyPlan } from "./plan.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export { Schemas } from "./schemas.ts";

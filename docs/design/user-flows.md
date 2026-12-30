@@ -10,6 +10,7 @@ they rest on are in the [UX contract](ux-contract.md).
 | ------------------ | ---------------- | ------------------------------------------- |
 | Capture a thought  | Many times a day | One key, the text, Enter                    |
 | Work through Today | Many times a day | One press per task                          |
+| Catch up           | When behind      | Two presses for all, or one press per task  |
 | Change one task    | Several a day    | Two presses per field                       |
 | Find a task        | Several a day    | One key, a few letters, Enter               |
 | Triage the Inbox   | Daily            | Hands stay on the keyboard, or on the mouse |
@@ -44,13 +45,24 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  A[Today] --> B[Overdue, then today in order]
+  A[Today] --> G[Focus] --> B[Overdue, then today, most urgent first]
   B -->|Check, or e| C[Struck through, then fades]
   C --> B
   C -->|Undo, or Ctrl Z| B
   B -->|Not today| D[Date picker] --> B
+  B -->|This first, or f| G
+  B -->|Fallen behind| H{How much is late?}
+  H -->|Little| R[Review: one by one] --> B
+  H -->|Much| S[Reschedule: another day for all] --> B
 ```
 
+- Focus holds the few tasks chosen for today, whatever their dates. It is empty again tomorrow.
+  Until something is chosen, up to three tasks are offered: deadlines first, then P1.
+- A deadline that is today or missed is on Today even without a date.
+- Nothing moves to another day by itself. Reschedule leaves tasks whose deadline would be missed,
+  as they need a decision and not only a later date.
+- Review asks about one task at a time, missed deadlines first. After two weeks it suggests
+  removing the date.
 - The task the pointer comes to is selected, and stays so when the pointer leaves. Keys act on it.
 
 ## 3. Triage the Inbox
@@ -98,7 +110,7 @@ flowchart LR
 
 ## 6. Plan the Week
 
-Upcoming, as a list, a board, or a calendar. Drag one task or the selected ones to a day, or
+Upcoming, as a list, a board, or a calendar, with what is late folded at the top. Drag one task or the selected ones to a day, or
 pick an exact date. Day headings use the reader's own date format.
 
 ## 7. Finish a Project

@@ -82,6 +82,7 @@ export {
 } from "./outline/index.ts";
 export { Mentions, type Mention, NewsText } from "./people/index.ts";
 export {
+  QueryDates,
   QueryMatcher,
   TermParser,
   QueryParser,

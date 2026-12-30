@@ -11,6 +11,12 @@ export type Command = z.infer<typeof Commands.schema>;
 /** The `type` of a command. */
 export type CommandType = Command["type"];
 
+/** A command that completes, reopens, or moves on a task. */
+export type TaskCommand = Extract<
+  Command,
+  { type: "complete" | "skip" | "completeForever" | "uncomplete" }
+>;
+
 /** Field changes for one entity kind. */
 export type UpdateTarget = z.infer<typeof Commands.updateValue>;
 
@@ -26,6 +32,12 @@ export class Commands {
     .check(z.minLength(1), z.maxLength(64));
   static readonly #at = z.iso.datetime();
   static readonly #entityId = z.string().check(z.minLength(1), z.maxLength(64));
+  static readonly #occurrence = z
+    .string()
+    .check(z.regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?\/\d{1,9}$/));
+  static readonly #onTask: ReadonlySet<CommandType> = new Set<
+    TaskCommand["type"]
+  >(["complete", "skip", "completeForever", "uncomplete"]);
   static readonly #kind = z.enum([
     "team",
     "folder",
@@ -179,11 +191,19 @@ export class Commands {
       at: Commands.#at,
       taskId: Commands.#entityId,
       today: Schemas.isoDate,
-      occurrence: z.optional(
-        z
-          .string()
-          .check(z.regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?\/\d{1,9}$/)),
-      ),
+      occurrence: z.optional(Commands.#occurrence),
+    }),
+    /**
+     * Pass over the date of a recurring task without completing it. It says which occurrence the
+     * client saw, as completing one does, so that a date passed or done elsewhere stays so.
+     */
+    z.object({
+      id: Commands.#commandId,
+      type: z.literal("skip"),
+      at: Commands.#at,
+      taskId: Commands.#entityId,
+      today: Schemas.isoDate,
+      occurrence: Commands.#occurrence,
     }),
     /** Complete a recurring task without scheduling another occurrence. */
     z.object({
@@ -209,6 +229,11 @@ export class Commands {
       on: z.boolean(),
     }),
   ]);
+
+  /** Whether a command completes, reopens, or moves on a task. */
+  static isOnTask(command: Command): command is TaskCommand {
+    return Commands.#onTask.has(command.type);
+  }
 
   /**
    * The occurrence of a repeating task a device sees: its due date and time and how often it was

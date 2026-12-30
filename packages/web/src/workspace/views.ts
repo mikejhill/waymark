@@ -88,6 +88,8 @@ export interface TaskGroup {
   readonly nodes: readonly TaskNode[];
   /** What dropping a task into this group changes; absent where a drop means nothing. */
   readonly drop?: DropTarget;
+  /** Whether it is folded until the reader opens it. */
+  readonly foldedAtFirst?: boolean;
   /** The project a heading stands for, among others in the view. */
   readonly projectId?: string;
   /** Whether a list shows it also while it is empty, as a page of everything does. */
@@ -101,6 +103,8 @@ export interface TaskGroup {
     readonly place: {
       readonly kind: "section" | "project" | "named";
       readonly id: string;
+      /** Whether what is kept is that it is open, for a group that is folded at first. */
+      readonly opened?: boolean;
     };
     readonly folded: boolean;
   };
@@ -114,6 +118,7 @@ export type DropTarget =
       readonly sectionId: string | null;
     }
   | { readonly kind: "date"; readonly date: string | null }
+  | { readonly kind: "focus" }
   | { readonly kind: "priority"; readonly priority: Priority }
   | { readonly kind: "project"; readonly projectId: string }
   | { readonly kind: "assignee"; readonly userId: string | null }
@@ -125,6 +130,10 @@ export interface ResolvedView {
   readonly query: string;
   readonly error: QueryProblem | null;
   readonly groups: readonly TaskGroup[];
+  /** How it sorts its tasks, also when they are grouped another way; by date unless it says. */
+  readonly order?: SortMode;
+  /** Whether that order was turned around. */
+  readonly reversed?: boolean;
   readonly count: number;
   readonly defaults: AddDefaults;
   readonly editableQuery: boolean;
@@ -212,12 +221,8 @@ export class Views {
         // What is put in order by hand takes no urgency, and is most of what is shown.
         order === "manual" ? siblings : siblings.map(urgent),
         order,
-      );
-      for (const { id } of descending ? sorted.reverse() : sorted) {
-        const task = own.get(id);
-        if (task === undefined) {
-          continue;
-        }
+      ).flatMap(({ id }) => own.get(id) ?? []);
+      for (const task of descending ? sorted.reverse() : sorted) {
         nodes.push({ task, depth, isParent: children.has(task.id) });
         visit(task.id, depth + 1);
       }
@@ -226,9 +231,9 @@ export class Views {
     return nodes;
   }
 
-  /** Flat nodes in smart order. */
-  static flat(tasks: readonly Task[]): TaskNode[] {
-    return TaskSorter.sort(tasks, "smart").map((task) => ({ task, depth: 0 }));
+  /** Flat nodes, by date unless said otherwise. */
+  static flat(tasks: readonly Task[], order: SortMode = "smart"): TaskNode[] {
+    return TaskSorter.sort(tasks, order).map((task) => ({ task, depth: 0 }));
   }
 
   /** A query on one line, as its field shows it, so that an error's place is the same in both. */

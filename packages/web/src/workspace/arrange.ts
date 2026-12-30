@@ -3,20 +3,19 @@
 import {
   Dates,
   OrderKeys,
-  TaskSorter,
   type Column,
   type DisplaySettings,
   type Grouping,
   type Layout,
   type PlainDate,
+  type SortMode,
   type Sorting,
   type Task,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { Planner, type WorkspaceState } from "@waymark/sync";
 
 import { DateFormats } from "./date-text.ts";
 import { People } from "./people.ts";
-import { Urgency } from "./urgency.ts";
 import {
   Views,
   type DropTarget,
@@ -136,11 +135,16 @@ export class Arranger {
     return [...seen.values()];
   }
 
-  /** The day group a task's due date falls in. */
-  #dateSlot(task: Task): Slot {
+  /** The day group a task falls in, by its date, or else by its deadline. */
+  #dateSlot(task: Task, order: SortMode): Slot {
     const todayIso = Dates.format(this.#context.today);
-    const date = task.due?.date;
-    if (date === undefined) {
+    // Today is about the day a task needs a look, and other views about the day it is planned for.
+    const first = Planner.dayOf(task);
+    const date =
+      order === "urgent" && first !== Planner.never
+        ? first
+        : (task.due?.date ?? task.deadline);
+    if (date === null) {
       return {
         key: "nodate",
         title: "No Date",
@@ -202,7 +206,7 @@ export class Arranger {
         ? options.layout === "board"
           ? Arranger.#asColumns(view.groups)
           : view.groups
-        : this.#regroup(Arranger.#treesOf(view), options.grouping);
+        : this.#regrouped(view, options.grouping);
     const groups: TaskGroup[] = grouped.map((group) => ({
       ...group,
       nodes: Arranger.#sortNodes(group.nodes, options),
@@ -215,7 +219,14 @@ export class Arranger {
         nodes: Views.newestFirst(completed).map((task) => ({ task, depth: 0 })),
       });
     }
-    return { ...view, groups };
+    return options.sorting === "default"
+      ? { ...view, groups }
+      : {
+          ...view,
+          groups,
+          order: options.sorting,
+          reversed: options.descending,
+        };
   }
 
   /** Whether nodes are a tree with sub-tasks under their task, and not a flat list of matches. */
@@ -223,21 +234,66 @@ export class Arranger {
     return nodes.some(({ isParent }) => isParent === true);
   }
 
+  /** Tasks in an order: as a tree, or flat. */
+  static #laidOut(
+    tasks: readonly Task[],
+    isTree: boolean,
+    order: SortMode,
+    descending = false,
+  ): TaskNode[] {
+    if (isTree) {
+      return Views.asTree(tasks, order, descending);
+    }
+    const nodes = Views.flat(tasks, order);
+    return descending ? nodes.reverse() : nodes;
+  }
+
   /** What a view shows as pieces that stay together: a task with all that is under it, or in a flat list each task. */
-  static #treesOf(view: ResolvedView): TaskNode[][] {
-    const tasks = Arranger.tasksOf(view);
-    const nodes = view.groups.some((group) => Arranger.#isTree(group.nodes))
-      ? Views.asTree(tasks, "smart")
-      : Views.flat(tasks);
+  static #treesOf(view: ResolvedView, order: SortMode): TaskNode[][] {
     const trees: TaskNode[][] = [];
-    for (const node of nodes) {
+    for (const node of Arranger.#laidOut(
+      Arranger.tasksOf(view),
+      view.groups.some(({ nodes }) => Arranger.#isTree(nodes)),
+      order,
+    )) {
       if (node.depth === 0) {
-        trees.push([node]);
-      } else {
-        trees.at(-1)?.push(node);
+        trees.push([]);
       }
+      trees.at(-1)?.push(node);
     }
     return trees;
+  }
+
+  /** A view's tasks in one of the chosen groupings, after the focus of the day, which stays first. */
+  #regrouped(
+    view: ResolvedView,
+    grouping: Exclude<Grouping, "default">,
+  ): TaskGroup[] {
+    const focus = view.groups.filter(({ drop }) => drop?.kind === "focus");
+    const rest = view.groups.filter((group) => !focus.includes(group));
+    // Within a day the time comes first, except where the view puts what is urgent first.
+    const order =
+      grouping === "date" && !["urgent", "day"].includes(view.order ?? "")
+        ? "smart"
+        : (view.order ?? "smart");
+    const isFolded = view.groups.some(
+      ({ key, foldedAtFirst }) => key === "overdue" && foldedAtFirst === true,
+    );
+    const groups = this.#regroup(
+      Arranger.#treesOf({ ...view, groups: rest }, order),
+      grouping,
+      order,
+    ).map((group) =>
+      isFolded && group.key === "overdue"
+        ? { ...group, foldedAtFirst: true }
+        : group,
+    );
+    return [
+      ...focus,
+      ...(focus.length === 0
+        ? groups
+        : groups.map((group) => ({ ...group, title: group.title ?? "Other" }))),
+    ];
   }
 
   /** The group of a task's priority. */
@@ -273,10 +329,11 @@ export class Arranger {
   #slotsOf(
     task: Task,
     grouping: Exclude<Grouping, "default" | "none">,
+    order: SortMode,
   ): readonly Slot[] {
     switch (grouping) {
       case "date":
-        return [this.#dateSlot(task)];
+        return [this.#dateSlot(task, order)];
       case "priority":
         return [Arranger.#prioritySlot(task)];
       case "project":
@@ -288,10 +345,26 @@ export class Arranger {
     }
   }
 
+  /** The groups a task with its sub-tasks falls in: by day or priority that of the most urgent of them, and else those of the task at the top. */
+  #slotsOfTree(
+    tree: readonly TaskNode[],
+    grouping: Exclude<Grouping, "default" | "none">,
+    order: SortMode,
+  ): readonly Slot[] {
+    const byUrgency = grouping === "date" || grouping === "priority";
+    const slots = (byUrgency ? tree : tree.slice(0, 1)).flatMap(({ task }) =>
+      this.#slotsOf(task, grouping, order),
+    );
+    return byUrgency
+      ? slots.sort((a, b) => OrderKeys.compare(a.rank, b.rank)).slice(0, 1)
+      : slots;
+  }
+
   /** Group tasks by one of the chosen groupings; a task with its sub-tasks goes where the most urgent of them would. */
   #regroup(
     trees: readonly (readonly TaskNode[])[],
     grouping: Exclude<Grouping, "default">,
+    order: SortMode,
   ): TaskGroup[] {
     if (grouping === "none") {
       return [
@@ -305,10 +378,7 @@ export class Arranger {
     }
     const groups = new Map<string, { slot: Slot; nodes: TaskNode[] }>();
     for (const tree of trees) {
-      const [top, ...under] = tree.map(({ task }) => task);
-      for (const slot of top === undefined
-        ? []
-        : this.#slotsOf(Urgency.of(top, under), grouping)) {
+      for (const slot of this.#slotsOfTree(tree, grouping, order)) {
         const entry = groups.get(slot.key) ?? { slot, nodes: [] };
         entry.nodes.push(...tree);
         groups.set(slot.key, entry);
@@ -331,18 +401,14 @@ export class Arranger {
     nodes: readonly TaskNode[],
     options: DisplayOptions,
   ): TaskNode[] {
-    if (options.sorting === "default") {
-      return [...nodes];
-    }
-    const tasks = nodes.map((node) => node.task);
-    if (Arranger.#isTree(nodes)) {
-      return Views.asTree(tasks, options.sorting, options.descending);
-    }
-    const sorted = TaskSorter.sort(tasks, options.sorting).map((task) => ({
-      task,
-      depth: 0,
-    }));
-    return options.descending ? sorted.reverse() : sorted;
+    return options.sorting === "default"
+      ? [...nodes]
+      : Arranger.#laidOut(
+          nodes.map(({ task }) => task),
+          Arranger.#isTree(nodes),
+          options.sorting,
+          options.descending,
+        );
   }
 
   /** Projects without their sections, for a board: a column for each, which takes tasks from the others. */

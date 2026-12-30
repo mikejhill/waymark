@@ -29,9 +29,10 @@ class Desks {
     Desks.#put(h, { kind: "setting", value: { ...Desks.#base, id, value } });
   }
 
-  /** Add a task due on a date, with a time after it or none. */
+  /** Add a task due on a date, with a time after it or none, and "by" a deadline. */
   static addTask(h: Harness, id: string, title: string, due: string): void {
-    const [date = "", time = null] = due.split(" ");
+    const [when = "", deadline = null] = due.split(" by ");
+    const [date = "", time = null] = when.split(" ");
     const state = h.workspace.state(h.store.users.ids()[0] ?? "");
     const value: Task = {
       ...Desks.#base,
@@ -45,7 +46,7 @@ class Desks {
       priority: 4,
       labels: [],
       due: { date, time, recurrence: null, text: "" },
-      deadline: null,
+      deadline,
       durationMinutes: null,
       uncompletable: false,
       completedAt: null,
@@ -241,6 +242,16 @@ describe("the daily plan", () => {
     await mail.deliver(userId, plan ?? Desks.note(null, ""));
     expect(sent[0]?.text).toBe(
       "Overdue\n- Old bill (dec 15 2026)\n\nToday\n- 5pm Call mom\n- Water plants\n\n\nOpen: https://tasks.example.com/#/today\n",
+    );
+  });
+
+  it("lists deadlines, and gives a time only on its own day", async () => {
+    const { h, mail, sent, userId } = await Desks.desk();
+    Desks.addTask(h, "t1", "File taxes", "2026-12-20 09:00 by 2026-12-17");
+    Desks.addTask(h, "t2", "Send form", "2026-12-20 by 2026-12-15");
+    await mail.deliver(userId, Desks.note(null, "Plan your day"));
+    expect(sent[0]?.text).toContain(
+      "Overdue\n- Send form (deadline dec 15 2026)\n\nToday\n- File taxes\n",
     );
   });
 

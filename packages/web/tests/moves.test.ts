@@ -169,10 +169,22 @@ describe("dropTask", () => {
   );
 
   it("says what a drop changed, and that a task moved only where it does", () => {
-    const says = (drop: Required<TaskGroup>["drop"], count = 1): string =>
+    const { ws } = Moved.seeded();
+    const group = (drop: Required<TaskGroup>["drop"]): TaskGroup => ({
+      key: "x",
+      title: null,
+      sectionId: null,
+      nodes: [],
+      drop,
+    });
+    const says = (
+      drop: Required<TaskGroup>["drop"],
+      count = 1,
+      from?: TaskGroup,
+    ): string =>
       DropActions.labelOf(
-        { key: "x", title: null, sectionId: null, nodes: [], drop },
-        count,
+        Array.from({ length: count }, () => ({ task: ws.task("A"), from })),
+        group(drop),
       );
     expect([
       says({ kind: "project", projectId: "p" }),
@@ -181,6 +193,8 @@ describe("dropTask", () => {
       says({ kind: "date", date: null }, 3),
       says({ kind: "label", label: "calls" }),
       says({ kind: "assignee", userId: null }),
+      says({ kind: "focus" }),
+      says({ kind: "date", date: "2027-01-04" }, 1, group({ kind: "focus" })),
     ]).toStrictEqual([
       "Moved task",
       "Moved 2 tasks",
@@ -188,6 +202,8 @@ describe("dropTask", () => {
       "Changed date of 3 tasks",
       "Changed labels",
       "Changed assignee",
+      "Moved task",
+      "Moved task",
     ]);
   });
 

@@ -39,7 +39,6 @@ export function useSubTaskIn(
   const holding = groups.filter(({ nodes }) =>
     nodes.some(({ task }) => task.id === work.taskId),
   );
-  const home =
-    holding.find((group) => group.key === work.group) ?? holding.at(0);
+  const home = holding.find((group) => group.key === work.group) ?? holding[0];
   return home?.key === key ? work.taskId : null;
 }

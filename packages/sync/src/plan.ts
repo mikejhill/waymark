@@ -1,21 +1,22 @@
-/** @file The daily plan: what is overdue and what is due today in the account's time zone. */
+/** @file The daily plan: what is overdue and what is for today in the account's time zone. */
 
-import { Comparison } from "@waymark/core";
-import { OrderKeys, Dates, type Task } from "@waymark/core";
+import { Dates, OrderKeys, TaskSorter, type Task } from "@waymark/core";
 
 import { ReadingContexts } from "./actions/context.ts";
 import type { WorkspaceState } from "./state.ts";
 
 /** The tasks a day starts with. */
 export interface DailyPlan {
-  /** Due before today, oldest first. */
+  /** Planned for before today, or past their deadline; the most urgent first. */
   readonly overdue: readonly Task[];
-  /** Due today: timed tasks in order, then the rest by priority. */
+  /** Planned for today, or with their deadline today; the most urgent first. */
   readonly today: readonly Task[];
 }
 
 /** Picks the tasks for a day. */
 export class Planner {
+  /** After every date. */
+  static readonly never = "~";
   readonly #state: WorkspaceState;
 
   constructor(state: WorkspaceState) {
@@ -39,32 +40,29 @@ export class Planner {
     return assignee === null || assignee === this.#state.userId;
   }
 
+  /** The day a task needs a look: its date or its deadline, whichever comes first; after every date without either. */
+  static dayOf({ due, deadline }: Task): string {
+    const days = [due?.date, deadline].filter(
+      (day) => day !== undefined && day !== null,
+    );
+    return days.sort((a, b) => OrderKeys.compare(a, b))[0] ?? Planner.never;
+  }
+
   /** The plan for the day that `now` falls on. */
   plan(now: Date): DailyPlan {
     const today = Dates.format(new ReadingContexts(this.#state).localDate(now));
-    const due = [...this.#state.task.values()]
-      .filter(
+    const due = TaskSorter.sort(
+      [...this.#state.task.values()].filter(
         (task) =>
-          task.due !== null &&
-          task.due.date <= today &&
+          Planner.dayOf(task) <= today &&
           this.isActive(task) &&
           this.isMine(task),
-      )
-      .sort((a, b) =>
-        Comparison.first(
-          OrderKeys.compare(Planner.#dueKey(a), Planner.#dueKey(b)),
-          OrderKeys.compare(a.order, b.order),
-        ),
-      );
+      ),
+      "urgent",
+    );
     return {
-      overdue: due.filter((task) => task.due?.date !== today),
-      today: due.filter((task) => task.due?.date === today),
+      overdue: due.filter((task) => Planner.dayOf(task) < today),
+      today: due.filter((task) => Planner.dayOf(task) === today),
     };
-  }
-
-  /** Where a due task sorts: by date, then time with untimed ones last, then priority. */
-  static #dueKey(task: Task): string {
-    const date = task.due?.date ?? "";
-    return `${date} ${task.due?.time ?? "24:00"} ${String(task.priority)}`;
   }
 }

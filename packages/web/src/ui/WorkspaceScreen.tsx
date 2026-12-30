@@ -125,6 +125,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     clearMarks();
     setWork(null);
   }, [pointing, clearMarks]);
+  const aimAt = useCallback(
+    (taskId: string | null) => {
+      pointing.clear();
+      clearMarks();
+      setSelectedId(taskId);
+    },
+    [pointing, clearMarks],
+  );
   const [viewRef, navigate] = useViewRef(leaveView);
   const [drafts] = useState(() => new Drafts());
   const opened = useOpenTask(pointing, drafts, setSelectedId);
@@ -166,6 +174,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     navigate,
     openTask: open,
     selectTask: setSelectedId,
+    aimAt,
     toggleMark: marks.toggle,
     workOn,
     marked: readMarked,

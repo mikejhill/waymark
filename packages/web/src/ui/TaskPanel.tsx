@@ -23,6 +23,9 @@ import {
   TaskLineActions,
   TaskLines,
   ViewContents,
+  BulkActions,
+  FocusActions,
+  type BulkResult,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
@@ -49,6 +52,55 @@ export interface TaskPanelProps {
   readonly asText: boolean;
   readonly onAsText: (asText: boolean) => void;
   readonly onClose: () => void;
+}
+
+/** What a day has to do with the task: whether to focus on it, and passing over one of its dates. */
+function DayItems(props: {
+  readonly task: Task;
+  readonly editable: boolean;
+  readonly close: () => void;
+}): ReactElement {
+  const controller = useController();
+  const { task, editable, close } = props;
+  const run = (build: (actions: BulkActions) => BulkResult): void => {
+    const result = build(new BulkActions(controller.context()));
+    close();
+    if (result.ok) {
+      controller.run(result.commands, result.label);
+    } else {
+      controller.notify(result.error);
+    }
+  };
+  const isOpen = task.deletedAt === null && task.completedAt === null;
+  const isFocused = new FocusActions(controller.context()).holds([task]);
+  return (
+    <>
+      {isOpen ? (
+        <button
+          type="button"
+          className="menu-item"
+          title="Key: F"
+          onClick={() => {
+            run((actions) => actions.toggleFocus([task]));
+          }}
+        >
+          {isFocused ? "Remove from today’s focus" : "Focus on it today"}
+        </button>
+      ) : null}
+      {isOpen && editable && (task.due?.recurrence ?? null) !== null ? (
+        <button
+          type="button"
+          className="menu-item"
+          title="Go on to its next date without completing it"
+          onClick={() => {
+            run((actions) => actions.skip([task]));
+          }}
+        >
+          Skip to next date
+        </button>
+      ) : null}
+    </>
+  );
 }
 
 /** What can be done with the whole task, deleting it last. */
@@ -92,6 +144,7 @@ function PanelMenu(
       {(close) => (
         <>
           <div className="menu-part">
+            <DayItems task={task} editable={editable} close={close} />
             {accepts ? item("Edit as text", close, onEditText) : null}
             {accepts
               ? item("Duplicate", close, () => {
