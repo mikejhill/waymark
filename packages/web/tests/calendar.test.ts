@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   FocusActions,
+  Arranger,
+  DEFAULT_DISPLAY,
   TaskLineActions,
   CalendarPages,
   ReadingContexts,
@@ -200,6 +202,25 @@ describe("the tray", () => {
     expect(
       Planned.trayOf(ws, { kind: "builtin", id: "today" }).overdue,
     ).toStrictEqual(["Urgent", "Old"]);
+  });
+
+  it.each([
+    [false, ["Old", "Urgent"]],
+    [true, ["Urgent", "Old"]],
+  ])("follows a chosen sorting, turned around: %s", (descending, titles) => {
+    const ws = Planned.having("Old dec 10 2026 p4", "Urgent dec 16 2026 p1");
+    const ref = { kind: "builtin", id: "today" } as const;
+    const today = new ReadingContexts(ws.state).localDate(ws.now);
+    const view = new Arranger({ state: ws.state, today }).arrange(
+      new ViewResolver(ws.state).resolve(ref, ws.now),
+      { ...DEFAULT_DISPLAY, sorting: "smart", descending },
+      [],
+    );
+    expect(
+      CalendarPages.tray(view, ref, ws.state, today).overdue.map(
+        (task) => task.title,
+      ),
+    ).toStrictEqual(titles);
   });
 
   it("holds what Today is about but is planned for another day", () => {

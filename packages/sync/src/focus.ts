@@ -13,6 +13,8 @@ type FocusDay = z.infer<typeof FocusMarks.schema>;
 export class FocusMarks {
   /** The longest that the setting may become; the server takes 8192. */
   static readonly #longest = 8000;
+  /** Why more is not taken. */
+  static readonly tooMuch = "That is too much to focus on in one day.";
   /** What the setting holds, as JSON. */
   static readonly schema = z.object({
     day: Schemas.isoDate,

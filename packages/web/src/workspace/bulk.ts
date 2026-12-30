@@ -2,6 +2,7 @@
 
 import { Dates, type Priority, type Task } from "@waymark/core";
 import {
+  FocusMarks,
   EntityActions,
   LabelNames,
   TaskActions,
@@ -136,6 +137,9 @@ export class BulkActions {
     }
     const actions = new FocusActions(this.#context);
     const focused = !actions.holds(open);
+    if (focused && !actions.mayAdd(open)) {
+      return { ok: false, error: FocusMarks.tooMuch };
+    }
     return {
       ok: true,
       commands: actions.set(open, focused),

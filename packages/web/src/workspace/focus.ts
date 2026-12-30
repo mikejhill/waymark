@@ -63,6 +63,11 @@ export class FocusActions {
     return tasks.every((task) => marks.has(task));
   }
 
+  /** Whether there is room in the focus for more tasks. */
+  mayAdd(tasks: readonly Task[]): boolean {
+    return FocusMarks.fits(this.#marks().valueWith(tasks, true));
+  }
+
   /** Commands putting tasks in the focus, or taking them out; without tasks, today is left without one. */
   set(tasks: readonly Task[], focused: boolean): Command[] {
     return new SettingActions(this.#context).set(

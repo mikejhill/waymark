@@ -6467,6 +6467,7 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
     `Patch the dinghy ${Late.ago(4)} {${Late.ago(2)}}`,
     "Splice the line yesterday p1",
     `Wind the horn every day 9am starting ${Late.ago(3)} p2`,
+    `Bank the fire every day starting ${Late.ago(3)} p2`,
     `Rig the mast ${Late.ago(6)} p3`,
     "Stow the gear yesterday p4",
   );
@@ -6477,7 +6478,7 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
   await expect(review).toContainText("Patch the dinghy");
   await review.getByRole("button", { name: "Remove Deadline" }).click();
   await expect(review).toContainText("Splice the line");
-  await expect(review).toContainText("4 to go");
+  await expect(review).toContainText("5 to go");
 
   // The pointer passes another task before the key.
   await row("Stow the gear").hover();
@@ -6491,6 +6492,14 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
   await expect(page.locator(".panel")).toHaveCount(0);
   await page.keyboard.type("tomorrow");
   await page.keyboard.press("Enter");
+  await expect(review).toContainText("Bank the fire");
+
+  // Without its repeat, it had its answer too.
+  await page.keyboard.press("d");
+  await review
+    .getByLabel("Repeat")
+    .first()
+    .selectOption({ label: "Does Not Repeat" });
   await expect(review).toContainText("Rig the mast");
 
   // Another device completes the task while a button is held down: letting go is not for the next one.
@@ -6506,6 +6515,7 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
   await other.close();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(review).toContainText("Stow the gear");
+  await page.keyboard.press("Shift");
   await remove.hover();
   await page.mouse.up();
   await review.getByRole("button", { name: "Leave" }).click();

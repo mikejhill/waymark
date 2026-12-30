@@ -126,13 +126,22 @@ export class CalendarPages {
       const tasks = byDate.get(Dates.format(date)) ?? [];
       return {
         date,
-        allDay: TaskSorter.sort(
+        allDay: CalendarPages.#inOrder(
           tasks.filter((task) => (task.due?.time ?? null) === null),
-          view.order ?? "smart",
+          view,
         ),
         blocks: CalendarPages.#layOut(tasks),
       };
     });
+  }
+
+  /** Tasks in the order of the view, as its list has them. */
+  static #inOrder(
+    tasks: readonly Task[],
+    { order = "smart", reversed = false }: ResolvedView,
+  ): Task[] {
+    const sorted = TaskSorter.sort(tasks, order);
+    return reversed ? sorted.reverse() : sorted;
   }
 
   /** Tasks to plan from. Today and Upcoming hold only tasks with a day, so they offer every undated one. */
@@ -161,7 +170,7 @@ export class CalendarPages {
     const sorted = (
       tasks: readonly Task[],
       holds: (task: Task) => boolean,
-    ): Task[] => TaskSorter.sort(tasks.filter(holds), view.order ?? "smart");
+    ): Task[] => CalendarPages.#inOrder(tasks.filter(holds), view);
     return {
       focus: sorted(open, isFocus),
       overdue: sorted(

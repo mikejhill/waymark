@@ -220,7 +220,14 @@ export class Arranger {
         nodes: Views.newestFirst(completed).map((task) => ({ task, depth: 0 })),
       });
     }
-    return { ...view, groups };
+    return options.sorting === "default"
+      ? { ...view, groups }
+      : {
+          ...view,
+          groups,
+          order: options.sorting,
+          reversed: options.descending,
+        };
   }
 
   /** A view's tasks in one of the chosen groupings, after the focus of the day, which stays first. */

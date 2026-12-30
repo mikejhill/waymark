@@ -482,6 +482,18 @@ describe("the focus of the day", () => {
     expect(keys).toStrictEqual(["overdue", "today"]);
   });
 
+  it("says so when more is chosen than one day can hold", () => {
+    const ws = Behind.with("One");
+    const many = Array.from({ length: 400 }, (_, at) => ({
+      ...ws.task("One"),
+      id: `task-with-a-long-id-${String(at)}`,
+    }));
+    expect(new BulkActions(ws.context()).toggleFocus(many)).toStrictEqual({
+      ok: false,
+      error: "That is too much to focus on in one day.",
+    });
+  });
+
   it("can hold what was given to someone else", () => {
     const ws = Workspaces.team();
     const titles = (): string[] =>

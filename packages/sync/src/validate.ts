@@ -59,7 +59,7 @@ export class Validator {
     },
     setting: ({ id, value }) => {
       if (id === "focus" && !FocusMarks.fits(value)) {
-        Validator.#fail("That is too much to focus on in one day.");
+        Validator.#fail(FocusMarks.tooMuch);
       }
     },
     notification: (notification) => {

@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactElement,
 } from "react";
 import { flushSync } from "react-dom";
@@ -119,12 +120,13 @@ function OverdueTools(
 
 /** Tells whether a late task had its answer, even when a missed deadline leaves it late. */
 class Handled {
-  /** What a review asks about. Another day or time, a completion, a skip, and another deadline change it. */
+  /** What a review asks about. Another day, time, or repeat, a completion, a skip, and another deadline change it. */
   static stampOf({ id, due, deadline, completionCount }: Task): string {
     return JSON.stringify([
       id,
       due?.date,
       due?.time,
+      due?.recurrence,
       deadline,
       completionCount,
     ]);
@@ -148,6 +150,18 @@ function Answers(props: {
   const pressed = useRef<string | null>(null);
   const onPress = (): void => {
     pressed.current = stamp;
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    const isPress = event.key === "Enter" || event.key === " ";
+    if (isPress && !event.repeat) {
+      onPress();
+    } else if (isPress) {
+      // A key held down is one answer, and not one for each task that follows.
+      event.preventDefault();
+    } else if (!event.repeat && event.key !== "Shift") {
+      // Another key, such as the one for the date field, starts anew.
+      pressed.current = null;
+    }
   };
   // A key pressed again does the same for the next task. The focus is moved only when the button that
   // had it is gone, and never away from something else, such as a line being typed.
@@ -182,7 +196,7 @@ function Answers(props: {
     <div
       className="review-answers"
       onPointerDownCapture={onPress}
-      onKeyDownCapture={onPress}
+      onKeyDownCapture={onKey}
       onClickCapture={(event) => {
         if (pressed.current !== null && pressed.current !== stamp) {
           event.stopPropagation();

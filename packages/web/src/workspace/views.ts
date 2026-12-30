@@ -131,6 +131,8 @@ export interface ResolvedView {
   readonly groups: readonly TaskGroup[];
   /** How it sorts its tasks, also when they are grouped another way; by date unless it says. */
   readonly order?: SortMode;
+  /** Whether that order was turned around. */
+  readonly reversed?: boolean;
   readonly count: number;
   readonly defaults: AddDefaults;
   readonly editableQuery: boolean;
