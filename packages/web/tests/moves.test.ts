@@ -133,6 +133,80 @@ describe("dropTask", () => {
     ).toStrictEqual([]);
   });
 
+  it.each(["priority", "date", "label"] as const)(
+    "leaves a sub-task as it is when dropped in the %s group it is in with its task",
+    (grouping) => {
+      const ws = new Workspace();
+      for (const [line, parent] of [
+        ["Paint p3", null],
+        ["Sand p1 today @deck", "Paint"],
+      ] as const) {
+        ws.run(
+          new TaskLineActions(ws.context()).add(
+            ws.draft(line),
+            Workspaces.noDefaults,
+            parent === null ? {} : { parentId: ws.task(parent).id },
+          ),
+        );
+      }
+      const [group] = new Arranger({
+        state: ws.state,
+        today: new ReadingContexts(ws.state).localDate(ws.now),
+      }).arrange(
+        new ViewResolver(ws.state).resolve(
+          { kind: "builtin", id: "inbox" },
+          ws.now,
+        ),
+        { ...DEFAULT_DISPLAY, grouping },
+        [],
+      ).groups;
+      assert.ok(group !== undefined, "No group");
+      expect(group.nodes).toHaveLength(2);
+      expect(
+        new DropActions(ws.context()).one(ws.task("Sand"), group, group, null),
+      ).toStrictEqual([]);
+    },
+  );
+
+  it("says what a drop changed, and that a task moved only where it does", () => {
+    const { ws } = Moved.seeded();
+    const group = (drop: Required<TaskGroup>["drop"]): TaskGroup => ({
+      key: "x",
+      title: null,
+      sectionId: null,
+      nodes: [],
+      drop,
+    });
+    const says = (
+      drop: Required<TaskGroup>["drop"],
+      count = 1,
+      from?: TaskGroup,
+    ): string =>
+      DropActions.labelOf(
+        Array.from({ length: count }, () => ({ task: ws.task("A"), from })),
+        group(drop),
+      );
+    expect([
+      says({ kind: "project", projectId: "p" }),
+      says({ kind: "section", projectId: "p", sectionId: null }, 2),
+      says({ kind: "priority", priority: 2 }),
+      says({ kind: "date", date: null }, 3),
+      says({ kind: "label", label: "calls" }),
+      says({ kind: "assignee", userId: null }),
+      says({ kind: "focus" }),
+      says({ kind: "date", date: "2027-01-04" }, 1, group({ kind: "focus" })),
+    ]).toStrictEqual([
+      "Moved task",
+      "Moved 2 tasks",
+      "Changed priority",
+      "Changed date of 3 tasks",
+      "Changed labels",
+      "Changed assignee",
+      "Moved task",
+      "Moved task",
+    ]);
+  });
+
   it("applies a day, priority, project, or label from the group", () => {
     const { ws, projectId } = Moved.seeded();
     ws.run(new ProjectActions(ws.context()).add("Work", null));
@@ -188,6 +262,7 @@ describe("dropTask", () => {
         calls,
         {
           ...calls,
+          key: "@errands",
           drop: { kind: "label", label: "errands" },
         },
         null,
@@ -200,6 +275,7 @@ describe("dropTask", () => {
         calls,
         {
           ...calls,
+          key: "nolabel",
           drop: { kind: "label", label: null },
         },
         null,

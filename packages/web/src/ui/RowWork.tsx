@@ -2,6 +2,8 @@
 
 import { createContext, useContext } from "react";
 
+import type { TaskGroup } from "../workspace/index.ts";
+
 /** What is being typed, and in which row: a task can be in several groups. */
 export interface RowWork {
   readonly kind: "title" | "subTask";
@@ -22,8 +24,21 @@ export function useIsTitleTyped(taskId: string, group: string): boolean {
   );
 }
 
-/** The task in a group that a sub-task is being typed for; null for none. */
-export function useSubTaskIn(group: string): string | null {
+/**
+ * The task in a group that a sub-task is being typed for; null for none. The line follows its task:
+ * an urgent sub-task can take it to another group while the next one is typed.
+ */
+export function useSubTaskIn(
+  { key }: TaskGroup,
+  groups: readonly TaskGroup[],
+): string | null {
   const work = useContext(RowWorkContext);
-  return work?.kind === "subTask" && work.group === group ? work.taskId : null;
+  if (work?.kind !== "subTask") {
+    return null;
+  }
+  const holding = groups.filter(({ nodes }) =>
+    nodes.some(({ task }) => task.id === work.taskId),
+  );
+  const home = holding.find((group) => group.key === work.group) ?? holding[0];
+  return home?.key === key ? work.taskId : null;
 }

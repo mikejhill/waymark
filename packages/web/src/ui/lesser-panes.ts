@@ -14,6 +14,7 @@ export { ManagePane } from "./ManagePane.tsx";
 export { ProgressPane } from "./ProgressPane.tsx";
 export { RepeatField } from "./RepeatField.tsx";
 export { SettingsPane } from "./SettingsPane.tsx";
+export { Sharing } from "./Sharing.tsx";
 export { TemplatesPane } from "./TemplatesPane.tsx";
 export { Markdown } from "./Markdown.tsx";
 export { TaskTable } from "./TaskTable.tsx";

@@ -26,6 +26,21 @@ export class DropActions {
     this.#context = context;
   }
 
+  /** What a drop into a group did, in words: a task whose fields change can stay in place, as with an urgent sub-task. */
+  static labelOf(dragged: readonly Dragged[], { drop }: TaskGroup): string {
+    const { length } = dragged;
+    const isMove =
+      drop === undefined ||
+      ["section", "project", "focus"].includes(drop.kind) ||
+      // Out of the focus is a move, whether or not a field changes with it.
+      dragged.some(({ from }) => from?.drop?.kind === "focus");
+    if (isMove) {
+      return length === 1 ? "Moved task" : `Moved ${String(length)} tasks`;
+    }
+    const of = length === 1 ? "" : ` of ${String(length)} tasks`;
+    return `Changed ${drop.kind === "label" ? "labels" : drop.kind}${of}`;
+  }
+
   /** Commands for dropping a task into a group, before another task or at the end. */
   one(
     task: Task,
@@ -69,8 +84,9 @@ export class DropActions {
       return new FocusActions(this.#context).set(tasks, true);
     }
     return [
+      // A task and its sub-tasks are in one group, whatever each is itself, and a task can be on a day for its deadline: put back there, they stay as they are.
       ...dragged.flatMap(({ task, from }) =>
-        this.#becoming(task, from, target),
+        from?.key === to.key ? [] : this.#becoming(task, from, target),
       ),
       ...this.#unfocused(dragged),
     ];
@@ -149,10 +165,7 @@ export class DropActions {
   ): Command[] {
     switch (target.kind) {
       case "date":
-        // A task can be on a day for its deadline, and dropping it there again plans nothing.
-        return from?.drop?.kind === "date" && from.drop.date === target.date
-          ? []
-          : this.dueOn(task, target.date);
+        return this.dueOn(task, target.date);
       case "priority":
         return new TaskActions(this.#context).update(task, {
           priority: target.priority,
