@@ -5,5 +5,5 @@ allowBuilds:
 # These packages' own ranges or locked versions stop at releases with known denial-of-service flaws.
 # Drop each one once Stryker takes a fixed release.
 overrides:
-  "@stryker-mutator/core>minimatch": ^11.0.8
+  "@stryker-mutator/core>minimatch": ^11.0.25
   "typed-rest-client>qs": ^6.16.1
