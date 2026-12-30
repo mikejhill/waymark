@@ -15,7 +15,7 @@ The smallest Waymark worth using every day.
 - Domain core: tasks with sub-tasks (four levels), nested projects, sections,
   labels, four priorities, descriptions in Markdown, and the permanent Inbox.
 - Task line grammar: dates and times, `every` and `every!` recurrence with
-  `starting` and `until` bounds, priorities, `#project`, `/section`, `@label`,
+  `starting` and `until` bounds and a moved `due` date, priorities, `#project`, `/section`, `@label`,
   `{deadline}`, and `for <duration>`, with live token highlighting and one-key
   revert (P1, P8).
 - Recurrence engine: completing a recurring task advances it and logs the

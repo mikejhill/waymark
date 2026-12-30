@@ -2,7 +2,7 @@
 
 import { TimeOfDay, Dates, type PlainDate } from "../dates/index.ts";
 import type { Due, Priority, Reminder } from "../model/index.ts";
-import type { RecurrenceRule } from "../recurrence/index.ts";
+import { Recurrence, type RecurrenceRule } from "../recurrence/index.ts";
 import { type LineContext, type TokenKind } from "./claimed-words.ts";
 import { TaskLineParser } from "./task-line.ts";
 
@@ -50,18 +50,41 @@ export class DateText {
     return `${lead} ${DateText.#pattern(rule, Dates.parse(due.date))}`;
   }
 
-  /** Write a recurring due as `every mon, fri at 9am starting jan 5 2027 until jun 1 2027`. */
+  /**
+   * Write a recurring due as `every mon, fri at 9am starting jan 5 2027 until jun 1 2027`. A date
+   * that was moved off the pattern is written after where the pattern starts, or it would be read
+   * as the first day of another repeat: `every mon starting jan 4 2027 due jan 7 2027`.
+   */
   static recurrence(rule: RecurrenceRule, due: Due): string {
-    const date = Dates.parse(due.date);
-    const parts = [DateText.recurrencePhrase(rule, due)];
+    const isMoved = DateText.#isMoved(rule, due.date);
+    const start = isMoved ? rule.anchor : due.date;
+    const parts = [
+      DateText.recurrencePhrase(
+        rule,
+        isMoved && rule.basis === "schedule" ? { ...due, date: start } : due,
+      ),
+    ];
     if (due.time !== null) {
       parts.push(`at ${TimeOfDay.formatShort(TimeOfDay.parse(due.time))}`);
     }
-    parts.push(`starting ${DateText.date(date)}`);
+    parts.push(`starting ${DateText.date(Dates.parse(start))}`);
+    if (isMoved) {
+      parts.push(`due ${DateText.date(Dates.parse(due.date))}`);
+    }
     if (rule.until !== null) {
       parts.push(`until ${DateText.date(Dates.parse(rule.until))}`);
     }
     return parts.join(" ");
+  }
+
+  /** Whether a date is none that its repeat falls on. Hours are counted from the date itself. */
+  static #isMoved(rule: RecurrenceRule, date: string): boolean {
+    if (rule.frequency === "hour") {
+      return rule.until !== null && date > rule.until;
+    }
+    const counted =
+      rule.basis === "completion" ? { ...rule, anchor: date } : rule;
+    return !new Recurrence(counted).isOccurrence(Dates.parse(date));
   }
 
   /** Write a due in its canonical text form. */
@@ -147,6 +170,11 @@ export class DateText {
       : days;
   }
 
+  /** Whether a yearly rule leaves its day of the year to the date it started on. */
+  static #namesNoDay({ month, monthDays }: RecurrenceRule): boolean {
+    return month === null && monthDays.length === 0;
+  }
+
   /** Write the yearly part of a rule, taking the month and day the anchor implies. */
   static #yearlyPattern(
     rule: RecurrenceRule,
@@ -155,17 +183,15 @@ export class DateText {
   ): string {
     const month = rule.month ?? anchor.month;
     const day = rule.monthDays[0] ?? anchor.day;
-    const date = `${DateText.#months[month - 1] ?? ""} ${String(day)}`;
-    if (rule.interval === 1) {
-      return date;
-    }
     const implied =
-      rule.month === null &&
-      rule.monthDays.length === 0 &&
-      due.month === month &&
-      due.day === day;
+      DateText.#namesNoDay(rule) && due.month === month && due.day === day;
     const years = DateText.#count(rule.interval, "year");
-    return implied ? years : `${years} on ${date}`;
+    // From completion, a year counts from the day it is done, and no day of the year is fixed.
+    if (implied && (rule.interval > 1 || rule.basis === "completion")) {
+      return years;
+    }
+    const date = `${DateText.#months[month - 1] ?? ""} ${String(day)}`;
+    return rule.interval === 1 ? date : `${years} on ${date}`;
   }
 
   /** Write the pattern part of a rule: `3 days`, `mon, fri`, `2nd tue`, `jan 27`. */

@@ -71,7 +71,11 @@ export class DatePhrases {
     const { today } = this.#context;
 
     const month = MONTH_NAMES.get(Words.at(this.#words, index));
-    if (month === undefined) {
+    // A day that the month does not have, as in "feb 30", is no reason to take its first.
+    const hasDay = /^\d{1,2}(st|nd|rd|th)?$/.test(
+      Words.at(this.#words, index + 1),
+    );
+    if (month === undefined || hasDay) {
       return null;
     }
     const value = CalendarDates.upcoming(month, 1, null, today);

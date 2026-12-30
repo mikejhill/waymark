@@ -49,10 +49,8 @@ export class BulkActions {
 
   /** Whether a task's repeat ends before a day. */
   static endsBefore({ due }: Pick<Task, "due">, day: string): boolean {
-    const rule = due?.recurrence ?? null;
-    const until = rule?.until ?? null;
-    // With no date left, the repeat could not be written as text either.
-    return until !== null && rule !== null && !RepeatRules.everFalls(rule, day);
+    const until = due?.recurrence?.until ?? null;
+    return until !== null && until < day;
   }
 
   /** Give every task the same priority. */

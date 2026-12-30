@@ -20,6 +20,7 @@ import {
   OverdueActions,
   OverdueLists,
   ReadingContexts,
+  TaskLines,
   SettingActions,
   TaskActions,
   TaskLineActions,
@@ -162,13 +163,27 @@ describe("rescheduling late tasks", () => {
     ).toBe("The repeat would end before the date of 1 task.");
   });
 
-  it("leaves a repeat that has no date left from the day on", () => {
+  it("keeps the repeat of what it moved when the time is edited as text", () => {
     const ws = Behind.with(
       "Bill every monday 9am starting dec 7 2026 until dec 18 2026",
     );
-    expect(
+    Behind.apply(
+      ws,
       new OverdueActions(ws.context()).reschedule(Behind.tasks(ws), TOMORROW),
-    ).toMatchObject({ ok: false });
+    );
+    const { due } = ws.task("Bill");
+    const line = new TaskLines(ws.state).of(
+      ws.task("Bill"),
+      new ReadingContexts(ws.state).forLine(ws.now),
+    );
+    expect(line).toBe(
+      "Bill every mon at 9am starting dec 7 2026 due dec 18 2026 until dec 18 2026",
+    );
+    expect(ws.draft(line.replace("9am", "10am")).due).toMatchObject({
+      date: "2026-12-18",
+      time: "10:00",
+      recurrence: due?.recurrence,
+    });
   });
 
   it("keeps the time and repeat of one task, unless others are typed", () => {

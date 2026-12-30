@@ -19,11 +19,13 @@ export interface RecurrenceValue {
   readonly time: TimeValue | null;
 }
 
-/** Optional trailing parts: a time, `starting <date>`, and `until <date>`. */
+/** Optional trailing parts: a time, `starting <date>`, `until <date>`, and `due <date>`. */
 interface Bounds {
   readonly time: TimeValue | null;
   readonly starting: PlainDate | null;
   readonly until: PlainDate | null;
+  /** The date it is on now, when that was moved off the pattern. */
+  readonly due: PlainDate | null;
 }
 
 /** Reads the repeating dates in a line's words. */
@@ -38,6 +40,16 @@ export class RecurrencePhrases {
     ["yearly", "year"],
     ["annually", "year"],
   ]);
+
+  /** What each word before a date says about the repeat. */
+  static readonly #bounds: ReadonlyMap<string, "starting" | "until" | "due"> =
+    new Map([
+      ["starting", "starting"],
+      ["from", "starting"],
+      ["until", "until"],
+      ["ending", "until"],
+      ["due", "due"],
+    ]);
 
   readonly #words: readonly Word[];
   readonly #context: DateContext;
@@ -70,7 +82,8 @@ export class RecurrencePhrases {
       return null;
     }
     const bounds = this.#parseBounds(pattern.end);
-    const start = bounds.value.starting ?? this.#context.today;
+    const start =
+      bounds.value.starting ?? bounds.value.due ?? this.#context.today;
     const time = RecurrencePhrases.#chooseTime(pattern.value, bounds.value);
     const rule: RecurrenceRule = {
       basis: lead.basis,
@@ -84,7 +97,7 @@ export class RecurrencePhrases {
       until:
         bounds.value.until === null ? null : Dates.format(bounds.value.until),
     };
-    const first = new Recurrence(rule).next(start, true);
+    const first = bounds.value.due ?? new Recurrence(rule).next(start, true);
     if (first === null) {
       return null;
     }
@@ -92,12 +105,10 @@ export class RecurrencePhrases {
     return value === null ? null : { value, end: bounds.end };
   }
 
-  /** Read one bound keyword and its date: `starting jan`, `from mar 3`, `until jun 1`, `ending friday`. */
+  /** Read one bound keyword and its date: `starting jan`, `from mar 3`, `until jun 1`, `ending friday`, `due may 4`. */
   #parseBound(index: number): Match<Partial<Bounds>> | null {
-    const keyword = Words.at(this.#words, index);
-    const isStart = keyword === "starting" || keyword === "from";
-    const isEnd = keyword === "until" || keyword === "ending";
-    if (!isStart && !isEnd) {
+    const bound = RecurrencePhrases.#bounds.get(Words.at(this.#words, index));
+    if (bound === undefined) {
       return null;
     }
     const date =
@@ -106,14 +117,14 @@ export class RecurrencePhrases {
       return null;
     }
     return {
-      value: isStart ? { starting: date.value } : { until: date.value },
+      value: { [bound]: date.value },
       end: date.end,
     };
   }
 
   /** Read any mix of time and bounds after the pattern. */
   #parseBounds(index: number): Match<Bounds> {
-    let bounds: Bounds = { time: null, starting: null, until: null };
+    let bounds: Bounds = { time: null, starting: null, until: null, due: null };
     let cursor = index;
     for (;;) {
       const time = bounds.time === null ? this.#times.timeAt(cursor) : null;

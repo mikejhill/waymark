@@ -169,6 +169,7 @@ describe("recurrence", () => {
     ["every 27th january", "2027-01-27", "year", 1],
     ["every year", "2026-12-17", "year", 1],
     ["every 3 months starting jan", "2027-01-01", "month", 3],
+    ["every mon due jan 7 2027", "2027-01-07", "week", 1],
     ["every week starting jan 4", "2027-01-04", "week", 1],
     ["every weekend", "2026-12-19", "week", 1],
     ["every 2 weeks on mon, thu", "2026-12-17", "week", 2],
@@ -192,6 +193,15 @@ describe("recurrence", () => {
     const draft = Lines.parse("Stretch every day until dec 20");
     expect(draft.due?.recurrence?.until).toBe("2026-12-20");
   });
+
+  it.each(["starting", "until", "due"])(
+    "leaves a day that its month does not have after %s",
+    (word) => {
+      const draft = Lines.parse(`Pay every mon ${word} feb 30 2027`);
+      expect(draft.title).toBe(`Pay ${word} feb 30 2027`);
+      expect(draft.due).toMatchObject(Lines.parse("Pay every mon").due ?? {});
+    },
+  );
 
   it("drops a rule whose bounds leave no occurrence", () => {
     const draft = Lines.parse("Stretch every day starting jan 5 until jan 1");
