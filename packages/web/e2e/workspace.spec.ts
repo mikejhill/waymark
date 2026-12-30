@@ -6506,6 +6506,7 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
   const remove = review.getByRole("button", { name: "Delete" });
   await remove.hover();
   await page.mouse.down();
+  await page.keyboard.press("Control");
   const other = await page.context().newPage();
   await other.goto("/#/today");
   const same = other.locator("li.task", { hasText: "Rig the mast" });

@@ -120,6 +120,14 @@ function OverdueTools(
 
 /** Tells whether a late task had its answer, even when a missed deadline leaves it late. */
 class Handled {
+  /** Keys that do nothing alone, and so do not end what a held button began. */
+  static readonly modifiers: ReadonlySet<string> = new Set([
+    "Alt",
+    "Control",
+    "Meta",
+    "Shift",
+  ]);
+
   /** What a review asks about. Another day, time, or repeat, a completion, a skip, and another deadline change it. */
   static stampOf({ id, due, deadline, completionCount }: Task): string {
     return JSON.stringify([
@@ -158,7 +166,7 @@ function Answers(props: {
     } else if (isPress) {
       // A key held down is one answer, and not one for each task that follows.
       event.preventDefault();
-    } else if (!event.repeat && event.key !== "Shift") {
+    } else if (!event.repeat && !Handled.modifiers.has(event.key)) {
       // Another key, such as the one for the date field, starts anew.
       pressed.current = null;
     }
