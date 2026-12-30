@@ -42,6 +42,7 @@ export {
 export { FindText } from "./find-text.ts";
 export { type FoundGroup, type FindRequest, Finder } from "./find.ts";
 export { type FindCommand, type Findable, Findables } from "./findables.ts";
+export { FocusActions, FocusLists } from "./focus.ts";
 export { Folds, FoldActions } from "./folding.ts";
 export { HelpTopics } from "./help-topics.ts";
 export { SyntaxGuide } from "./help.ts";
@@ -69,6 +70,7 @@ export { NotificationChanges } from "./notification-changes.ts";
 export { NotificationLists } from "./notifications.ts";
 export { OrderActions } from "./order-actions.ts";
 export { type ArrangedKind, Ordering } from "./ordering.ts";
+export { OverdueActions, OverdueLists } from "./overdue.ts";
 export { type PaletteToken, type Palette, Palettes } from "./palettes.ts";
 export { People } from "./people.ts";
 export { type PlaceChange, PlaceActions } from "./place-actions.ts";

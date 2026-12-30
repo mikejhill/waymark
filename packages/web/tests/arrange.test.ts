@@ -111,7 +111,7 @@ describe("arrange", () => {
         }),
       ),
     ).toStrictEqual([
-      ["Inbox", ["Pay bill", "Call bank", "Someday idea"]],
+      ["Inbox", ["Call bank", "Pay bill", "Someday idea"]],
       ["Home", ["Buy paint"]],
     ]);
   });
@@ -137,7 +137,7 @@ describe("arrange", () => {
       },
     );
     expect(Arranged.outline(view)).toStrictEqual([
-      [null, ["Pay bill", "Call bank"]],
+      [null, ["Call bank", "Pay bill"]],
     ]);
   });
 

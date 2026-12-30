@@ -4,6 +4,7 @@ import type { Task } from "@waymark/core";
 import { flushSync } from "react-dom";
 
 import {
+  BulkActions,
   EntityActions,
   Preferences,
   TaskActions,
@@ -36,7 +37,8 @@ export class RowSwipes {
     if (
       trashed ||
       (action === "complete" && task.uncompletable) ||
-      (action === "subTask" && task.completedAt !== null) ||
+      ((action === "subTask" || action === "focus") &&
+        task.completedAt !== null) ||
       (action === "select" && selectable === false)
     ) {
       return "none";
@@ -71,6 +73,15 @@ export class RowSwipes {
         });
         Reach.field(".panel", "due");
         return;
+      case "focus": {
+        const result = new BulkActions(controller.context()).toggleFocus([
+          task,
+        ]);
+        if (result.ok) {
+          controller.run(result.commands, result.label);
+        }
+        return;
+      }
       case "subTask":
         RowTyping.addSubTask(controller, task);
         return;

@@ -9,6 +9,7 @@ import {
   type Grouping,
   type Layout,
   type PlainDate,
+  type SortMode,
   type Sorting,
   type Task,
 } from "@waymark/core";
@@ -135,11 +136,11 @@ export class Arranger {
     return [...seen.values()];
   }
 
-  /** The day group a task's due date falls in. */
+  /** The day group a task falls in, by its date, or else by its deadline. */
   #dateSlot(task: Task): Slot {
     const todayIso = Dates.format(this.#context.today);
-    const date = task.due?.date;
-    if (date === undefined) {
+    const date = task.due?.date ?? task.deadline;
+    if (date === null) {
       return {
         key: "nodate",
         title: "No Date",
@@ -201,7 +202,7 @@ export class Arranger {
         ? options.layout === "board"
           ? Arranger.#asColumns(view.groups)
           : view.groups
-        : this.#regroup(Arranger.tasksOf(view), options.grouping);
+        : this.#regrouped(view, options.grouping);
     const groups: TaskGroup[] = grouped.map((group) => ({
       ...group,
       nodes: Arranger.#sortNodes(group.nodes, options),
@@ -217,9 +218,29 @@ export class Arranger {
     return { ...view, groups };
   }
 
-  /** Flat nodes in smart order. */
-  static #smart(tasks: readonly Task[]): TaskNode[] {
-    return TaskSorter.sort(tasks, "smart").map((task) => ({ task, depth: 0 }));
+  /** A view's tasks in one of the chosen groupings, after the focus of the day, which stays first. */
+  #regrouped(
+    view: ResolvedView,
+    grouping: Exclude<Grouping, "default">,
+  ): TaskGroup[] {
+    const focus = view.groups.filter(({ drop }) => drop?.kind === "focus");
+    const rest = view.groups.filter((group) => !focus.includes(group));
+    // Within a day the time comes first, except where the view puts what is urgent first.
+    const order =
+      grouping === "date" && view.order !== "urgent"
+        ? "smart"
+        : (view.order ?? "smart");
+    const groups = this.#regroup(
+      Arranger.tasksOf({ ...view, groups: rest }),
+      grouping,
+      order,
+    );
+    return [
+      ...focus,
+      ...(focus.length === 0
+        ? groups
+        : groups.map((group) => ({ ...group, title: group.title ?? "Other" }))),
+    ];
   }
 
   /** The group of a task's priority. */
@@ -274,6 +295,7 @@ export class Arranger {
   #regroup(
     tasks: readonly Task[],
     grouping: Exclude<Grouping, "default">,
+    order: SortMode,
   ): TaskGroup[] {
     if (grouping === "none") {
       return [
@@ -281,7 +303,7 @@ export class Arranger {
           key: "all",
           title: null,
           sectionId: null,
-          nodes: Arranger.#smart(tasks),
+          nodes: Views.flat(tasks, order),
         },
       ];
     }
@@ -299,7 +321,7 @@ export class Arranger {
         key: slot.key,
         title: slot.title,
         sectionId: null,
-        nodes: Arranger.#smart(list),
+        nodes: Views.flat(list, order),
         ...(slot.projectId === undefined ? {} : { projectId: slot.projectId }),
         ...(slot.drop === undefined ? {} : { drop: slot.drop }),
       }));

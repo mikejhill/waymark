@@ -58,7 +58,7 @@ describe("the daily plan", () => {
     expect(Days.ids(plan.today)).toStrictEqual(["now"]);
   });
 
-  it("puts timed tasks first, then sorts by priority and place", () => {
+  it("sorts by priority, then by time and place", () => {
     const day = "2026-12-17";
     const plan = new Planner(
       Days.having(
@@ -70,12 +70,26 @@ describe("the daily plan", () => {
       ),
     ).plan(NOON);
     expect(Days.ids(plan.today)).toStrictEqual([
+      "urgent",
       "morning",
       "evening",
-      "urgent",
       "first",
       "second",
     ]);
+  });
+
+  it("holds deadlines too, and is late from whichever day comes first", () => {
+    const plan = new Planner(
+      Days.having(
+        Sample.task({ id: "missed", deadline: "2026-12-16" }),
+        Sample.task({ id: "due", deadline: "2026-12-17" }),
+        Sample.task({ id: "ahead", deadline: "2026-12-18" }),
+        Days.due("early", "2026-12-20", null, { deadline: "2026-12-17" }),
+        Days.due("both", "2026-12-17", null, { deadline: "2026-12-15" }),
+      ),
+    ).plan(NOON);
+    expect(Days.ids(plan.overdue)).toStrictEqual(["both", "missed"]);
+    expect(Days.ids(plan.today)).toStrictEqual(["early", "due"]);
   });
 
   it("leaves out completed and deleted tasks", () => {

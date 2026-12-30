@@ -140,6 +140,14 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             apply((context) => new BulkActions(context).complete(marked));
           }}
         />
+        <Action
+          icon="target"
+          label="Focus"
+          tip="Focus on them today, or no longer. Key: F"
+          onPress={() => {
+            apply((context) => new BulkActions(context).toggleFocus(marked));
+          }}
+        />
         {parent === null ? null : (
           <Action
             icon="steps"

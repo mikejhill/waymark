@@ -40,6 +40,8 @@ export class ImportedSettings {
           !this.#state.setting.has(id) &&
           // Where email goes is chosen by hand, and the first view is one of this app.
           id !== "email" &&
+          // What to focus on is for one day, and names tasks that have other ids here.
+          id !== "focus" &&
           (id !== "homeView" || value.startsWith("#/")),
       )
       .map((setting) =>

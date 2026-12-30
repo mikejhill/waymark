@@ -106,6 +106,7 @@ export class ShortcutActions {
     | "open"
     | "addSubTask"
     | "complete"
+    | "focus"
     | "indent"
     | "outdent"
     | "mark"
@@ -126,6 +127,9 @@ export class ShortcutActions {
       },
       complete: () => {
         tasks.complete();
+      },
+      focus: () => {
+        tasks.toggleFocus();
       },
       indent: () => {
         tasks.indent();

@@ -39,6 +39,7 @@ import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
+import { useOverdue } from "./OverdueTools.tsx";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
 
@@ -471,15 +472,26 @@ function Month(
 function Tray(props: {
   readonly overdue: readonly Task[];
   readonly undated: readonly Task[];
+  readonly state: WorkspaceState;
   readonly selectedId: string | null;
   readonly plan: ReturnType<typeof usePlan>;
 }): ReactElement {
-  const list = (title: string, tasks: readonly Task[]): ReactElement | null =>
+  const nodes = props.overdue.map((task) => ({ task, depth: 0 }));
+  const late = useOverdue(
+    { key: "overdue", title: "Overdue", sectionId: null, nodes },
+    props.state,
+  );
+  const list = (
+    title: string,
+    tasks: readonly Task[],
+    tools: ReactElement | null = null,
+  ): ReactElement | null =>
     tasks.length === 0 ? null : (
       <>
         <h3>
           {title} <span className="count">{String(tasks.length)}</span>
         </h3>
+        {tools}
         {tasks.map((task) => (
           <CalendarTask
             key={task.id}
@@ -497,7 +509,14 @@ function Tray(props: {
         props.plan(taskId, null);
       })}
     >
-      {list("Overdue", props.overdue)}
+      {list(
+        "Overdue",
+        props.overdue,
+        <>
+          {late.tools}
+          {late.review}
+        </>,
+      )}
       {list("No Date", props.undated)}
       <p className="hint">
         Drag a task onto the calendar to plan it, or back here to clear its
@@ -654,7 +673,7 @@ export function Calendar(props: CalendarProps): ReactElement {
           ) : (
             <Hours key={span} {...parts} days={days} />
           )}
-          <Tray {...tray} selectedId={selectedId} plan={plan} />
+          <Tray {...tray} state={state} selectedId={selectedId} plan={plan} />
         </div>
       </div>
     </MarkedContext.Provider>

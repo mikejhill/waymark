@@ -4,12 +4,14 @@ import { Dates, type Priority, type Task } from "@waymark/core";
 import {
   EntityActions,
   LabelNames,
+  Occurrences,
   TaskActions,
   type ActionContext,
   type Command,
 } from "@waymark/sync";
 
 import { FieldActions, type DateChange } from "./fields.ts";
+import { FocusActions } from "./focus.ts";
 import { MoveActions } from "./moves.ts";
 import { RepeatRules } from "./repeats.ts";
 
@@ -74,6 +76,58 @@ export class BulkActions {
       change.kind === "none" ? "Cleared the date of" : "Scheduled",
       tasks.length,
     );
+  }
+
+  /** Take the deadline off every task. */
+  removeDeadline(tasks: readonly Task[]): BulkResult {
+    return BulkActions.#done(
+      tasks.flatMap((task) =>
+        new FieldActions(this.#context).changeDeadline(task, { kind: "none" }),
+      ),
+      "Removed the deadline of",
+      tasks.length,
+    );
+  }
+
+  /** Pass over the date of each repeating task, without completing it. */
+  skip(tasks: readonly Task[]): BulkResult {
+    const { state, now } = this.#context;
+    const next = tasks.flatMap((task) => {
+      const due = Occurrences.skipping(task, state, now);
+      return due === null ? [] : [{ task, due }];
+    });
+    // What is passed over is not for today.
+    const focus = new FocusActions(this.#context);
+    const leaving = next.flatMap(({ task }) =>
+      focus.holds([task]) ? [task] : [],
+    );
+    return next.length === 0
+      ? { ok: false, error: "There is no next date to skip to." }
+      : BulkActions.#done(
+          [
+            ...next.flatMap(({ task, due }) =>
+              new TaskActions(this.#context).update(task, { due }),
+            ),
+            ...(leaving.length === 0 ? [] : focus.set(leaving, false)),
+          ],
+          "Skipped to the next date of",
+          next.length,
+        );
+  }
+
+  /** Put every task in the focus of today, or take them all out when they are in it. */
+  toggleFocus(tasks: readonly Task[]): BulkResult {
+    const open = tasks.filter((task) => task.completedAt === null);
+    if (open.length === 0) {
+      return { ok: false, error: "Only open tasks can be in the focus." };
+    }
+    const actions = new FocusActions(this.#context);
+    const focused = !actions.holds(open);
+    return {
+      ok: true,
+      commands: actions.set(open, focused),
+      label: `${focused ? "Added" : "Removed"} ${BulkActions.countOf(open.length)} ${focused ? "to" : "from"} today’s focus`,
+    };
   }
 
   /** Move tasks to a project; sub-tasks go with their parents. */

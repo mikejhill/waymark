@@ -181,6 +181,17 @@ describe("the tray", () => {
     });
   });
 
+  it("places what has only a deadline on that day, and in Overdue once it is missed", () => {
+    const ws = Planned.having("Taxes {today}", "Form {2026-12-15}", "Someday");
+    expect(Planned.trayOf(ws, Planned.inboxView)).toStrictEqual({
+      overdue: ["Form"],
+      undated: ["Someday"],
+    });
+    expect(Planned.dayOf(ws).allDay.map(({ title }) => title)).toStrictEqual([
+      "Taxes",
+    ]);
+  });
+
   it("offers every undated task in Upcoming, which has none of its own", () => {
     const ws = Planned.having("Now today", "Someday");
     expect(

@@ -1,13 +1,14 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
 import { Dates, type PlainDate, type Task } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { FocusMarks, type WorkspaceState } from "@waymark/sync";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   DateFormats,
   EntityActions,
   FoldActions,
+  OverdueLists,
   People,
   PlainMarkdown,
   Preferences,
@@ -150,6 +151,85 @@ function Fact(props: {
 
 /** The details of a task that a row counts or names; null for what there is nothing to say of. */
 class RowFacts {
+  /** That a task is in the focus of today, or null when it is not. */
+  static focus(
+    state: TaskRowProps["state"],
+    task: Task,
+    today: PlainDate,
+  ): ReactElement | null {
+    return new FocusMarks(state, today).has(task) ? (
+      <Fact key="focus" className="focus" icon="target" tip="In today’s focus">
+        Focus
+      </Fact>
+    ) : null;
+  }
+
+  /** When a task is planned, how late that is, and whether it repeats; null without a date. */
+  static due(
+    state: TaskRowProps["state"],
+    task: Task,
+    today: PlainDate,
+  ): ReactElement | null {
+    if (task.due === null) {
+      return null;
+    }
+    const due = DateFormats.textOf(state).due(task.due, today);
+    return (
+      <Fact
+        key="due"
+        className={`due tone-${due.tone}`}
+        icon="calendar"
+        tip={due.recurring ? "Date, which repeats" : "Date"}
+      >
+        {due.text}
+        {RowFacts.#late(task, task.due.date, today)}
+        {due.recurring ? (
+          <>
+            <span className="visually-hidden"> Repeats</span>
+            <Icon name="repeat" />
+          </>
+        ) : null}
+      </Fact>
+    );
+  }
+
+  /** By when a task must be done, and how long that has passed; null without a deadline. */
+  static deadline(
+    state: TaskRowProps["state"],
+    task: Task,
+    today: PlainDate,
+  ): ReactElement | null {
+    if (task.deadline === null) {
+      return null;
+    }
+    const away = Dates.daysBetween(today, Dates.parse(task.deadline));
+    const tone =
+      task.completedAt !== null || away > 0
+        ? ""
+        : away < 0
+          ? " tone-overdue"
+          : " tone-today";
+    return (
+      <Fact
+        key="deadline"
+        className={`deadline${tone}`}
+        icon="hourglass"
+        tip="Deadline"
+        before="Deadline "
+      >
+        {DateFormats.textOf(state).label(Dates.parse(task.deadline), today)}
+        {RowFacts.#late(task, task.deadline, today)}
+      </Fact>
+    );
+  }
+
+  /** How late a day is, after it: ", 12 days late". */
+  static #late(task: Task, date: string, today: PlainDate): string {
+    const text =
+      task.completedAt === null ? OverdueLists.lateness(date, today) : null;
+    return text === null ? "" : `, ${text}`;
+  }
+
   /** How many comments a task has, as a meta part, or null for none. */
   static comments(
     state: TaskRowProps["state"],
@@ -213,40 +293,15 @@ class RowFacts {
 /** The small details line under the title. */
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
-  const dates = DateFormats.textOf(state);
   const subTasks = new Tallies(state).subTaskCount(task.id);
   const project = props.showProject
     ? state.project.get(task.projectId)
     : undefined;
-  const due = task.due === null ? null : dates.due(task.due, today);
   const parts = [
-    due === null ? null : (
-      <Fact
-        key="due"
-        className={`due tone-${due.tone}`}
-        icon="calendar"
-        tip={due.recurring ? "Date, which repeats" : "Date"}
-      >
-        {due.text}
-        {due.recurring ? (
-          <>
-            <span className="visually-hidden"> Repeats</span>
-            <Icon name="repeat" />
-          </>
-        ) : null}
-      </Fact>
-    ),
-    task.deadline === null ? null : (
-      <Fact
-        key="deadline"
-        className="deadline"
-        icon="hourglass"
-        tip="Deadline"
-        before="Deadline "
-      >
-        {dates.label(Dates.parse(task.deadline), today)}
-      </Fact>
-    ),
+    // Its own group says it already.
+    props.group === "focus" ? null : RowFacts.focus(state, task, today),
+    RowFacts.due(state, task, today),
+    RowFacts.deadline(state, task, today),
     subTasks.all === 0 ? null : (
       <Fact
         key="subtasks"

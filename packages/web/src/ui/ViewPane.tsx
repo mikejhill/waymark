@@ -22,6 +22,7 @@ import {
 import { AddStops } from "./add-stops.ts";
 import { AddLine, AddStop, AddToGroup, type AddLineProps } from "./AddLine.tsx";
 import { useController } from "./Controller.tsx";
+import { FocusOffer, PlannedTime } from "./DayFocus.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
 import type { UnfinishedText } from "./drafts.ts";
 import { GroupLists } from "./group-lists.ts";
@@ -37,6 +38,7 @@ import {
 } from "./LaterPanes.tsx";
 import { ListStops } from "./list-stops.ts";
 import { MarkedQuery } from "./MarkedQuery.tsx";
+import { useOverdue } from "./OverdueTools.tsx";
 import { SubTaskInRow } from "./SubTaskLine.tsx";
 import { TeamFolders } from "./TeamActions.tsx";
 import { TextStarts } from "./text-starts.ts";
@@ -237,6 +239,10 @@ function WideLayout(
   },
 ): ReactElement {
   const { view, viewRef, state, now, selectedId, layout } = props;
+  const overdue = useOverdue(
+    view.groups.find(({ key }) => key === "overdue"),
+    state,
+  );
   if (layout !== "table") {
     return (
       <Calendar
@@ -271,6 +277,7 @@ function WideLayout(
       today={new ReadingContexts(state).localDate(now)}
       selectedId={selectedId}
       marked={props.marked}
+      overdue={overdue}
       subTaskLine={(taskId) => <SubTaskInRow taskId={taskId} state={state} />}
     />
   );
@@ -407,6 +414,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       <header className="view-header">
         <h1>{view.title}</h1>
         <ViewCount view={view} viewRef={viewRef} />
+        <PlannedTime view={view} viewRef={viewRef} />
         <ViewActions
           viewRef={viewRef}
           viewKey={props.viewKey}
@@ -427,6 +435,12 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       </header>
       <QueryBar view={view} viewRef={viewRef} />
       <AboveTasks viewRef={viewRef} state={state} />
+      <FocusOffer
+        viewRef={viewRef}
+        layout={props.display.layout}
+        state={state}
+        now={props.now}
+      />
       {choosing && project !== null ? (
         <FromTemplate
           project={project}

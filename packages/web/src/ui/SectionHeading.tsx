@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type HTMLAttributes,
   type ReactElement,
+  type ReactNode,
 } from "react";
 
 import {
@@ -247,6 +248,8 @@ export function GroupHeading(props: {
   readonly group: TaskGroup;
   readonly title: string;
   readonly state: WorkspaceState;
+  /** What can be done with all that is under it. */
+  readonly children?: ReactNode;
 }): ReactElement {
   const { group, title, state } = props;
   const section = state.section.get(group.sectionId ?? "");
@@ -264,6 +267,7 @@ export function GroupHeading(props: {
       new ViewContents(state).areTakenBy(section.projectId) ? (
         <SectionMenu id={section.id} name={title} state={state} />
       ) : null}
+      {props.children}
     </Heading>
   );
 }

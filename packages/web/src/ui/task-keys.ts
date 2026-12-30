@@ -141,6 +141,13 @@ export class TaskKeys {
     this.#remove((actions, tasks) => actions.delete(tasks));
   }
 
+  /** Put the task in the focus of today or take it out, or all that are selected. */
+  toggleFocus(): void {
+    this.#change(this.#targets.forField(), (actions, tasks) =>
+      actions.toggleFocus(tasks),
+    );
+  }
+
   /** Give the task a priority, or all that are selected. */
   setPriority(priority: Priority): void {
     this.#change(this.#targets.forField(), (actions, tasks) =>

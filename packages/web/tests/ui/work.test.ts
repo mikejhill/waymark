@@ -109,6 +109,8 @@ describe("RowSwipes", () => {
     );
     const note = { ...row, task: { ...task, uncompletable: true } };
     expect(RowSwipes.actionFor(note, "complete")).toBe("none");
+    const done = { ...row, task: { ...task, completedAt: task.createdAt } };
+    expect(RowSwipes.actionFor(done, "focus")).toBe("none");
     expect(RowSwipes.actionFor({ ...row, selectable: false }, "select")).toBe(
       "none",
     );
@@ -134,12 +136,14 @@ describe("RowSwipes", () => {
       one.id,
       "first choice",
     ]);
+    run("focus");
     run("select");
     expect([...screen.marks]).toStrictEqual([one.id]);
     run("complete");
     run("complete");
     run("delete");
     expect(screen.said).toStrictEqual([
+      "Added 1 task to today’s focus",
       "Completed task",
       "Reopened task",
       "Deleted task",

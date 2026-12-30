@@ -1,6 +1,11 @@
 /** @file What each view shows. */
 
-import { BUILTIN_VIEWS, QueryMatcher, type BuiltinViewId } from "@waymark/core";
+import {
+  BUILTIN_VIEWS,
+  QueryDates,
+  QueryMatcher,
+  type BuiltinViewId,
+} from "@waymark/core";
 import {
   ReadingContexts,
   type AddDefaults,
@@ -91,6 +96,7 @@ export class ViewResolver {
       query: view.query,
       error,
       groups,
+      ...(id === "today" ? { order: "urgent" } : {}),
       count: Views.countOf(groups),
       defaults,
       editableQuery: false,
@@ -153,6 +159,8 @@ export class ViewResolver {
       now,
     );
     const context = new ReadingContexts(this.#state).forQuery(now);
+    // What asks for days is read by day, and the rest by what matters most.
+    const order = QueryDates.orderOf(lists);
     const groups: TaskGroup[] =
       lists.length > 1
         ? lists.map((node, index) => ({
@@ -161,6 +169,7 @@ export class ViewResolver {
             sectionId: null,
             nodes: Views.flat(
               tasks.filter((task) => QueryMatcher.matches(task, node, context)),
+              order,
             ),
           }))
         : [
@@ -168,7 +177,7 @@ export class ViewResolver {
               key: "all",
               title: null,
               sectionId: null,
-              nodes: Views.flat(tasks),
+              nodes: Views.flat(tasks, order),
             },
           ];
     return {
@@ -176,6 +185,7 @@ export class ViewResolver {
       query,
       error,
       groups,
+      order,
       count: Views.countOf(groups),
       defaults,
       editableQuery: true,

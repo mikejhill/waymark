@@ -111,7 +111,8 @@ export class CalendarPages {
   static days(view: ResolvedView, dates: readonly PlainDate[]): CalendarDay[] {
     const byDate = new Map<string, Task[]>();
     for (const task of Arranger.tasksOf(view)) {
-      const date = task.due?.date;
+      // What has no date is there for its deadline.
+      const date = task.due?.date ?? task.deadline ?? undefined;
       if (date !== undefined) {
         byDate.set(date, [...(byDate.get(date) ?? []), task]);
       }
@@ -121,7 +122,7 @@ export class CalendarPages {
       return {
         date,
         allDay: TaskSorter.sort(
-          tasks.filter((task) => task.due?.time === null),
+          tasks.filter((task) => (task.due?.time ?? null) === null),
           "smart",
         ),
         blocks: CalendarPages.#layOut(tasks),
@@ -129,7 +130,7 @@ export class CalendarPages {
     });
   }
 
-  /** Tasks to plan from. Today and Upcoming hold only dated tasks, so they offer every undated one. */
+  /** Tasks to plan from. Today and Upcoming hold only tasks with a day, so they offer every undated one. */
   static tray(
     view: ResolvedView,
     ref: ViewRef,
@@ -151,11 +152,11 @@ export class CalendarPages {
       : open;
     return {
       overdue: TaskSorter.sort(
-        open.filter((task) => task.due !== null && task.due.date < todayIso),
+        open.filter((task) => Planner.dayOf(task) < todayIso),
         "smart",
       ),
       undated: TaskSorter.sort(
-        pool.filter((task) => task.due === null),
+        pool.filter((task) => task.due === null && task.deadline === null),
         "smart",
       ),
     };

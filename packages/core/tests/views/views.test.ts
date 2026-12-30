@@ -61,11 +61,28 @@ describe("sorting", () => {
     ["manual", ["a", "c", "b", "d"]],
     ["smart", ["d", "b", "a", "c"]],
     ["priority", ["b", "c", "d", "a"]],
+    ["urgent", ["b", "c", "d", "a"]],
     ["name", ["b", "d", "c", "a"]],
     ["created", ["c", "a", "b", "d"]],
   ] as const)("sorts by %s", (mode, expected) => {
     expect(TaskSorter.sort(tasks, mode).map((task) => task.id)).toStrictEqual(
       expected,
     );
+  });
+
+  it("puts the nearest deadline before the date only for what is urgent", () => {
+    const pair = [
+      Sample.task({ id: "early", due: due("2026-12-01") }),
+      Sample.task({
+        id: "pressing",
+        due: due("2026-12-17"),
+        deadline: "2026-12-18",
+      }),
+    ];
+    const ids = (mode: "urgent" | "priority" | "deadline"): string[] =>
+      TaskSorter.sort(pair, mode).map(({ id }) => id);
+    expect(ids("urgent")).toStrictEqual(["pressing", "early"]);
+    expect(ids("priority")).toStrictEqual(["early", "pressing"]);
+    expect(ids("deadline")).toStrictEqual(["pressing", "early"]);
   });
 });

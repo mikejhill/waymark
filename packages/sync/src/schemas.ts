@@ -286,6 +286,7 @@ export class Schemas {
       "datePattern",
       "motion",
       "folded",
+      "focus",
       "sidebar",
       "swipeRight",
       "swipeLeft",

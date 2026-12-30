@@ -8,6 +8,7 @@ import {
   type Spot,
 } from "@waymark/sync";
 
+import { FocusActions } from "./focus.ts";
 import { MoveActions } from "./moves.ts";
 import type { DropTarget, TaskGroup } from "./views.ts";
 
@@ -61,9 +62,22 @@ export class DropActions {
         target.projectId,
       );
     }
-    return dragged.flatMap(({ task, from }) =>
-      this.#becoming(task, from, target),
-    );
+    if (target.kind === "focus") {
+      return new FocusActions(this.#context).set(tasks, true);
+    }
+    // One command for all that leave the focus, as it is kept as a whole.
+    const leaving = dragged.filter(({ from }) => from?.drop?.kind === "focus");
+    return [
+      ...dragged.flatMap(({ task, from }) =>
+        this.#becoming(task, from, target),
+      ),
+      ...(leaving.length === 0
+        ? []
+        : new FocusActions(this.#context).set(
+            leaving.map(({ task }) => task),
+            false,
+          )),
+    ];
   }
 
   /** Commands moving a task's due date to another day, keeping its time and repeat. */
@@ -124,11 +138,14 @@ export class DropActions {
   #becoming(
     task: Task,
     from: TaskGroup | undefined,
-    target: Exclude<DropTarget, { kind: "section" | "project" }>,
+    target: Exclude<DropTarget, { kind: "section" | "project" | "focus" }>,
   ): Command[] {
     switch (target.kind) {
       case "date":
-        return this.dueOn(task, target.date);
+        // A task can be on a day for its deadline, and dropping it there again plans nothing.
+        return from?.drop?.kind === "date" && from.drop.date === target.date
+          ? []
+          : this.dueOn(task, target.date);
       case "priority":
         return new TaskActions(this.#context).update(task, {
           priority: target.priority,
