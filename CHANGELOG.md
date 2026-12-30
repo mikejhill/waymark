@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.15.0](https://github.com/mikejhill/waymark/compare/v1.14.0...v1.15.0) (2026-12-30)
+
+
+### Features
+
+* focus for today, catching up on overdue tasks, and priority-first sorting ([#124](https://github.com/mikejhill/waymark/issues/124)) ([0901d0f](https://github.com/mikejhill/waymark/commit/0901d0f1a358281516d997ce612cff3f3df14a57))
+
+
+### Bug Fixes
+
+* keep a repeat whose date was moved when it is edited as text ([#127](https://github.com/mikejhill/waymark/issues/127)) ([14dc328](https://github.com/mikejhill/waymark/commit/14dc328f8f624efe2748691269d9204c5863d68b))
+* keep sub-tasks nested in lists, placed by the most urgent ([#125](https://github.com/mikejhill/waymark/issues/125)) ([e1f5f39](https://github.com/mikejhill/waymark/commit/e1f5f396b3e3c549aa03bfea12d1d328efd7eb68))
+
+
+### Performance
+
+* find late tasks once per view, not at each move of the pointer ([#128](https://github.com/mikejhill/waymark/issues/128)) ([07a4586](https://github.com/mikejhill/waymark/commit/07a4586b26c22bf8397af8199118345a7118efa0))
+
 ## [1.14.0](https://github.com/mikejhill/waymark/compare/v1.13.0...v1.14.0) (2026-12-29)
 
 
