@@ -242,7 +242,7 @@ export function Groups(props: GroupsProps): ReactElement {
       key={group.key}
       {...props}
       overdue={
-        GroupLists.isLate(group) ? props.overdue : { tools: null, review: null }
+        GroupLists.isLate(group) ? props.overdue : GroupLists.nothingLate
       }
       group={group}
       title={
