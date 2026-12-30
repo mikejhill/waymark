@@ -5,6 +5,7 @@ import {
   TaskSorter,
   type BuiltinViewId,
   type Priority,
+  type SortMode,
   type Task,
 } from "@waymark/core";
 import type { AddDefaults } from "@waymark/sync";
@@ -187,8 +188,12 @@ export class Views {
     return `search: ${typed.trim().replaceAll(/[&|!(),"\\]/g, String.raw`\$&`)}`;
   }
 
-  /** Order tasks as a tree: each parent followed by its sub-tasks, by manual order, also when it is folded. */
-  static asTree(tasks: readonly Task[]): TaskNode[] {
+  /** Order tasks as a tree: each parent followed by its sub-tasks, also when it is folded. The order is among siblings. */
+  static asTree(
+    tasks: readonly Task[],
+    order: SortMode = "manual",
+    descending = false,
+  ): TaskNode[] {
     const ids = new Set(tasks.map((task) => task.id));
     const children = new Map<string | null, Task[]>();
     for (const task of tasks) {
@@ -198,10 +203,8 @@ export class Views {
     }
     const nodes: TaskNode[] = [];
     const visit = (parent: string | null, depth: number): void => {
-      for (const task of TaskSorter.sort(
-        children.get(parent) ?? [],
-        "manual",
-      )) {
+      const siblings = TaskSorter.sort(children.get(parent) ?? [], order);
+      for (const task of descending ? siblings.reverse() : siblings) {
         nodes.push({ task, depth, isParent: children.has(task.id) });
         visit(task.id, depth + 1);
       }

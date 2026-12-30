@@ -201,7 +201,7 @@ export class Arranger {
         ? options.layout === "board"
           ? Arranger.#asColumns(view.groups)
           : view.groups
-        : this.#regroup(Arranger.tasksOf(view), options.grouping);
+        : this.#regroup(Arranger.#treesOf(view), options.grouping);
     const groups: TaskGroup[] = grouped.map((group) => ({
       ...group,
       nodes: Arranger.#sortNodes(group.nodes, options),
@@ -217,9 +217,26 @@ export class Arranger {
     return { ...view, groups };
   }
 
-  /** Flat nodes in smart order. */
-  static #smart(tasks: readonly Task[]): TaskNode[] {
-    return TaskSorter.sort(tasks, "smart").map((task) => ({ task, depth: 0 }));
+  /** Whether nodes are a tree with sub-tasks under their task, and not a flat list of matches. */
+  static #isTree(nodes: readonly TaskNode[]): boolean {
+    return nodes.some(({ isParent }) => isParent === true);
+  }
+
+  /** What a view shows as pieces that stay together: a task with all that is under it, or in a flat list each task. */
+  static #treesOf(view: ResolvedView): TaskNode[][] {
+    const tasks = Arranger.tasksOf(view);
+    const nodes = view.groups.some((group) => Arranger.#isTree(group.nodes))
+      ? Views.asTree(tasks, "smart")
+      : Views.flat(tasks);
+    const trees: TaskNode[][] = [];
+    for (const node of nodes) {
+      if (node.depth === 0) {
+        trees.push([node]);
+      } else {
+        trees.at(-1)?.push(node);
+      }
+    }
+    return trees;
   }
 
   /** The group of a task's priority. */
@@ -270,9 +287,9 @@ export class Arranger {
     }
   }
 
-  /** Group tasks by one of the chosen groupings. */
+  /** Group tasks by one of the chosen groupings; sub-tasks go where the task at the top goes. */
   #regroup(
-    tasks: readonly Task[],
+    trees: readonly (readonly TaskNode[])[],
     grouping: Exclude<Grouping, "default">,
   ): TaskGroup[] {
     if (grouping === "none") {
@@ -281,31 +298,34 @@ export class Arranger {
           key: "all",
           title: null,
           sectionId: null,
-          nodes: Arranger.#smart(tasks),
+          nodes: trees.flat(),
         },
       ];
     }
-    const groups = new Map<string, { slot: Slot; tasks: Task[] }>();
-    for (const task of tasks) {
-      for (const slot of this.#slotsOf(task, grouping)) {
-        const entry = groups.get(slot.key) ?? { slot, tasks: [] };
-        entry.tasks.push(task);
+    const groups = new Map<string, { slot: Slot; nodes: TaskNode[] }>();
+    for (const tree of trees) {
+      const [top] = tree;
+      for (const slot of top === undefined
+        ? []
+        : this.#slotsOf(top.task, grouping)) {
+        const entry = groups.get(slot.key) ?? { slot, nodes: [] };
+        entry.nodes.push(...tree);
         groups.set(slot.key, entry);
       }
     }
     return [...groups.values()]
       .sort((a, b) => OrderKeys.compare(a.slot.rank, b.slot.rank))
-      .map(({ slot, tasks: list }) => ({
+      .map(({ slot, nodes }) => ({
         key: slot.key,
         title: slot.title,
         sectionId: null,
-        nodes: Arranger.#smart(list),
+        nodes,
         ...(slot.projectId === undefined ? {} : { projectId: slot.projectId }),
         ...(slot.drop === undefined ? {} : { drop: slot.drop }),
       }));
   }
 
-  /** Sort a group's nodes; a chosen sort lists sub-tasks flat. */
+  /** Sort a group's nodes; sub-tasks stay under their task, sorted among themselves. */
   static #sortNodes(
     nodes: readonly TaskNode[],
     options: DisplayOptions,
@@ -313,10 +333,14 @@ export class Arranger {
     if (options.sorting === "default") {
       return [...nodes];
     }
-    const sorted = TaskSorter.sort(
-      nodes.map((node) => node.task),
-      options.sorting,
-    ).map((task) => ({ task, depth: 0 }));
+    const tasks = nodes.map((node) => node.task);
+    if (Arranger.#isTree(nodes)) {
+      return Views.asTree(tasks, options.sorting, options.descending);
+    }
+    const sorted = TaskSorter.sort(tasks, options.sorting).map((task) => ({
+      task,
+      depth: 0,
+    }));
     return options.descending ? sorted.reverse() : sorted;
   }
 

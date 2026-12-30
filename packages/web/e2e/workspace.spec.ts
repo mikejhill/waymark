@@ -430,6 +430,44 @@ test("UX-15 a view's display options change it at once and are kept", async ({
   await expect(page.getByRole("region", { name: "@eta" })).toHaveCount(0);
 });
 
+test("UX-15 sorting and grouping keep sub-tasks under their task", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Trawl Barn");
+  await Steps.capture(page, "Mend the nets p3");
+  await Steps.capture(page, "Coil the lines p2");
+  await Steps.blur(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Q");
+  await page.keyboard.type("Buy twine p1");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  const rows = page.locator(".view li.task");
+  const isNested = async (): Promise<void> => {
+    await expect(rows).toHaveText([
+      /Coil the lines/,
+      /Mend the nets/,
+      /Buy twine/,
+    ]);
+    const parent = await Steps.across(rows.nth(1));
+    const child = await Steps.across(rows.nth(2));
+    expect(child.start).toBeGreaterThan(parent.start);
+  };
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const options = page.getByRole("group", { name: "Display Options" });
+  await options.getByLabel("Sort By").selectOption("priority");
+  await isNested();
+  await options.getByLabel("Sort By").selectOption("default");
+  await options.getByLabel("Group By").selectOption("priority");
+  await expect(page.getByRole("region", { name: "Priority 3" })).toContainText(
+    "Buy twine",
+  );
+  await isNested();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await isNested();
+});
+
 test("UX-16 completed tasks are listed by day and can be reopened", async ({
   page,
 }) => {

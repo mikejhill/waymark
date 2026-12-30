@@ -275,14 +275,18 @@ describe("foldTask", () => {
     ).toStrictEqual([]);
   });
 
-  it("hides nothing in a sorted list, which has no tree", () => {
+  it("hides what is under a folded task in a sorted list too", () => {
     const ws = Yard.yard();
     ws.run(new FoldActions(ws.context()).foldTask(ws.task("Sow").id, true));
     const view = Yard.shown(ws, Yard.everything, {
       grouping: "none",
       sorting: "name",
     });
-    expect(view.groups[0]?.nodes).toHaveLength(6);
+    expect(view.groups[0]?.nodes.map(({ task }) => task.title)).toStrictEqual([
+      "Call Ann",
+      "Rake",
+      "Sow",
+    ]);
   });
 
   it("shows a task that is moved under a folded one", () => {

@@ -53,6 +53,27 @@ class Arranged {
     return ws;
   }
 
+  /** An Inbox where sub-tasks are more urgent than the tasks they are under. */
+  static nested(): Workspace {
+    const ws = new Workspace();
+    for (const [line, parent] of [
+      ["Paint p3 @deck @tools", null],
+      ["Mow p2", null],
+      ["Prime p4", "Paint"],
+      ["Sand p1", "Paint"],
+      ["Buy grit p1 today", "Sand"],
+    ] as const) {
+      ws.run(
+        new TaskLineActions(ws.context()).add(
+          ws.draft(line),
+          Workspaces.noDefaults,
+          parent === null ? {} : { parentId: ws.task(parent).id },
+        ),
+      );
+    }
+    return ws;
+  }
+
   /** Resolve and arrange a view with options. */
   static shown(
     ws: Workspace,
@@ -154,6 +175,62 @@ describe("arrange", () => {
       "Someday idea",
     ]);
     expect(names(true)).toStrictEqual([...names(false)].reverse());
+  });
+
+  it.each<[string, Partial<DisplayOptions>, [string | null, string[]][]]>([
+    [
+      "sorted",
+      { sorting: "priority" },
+      [[null, ["Mow", "Paint", "- Sand", "-- Buy grit", "- Prime"]]],
+    ],
+    [
+      "sorted the other way",
+      { sorting: "name", descending: true },
+      [[null, ["Paint", "- Sand", "-- Buy grit", "- Prime", "Mow"]]],
+    ],
+    [
+      "in one group",
+      { grouping: "none" },
+      [[null, ["Mow", "Paint", "- Sand", "-- Buy grit", "- Prime"]]],
+    ],
+    [
+      "grouped by priority",
+      { grouping: "priority" },
+      [
+        ["Priority 2", ["Mow"]],
+        ["Priority 3", ["Paint", "- Sand", "-- Buy grit", "- Prime"]],
+      ],
+    ],
+    [
+      "grouped by label, and sorted",
+      { grouping: "label", sorting: "name" },
+      [
+        ["@deck", ["Paint", "- Prime", "- Sand", "-- Buy grit"]],
+        ["@tools", ["Paint", "- Prime", "- Sand", "-- Buy grit"]],
+        ["No Label", ["Mow"]],
+      ],
+    ],
+  ])("keeps sub-tasks under their task when %s", (_, options, expected) => {
+    const view = Arranged.shown(
+      Arranged.nested(),
+      { kind: "builtin", id: "inbox" },
+      options,
+    );
+    expect(
+      view.groups.map(({ title, nodes }) => [
+        title,
+        nodes.map(({ task, depth }) =>
+          depth === 0 ? task.title : `${"-".repeat(depth)} ${task.title}`,
+        ),
+      ]),
+    ).toStrictEqual(expected);
+  });
+
+  it("lists the matches of a filter flat, also when a task and its sub-task match", () => {
+    const nodes = Arranged.shown(Arranged.nested(), Arranged.all, {
+      sorting: "name",
+    }).groups.flatMap((group) => group.nodes);
+    expect(nodes.map(({ depth }) => depth)).toStrictEqual([0, 0, 0, 0, 0]);
   });
 
   it("adds a Completed group, newest first, only when asked", () => {

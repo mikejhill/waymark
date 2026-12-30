@@ -61,8 +61,9 @@ export class DropActions {
         target.projectId,
       );
     }
+    // A sub-task is in the group of its task, whatever it is itself: put back there, it stays as it is.
     return dragged.flatMap(({ task, from }) =>
-      this.#becoming(task, from, target),
+      from?.key === to.key ? [] : this.#becoming(task, from, target),
     );
   }
 
