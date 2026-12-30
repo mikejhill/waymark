@@ -170,6 +170,11 @@ export class DateText {
       : days;
   }
 
+  /** Whether a yearly rule leaves its day of the year to the date it started on. */
+  static #namesNoDay({ month, monthDays }: RecurrenceRule): boolean {
+    return month === null && monthDays.length === 0;
+  }
+
   /** Write the yearly part of a rule, taking the month and day the anchor implies. */
   static #yearlyPattern(
     rule: RecurrenceRule,
@@ -179,10 +184,7 @@ export class DateText {
     const month = rule.month ?? anchor.month;
     const day = rule.monthDays[0] ?? anchor.day;
     const implied =
-      rule.month === null &&
-      rule.monthDays.length === 0 &&
-      due.month === month &&
-      due.day === day;
+      DateText.#namesNoDay(rule) && due.month === month && due.day === day;
     const years = DateText.#count(rule.interval, "year");
     // From completion, a year counts from the day it is done, and no day of the year is fixed.
     if (implied && (rule.interval > 1 || rule.basis === "completion")) {
