@@ -166,6 +166,16 @@ export class FieldChoices {
     return text.trim() === "" ? "0 minutes" : text.trim();
   }
 
+  /** An amount of work, never in days: "3h 30m", or "45m". */
+  static workText(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return [
+      ...(hours === 0 ? [] : [`${String(hours)}h`]),
+      ...(rest === 0 ? [] : [`${String(rest)}m`]),
+    ].join(" ");
+  }
+
   /** When a reminder comes: "30 minutes before", or "Fri, Dec 18, 9am". */
   static reminderText(reminder: Reminder, dates: DateText): string {
     if (reminder.kind === "before") {

@@ -56,6 +56,7 @@ export class LostChanges {
       case "react":
         return ["comment", command.commentId];
       case "complete":
+      case "skip":
       case "completeForever":
       case "uncomplete":
         return ["task", command.taskId];

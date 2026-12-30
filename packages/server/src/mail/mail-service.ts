@@ -250,16 +250,33 @@ export class MailService {
         list(
           "Overdue",
           plan.overdue,
-          (task) => `${task.title} (${MailService.#dueWords(task)})`,
+          (task) => `${task.title} (${MailService.#lateWords(task)})`,
         ),
-        list("Today", plan.today, (task) =>
-          task.due?.time === null || task.due === null
-            ? task.title
-            : `${TimeOfDay.formatShort(TimeOfDay.parse(task.due.time))} ${task.title}`,
+        list(
+          "Today",
+          plan.today,
+          (task) =>
+            // A time on a later day is not for today: the task is here for its deadline.
+            MailService.#timeOn(Planner.dayOf(task), task) + task.title,
         ),
       ],
       "#/today",
     );
+  }
+
+  /** Since when a task is late: its date, or its deadline where that came first. */
+  static #lateWords(task: Task): string {
+    const day = Planner.dayOf(task);
+    return task.due?.date === day
+      ? MailService.#dueWords(task)
+      : `deadline ${DateText.date(Dates.parse(day))}`;
+  }
+
+  /** The time a task has on a day, before its title; nothing without one. */
+  static #timeOn(day: string, { due }: Task): string {
+    return due?.date !== day || due.time === null
+      ? ""
+      : `${TimeOfDay.formatShort(TimeOfDay.parse(due.time))} `;
   }
 
   /** Join lines and add a link, when the server knows its address. */

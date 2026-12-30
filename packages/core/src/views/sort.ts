@@ -4,7 +4,18 @@ import type { Task } from "../model/index.ts";
 import { OrderKeys } from "../ordering/index.ts";
 
 /** How to sort a list of tasks. */
-export type SortMode = "manual" | "smart" | "priority" | "name" | "created";
+export type SortMode =
+  | "manual"
+  | "smart"
+  /** As smart does, but what has no date stands on its deadline. */
+  | "day"
+  /** What to do first: by priority, then the nearest deadline, then the date. */
+  | "urgent"
+  | "priority"
+  /** By the nearest deadline, then as smart does. */
+  | "deadline"
+  | "name"
+  | "created";
 
 /** Puts tasks in order. */
 export class TaskSorter {
@@ -19,9 +30,37 @@ export class TaskSorter {
       (a, b) => OrderKeys.compare(a.order, b.order),
       (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
     ],
+    day: [
+      (a, b) =>
+        OrderKeys.compare(
+          a.due?.date ?? a.deadline ?? "~",
+          b.due?.date ?? b.deadline ?? "~",
+        ),
+      (a, b) => TaskSorter.#compareDue(a, b),
+      (a, b) => a.priority - b.priority,
+      (a, b) => OrderKeys.compare(a.order, b.order),
+      (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
+    ],
+    urgent: [
+      (a, b) => a.priority - b.priority,
+      (a, b) => TaskSorter.#compareDeadline(a, b),
+      (a, b) => TaskSorter.#compareDue(a, b),
+      (a, b) => OrderKeys.compare(a.order, b.order),
+      (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
+    ],
     priority: [
       (a, b) => a.priority - b.priority,
       (a, b) => TaskSorter.#compareDue(a, b),
+      (a, b) => TaskSorter.#compareDeadline(a, b),
+      (a, b) => OrderKeys.compare(a.order, b.order),
+      (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
+    ],
+    deadline: [
+      (a, b) => TaskSorter.#compareDeadline(a, b),
+      (a, b) => TaskSorter.#compareDue(a, b),
+      (a, b) => a.priority - b.priority,
+      (a, b) => OrderKeys.compare(a.order, b.order),
+      (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
     ],
     name: [(a, b) => a.title.localeCompare(b.title)],
     created: [(a, b) => OrderKeys.compare(a.createdAt, b.createdAt)],

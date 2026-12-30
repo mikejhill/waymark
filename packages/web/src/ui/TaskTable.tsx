@@ -34,6 +34,11 @@ interface TaskTableProps {
   readonly marked: ReadonlySet<string>;
   /** The line in which a sub-task of a task is typed. */
   readonly subTaskLine: (taskId: string) => ReactElement;
+  /** What stands in the heading of what is late, and under it. */
+  readonly overdue: {
+    readonly tools: ReactElement | null;
+    readonly review: ReactElement | null;
+  };
 }
 
 /** Where rows begin. */
@@ -158,24 +163,33 @@ function GroupRow(props: {
   readonly title: string;
   readonly span: number;
   readonly state: WorkspaceState;
+  readonly overdue: TaskTableProps["overdue"] | null;
 }): ReactElement {
-  const { group, title, span, state } = props;
+  const { group, title, span, state, overdue } = props;
   const stop = useHeadingStop(group, state);
   const place = `${group.within === undefined ? "" : " within"}${group.projectId === undefined ? "" : " project"}`;
   return (
-    <tr className={`table-group${place}`} data-leg={group.key} {...stop}>
-      <th scope="colgroup" colSpan={span}>
-        <GroupFold group={group} title={title} />
-        {group.projectId === undefined ? (
-          title
-        ) : (
-          <GroupName group={group} title={title} state={state} />
-        )}{" "}
-        <span className="count">
-          {String(group.count ?? Views.topCount(group))}
-        </span>
-      </th>
-    </tr>
+    <>
+      <tr className={`table-group${place}`} data-leg={group.key} {...stop}>
+        <th scope="colgroup" colSpan={span}>
+          <GroupFold group={group} title={title} />
+          {group.projectId === undefined ? (
+            title
+          ) : (
+            <GroupName group={group} title={title} state={state} />
+          )}{" "}
+          <span className="count">
+            {String(group.count ?? Views.topCount(group))}
+          </span>
+          {overdue?.tools}
+        </th>
+      </tr>
+      {(overdue?.review ?? null) === null ? null : (
+        <tr>
+          <td colSpan={span}>{overdue?.review}</td>
+        </tr>
+      )}
+    </>
   );
 }
 
@@ -191,7 +205,13 @@ function Group(
   return (
     <>
       {title === null ? null : (
-        <GroupRow group={group} title={title} span={span} state={props.state} />
+        <GroupRow
+          group={group}
+          title={title}
+          span={span}
+          state={props.state}
+          overdue={group.key === "overdue" ? props.overdue : null}
+        />
       )}
       {nodes.flatMap((node, index) => [
         <Row key={node.task.id} {...props} node={node} />,

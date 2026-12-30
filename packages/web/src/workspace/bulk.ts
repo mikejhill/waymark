@@ -2,6 +2,7 @@
 
 import { Dates, type Priority, type Task } from "@waymark/core";
 import {
+  FocusMarks,
   EntityActions,
   LabelNames,
   TaskActions,
@@ -10,6 +11,7 @@ import {
 } from "@waymark/sync";
 
 import { FieldActions, type DateChange } from "./fields.ts";
+import { FocusActions } from "./focus.ts";
 import { MoveActions } from "./moves.ts";
 import { RepeatRules } from "./repeats.ts";
 
@@ -45,6 +47,14 @@ export class BulkActions {
     );
   }
 
+  /** Whether a task's repeat ends before a day. */
+  static endsBefore({ due }: Pick<Task, "due">, day: string): boolean {
+    const rule = due?.recurrence ?? null;
+    const until = rule?.until ?? null;
+    // With no date left, the repeat could not be written as text either.
+    return until !== null && rule !== null && !RepeatRules.everFalls(rule, day);
+  }
+
   /** Give every task the same priority. */
   setPriority(tasks: readonly Task[], priority: Priority): BulkResult {
     return BulkActions.#done(
@@ -74,6 +84,67 @@ export class BulkActions {
       change.kind === "none" ? "Cleared the date of" : "Scheduled",
       tasks.length,
     );
+  }
+
+  /** Take the deadline off every task. */
+  removeDeadline(tasks: readonly Task[]): BulkResult {
+    return BulkActions.#done(
+      tasks.flatMap((task) =>
+        new FieldActions(this.#context).changeDeadline(task, { kind: "none" }),
+      ),
+      "Removed the deadline of",
+      tasks.length,
+    );
+  }
+
+  /** Whether any of some tasks has a next date to skip to. */
+  static maySkip(tasks: readonly Task[]): boolean {
+    return tasks.some(
+      (task) =>
+        task.completedAt === null && (task.due?.recurrence ?? null) !== null,
+    );
+  }
+
+  /** Pass over the date of each open repeating task, without completing it. */
+  skip(tasks: readonly Task[]): BulkResult {
+    const skipped = tasks.flatMap((task) => {
+      const commands = new TaskActions(this.#context).skip(task);
+      return commands.length === 0 ? [] : [{ task, commands }];
+    });
+    if (skipped.length === 0) {
+      return { ok: false, error: "There is no next date to skip to." };
+    }
+    // What is passed over is not for today.
+    const focus = new FocusActions(this.#context);
+    const leaving = skipped.flatMap(({ task }) =>
+      focus.holds([task]) ? [task] : [],
+    );
+    return BulkActions.#done(
+      [
+        ...skipped.flatMap(({ commands }) => commands),
+        ...(leaving.length === 0 ? [] : focus.set(leaving, false)),
+      ],
+      "Skipped to the next date of",
+      skipped.length,
+    );
+  }
+
+  /** Put every task in the focus of today, or take them all out when they are in it. */
+  toggleFocus(tasks: readonly Task[]): BulkResult {
+    const open = tasks.filter((task) => task.completedAt === null);
+    if (open.length === 0) {
+      return { ok: false, error: "Only open tasks can be in the focus." };
+    }
+    const actions = new FocusActions(this.#context);
+    const focused = !actions.holds(open);
+    if (focused && !actions.mayAdd(open)) {
+      return { ok: false, error: FocusMarks.tooMuch };
+    }
+    return {
+      ok: true,
+      commands: actions.set(open, focused),
+      label: `${focused ? "Added" : "Removed"} ${BulkActions.countOf(open.length)} ${focused ? "to" : "from"} today’s focus`,
+    };
   }
 
   /** Move tasks to a project; sub-tasks go with their parents. */
@@ -140,6 +211,12 @@ export class BulkActions {
 
   /** Whether a date change is a repeat that would end before a task's date, which it cannot take. */
   static #endsTooSoon(task: Task, change: DateChange): boolean {
+    if (change.kind === "day") {
+      return BulkActions.endsBefore(task, change.date);
+    }
+    if (change.kind === "due") {
+      return BulkActions.endsBefore({ due: change.due }, change.due.date);
+    }
     return (
       change.kind === "repeat" &&
       change.rule !== null &&

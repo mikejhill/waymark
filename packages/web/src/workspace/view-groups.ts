@@ -10,6 +10,8 @@ import {
   type Task,
 } from "@waymark/core";
 import {
+  FocusMarks,
+  Planner,
   ReadingContexts,
   WorkspaceStates,
   type WorkspaceState,
@@ -106,16 +108,17 @@ export class ViewGroups {
       case "day":
         return ViewGroups.#byDay(tasks, today, DateFormats.textOf(this.#state));
       case "overdueToday":
-        return ViewGroups.#overdueAndToday(
-          tasks,
-          today,
-          DateFormats.textOf(this.#state),
-        );
+        return this.#todayGroups(tasks, today);
       case "project":
         return this.byProject(this.#projectsInOrder(), tasks);
       case "none":
         return [];
     }
+  }
+
+  /** The day a task stands on: what has no date is there for its deadline. */
+  static #dayOf({ due, deadline }: Task): string {
+    return due?.date ?? deadline ?? "";
   }
 
   /** Group dated tasks by day, overdue first. */
@@ -127,7 +130,7 @@ export class ViewGroups {
     const todayIso = Dates.format(today);
     const groups = new Map<string, Task[]>();
     for (const task of tasks) {
-      const date = task.due?.date ?? "";
+      const date = ViewGroups.#dayOf(task);
       const key = date < todayIso ? "overdue" : date;
       groups.set(key, [...(groups.get(key) ?? []), task]);
     }
@@ -142,38 +145,51 @@ export class ViewGroups {
             ? "Overdue"
             : dates.heading(Dates.parse(key), today),
         sectionId: null,
-        nodes: Views.flat(list),
+        nodes: Views.flat(list, "day"),
         ...(key === "overdue"
-          ? {}
+          ? { foldedAtFirst: true }
           : { drop: { kind: "date", date: key } as const }),
       }));
   }
 
-  /** Split Today's tasks into Overdue and Today. */
-  static #overdueAndToday(
-    tasks: readonly Task[],
-    today: PlainDate,
-    dates: DateText,
-  ): TaskGroup[] {
+  /** Today's tasks: what was chosen to focus on, then what is late, then the rest; in each the most urgent first. */
+  #todayGroups(tasks: readonly Task[], today: PlainDate): TaskGroup[] {
     const todayIso = Dates.format(today);
-    const overdue = tasks.filter(
-      (task) => (task.due?.date ?? todayIso) < todayIso,
+    const marks = new FocusMarks(this.#state, today);
+    const parts = Map.groupBy(tasks, (task) =>
+      marks.has(task)
+        ? "focus"
+        : Planner.dayOf(task) < todayIso
+          ? "overdue"
+          : "today",
     );
-    const rest = tasks.filter((task) => !overdue.includes(task));
+    const { focus = [], overdue = [] } = Object.fromEntries(parts);
     const groups: TaskGroup[] = [];
+    if (focus.length > 0) {
+      groups.push({
+        key: "focus",
+        title: "Focus",
+        sectionId: null,
+        nodes: Views.flat(focus, "urgent"),
+        drop: { kind: "focus" },
+      });
+    }
     if (overdue.length > 0) {
       groups.push({
         key: "overdue",
         title: "Overdue",
         sectionId: null,
-        nodes: Views.flat(overdue),
+        nodes: Views.flat(overdue, "urgent"),
       });
     }
     groups.push({
       key: "today",
-      title: overdue.length > 0 ? dates.heading(today, today) : null,
+      title:
+        groups.length > 0
+          ? DateFormats.textOf(this.#state).heading(today, today)
+          : null,
       sectionId: null,
-      nodes: Views.flat(rest),
+      nodes: Views.flat(parts.get("today") ?? [], "urgent"),
       drop: { kind: "date", date: todayIso },
     });
     return groups;

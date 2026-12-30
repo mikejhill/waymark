@@ -21,6 +21,8 @@ export interface QueryContext {
   readonly userId?: string | undefined;
   /** The names of people who share projects, by user id. */
   readonly people?: ReadonlyMap<string, string> | undefined;
+  /** The ids of the tasks the user chose to focus on today, for `focus`. */
+  readonly focus?: ReadonlySet<string> | undefined;
   /** The text of each task's comments, by task id, for `search:`. */
   readonly comments?: ReadonlyMap<string, string> | undefined;
 }
@@ -99,6 +101,11 @@ export class Terms {
     "mine",
     ({ assigneeId }, { userId }) =>
       (assigneeId ?? null) === null || assigneeId === userId,
+  );
+  /** Chosen by the user to focus on today. */
+  static readonly focus: Term = Terms.#term(
+    "focus",
+    ({ id }, { focus }) => focus?.has(id) === true,
   );
   /** Has a recurring due date. */
   static readonly recurring: Term = Terms.#term(

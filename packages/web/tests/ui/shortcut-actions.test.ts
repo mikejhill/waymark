@@ -249,6 +249,15 @@ describe("shortcuts on a task", () => {
     expect(screen.ws.task("One").priority).toBe(4);
   });
 
+  it("put it in the focus of today, and take it out", () => {
+    const screen = Screen.inbox(["One"]).select("One");
+    Keys.on(screen, "focus", "focus");
+    expect(screen.said).toStrictEqual([
+      "Added 1 task to today’s focus",
+      "Removed 1 task from today’s focus",
+    ]);
+  });
+
   it("change the open one when no other is meant", () => {
     const screen = Screen.inbox(["One"]);
     screen.controller.openTask(screen.ws.task("One").id);

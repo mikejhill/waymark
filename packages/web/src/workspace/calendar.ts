@@ -11,6 +11,7 @@ import {
   type Weekday,
 } from "@waymark/core";
 import {
+  FocusMarks,
   Planner,
   TaskActions,
   type ActionContext,
@@ -44,8 +45,12 @@ export interface CalendarDay {
   readonly blocks: readonly CalendarBlock[];
 }
 
-/** Tasks waiting for a day: overdue ones first, then undated ones. */
+/** Tasks beside the days: what Today is about wherever it is planned, overdue ones, then undated ones. */
 export interface CalendarTray {
+  /** What Today is to begin with. */
+  readonly focus: readonly Task[];
+  /** Planned for later, though the deadline is today; only Today says so. */
+  readonly dueNow: readonly Task[];
   readonly overdue: readonly Task[];
   readonly undated: readonly Task[];
 }
@@ -111,7 +116,8 @@ export class CalendarPages {
   static days(view: ResolvedView, dates: readonly PlainDate[]): CalendarDay[] {
     const byDate = new Map<string, Task[]>();
     for (const task of Arranger.tasksOf(view)) {
-      const date = task.due?.date;
+      // What has no date is there for its deadline.
+      const date = task.due?.date ?? task.deadline ?? undefined;
       if (date !== undefined) {
         byDate.set(date, [...(byDate.get(date) ?? []), task]);
       }
@@ -120,16 +126,25 @@ export class CalendarPages {
       const tasks = byDate.get(Dates.format(date)) ?? [];
       return {
         date,
-        allDay: TaskSorter.sort(
-          tasks.filter((task) => task.due?.time === null),
-          "smart",
+        allDay: CalendarPages.#inOrder(
+          tasks.filter((task) => (task.due?.time ?? null) === null),
+          view,
         ),
         blocks: CalendarPages.#layOut(tasks),
       };
     });
   }
 
-  /** Tasks to plan from. Today and Upcoming hold only dated tasks, so they offer every undated one. */
+  /** Tasks in the order of the view, as its list has them. */
+  static #inOrder(
+    tasks: readonly Task[],
+    { order = "smart", reversed = false }: ResolvedView,
+  ): Task[] {
+    const sorted = TaskSorter.sort(tasks, order);
+    return reversed ? sorted.reverse() : sorted;
+  }
+
+  /** Tasks to plan from. Today and Upcoming hold only tasks with a day, so they offer every undated one. */
   static tray(
     view: ResolvedView,
     ref: ViewRef,
@@ -149,14 +164,31 @@ export class CalendarPages {
             new Planner(state).isMine(task),
         )
       : open;
+    const isToday = ref.kind === "builtin" && ref.id === "today";
+    const marks = new FocusMarks(state, today);
+    const isFocus = (task: Task): boolean => isToday && marks.has(task);
+    const sorted = (
+      tasks: readonly Task[],
+      holds: (task: Task) => boolean,
+    ): Task[] => CalendarPages.#inOrder(tasks.filter(holds), view);
     return {
-      overdue: TaskSorter.sort(
-        open.filter((task) => task.due !== null && task.due.date < todayIso),
-        "smart",
+      focus: sorted(open, isFocus),
+      overdue: sorted(
+        open,
+        (task) => Planner.dayOf(task) < todayIso && !isFocus(task),
       ),
-      undated: TaskSorter.sort(
-        pool.filter((task) => task.due === null),
-        "smart",
+      dueNow: sorted(
+        open,
+        (task) =>
+          isToday &&
+          task.due !== null &&
+          task.due.date > todayIso &&
+          task.deadline === todayIso &&
+          !isFocus(task),
+      ),
+      undated: sorted(
+        pool,
+        (task) => task.due === null && task.deadline === null && !isFocus(task),
       ),
     };
   }

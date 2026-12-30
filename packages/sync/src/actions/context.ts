@@ -8,6 +8,7 @@ import {
 } from "@waymark/core";
 
 import { Access } from "../access.ts";
+import { FocusMarks } from "../focus.ts";
 import { AccountSettings } from "../settings.ts";
 import type { WorkspaceState } from "../state.ts";
 import { Lookup } from "./entities.ts";
@@ -63,6 +64,7 @@ export class ReadingContexts {
       projects: this.#state.project,
       sections: this.#state.section,
       teams: new Map([...this.#state.team.values()].map((t) => [t.id, t.name])),
+      focus: new FocusMarks(this.#state, this.localDate(now)).ids(),
       comments: this.#commentTextByTask(),
       userId: this.#state.userId,
       people: new Map(

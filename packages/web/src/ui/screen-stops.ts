@@ -46,7 +46,7 @@ export class ScreenStops {
       view,
       CalendarPages.dates(layout, anchor, weekStart),
     );
-    const { overdue, undated } = CalendarPages.tray(
+    const { focus, overdue, dueNow, undated } = CalendarPages.tray(
       view,
       viewRef,
       state,
@@ -56,7 +56,9 @@ export class ScreenStops {
       ...allDay,
       ...blocks.map(({ task }) => task),
     ]);
-    const tasks = [...new Set([...overdue, ...undated, ...planned])];
+    const tasks = [
+      ...new Set([...focus, ...overdue, ...dueNow, ...undated, ...planned]),
+    ];
     return [
       ...tasks.map((task): Stop => ({ kind: "task", task })),
       ...(lines.own ? [{ kind: "add", key: AddStops.own } as const] : []),

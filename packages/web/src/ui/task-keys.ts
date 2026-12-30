@@ -99,7 +99,10 @@ export class TaskKeys {
       return;
     }
     const task = this.#targets.forField();
-    if (task === undefined) {
+    // A review has a date field for its task, which keeps the time and the repeat.
+    const isReviewed =
+      document.activeElement?.closest(".review") instanceof Element;
+    if (task === undefined || (isReviewed && Reach.field(".review", field))) {
       return;
     }
     this.#openNow(task);
@@ -139,6 +142,13 @@ export class TaskKeys {
   /** Delete the task, or all that are selected. */
   delete(): void {
     this.#remove((actions, tasks) => actions.delete(tasks));
+  }
+
+  /** Put the task in the focus of today or take it out, or all that are selected. */
+  toggleFocus(): void {
+    this.#change(this.#targets.forField(), (actions, tasks) =>
+      actions.toggleFocus(tasks),
+    );
   }
 
   /** Give the task a priority, or all that are selected. */

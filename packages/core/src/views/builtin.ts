@@ -17,13 +17,13 @@ export const BUILTIN_VIEWS: readonly BuiltinView[] = [
   {
     id: "today",
     name: "Today",
-    query: "(today | overdue) & mine",
+    query: "(today | overdue | deadline before: tomorrow) & mine | focus",
     grouping: "overdueToday",
   },
   {
     id: "upcoming",
     name: "Upcoming",
-    query: "!no date & mine",
+    query: "(!no date | !no deadline) & mine",
     grouping: "day",
   },
   { id: "everything", name: "Everything", query: "all", grouping: "project" },

@@ -2,7 +2,7 @@
 
 import type { Comment, Task } from "@waymark/core";
 
-import type { Command } from "./commands.ts";
+import { Commands, type Command } from "./commands.ts";
 import type { WorkspaceState } from "./state.ts";
 
 /** Puts a user's name to what a command does. */
@@ -20,6 +20,9 @@ export class CommandSigner {
    * reacted. What the command itself says about that is never believed.
    */
   sign(command: Command): Command {
+    if (Commands.isOnTask(command)) {
+      return command;
+    }
     switch (command.type) {
       case "put":
         return this.#put(command);
@@ -30,9 +33,6 @@ export class CommandSigner {
       case "delete":
       case "restore":
       case "purge":
-      case "complete":
-      case "completeForever":
-      case "uncomplete":
         return command;
     }
   }

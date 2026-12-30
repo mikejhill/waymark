@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  QueryDates,
   QueryMatcher,
   QueryParser,
   QueryError,
@@ -50,6 +51,7 @@ class Queries {
 const context: QueryContext = {
   today: TODAY,
   zone: new TimeZone("UTC"),
+  focus: new Set(["undated"]),
   projects: new Map([
     ["inbox", Sample.project({ id: "inbox", name: "Inbox", isInbox: true })],
     ["home", Sample.project({ id: "home", name: "Home" })],
@@ -144,6 +146,8 @@ describe("evaluation", () => {
     ["(today | tomorrow) & !#Home", ["tomorrow"]],
     ["all", ["overdue", "today", "tomorrow", "later", "undated", "heading"]],
     ["view all & recurring", []],
+    ["focus", ["undated"]],
+    ["!focus & no date", ["heading"]],
   ])("%s matches %j", (query, expected) => {
     expect(Queries.ids(query)).toStrictEqual(expected);
   });
@@ -175,6 +179,27 @@ describe("evaluation", () => {
     expect(
       node !== undefined && QueryMatcher.matches(recurring, node, context),
     ).toBe(true);
+  });
+});
+
+describe("the order a query asks for", () => {
+  it.each([
+    ["today", "smart"],
+    ["p1 & (@a | !no date)", "smart"],
+    ["next 2 days", "smart"],
+    ["overdue", "smart"],
+    ["!no time", "smart"],
+    ["today | deadline before: friday", "smart"],
+    ["deadline before: friday", "deadline"],
+    ["!no deadline", "deadline"],
+    ["@bills & !#Home", "priority"],
+    ["focus | p1", "priority"],
+    ["created: today", "priority"],
+    ["@bills, today", "smart"],
+  ])("%s: %s", (query, order) => {
+    expect(
+      QueryDates.orderOf(QueryParser.parse(query, Sample.lineContext())),
+    ).toBe(order);
   });
 });
 
