@@ -1,11 +1,12 @@
 /** @file Catching up from the heading of what is late: another day for all of it, or a review of one after the other (P6). */
 
-import type { PlainDate, Task } from "@waymark/core";
+import { Dates, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -420,8 +421,14 @@ export function useOverdue(
   const here = Routes.hashOf(viewRef);
   // Another view starts without the review.
   const [openIn, setOpenIn] = useState<string | null>(null);
-  const today = new ReadingContexts(state).localDate(controller.context().now);
-  const late = { tasks: OverdueLists.in(view, state, today), state };
+  const { now } = controller.context();
+  const day = Dates.format(new ReadingContexts(state).localDate(now));
+  // Kept while the view is the same: a long one is drawn again each time the pointer moves on.
+  const tasks = useMemo(
+    () => OverdueLists.in(view, state, Dates.parse(day)),
+    [view, state, day],
+  );
+  const late = { tasks, state };
   const holds = ({ nodes }: TaskGroup): boolean =>
     nodes.some(({ task }) => late.tasks.includes(task));
   if (late.tasks.length === 0) {
