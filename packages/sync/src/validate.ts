@@ -10,6 +10,7 @@ import type {
 } from "@waymark/core";
 
 import { CommandError } from "./errors.ts";
+import { FocusMarks } from "./focus.ts";
 import type {
   Change,
   Entity,
@@ -55,6 +56,11 @@ export class Validator {
     },
     comment: (comment) => {
       this.#validateComment(comment);
+    },
+    setting: ({ id, value }) => {
+      if (id === "focus" && !FocusMarks.fits(value)) {
+        Validator.#fail("That is too much to focus on in one day.");
+      }
     },
     notification: (notification) => {
       this.#validateNotification(notification);

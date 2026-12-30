@@ -4,7 +4,9 @@ import type { PlainDate, Task } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  CommandRunner,
   FocusMarks,
+  Undoing,
   type Command,
   WorkspaceStates,
   type WorkspaceState,
@@ -178,17 +180,135 @@ describe("the focus of a day", () => {
       expect(marks.isSettled()).toBe(false);
     },
   );
+});
 
-  it("lets the oldest go rather than grow past what the server takes", () => {
-    const many = Array.from({ length: 400 }, (_, at) =>
-      Sample.task({ id: `task-with-a-long-id-${String(at)}` }),
+describe("undoing a choice of focus", () => {
+  const DAY = "2026-12-17";
+  const at = (hour: string, day = DAY): string => `${day}T${hour}:00:00.000Z`;
+  const choose = (value: string, when: string): Command =>
+    Sample.put({
+      kind: "setting",
+      value: {
+        id: "focus",
+        value,
+        createdAt: when,
+        updatedAt: when,
+        deletedAt: null,
+      },
+    });
+  /** The commands that undo a choice, much later, on the device it was made on. */
+  const undoOf = (before: WorkspaceState, command: Command): Command[] => {
+    const { state, changes } = CommandRunner.applyTo(before, command);
+    return Undoing.commandsFor(state, Undoing.stepsOf(before, changes), {
+      now: new Date("2026-12-19T12:00:00.000Z"),
+      newId: () => Sample.nextId(),
+    });
+  };
+  const chosen = Focused.with(Focused.one);
+  const earlier = chosen.replace(DAY, "2026-12-16");
+  const later = Focused.with(Focused.two).replace(DAY, "2026-12-18");
+  const kept = (
+    before: WorkspaceState,
+    commands: readonly Command[],
+  ): string | undefined =>
+    Sample.applyAll(before, commands).setting.get("focus")?.value;
+
+  it.each([
+    ["the first ever", Focused.having(null)],
+    ["the first of the day", Focused.having(earlier)],
+  ])("leaves the day open after %s", (_name, before) => {
+    const command = choose(chosen, at("08"));
+    const state = Sample.applyAll(before, [
+      command,
+      ...undoOf(before, command),
+    ]);
+    const marks = new FocusMarks(state, TODAY);
+    expect(marks.ids().size).toBe(0);
+    expect(marks.isSettled()).toBe(false);
+    const again = Focused.having(marks.valueWith([], true));
+    expect(new FocusMarks(again, TODAY).isSettled()).toBe(true);
+  });
+
+  it("brings back what was chosen before on the same day", () => {
+    const before = Focused.having(chosen);
+    const command = choose(Focused.with(Focused.two), at("08"));
+    expect(kept(before, [command, ...undoOf(before, command)])).toBe(chosen);
+  });
+
+  it.each([
+    ["the first ever", Focused.having(null)],
+    ["the first of the day", Focused.having(earlier)],
+    ["a second one of the day", Focused.having(Focused.with(Focused.two))],
+  ])("leaves a later day as another device set it, after %s", (_n, before) => {
+    const command = choose(chosen, at("08"));
+    const undo = undoOf(before, command);
+    expect(undo).toHaveLength(1);
+    const elsewhere = choose(later, at("07", "2026-12-18"));
+    expect(kept(before, [elsewhere, command, ...undo])).toBe(later);
+    expect(kept(before, [command, elsewhere, ...undo])).toBe(later);
+  });
+
+  it("does nothing once something else was chosen", () => {
+    const before = Focused.having(null);
+    const command = choose(chosen, at("08"));
+    const { state, changes } = CommandRunner.applyTo(before, command);
+    const since = Sample.applyAll(state, [choose(later, at("09"))]);
+    expect(
+      Undoing.commandsFor(since, Undoing.stepsOf(before, changes), {
+        now: new Date(at("10")),
+        newId: () => Sample.nextId(),
+      }),
+    ).toStrictEqual([]);
+  });
+});
+
+describe("the size of the focus", () => {
+  const many = (count: number, from = 0): Task[] =>
+    Array.from({ length: count }, (_, index) =>
+      Sample.task({
+        id: `0190b0b0-0000-7000-8000-${String(from + index).padStart(12, "0")}`,
+      }),
     );
-    const value = new FocusMarks(Focused.having(null, many), TODAY).valueWith(
-      many,
-      true,
+
+  it("refuses what is too much, and lets go of nothing", () => {
+    const first = many(190);
+    const state = Focused.having(null, [...first, ...many(10, 190)]);
+    const full = Sample.applyAll(state, [
+      Sample.put({
+        kind: "setting",
+        value: {
+          id: "focus",
+          value: new FocusMarks(state, TODAY).valueWith(first, true),
+          createdAt: T0,
+          updatedAt: T0,
+          deletedAt: null,
+        },
+      }),
+    ]);
+    const marks = new FocusMarks(full, TODAY);
+    expect(marks.ids().size).toBe(190);
+    expect(() =>
+      CommandRunner.applyTo(full, {
+        id: "u",
+        type: "update",
+        at: T0,
+        target: {
+          kind: "setting",
+          id: "focus",
+          changes: { value: marks.valueWith(many(10, 190), true) },
+        },
+      }),
+    ).toThrow("That is too much to focus on in one day.");
+  });
+
+  it("tells tasks apart whose ids start the same", () => {
+    const tasks = [Sample.task({ id: "job" }), Sample.task({ id: "job/sub" })];
+    const [job, sub] = tasks;
+    const marks = new FocusMarks(
+      Focused.having(Focused.with(...tasks.slice(1)), tasks),
+      TODAY,
     );
-    expect(value.length).toBeLessThanOrEqual(8000);
-    expect(value).toContain("task-with-a-long-id-399/");
-    expect(value).not.toContain("task-with-a-long-id-0/");
+    expect(tasks.map((task) => marks.has(task))).toStrictEqual([false, true]);
+    expect([job?.id, [...marks.ids()]]).toStrictEqual(["job", [sub?.id]]);
   });
 });

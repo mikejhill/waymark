@@ -3,7 +3,6 @@
 import { Dates, type Priority, type Task } from "@waymark/core";
 import {
   EntityActions,
-  FocusMarks,
   LabelNames,
   TaskActions,
   type ActionContext,
@@ -49,8 +48,10 @@ export class BulkActions {
 
   /** Whether a task's repeat ends before a day. */
   static endsBefore({ due }: Pick<Task, "due">, day: string): boolean {
-    const until = due?.recurrence?.until ?? null;
-    return until !== null && until < day;
+    const rule = due?.recurrence ?? null;
+    const until = rule?.until ?? null;
+    // With no date left, the repeat could not be written as text either.
+    return until !== null && rule !== null && !RepeatRules.everFalls(rule, day);
   }
 
   /** Give every task the same priority. */
@@ -95,6 +96,14 @@ export class BulkActions {
     );
   }
 
+  /** Whether any of some tasks has a next date to skip to. */
+  static maySkip(tasks: readonly Task[]): boolean {
+    return tasks.some(
+      (task) =>
+        task.completedAt === null && (task.due?.recurrence ?? null) !== null,
+    );
+  }
+
   /** Pass over the date of each open repeating task, without completing it. */
   skip(tasks: readonly Task[]): BulkResult {
     const skipped = tasks.flatMap((task) => {
@@ -127,9 +136,6 @@ export class BulkActions {
     }
     const actions = new FocusActions(this.#context);
     const focused = !actions.holds(open);
-    if (focused && !FocusMarks.fits(open)) {
-      return { ok: false, error: "That is too much to focus on in one day." };
-    }
     return {
       ok: true,
       commands: actions.set(open, focused),

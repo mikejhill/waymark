@@ -66,6 +66,7 @@ export class Completion {
     if (
       task.due === null ||
       task.completedAt !== null ||
+      task.deletedAt !== null ||
       Commands.occurrenceOf(task) !== occurrence
     ) {
       return;

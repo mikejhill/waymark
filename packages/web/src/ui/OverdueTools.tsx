@@ -10,6 +10,7 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import { flushSync } from "react-dom";
 
 import {
   BulkActions,
@@ -118,9 +119,15 @@ function OverdueTools(
 
 /** Tells whether a late task had its answer, even when a missed deadline leaves it late. */
 class Handled {
-  /** The date of a task as a review sees it. Another date, a completion, and a skip change it. */
-  static stampOf({ id, due, completionCount }: Task): string {
-    return `${id}/${due?.date ?? ""}/${String(completionCount)}`;
+  /** What a review asks about. Another day or time, a completion, a skip, and another deadline change it. */
+  static stampOf({ id, due, deadline, completionCount }: Task): string {
+    return JSON.stringify([
+      id,
+      due?.date,
+      due?.time,
+      deadline,
+      completionCount,
+    ]);
   }
 }
 
@@ -137,6 +144,11 @@ function Answers(props: {
   const stamp = Handled.stampOf(task);
   const first = useRef<HTMLButtonElement>(null);
   const isOpened = useRef(false);
+  // What the task was when a button was pressed. Another device may bring the next one before it is let go.
+  const pressed = useRef<string | null>(null);
+  const onPress = (): void => {
+    pressed.current = stamp;
+  };
   // A key pressed again does the same for the next task. The focus is moved only when the button that
   // had it is gone, and never away from something else, such as a line being typed.
   useEffect(() => {
@@ -167,7 +179,17 @@ function Answers(props: {
     </button>
   );
   return (
-    <div className="review-answers">
+    <div
+      className="review-answers"
+      onPointerDownCapture={onPress}
+      onKeyDownCapture={onPress}
+      onClickCapture={(event) => {
+        if (pressed.current !== null && pressed.current !== stamp) {
+          event.stopPropagation();
+        }
+        pressed.current = null;
+      }}
+    >
       {PutOffDays.from(controller.context()).map(({ name, change }, index) => (
         <button
           key={name}
@@ -187,6 +209,8 @@ function Answers(props: {
         className="small"
         label="Pick a Date"
         title="Pick a Date"
+        tip="Give it another day. Key: D"
+        field="due"
         wide
         free
       >
@@ -244,27 +268,24 @@ function useAtHand(late: readonly Task[]): {
   /** Leave the task as it is. */
   readonly onLeave: () => void;
 } {
-  // What had its answer, as it was then: undoing that brings it back.
+  // What was asked about each task. Once that has changed it had its answer, and undoing asks again.
+  const [asked, setAsked] = useState<ReadonlyMap<string, string>>(new Map());
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const [at, setAt] = useState<Task | null>(null);
-  const waiting = late.filter((each) => !left.has(Handled.stampOf(each)));
+  const [at, setAt] = useState<string | null>(null);
+  const waiting = late.filter(
+    (each) =>
+      !left.has(each.id) &&
+      (asked.get(each.id) ?? Handled.stampOf(each)) === Handled.stampOf(each),
+  );
   // The one at hand stays so while others come and go, or change places.
-  const same = waiting.find(({ id }) => id === at?.id);
-  const isAnswered =
-    at !== null &&
-    same !== undefined &&
-    Handled.stampOf(same) !== Handled.stampOf(at);
-  if (isAnswered) {
-    setLeft(new Set([...left, Handled.stampOf(same)]));
-    setAt(null);
-  }
-  const task = isAnswered ? undefined : (same ?? waiting[0]);
-  if (task !== undefined && task !== at) {
-    setAt(task);
+  const task = waiting.find(({ id }) => id === at) ?? waiting[0];
+  if (task !== undefined && task.id !== at) {
+    setAt(task.id);
+    setAsked(new Map([...asked, [task.id, Handled.stampOf(task)]]));
   }
   const onLeave = (): void => {
     if (task !== undefined) {
-      setLeft(new Set([...left, Handled.stampOf(task)]));
+      setLeft(new Set([...left, task.id]));
     }
   };
   return { task, waiting, onLeave };
@@ -287,6 +308,12 @@ function OverdueReview(
     <section
       className="review"
       aria-label="Review Overdue"
+      onKeyDownCapture={() => {
+        // The key is for this task, whatever the pointer has passed since.
+        flushSync(() => {
+          controller.aimAt(id);
+        });
+      }}
       onPointerEnter={() => {
         // The rows passed on the way here are not meant.
         if (!controller.marking()) {

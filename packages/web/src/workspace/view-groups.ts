@@ -145,12 +145,7 @@ export class ViewGroups {
             ? "Overdue"
             : dates.heading(Dates.parse(key), today),
         sectionId: null,
-        nodes: Views.flat(list).sort((a, b) =>
-          OrderKeys.compare(
-            ViewGroups.#dayOf(a.task),
-            ViewGroups.#dayOf(b.task),
-          ),
-        ),
+        nodes: Views.flat(list, "day"),
         ...(key === "overdue"
           ? { foldedAtFirst: true }
           : { drop: { kind: "date", date: key } as const }),

@@ -4,6 +4,7 @@ import { CommandRunner } from "./apply.ts";
 import type { Command, PutTarget } from "./commands.ts";
 import { Contents } from "./contents.ts";
 import { EntityDiff } from "./entity-diff.ts";
+import { FocusMarks } from "./focus.ts";
 import {
   ENTITY_KINDS,
   type Change,
@@ -62,7 +63,11 @@ export class Undoing {
       this.#unmove(step, mine);
     });
     done.forEach((step) => {
-      this.#unedit(step);
+      if (Undoing.#isFocus(step)) {
+        this.#unfocus(step);
+      } else {
+        this.#unedit(step);
+      }
     });
     done.forEach((step) => {
       this.#unmake(step);
@@ -115,7 +120,11 @@ export class Undoing {
    */
   #unmake({ kind, id, before, after }: Step): void {
     const current: Entity | undefined = this.#state[kind].get(id);
-    if (before !== undefined || current === undefined) {
+    if (
+      before !== undefined ||
+      current === undefined ||
+      Undoing.#isFocus({ kind, id })
+    ) {
       return;
     }
     if (Undoing.#plainKinds.has(kind)) {
@@ -166,6 +175,37 @@ export class Undoing {
     if (!new Contents(this.#state).holdsLive(kind, id, mine)) {
       this.#trash("delete", kind, id, at);
     }
+  }
+
+  /** Whether something is the focus of the day. */
+  static #isFocus({ kind, id }: Pick<Step, "kind" | "id">): boolean {
+    return kind === "setting" && id === "focus";
+  }
+
+  /**
+   * Take back a choice of what to focus on. It counts as made when the choice was, so that it does
+   * nothing to the focus of a later day that another device has chosen by then.
+   */
+  #unfocus({ id, before, after }: Step): void {
+    const current = this.#state.setting.get(id);
+    if (
+      after === null ||
+      !("value" in after) ||
+      current?.value !== after.value
+    ) {
+      return;
+    }
+    const old = before !== undefined && "value" in before ? before.value : null;
+    this.#add({
+      id: this.#id(),
+      type: "update",
+      at: after.updatedAt,
+      target: {
+        kind: "setting",
+        id,
+        changes: { value: FocusMarks.undone(old, after.value) },
+      },
+    });
   }
 
   /** Give fields their old values, except those that changed again since. */

@@ -17,7 +17,12 @@ import { RowSwipes } from "../../src/ui/row-swipes.ts";
 import { ScreenStops } from "../../src/ui/screen-stops.ts";
 import { ShownView } from "../../src/ui/shown-view.ts";
 import { TaskEntries } from "../../src/ui/task-entries.ts";
-import { ReadingContexts, TaskActions } from "../../src/workspace/index.ts";
+import {
+  FocusActions,
+  ViewResolver,
+  ReadingContexts,
+  TaskActions,
+} from "../../src/workspace/index.ts";
 import { FakeServer, ManualTimers, MemoryStorage, TestIds } from "../fakes.ts";
 import { ReactEvents } from "./react-events.ts";
 import { Screen } from "./screen.ts";
@@ -313,6 +318,29 @@ describe("ScreenStops", () => {
       expect(titles.toSorted()).toStrictEqual(["One", "Three", "Two"]);
     },
   );
+});
+
+describe("the calendar of Today", () => {
+  it("has the focus and the deadlines beside it for the keys too", () => {
+    const { ws } = Screen.inbox([
+      "Now today",
+      "Taxes dec 30 2026 {today}",
+      "Idea",
+    ]);
+    ws.run(new FocusActions(ws.context()).set([ws.task("Idea")], true));
+    const viewRef = { kind: "builtin", id: "today" } as const;
+    const stops = ScreenStops.of({
+      view: new ViewResolver(ws.state).resolve(viewRef, ws.now),
+      viewRef,
+      layout: "day",
+      state: ws.state,
+      now: ws.now,
+      anchor: new ReadingContexts(ws.state).localDate(ws.now),
+    });
+    expect(
+      stops.flatMap((stop) => (stop.kind === "task" ? [stop.task.title] : [])),
+    ).toStrictEqual(["Idea", "Taxes", "Now"]);
+  });
 });
 
 describe("ShownView", () => {

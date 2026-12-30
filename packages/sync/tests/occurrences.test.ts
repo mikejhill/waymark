@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   AccountSettings,
   Occurrences,
+  type Command,
   ReadingContexts,
   TaskActions,
   WorkspaceStates,
@@ -143,6 +144,20 @@ describe("skipping on two devices", () => {
       completionCount: 0,
     });
     expect(after("skip", "skip")?.due?.date).toBe("2026-12-17");
+  });
+
+  it("does not move a task that was deleted elsewhere", () => {
+    const deleted: Command = {
+      id: "d",
+      type: "delete",
+      at: NOON.toISOString(),
+      kind: "task",
+      entityId: task.id,
+    };
+    expect(
+      Sample.applyAll(start, [deleted, ...commands.skip]).task.get(task.id)?.due
+        ?.date,
+    ).toBe("2026-12-15");
   });
 
   it("does not move a completed or deleted task", () => {

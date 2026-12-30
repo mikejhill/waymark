@@ -76,11 +76,7 @@ function Changes(
             }}
           />
         ))}
-        {tasks.some(
-          (task) =>
-            task.completedAt === null &&
-            (task.due?.recurrence ?? null) !== null,
-        ) ? (
+        {BulkActions.maySkip(tasks) ? (
           <Item
             text="Skip to next date"
             onPress={() => {

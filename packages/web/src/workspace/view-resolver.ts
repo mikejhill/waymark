@@ -97,6 +97,7 @@ export class ViewResolver {
       error,
       groups,
       ...(id === "today" ? { order: "urgent" } : {}),
+      ...(id === "upcoming" ? { order: "day" } : {}),
       count: Views.countOf(groups),
       defaults,
       editableQuery: false,

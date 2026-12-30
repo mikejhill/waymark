@@ -232,7 +232,7 @@ export class Arranger {
     const rest = view.groups.filter((group) => !focus.includes(group));
     // Within a day the time comes first, except where the view puts what is urgent first.
     const order =
-      grouping === "date" && view.order !== "urgent"
+      grouping === "date" && !["urgent", "day"].includes(view.order ?? "")
         ? "smart"
         : (view.order ?? "smart");
     const isFolded = view.groups.some(

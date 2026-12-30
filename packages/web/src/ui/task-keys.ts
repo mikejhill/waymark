@@ -99,7 +99,10 @@ export class TaskKeys {
       return;
     }
     const task = this.#targets.forField();
-    if (task === undefined) {
+    // A review has a date field for its task, which keeps the time and the repeat.
+    const isReviewed =
+      document.activeElement?.closest(".review") instanceof Element;
+    if (task === undefined || (isReviewed && Reach.field(".review", field))) {
       return;
     }
     this.#openNow(task);

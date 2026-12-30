@@ -88,7 +88,7 @@ export class CommandRunner {
       id === "focus" &&
       value !== undefined &&
       current !== undefined &&
-      // An undo brings an earlier day back on purpose, and comes after.
+      // Made later, an earlier day is on purpose, as after travelling west.
       at < current.updatedAt &&
       FocusMarks.isEarlier(value, current.value)
     );

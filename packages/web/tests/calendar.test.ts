@@ -195,6 +195,13 @@ describe("the tray", () => {
     ]);
   });
 
+  it("puts the most urgent first on Today", () => {
+    const ws = Planned.having("Old dec 10 2026 p4", "Urgent dec 16 2026 p1");
+    expect(
+      Planned.trayOf(ws, { kind: "builtin", id: "today" }).overdue,
+    ).toStrictEqual(["Urgent", "Old"]);
+  });
+
   it("holds what Today is about but is planned for another day", () => {
     const ws = Planned.having("Now today", "Taxes dec 20 {today}", "Idea");
     ws.run(new FocusActions(ws.context()).set([ws.task("Idea")], true));

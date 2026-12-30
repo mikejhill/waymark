@@ -17,6 +17,8 @@ export class FocusMarks {
   static readonly schema = z.object({
     day: Schemas.isoDate,
     marks: z.array(z.string()),
+    /** Set once the first choice of the day is undone: nothing was chosen or turned down. */
+    open: z.optional(z.boolean()),
   });
 
   /** What each setting says, read once, as lists ask once a row. */
@@ -39,13 +41,18 @@ export class FocusMarks {
     return `${id}/${String(completionCount)}`;
   }
 
+  /** The id of the task a mark is for, which may have a slash in it too. */
+  static #idIn(mark: string): string {
+    return mark.slice(0, mark.lastIndexOf("/"));
+  }
+
   /** Whether a mark is for a task as it is now. One that does not repeat comes back when it is reopened. */
   static #isFor(mark: string, task: Task): boolean {
     if (task.deletedAt !== null) {
       return false;
     }
     return (task.due?.recurrence ?? null) === null
-      ? task.completedAt === null && mark.startsWith(`${task.id}/`)
+      ? task.completedAt === null && FocusMarks.#idIn(mark) === task.id
       : mark === FocusMarks.#markOf(task);
   }
 
@@ -57,13 +64,14 @@ export class FocusMarks {
   /** Whether a task was chosen for the day, and is still to be done. */
   has(task: Task): boolean {
     return (
-      this.#marks()?.some((mark) => FocusMarks.#isFor(mark, task)) === true
+      this.#kept()?.marks.some((mark) => FocusMarks.#isFor(mark, task)) === true
     );
   }
 
   /** Whether anything was chosen or turned down on the day, after which nothing is suggested. */
   isSettled(): boolean {
-    return this.#marks() !== null;
+    const kept = this.#kept();
+    return kept !== null && kept.open !== true;
   }
 
   /** Whether one value of the setting is for a day before another's. */
@@ -73,44 +81,48 @@ export class FocusMarks {
     return day !== undefined && other !== undefined && day < other;
   }
 
-  /** Whether some tasks can all be in the focus at once. */
-  static fits(tasks: readonly Task[]): boolean {
-    return (
-      JSON.stringify(tasks.map((task) => FocusMarks.#markOf(task))).length <
-      FocusMarks.#longest - 100
-    );
+  /** Whether a value of the setting is short enough to keep. */
+  static fits(value: string): boolean {
+    return value.length <= FocusMarks.#longest;
   }
 
-  /** The setting's value with tasks put in the focus or taken out; the oldest go when there are too many. */
+  /**
+   * The value that takes back a change. It is for the same day, so that it never puts an earlier
+   * day's focus in the place of a later one.
+   */
+  static undone(before: string | null, after: string): string {
+    const day = FocusMarks.#parse(after)?.day;
+    return before !== null && FocusMarks.#parse(before)?.day === day
+      ? before
+      : JSON.stringify({ day, marks: [], open: true });
+  }
+
+  /** The setting's value with tasks put in the focus or taken out. */
   valueWith(tasks: readonly Task[], focused: boolean): string {
     const changed = new Set(tasks.map(({ id }) => id));
     const kept = this.#tasks().filter(({ id }) => !changed.has(id));
     const marks = (focused ? [...kept, ...tasks] : kept).map((task) =>
       FocusMarks.#markOf(task),
     );
-    const write = (): string => JSON.stringify({ day: this.#day, marks });
-    while (write().length > FocusMarks.#longest) {
-      marks.shift();
-    }
-    return write();
+    return JSON.stringify({ day: this.#day, marks });
   }
 
   /** The chosen tasks that are still as they were, in the order they were chosen. */
   #tasks(): Task[] {
-    return (this.#marks() ?? []).flatMap((mark) => {
-      const task = this.#state.task.get(mark.slice(0, mark.lastIndexOf("/")));
+    return (this.#kept()?.marks ?? []).flatMap((mark) => {
+      const task = this.#state.task.get(FocusMarks.#idIn(mark));
       return task !== undefined && FocusMarks.#isFor(mark, task) ? [task] : [];
     });
   }
 
   /** What was kept for the day, or null when nothing was. */
-  #marks(): readonly string[] | null {
+  #kept(): FocusDay | null {
     const saved = this.#state.setting.get("focus");
     if (saved?.deletedAt !== null) {
       return null;
     }
     const kept = FocusMarks.#dayIn(saved);
-    return kept?.day === this.#day ? kept.marks : null;
+    return kept?.day === this.#day ? kept : null;
   }
 
   /** What a setting says; null when it cannot be read. */

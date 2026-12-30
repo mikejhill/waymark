@@ -184,6 +184,16 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             />
           )}
         </Menu>
+        {BulkActions.maySkip(marked) ? (
+          <Action
+            icon="skip"
+            label="Skip"
+            tip="Go on to the next date of what repeats, without completing it"
+            onPress={() => {
+              apply((context) => new BulkActions(context).skip(marked));
+            }}
+          />
+        ) : null}
         <Menu
           {...menu}
           icon="flag"

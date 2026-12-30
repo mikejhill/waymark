@@ -162,6 +162,15 @@ describe("rescheduling late tasks", () => {
     ).toBe("The repeat would end before the date of 1 task.");
   });
 
+  it("leaves a repeat that has no date left from the day on", () => {
+    const ws = Behind.with(
+      "Bill every monday 9am starting dec 7 2026 until dec 18 2026",
+    );
+    expect(
+      new OverdueActions(ws.context()).reschedule(Behind.tasks(ws), TOMORROW),
+    ).toMatchObject({ ok: false });
+  });
+
   it("keeps the time and repeat of one task, unless others are typed", () => {
     const plan = (phrase: string): Task => {
       const ws = Behind.with("Water every day 9am");
@@ -473,18 +482,6 @@ describe("the focus of the day", () => {
     expect(keys).toStrictEqual(["overdue", "today"]);
   });
 
-  it("refuses more than one day can hold", () => {
-    const ws = Behind.with("One");
-    const many = Array.from({ length: 300 }, (_, at) => ({
-      ...ws.task("One"),
-      id: `task-with-a-long-id-${String(at)}`,
-    }));
-    expect(new BulkActions(ws.context()).toggleFocus(many)).toStrictEqual({
-      ok: false,
-      error: "That is too much to focus on in one day.",
-    });
-  });
-
   it("can hold what was given to someone else", () => {
     const ws = Workspaces.team();
     const titles = (): string[] =>
@@ -533,6 +530,23 @@ describe("other groupings", () => {
       Behind.arranged(ws, id, "date").groups[0]?.foldedAtFirst;
     expect([late("upcoming"), late("today")]).toStrictEqual([true, undefined]);
   });
+
+  it.each(["date", "none"] as const)(
+    "keep the day order of Upcoming when it is grouped by %s",
+    (grouping) => {
+      const ws = Behind.with(
+        "Near dec 16 2026",
+        "Far {dec 1 2026}",
+        "Ahead dec 29 2026",
+        "Soon {dec 20 2026}",
+      );
+      expect(
+        Behind.arranged(ws, "upcoming", grouping).groups.flatMap(({ nodes }) =>
+          nodes.map(({ task }) => task.title),
+        ),
+      ).toStrictEqual(["Far", "Near", "Soon", "Ahead"]);
+    },
+  );
 
   it("put the longest late first in Upcoming, by date or deadline", () => {
     const ws = Behind.with(

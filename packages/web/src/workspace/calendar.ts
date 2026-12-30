@@ -128,7 +128,7 @@ export class CalendarPages {
         date,
         allDay: TaskSorter.sort(
           tasks.filter((task) => (task.due?.time ?? null) === null),
-          "smart",
+          view.order ?? "smart",
         ),
         blocks: CalendarPages.#layOut(tasks),
       };
@@ -161,7 +161,7 @@ export class CalendarPages {
     const sorted = (
       tasks: readonly Task[],
       holds: (task: Task) => boolean,
-    ): Task[] => TaskSorter.sort(tasks.filter(holds), "smart");
+    ): Task[] => TaskSorter.sort(tasks.filter(holds), view.order ?? "smart");
     return {
       focus: sorted(open, isFocus),
       overdue: sorted(

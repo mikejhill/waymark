@@ -6373,7 +6373,7 @@ test("UX-139 everything late gets another day at once, but for missed deadlines"
   await expect(page.locator(".overdue-bar")).toHaveCount(0);
 });
 
-test("UX-140 a review goes through what is late one by one, by keys or by touch", async ({
+test("UX-140 a review goes through what is late, by keys or by touch", async ({
   page,
   browser,
 }) => {
@@ -6413,9 +6413,7 @@ test("UX-140 a review goes through what is late one by one, by keys or by touch"
   await close();
 });
 
-test("UX-140 the keys and the date typed in a review are for its task", async ({
-  page,
-}) => {
+test("UX-140 a review's keys are for its task", async ({ page }) => {
   const rows = await Late.only(
     page,
     `Coil the ropes ${Late.ago(5)} p4`,
@@ -6440,6 +6438,7 @@ test("UX-140 the keys and the date typed in a review are for its task", async ({
   await expect(row("Coil the ropes")).toHaveCount(1);
   await expect(row("Wind the clock")).toHaveCount(1);
   await expect(review).toContainText("Coil the ropes");
+  await expect(review).toContainText("the last one");
 
   // An open date field goes with the task it is for.
   await review.getByRole("button", { name: "Pick a Date" }).click();
@@ -6460,6 +6459,68 @@ test("UX-140 the keys and the date typed in a review are for its task", async ({
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(row("Coil the ropes")).toHaveCount(0);
   await expect(page.locator(".review .menu-card")).toHaveCount(0);
+});
+
+test("UX-140 a review asks about each task once", async ({ page }) => {
+  const rows = await Late.only(
+    page,
+    `Patch the dinghy ${Late.ago(4)} {${Late.ago(2)}}`,
+    "Splice the line yesterday p1",
+    `Wind the horn every day 9am starting ${Late.ago(3)} p2`,
+    `Rig the mast ${Late.ago(6)} p3`,
+    "Stow the gear yesterday p4",
+  );
+  const row = (title: string): Locator => rows.filter({ hasText: title });
+  const review = page.getByRole("region", { name: "Review Overdue" });
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  // Without its deadline the task is still late, but it had its answer.
+  await expect(review).toContainText("Patch the dinghy");
+  await review.getByRole("button", { name: "Remove Deadline" }).click();
+  await expect(review).toContainText("Splice the line");
+  await expect(review).toContainText("4 to go");
+
+  // The pointer passes another task before the key.
+  await row("Stow the gear").hover();
+  await page.keyboard.press("Delete");
+  await expect(row("Splice the line")).toHaveCount(0);
+  await expect(row("Stow the gear")).toHaveCount(1);
+
+  // The key for the date opens the review's own field, which keeps the time and the repeat.
+  await expect(review).toContainText("Wind the horn");
+  await page.keyboard.press("d");
+  await expect(page.locator(".panel")).toHaveCount(0);
+  await page.keyboard.type("tomorrow");
+  await page.keyboard.press("Enter");
+  await expect(review).toContainText("Rig the mast");
+
+  // Another device completes the task while a button is held down: letting go is not for the next one.
+  const remove = review.getByRole("button", { name: "Delete" });
+  await remove.hover();
+  await page.mouse.down();
+  const other = await page.context().newPage();
+  await other.goto("/#/today");
+  const same = other.locator("li.task", { hasText: "Rig the mast" });
+  await same.getByRole("checkbox").click();
+  await expect(same).toHaveCount(0);
+  await Steps.synced(other);
+  await other.close();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(review).toContainText("Stow the gear");
+  await remove.hover();
+  await page.mouse.up();
+  await review.getByRole("button", { name: "Leave" }).click();
+  await expect(review).toContainText("You have been through all of them.");
+  await expect(row("Stow the gear")).toHaveCount(1);
+
+  await Late.open(page, "upcoming");
+  const wound = Late.group(page, "Tomorrow ·").locator("li.task", {
+    hasText: "Wind the horn",
+  });
+  await expect(wound).toContainText("9am");
+  await wound.click({ button: "right" });
+  await expect(
+    page.getByText("Skip to next date", { exact: true }),
+  ).toBeVisible();
 });
 
 test("UX-141 a repeating task skips to its next date without being completed", async ({
@@ -6483,6 +6544,33 @@ test("UX-141 a repeating task skips to its next date without being completed", a
       hasText: "Pump the bilge",
     }),
   ).toHaveCount(1);
+});
+
+test("UX-141 several repeating tasks skip together by touch", async ({
+  page,
+  browser,
+}) => {
+  await Late.only(
+    page,
+    "Pump the tank every day",
+    "Check the lamps every day",
+    "Call the pilot today",
+  );
+  await Steps.synced(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  const rows = await Late.open(phone, "today");
+  const bar = phone.locator(".bulk-bar");
+  await Finger.hold(phone, rows.filter({ hasText: "Call the pilot" }));
+  await expect(bar.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  await rows.filter({ hasText: "Pump the tank" }).locator(".task-body").tap();
+  await rows.filter({ hasText: "Check the lamps" }).locator(".task-body").tap();
+  await bar.getByRole("button", { name: "Skip" }).tap();
+  await expect(rows).toHaveCount(1);
+  await expect(phone.locator(".toast")).toContainText("2 tasks");
+  await phone.locator(".toast").getByRole("button", { name: "Undo" }).tap();
+  await expect(rows).toHaveCount(3);
+  await Steps.synced(phone);
+  await close();
 });
 
 test("UX-142 what to focus on today stands first, by key, menu, or finger, and is offered", async ({

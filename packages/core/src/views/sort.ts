@@ -7,6 +7,8 @@ import { OrderKeys } from "../ordering/index.ts";
 export type SortMode =
   | "manual"
   | "smart"
+  /** As smart does, but what has no date stands on its deadline. */
+  | "day"
   /** What to do first: by priority, then the nearest deadline, then the date. */
   | "urgent"
   | "priority"
@@ -25,6 +27,17 @@ export class TaskSorter {
       (a, b) => TaskSorter.#compareDue(a, b),
       (a, b) => a.priority - b.priority,
       (a, b) => TaskSorter.#compareDeadline(a, b),
+      (a, b) => OrderKeys.compare(a.order, b.order),
+      (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
+    ],
+    day: [
+      (a, b) =>
+        OrderKeys.compare(
+          a.due?.date ?? a.deadline ?? "~",
+          b.due?.date ?? b.deadline ?? "~",
+        ),
+      (a, b) => TaskSorter.#compareDue(a, b),
+      (a, b) => a.priority - b.priority,
       (a, b) => OrderKeys.compare(a.order, b.order),
       (a, b) => OrderKeys.compare(a.createdAt, b.createdAt),
     ],

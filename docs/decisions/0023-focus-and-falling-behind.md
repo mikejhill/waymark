@@ -39,6 +39,10 @@ When two devices change the focus of one day while offline, the change that arri
 change made on an earlier day never replaces the focus of a later one. A skip names the date it
 passes over, so it does nothing when that date was completed or skipped elsewhere.
 
+Undoing a choice of focus counts as made when the choice was, and stays on its day. So a device that
+undoes yesterday's choice late changes nothing about today. The focus holds about 190 tasks; one more
+is refused, and nothing is let go of to make room.
+
 A task given to someone else shows on Today while it is in your focus, because you chose it. The
 daily plan leaves it out. An import does not take the focus of another account. `focus` works in
 filters.
