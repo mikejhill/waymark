@@ -15,6 +15,8 @@ export interface DailyPlan {
 
 /** Picks the tasks for a day. */
 export class Planner {
+  /** After every date. */
+  static readonly never = "~";
   readonly #state: WorkspaceState;
 
   constructor(state: WorkspaceState) {
@@ -43,7 +45,7 @@ export class Planner {
     const days = [due?.date, deadline].filter(
       (day) => day !== undefined && day !== null,
     );
-    return days.sort((a, b) => OrderKeys.compare(a, b))[0] ?? "~";
+    return days.sort((a, b) => OrderKeys.compare(a, b))[0] ?? Planner.never;
   }
 
   /** The plan for the day that `now` falls on. */

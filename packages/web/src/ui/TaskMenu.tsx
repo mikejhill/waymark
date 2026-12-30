@@ -76,7 +76,11 @@ function Changes(
             }}
           />
         ))}
-        {tasks.some((task) => (task.due?.recurrence ?? null) !== null) ? (
+        {tasks.some(
+          (task) =>
+            task.completedAt === null &&
+            (task.due?.recurrence ?? null) !== null,
+        ) ? (
           <Item
             text="Skip to next date"
             onPress={() => {
@@ -241,7 +245,9 @@ function LiveItems(props: TaskMenuProps): ReactElement {
         <div className="menu-part">
           <Item
             text={
-              new FocusActions(controller.context()).holds(tasks)
+              new FocusActions(controller.context()).holds(
+                tasks.filter((task) => task.completedAt === null),
+              )
                 ? "Remove from today’s focus"
                 : "Focus on it today"
             }

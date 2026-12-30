@@ -6,13 +6,11 @@ import {
   Recurrence,
   TimeOfDay,
   type Due,
+  ValidationError,
   type RecurrenceRule,
-  type Task,
 } from "@waymark/core";
 
 import { MAX_DUE_TEXT } from "./schemas.ts";
-import { AccountSettings } from "./settings.ts";
-import type { WorkspaceState } from "./state.ts";
 
 /** The moment a repeating task moves on from. */
 type From = Parameters<Recurrence["advance"]>[2];
@@ -42,25 +40,37 @@ export class Occurrences {
 
   /**
    * The due of a repeating task once its date is passed over, without completing it. One that was
-   * missed goes to the first date from today on, so that today's is not skipped as well.
-   * @returns Null when the task does not repeat, or not again.
+   * missed goes to the first date from today on, so that today's is not skipped as well. One that
+   * lies ahead goes on from there, and never back.
+   * @returns Null when it does not repeat, or not again.
    */
-  static skipping(task: Task, state: WorkspaceState, now: Date): Due | null {
-    const { due } = task;
-    const rule = due?.recurrence ?? null;
-    if (due === null || rule === null) {
+  static skipping(due: Due, { today, at, zone }: From): Due | null {
+    const rule = due.recurrence;
+    if (rule === null) {
       return null;
     }
-    const zone = new AccountSettings(state).timeZone();
-    const today = zone.local(now.getTime()).date;
+    const date = Dates.parse(due.date);
+    const isAhead = Dates.compare(date, today) > 0;
     const isMissed =
       rule.basis === "schedule" &&
       rule.frequency !== "hour" &&
-      due.date < Dates.format(today);
-    return Occurrences.after(due, rule, {
-      today: isMissed ? Dates.addDays(today, -1) : today,
-      at: now.getTime(),
-      zone,
-    });
+      Dates.compare(date, today) < 0;
+    const time = due.time === null ? 0 : TimeOfDay.parse(due.time);
+    try {
+      return Occurrences.after(due, rule, {
+        today: isMissed ? Dates.addDays(today, -1) : isAhead ? date : today,
+        at:
+          rule.basis === "completion"
+            ? Math.max(at, zone.instant(date, time))
+            : at,
+        zone,
+      });
+    } catch (error: unknown) {
+      // Past the last year there is, no date comes next.
+      if (error instanceof ValidationError) {
+        return null;
+      }
+      throw error;
+    }
   }
 }

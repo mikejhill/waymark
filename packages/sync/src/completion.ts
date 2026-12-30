@@ -59,6 +59,31 @@ export class Completion {
     this.#advanceRecurring(task, at, today);
   }
 
+  /** Apply `skip`. */
+  skip(command: Extract<Command, { type: "skip" }>): void {
+    const { taskId, at, today, occurrence } = command;
+    const task = this.#draft.require("task", taskId);
+    if (
+      task.due === null ||
+      task.completedAt !== null ||
+      Commands.occurrenceOf(task) !== occurrence
+    ) {
+      return;
+    }
+    const due = Occurrences.skipping(task.due, {
+      today: Dates.parse(today),
+      at: Date.parse(at),
+      zone: new AccountSettings(this.#draft.state).timeZone(),
+    });
+    if (due !== null) {
+      this.#draft.set({
+        kind: "task",
+        id: taskId,
+        entity: { ...task, due, updatedAt: at },
+      });
+    }
+  }
+
   /** Apply `uncomplete`, reopening completed ancestors so the task is visible again. */
   uncomplete(taskId: string, at: string): void {
     let task: Task | undefined = this.#draft.require("task", taskId);

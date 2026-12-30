@@ -3,10 +3,17 @@
 import { ValidationError } from "@waymark/core";
 
 import { Changes } from "./changes.ts";
-import { type Command, type PutTarget, type UpdateTarget } from "./commands.ts";
+import {
+  Commands,
+  type Command,
+  type PutTarget,
+  type TaskCommand,
+  type UpdateTarget,
+} from "./commands.ts";
 import { Completion } from "./completion.ts";
 import { Draft } from "./draft.ts";
 import { CommandError } from "./errors.ts";
+import { FocusMarks } from "./focus.ts";
 import { Settling } from "./settling.ts";
 import {
   WorkspaceStates,
@@ -71,8 +78,30 @@ export class CommandRunner {
     ) as Partial<T>;
   }
 
+  /** Whether a setting is the focus of a day gone by, kept while offline and sent after a later day's. */
+  #isPastFocus(
+    { id, value }: { readonly id: string; readonly value?: string | undefined },
+    at: string,
+  ): boolean {
+    const current = this.#draft.state.setting.get("focus");
+    return (
+      id === "focus" &&
+      value !== undefined &&
+      current !== undefined &&
+      // An undo brings an earlier day back on purpose, and comes after.
+      at < current.updatedAt &&
+      FocusMarks.isEarlier(value, current.value)
+    );
+  }
+
   /** Apply `put`. */
   #put(target: PutTarget): void {
+    if (
+      target.kind === "setting" &&
+      this.#isPastFocus(target.value, target.value.updatedAt)
+    ) {
+      return;
+    }
     this.#draft.set(Changes.of(target.kind, target.value.id, target.value));
   }
 
@@ -88,6 +117,12 @@ export class CommandRunner {
   /** Apply `update`. */
   #update(target: UpdateTarget, at: string): void {
     const current = this.#draft.require(target.kind, target.id);
+    if (
+      target.kind === "setting" &&
+      this.#isPastFocus({ id: target.id, value: target.changes.value }, at)
+    ) {
+      return;
+    }
     this.#draft.set(
       Changes.of(
         target.kind,
@@ -99,6 +134,10 @@ export class CommandRunner {
 
   /** Run the command against a draft. */
   #run(command: Command): void {
+    if (Commands.isOnTask(command)) {
+      this.#runOnTask(command);
+      return;
+    }
     switch (command.type) {
       case "put":
         this.#put(command.target);
@@ -115,8 +154,20 @@ export class CommandRunner {
       case "purge":
         this.#trash.purge(command.kind, command.entityId);
         return;
+      case "react":
+        this.#react(command);
+        return;
+    }
+  }
+
+  /** Run a command that completes, reopens, or moves on a task. */
+  #runOnTask(command: TaskCommand): void {
+    switch (command.type) {
       case "complete":
         this.#completion.complete(command);
+        return;
+      case "skip":
+        this.#completion.skip(command);
         return;
       case "completeForever":
         this.#completion.completeTree(
@@ -126,9 +177,6 @@ export class CommandRunner {
         return;
       case "uncomplete":
         this.#completion.uncomplete(command.taskId, command.at);
-        return;
-      case "react":
-        this.#react(command);
         return;
     }
   }

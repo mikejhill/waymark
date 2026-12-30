@@ -3,8 +3,8 @@
 import { Dates, type Priority, type Task } from "@waymark/core";
 import {
   EntityActions,
+  FocusMarks,
   LabelNames,
-  Occurrences,
   TaskActions,
   type ActionContext,
   type Command,
@@ -45,6 +45,12 @@ export class BulkActions {
       "Completed",
       open.length,
     );
+  }
+
+  /** Whether a task's repeat ends before a day. */
+  static endsBefore({ due }: Pick<Task, "due">, day: string): boolean {
+    const until = due?.recurrence?.until ?? null;
+    return until !== null && until < day;
   }
 
   /** Give every task the same priority. */
@@ -89,30 +95,28 @@ export class BulkActions {
     );
   }
 
-  /** Pass over the date of each repeating task, without completing it. */
+  /** Pass over the date of each open repeating task, without completing it. */
   skip(tasks: readonly Task[]): BulkResult {
-    const { state, now } = this.#context;
-    const next = tasks.flatMap((task) => {
-      const due = Occurrences.skipping(task, state, now);
-      return due === null ? [] : [{ task, due }];
+    const skipped = tasks.flatMap((task) => {
+      const commands = new TaskActions(this.#context).skip(task);
+      return commands.length === 0 ? [] : [{ task, commands }];
     });
+    if (skipped.length === 0) {
+      return { ok: false, error: "There is no next date to skip to." };
+    }
     // What is passed over is not for today.
     const focus = new FocusActions(this.#context);
-    const leaving = next.flatMap(({ task }) =>
+    const leaving = skipped.flatMap(({ task }) =>
       focus.holds([task]) ? [task] : [],
     );
-    return next.length === 0
-      ? { ok: false, error: "There is no next date to skip to." }
-      : BulkActions.#done(
-          [
-            ...next.flatMap(({ task, due }) =>
-              new TaskActions(this.#context).update(task, { due }),
-            ),
-            ...(leaving.length === 0 ? [] : focus.set(leaving, false)),
-          ],
-          "Skipped to the next date of",
-          next.length,
-        );
+    return BulkActions.#done(
+      [
+        ...skipped.flatMap(({ commands }) => commands),
+        ...(leaving.length === 0 ? [] : focus.set(leaving, false)),
+      ],
+      "Skipped to the next date of",
+      skipped.length,
+    );
   }
 
   /** Put every task in the focus of today, or take them all out when they are in it. */
@@ -123,6 +127,9 @@ export class BulkActions {
     }
     const actions = new FocusActions(this.#context);
     const focused = !actions.holds(open);
+    if (focused && !FocusMarks.fits(open)) {
+      return { ok: false, error: "That is too much to focus on in one day." };
+    }
     return {
       ok: true,
       commands: actions.set(open, focused),
@@ -194,6 +201,12 @@ export class BulkActions {
 
   /** Whether a date change is a repeat that would end before a task's date, which it cannot take. */
   static #endsTooSoon(task: Task, change: DateChange): boolean {
+    if (change.kind === "day") {
+      return BulkActions.endsBefore(task, change.date);
+    }
+    if (change.kind === "due") {
+      return BulkActions.endsBefore({ due: change.due }, change.due.date);
+    }
     return (
       change.kind === "repeat" &&
       change.rule !== null &&

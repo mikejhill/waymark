@@ -197,6 +197,8 @@ export interface Controller extends Services {
   readonly navigate: (ref: ViewRef) => void;
   readonly openTask: (taskId: string | null) => void;
   readonly selectTask: (taskId: string | null) => void;
+  /** Select a task for the keys, whatever the pointer was on or was marked before. */
+  readonly aimAt: (taskId: string | null) => void;
   /** Add a task to the bulk marks, or take it out. */
   readonly toggleMark: (taskId: string) => void;
   /** Whether any task is marked, so that a tap of a finger marks another. */

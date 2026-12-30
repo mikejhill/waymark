@@ -20,11 +20,13 @@ import {
   OverdueActions,
   OverdueLists,
   ReadingContexts,
+  SettingActions,
   TaskActions,
   TaskLineActions,
   ViewResolver,
   type BulkResult,
   type DateChange,
+  type DisplayOptions,
   type ResolvedView,
   type TaskGroup,
 } from "../src/workspace/index.ts";
@@ -83,6 +85,22 @@ class Behind {
     return group;
   }
 
+  /** A view in one of the groupings of the Display menu. */
+  static arranged(
+    ws: Workspace,
+    id: "today" | "upcoming",
+    grouping: DisplayOptions["grouping"],
+  ): ResolvedView {
+    return new Arranger({
+      state: ws.state,
+      today: new ReadingContexts(ws.state).localDate(ws.now),
+    }).arrange(
+      new ViewResolver(ws.state).resolve({ kind: "builtin", id }, ws.now),
+      { ...DEFAULT_DISPLAY, grouping },
+      [],
+    );
+  }
+
   /** What is suggested to focus on. */
   static suggested(ws: Workspace): string[] {
     return new FocusLists(ws.state, ws.now)
@@ -117,10 +135,67 @@ describe("rescheduling late tasks", () => {
       ws,
       new OverdueActions(ws.context()).reschedule(Behind.tasks(ws), TOMORROW),
     );
-    expect(label).toBe("Rescheduled 1 task; left 2 with an earlier deadline");
+    expect(label).toBe(
+      "Rescheduled 1 task; left 2 whose deadline or repeat ends first",
+    );
     expect(ws.task("Fine").due?.date).toBe("2026-12-18");
     expect(ws.task("Missed").due?.date).toBe("2026-12-16");
     expect(ws.task("Tight").due?.date).toBe("2026-12-16");
+  });
+
+  it("leaves a repeat that ends before the day", () => {
+    const ws = Behind.with(
+      "Fine yesterday",
+      "Ends every day from dec 10 2026 until dec 16 2026",
+    );
+    const before = ws.task("Ends").due;
+    const [ends] = [ws.task("Ends")];
+    expect(
+      Behind.apply(
+        ws,
+        new OverdueActions(ws.context()).reschedule(Behind.tasks(ws), TOMORROW),
+      ),
+    ).toBe("Rescheduled 1 task; left 1 whose deadline or repeat ends first");
+    expect(ws.task("Ends").due).toStrictEqual(before);
+    expect(
+      Behind.apply(ws, new OverdueActions(ws.context()).plan(ends, TOMORROW)),
+    ).toBe("The repeat would end before the date of 1 task.");
+  });
+
+  it("keeps the time and repeat of one task, unless others are typed", () => {
+    const plan = (phrase: string): Task => {
+      const ws = Behind.with("Water every day 9am");
+      const { due } = ws.draft(`x ${phrase}`);
+      assert.ok(due !== null, `${phrase} is no date`);
+      Behind.apply(
+        ws,
+        new OverdueActions(ws.context()).plan(ws.task("Water"), {
+          kind: "due",
+          due,
+        }),
+      );
+      return ws.task("Water");
+    };
+    expect(plan("tomorrow").due).toMatchObject({
+      date: "2026-12-18",
+      time: "09:00",
+      recurrence: { frequency: "day" },
+    });
+    expect(plan("tomorrow 3pm").due?.time).toBe("15:00");
+    expect(plan("every week").due?.recurrence?.frequency).toBe("week");
+  });
+
+  it("finds what is late in any grouping, but for the focus of the day", () => {
+    const ws = Behind.with("Late yesterday", "Chosen yesterday", "Now today");
+    ws.run(new FocusActions(ws.context()).set([ws.task("Chosen")], true));
+    for (const grouping of ["default", "none", "priority"] as const) {
+      const late = OverdueLists.in(
+        Behind.arranged(ws, "today", grouping),
+        ws.state,
+        { year: 2026, month: 12, day: 17 },
+      );
+      expect(late.map(({ title }) => title)).toStrictEqual(["Late"]);
+    }
   });
 
   it("takes a typed date with its time", () => {
@@ -151,10 +226,10 @@ describe("rescheduling late tasks", () => {
         ws,
         actions.reschedule(one === undefined ? [] : [one], TOMORROW),
       ),
-    ).toBe("Its deadline comes first. Use Review.");
+    ).toBe("Its deadline or repeat ends first. Use Review.");
     expect(
       Behind.apply(ws, actions.reschedule(Behind.tasks(ws), TOMORROW)),
-    ).toBe("Their deadlines come first. Use Review.");
+    ).toBe("Their deadlines or repeats end first. Use Review.");
     expect(
       Behind.apply(ws, actions.reschedule(Behind.tasks(ws), { kind: "none" })),
     ).toBe("Pick a day.");
@@ -366,25 +441,110 @@ describe("the focus of the day", () => {
   ] as const)("stays first when Today is grouped by %s", (grouping, titles) => {
     const ws = Behind.with("Low today", "Late yesterday p1");
     ws.run(new FocusActions(ws.context()).set([ws.task("Low")], true));
-    const view = new Arranger({
-      state: ws.state,
-      today: new ReadingContexts(ws.state).localDate(ws.now),
-    }).arrange(
-      new ViewResolver(ws.state).resolve(
-        { kind: "builtin", id: "today" },
-        ws.now,
-      ),
-      { ...DEFAULT_DISPLAY, grouping },
-      [],
-    );
+    const view = Behind.arranged(ws, "today", grouping);
     expect(view.groups.map(({ title }) => title)).toStrictEqual(titles);
   });
 
-  it("is the user's day, wherever they are", () => {
+  it("ends at midnight where the account is, and not where the device is", () => {
+    // Half past eleven in the evening of the 17th in Honolulu, and half an hour later.
+    const evening = new Workspace(new Date("2026-12-18T09:30:00.000Z"));
+    evening.run(
+      new SettingActions(evening.context()).set("timeZone", "Pacific/Honolulu"),
+    );
+    evening.run(
+      new TaskLineActions(evening.context()).add(
+        evening.draft("One today p1"),
+        Workspaces.noDefaults,
+      ),
+    );
+    expect(evening.task("One").due?.date).toBe("2026-12-17");
+    expect(Behind.suggested(evening)).toStrictEqual(["One"]);
+    evening.run(
+      new FocusActions(evening.context()).set([evening.task("One")], true),
+    );
+    expect(evening.state.setting.get("focus")?.value).toContain('"2026-12-17"');
+    const night = new Date("2026-12-18T10:30:00.000Z");
+    const focus = (now: Date): number | undefined =>
+      new ReadingContexts(evening.state).forQuery(now).focus?.size;
+    expect([focus(evening.now), focus(night)]).toStrictEqual([1, 0]);
+    const keys = new ViewResolver(evening.state)
+      .resolve({ kind: "builtin", id: "today" }, night)
+      .groups.map(({ key }) => key);
+    expect(keys).toStrictEqual(["overdue", "today"]);
+  });
+
+  it("refuses more than one day can hold", () => {
     const ws = Behind.with("One");
+    const many = Array.from({ length: 300 }, (_, at) => ({
+      ...ws.task("One"),
+      id: `task-with-a-long-id-${String(at)}`,
+    }));
+    expect(new BulkActions(ws.context()).toggleFocus(many)).toStrictEqual({
+      ok: false,
+      error: "That is too much to focus on in one day.",
+    });
+  });
+
+  it("can hold what was given to someone else", () => {
+    const ws = Workspaces.team();
+    const titles = (): string[] =>
+      Behind.view(ws, "today").groups.flatMap(({ nodes }) =>
+        nodes.map(({ task }) => task.title),
+      );
+    expect(titles()).not.toContain("Pack");
+    ws.run(new FocusActions(ws.context()).set([ws.task("Pack")], true));
+    expect(titles()).toContain("Pack");
+  });
+
+  it("lets go of what is dropped on a project, its own too", () => {
+    const ws = Behind.with("One today");
     ws.run(new FocusActions(ws.context()).set([ws.task("One")], true));
-    expect(ws.state.setting.get("focus")?.value).toContain('"2026-12-17"');
-    expect(new ReadingContexts(ws.state).forQuery(ws.now).focus?.size).toBe(1);
+    const view = Behind.arranged(ws, "today", "project");
+    const [focus] = view.groups;
+    assert.ok(focus !== undefined, "Nothing is in focus");
+    ws.run(
+      new DropActions(ws.context()).one(
+        ws.task("One"),
+        focus,
+        {
+          ...focus,
+          key: "inbox",
+          drop: { kind: "project", projectId: ws.projectId("Inbox") },
+        },
+        null,
+      ),
+    );
+    expect(new FocusActions(ws.context()).holds([ws.task("One")])).toBe(false);
+  });
+});
+
+describe("other groupings", () => {
+  it("keep a missed deadline in Overdue when Today is grouped by date", () => {
+    const ws = Behind.with("Form tomorrow {yesterday}");
+    const titles = (id: "today" | "upcoming"): (string | null)[] =>
+      Behind.arranged(ws, id, "date").groups.map(({ title }) => title);
+    expect(titles("today")).toStrictEqual(["Overdue"]);
+    expect(titles("upcoming")).toStrictEqual(["Tomorrow · Fri, Dec 18"]);
+  });
+
+  it("keep Overdue folded at first in Upcoming", () => {
+    const ws = Behind.with("Bill yesterday");
+    const late = (id: "today" | "upcoming"): boolean | undefined =>
+      Behind.arranged(ws, id, "date").groups[0]?.foldedAtFirst;
+    expect([late("upcoming"), late("today")]).toStrictEqual([true, undefined]);
+  });
+
+  it("put the longest late first in Upcoming, by date or deadline", () => {
+    const ws = Behind.with(
+      "Near dec 16 2026",
+      "Far {dec 1 2026}",
+      "Middle p1 {dec 7 2026}",
+    );
+    expect(
+      Behind.group(ws, "upcoming", "overdue").nodes.map(
+        ({ task }) => task.title,
+      ),
+    ).toStrictEqual(["Far", "Middle", "Near"]);
   });
 });
 

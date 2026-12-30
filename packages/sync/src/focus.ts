@@ -41,6 +41,9 @@ export class FocusMarks {
 
   /** Whether a mark is for a task as it is now. One that does not repeat comes back when it is reopened. */
   static #isFor(mark: string, task: Task): boolean {
+    if (task.deletedAt !== null) {
+      return false;
+    }
     return (task.due?.recurrence ?? null) === null
       ? task.completedAt === null && mark.startsWith(`${task.id}/`)
       : mark === FocusMarks.#markOf(task);
@@ -61,6 +64,21 @@ export class FocusMarks {
   /** Whether anything was chosen or turned down on the day, after which nothing is suggested. */
   isSettled(): boolean {
     return this.#marks() !== null;
+  }
+
+  /** Whether one value of the setting is for a day before another's. */
+  static isEarlier(value: string, than: string): boolean {
+    const day = FocusMarks.#parse(value)?.day;
+    const other = FocusMarks.#parse(than)?.day;
+    return day !== undefined && other !== undefined && day < other;
+  }
+
+  /** Whether some tasks can all be in the focus at once. */
+  static fits(tasks: readonly Task[]): boolean {
+    return (
+      JSON.stringify(tasks.map((task) => FocusMarks.#markOf(task))).length <
+      FocusMarks.#longest - 100
+    );
   }
 
   /** The setting's value with tasks put in the focus or taken out; the oldest go when there are too many. */

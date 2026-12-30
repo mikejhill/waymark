@@ -1981,6 +1981,15 @@ a.group-name:hover {
   font-weight: 400;
 }
 
+/* The same where nothing late has a heading of its own. */
+.overdue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-block: var(--space-2);
+}
+
 /* Going through what is late, and what Today suggests: beside the list, on the same quiet ground. */
 .review,
 .focus-offer {

@@ -28,6 +28,7 @@ interface ControllerParts {
   readonly navigate: (ref: ViewRef) => void;
   readonly openTask: (taskId: string | null) => void;
   readonly selectTask: (taskId: string | null) => void;
+  readonly aimAt: (taskId: string | null) => void;
   readonly toggleMark: (taskId: string) => void;
   readonly workOn: (work: RowWork | null) => void;
   /** The marked tasks as they are when asked. */
@@ -42,7 +43,8 @@ export function useMadeController(parts: ControllerParts): {
   const engine = useEngine();
   const { user, services, drafts, leave, stopLeaving } = parts;
   const { notify, withdrawUndo } = parts.toasts;
-  const { navigate, openTask, selectTask, toggleMark, workOn, marked } = parts;
+  const { navigate, openTask, selectTask, aimAt } = parts;
+  const { toggleMark, workOn, marked } = parts;
   const runner = useMemo(
     () =>
       new CommandRunner({
@@ -61,6 +63,7 @@ export function useMadeController(parts: ControllerParts): {
       navigate,
       openTask,
       selectTask,
+      aimAt,
       toggleMark,
       workOn,
       notify,
@@ -87,6 +90,7 @@ export function useMadeController(parts: ControllerParts): {
       navigate,
       openTask,
       selectTask,
+      aimAt,
       toggleMark,
       workOn,
       notify,

@@ -57,27 +57,34 @@ export class DropActions {
       );
     }
     if (target.kind === "project") {
-      return new MoveActions(this.#context).allToProject(
-        MoveActions.topmost(this.#context.state, tasks),
-        target.projectId,
-      );
+      return [
+        ...new MoveActions(this.#context).allToProject(
+          MoveActions.topmost(this.#context.state, tasks),
+          target.projectId,
+        ),
+        ...this.#unfocused(dragged),
+      ];
     }
     if (target.kind === "focus") {
       return new FocusActions(this.#context).set(tasks, true);
     }
-    // One command for all that leave the focus, as it is kept as a whole.
-    const leaving = dragged.filter(({ from }) => from?.drop?.kind === "focus");
     return [
       ...dragged.flatMap(({ task, from }) =>
         this.#becoming(task, from, target),
       ),
-      ...(leaving.length === 0
-        ? []
-        : new FocusActions(this.#context).set(
-            leaving.map(({ task }) => task),
-            false,
-          )),
+      ...this.#unfocused(dragged),
     ];
+  }
+
+  /** Commands taking out of the focus what was dragged out of it, in one, as it is kept as a whole. */
+  #unfocused(dragged: readonly Dragged[]): Command[] {
+    const leaving = dragged.filter(({ from }) => from?.drop?.kind === "focus");
+    return leaving.length === 0
+      ? []
+      : new FocusActions(this.#context).set(
+          leaving.map(({ task }) => task),
+          false,
+        );
   }
 
   /** Commands moving a task's due date to another day, keeping its time and repeat. */

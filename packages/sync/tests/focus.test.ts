@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   FocusMarks,
+  type Command,
   WorkspaceStates,
   type WorkspaceState,
 } from "../src/index.ts";
@@ -120,6 +121,49 @@ describe("the focus of a day", () => {
     };
     expect(at(T0, 1)).toBe(false);
     expect(at(null, 1)).toBe(true);
+  });
+
+  it("leaves out a deleted task until it is restored", () => {
+    const value = Focused.with(Focused.one);
+    const gone = { ...Focused.one, deletedAt: T0 };
+    expect(new FocusMarks(Focused.having(value, [gone]), TODAY).has(gone)).toBe(
+      false,
+    );
+  });
+
+  it("is not replaced by an earlier day's that was sent late", () => {
+    const today = Focused.with(Focused.one);
+    const earlier = today.replace("2026-12-17", "2026-12-16");
+    const state = Focused.having(null);
+    const put = (value: string, at: string): Command =>
+      Sample.put({
+        kind: "setting",
+        value: {
+          id: "focus",
+          value,
+          createdAt: at,
+          updatedAt: at,
+          deletedAt: null,
+        },
+      });
+    const update = (value: string, at: string): Command => ({
+      id: "u",
+      type: "update",
+      at,
+      target: { kind: "setting", id: "focus", changes: { value } },
+    });
+    const kept = (...commands: readonly Command[]): string | undefined =>
+      Sample.applyAll(state, commands).setting.get("focus")?.value;
+    const [night, morning, noon] = [
+      "2026-12-16T22:00:00.000Z",
+      "2026-12-17T08:00:00.000Z",
+      "2026-12-17T12:00:00.000Z",
+    ] as const;
+    expect(kept(put(today, morning), update(earlier, night))).toBe(today);
+    expect(kept(put(today, morning), put(earlier, night))).toBe(today);
+    // An undo is made after what it takes back.
+    expect(kept(put(today, morning), update(earlier, noon))).toBe(earlier);
+    expect(kept(put(earlier, night), update(today, morning))).toBe(today);
   });
 
   it("is settled for the day once nothing is chosen on purpose", () => {

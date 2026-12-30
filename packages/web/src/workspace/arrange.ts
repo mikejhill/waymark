@@ -13,7 +13,7 @@ import {
   type Sorting,
   type Task,
 } from "@waymark/core";
-import type { WorkspaceState } from "@waymark/sync";
+import { Planner, type WorkspaceState } from "@waymark/sync";
 
 import { DateFormats } from "./date-text.ts";
 import { People } from "./people.ts";
@@ -137,9 +137,14 @@ export class Arranger {
   }
 
   /** The day group a task falls in, by its date, or else by its deadline. */
-  #dateSlot(task: Task): Slot {
+  #dateSlot(task: Task, order: SortMode): Slot {
     const todayIso = Dates.format(this.#context.today);
-    const date = task.due?.date ?? task.deadline;
+    // Today is about the day a task needs a look, and other views about the day it is planned for.
+    const first = Planner.dayOf(task);
+    const date =
+      order === "urgent" && first !== Planner.never
+        ? first
+        : (task.due?.date ?? task.deadline);
     if (date === null) {
       return {
         key: "nodate",
@@ -230,10 +235,17 @@ export class Arranger {
       grouping === "date" && view.order !== "urgent"
         ? "smart"
         : (view.order ?? "smart");
+    const isFolded = view.groups.some(
+      ({ key, foldedAtFirst }) => key === "overdue" && foldedAtFirst === true,
+    );
     const groups = this.#regroup(
       Arranger.tasksOf({ ...view, groups: rest }),
       grouping,
       order,
+    ).map((group) =>
+      isFolded && group.key === "overdue"
+        ? { ...group, foldedAtFirst: true }
+        : group,
     );
     return [
       ...focus,
@@ -276,10 +288,11 @@ export class Arranger {
   #slotsOf(
     task: Task,
     grouping: Exclude<Grouping, "default" | "none">,
+    order: SortMode,
   ): readonly Slot[] {
     switch (grouping) {
       case "date":
-        return [this.#dateSlot(task)];
+        return [this.#dateSlot(task, order)];
       case "priority":
         return [Arranger.#prioritySlot(task)];
       case "project":
@@ -309,7 +322,7 @@ export class Arranger {
     }
     const groups = new Map<string, { slot: Slot; tasks: Task[] }>();
     for (const task of tasks) {
-      for (const slot of this.#slotsOf(task, grouping)) {
+      for (const slot of this.#slotsOf(task, grouping, order)) {
         const entry = groups.get(slot.key) ?? { slot, tasks: [] };
         entry.tasks.push(task);
         groups.set(slot.key, entry);

@@ -27,7 +27,7 @@ import { useController } from "./Controller.tsx";
 import { GroupDrops } from "./group-drops.ts";
 import { GroupLists } from "./group-lists.ts";
 import { ListStops } from "./list-stops.ts";
-import { useOverdue } from "./OverdueTools.tsx";
+import type { Overdue } from "./OverdueTools.tsx";
 import { useSubTaskIn } from "./RowWork.tsx";
 import { GroupHeading, useSectionDrops } from "./SectionHeading.tsx";
 import { Shuffle } from "./Shuffle.tsx";
@@ -49,6 +49,8 @@ export interface GroupsProps {
   readonly lines: AddLines;
   /** The line at the end of a group. */
   readonly lineOf: (group: TaskGroup, place: AddPlace) => ReactElement;
+  /** What stands in the heading of what is late, and under it. */
+  readonly overdue: Overdue;
 }
 
 /** Where a dragged task would land: a group, before a task or at the end. */
@@ -127,7 +129,7 @@ function Group(
   const folded = group.fold?.folded === true;
   const place = props.lines.groups.get(group.key);
   const accepts = group.drop !== undefined;
-  const { tools, review } = useOverdue(group, props.state);
+  const { tools, review } = props.overdue;
   const dragProps = accepts
     ? {
         onDragOver: (event: DragEvent) => {
@@ -238,6 +240,9 @@ export function Groups(props: GroupsProps): ReactElement {
     <Group
       key={group.key}
       {...props}
+      overdue={
+        GroupLists.isLate(group) ? props.overdue : { tools: null, review: null }
+      }
       group={group}
       title={
         Views.headingOf(group, groups) ??

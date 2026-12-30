@@ -1,6 +1,5 @@
 /** @file What helps to choose for the day on Today: what to focus on, and how much is planned (P6). */
 
-import type { Layout } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
@@ -25,17 +24,13 @@ class TodayPage {
 /** Offers a few tasks to focus on, until some are chosen or the offer is turned down for the day. */
 export function FocusOffer(props: {
   readonly viewRef: ViewRef;
-  readonly layout: Layout;
   readonly state: WorkspaceState;
   readonly now: Date;
 }): ReactElement | null {
   const controller = useController();
-  // A calendar has no place at its top for the focus.
-  const hasTop = ["list", "board", "table"].includes(props.layout);
-  const tasks =
-    hasTop && TodayPage.is(props.viewRef)
-      ? new FocusLists(props.state, props.now).suggested()
-      : [];
+  const tasks = TodayPage.is(props.viewRef)
+    ? new FocusLists(props.state, props.now).suggested()
+    : [];
   if (tasks.length === 0) {
     return null;
   }

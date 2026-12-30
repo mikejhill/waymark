@@ -5,6 +5,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import {
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -16,10 +17,13 @@ import {
   OverdueActions,
   OverdueLists,
   ReadingContexts,
+  Routes,
   type ActionContext,
   type BulkResult,
   type DateChange,
+  type ResolvedView,
   type TaskGroup,
+  type ViewRef,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { DatePicker } from "./DatePicker.tsx";
@@ -49,9 +53,7 @@ function useLate(props: OverdueToolsProps): {
 }
 
 /** Runs a change, or says why it cannot be made. */
-function useApply(): (
-  build: (context: ActionContext) => BulkResult,
-) => boolean {
+function useApply(): (build: (context: ActionContext) => BulkResult) => void {
   const controller = useController();
   return (build) => {
     const result = build(controller.context());
@@ -60,7 +62,6 @@ function useApply(): (
     } else {
       controller.notify(result.error);
     }
-    return result.ok;
   };
 }
 
@@ -80,7 +81,7 @@ function OverdueTools(
         icon="calendar"
         label="Reschedule"
         title="Reschedule"
-        tip="Give all of these another day. Missed deadlines stay."
+        tip="Give all of these another day. Missed deadlines and today’s focus stay."
         wide
         free
       >
@@ -115,16 +116,25 @@ function OverdueTools(
   );
 }
 
+/** Tells whether a late task had its answer, even when a missed deadline leaves it late. */
+class Handled {
+  /** The date of a task as a review sees it. Another date, a completion, and a skip change it. */
+  static stampOf({ id, due, completionCount }: Task): string {
+    return `${id}/${due?.date ?? ""}/${String(completionCount)}`;
+  }
+}
+
 /** What can be done with the late task at hand. */
 function Answers(props: {
   readonly task: Task;
   readonly isMissed: boolean;
-  /** Go on to the next one, though this one stays late. */
+  /** Leave it late, and go on to the next one. */
   readonly onNext: () => void;
 }): ReactElement {
   const controller = useController();
   const apply = useApply();
   const { task, isMissed, onNext } = props;
+  const stamp = Handled.stampOf(task);
   const first = useRef<HTMLButtonElement>(null);
   const isOpened = useRef(false);
   // A key pressed again does the same for the next task. The focus is moved only when the button that
@@ -134,16 +144,10 @@ function Answers(props: {
       first.current?.focus();
     }
     isOpened.current = true;
-  }, [task.id]);
+  }, [stamp]);
   const tasks = [task];
-  // A new date does not make a missed deadline any less late, but it is an answer.
   const plan = (change: DateChange): void => {
-    if (
-      apply((context) => new BulkActions(context).setDue(tasks, change)) &&
-      isMissed
-    ) {
-      onNext();
-    }
+    apply((context) => new OverdueActions(context).plan(task, change));
   };
   const button = (
     label: string,
@@ -177,7 +181,15 @@ function Answers(props: {
           {name}
         </button>
       ))}
-      <Menu className="small" label="Pick a Date" title="Pick a Date" wide free>
+      {/* What is typed is for this task on this date, and goes with them. */}
+      <Menu
+        key={stamp}
+        className="small"
+        label="Pick a Date"
+        title="Pick a Date"
+        wide
+        free
+      >
         {(close) => (
           <DatePicker
             label="Date"
@@ -224,6 +236,40 @@ function Answers(props: {
   );
 }
 
+/** Which late task a review is at. */
+function useAtHand(late: readonly Task[]): {
+  readonly task: Task | undefined;
+  /** Those that had no answer yet, with that one. */
+  readonly waiting: readonly Task[];
+  /** Leave the task as it is. */
+  readonly onLeave: () => void;
+} {
+  // What had its answer, as it was then: undoing that brings it back.
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [at, setAt] = useState<Task | null>(null);
+  const waiting = late.filter((each) => !left.has(Handled.stampOf(each)));
+  // The one at hand stays so while others come and go, or change places.
+  const same = waiting.find(({ id }) => id === at?.id);
+  const isAnswered =
+    at !== null &&
+    same !== undefined &&
+    Handled.stampOf(same) !== Handled.stampOf(at);
+  if (isAnswered) {
+    setLeft(new Set([...left, Handled.stampOf(same)]));
+    setAt(null);
+  }
+  const task = isAnswered ? undefined : (same ?? waiting[0]);
+  if (task !== undefined && task !== at) {
+    setAt(task);
+  }
+  const onLeave = (): void => {
+    if (task !== undefined) {
+      setLeft(new Set([...left, Handled.stampOf(task)]));
+    }
+  };
+  return { task, waiting, onLeave };
+}
+
 /** Goes through what is late, one task at a time, above the list. The keys act on the task at hand too. */
 function OverdueReview(
   props: OverdueToolsProps & { readonly onClose: () => void },
@@ -231,20 +277,23 @@ function OverdueReview(
   const controller = useController();
   const dates = useDates();
   const { late, today } = useLate(props);
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const waiting = late.filter(({ id }) => !left.has(id));
-  // The one at hand stays so while others come and go, or change places.
-  const [at, setAt] = useState<string | null>(null);
-  const task = waiting.find((each) => each.id === at) ?? waiting[0];
-  if (task !== undefined && task.id !== at) {
-    setAt(task.id);
-  }
+  const { task, waiting, onLeave } = useAtHand(late);
   const id = task?.id ?? null;
-  useEffect(() => {
-    controller.selectTask(id);
+  // Before the next key, which is for this task and not for one pointed at or marked earlier.
+  useLayoutEffect(() => {
+    controller.aimAt(id);
   }, [controller, id]);
   return (
-    <section className="review" aria-label="Review Overdue">
+    <section
+      className="review"
+      aria-label="Review Overdue"
+      onPointerEnter={() => {
+        // The rows passed on the way here are not meant.
+        if (!controller.marking()) {
+          controller.aimAt(id);
+        }
+      }}
+    >
       <div className="review-head">
         {task === undefined ? (
           <p role="status">You have been through all of them.</p>
@@ -281,49 +330,81 @@ function OverdueReview(
         <Answers
           task={task}
           isMissed={OverdueLists.isMissed(task, today)}
-          onNext={() => {
-            setLeft(new Set([...left, task.id]));
-          }}
+          onNext={onLeave}
         />
       )}
     </section>
   );
 }
 
-/** What a group has above its tasks when they are late; nothing for any other. */
-export function useOverdue(
-  group: TaskGroup | undefined,
-  state: WorkspaceState,
-): {
-  /** The buttons for its heading. */
+/** What a view has for catching up. */
+export interface Overdue {
+  /** The buttons, for the heading of what is late. */
   readonly tools: ReactElement | null;
   /** The review, while it is going on. */
   readonly review: ReactElement | null;
-} {
+}
+
+/** Shows the buttons and the review above a view that has no heading for what is late, such as one by project. */
+export function OverdueBar(props: { readonly overdue: Overdue }): ReactElement {
+  const { tools, review } = props.overdue;
+  return (
+    <>
+      {tools === null ? null : (
+        <div className="overdue-bar">
+          <span className="tone-overdue">Overdue</span>
+          {tools}
+        </div>
+      )}
+      {review}
+    </>
+  );
+}
+
+/** What a view has for catching up with what is late in it; nothing when nothing is. */
+export function useOverdue(
+  view: ResolvedView,
+  viewRef: ViewRef,
+  state: WorkspaceState,
+): Overdue {
   const controller = useController();
-  const [isOpen, setOpen] = useState(false);
-  if (group?.key !== "overdue") {
+  const here = Routes.hashOf(viewRef);
+  // Another view starts without the review.
+  const [openIn, setOpenIn] = useState<string | null>(null);
+  const today = new ReadingContexts(state).localDate(controller.context().now);
+  const late = { tasks: OverdueLists.in(view, state, today), state };
+  const holds = ({ nodes }: TaskGroup): boolean =>
+    nodes.some(({ task }) => late.tasks.includes(task));
+  if (late.tasks.length === 0) {
+    if (openIn !== null) {
+      setOpenIn(null);
+    }
     return { tools: null, review: null };
   }
-  const late = { tasks: group.nodes.map(({ task }) => task), state };
   // The keys act on the row of the task at hand, so the review goes with the rows.
-  const reviewing = isOpen && group.fold?.folded !== true;
+  const isFolded = view.groups.some(
+    ({ key, fold }) => key === "overdue" && fold?.folded === true,
+  );
+  const reviewing = openIn === here && !isFolded;
   const onReview = (open: boolean): void => {
-    setOpen(open);
+    setOpenIn(open ? here : null);
     if (open) {
-      controller.run(
-        new FoldActions(controller.context()).foldGroup(group, false),
-        null,
-      );
+      for (const group of view.groups.filter(holds)) {
+        controller.run(
+          new FoldActions(controller.context()).foldGroup(group, false),
+          null,
+        );
+      }
     }
   };
   return {
     tools: <OverdueTools {...late} reviewing={reviewing} onReview={onReview} />,
     review: reviewing ? (
       <OverdueReview
+        key={here}
         {...late}
         onClose={() => {
-          setOpen(false);
+          setOpenIn(null);
         }}
       />
     ) : null,

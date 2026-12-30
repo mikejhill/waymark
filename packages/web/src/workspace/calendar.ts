@@ -11,6 +11,7 @@ import {
   type Weekday,
 } from "@waymark/core";
 import {
+  FocusMarks,
   Planner,
   TaskActions,
   type ActionContext,
@@ -44,8 +45,12 @@ export interface CalendarDay {
   readonly blocks: readonly CalendarBlock[];
 }
 
-/** Tasks waiting for a day: overdue ones first, then undated ones. */
+/** Tasks beside the days: what Today is about wherever it is planned, overdue ones, then undated ones. */
 export interface CalendarTray {
+  /** What Today is to begin with. */
+  readonly focus: readonly Task[];
+  /** Planned for later, though the deadline is today; only Today says so. */
+  readonly dueNow: readonly Task[];
   readonly overdue: readonly Task[];
   readonly undated: readonly Task[];
 }
@@ -150,14 +155,31 @@ export class CalendarPages {
             new Planner(state).isMine(task),
         )
       : open;
+    const isToday = ref.kind === "builtin" && ref.id === "today";
+    const marks = new FocusMarks(state, today);
+    const isFocus = (task: Task): boolean => isToday && marks.has(task);
+    const sorted = (
+      tasks: readonly Task[],
+      holds: (task: Task) => boolean,
+    ): Task[] => TaskSorter.sort(tasks.filter(holds), "smart");
     return {
-      overdue: TaskSorter.sort(
-        open.filter((task) => Planner.dayOf(task) < todayIso),
-        "smart",
+      focus: sorted(open, isFocus),
+      overdue: sorted(
+        open,
+        (task) => Planner.dayOf(task) < todayIso && !isFocus(task),
       ),
-      undated: TaskSorter.sort(
-        pool.filter((task) => task.due === null && task.deadline === null),
-        "smart",
+      dueNow: sorted(
+        open,
+        (task) =>
+          isToday &&
+          task.due !== null &&
+          task.due.date > todayIso &&
+          task.deadline === todayIso &&
+          !isFocus(task),
+      ),
+      undated: sorted(
+        pool,
+        (task) => task.due === null && task.deadline === null && !isFocus(task),
       ),
     };
   }

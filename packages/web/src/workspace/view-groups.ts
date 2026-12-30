@@ -116,6 +116,11 @@ export class ViewGroups {
     }
   }
 
+  /** The day a task stands on: what has no date is there for its deadline. */
+  static #dayOf({ due, deadline }: Task): string {
+    return due?.date ?? deadline ?? "";
+  }
+
   /** Group dated tasks by day, overdue first. */
   static #byDay(
     tasks: readonly Task[],
@@ -125,8 +130,7 @@ export class ViewGroups {
     const todayIso = Dates.format(today);
     const groups = new Map<string, Task[]>();
     for (const task of tasks) {
-      // What has no date is there for its deadline.
-      const date = task.due?.date ?? task.deadline ?? "";
+      const date = ViewGroups.#dayOf(task);
       const key = date < todayIso ? "overdue" : date;
       groups.set(key, [...(groups.get(key) ?? []), task]);
     }
@@ -141,7 +145,12 @@ export class ViewGroups {
             ? "Overdue"
             : dates.heading(Dates.parse(key), today),
         sectionId: null,
-        nodes: Views.flat(list),
+        nodes: Views.flat(list).sort((a, b) =>
+          OrderKeys.compare(
+            ViewGroups.#dayOf(a.task),
+            ViewGroups.#dayOf(b.task),
+          ),
+        ),
         ...(key === "overdue"
           ? { foldedAtFirst: true }
           : { drop: { kind: "date", date: key } as const }),

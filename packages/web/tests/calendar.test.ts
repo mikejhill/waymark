@@ -4,6 +4,7 @@ import { Dates, type PlainDate } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  FocusActions,
   TaskLineActions,
   CalendarPages,
   ReadingContexts,
@@ -60,6 +61,8 @@ class Planned {
     return {
       overdue: tray.overdue.map((task) => task.title),
       undated: tray.undated.map((task) => task.title),
+      focus: tray.focus.map((task) => task.title),
+      dueNow: tray.dueNow.map((task) => task.title),
     };
   }
 
@@ -175,7 +178,7 @@ describe("a calendar day", () => {
 describe("the tray", () => {
   it("holds a view's overdue and undated tasks", () => {
     const ws = Planned.having("Old 2026-12-10", "Now today", "Someday");
-    expect(Planned.trayOf(ws, Planned.inboxView)).toStrictEqual({
+    expect(Planned.trayOf(ws, Planned.inboxView)).toMatchObject({
       overdue: ["Old"],
       undated: ["Someday"],
     });
@@ -183,13 +186,23 @@ describe("the tray", () => {
 
   it("places what has only a deadline on that day, and in Overdue once it is missed", () => {
     const ws = Planned.having("Taxes {today}", "Form {2026-12-15}", "Someday");
-    expect(Planned.trayOf(ws, Planned.inboxView)).toStrictEqual({
+    expect(Planned.trayOf(ws, Planned.inboxView)).toMatchObject({
       overdue: ["Form"],
       undated: ["Someday"],
     });
     expect(Planned.dayOf(ws).allDay.map(({ title }) => title)).toStrictEqual([
       "Taxes",
     ]);
+  });
+
+  it("holds what Today is about but is planned for another day", () => {
+    const ws = Planned.having("Now today", "Taxes dec 20 {today}", "Idea");
+    ws.run(new FocusActions(ws.context()).set([ws.task("Idea")], true));
+    expect(Planned.trayOf(ws, { kind: "builtin", id: "today" })).toMatchObject({
+      focus: ["Idea"],
+      dueNow: ["Taxes"],
+      undated: [],
+    });
   });
 
   it("offers every undated task in Upcoming, which has none of its own", () => {

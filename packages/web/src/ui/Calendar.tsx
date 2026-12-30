@@ -22,6 +22,7 @@ import {
 import {
   CalendarActions,
   CalendarPages,
+  type CalendarTray,
   DateFormats,
   DateText,
   DropActions,
@@ -39,7 +40,7 @@ import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
-import { useOverdue } from "./OverdueTools.tsx";
+import type { Overdue } from "./OverdueTools.tsx";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
 
@@ -58,6 +59,8 @@ export interface CalendarProps {
   /** The day whose page is shown. */
   readonly anchor: PlainDate;
   readonly onTurn: (anchor: PlainDate) => void;
+  /** What stands with what is late. */
+  readonly overdue: Overdue;
 }
 
 /** A day, and a time on it or null for the whole day. */
@@ -469,18 +472,14 @@ function Month(
 }
 
 /** Tasks waiting for a day; dropping one here takes its date away. */
-function Tray(props: {
-  readonly overdue: readonly Task[];
-  readonly undated: readonly Task[];
-  readonly state: WorkspaceState;
-  readonly selectedId: string | null;
-  readonly plan: ReturnType<typeof usePlan>;
-}): ReactElement {
-  const nodes = props.overdue.map((task) => ({ task, depth: 0 }));
-  const late = useOverdue(
-    { key: "overdue", title: "Overdue", sectionId: null, nodes },
-    props.state,
-  );
+function Tray(
+  props: CalendarTray & {
+    readonly late: Overdue;
+    readonly selectedId: string | null;
+    readonly plan: ReturnType<typeof usePlan>;
+  },
+): ReactElement {
+  const { late } = props;
   const list = (
     title: string,
     tasks: readonly Task[],
@@ -509,6 +508,7 @@ function Tray(props: {
         props.plan(taskId, null);
       })}
     >
+      {list("Focus", props.focus)}
       {list(
         "Overdue",
         props.overdue,
@@ -517,6 +517,7 @@ function Tray(props: {
           {late.review}
         </>,
       )}
+      {list("Deadline Today", props.dueNow)}
       {list("No Date", props.undated)}
       <p className="hint">
         Drag a task onto the calendar to plan it, or back here to clear its
@@ -673,7 +674,12 @@ export function Calendar(props: CalendarProps): ReactElement {
           ) : (
             <Hours key={span} {...parts} days={days} />
           )}
-          <Tray {...tray} state={state} selectedId={selectedId} plan={plan} />
+          <Tray
+            {...tray}
+            late={props.overdue}
+            selectedId={selectedId}
+            plan={plan}
+          />
         </div>
       </div>
     </MarkedContext.Provider>
