@@ -23,7 +23,7 @@ alive. It ends 15 minutes after its last use, and then even the page itself is r
   What Home Assistant refused once is not sent again, because it can ban an address for that.
 - **The page is only for whoever is signed in to Home Assistant.** Home Assistant's session outlives a
   sign-out, so the page notes which sign-in the session was made for, and starts anew when another
-  one, or none, is kept. Where Home Assistant keeps none, the full page is not offered.
+  one, or none, is kept. Where Home Assistant keeps none, the menu item says how to have it do so.
 - **A service worker for that path keeps the page on the device**, so that it opens after the
   session has ended. Home Assistant's own worker is for the rest of the address and stays as it is.
 
@@ -44,8 +44,9 @@ both share an address, and that risk is unchanged; but it now does, in one small
 
 Renewing relies on what Home Assistant's own page uses, which is not a public interface. If that
 changes, the page offers the way through Home Assistant, which needs none of it. Home Assistant's
-phone app signs in another way, so the full page is not offered there. Browsers have service workers
-on HTTPS only, so at a plain HTTP address a bookmark fails once the session has ended.
+phone app signs in another way, so there the menu item opens the phone's browser instead, by a link
+of Android's that carries the wish for the full page. Browsers have service workers on HTTPS only, so
+at a plain HTTP address a bookmark fails once the session has ended.
 
 Starting anew drops words that were typed and not yet saved. That is accepted: whoever signs out of
 Home Assistant expects nothing of theirs to stay on the screen. After the app is removed from Home

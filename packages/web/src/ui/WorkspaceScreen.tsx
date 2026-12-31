@@ -247,7 +247,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     },
     signout: signOut,
     page: () => {
-      FullPage.toggle();
+      const first = FullPage.toggle();
+      if (first !== null) {
+        controller.notify(first);
+      }
     },
   };
 
@@ -272,6 +275,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
               shell.search({});
             }}
             onShortcuts={shell.listKeys}
+            onOther={commands.page}
             onSignOut={signOut}
           />
           <MiddlePane

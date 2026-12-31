@@ -37,13 +37,23 @@ Waymark can also have the whole browser tab, with nothing of Home Assistant arou
 - The page has an address of its own, which starts with `/api/hassio_ingress/` and can be
   bookmarked. Do so after the first visit, as each browser has to come from Home Assistant once.
   Home Assistant chooses the address; it changes only when the app is installed again.
-- Stay signed in when Home Assistant asks; the full page is offered only then. Waymark uses that
+- Stay signed in when Home Assistant asks; the full page opens only then. Waymark uses that
   sign-in to go on after a pause of more than 15 minutes. Signing out of Home Assistant in this
   browser closes the full page too.
 - A bookmark needs HTTPS, as Nabu Casa has. At a plain `http://` address, the bookmark stops working
   after 15 minutes without use; open Waymark from Home Assistant's sidebar there.
-- Home Assistant's phone app shows Waymark in its own page only. For the full page on a phone, use
-  the browser.
+- In Home Assistant's Android app, **Open full page** opens the phone's browser. Sign in there once,
+  with **Keep me logged in**. On an iPhone, open Home Assistant in the browser yourself.
+
+### Install It as an App
+
+Open the full page in the phone's or computer's browser, at an `https://` address such as Nabu Casa's,
+and choose **Install app** or **Add to Home screen** in the browser's menu. Waymark then has an icon
+and a window of its own. It needs a connection to open. If Waymark is removed from Home Assistant and
+installed again, install the app again too, as its address is new.
+
+At home, Home Assistant's phone app can use a local `http://` address, and **Open full page** then
+opens that one. Open the `https://` address in the browser yourself to install Waymark.
 
 ## Bring Your Tasks Along
 
@@ -103,7 +113,7 @@ Waymark's own [daily backups](data.md) are inside the app's data, and so in thos
 | Password, two-step sign-in, and signed-in devices | Home Assistant's, in your profile there                              |
 | Invites                                           | Not needed: every user of Home Assistant can open Waymark            |
 | Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back |
-| An app of its own on a phone                      | A page in the Home Assistant app, or a full page in the browser      |
+| An app of its own on a phone                      | Installed from the full page, in the browser                         |
 | API tokens and calendar links                     | Left out: other programs cannot sign in to Home Assistant            |
 
 ## How It Is Protected

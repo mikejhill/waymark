@@ -10,6 +10,8 @@ export class FullPage {
    * A cookie, as signing out of Home Assistant empties the storage, and a bookmark is to go on working.
    */
   static readonly #cookie = "waymark_full_page";
+  /** Asks for the full page, in the address of Home Assistant's page. */
+  static readonly #wish = "waymark-full-page";
   static readonly #yearSeconds = 31_536_000;
 
   /** Whether this is Home Assistant's address, with nothing around Waymark. */
@@ -17,15 +19,20 @@ export class FullPage {
     return AppAddress.inHomeAssistant && window.parent === window;
   }
 
+  /** Whether the page around Waymark is Home Assistant's phone app, which can only pass this on to a browser. */
+  static get #isInPhoneApp(): boolean {
+    return navigator.userAgent.includes("Home Assistant/");
+  }
+
   /**
    * Whether Waymark can leave the page around it. Not where Home Assistant keeps no sign-in in the
    * browser, as in its own phone app: nothing would tell that someone signed out of it.
    */
-  static get canOpen(): boolean {
+  static get #canLeave(): boolean {
     return (
       AppAddress.inHomeAssistant &&
       !FullPage.isOn &&
-      !navigator.userAgent.includes("Home Assistant/") &&
+      !FullPage.#isInPhoneApp &&
       FullPage.#around() !== null &&
       HomeAssistantSignIn.read() !== null
     );
@@ -45,7 +52,9 @@ export class FullPage {
     if (FullPage.isOn) {
       return "Show in Home Assistant";
     }
-    return FullPage.canOpen ? "Open full page" : null;
+    return AppAddress.inHomeAssistant && FullPage.#around() !== null
+      ? "Open full page"
+      : null;
   }
 
   /** Leave the page around Waymark if this browser was told to; whether it does. */
@@ -54,22 +63,33 @@ export class FullPage {
       // The page around it just got a session, for someone it does not tell.
       HomeAssistantSignIn.forgetSession();
     }
-    const isLeaving = FullPage.canOpen && FullPage.app !== null;
+    const isLeaving =
+      FullPage.#canLeave && (FullPage.app !== null || FullPage.#isAskedFor);
     if (isLeaving) {
       FullPage.#open();
     }
     return isLeaving;
   }
 
-  /** Show Waymark the other way, and from now on. */
-  static toggle(): void {
-    if (!FullPage.isOn) {
-      FullPage.#open();
-      return;
+  /**
+   * Show Waymark the other way, and from now on.
+   * @returns What the person has to do first, or null when it is done.
+   */
+  static toggle(): string | null {
+    if (FullPage.isOn) {
+      const { app } = FullPage;
+      FullPage.#keep("", 0);
+      FullPage.#leave(app);
+      return null;
     }
-    const { app } = FullPage;
-    FullPage.#keep("", 0);
-    FullPage.#leave(app);
+    if (FullPage.#isInPhoneApp) {
+      return FullPage.#openBrowser();
+    }
+    if (!FullPage.#canLeave) {
+      return "Sign in to Home Assistant again with “Keep me logged in” to open the full page.";
+    }
+    FullPage.#open();
+    return null;
   }
 
   /**
@@ -123,6 +143,23 @@ export class FullPage {
   static #open(): void {
     FullPage.#keep(FullPage.#around() ?? "", FullPage.#yearSeconds);
     window.parent.location.replace(window.location.href);
+  }
+
+  /** Have Android open the phone's browser there. On other phones, the app has no way to one. */
+  static #openBrowser(): string | null {
+    if (!navigator.userAgent.includes("Android")) {
+      return "Open Home Assistant in this phone’s browser to use the full page.";
+    }
+    const { host, protocol } = window.location;
+    window.location.href = `intent://${host}/app/${FullPage.#around() ?? ""}?${FullPage.#wish}#Intent;scheme=${protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+    return null;
+  }
+
+  /** Whether the address of the page around Waymark says to leave it, as the phone app's link does. */
+  static get #isAskedFor(): boolean {
+    return new URLSearchParams(window.parent.location.search).has(
+      FullPage.#wish,
+    );
   }
 
   /** What the page around Waymark calls the app in its own address. */

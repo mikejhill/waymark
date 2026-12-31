@@ -43,6 +43,8 @@ export interface SidebarProps {
   readonly onAdd: () => void;
   readonly onSearch: () => void;
   readonly onShortcuts: () => void;
+  /** Show Waymark the other way: in Home Assistant, or with nothing around it. */
+  readonly onOther: () => void;
   readonly onSignOut: () => void;
 }
 
@@ -174,7 +176,8 @@ function AccountItems(
             type="button"
             className="menu-item"
             onClick={() => {
-              FullPage.toggle();
+              close();
+              props.onOther();
             }}
           >
             <Icon name="out" />
@@ -323,7 +326,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       {shown.has("labels") ? <Labels {...props} /> : null}
       {shown.has("filters") ? <Filters {...props} /> : null}
       {shown.has("library") ? <Library {...props} /> : null}
-      <Footer {...props} />
+      <Footer {...props} onOther={folding(props.onOther)} />
     </aside>
   );
 }
