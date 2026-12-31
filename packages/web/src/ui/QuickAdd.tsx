@@ -15,7 +15,7 @@ import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
-import { SpeakButton } from "./LaterParts.tsx";
+import { SpeakButton } from "./LaterSpeaking.tsx";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import { Overlay } from "./Overlays.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
@@ -50,9 +50,11 @@ export function QuickAdd(props: {
   readonly defaults: AddDefaults;
   readonly state: WorkspaceState;
   readonly now: Date;
-  /** Speak instead. */
-  readonly onSpeak: () => void;
+  /** Speak instead; left out where there is only the panel. */
+  readonly onSpeak?: () => void;
   readonly onClose: () => void;
+  /** Told of each task that was added. */
+  readonly onAdded?: () => void;
 }): ReactElement {
   const controller = useController();
   const { drafts } = controller;
@@ -107,7 +109,9 @@ export function QuickAdd(props: {
               >
                 <Icon name="pin" />
               </button>
-              <SpeakButton onSpeak={props.onSpeak} />
+              {props.onSpeak === undefined ? null : (
+                <SpeakButton onSpeak={props.onSpeak} />
+              )}
             </>
           }
           {...useUnfinished(NewTaskKeys.quickAdd)}
@@ -121,6 +125,9 @@ export function QuickAdd(props: {
               ),
               "Added task",
             );
+            if (done) {
+              props.onAdded?.();
+            }
             if (done && !more && !keepOpen) {
               // The line goes away before it is emptied, so there is nothing to go on with.
               drafts.keep(NewTaskKeys.quickAdd, { text: "", disabled: [] });

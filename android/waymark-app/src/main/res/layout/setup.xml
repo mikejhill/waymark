@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/setup"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="24dp">
+
+        <LinearLayout
+            android:id="@+id/address_part"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Title"
+                android:text="@string/address_title" />
+
+            <TextView
+                style="@style/Text"
+                android:text="@string/address_text" />
+
+            <TextView
+                style="@style/Text"
+                android:layout_marginTop="24dp"
+                android:labelFor="@id/address"
+                android:text="@string/address_label"
+                android:textColor="@color/ink"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/address"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="url"
+                android:imeOptions="actionGo"
+                android:inputType="textUri"
+                android:minHeight="48dp" />
+
+            <TextView
+                android:id="@+id/status"
+                style="@style/Text"
+                android:accessibilityLiveRegion="polite" />
+
+            <Button
+                android:id="@+id/connect"
+                style="@style/MainButton"
+                android:text="@string/connect" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/home_assistant_part"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Title"
+                android:text="@string/home_assistant_title" />
+
+            <TextView
+                style="@style/Text"
+                android:text="@string/home_assistant_text" />
+
+            <Button
+                android:id="@+id/go_on"
+                style="@style/MainButton"
+                android:text="@string/go_on" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/settings_part"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Title"
+                android:text="@string/app_name" />
+
+            <TextView
+                android:id="@+id/connected_to"
+                style="@style/Text" />
+
+            <Button
+                android:id="@+id/open"
+                style="@style/MainButton"
+                android:text="@string/open" />
+
+            <Button
+                android:id="@+id/change_address"
+                style="@style/QuietButton"
+                android:text="@string/change_address" />
+
+            <TextView
+                style="@style/Title"
+                android:layout_marginTop="32dp"
+                android:text="@string/reminders_title"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/reminders"
+                style="@style/Text" />
+
+            <Button
+                android:id="@+id/notification_settings"
+                style="@style/QuietButton"
+                android:text="@string/notification_settings" />
+
+            <Button
+                android:id="@+id/disconnect"
+                style="@style/QuietButton"
+                android:layout_marginTop="32dp"
+                android:text="@string/disconnect" />
+        </LinearLayout>
+    </FrameLayout>
+</ScrollView>

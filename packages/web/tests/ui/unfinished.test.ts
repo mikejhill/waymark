@@ -6,6 +6,7 @@ import { Departures } from "../../src/ui/departures.ts";
 import { Drafts } from "../../src/ui/drafts.ts";
 import { LineStarts } from "../../src/ui/line-starts.ts";
 import { ListTexts } from "../../src/ui/list-texts.ts";
+import { NewTaskKeys } from "../../src/ui/new-task-keys.ts";
 import { TextStarts } from "../../src/ui/text-starts.ts";
 import {
   EntityActions,
@@ -17,6 +18,7 @@ import { Workspace } from "../workspace-fixtures.ts";
 import { Screen } from "./screen.ts";
 
 const INBOX_VIEW = { kind: "builtin", id: "inbox" } as const;
+const LEFT = { text: "Left behind", disabled: [] };
 
 describe("Drafts", () => {
   it("keeps what was left in a line until it is empty", () => {
@@ -49,6 +51,37 @@ describe("Drafts", () => {
     drafts.keepText("inbox", null);
     expect(drafts.textOf("inbox")).toBeNull();
     expect(Drafts.taskKey("t")).toBe("task-line/t");
+  });
+});
+
+describe("Drafts of what was shared", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("go on in quick add", () => {
+    const asked = { title: "Read this", description: "https://x.test/" };
+    const drafts = Drafts.startedWith("me", asked);
+    expect(drafts.of(NewTaskKeys.quickAdd)).toMatchObject({
+      text: "Read this",
+      description: "https://x.test/",
+    });
+  });
+
+  it("leave what was unfinished to be gone on with", () => {
+    new Drafts("me").keep(NewTaskKeys.quickAdd, LEFT);
+    const drafts = Drafts.startedWith("me", { title: "New", description: "" });
+    expect(drafts.of(NewTaskKeys.quickAdd).text).toBe("New");
+    drafts.show(NewTaskKeys.quickAdd);
+    expect(drafts.leftBehind()?.line).toStrictEqual(LEFT);
+  });
+
+  it("change nothing when nothing was shared", () => {
+    new Drafts("me").keep(NewTaskKeys.quickAdd, LEFT);
+    for (const asked of [null, { title: "", description: "" }]) {
+      const drafts = Drafts.startedWith("me", asked);
+      expect(drafts.of(NewTaskKeys.quickAdd)).toStrictEqual(LEFT);
+    }
   });
 });
 

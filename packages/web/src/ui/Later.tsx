@@ -9,8 +9,6 @@ import {
   type ReactElement,
 } from "react";
 
-import type * as lesserPanes from "./lesser-panes.ts";
-
 /** What shows when the file cannot be had, as after an update of the server. */
 function Unloaded(props: { readonly what: string }): ReactElement {
   return (
@@ -103,18 +101,5 @@ export class Later {
         </Suspense>
       );
     };
-  }
-
-  /** One of the parts in the file of what is used now and then. */
-  static lesser<P extends object>(
-    pick: (panes: typeof lesserPanes) => ComponentType<P>,
-    standIn: StandIn<P> = Later.page,
-    isSoon = false,
-  ): ComponentType<P> {
-    return Later.part(
-      async () => pick(await import("./lesser-panes.ts")),
-      standIn,
-      isSoon,
-    );
   }
 }

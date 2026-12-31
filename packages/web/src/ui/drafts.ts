@@ -2,6 +2,7 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
+import type { AskedTask } from "../shared/quick-add-address.ts";
 import type { ListTarget, ViewRef } from "../workspace/index.ts";
 import { KeptLines } from "./kept-lines.ts";
 import { NewTaskKeys } from "./new-task-keys.ts";
@@ -144,6 +145,26 @@ export class Drafts {
       }
       this.#tell();
     };
+  }
+
+  /**
+   * The lines for a page that was opened for adding, perhaps with something shared to go on with.
+   * @param userId - Whose lines they are.
+   * @param asked - What was shared; null when the page was opened as usual.
+   */
+  static startedWith(userId: string, asked: AskedTask | null): Drafts {
+    const drafts = new Drafts(userId);
+    const line: UnfinishedLine = {
+      text: asked?.title ?? "",
+      disabled: [],
+      description: asked?.description ?? "",
+    };
+    if (!Drafts.isEmpty(line)) {
+      // What was left there waits beside it, and is pointed out.
+      drafts.move(NewTaskKeys.quickAdd, NewTaskKeys.setAside(Date.now()));
+      drafts.keep(NewTaskKeys.quickAdd, line);
+    }
+    return drafts;
   }
 
   /** Text for a field of one line: what was pasted on several is joined with spaces. */

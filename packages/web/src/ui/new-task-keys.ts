@@ -71,6 +71,11 @@ export class NewTaskKeys {
     return key.startsWith(NewTaskKeys.#spoken);
   }
 
+  /** A line that had to make room: like that of a task that is gone, it goes on in quick add. */
+  static setAside(at: number): string {
+    return NewTaskKeys.ofSubTask(`set-aside-${String(at)}`);
+  }
+
   /** Where a line was typed; null when it is not that of a new task. */
   static placeOf(key: string): LinePlace | null {
     if (key === NewTaskKeys.quickAdd) {

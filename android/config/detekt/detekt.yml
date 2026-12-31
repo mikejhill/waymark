@@ -1,0 +1,21 @@
+comments:
+  # Every class and function says what it is for.
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+complexity:
+  NestedBlockDepth:
+    allowedDepth: 3
+  CyclomaticComplexMethod:
+    allowedComplexity: 10
+  TooManyFunctions:
+    # What Android and the core's interfaces ask for is not the class's choice.
+    ignoreOverridden: true
+style:
+  # ktlint owns layout.
+  MaxLineLength:
+    active: false
+  # Guard clauses come first, and may be several.
+  ReturnCount:
+    excludeGuardClauses: true

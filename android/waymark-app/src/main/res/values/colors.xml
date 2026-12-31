@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first palette of the web app; see packages/web/src/ui/styles.css. -->
+<resources>
+    <color name="paper">#FFFFFF</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1A1E1B</color>
+    <color name="ink_2">#525753</color>
+    <color name="accent">#12773D</color>
+    <color name="accent_ink">#FFFFFF</color>
+    <color name="icon_ground">#17342C</color>
+</resources>

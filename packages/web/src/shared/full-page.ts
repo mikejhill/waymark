@@ -2,6 +2,7 @@
 
 import { AppAddress } from "./app-address.ts";
 import { HomeAssistantSignIn } from "./home-assistant-sign-in.ts";
+import { PhoneApp } from "./phone-app.ts";
 
 /** Goes between Home Assistant's page around Waymark and a page of its own, as this browser was told last. */
 export class FullPage {
@@ -50,7 +51,8 @@ export class FullPage {
   /** The other way to show Waymark, or null where there is one way only. */
   static get other(): "Open full page" | "Show in Home Assistant" | null {
     if (FullPage.isOn) {
-      return "Show in Home Assistant";
+      // The phone app is Waymark alone.
+      return PhoneApp.isAround ? null : "Show in Home Assistant";
     }
     return AppAddress.inHomeAssistant && FullPage.#around() !== null
       ? "Open full page"

@@ -50,6 +50,7 @@ export { Occurrences } from "./occurrences.ts";
 export { Planner, type DailyPlan } from "./plan.ts";
 export { CommandError, type CommandErrorCode } from "./errors.ts";
 export { Schemas } from "./schemas.ts";
+export { Snoozing } from "./snoozing.ts";
 export {
   ENTITY_KINDS,
   WorkspaceStates,

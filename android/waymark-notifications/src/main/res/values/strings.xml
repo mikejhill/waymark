@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_sign_in">Signing In Again</string>
+    <string name="complete">Complete</string>
+    <string name="snooze">Snooze 10 Min</string>
+    <string name="snooze_until">Snooze…</string>
+    <string name="snooze_until_hint">Such as 2h or friday 8am</string>
+    <string-array name="snooze_choices">
+        <item>1h</item>
+        <item>3h</item>
+        <item>tomorrow 9am</item>
+        <item>next week 9am</item>
+    </string-array>
+    <string name="signed_out_title">Open Waymark to sign in</string>
+    <string name="signed_out_text">Reminders the phone does not know yet come once you are signed in again.</string>
+</resources>

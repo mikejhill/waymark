@@ -13,7 +13,8 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
    that commit and stops unless it passed, then builds the container image
    for Intel and ARM processors, starts each and checks it reports the tagged version, and pushes them to
    `ghcr.io/mikejhill/waymark` as `X.Y.Z` and `latest` with a provenance attestation,
-   attaches the API contract, `openapi.json`, and publishes the release.
+   attaches the API contract, `openapi.json`, and publishes the release. Where
+   `ANDROID_RELEASES` is `true`, it also builds, signs, and attaches the Android app.
 4. The release then has [codapact-waymark](https://github.com/mikejhill/codapact-waymark) look at its
    contract, which that repository also does once a day by itself. If the API changed, it generates the command line client and its
    agent skill again, tests them against that release's image, and publishes them.
@@ -30,6 +31,20 @@ The release identity is the `mikejhill-release` GitHub App:
   branches are limited to `main`.
 - Optional variable `RELEASE_AUTO_MERGE=true` lets the release pull request merge
   itself when checks pass.
+
+### The Android app's key
+
+Android installs an update only if it is signed with the key of the version before. If the key is lost,
+everyone has to remove the app and install it anew, so keep a copy of it outside GitHub.
+
+| Where                                               | Name                         | Holds                                          |
+| --------------------------------------------------- | ---------------------------- | ---------------------------------------------- |
+| Environment `android-release`, limited to `v*` tags | `WAYMARK_KEYSTORE_BASE64`    | The keystore, as Base64                        |
+|                                                     | `WAYMARK_KEYSTORE_PASSWORD`  | Its password                                   |
+|                                                     | `WAYMARK_KEY_ALIAS`          | The name of the key in it                      |
+|                                                     | `WAYMARK_KEY_PASSWORD`       | The key's password                             |
+| Repository variables                                | `ANDROID_CERTIFICATE_SHA256` | The certificate's digest, checked each release |
+|                                                     | `ANDROID_RELEASES`           | `true` once all of the above is there          |
 
 ## Recovery
 

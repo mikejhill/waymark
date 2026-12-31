@@ -1,8 +1,8 @@
-/** @file Stand-ins for the bar for selected tasks, the review of late ones, and menus: their files hold pickers that need the other later file themselves. */
+/** @file Stand-ins for the bar for selected tasks, the review of late ones, and menus, whose files hold pickers that need the other later file themselves, and for the phone app's small window. */
 
 /* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
 
-import { Later, type StandIn } from "./Later.tsx";
+import { Later } from "./Later.tsx";
 
 export const BulkBar = Later.part(
   async () => (await import("./BulkBar.tsx")).BulkBar,
@@ -26,22 +26,15 @@ export const OpenMenu = Later.part(
   true,
 );
 
+export const QuickAddScreen = Later.part(
+  async () => (await import("./QuickAddScreen.tsx")).QuickAddScreen,
+  Later.layout,
+);
+
 export const ShortcutsList = Later.part(
   async () => (await import("./ShortcutsList.tsx")).ShortcutsList,
   Later.layout,
   true,
-);
-
-const nothing: StandIn<object> = { waiting: () => <></>, missing: () => <></> };
-
-export const SpeakButton = Later.part(
-  async () => (await import("./SpeakButton.tsx")).SpeakButton,
-  nothing,
-);
-
-export const Speaking = Later.part(
-  async () => (await import("./Speaking.tsx")).Speaking,
-  Later.layout,
 );
 
 /* eslint-enable no-restricted-syntax -- nothing but those constants is above */

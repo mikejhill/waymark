@@ -32,7 +32,7 @@ import {
   type SendOutcome,
   type VapidKeys,
 } from "../src/push/index.ts";
-import { ReminderService } from "../src/reminders/index.ts";
+import { PhoneReminders, ReminderService } from "../src/reminders/index.ts";
 import type { Clock } from "../src/shared/clock.ts";
 import { Logger } from "../src/shared/logger.ts";
 import { SharingService } from "../src/sharing/index.ts";
@@ -378,6 +378,11 @@ export class Harness {
       files: this.files,
       push,
       mail,
+      phoneReminders: new PhoneReminders(
+        this.workspace,
+        this.reminders,
+        this.clock,
+      ),
       feed: new FeedService({
         store: this.store,
         workspace: this.workspace,
