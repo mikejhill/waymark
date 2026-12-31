@@ -13,6 +13,7 @@ export { HistoryPane } from "./HistoryPane.tsx";
 export { FromTemplate, ListItems } from "./ListMenu.tsx";
 export { ListText } from "./ListText.tsx";
 export { ManagePane } from "./ManagePane.tsx";
+export { NotificationsPane } from "./Notifications.tsx";
 export { ProgressPane } from "./ProgressPane.tsx";
 export { RepeatField } from "./RepeatField.tsx";
 export { SettingsPane } from "./SettingsPane.tsx";

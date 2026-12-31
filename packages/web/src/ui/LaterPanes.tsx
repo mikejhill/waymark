@@ -34,6 +34,9 @@ export const Markdown = Later.lesser((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,
 });
+export const NotificationsPane = Later.lesser(
+  (panes) => panes.NotificationsPane,
+);
 export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
 export const RepeatField = Later.lesser(
   (panes) => panes.RepeatField,
