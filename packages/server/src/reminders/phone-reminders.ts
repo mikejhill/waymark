@@ -180,14 +180,17 @@ export class PhoneReminders {
         PhoneReminders.#change(context, notification, { snoozedUntil: at }),
       ];
     }
-    // The answer is late, and that time is over. An answer sent again finds that it came back already.
-    return Date.parse(notification.at) >= until.getTime()
+    // The answer is late, and that time is over. It may be back already, or someone read it or put it
+    // off elsewhere since, which counts.
+    const isSettled =
+      Date.parse(notification.at) >= until.getTime() ||
+      notification.readAt !== null ||
+      notification.snoozedUntil !== null;
+    return isSettled
       ? []
       : [
           PhoneReminders.#change(context, notification, {
             at,
-            readAt: null,
-            snoozedUntil: null,
           }),
         ];
   }

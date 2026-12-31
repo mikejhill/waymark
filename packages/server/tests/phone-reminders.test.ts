@@ -299,6 +299,24 @@ describe("what a phone sets alarms for", () => {
     expect((await phone.list()).waiting).toMatchObject([{ id, at }]);
   });
 
+  it("does not let a late snooze undo what was chosen elsewhere since", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom today at 9am");
+    phone.wait(5 * HOUR);
+    const { id } = await phone.waiting();
+    const at = phone.h.clock.now().toISOString();
+    await phone.answer(id, { action: "snooze", phrase: "3h" });
+    phone.wait(HOUR);
+    await phone.answer(id, { action: "snooze", phrase: "10m", at });
+    expect(await phone.list()).toMatchObject({
+      waiting: [],
+      coming: [{ id, at: "2026-12-17T17:00:00.000Z" }],
+    });
+    await phone.answer(id, { action: "read" });
+    await phone.answer(id, { action: "snooze", phrase: "10m", at });
+    expect((await phone.list()).waiting).toStrictEqual([]);
+  });
+
   it("does not let a phone's clock that is fast put a snooze off further", async () => {
     const phone = await Phone.open();
     phone.add("Call mom today at 9am");
