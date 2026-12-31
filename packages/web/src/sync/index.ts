@@ -37,6 +37,11 @@ export {
   type MailAddresses,
   type Webhook,
   type WebhookAction,
+  type AssistApi,
+  type AssistChange,
+  type AssistSettings,
+  type Spoken,
+  type SpokenTask,
 } from "./ports.ts";
 export type { LostChange } from "./lost-change.ts";
 export {

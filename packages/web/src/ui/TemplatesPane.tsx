@@ -172,6 +172,7 @@ function Changes(props: {
       <DeleteItem
         label="Delete"
         name={template.name}
+        id={template.id}
         className="quiet small"
         commands={() => []}
         onDelete={() => {

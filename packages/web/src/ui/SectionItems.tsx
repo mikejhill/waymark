@@ -91,6 +91,7 @@ export function SectionItems(props: {
         <DeleteItem
           label="Delete section"
           name={section.name}
+          id={id}
           commands={() =>
             new EntityActions(controller.context()).trash("section", id)
           }

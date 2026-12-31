@@ -22,6 +22,7 @@ export interface ShellActions {
   readonly undo: () => void;
   /** Add a task, beside what the keys are at. */
   readonly addTask: (spot: AddSpot) => void;
+  readonly speak: (spot: AddSpot) => void;
   readonly search: (spot: AddSpot) => void;
   readonly listKeys: () => void;
 }
@@ -175,6 +176,7 @@ export class ShortcutActions {
   #onPage(): Pick<
     ShortcutHandlers,
     | "addTask"
+    | "speak"
     | "palette"
     | "more"
     | "display"
@@ -195,6 +197,9 @@ export class ShortcutActions {
     return {
       addTask: () => {
         this.#shell.addTask(this.#travel.spot(view));
+      },
+      speak: () => {
+        this.#shell.speak(this.#travel.spot(view));
       },
       palette: () => {
         this.#shell.search(this.#travel.spot(view));

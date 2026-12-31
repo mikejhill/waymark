@@ -166,6 +166,7 @@ describe("speaking", () => {
         { ...TASK, when: "tomorrow", project: "Inbox" },
         { ...TASK, title: "Call the vet" },
       ],
+      tidied: true,
     });
     expect(desk.h.models.asked).toMatchObject([
       { model: "gpt-transcribe", key: KEY },
@@ -183,6 +184,7 @@ describe("speaking", () => {
     desk.h.models.written = written;
     await expect((await desk.say()).json()).resolves.toStrictEqual({
       tasks: [TASK],
+      tidied: false,
     });
   });
 
@@ -190,6 +192,7 @@ describe("speaking", () => {
     const desk = await Desk.open();
     await expect((await desk.say("")).json()).resolves.toStrictEqual({
       tasks: [],
+      tidied: false,
     });
     expect(desk.h.models.asked).toStrictEqual([]);
   });

@@ -194,6 +194,10 @@ export class Migrations {
      home_assistant_id TEXT PRIMARY KEY,
      user_id TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
    );`,
+    // Someone added ahead of time has an account like any other, which nobody has opened yet.
+    `ALTER TABLE users ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE invites ADD COLUMN user_id TEXT REFERENCES users (id) ON DELETE CASCADE;
+   CREATE INDEX invites_by_user ON invites (user_id);`,
     `CREATE TABLE assists (
      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
      sealed_key TEXT NOT NULL,

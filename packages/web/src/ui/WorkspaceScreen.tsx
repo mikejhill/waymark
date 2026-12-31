@@ -20,6 +20,8 @@ import {
   Routes,
   TeamActions,
   type AddSpot,
+  type ResolvedView,
+  type ViewRef,
 } from "../workspace/index.ts";
 import { AddedTeam } from "./added-team.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -28,19 +30,24 @@ import type { DataActions } from "./DataSettings.tsx";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
-import { BulkBar, CommandPalette, ShortcutsList } from "./LaterParts.tsx";
+import {
+  BulkBar,
+  CommandPalette,
+  ShortcutsList,
+  Speaking,
+} from "./LaterParts.tsx";
 import { LeavingContext, useLeaving } from "./Leaving.tsx";
 import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";
 import { useMarked, useMarks } from "./Marks.tsx";
 import { MiddlePane } from "./MiddlePane.tsx";
-import { ReminderAlert } from "./Notifications.tsx";
 import { useOpenTask } from "./OpenTask.tsx";
 import { LostNotice, Toast } from "./Overlays.tsx";
 import type { Commands } from "./PaletteRows.tsx";
 import { usePointing } from "./Pointing.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useRecent } from "./RecentPlaces.tsx";
+import { ReminderAlert } from "./ReminderAlert.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
 import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
@@ -73,7 +80,7 @@ export interface WorkspaceScreenProps {
 }
 
 /** What is open over the page, if anything. */
-type Overlay = "search" | "add" | "keys" | null;
+type Overlay = "search" | "add" | "speak" | "keys" | null;
 
 /** Whom the keys are for. */
 class Keys {
@@ -91,6 +98,49 @@ function KeysOver(props: {
   return props.overlay === "keys" ? (
     <ShortcutsList onClose={props.onClose} />
   ) : null;
+}
+
+/** Adding tasks, typed or spoken, over the page. */
+function AddingOver(props: {
+  readonly overlay: Overlay;
+  readonly view: ResolvedView;
+  readonly viewRef: ViewRef;
+  readonly state: WorkspaceState;
+  readonly now: Date;
+  readonly spot: AddSpot;
+  readonly shell: ShellActions;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  const { overlay, viewRef, state, now, spot, shell, onClose } = props;
+  if (overlay !== "add" && overlay !== "speak") {
+    return null;
+  }
+  const defaults = new AddPlaces(state).defaultsAt(
+    viewRef,
+    props.view,
+    spot,
+    new ReadingContexts(state).localDate(now),
+  );
+  return overlay === "add" ? (
+    <QuickAdd
+      defaults={defaults}
+      state={state}
+      now={now}
+      onSpeak={() => {
+        shell.speak(spot);
+      }}
+      onClose={onClose}
+    />
+  ) : (
+    <Speaking
+      defaults={defaults}
+      viewRef={viewRef}
+      onOne={() => {
+        shell.addTask(spot);
+      }}
+      onClose={onClose}
+    />
+  );
 }
 
 /** Open the chosen home view when the app starts without a view in the address. */
@@ -215,6 +265,10 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         setSpot(at);
         setOverlay("add");
       },
+      speak: (at) => {
+        setSpot(at);
+        setOverlay("speak");
+      },
       search: (at) => {
         setSpot(at);
         setOverlay("search");
@@ -264,6 +318,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const commands: Commands = {
     add: () => {
       shell.addTask(spot);
+    },
+    speak: () => {
+      shell.speak(spot);
     },
     undo,
     shortcuts: shell.listKeys,
@@ -377,19 +434,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onClose={closeOverlay}
         />
       ) : null}
-      {overlay === "add" ? (
-        <QuickAdd
-          defaults={new AddPlaces(state).defaultsAt(
-            viewRef,
-            view,
-            spot,
-            new ReadingContexts(state).localDate(now),
-          )}
-          state={state}
-          now={now}
-          onClose={closeOverlay}
-        />
-      ) : null}
+      <AddingOver
+        overlay={overlay}
+        view={view}
+        viewRef={viewRef}
+        state={state}
+        now={now}
+        spot={spot}
+        shell={shell}
+        onClose={closeOverlay}
+      />
       <KeysOver overlay={overlay} onClose={closeOverlay} />
       {viewRef.kind === "notifications" ? null : (
         <ReminderAlert state={state} />

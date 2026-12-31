@@ -169,6 +169,15 @@ export class Finger {
     const box = await target.boundingBox();
     const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
     const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    await Finger.swipeAt(page, [x, y], distance);
+  }
+
+  /** Drag a finger sideways from a place on the screen, whatever is there. */
+  static async swipeAt(
+    page: Page,
+    [x, y]: readonly [number, number],
+    distance: number,
+  ): Promise<void> {
     const session = await page.context().newCDPSession(page);
     const touch = async (
       type: "touchStart" | "touchMove" | "touchEnd",

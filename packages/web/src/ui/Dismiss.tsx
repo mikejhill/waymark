@@ -62,6 +62,7 @@ export function useDismiss(
       if (isOutside(event.target)) {
         // Over a page that is covered, a press closes the card and does nothing else.
         if (Phone.hasSheet(element)) {
+          event.stopPropagation();
           PressAway.takeClick();
         }
         shut();
@@ -80,11 +81,12 @@ export function useDismiss(
         shut();
       }
     };
-    window.addEventListener("pointerdown", onPress);
+    // Before the page has it, so that no swipe or hold begins under the card.
+    window.addEventListener("pointerdown", onPress, true);
     element?.addEventListener("keydown", onKeyDown);
     element?.addEventListener("focusout", onFocusOut);
     return () => {
-      window.removeEventListener("pointerdown", onPress);
+      window.removeEventListener("pointerdown", onPress, true);
       element?.removeEventListener("keydown", onKeyDown);
       element?.removeEventListener("focusout", onFocusOut);
     };

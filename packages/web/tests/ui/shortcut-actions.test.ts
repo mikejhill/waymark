@@ -21,6 +21,7 @@ class Keys {
   readonly shell: ShellActions = {
     undo: vi.fn(),
     addTask: vi.fn(),
+    speak: vi.fn(),
     search: vi.fn(),
     listKeys: vi.fn(),
   };

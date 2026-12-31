@@ -9,6 +9,14 @@ export interface UserRecord {
   readonly rev: number;
   /** True for the account that set the server up. */
   readonly owner: boolean;
+  /** True for someone who was added ahead of time and has not come in yet. */
+  readonly waiting?: boolean;
+}
+
+/** An invite that can be used. */
+export interface InviteRecord {
+  /** Whose account it opens, or null when it makes a new one. */
+  readonly userId: string | null;
 }
 
 /** A stored session: one device that is signed in. The token is stored only as a hash. */

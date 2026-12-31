@@ -201,7 +201,7 @@ function PlacesQuestion(props: {
         deletion.ok
           ? new Deletions(context.state).effectOf(
               deletion.commands,
-              places.filter(({ kind }) => kind === "project").length,
+              places.map(({ id }) => id),
             )
           : null
       }
@@ -430,7 +430,12 @@ function PartPane(props: {
       }
     },
     askToDelete: (targets) => {
-      setDoomed(targets);
+      const fitting = PlaceActions.fitting(targets, "delete");
+      if (fitting.length === 0) {
+        actions.change(targets, "delete");
+      } else {
+        setDoomed(fitting);
+      }
     },
     rename: (place) => {
       if (place?.editable === false) {
@@ -502,6 +507,7 @@ function PartPane(props: {
             placeholder="Find"
             value={text}
             onChange={(event) => {
+              setDoomed(null);
               setText(event.target.value);
             }}
           />
@@ -520,11 +526,12 @@ function PartPane(props: {
             places={places}
             chosen={chosen}
             onChoose={(all) => {
+              setDoomed(null);
               setKeys(new Set(all ? places.map(({ key }) => key) : []));
             }}
             onChange={(change) => {
               if (change === "delete") {
-                setDoomed(chosen);
+                actions.askToDelete(chosen);
               } else {
                 actions.change(chosen, change);
               }

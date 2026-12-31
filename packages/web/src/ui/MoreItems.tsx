@@ -115,6 +115,7 @@ function FilterItems(
       <DeleteItem
         label="Delete filter"
         name={filter.name}
+        id={id}
         commands={() =>
           new EntityActions(controller.context()).trash("view", id)
         }
@@ -178,6 +179,7 @@ function LabelItems(
       <DeleteItem
         label="Delete label"
         name={`@${label.name}`}
+        id={label.id}
         commands={() => new LabelActions(controller.context()).delete(label)}
         onDelete={() => {
           if (
@@ -344,7 +346,7 @@ function EndingItems(props: {
       <DeleteItem
         label="Delete project"
         name={project.name}
-        projects={1}
+        id={project.id}
         commands={() =>
           new EntityActions(controller.context()).trash("project", project.id)
         }

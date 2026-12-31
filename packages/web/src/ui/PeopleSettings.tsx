@@ -1,4 +1,4 @@
-/** @file People settings: who has an account here, inviting more, and removing one. */
+/** @file People settings: who has an account here, adding and inviting more, and removing one. */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
@@ -11,6 +11,26 @@ import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { EndButton, SecretField } from "./IntegrationParts.tsx";
 
+/** What someone is called, and what they are here. */
+function PersonName({
+  person,
+  self,
+}: {
+  readonly person: Person;
+  readonly self: boolean;
+}): ReactElement {
+  return (
+    <span>
+      {person.name}
+      {self ? <span className="hint"> (You)</span> : null}
+      {person.owner ? <span className="hint"> Owner</span> : null}
+      {person.waiting === true ? (
+        <span className="hint"> Not here yet</span>
+      ) : null}
+    </span>
+  );
+}
+
 /** One person, whom the owner can remove after a second press. */
 function PersonRow(props: {
   readonly person: Person;
@@ -19,6 +39,10 @@ function PersonRow(props: {
   readonly onRemove: () => Promise<void>;
   readonly onEndTwoStep: () => Promise<void>;
   readonly onReset: () => Promise<void>;
+  /** Make the invite to the account that waits for them. */
+  readonly onInvite: () => Promise<void>;
+  /** Say which Home Assistant user they are. */
+  readonly onTie: (homeAssistantId: string) => Promise<void>;
   readonly onError: (error: unknown) => void;
 }): ReactElement {
   const [asking, setAsking] = useState(false);
@@ -26,13 +50,11 @@ function PersonRow(props: {
   // Its own, so that the password that is asked for can only be for this person.
   const { confirmed, form } = useConfirmation();
   const { person } = props;
+  const isWaiting = person.waiting === true;
+  const link = isWaiting ? "Create Invite Link" : "Create Password Link";
   return (
     <li>
-      <span>
-        {person.name}
-        {props.self ? <span className="hint"> (You)</span> : null}
-        {person.owner ? <span className="hint"> Owner</span> : null}
-      </span>
+      <PersonName person={person} self={props.self} />
       {form ??
         (asking ? (
           <span className="person-confirm">
@@ -60,25 +82,37 @@ function PersonRow(props: {
           </span>
         ) : props.removable ? (
           <span className="person-confirm">
-            {AppAddress.inHomeAssistant ? null : (
+            {!AppAddress.inHomeAssistant ? (
               <button
                 type="button"
                 className="quiet small"
-                aria-label={`Create Password Link for ${person.name}`}
+                aria-label={`${link} for ${person.name}`}
                 disabled={busy}
                 onClick={() => {
                   // Each link ends the one before, so two at once could show the wrong one.
                   setBusy(true);
-                  confirmed(props.onReset)
+                  confirmed(isWaiting ? props.onInvite : props.onReset)
                     .catch(props.onError)
                     .finally(() => {
                       setBusy(false);
                     });
                 }}
               >
-                Create Password Link
+                {link}
               </button>
-            )}
+            ) : isWaiting ? (
+              <InlineInput
+                label={`Set Home Assistant ID for ${person.name}`}
+                face="Set Home Assistant ID"
+                className="quiet small"
+                field={`Home Assistant ID of ${person.name}`}
+                placeholder="User ID"
+                tip="Only needed when the name here is not the name in Home Assistant. The ID is there under Settings, People, Users."
+                onSubmit={(id) => {
+                  confirmed(async () => props.onTie(id)).catch(props.onError);
+                }}
+              />
+            ) : null}
             {person.twoStep === true ? (
               <EndButton
                 verb="Turn Off"
@@ -105,10 +139,50 @@ function PersonRow(props: {
   );
 }
 
-/** A link that sets someone's password, shown once. */
-interface ResetLink {
+/** A link for one person, shown once. */
+interface PersonalLink {
+  readonly kind: "reset" | "join";
+  readonly personId: string;
   readonly name: string;
   readonly token: string;
+}
+
+/** Shows a link for one person, and says what it does. */
+function LinkFor({ link }: { readonly link: PersonalLink }): ReactElement {
+  const { kind, name, token } = link;
+  return (
+    <SecretField
+      label={`${kind === "reset" ? "Password" : "Invite"} Link for ${name}`}
+      value={`${window.location.origin}/#/${kind}/${token}`}
+      hint={
+        kind === "reset"
+          ? `Send this link to ${name} only. Whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`
+          : `Send this link to ${name} only. Whoever opens it gets their account. It works once, within 7 days, and is not shown again.`
+      }
+    />
+  );
+}
+
+/** Add someone before they come in. */
+function AddPerson(props: {
+  readonly onAdd: (name: string) => void;
+}): ReactElement {
+  return (
+    <>
+      <p className="hint">
+        {AppAddress.inHomeAssistant
+          ? "Everyone who can sign in to Home Assistant gets an account the first time they open Waymark. To share projects with someone and give them tasks before that, add them with the name they have in Home Assistant."
+          : "Add someone to share projects with them and give them tasks before they join. Their invite link opens the account that waits for them."}
+      </p>
+      <InlineInput
+        label="Add Someone"
+        className=""
+        field="Name"
+        placeholder="Name"
+        onSubmit={props.onAdd}
+      />
+    </>
+  );
 }
 
 /** Make an invite link and show it once. */
@@ -133,7 +207,7 @@ function Invite(props: {
       )}
       <p className="hint">
         {link === null
-          ? "An invite link lets one person create an account within 7 days."
+          ? "Or let someone choose their own name: this invite link lets one person create an account within 7 days."
           : "Send this link to one person. It is not shown again."}
       </p>
       <button
@@ -178,7 +252,7 @@ export function PeopleSettings(): ReactElement {
   const { user, people, notify } = useController();
   const { confirmed, form } = useConfirmation();
   const [list, setList] = useState<readonly Person[]>([]);
-  const [reset, setReset] = useState<ResetLink | null>(null);
+  const [link, setLink] = useState<PersonalLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fail = useCallback((problem: unknown) => {
     setError(CanceledError.textOf(problem));
@@ -202,39 +276,62 @@ export function PeopleSettings(): ReactElement {
               load();
             }}
             onReset={async () => {
-              setReset(null);
+              setLink(null);
               const token = await people.makeReset(person.id);
-              setReset({ name: person.name, token });
+              setLink({
+                kind: "reset",
+                personId: person.id,
+                name: person.name,
+                token,
+              });
             }}
-            onRemove={async () => people.remove(person.id).then(load)}
+            onInvite={async () => {
+              setLink(null);
+              const token = await people.invite(person.id);
+              setLink({
+                kind: "join",
+                personId: person.id,
+                name: person.name,
+                token,
+              });
+            }}
+            onTie={async (id) => {
+              await people.tie(person.id, id);
+              setError(null);
+              notify(`${person.name} is tied to that Home Assistant user`);
+            }}
+            onRemove={async () => {
+              await people.remove(person.id);
+              // A link of theirs no longer works.
+              setLink((shown) =>
+                shown?.personId === person.id ? null : shown,
+              );
+              load();
+            }}
             onError={fail}
           />
         ))}
       </ul>
-      {reset === null ? null : (
-        <SecretField
-          key={reset.token}
-          label={`Password Link for ${reset.name}`}
-          value={`${window.location.origin}/#/reset/${reset.token}`}
-          hint={`Send this link to ${reset.name} only. Whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`}
+      {link === null ? null : <LinkFor key={link.token} link={link} />}
+      {form}
+      {user.owner ? (
+        <AddPerson
+          onAdd={(name) => {
+            confirmed(async () => people.add(name)).then(() => {
+              setError(null);
+              load();
+            }, fail);
+          }}
         />
-      )}
-      {AppAddress.inHomeAssistant ? (
-        <p className="hint">
-          Everyone who can sign in to Home Assistant gets an account the first
-          time they open Waymark.
-        </p>
-      ) : user.owner ? (
-        <>
-          {form}
-          <Invite
-            invite={async () => confirmed(people.invite)}
-            onError={fail}
-          />
-        </>
       ) : (
-        <p className="hint">The owner can invite more people.</p>
+        <p className="hint">The owner can add more people.</p>
       )}
+      {user.owner && !AppAddress.inHomeAssistant ? (
+        <Invite
+          invite={async () => confirmed(async () => people.invite())}
+          onError={fail}
+        />
+      ) : null}
       <NewTeam />
       {error === null ? null : (
         <p className="error" role="alert">

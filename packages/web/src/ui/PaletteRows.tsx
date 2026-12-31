@@ -1,8 +1,10 @@
 /** @file The rows of the search. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import { Fragment, type ReactElement } from "react";
 
 import {
+  Findables,
   FindText,
   Views,
   type Findable,
@@ -151,6 +153,32 @@ export class PaletteRows {
             ]),
       ],
     };
+  }
+
+  /** Tasks that mean something like what is typed, last, so that nothing above moves when they come. */
+  static similar(
+    ids: readonly string[],
+    found: readonly FoundGroup[],
+    state: WorkspaceState,
+    props: PaletteActions,
+  ): PaletteGroup[] {
+    const shown = new Set(
+      found.flatMap(({ items }) => items.map(({ key }) => key)),
+    );
+    const items = ids
+      .map((id) => new Findables(state).taskResult(id))
+      .filter((item) => item !== null)
+      .filter(({ key }) => !shown.has(key));
+    return items.length === 0
+      ? []
+      : [
+          PaletteRows.groupRows(
+            { title: "Similar Tasks", items, total: items.length },
+            "",
+            props,
+            () => undefined,
+          ),
+        ];
   }
 
   /** The ways to go on with what is typed: through everything, or as a filter. */

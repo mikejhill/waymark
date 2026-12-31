@@ -9,7 +9,7 @@ import { AssistChoices, type Choices } from "./assist-choices.ts";
 import { Meanings, type Embedder } from "./meanings.ts";
 import type { Models, Provider, Recording } from "./models.ts";
 import type { SecretBox } from "./secret-box.ts";
-import { SpokenTasks, type SpokenTask } from "./spoken-tasks.ts";
+import { SpokenTasks, type Spoken } from "./spoken-tasks.ts";
 
 /** A few minutes of speech, however a browser records it. */
 export const MAX_SPOKEN_BYTES = 12 * 1024 * 1024;
@@ -106,10 +106,10 @@ export class AssistService {
   }
 
   /** Turn what was said into tasks. */
-  async hear(userId: string, recording: Recording): Promise<SpokenTask[]> {
+  async hear(userId: string, recording: Recording): Promise<Spoken> {
     const { provider, choices } = this.#open(userId, "voice");
     if (recording.bytes.length === 0) {
-      return [];
+      return SpokenTasks.plain("");
     }
     const state = this.#workspace.state(userId);
     const projects = [...state.project.values()]
@@ -137,9 +137,10 @@ export class AssistService {
         text: words,
         schema: SpokenTasks.schema,
       });
-      return (
-        SpokenTasks.read(answer, projects, labels) ?? SpokenTasks.plain(words)
-      );
+      const tasks = SpokenTasks.read(answer, projects, labels);
+      return tasks === null
+        ? SpokenTasks.plain(words)
+        : { tasks, tidied: true };
     } catch (error: unknown) {
       if (error instanceof HttpError) {
         // What was said is not lost because it could not be tidied up.

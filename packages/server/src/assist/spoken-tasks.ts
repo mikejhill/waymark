@@ -8,6 +8,13 @@ type Names = readonly string[];
 /** A task as it was said. What it does not say is null or empty. */
 export type SpokenTask = z.infer<typeof SpokenTasks.shape>["tasks"][number];
 
+/** What was heard. */
+export interface Spoken {
+  readonly tasks: readonly SpokenTask[];
+  /** Whether the words were tidied up; if not, one task has all of them as its title. */
+  readonly tidied: boolean;
+}
+
 /** Says how spoken words become tasks, and reads the answer. */
 export class SpokenTasks {
   /** More than this at once is a mistake, or a very long talk. */
@@ -82,22 +89,19 @@ export class SpokenTasks {
   }
 
   /** The words as they were said, as one task. */
-  static plain(words: string): SpokenTask[] {
+  static plain(words: string): Spoken {
     const title = SpokenTasks.#onOneLine(words);
-    return title === ""
-      ? []
-      : [
-          {
-            title,
-            when: null,
-            deadline: null,
-            project: null,
-            labels: [],
-            priority: null,
-            description: null,
-            subTasks: [],
-          },
-        ];
+    const task = {
+      title,
+      when: null,
+      deadline: null,
+      project: null,
+      labels: [],
+      priority: null,
+      description: null,
+      subTasks: [],
+    };
+    return { tasks: title === "" ? [] : [task], tidied: false };
   }
 
   /** The name as it is written, however it was said. */

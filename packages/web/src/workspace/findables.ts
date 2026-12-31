@@ -25,7 +25,7 @@ export type FindKind =
 
 /** What can be done from the search besides going somewhere. */
 export type FindCommand =
-  "add" | "undo" | "shortcuts" | "team" | "signout" | "page";
+  "add" | "speak" | "undo" | "shortcuts" | "team" | "signout" | "page";
 
 /** What choosing a result does. */
 type FindTarget =
@@ -229,6 +229,7 @@ export class Findables {
       });
     return [
       command("add", "Add a Task", "Add a task"),
+      command("speak", "Speak Tasks", "Speak tasks"),
       adding("New Project", "projects"),
       command("undo", "Undo"),
       command("shortcuts", "Keyboard Shortcuts", "Show these shortcuts"),

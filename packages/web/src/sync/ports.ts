@@ -22,6 +22,8 @@ export interface SessionUser {
 
 /** Someone with an account on the server. */
 export interface Person extends SessionUser {
+  /** Whether they were added ahead of time and have not come in yet. */
+  readonly waiting?: boolean;
   /** Whether they sign in with a code too, which only the owner is told. */
   readonly twoStep?: boolean;
 }
@@ -238,7 +240,9 @@ export interface SignInApi {
   resume(user: SessionUser): void;
   /** Create the owner account. */
   setup(name: string, password: string): Promise<NewSession>;
-  /** Create an account with an invite. */
+  /** The name of the account an invite opens, or null when it makes a new one. */
+  inviteName(token: string): Promise<string | null>;
+  /** Create an account with an invite, or open the one it is for. */
   join(token: string, name: string, password: string): Promise<NewSession>;
   /** Sign in, or find out that a code is needed too. */
   signIn(name: string, password: string): Promise<NewSession | CodeNeeded>;
@@ -294,8 +298,12 @@ export interface AccountApi {
 export interface PeopleApi {
   /** Everyone with an account. */
   people(): Promise<readonly Person[]>;
-  /** Make an invite; returns its secret. */
-  invite(): Promise<string>;
+  /** Add someone before they come in; returns their id. */
+  addPerson(name: string): Promise<string>;
+  /** Say which Home Assistant user someone who has not come in yet is. */
+  tiePerson(id: string, homeAssistantId: string): Promise<void>;
+  /** Make an invite, to the account of someone who was added or to a new one; returns its secret. */
+  invite(id?: string): Promise<string>;
   /** Make a link that sets someone's password; returns its secret. */
   makeReset(id: string): Promise<string>;
   /** Remove a person and everything in their account. */
@@ -362,6 +370,60 @@ export interface IntegrationApi {
   webhookAction(id: string, action: WebhookAction): Promise<void>;
 }
 
+/** What an account has set for speaking tasks and finding them by meaning. */
+export interface AssistSettings {
+  /** Where the provider's API is. */
+  readonly address: string;
+  /** Whether tasks can be spoken. */
+  readonly voice: boolean;
+  /** Whether the search goes by meaning too. */
+  readonly meaning: boolean;
+  readonly speechModel: string;
+  /** Tidies up what was said; empty for none. */
+  readonly writingModel: string;
+  readonly meaningModel: string;
+  /** The end of the API key, which may be empty; null while there is no key. */
+  readonly keyEnd: string | null;
+}
+
+/** What to change of it, and a new key. */
+export type AssistChange = Partial<Omit<AssistSettings, "keyEnd">> & {
+  readonly key?: string;
+};
+
+/** A task as it was said. What it does not say is null or empty. */
+export interface SpokenTask {
+  readonly title: string;
+  readonly when: string | null;
+  readonly deadline: string | null;
+  readonly project: string | null;
+  readonly labels: readonly string[];
+  readonly priority: number | null;
+  readonly description: string | null;
+  readonly subTasks: readonly string[];
+}
+
+/** What was heard in a recording. */
+export interface Spoken {
+  readonly tasks: readonly SpokenTask[];
+  /** Whether the words were tidied up; if not, there is one task with all of them as its title. */
+  readonly tidied: boolean;
+}
+
+/** Speaks tasks and finds them by meaning, with the account's own API key. */
+export interface AssistApi {
+  /** What the account has set. */
+  settings(): Promise<AssistSettings>;
+  /** Change it. */
+  change(change: AssistChange): Promise<void>;
+  /** Forget the key. */
+  remove(): Promise<void>;
+  /** Turn a recording into tasks. */
+  hear(recording: Blob): Promise<Spoken>;
+  /** The ids of the open tasks that mean something like a text, the closest first. */
+  find(text: string): Promise<readonly string[]>;
+}
+
 /** Moves files and records, and reads what was done. */
 export interface DataApi {
   /** Store a file for a comment. */
@@ -386,6 +448,7 @@ export interface Transport {
   readonly people: PeopleApi;
   readonly push: PushApi;
   readonly integrations: IntegrationApi;
+  readonly assist: AssistApi;
   readonly data: DataApi;
 }
 

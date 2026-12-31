@@ -15,6 +15,7 @@ import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
+import { SpeakButton } from "./LaterParts.tsx";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import { Overlay } from "./Overlays.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
@@ -49,6 +50,8 @@ export function QuickAdd(props: {
   readonly defaults: AddDefaults;
   readonly state: WorkspaceState;
   readonly now: Date;
+  /** Speak instead. */
+  readonly onSpeak: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const controller = useController();
@@ -90,19 +93,22 @@ export function QuickAdd(props: {
             onFollow: onClose,
           }}
           beside={
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Keep Open"
-              aria-pressed={keepOpen}
-              title="Keep Open"
-              onClick={() => {
-                setKeepOpen(!keepOpen);
-                KeepOpen.choose(!keepOpen);
-              }}
-            >
-              <Icon name="pin" />
-            </button>
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Keep Open"
+                aria-pressed={keepOpen}
+                title="Keep Open"
+                onClick={() => {
+                  setKeepOpen(!keepOpen);
+                  KeepOpen.choose(!keepOpen);
+                }}
+              >
+                <Icon name="pin" />
+              </button>
+              <SpeakButton onSpeak={props.onSpeak} />
+            </>
           }
           {...useUnfinished(NewTaskKeys.quickAdd)}
           onCancel={onClose}

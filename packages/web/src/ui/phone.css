@@ -127,6 +127,16 @@
     scrollbar-gutter: auto;
   }
 
+  /* What the arrow keys go to stays clear of what sticks to the top. */
+  .view,
+  .panel {
+    scroll-padding-top: 64px;
+  }
+
+  .manage-top {
+    top: 56px;
+  }
+
   main.view > .view-header {
     position: sticky;
     top: 0;

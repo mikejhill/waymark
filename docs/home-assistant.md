@@ -68,6 +68,19 @@ Waymark. Nobody sees another's tasks unless they share them. When you remove som
 Home Assistant, their account in Waymark stays until you remove it in Settings under People. Someone
 whom you remove only from Waymark gets a new, empty account the next time they open it.
 
+### Add Someone Before They Open Waymark
+
+You can share projects with someone and give them tasks before their first visit:
+
+1. In Settings under People, select **Add Someone** and enter the name they have in Home Assistant, as
+   its **Settings**, **People**, **Users** shows it. Capitals do not matter.
+2. Share projects with them and give them tasks. They get this account the first time they open Waymark.
+
+If the names differ, or two users have the same one, select **Set Home Assistant ID** beside the person
+and enter the user's ID, which Home Assistant shows when you open the user in that list. Waymark then goes
+by the ID alone. If they already came in under another name and got an account of their own, remove
+that account first.
+
 ## Reminders on Your Phone
 
 Browser notifications do not work inside Home Assistant, but its own app can show Waymark's reminders:
@@ -130,14 +143,14 @@ Waymark's own [daily backups](data.md) are inside the app's data, and so in thos
 
 ## What Is Different
 
-| Elsewhere                                         | In Home Assistant                                                    |
-| ------------------------------------------------- | -------------------------------------------------------------------- |
-| Password, two-step sign-in, and signed-in devices | Home Assistant's, in your profile there                              |
-| Invites                                           | Not needed: every user of Home Assistant can open Waymark            |
-| Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back |
-| An app of its own on a phone                      | Installed from the full page, in the browser                         |
-| API                                               | At a port of its own, closed until you open it                       |
-| Calendar links                                    | Left out: calendar apps cannot sign in to Home Assistant             |
+| Elsewhere                                         | In Home Assistant                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Password, two-step sign-in, and signed-in devices | Home Assistant's, in your profile there                                                    |
+| Invites                                           | Not needed: every user of Home Assistant can open Waymark, and can be added before they do |
+| Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back                       |
+| An app of its own on a phone                      | Installed from the full page, in the browser                                               |
+| API                                               | At a port of its own, closed until you open it                                             |
+| Calendar links                                    | Left out: calendar apps cannot sign in to Home Assistant                                   |
 
 ## How It Is Protected
 

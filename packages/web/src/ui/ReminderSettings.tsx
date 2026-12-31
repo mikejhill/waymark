@@ -105,8 +105,8 @@ function NewsChoices(props: {
         </label>
       ))}
       <p className="hint">
-        You follow tasks that you created, assigned, or commented on, and those
-        assigned to you.
+        You follow tasks that are assigned to you, that you assigned to someone,
+        or that you commented on.
       </p>
     </fieldset>
   );

@@ -1,6 +1,7 @@
 /** @file The Transport over HTTP: every part of the API, for one tab. */
 
 import { AccountCalls } from "./account-calls.ts";
+import { AssistCalls } from "./assist-calls.ts";
 import { DataCalls } from "./data-calls.ts";
 import { HttpClient } from "./http-client.ts";
 import { IntegrationCalls } from "./integration-calls.ts";
@@ -18,6 +19,7 @@ export class HttpTransport implements Transport {
   readonly people: PeopleCalls;
   readonly push: PushCalls;
   readonly integrations: IntegrationCalls;
+  readonly assist: AssistCalls;
   readonly data: DataCalls;
 
   /** Call the API under a path; `renew` is for what is in front of it, as HttpClient says. */
@@ -29,6 +31,7 @@ export class HttpTransport implements Transport {
     this.people = new PeopleCalls(client);
     this.push = new PushCalls(client);
     this.integrations = new IntegrationCalls(client);
+    this.assist = new AssistCalls(client);
     this.data = new DataCalls(client);
   }
 }

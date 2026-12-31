@@ -13,6 +13,18 @@ export class Phone {
     return window.matchMedia(Phone.#narrow).matches;
   }
 
+  /**
+   * Watch for the page getting the other layout, as when the phone is turned.
+   * @returns How to stop.
+   */
+  static onTurn(work: () => void): () => void {
+    const query = window.matchMedia(Phone.#narrow);
+    query.addEventListener("change", work);
+    return () => {
+      query.removeEventListener("change", work);
+    };
+  }
+
   /** What an element is in that comes up from the bottom, if anything. */
   static sheetOf(target: EventTarget | null): HTMLElement | null {
     return target instanceof Element && Phone.isNarrow()
