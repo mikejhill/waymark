@@ -99,12 +99,19 @@ internal class Phone(
         patience: Duration = PATIENCE,
     ): Boolean = device.wait(Until.hasObject(what), patience.toMillis()) ?: false
 
-    /** Press something, which a page may just be drawing anew. */
+    /**
+     * Press something once it stands still: a page may just be drawing it anew, and a keyboard that opens
+     * moves it away from where the touch goes.
+     */
     fun press(what: BySelector) {
         repeat(TRIES) {
             try {
-                tap(find(what).visibleCenter)
-                return
+                val where = find(what).visibleCenter
+                SystemClock.sleep(PAUSE)
+                if (find(what).visibleCenter == where) {
+                    tap(where)
+                    return
+                }
             } catch (_: StaleObjectException) {
                 SystemClock.sleep(PAUSE)
             }
@@ -176,7 +183,7 @@ internal class Phone(
         /** An emulator can be slow. */
         val PATIENCE: Duration = Duration.ofSeconds(20)
 
-        private const val TRIES = 5
+        private const val TRIES = 20
         private const val TOUCH = 50L
         private const val PAUSE = 250L
         private const val SETTLED = 1_000L

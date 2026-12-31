@@ -155,6 +155,7 @@ internal class PhoneTest {
     /** Add a task in the small window that is about to open. */
     private fun add(title: String) {
         phone.find(LINE).text = title
+        phone.until("the keyboard") { phone.hasKeyboard() }
         phone.press(By.text("Add Task").clazz(Button::class.java))
         phone.until("the task on the server") { server.has(title, "open") }
         phone.until("the small window gone") { !phone.shows(LINE, Duration.ZERO) }
