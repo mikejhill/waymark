@@ -117,9 +117,9 @@ export class ClaimedWords {
     return (
       title
         .replace(/\s+/g, " ")
-        // Spaces are single after the line above, so one space before punctuation is enough.
-        .replace(/ ([,.;:!?])(?=\s|$)/g, "$1")
-        .replace(/(^|\s)\\(?=\S)/g, "$1")
+        // Spaces are single after the line above, so one space before punctuation is enough. Both are
+        // done in one pass, or a lone backslash would join the punctuation and read as an escape.
+        .replace(/(^|\s)\\(?=\S)| ([,.;:!?])(?=\s|$)/g, "$1$2")
         .trim()
     );
   }
