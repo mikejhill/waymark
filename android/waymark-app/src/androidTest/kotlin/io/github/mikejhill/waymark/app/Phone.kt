@@ -4,9 +4,12 @@ import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.widget.EditText
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -89,13 +92,28 @@ internal class Phone(
     fun press(what: BySelector) {
         repeat(TRIES) {
             try {
-                find(what).click()
+                tap(find(what).visibleCenter)
                 return
             } catch (_: StaleObjectException) {
                 SystemClock.sleep(PAUSE)
             }
         }
         error("$what does not stand still")
+    }
+
+    /**
+     * Touch the screen for a moment. Both ends of the touch are sent at once: UiAutomator waits in between,
+     * and on a slow computer that becomes a long press, which selects a button's words and does not press it.
+     */
+    private fun tap(where: Point) {
+        val start = SystemClock.uptimeMillis()
+        val ends = listOf(MotionEvent.ACTION_DOWN to start, MotionEvent.ACTION_UP to start + TOUCH)
+        ends.forEach { (action, at) ->
+            val event = MotionEvent.obtain(start, at, action, where.x.toFloat(), where.y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            check(test.uiAutomation.injectInputEvent(event, false)) { "The touch did not arrive" }
+            event.recycle()
+        }
     }
 
     /** Type into the fields on the screen, from the top. */
@@ -145,6 +163,7 @@ internal class Phone(
         val PATIENCE: Duration = Duration.ofSeconds(20)
 
         private const val TRIES = 5
+        private const val TOUCH = 50L
         private const val PAUSE = 250L
         private const val SETTLED = 1_000L
         private const val BEST = 100

@@ -65,11 +65,15 @@ internal class PhoneTest {
             phone.find(By.clazz(EditText::class.java)).text = server.address
             phone.keepPicture("setup")
             phone.press(By.text("Connect"))
-            phone.find(By.text("Sign In to Waymark"))
+        }
+        // By what is there, not by whether it is connected: a test that failed in between is not to take
+        // the others with it.
+        phone.until("Waymark's page, or the way in") { isPageThere() || phone.shows(SIGN_IN, Duration.ZERO) }
+        if (!isPageThere()) {
             phone.type(server.name, server.password)
             phone.press(By.text("Sign In"))
+            phone.until("Waymark's page", isSo = ::isPageThere)
         }
-        awaitPage()
     }
 
     @Test
@@ -164,13 +168,11 @@ internal class PhoneTest {
     }
 
     /**
-     * Wait until the signed-in page says that it is there. Looking for something on it would not do: when
+     * Whether the signed-in page says that it is there. Looking for something on it would not do: when
      * the screen was closed and is opened again in the same process, Android's WebView (133 at least) often
      * keeps the page from whoever reads the screen. See "Known Limits" in android/README.md.
      */
-    private fun awaitPage() {
-        phone.until("Waymark's page") { phone.context.container.watch.isOn }
-    }
+    private fun isPageThere(): Boolean = phone.context.container.watch.isOn
 
     private fun openApp() {
         phone.open(Intent(phone.context, MainActivity::class.java))
@@ -207,6 +209,7 @@ internal class PhoneTest {
     private fun luminanceUnderTheClock(): Float = phone.picture().let { Color.luminance(it[it.width / 2, 2]) }
 
     private companion object {
+        val SIGN_IN: BySelector = By.text("Sign In to Waymark")
         val LINE: BySelector = By.clazz(EditText::class.java).pkg("io.github.mikejhill.waymark")
         const val MIDDLE = 0.5f
 
