@@ -6843,7 +6843,7 @@ test("UX-150 an unfinished sub-task goes on in a new task when its own is gone, 
   page,
 }) => {
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Dry Dock");
+  await Steps.newProject(page, "Paint Locker");
   await Steps.capture(page, "Paint the hull");
   const row = page.locator(".view li.task", { hasText: "Paint the hull" });
   const panel = page.locator(".panel");

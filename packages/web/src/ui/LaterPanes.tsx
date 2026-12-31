@@ -45,10 +45,6 @@ export const RepeatField = Later.lesser(
 export const ResetScreen = Later.lesser((panes) => panes.ResetScreen);
 export const SettingsPane = Later.lesser((panes) => panes.SettingsPane);
 export const Sharing = Later.lesser((panes) => panes.Sharing, Later.layout);
-export const ShortcutsList = Later.lesser(
-  (panes) => panes.ShortcutsList,
-  Later.layout,
-);
 export const TeamFolders = Later.lesser(
   (panes) => panes.TeamFolders,
   Later.layout,

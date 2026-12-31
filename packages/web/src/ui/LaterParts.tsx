@@ -17,6 +17,13 @@ export const OverdueReview = Later.part(
 export const OpenMenu = Later.part(
   async () => (await import("./OpenMenu.tsx")).OpenMenu,
   Later.layout,
+  true,
+);
+
+export const ShortcutsList = Later.part(
+  async () => (await import("./ShortcutsList.tsx")).ShortcutsList,
+  Later.layout,
+  true,
 );
 
 /* eslint-enable no-restricted-syntax -- nothing but those constants is above */
