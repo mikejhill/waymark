@@ -109,10 +109,12 @@ export class Later {
   static lesser<P extends object>(
     pick: (panes: typeof lesserPanes) => ComponentType<P>,
     standIn: StandIn<P> = Later.page,
+    isSoon = false,
   ): ComponentType<P> {
     return Later.part(
       async () => pick(await import("./lesser-panes.ts")),
       standIn,
+      isSoon,
     );
   }
 }

@@ -588,7 +588,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
     "#76b6f7",
   );
   await expect(icon).toHaveAttribute("href", /76b6f7/i);
-  await expect(page.locator("body")).toHaveCSS("color", "rgb(233, 235, 238)");
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(226, 228, 231)");
   await Steps.synced(page);
 
   await other.reload();
@@ -3708,7 +3708,7 @@ test("UX-88 tasks are put in a project or a filter by dropping them on it", asyn
     .dragTo(place("Projects", "Quay"));
   await expect(page.locator(".toast")).toContainText("Moved to Quay");
   await expect(row("Coil the lines").locator(".project-name")).toHaveText(
-    "#Quay",
+    "Project Quay",
   );
 
   // Without a mouse, the bar for selected tasks moves them to the same places.
@@ -7256,6 +7256,109 @@ test("UX-150 Continue opens the line where the task was typed", async ({
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
+});
+
+test("UX-156 a project has a color of its own, the same wherever its name stands", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Dyeworks");
+  await Steps.capture(page, "Stir the indigo today");
+  const link = page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Dyeworks" });
+  const paintOf = async (mark: Locator): Promise<string> =>
+    mark.evaluate((element) => getComputedStyle(element).color);
+  const picked = await paintOf(link.locator(".hue .icon"));
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  // The one color that is never picked by itself.
+  await page.getByLabel("Color").selectOption("Red");
+  await expect
+    .poll(async () => paintOf(link.locator(".hue .icon")))
+    .not.toBe(picked);
+  const red = await paintOf(link.locator(".hue .icon"));
+  await page.keyboard.press("Escape");
+
+  // It stands at the end of the line of details, after the date.
+  await page.goto("/#/today");
+  const row = page.locator(".view li.task", { hasText: "Stir the indigo" });
+  const project = row.locator(".project-name");
+  await expect(project).toHaveText("Project Dyeworks");
+  expect(await paintOf(project.locator(".hue"))).toBe(red);
+  const { end } = await Steps.across(project);
+  const edge = await Steps.across(row);
+  expect(edge.end - end).toBeLessThan(40);
+  await page.goto("/#/everything");
+  expect(
+    await paintOf(
+      page.locator(".group-heading", { hasText: "Dyeworks" }).locator(".hue"),
+    ),
+  ).toBe(red);
+});
+
+test("UX-157 the sub-tasks of what a list finds are there to complete and to add to", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Smokehouse");
+  await Steps.capture(page, "Smoke the herring today @smoke");
+  await page.goto("/#/label/smoke");
+  const rows = page.locator(".view li.task");
+  await expect(rows).toHaveCount(1);
+  await rows.first().hover();
+  await rows
+    .first()
+    .getByRole("button", { name: /^Add Sub-Task/ })
+    .click();
+  for (const title of ["Salt it", "Hang it"]) {
+    await page.keyboard.type(title);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.press("Escape");
+  // They are listed though they have neither the label nor a date.
+  await expect(rows).toHaveText([/Smoke the herring/, /Salt it/, /Hang it/]);
+  await expect(rows.nth(1)).toHaveClass(/branch/);
+  const projects = page.locator(".view .project-name");
+  await expect(projects).toHaveCount(1);
+
+  // The project stays where it is while the buttons of the row come and go.
+  const before = await Steps.across(projects);
+  await rows.first().hover();
+  await expect(rows.first()).toHaveClass(/selected/);
+  expect(await Steps.across(projects)).toStrictEqual(before);
+
+  await rows.nth(1).getByRole("checkbox").click();
+  await expect(rows).toHaveCount(2);
+  await rows
+    .first()
+    .getByRole("button", { name: /^Show Sub-Tasks/ })
+    .click();
+  await expect(rows).toHaveCount(1);
+  await rows
+    .first()
+    .getByRole("button", { name: /^Show Sub-Tasks/ })
+    .click();
+  await expect(rows).toHaveCount(2);
+  await Steps.synced(page);
+
+  // A finger has a plus on a task that has sub-tasks, without holding it first.
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto("/#/today");
+  const herring = phone.locator(".view li.task", {
+    hasText: "Smoke the herring",
+  });
+  await herring.getByRole("button", { name: /^Add Sub-Task/ }).tap();
+  await phone.keyboard.type("Light the oak");
+  await phone.keyboard.press("Enter");
+  const added = phone.locator(".view li.task.branch", {
+    hasText: "Light the oak",
+  });
+  await expect(added).toBeVisible();
+  await added.getByRole("checkbox").tap();
+  await expect(added).toHaveCount(0);
+  await close();
 });
 
 /** Measures what comes up from the bottom of a phone. */

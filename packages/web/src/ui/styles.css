@@ -7,14 +7,14 @@
   color-scheme: light dark;
 
   /* Surfaces, ink, and the accent: the first palette */
-  --paper: light-dark(#ffffff, #131614);
-  --card: light-dark(#ffffff, #1c1f1d);
-  --ink: light-dark(#1a1e1b, #e9ecea);
-  --ink-2: light-dark(#525753, #abafac);
-  --ink-3: light-dark(#686d6a, #8f9390);
-  --rule: light-dark(#e6e9e7, #272b28);
-  --edge: light-dark(#cfd2cf, #3f4440);
-  --hover: light-dark(#f1f4f2, #202421);
+  --paper: light-dark(#fafbfa, #1b1e1c);
+  --card: light-dark(#ffffff, #242725);
+  --ink: light-dark(#1a1e1b, #e2e5e3);
+  --ink-2: light-dark(#525753, #b1b5b2);
+  --ink-3: light-dark(#626764, #9a9e9b);
+  --rule: light-dark(#e1e4e2, #323633);
+  --edge: light-dark(#cccfcc, #4a4f4b);
+  --hover: light-dark(#edf0ee, #292d2a);
   --accent: light-dark(#12773d, #66d98f);
   --accent-ink: light-dark(#ffffff, #111512);
 
@@ -23,6 +23,8 @@
   --p2: light-dark(#8a5c0c, #e3b04b);
   --p3: light-dark(#526b7b, #8fa9b8);
   --overdue: light-dark(#b63c23, #f07a5a);
+  --today: light-dark(#17703c, #7ccf95);
+  --soon: light-dark(#6a4bb0, #bba9ee);
   --soft: color-mix(in srgb, var(--ink) 7%, transparent);
   --softer: color-mix(in srgb, var(--ink) 4%, transparent);
   --selected: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -1897,7 +1899,7 @@ button.capture-add {
 /* Groups: a heading over a hairline, then rows without lines between them. */
 
 .group {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .group.folded {
@@ -1912,7 +1914,7 @@ button.capture-add {
   margin: 0 0 2px;
   padding-inline: var(--space-2);
   border-bottom: 2px solid var(--tint-strong);
-  font-size: var(--type-body);
+  font-size: var(--type-section);
   font-weight: 650;
 }
 
@@ -2010,14 +2012,6 @@ button.capture-add {
   --step: 20px;
 }
 
-.group.project:not(.column) {
-  margin-top: var(--space-6);
-}
-
-.group.project:first-child {
-  margin-top: 0;
-}
-
 .group.project > .group-heading {
   font-size: var(--type-lead);
 }
@@ -2029,6 +2023,7 @@ button.capture-add {
 
 /* A section is lighter than the project it is in. */
 .group.within .group-heading {
+  font-size: var(--type-body);
   border-bottom-width: 1px;
   color: var(--ink-2);
 }
@@ -2301,19 +2296,57 @@ button.review-title:hover {
   color: var(--ink-2);
 }
 
-/* Clear of the mark that hides sub-tasks. */
 .panel .icon-button.open-part {
   align-self: center;
   margin-block: -6px;
 }
 
-.row-add + .task-fold {
+/* Clear of the mark that hides sub-tasks. */
+.selected > .row-add + .task-fold {
   margin-inline-start: 6px;
 }
 
+/* How much room the buttons of a row take. */
+.task:has(> .task-fold),
+.task.selected:has(> .row-add) {
+  --acts: 22px;
+}
+
+.task.selected:has(> .row-add + .task-fold) {
+  --acts: 50px;
+}
+
+.task:not(.selected) > .row-add {
+  display: none;
+}
+
 @media (pointer: coarse) {
-  .icon-button.row-add {
+  .icon-button.row-add:not(.touch) {
     display: none;
+  }
+
+  .task.selected:has(> .row-add) {
+    --acts: 0px;
+  }
+
+  .task:has(> .task-fold),
+  .task.selected:has(> .row-add + .task-fold) {
+    --acts: 37px;
+  }
+
+  .task:has(> .row-add.touch) {
+    --acts: 83px !important;
+  }
+
+  .selected > .row-add + .task-fold {
+    margin-inline-start: 0;
+  }
+
+  .task > .icon-button.row-add.touch {
+    display: inline-flex;
+    width: 36px;
+    min-height: 40px;
+    margin: -8px 0 -12px;
   }
 }
 
@@ -2331,11 +2364,14 @@ button.review-title:hover {
 }
 
 .task-meta {
+  align-self: stretch;
+  /* Under the buttons at the end of the row, so that every project ends in one line. */
+  margin-inline-end: calc(-1 * var(--acts, 0px));
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   row-gap: 0;
-  font-size: var(--type-small);
+  font-size: var(--type-detail);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -2347,24 +2383,77 @@ button.review-title:hover {
 }
 
 .fact .icon {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 
-/* Dates are words in ink; only overdue is painted. */
+/* A label has a ground of its own, and the project the end of the line: each is found by its shape or place. */
+.task-meta > .label {
+  padding-inline: 5px;
+  border-radius: 4px;
+  background: var(--soft);
+}
+
+.task-meta > .project-name {
+  margin-inline-start: auto;
+}
+
+/* Small enough on a phone for a date, a label, and the project to share a line. */
+@media (max-width: 720px) {
+  .task-meta {
+    gap: var(--space-2);
+    row-gap: 0;
+    font-size: var(--type-small);
+  }
+}
+
+.mark {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+
+.mark.hue,
+.nav-link .hue .icon {
+  color: light-dark(oklch(54% 0.14 var(--hue)), oklch(76% 0.12 var(--hue)));
+}
+
+.paint-1 {
+  color: var(--p1);
+}
+
+.paint-2 {
+  color: var(--p2);
+}
+
+.paint-3 {
+  color: var(--p3);
+}
+
+/* A date's paint says how near it is; how late it is stays quiet, so a list of late tasks is no wall of red. */
 .tone-overdue {
   color: var(--overdue);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tone-today {
-  color: var(--ink);
-  font-weight: 600;
+  color: var(--today);
+  font-weight: 500;
 }
 
-.tone-soon,
-.tone-later {
+.tone-soon {
+  color: var(--soon);
+}
+
+/* The comma stands right after the day, where other parts have a gap. */
+.lateness {
+  margin-inline-start: -4px;
+}
+
+.tone-later,
+.lateness,
+.due .icon:last-child:not(:first-child) {
   color: var(--ink-2);
+  font-weight: 400;
 }
 
 /*

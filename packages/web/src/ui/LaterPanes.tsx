@@ -15,6 +15,11 @@ export const AuthScreen = Later.lesser((panes) => panes.AuthScreen);
 export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
 export const CodeScreen = Later.lesser((panes) => panes.CodeScreen);
 export const Comments = Later.lesser((panes) => panes.Comments, Later.field);
+export const DisplayItems = Later.lesser(
+  (panes) => panes.DisplayItems,
+  Later.layout,
+  true,
+);
 export const FeedSettings = Later.lesser(
   (panes) => panes.FeedSettings,
   Later.field,
@@ -37,7 +42,11 @@ export const NotificationsPane = Later.lesser(
   (panes) => panes.NotificationsPane,
 );
 /** Its menu has the focus itself until the items are there. */
-export const MoreItems = Later.lesser((panes) => panes.MoreItems, Later.layout);
+export const MoreItems = Later.lesser(
+  (panes) => panes.MoreItems,
+  Later.layout,
+  true,
+);
 export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
 export const RepeatField = Later.lesser(
   (panes) => panes.RepeatField,

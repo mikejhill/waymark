@@ -24,6 +24,7 @@ import { InlineInput } from "./InlineInput.tsx";
 import { NewFilter } from "./NewFilter.tsx";
 import type { PlaceItem } from "./place-drags.ts";
 import { PlaceIcons } from "./place-icons.ts";
+import { ProjectMark } from "./PlaceMarks.tsx";
 
 /** Link settings. */
 interface NavLinkProps {
@@ -40,6 +41,7 @@ interface NavLinkProps {
 
 /** A navigation link to a view. */
 export function NavLink(props: NavLinkProps): ReactElement {
+  const controller = useController();
   const { to, depth = 0, count = 0 } = props;
   const href = Routes.hashOf(to);
   const active = href === Routes.hashOf(props.current);
@@ -58,7 +60,11 @@ export function NavLink(props: NavLinkProps): ReactElement {
         aria-current={active ? "page" : undefined}
         aria-label={to.kind === "label" ? props.label : undefined}
       >
-        <Icon name={PlaceIcons.of(to)} />
+        {to.kind === "project" ? (
+          <ProjectMark id={to.id} state={controller.context().state} />
+        ) : (
+          <Icon name={PlaceIcons.of(to)} />
+        )}
         <span className="nav-name">
           {to.kind === "label" ? props.label.replace(/^@/, "") : props.label}
         </span>
