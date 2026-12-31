@@ -138,7 +138,6 @@ test("UX-144 Waymark opens inside Home Assistant without a sign-in of its own", 
     frame.getByText("Home Assistant can send reminders"),
   ).toBeVisible();
   await Home.go(page, frame, "#/settings/integrations");
-  await expect(frame.getByText("API Tokens")).toHaveCount(0);
   // What asks for a password elsewhere goes on without one.
   await frame
     .getByRole("textbox", { name: "Address" })
@@ -355,4 +354,42 @@ test("UX-147 the full page can be installed as an app, and one link leads there 
   expect(
     installabilityErrors.filter(({ errorId }) => errorId !== "in-incognito"),
   ).toStrictEqual([]);
+});
+
+test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its own, and nothing else", async ({
+  context,
+  page,
+  request,
+}) => {
+  await Home.be(context, "ada");
+  const frame = await Home.open(page);
+  await Home.go(page, frame, "#/settings/integrations");
+  await expect(frame.getByText("A token opens Waymark only")).toBeVisible();
+  const form = frame.getByRole("form", { name: "New Token" });
+  await form.getByLabel("Name").fill("Agent");
+  await form.getByRole("button", { name: "Make Token" }).click();
+  const secret = frame.getByRole("textbox", { name: "New Token" });
+  await expect(secret).toHaveValue(/^waymark_/);
+  const token = await secret.inputValue();
+  // What to run names the port and the certificate, and leaves the token out.
+  const commands = frame.getByRole("textbox", { name: "Set Up an Agent" });
+  await expect(commands).toHaveValue(
+    /trust add 127\.0\.0\.1:8443 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:8443\/api\/v1 auth login\n/,
+  );
+  expect(await commands.inputValue()).not.toContain(token);
+
+  const api = `https://127.0.0.1:${String(Steps.port(9))}`;
+  const headers = { authorization: `Bearer ${token}` };
+  const user = await request.get(`${api}/api/v1/user`, { headers });
+  expect(await user.json()).toMatchObject({ name: "Ada" });
+  const added = await request.post(`${api}/api/v1/tasks`, {
+    headers,
+    data: { title: "Not with a token that only reads" },
+  });
+  expect(added.status()).toBe(403);
+  const pretending = await request.get(`${api}/api/session`, {
+    headers: { "x-remote-user-id": "id-ada" },
+  });
+  expect(pretending.status()).toBe(404);
+  expect((await request.get(`${api}/api/v1/user`)).status()).toBe(401);
 });

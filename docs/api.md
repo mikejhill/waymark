@@ -27,9 +27,24 @@ Every field of every operation is in the OpenAPI document that your server offer
 `/api/v1/openapi.json`, which most HTTP tools and code generators can read. It needs no token.
 The same document for the latest version is [openapi.json](openapi.json).
 
-For a terminal or an agent, there is a ready-made
-[command line client](https://github.com/mikejhill/codapact-waymark). It asks before it accepts the
-[certificate Waymark makes](https.md#trust-it-in-the-command-line-client).
+In Home Assistant, the API has [a port of its own](home-assistant.md#scripts-and-agents) that you open first.
+
+## Scripts and Agents
+
+For a terminal or an agent, use the ready-made
+[command line client](https://github.com/mikejhill/codapact-waymark). It comes with a skill that
+teaches agents how to use it. When you make a token, Waymark shows the commands that set it up:
+
+```sh
+uvx codapact-waymark trust add tasks.home.arpa:8443 FINGERPRINT
+uvx codapact-waymark --base-url https://tasks.home.arpa:8443/api/v1 auth login
+uvx codapact-waymark skill install --dir ~/.agents/skills
+```
+
+The first is only there for a
+[certificate Waymark makes](https.md#trust-it-in-the-command-line-client). On your own network,
+also set `WAYMARK_ALLOW_PRIVATE=1` where the client runs. Make a token for each agent, so that you
+can revoke one without the others, and give it the least it needs: Read Only, and an end date.
 
 ## Operations
 
@@ -93,4 +108,8 @@ An error has a status and a body that says what to do:
   minute or when you return to it.
 - Within `v1`, fields and operations may be added, but not removed or changed. Ignore fields
   you do not know.
+- The OpenAPI document is the contract. The routes and the checks on what is sent come from the same
+  table as it does, and CI refuses a change that would break programs. Each
+  [release](https://github.com/mikejhill/waymark/releases/latest) has its `openapi.json` attached,
+  from which the command line client is generated.
 - Web pages on other sites cannot call the API from the browser.

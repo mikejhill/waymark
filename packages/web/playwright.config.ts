@@ -78,6 +78,8 @@ class Runs {
             WAYMARK_E2E_PORT: String(homeAssistantPort),
             WAYMARK_PLAIN_HTTP: "true",
             WAYMARK_HOME_ASSISTANT: "127.0.0.1",
+            // For programs with a token, as the app has it.
+            WAYMARK_API_PORT: String(port + 9),
           },
           reuseExistingServer: false,
           timeout: 60_000,

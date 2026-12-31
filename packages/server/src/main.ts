@@ -25,12 +25,29 @@ class Main {
       logger,
       version,
     });
+    const api =
+      config.api === null
+        ? null
+        : new Listener({
+            config: { ...config, port: config.api.port },
+            name: "The API",
+            tls: new TlsFiles(config.api.tls, clock),
+            logger,
+            version,
+          });
     jobs.start();
     listener.start(services.app(version));
+    api?.start(services.apiApp(version));
     const stop = (): void => {
       jobs.stop();
       listener.stop(() => {
-        services.store.close();
+        if (api === null) {
+          services.store.close();
+        } else {
+          api.stop(() => {
+            services.store.close();
+          });
+        }
       });
     };
     process.on("SIGINT", stop);

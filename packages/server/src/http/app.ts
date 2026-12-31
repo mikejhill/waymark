@@ -100,6 +100,8 @@ export interface AppDependencies {
   readonly strictTransport: boolean;
   /** Whether requests come through a proxy that says where they are from. */
   readonly behindProxy: boolean;
+  /** The fingerprint of the certificate Waymark made for the API, or null when it made none. */
+  readonly apiFingerprint: () => string | null;
   readonly version: string;
 }
 
@@ -146,6 +148,27 @@ export class WaymarkApp {
           : undefined,
       );
     }
+    return app;
+  }
+
+  /** Build an application with the public API and nothing else, for a port where only tokens count. */
+  static createApi({
+    api,
+    tokens,
+    logger,
+    version,
+  }: Pick<AppDependencies, "api" | "tokens" | "logger" | "version">): App {
+    const app: App = new Hono<{ Variables: Variables }>();
+    // The certificate there is one Waymark made, which must not bind the rest of the host to HTTPS.
+    new Defenses(app, logger).add({ strictTransport: false, isFramed: false });
+    app.route(API_PATH, PublicApi.create(api, tokens, version));
+    app.all("*", () => {
+      throw new HttpError(
+        404,
+        "notFound",
+        `Only the API is here, at ${API_PATH}`,
+      );
+    });
     return app;
   }
 
@@ -260,6 +283,7 @@ export class WaymarkApp {
     new TokenRoutes({
       app: this.#app,
       tokens: this.#deps.tokens,
+      fingerprint: this.#deps.apiFingerprint,
       auth: this.#deps.auth,
     }).add();
     new WebhookRoutes({

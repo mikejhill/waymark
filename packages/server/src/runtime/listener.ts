@@ -13,7 +13,9 @@ import { LastingProblem } from "./lasting-problem.ts";
 
 /** What a listener works with. */
 export interface ListenerDependencies {
-  readonly config: ServerConfig;
+  readonly config: Pick<ServerConfig, "host" | "port" | "dataDir">;
+  /** What answers there, as the log says it. */
+  readonly name?: string;
   /** The certificate files, or null to serve plain HTTP. */
   readonly tls: TlsFiles | null;
   readonly logger: Logger;
@@ -30,7 +32,8 @@ interface Certified {
 export class Listener {
   static readonly #renewMs = 60 * 1000;
 
-  readonly #config: ServerConfig;
+  readonly #config: ListenerDependencies["config"];
+  readonly #name: string;
   readonly #tls: TlsFiles | null;
   readonly #logger: Logger;
   readonly #version: string;
@@ -38,8 +41,15 @@ export class Listener {
   #server: ServerType | null = null;
   #renewing: NodeJS.Timeout | null = null;
 
-  constructor({ config, tls, logger, version }: ListenerDependencies) {
+  constructor({
+    config,
+    name = "Waymark",
+    tls,
+    logger,
+    version,
+  }: ListenerDependencies) {
     this.#config = config;
+    this.#name = name;
     this.#tls = tls;
     this.#logger = logger;
     this.#version = version;
@@ -107,7 +117,7 @@ export class Listener {
   /** Say where the server is. */
   #announce(port: number, pair: LoadedPair | null): void {
     const { host, dataDir } = this.#config;
-    this.#logger.log("info", "Waymark is listening", {
+    this.#logger.log("info", `${this.#name} is listening`, {
       url: `${pair === null ? "http" : "https"}://${host}:${String(port)}`,
       dataDir,
       version: this.#version,

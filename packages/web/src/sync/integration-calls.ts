@@ -5,6 +5,7 @@ import type {
   ApiToken,
   IntegrationApi,
   MailAddresses,
+  NewToken,
   TokenAccess,
   Webhook,
   WebhookAction,
@@ -43,19 +44,17 @@ export class IntegrationCalls implements IntegrationApi {
     ).tokens;
   }
 
-  /** Make an API token; returns its secret. */
+  /** Make an API token. */
   async createToken(
     name: string,
     access: TokenAccess,
     days: number | null,
-  ): Promise<string> {
-    return (
-      await this.#client.request<{ secret: string }>("POST", "/api/tokens", {
-        name,
-        access,
-        days,
-      })
-    ).secret;
+  ): Promise<NewToken> {
+    return this.#client.request<NewToken>("POST", "/api/tokens", {
+      name,
+      access,
+      days,
+    });
   }
 
   /** Stop an API token from working. */

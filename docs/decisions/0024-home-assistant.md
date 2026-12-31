@@ -1,6 +1,6 @@
 # 0024. Running Inside Home Assistant
 
-Status: Accepted, 2026-12-30.
+Status: Accepted, 2026-12-30. [Decision 0027](0027-api-beside-home-assistant.md) adds a port for the API.
 
 ## Context
 
