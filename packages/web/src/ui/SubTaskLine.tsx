@@ -10,16 +10,9 @@ import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
 import { useFocusOnMount } from "./Focus.tsx";
 import { useInUse } from "./InUse.tsx";
+import { NewTaskKeys } from "./new-task-keys.ts";
 import { useUnfinished } from "./Unfinished.tsx";
 import { useNow } from "./WorkspaceStore.tsx";
-
-/** Where unfinished sub-tasks are kept. */
-export class SubTaskDrafts {
-  /** The draft of the next sub-task of a task, wherever it is typed. */
-  static keyOf(taskId: string): string {
-    return `sub-task/${taskId}`;
-  }
-}
 
 /** The line, ready to type in. It stays for one sub-task after another. */
 export function SubTaskLine(props: {
@@ -30,7 +23,7 @@ export function SubTaskLine(props: {
   const controller = useController();
   const now = useNow();
   const { task, state, onCancel } = props;
-  const draftKey = SubTaskDrafts.keyOf(task.id);
+  const draftKey = NewTaskKeys.ofSubTask(task.id);
   const context = useMemo(
     () => ({
       ...new ReadingContexts(state).forLine(now, [], task.projectId),
@@ -40,24 +33,24 @@ export function SubTaskLine(props: {
     }),
     [state, now, task.projectId],
   );
-  const input = useFocusOnMount<HTMLInputElement>();
+  const input = useFocusOnMount<HTMLTextAreaElement>();
   return (
     <div className="new-sub-task">
       <CaptureLine
         context={context}
         {...useUnfinished(draftKey)}
         fixedPlace
-        describable
+        addName="Add Sub-Task"
         inputRef={input}
         label="New Sub-Task"
         placeholder="Add a sub-task"
         onCancel={onCancel}
-        onSubmit={(draft, { description }) =>
+        onSubmit={(draft) =>
           controller.run(
             new TaskLineActions(controller.context()).add(
               draft,
               Views.noDefaults,
-              { parentId: task.id, description },
+              { parentId: task.id },
             ),
             "Added sub-task",
             { silent: true },
@@ -80,7 +73,7 @@ export function SubTaskInRow(props: {
     controller.workOn(null);
   };
   useInUse(root, () => {
-    if (Drafts.isEmpty(controller.drafts.of(SubTaskDrafts.keyOf(taskId)))) {
+    if (Drafts.isEmpty(controller.drafts.of(NewTaskKeys.ofSubTask(taskId)))) {
       close();
     }
   });

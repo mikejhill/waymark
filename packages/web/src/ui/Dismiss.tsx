@@ -7,25 +7,32 @@ import { useEffect, type RefObject } from "react";
  * @param root - What holds it; presses and the focus inside it leave it open.
  * @param open - Whether it is open now.
  * @param shut - Always the same function, or the listeners are set again.
+ * @param within - A selector for something around it that counts as part of it.
  */
 export function useDismiss(
   root: RefObject<HTMLElement | null>,
   open: boolean,
   shut: () => void,
+  within?: string,
 ): void {
   useEffect(() => {
     if (!open) {
       return;
     }
+    const element =
+      within === undefined
+        ? root.current
+        : (root.current?.closest<HTMLElement>(within) ?? null);
     const isOutside = (target: EventTarget | null): boolean =>
-      target instanceof Node && root.current?.contains(target) === false;
+      target instanceof Node && element?.contains(target) === false;
     const onPress = (event: PointerEvent): void => {
       if (isOutside(event.target)) {
         shut();
       }
     };
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      // Escape can be for a character that is still being chosen.
+      if (event.key === "Escape" && !event.isComposing) {
         event.stopPropagation();
         shut();
       }
@@ -36,7 +43,6 @@ export function useDismiss(
         shut();
       }
     };
-    const element = root.current;
     window.addEventListener("pointerdown", onPress);
     element?.addEventListener("keydown", onKeyDown);
     element?.addEventListener("focusout", onFocusOut);
@@ -45,5 +51,5 @@ export function useDismiss(
       element?.removeEventListener("keydown", onKeyDown);
       element?.removeEventListener("focusout", onFocusOut);
     };
-  }, [root, open, shut]);
+  }, [root, open, shut, within]);
 }

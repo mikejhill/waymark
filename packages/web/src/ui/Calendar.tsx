@@ -4,6 +4,8 @@
  * the task's line (P5, P8).
  */
 
+import "./calendar.css";
+
 import { Dates, TimeOfDay, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
@@ -28,7 +30,6 @@ import {
   DropActions,
   NewTasks,
   ReadingContexts,
-  Routes,
   ViewContents,
   type CalendarBlock,
   type CalendarDay,
@@ -37,9 +38,11 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
+import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
+import { NewTaskKeys, type DayTime } from "./new-task-keys.ts";
 import type { Overdue } from "./OverdueTools.tsx";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
@@ -64,10 +67,7 @@ export interface CalendarProps {
 }
 
 /** A day, and a time on it or null for the whole day. */
-interface Slot {
-  readonly date: PlainDate;
-  readonly minutes: number | null;
-}
+type Slot = DayTime;
 
 /** The selected tasks, for the tasks in every part of the calendar. */
 // eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it
@@ -540,7 +540,7 @@ function AddAt(props: {
 }): ReactElement {
   const controller = useController();
   const { slot, view, state, now, onClose } = props;
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     input.current?.focus();
   }, [slot]);
@@ -629,6 +629,17 @@ export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
   const today = new ReadingContexts(state).localDate(now);
   const [slot, setSlot] = useState<Slot | null>(null);
+  const takes = new ViewContents(state).canAdd(viewRef, view);
+  useContinued(
+    (key) => takes && NewTaskKeys.timeOf(key, viewRef) !== null,
+    (key) => {
+      const time = NewTaskKeys.timeOf(key, viewRef);
+      if (time !== null) {
+        props.onTurn(time.date);
+        setSlot(time);
+      }
+    },
+  );
   const plan = usePlan(state, props.marked);
   const shown = props.anchor;
   const tray = CalendarPages.tray(view, viewRef, state, today);
@@ -637,7 +648,6 @@ export function Calendar(props: CalendarProps): ReactElement {
     view,
     CalendarPages.dates(span, shown, dates.weekStart),
   );
-  const takes = new ViewContents(state).canAdd(viewRef, view);
   const parts = {
     selectedId,
     today,
@@ -658,7 +668,8 @@ export function Calendar(props: CalendarProps): ReactElement {
         />
         {slot === null || !takes ? null : (
           <AddAt
-            draftKey={`calendar/${Routes.hashOf(viewRef)}`}
+            key={NewTaskKeys.inCalendar(viewRef, slot)}
+            draftKey={NewTaskKeys.inCalendar(viewRef, slot)}
             slot={slot}
             view={view}
             state={state}

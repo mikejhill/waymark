@@ -100,7 +100,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  A[Any page] -->|Ctrl K| B[Type a few letters]
+  A[Any page] -->|"/"| B[Type a few letters]
   B --> C[Tasks, places, then commands]
   C -->|Enter on a task| D[Its details open]
   C -->|Run as filter| E[Every match as a list] --> F[Save as Filter]

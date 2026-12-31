@@ -3,6 +3,7 @@
 import {
   lazy,
   Suspense,
+  useState,
   type ComponentType,
   type LazyExoticComponent,
   type ReactElement,
@@ -65,22 +66,38 @@ export class Later {
     missing: () => <Unloaded what="view" />,
   };
 
-  /** A screen or field that is there once its file is. */
+  /**
+   * A screen or field that is there once its file is.
+   * @param load - Gets it from its file.
+   * @param standIn - What shows until then.
+   * @param isSoon - Get it as soon as the page is up, for what takes the focus when it opens: from
+   * then on it is drawn at once, and no key is lost.
+   */
   static part<P extends object>(
     load: () => Promise<ComponentType<P>>,
-    { waiting, missing }: StandIn<P>,
+    standIn: StandIn<P>,
+    isSoon = false,
   ): ComponentType<P> {
-    const Pane: LazyExoticComponent<ComponentType<P>> = lazy(
-      async (): Promise<{ default: ComponentType<P> }> => {
-        try {
-          return { default: await load() };
-        } catch {
-          return { default: missing };
-        }
-      },
-    );
+    const { waiting, missing } = standIn;
+    let here: ComponentType<P> | null = null;
+    const get = async (): Promise<{ default: ComponentType<P> }> => {
+      try {
+        here = await load();
+        return { default: here };
+      } catch {
+        return { default: missing };
+      }
+    };
+    const Pane: LazyExoticComponent<ComponentType<P>> = lazy(get);
+    if (isSoon) {
+      window.addEventListener("load", () => void get(), { once: true });
+    }
     return function LaterPart(props: P) {
-      return (
+      // Stays the same while it is open, so that nothing in it starts over.
+      const [Here] = useState(() => here);
+      return Here !== null ? (
+        <Here {...props} />
+      ) : (
         <Suspense fallback={waiting(props)}>
           <Pane {...props} />
         </Suspense>

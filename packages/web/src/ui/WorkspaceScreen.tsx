@@ -21,14 +21,14 @@ import {
   TeamActions,
   type AddSpot,
 } from "../workspace/index.ts";
-import { CommandPalette } from "./CommandPalette.tsx";
+import { AddedTeam } from "./added-team.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { ControllerContext, type Services } from "./Controller.tsx";
 import type { DataActions } from "./DataSettings.tsx";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
-import { BulkBar } from "./LaterBulkBar.tsx";
+import { BulkBar, CommandPalette, ShortcutsList } from "./LaterParts.tsx";
 import { LeavingContext, useLeaving } from "./Leaving.tsx";
 import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";
@@ -42,15 +42,15 @@ import { QuickAdd } from "./QuickAdd.tsx";
 import { useRecent } from "./RecentPlaces.tsx";
 import { ReminderAlert } from "./ReminderAlert.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
+import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
 import type { ShellActions } from "./shortcut-actions.ts";
-import { ShortcutsList } from "./ShortcutsList.tsx";
 import { useShownTasks } from "./ShownTasks.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
-import { AddedTeam } from "./TeamActions.tsx";
 import { useAccountLook } from "./Theme.tsx";
 import { useToasts } from "./Toasts.tsx";
+import { UnfinishedNotice } from "./UnfinishedNotice.tsx";
 import { useViewRef } from "./ViewAddress.tsx";
 import { ViewPane } from "./ViewPane.tsx";
 import {
@@ -73,6 +73,24 @@ export interface WorkspaceScreenProps {
 
 /** What is open over the page, if anything. */
 type Overlay = "search" | "add" | "keys" | null;
+
+/** Whom the keys are for. */
+class Keys {
+  /** Whether they are for something over the page: an overlay, or the field of a task in its card. */
+  static areElsewhere(overlay: Overlay, work: RowWork | null): boolean {
+    return overlay !== null || work?.kind === "field";
+  }
+}
+
+/** Every key, over the page while they are asked for. */
+function KeysOver(props: {
+  readonly overlay: Overlay;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  return props.overlay === "keys" ? (
+    <ShortcutsList onClose={props.onClose} />
+  ) : null;
+}
 
 /** Open the chosen home view when the app starts without a view in the address. */
 function useHomeView(state: WorkspaceState): void {
@@ -135,7 +153,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [pointing, clearMarks],
   );
   const [viewRef, navigate] = useViewRef(leaveView);
-  const [drafts] = useState(() => new Drafts());
+  const [drafts] = useState(() => new Drafts(user.id));
   const opened = useOpenTask(pointing, drafts, setSelectedId);
   const { openId, open: openDetails, setAsText } = opened;
   const open = useCallback(
@@ -225,7 +243,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     shell,
   );
   const covered = overlay !== null;
-  useKeyboard(shortcuts, pointing, covered);
+  // The focus can be gone with what was pressed in a card; the keys are still not for the list.
+  useKeyboard(shortcuts, pointing, Keys.areElsewhere(overlay, work));
+  useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
   const recent = useRecent(user.id, viewRef, openId, overlay === "search");
@@ -333,6 +353,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         />
       )}
       <ContextMenu state={state} />
+      <RowField work={work} state={state} now={now} />
       {overlay === "search" ? (
         <CommandPalette
           state={state}
@@ -361,10 +382,17 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onClose={closeOverlay}
         />
       ) : null}
-      <ShortcutsList open={overlay === "keys"} onClose={closeOverlay} />
+      <KeysOver overlay={overlay} onClose={closeOverlay} />
       {viewRef.kind === "notifications" ? null : (
         <ReminderAlert state={state} />
       )}
+      <UnfinishedNotice
+        covered={covered}
+        marked={marked.length}
+        onQuickAdd={() => {
+          shell.addTask({});
+        }}
+      />
       {toasts.toast === null ? null : (
         <Toast
           key={toasts.toast.id}

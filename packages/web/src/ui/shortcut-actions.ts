@@ -80,10 +80,10 @@ export class ShortcutActions {
         this.#step(-1);
       },
       fold: () => {
-        travel.fold(true);
+        travel.outward();
       },
       unfold: () => {
-        travel.fold(false);
+        travel.inward();
       },
       edit: () => {
         this.#edit();

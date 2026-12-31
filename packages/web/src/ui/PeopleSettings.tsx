@@ -5,11 +5,11 @@ import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { AppAddress } from "../shared/app-address.ts";
 import type { Person } from "../sync/index.ts";
 import { TeamActions } from "../workspace/index.ts";
+import { AddedTeam } from "./added-team.ts";
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { EndButton, SecretField } from "./IntegrationParts.tsx";
-import { AddedTeam } from "./TeamActions.tsx";
 
 /** What someone is called, and what they are here. */
 function PersonName({

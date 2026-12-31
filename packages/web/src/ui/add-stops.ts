@@ -8,7 +8,7 @@ export class AddStops {
   static readonly selector = "[data-add-stop]";
   /** The title of a new task in a line, without those of its sub-tasks. */
   static readonly #title =
-    ".add-line > .capture > .capture-field > .capture-input";
+    ".add-line > .capture > .capture-field > .capture-text > .capture-input";
 
   /** The key of the line that is highlighted, or typed in; null when the keys are elsewhere. */
   static around(): string | null {
@@ -56,11 +56,12 @@ export class AddStops {
       (key === "ArrowUp" || key === "ArrowDown") &&
       isPlain &&
       !event.isComposing &&
-      target instanceof HTMLInputElement &&
+      target instanceof HTMLTextAreaElement &&
       target.matches(AddStops.#title) &&
       target.value === "" &&
       // A description or sub-tasks show once there is something to add.
-      (target.form?.querySelector("textarea") ?? null) === null
+      (target.form?.querySelector("textarea:not(.capture-input)") ?? null) ===
+        null
     );
   }
 

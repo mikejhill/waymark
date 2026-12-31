@@ -29,18 +29,21 @@ import {
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
+import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
-import { Drafts, type UnfinishedLine } from "./drafts.ts";
+import { Drafts } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
 import { Icon } from "./Icons.tsx";
 import { Comments } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
+import { NewTaskKeys } from "./new-task-keys.ts";
 import { PanelKeys } from "./panel-keys.ts";
 import { RowTyping } from "./row-work.ts";
-import { SubTaskDrafts, SubTaskLine } from "./SubTaskLine.tsx";
+import { SubTaskLine } from "./SubTaskLine.tsx";
 import { TaskFields } from "./TaskFields.tsx";
 import { Check, TaskRow } from "./TaskRow.tsx";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** Task panel settings. */
 export interface TaskPanelProps {
@@ -247,7 +250,7 @@ function TaskLine(props: {
         description: task.description,
       },
   );
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     // One that comes back by itself leaves the keys to the list.
     if (Drafts.isEmpty(left)) {
@@ -401,7 +404,7 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   const { task, state, now } = props;
   // A line left unfinished is still open when the reader comes back.
   const [adding, setAdding] = useState(
-    () => !Drafts.isEmpty(controller.drafts.of(SubTaskDrafts.keyOf(task.id))),
+    () => !Drafts.isEmpty(controller.drafts.of(NewTaskKeys.ofSubTask(task.id))),
   );
   const children = [...state.task.values()]
     .filter((child) => child.parentId === task.id && child.deletedAt === null)
@@ -410,6 +413,12 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   const accepts =
     task.deletedAt === null &&
     new ViewContents(state).areTakenBy(task.projectId);
+  useContinued(
+    (key) => accepts && key === NewTaskKeys.ofSubTask(task.id),
+    () => {
+      setAdding(true);
+    },
+  );
   return (
     <section aria-label="Sub-Tasks">
       <h2 className="group-heading">

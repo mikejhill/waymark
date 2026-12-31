@@ -102,7 +102,7 @@ describe("actionFor", () => {
     expect(Shortcuts.actionFor(press("D"), false)).toBe("deadline");
   });
 
-  it("gives every action one key", () => {
+  it("gives every action one key, but for searching while typing", () => {
     const signs = [
       ...Array.from(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890.,/?+-",
@@ -124,7 +124,10 @@ describe("actionFor", () => {
         note(Shortcuts.actionFor(press(key, true), false), `Ctrl ${key}`);
       }
     }
-    expect([...keysOf].filter(([, keys]) => keys.length > 1)).toStrictEqual([]);
+    // Search has a second one, since "/" is a letter like any other while typing.
+    expect([...keysOf].filter(([, keys]) => keys.length > 1)).toStrictEqual([
+      ["palette", ["Ctrl k", "/"]],
+    ]);
   });
 
   it("ignores Alt combinations, unknown keys, and other Ctrl keys", () => {

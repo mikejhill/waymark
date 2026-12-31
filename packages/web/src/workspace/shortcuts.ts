@@ -74,7 +74,8 @@ export class Shortcuts {
       title: "Anywhere",
       shortcuts: [
         { keys: "Q", description: "Add a task" },
-        { keys: "Ctrl K", description: "Search or run a command" },
+        { keys: "/", description: "Search or run a command" },
+        { keys: "Ctrl K", description: "The same, also while typing" },
         { keys: "Ctrl Z", description: "Undo" },
         { keys: "?", description: "Show these shortcuts" },
         { keys: "M", description: "More for this list" },
@@ -90,7 +91,10 @@ export class Shortcuts {
           keys: "↑ / ↓",
           description: "Previous or next task, heading, or Add a task",
         },
-        { keys: "← / →", description: "Hide or show what is under it" },
+        {
+          keys: "← / →",
+          description: "Close it or go to its parent; open it or go into it",
+        },
         {
           keys: "Enter",
           description: "Edit its name, or type in Add a task",
@@ -184,6 +188,7 @@ export class Shortcuts {
   static readonly #single: ReadonlyMap<string, ShortcutAction> = new Map([
     ["q", "addTask"],
     ["Q", "addSubTask"],
+    ["/", "palette"],
     ["ArrowDown", "next"],
     ["ArrowUp", "previous"],
     ["Enter", "edit"],

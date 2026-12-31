@@ -35,6 +35,7 @@ export class KeyEvents {
         KeyEvents.#isTyping(event.target) || KeyEvents.#isInForm(event.target)
       ) ||
       (ctrl && action === "palette") ||
+      (action === "palette" && !KeyEvents.#isWriting(event.target)) ||
       AddStops.isLeftBy(event);
     return isFree ? action : null;
   }
@@ -70,15 +71,34 @@ export class KeyEvents {
     );
   }
 
+  /** Whether what has the focus takes a character, unlike a checkbox, a button, or a list of choices. */
+  static #isWriting(target: EventTarget | null): boolean {
+    return (
+      KeyEvents.#isTyping(target) &&
+      !(
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLInputElement &&
+          /^(?:button|checkbox|color|file|radio|range|submit)$/.test(
+            target.type,
+          ))
+      )
+    );
+  }
+
   /** Whether the focus is on a button of a form, such as a line being edited. */
   static #isInForm(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest("form") !== null;
   }
 
-  /** Whether the focus is in an open menu, or on the button that opened it. */
+  /** Whether the focus is in an open menu, in a field beside a row, or on the button that opened it. */
   static #isInMenu(target: EventTarget | null): boolean {
-    const menu = target instanceof Element ? target.closest(".menu") : null;
-    return (menu?.querySelector(".menu-card") ?? null) !== null;
+    if (!(target instanceof Element)) {
+      return false;
+    }
+    return (
+      target.closest(".row-field") !== null ||
+      target.closest(".menu:has(.menu-card)") !== null
+    );
   }
 
   /** Whether a key press is for what has the focus, or for the browser. */

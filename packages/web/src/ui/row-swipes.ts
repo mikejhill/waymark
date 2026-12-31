@@ -67,11 +67,7 @@ export class RowSwipes {
         );
         return;
       case "schedule":
-        // Drawn at once, for its date to be there to open.
-        flushSync(() => {
-          controller.openTask(task.id);
-        });
-        Reach.field(".panel", "due");
+        RowSwipes.#schedule(controller, task);
         return;
       case "focus": {
         const result = new BulkActions(controller.context()).toggleFocus([
@@ -97,6 +93,17 @@ export class RowSwipes {
         return;
       case "none":
         return;
+    }
+  }
+
+  /** Pick the date beside the row, or in the details of a task that has none. */
+  static #schedule(controller: Controller, task: Task): void {
+    if (!RowTyping.pickField(controller, task, "due", null)) {
+      // Drawn at once, for its date to be there to open.
+      flushSync(() => {
+        controller.openTask(task.id);
+      });
+      Reach.field(".panel", "due");
     }
   }
 }

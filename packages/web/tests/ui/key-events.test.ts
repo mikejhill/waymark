@@ -93,6 +93,19 @@ describe("KeyEvents", () => {
     }
   });
 
+  it("searches with a slash wherever that types nothing", () => {
+    document.body.innerHTML = `<input id="text"><textarea id="long"></textarea>
+      <input id="box" type="checkbox"><select id="choice"></select>`;
+    for (const [at, action] of [
+      ["#text", null],
+      ["#long", null],
+      ["#box", "palette"],
+      ["#choice", "palette"],
+    ] as const) {
+      expect(presses.action(Presses.on(at, "/"))).toBe(action);
+    }
+  });
+
   it("leaves the keys to an open menu, and to what took them", () => {
     expect(presses.action(Presses.on("#opener", "Delete"))).toBeNull();
     const taken = Presses.on("#page", "Delete");
@@ -116,7 +129,7 @@ describe("KeyEvents", () => {
   it("takes the arrows from a line for a new task while it is empty", () => {
     document.body.innerHTML = `
       <div data-add-stop="s"><div class="add-line"><form class="capture">
-        <div class="capture-field"><input class="capture-input" id="line"></div>
+        <div class="capture-field"><div class="capture-text"><textarea class="capture-input" id="line"></textarea></div></div>
       </form></div></div>`;
     expect(presses.action(Presses.on("#line", "ArrowDown"))).toBe("next");
     expect(presses.action(Presses.on("#line", "ArrowUp"))).toBe("previous");
@@ -124,8 +137,8 @@ describe("KeyEvents", () => {
     expect(
       presses.action(Presses.on("#line", "ArrowDown", { ctrlKey: true })),
     ).toBeNull();
-    const line = document.querySelector<HTMLInputElement>("#line");
-    line?.setAttribute("value", "Sweep");
+    const line = document.querySelector<HTMLTextAreaElement>("#line");
+    line?.append("Sweep");
     expect(presses.action(Presses.on("#line", "ArrowDown"))).toBeNull();
   });
 
