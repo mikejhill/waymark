@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/mikejhill/waymark/compare/v1.15.0...v1.16.0) (2026-12-31)
+
+
+### Features
+
+* run inside Home Assistant, with its sign-in ([#129](https://github.com/mikejhill/waymark/issues/129)) ([a57460c](https://github.com/mikejhill/waymark/commit/a57460c5e46dee612e66226bb6deb04efcd5ca9e))
+
 ## [1.15.0](https://github.com/mikejhill/waymark/compare/v1.14.0...v1.15.0) (2026-12-30)
 
 
