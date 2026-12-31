@@ -47,7 +47,8 @@ class WebBuild {
         order: "post",
         handler: (_html, { bundle }) =>
           Object.values(bundle ?? {})
-            .filter((file) => file.type === "chunk" && file.isDynamicEntry)
+            // Also those that only other later files are made from.
+            .filter((file) => file.type === "chunk" && !file.isEntry)
             .flatMap((file) => [
               file.fileName,
               ...(file.type === "chunk"
