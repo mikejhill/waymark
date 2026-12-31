@@ -7106,6 +7106,9 @@ test("UX-150 Back and Forward go from page to page, whatever was opened on the w
 
   // So does a page that was loaded again while something was open.
   await page.goto("/#/inbox");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeVisible();
   await page.keyboard.press("q");
   await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
   await page.reload();
