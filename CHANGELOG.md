@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/mikejhill/waymark/compare/v1.17.0...v1.18.0) (2026-12-31)
+
+
+### Features
+
+* open the full page from Home Assistant's Android app ([#133](https://github.com/mikejhill/waymark/issues/133)) ([6765eab](https://github.com/mikejhill/waymark/commit/6765eabb0015693798feda8d1e6ca23e16c84eaa))
+
 ## [1.17.0](https://github.com/mikejhill/waymark/compare/v1.16.0...v1.17.0) (2026-12-31)
 
 
