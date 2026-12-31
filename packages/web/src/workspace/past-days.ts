@@ -8,21 +8,22 @@ import { FieldActions } from "./fields.ts";
 /** Reads days up to today as they are typed. The same words mean a day to come when a task is planned. */
 export class PastDays {
   static readonly #counted = /^(\d{1,4}|an?|one) (day|week|month|year)s? ago$/;
-  /** How far back the same words come round again, by what was typed. A year that is typed is meant. */
+  /** The words that come round again, and after how many days or months. A year that is typed is meant. */
   static readonly #rounds: readonly (readonly [
-    RegExp,
-    (date: PlainDate) => PlainDate,
+    words: RegExp,
+    unit: "days" | "months",
+    length: number,
   ])[] = [
-    [
-      /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/,
-      (date) => Dates.addDays(date, -7),
-    ],
-    [/^(the )?\d{1,2}(st|nd|rd|th)$/, (date) => Dates.addMonths(date, -1)],
+    [/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/, "days", 7],
+    [/^(the )?\d{1,2}(st|nd|rd|th)$/, "months", 1],
     [
       /^(?!.*\d{4})(.*\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}[./-]\d{1,2}$)/,
-      (date) => Dates.addMonths(date, -12),
+      "months",
+      12,
     ],
   ];
+  /** Rounds to go back at most: February 29 can be eight years away, on either side of today. */
+  static readonly #mostRounds = 16;
 
   readonly #context: ActionContext;
   readonly #today: PlainDate;
@@ -41,7 +42,9 @@ export class PastDays {
     const ago = PastDays.#counted.exec(text);
     if (ago !== null) {
       const [, count = "", unit = ""] = ago;
-      return this.#ago(/^\d/.test(count) ? Number(count) : 1, unit);
+      const day = this.#ago(/^\d/.test(count) ? Number(count) : 1, unit);
+      // Dates begin with the year 1.
+      return day.year < 1 ? null : day;
     }
     // "Last Friday" is never today.
     return text.startsWith("last ")
@@ -56,12 +59,33 @@ export class PastDays {
       return null;
     }
     const date = Dates.parse(due.date);
-    const back = PastDays.#rounds.find(([pattern]) => pattern.test(text))?.[1];
-    return (
-      [date, ...(back === undefined ? [] : [back(date)])].find(
-        (day) => Dates.compare(day, latest) <= 0,
-      ) ?? null
-    );
+    if (Dates.compare(date, latest) <= 0) {
+      return date;
+    }
+    const round = PastDays.#rounds.find(([words]) => words.test(text));
+    return round === undefined
+      ? null
+      : PastDays.#lastRound(date, latest, round[1], round[2]);
+  }
+
+  /** The latest day up to `latest` that is whole rounds before a date; a month without that day is passed over. */
+  static #lastRound(
+    date: PlainDate,
+    latest: PlainDate,
+    unit: "days" | "months",
+    length: number,
+  ): PlainDate | null {
+    for (let times = 1; times <= PastDays.#mostRounds; times += 1) {
+      const day =
+        unit === "days"
+          ? Dates.addDays(date, -length * times)
+          : Dates.addMonths(date, -length * times);
+      const isThatDay = unit === "days" || day.day === date.day;
+      if (isThatDay && Dates.compare(day, latest) <= 0) {
+        return day;
+      }
+    }
+    return null;
   }
 
   /** The day some time before today. */

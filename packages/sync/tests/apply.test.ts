@@ -354,6 +354,38 @@ describe("completion", () => {
     }
   });
 
+  it.each([
+    ["skipped", "2024-04-03T00:30:00.000Z", "2024-03-30T14:00:00.000Z"],
+    ["kept", "2024-04-02T15:15:00.000Z", "2024-03-30T16:15:00.000Z"],
+  ])(
+    "stays on the day that is said when the clocks skip a time of it: %s",
+    (_, at, doneAt) => {
+      const zone = Sample.put({
+        kind: "setting",
+        value: {
+          id: "timeZone",
+          value: "America/Nuuk",
+          createdAt: T1,
+          updatedAt: T1,
+          deletedAt: null,
+        },
+      });
+      const state = Sample.applyAll(Sample.seeded(), [
+        zone,
+        Sample.put({ kind: "task", value: Sample.task() }),
+        {
+          id: Sample.nextId(),
+          type: "complete",
+          at,
+          taskId: "t1",
+          today: "2024-04-02",
+          on: "2024-03-30",
+        },
+      ]);
+      expect(state.task.get("t1")?.completedAt).toBe(doneAt);
+    },
+  );
+
   it("cannot be done on a day to come", () => {
     const state = Sample.applyAll(Sample.seeded(), [
       Sample.put({ kind: "task", value: Sample.task({ due: daily }) }),

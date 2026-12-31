@@ -64,6 +64,13 @@ describe("historyDays", () => {
       Lived.dates,
     );
     expect(day?.lines[0]?.after).toBe(", done on Mon, Dec 14");
+    const [older] = HistoryText.days(
+      entry === undefined ? [] : [{ ...entry, detail: "2025-12-15" }],
+      "ana",
+      Lived.today,
+      Lived.dates,
+    );
+    expect(older?.lines[0]?.after).toContain("2025");
   });
 
   it("groups by the day where the account is, newest first, and calls the reader You", () => {

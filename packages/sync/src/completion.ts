@@ -14,6 +14,8 @@ type Done = Parameters<typeof Occurrences.after>[2];
 
 /** Completes and reopens tasks in a draft. */
 export class Completion {
+  /** Minutes from midnight to noon. */
+  static readonly #noon = 720;
   readonly #draft: Draft;
 
   constructor(draft: Draft) {
@@ -80,9 +82,15 @@ export class Completion {
     }
     const day = Dates.parse(on);
     const now = Date.parse(at);
+    if (on === today) {
+      return { today: day, at: now, zone };
+    }
+    const then = zone.instant(day, zone.local(now).minutes);
+    // Clocks that go forward late in the evening can push that time into the next day.
+    const isThatDay = Dates.isSame(zone.local(then).date, day);
     return {
       today: day,
-      at: on === today ? now : zone.instant(day, zone.local(now).minutes),
+      at: isThatDay ? then : zone.instant(day, Completion.#noon),
       zone,
     };
   }

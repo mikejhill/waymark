@@ -78,6 +78,12 @@ describe("bulk actions", () => {
       ok: true,
       label: "Completed 1 task on Mon, Dec 14; next on Mon, Dec 21",
     });
+    Packing.apply(ws, result);
+    expect(ws.task("Descale")).toMatchObject({
+      completedAt: null,
+      completionCount: 1,
+      due: { date: "2026-12-21" },
+    });
   });
 
   it("completes nothing on a day to come", () => {

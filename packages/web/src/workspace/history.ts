@@ -117,10 +117,10 @@ export class HistoryText {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** What there is to say about an entry; the day a task was done as the account writes dates. */
-  static #detailOf({ event, detail }: Activity, dates: DateText): string {
+  /** What there is to say about an entry; the day a task was done as the account writes dates, with its year when that was another. */
+  static #detailOf({ event, detail, at }: Activity, dates: DateText): string {
     return event === "completed" && detail !== ""
-      ? dates.weekday(Dates.parse(detail))
+      ? dates.weekday(Dates.parse(detail), dates.dayOf(new Date(at)).year)
       : detail;
   }
 

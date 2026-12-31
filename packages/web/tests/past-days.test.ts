@@ -9,8 +9,8 @@ import { Workspace } from "./workspace-fixtures.ts";
 /** Reads phrases on Thursday, 17 December 2026. */
 class Phrases {
   /** The day a phrase names, as an ISO date. */
-  static read(phrase: string): string | null {
-    const day = new PastDays(new Workspace().context()).read(phrase);
+  static read(phrase: string, now?: Date): string | null {
+    const day = new PastDays(new Workspace(now).context()).read(phrase);
     return day === null ? null : Dates.format(day);
   }
 }
@@ -36,6 +36,14 @@ describe("a day that has been", () => {
   });
 
   it.each([
+    ["the 31st", "2026-05-10", "2026-03-31"],
+    ["feb 29", "2026-05-10", "2024-02-29"],
+    ["feb 29", "2028-02-29", "2028-02-29"],
+  ])("passes over months without it: %j on %s", (phrase, today, day) => {
+    expect(Phrases.read(phrase, new Date(`${today}T15:00:00Z`))).toBe(day);
+  });
+
+  it.each([
     "",
     "soonish",
     "tomorrow",
@@ -44,6 +52,7 @@ describe("a day that has been", () => {
     "dec 28 2026",
     "every day",
     "yesterday 9am",
+    "9999 years ago",
   ])("is not read from %j", (phrase) => {
     expect(Phrases.read(phrase)).toBeNull();
   });

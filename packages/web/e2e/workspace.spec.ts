@@ -6658,12 +6658,27 @@ test("UX-148 a repeating task goes on from the earlier day it was done, by menu 
   const card = page.locator(".context-menu .menu-card");
   await expect(card.getByText("When Was It Done?")).toBeVisible();
   await Steps.isOnScreen(page, card);
-  await page.screenshot({ path: test.info().outputPath("done-earlier.png") });
   await card.getByRole("button", { name: "2 Days Ago" }).click();
   await expect(page.locator(".toast")).toContainText("; next on");
   await expect(row).toHaveCount(0);
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect(row).toHaveCount(1);
+  await expect(row).toContainText("9 days late");
+
+  // The arrows walk over the days, and stop at today.
+  await Steps.blur(page);
+  await row.hover();
+  await page.keyboard.press("Shift+E");
+  const days = card.getByRole("group", { name: "Days" });
+  await days.locator("button.today").focus();
+  await page.keyboard.press("ArrowLeft");
+  const yesterday = days.locator("button[tabindex='0']");
+  await expect(yesterday).toBeFocused();
+  const name = await yesterday.getAttribute("aria-label");
+  await page.keyboard.press("ArrowDown");
+  await expect(yesterday).toBeFocused();
+  await expect(yesterday).toHaveAttribute("aria-label", name ?? "");
+  await page.keyboard.press("Escape");
 
   // Done so long ago that the next date has passed as well.
   await Steps.blur(page);
@@ -6672,7 +6687,6 @@ test("UX-148 a repeating task goes on from the earlier day it was done, by menu 
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page.getByRole("button", { name: "Completed earlier…" }).click();
   await Steps.isOnScreen(page, page.locator(".done-earlier"));
-  await page.screenshot({ path: test.info().outputPath("panel-wide.png") });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await row.hover();
@@ -6707,15 +6721,16 @@ test("UX-148 an earlier day is given by touch, for one open task or several", as
     phone,
     phone.getByRole("button", { name: "When Due" }),
   );
-  await phone.screenshot({ path: test.info().outputPath("panel.png") });
-  await phone.keyboard.press("Escape");
-  await Late.open(phone, "today");
+  await phone.getByRole("button", { name: "When Due" }).tap();
+  await expect(phone.locator(".toast")).toContainText("; next on");
+  await phone.locator(".toast").getByRole("button", { name: "Undo" }).tap();
+  await expect(phone.locator(".toast")).toContainText("Undid");
+  await phone.getByRole("button", { name: "Close", exact: true }).tap();
   await Finger.hold(phone, rows.filter({ hasText: "Rinse the filter" }));
   await rows.filter({ hasText: "Sweep the deck" }).locator(".task-body").tap();
   const bar = phone.locator(".bulk-bar");
   await bar.getByRole("button", { name: "Done Earlier" }).tap();
   await Steps.isOnScreen(phone, phone.locator(".done-earlier"));
-  await phone.screenshot({ path: test.info().outputPath("bar.png") });
   await bar.getByRole("button", { name: "2 Days Ago" }).tap();
   await expect(rows).toHaveCount(0);
   await expect(phone.locator(".toast")).toContainText("Completed 2 tasks on");
