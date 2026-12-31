@@ -5,10 +5,11 @@ import type { WorkspaceState } from "@waymark/sync";
 
 import { AppAddress } from "../shared/app-address.ts";
 import { FullPage } from "../shared/full-page.ts";
+import { FindKeys } from "./find-keys.ts";
 import { ManagedPlaces } from "./manage.ts";
 import { Places } from "./places.ts";
 import { Routes } from "./routes.ts";
-import { Shortcuts } from "./shortcuts.ts";
+import { ShortcutList } from "./shortcut-list.ts";
 import { Teams } from "./teams.ts";
 import { Views, type ViewRef } from "./views.ts";
 
@@ -56,11 +57,6 @@ export class Findables {
     this.#state = state;
   }
 
-  /** The key of a task. */
-  static taskKey(id: string): string {
-    return `task/${id}`;
-  }
-
   /** The pages that have keys of their own. */
   static mainPages(): Findable[] {
     const pages: readonly (readonly [string, ViewRef])[] = [
@@ -72,7 +68,7 @@ export class Findables {
       ["Notifications", { kind: "notifications" }],
     ];
     return pages.map(([title, ref]) => {
-      const keys = Shortcuts.keysFor(title);
+      const keys = ShortcutList.keysFor(title);
       return Findables.#place(
         "page",
         title,
@@ -90,7 +86,7 @@ export class Findables {
     }
     const project = this.#state.project.get(task.projectId)?.name;
     return {
-      key: Findables.taskKey(id),
+      key: FindKeys.ofTask(id),
       kind: "task",
       title: task.title,
       ...(project === undefined ? {} : { context: project }),
@@ -212,7 +208,7 @@ export class Findables {
       title: string,
       does = title,
     ): Findable => {
-      const keys = Shortcuts.keysFor(does);
+      const keys = ShortcutList.keysFor(does);
       return {
         key: `command/${id}`,
         kind: "command",

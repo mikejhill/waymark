@@ -47,7 +47,13 @@ class Runs {
         // The server makes its own certificate, which no browser knows.
         ignoreHTTPSErrors: true,
         // Service workers are checked apart from pages.
-        launchOptions: { args: ["--ignore-certificate-errors"] },
+        // And the microphone is one that beeps, wherever the tests run.
+        launchOptions: {
+          args: [
+            "--ignore-certificate-errors",
+            "--use-fake-device-for-media-stream",
+          ],
+        },
         trace: "off",
         ...devices["Desktop Chrome"],
         channel,

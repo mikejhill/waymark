@@ -10,7 +10,7 @@ import {
   Finder,
   Routes,
   FindText,
-  Findables,
+  FindKeys,
   type FindRequest,
 } from "../src/workspace/index.ts";
 import { Workspaces, Workspace } from "./workspace-fixtures.ts";
@@ -83,7 +83,7 @@ describe("find", () => {
     const rent = ws.task("Pay rent");
     const recent = [
       Routes.hashOf({ kind: "builtin", id: "today" }),
-      Findables.taskKey(rent.id),
+      FindKeys.ofTask(rent.id),
       "#/project/gone",
       Routes.hashOf({ kind: "project", id: ws.projectId("Garden") }),
     ];

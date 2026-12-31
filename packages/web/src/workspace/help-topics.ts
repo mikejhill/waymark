@@ -24,6 +24,7 @@ export class HelpTopics {
         "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
         "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
         "Deleting a project, section, or label asks first; a task goes at once, with Undo. Both wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
+        "To speak tasks, press Shift S or the microphone beside a new task. Say one or several, with dates and projects, and check them before they are added. It needs an API key, which you enter in Settings, under Integrations. There you can also turn on Search by Meaning, which finds tasks that say the same in other words.",
       ],
     },
     {

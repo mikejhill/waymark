@@ -3,6 +3,7 @@
 import {
   TaskLineParser,
   TaskLineText,
+  type DateWording,
   type Due,
   type LineContext,
   type LineFields,
@@ -30,7 +31,7 @@ interface SpokenLine {
 
 /** Writes tasks that were spoken as the lines someone would have typed. */
 export class SpokenLines {
-  static readonly #highest: Priority = 1;
+  static readonly #priorities: readonly Priority[] = [1, 2, 3];
 
   readonly #context: ActionContext;
   readonly #tidied: boolean;
@@ -61,24 +62,29 @@ export class SpokenLines {
 
   /** The words for what a task gets from where it is added, besides what was said. */
   #placeOf(made: Task, said: TaskDraft, reading: LineContext): string {
-    const { state } = this.#context;
-    const isElsewhere =
-      said.projectName === null &&
-      made.projectId !== WorkspaceStates.inboxOf(state)?.id;
-    const project = isElsewhere ? state.project.get(made.projectId) : undefined;
-    const section =
-      said.projectName === null
-        ? state.section.get(made.sectionId ?? "")
-        : undefined;
     return SpokenLines.#write(
       {
-        projectName: project?.name ?? null,
-        sectionName: section?.name ?? null,
+        ...(said.projectName === null ? this.#namesOf(made) : {}),
         labels: made.labels.filter((label) => !said.labels.includes(label)),
         due: said.due === null ? made.due : null,
       },
       reading,
     ).trim();
+  }
+
+  /** The project and section of a task; the Inbox goes without saying. */
+  #namesOf({
+    projectId,
+    sectionId,
+  }: Task): Pick<LineFields, "projectName" | "sectionName"> {
+    const { state } = this.#context;
+    const isInbox = projectId === WorkspaceStates.inboxOf(state)?.id;
+    return {
+      projectName: isInbox
+        ? null
+        : (state.project.get(projectId)?.name ?? null),
+      sectionName: state.section.get(sectionId ?? "")?.name ?? null,
+    };
   }
 
   /** All of them as the text of a list. */
@@ -129,25 +135,52 @@ export class SpokenLines {
     }
     const when = SpokenLines.#read(task.when, "", reading);
     const end = SpokenLines.#read(task.deadline, "by ", reading);
-    return SpokenLines.#write(
-      {
-        // A day that cannot be read stays in the words, where it is seen.
-        title: [task.title, when.unread, end.unread]
-          .filter((words) => words !== "")
-          .join(" "),
-        priority: SpokenLines.#priorityOf(task.priority),
-        projectName: task.project,
-        labels: task.labels,
-        due: when.due,
-        deadline: end.due?.date ?? null,
-        durationMinutes: when.minutes,
-      },
+    const fields = {
+      // A day that cannot be read stays in the words, where it is seen.
+      title: [task.title, when.unread, end.unread]
+        .filter((words) => words !== "")
+        .join(" "),
+      priority: SpokenLines.#priorityOf(task.priority),
+      projectName: task.project,
+      labels: task.labels,
+      due: when.due,
+      deadline: end.due?.date ?? null,
+    };
+    // "tomorrow at 5" is easier to check than the date it stands for, if it is read the same.
+    const asSaid = SpokenLines.#write(fields, reading, {
+      due: () => task.when ?? "",
+      date: () => task.deadline ?? "",
+    });
+    const all = { ...fields, durationMinutes: when.minutes };
+    return SpokenLines.#says(asSaid, all, reading)
+      ? asSaid
+      : SpokenLines.#write(all, reading);
+  }
+
+  /** Whether a line is read as what it was written from. */
+  static #says(
+    line: string,
+    fields: Pick<LineFields, "title" | "due" | "deadline" | "durationMinutes">,
+    reading: LineContext,
+  ): boolean {
+    const { title, due, deadline, durationMinutes } = TaskLineParser.parse(
+      line,
       reading,
+    );
+    return (
+      title === fields.title &&
+      deadline === fields.deadline &&
+      durationMinutes === fields.durationMinutes &&
+      JSON.stringify(due) === JSON.stringify(fields.due)
     );
   }
 
   /** Some fields as they are typed. */
-  static #write(fields: Partial<LineFields>, reading: LineContext): string {
+  static #write(
+    fields: Partial<LineFields>,
+    reading: LineContext,
+    wording?: DateWording,
+  ): string {
     return TaskLineText.format(
       {
         title: "",
@@ -163,6 +196,7 @@ export class SpokenLines {
         ...fields,
       },
       reading,
+      wording,
     );
   }
 
@@ -187,7 +221,6 @@ export class SpokenLines {
 
   /** The priority that was said; 4 is none. */
   static #priorityOf(said: number | null): Priority {
-    const all: readonly Priority[] = [SpokenLines.#highest, 2, 3, 4];
-    return all.find((priority) => priority === said) ?? 4;
+    return SpokenLines.#priorities.find((each) => each === said) ?? 4;
   }
 }

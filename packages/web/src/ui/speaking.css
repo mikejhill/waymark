@@ -1,39 +1,40 @@
-.speaking {
-  width: min(460px, 92vw);
-  padding: var(--space-4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  box-shadow: var(--shadow);
+/* It is the panel for a new task, spoken: on a phone it stands at the bottom too. */
+@media (width >= 760px) {
+  .quick-add.speaking {
+    width: min(460px, 92vw);
+  }
+
+  .quick-add.speaking.checking {
+    width: min(900px, 94vw);
+  }
 }
 
-.speaking.checking {
-  width: min(900px, 94vw);
+.quick-add.speaking.checking {
   max-height: 90dvh;
-  padding: 0;
   overflow: auto;
 }
 
 .speaking .inline-form {
   margin: 0;
+  padding: 0;
   border: 0;
 }
 
-.speaking > p:first-child {
-  margin-top: 0;
+.speaking > p {
+  margin-block: 0 var(--space-3);
 }
 
 .speaking-now {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
 }
 
 .speaking-dot {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--overdue);
   animation: speaking 1.2s ease-in-out infinite alternate;
 }
 

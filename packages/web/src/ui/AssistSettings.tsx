@@ -94,7 +94,8 @@ function Details(props: {
       "Saved the provider and models",
     ).then((isDone) => {
       if (isDone) {
-        form.querySelector<HTMLInputElement>("[name=key]")?.form?.reset();
+        // The key goes; the other fields start from what is saved now.
+        form.reset();
       }
     });
   };
@@ -163,15 +164,23 @@ export function AssistSettings(): ReactElement | null {
   const change: Change = async (what, done) =>
     run(async () => assist.change(what), done);
   const toggle = (name: "voice" | "meaning", label: string): ReactElement => (
-    <label className="check">
+    <label className="toggle">
       <input
         type="checkbox"
         checked={settings?.[name] === true}
         onChange={({ target: { checked } }) => {
+          // It shows at once; what the server says comes after it.
+          setSettings(
+            settings === null ? null : { ...settings, [name]: checked },
+          );
           void change(
             { [name]: checked },
             `Turned ${checked ? "on" : "off"}: ${label}`,
-          );
+          ).then((isDone) => {
+            if (!isDone) {
+              setSettings(settings);
+            }
+          });
         }}
       />
       {label}

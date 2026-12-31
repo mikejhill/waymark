@@ -118,9 +118,9 @@ integration outside the tests.
 - Done: password resets, and API tokens that end.
 - Done: running inside Home Assistant, with its sign-in.
 
-## Phase 11: Assisted Capture (Future)
+## Phase 11: Assisted Capture
 
-- Voice capture of several tasks at once.
+- Done: speaking one or more tasks, and searching by meaning, with one's own API key.
 - Capturing tasks from pasted text, images, and documents.
 - An MCP server for external agents.
 - Turning forwarded email into structured tasks.

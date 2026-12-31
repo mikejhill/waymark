@@ -351,7 +351,9 @@ export function Speaking(props: SpeakingProps): ReactElement {
   return (
     <Overlay onClose={leave}>
       <div
-        className={isChecking ? "speaking checking" : "speaking"}
+        className={
+          isChecking ? "quick-add speaking checking" : "quick-add speaking"
+        }
         role="dialog"
         aria-label="Speak Tasks"
         onKeyDownCapture={(event) => {

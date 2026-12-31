@@ -3,7 +3,7 @@
 import { AppError } from "@waymark/core";
 
 /** A recording cannot be made, with what to do about it. */
-export class MicrophoneError extends AppError {}
+class MicrophoneError extends AppError {}
 
 /** One recording, from when it starts until it is done or thrown away. */
 export class Recorder {
