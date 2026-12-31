@@ -176,7 +176,14 @@ export function JoinScreen(props: {
             <p className="error" role="alert">
               {invite.problem}
             </p>
-            <button type="button" className="primary" onClick={ask}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setInvite({ kind: "asking" });
+                ask();
+              }}
+            >
               Try Again
             </button>
             <button type="button" className="quiet" onClick={onLeave}>

@@ -142,6 +142,7 @@ function PersonRow(props: {
 /** A link for one person, shown once. */
 interface PersonalLink {
   readonly kind: "reset" | "join";
+  readonly personId: string;
   readonly name: string;
   readonly token: string;
 }
@@ -277,12 +278,22 @@ export function PeopleSettings(): ReactElement {
             onReset={async () => {
               setLink(null);
               const token = await people.makeReset(person.id);
-              setLink({ kind: "reset", name: person.name, token });
+              setLink({
+                kind: "reset",
+                personId: person.id,
+                name: person.name,
+                token,
+              });
             }}
             onInvite={async () => {
               setLink(null);
               const token = await people.invite(person.id);
-              setLink({ kind: "join", name: person.name, token });
+              setLink({
+                kind: "join",
+                personId: person.id,
+                name: person.name,
+                token,
+              });
             }}
             onTie={async (id) => {
               await people.tie(person.id, id);
@@ -292,7 +303,9 @@ export function PeopleSettings(): ReactElement {
             onRemove={async () => {
               await people.remove(person.id);
               // A link of theirs no longer works.
-              setLink(null);
+              setLink((shown) =>
+                shown?.personId === person.id ? null : shown,
+              );
               load();
             }}
             onError={fail}

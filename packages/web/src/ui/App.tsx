@@ -198,7 +198,7 @@ export function App(props: AppProps): ReactElement {
     };
   }, [unreachable, load]);
 
-  const isReset = phase.kind === "reset";
+  const isLink = ["join", "reset"].includes(phase.kind);
   const canJoin = ["join", "signIn"].includes(phase.kind);
   useEffect(() => {
     // A link that is opened in a tab that shows Waymark already, and going back from it.
@@ -206,7 +206,7 @@ export function App(props: AppProps): ReactElement {
       const next = Entrance.linked(canJoin);
       if (next !== null) {
         setPhase(next);
-      } else if (isReset) {
+      } else if (isLink) {
         load();
       }
     };
@@ -214,7 +214,7 @@ export function App(props: AppProps): ReactElement {
     return () => {
       window.removeEventListener("hashchange", onLink);
     };
-  }, [isReset, canJoin, load]);
+  }, [isLink, canJoin, load]);
 
   const begin = (session: NewSession): void => {
     memory.keep(session);

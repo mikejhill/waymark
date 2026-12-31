@@ -223,11 +223,13 @@ describe("adding a person before they come in", () => {
     expect(await status("add", { name: "robin" }, owner)).toBe(409);
     expect(await status("add", { name: "Élodie" }, owner)).toBe(200);
     expect(await status("add", { name: "élodie" }, owner)).toBe(409);
+    expect(await status("add", { name: "\u1E96eather" }, owner)).toBe(200);
+    expect(await status("add", { name: "H\u0331eather" }, owner)).toBe(409);
     expect(await status("add", { name: " " }, owner)).toBe(400);
     expect(await status("add", { name: "x".repeat(61) }, owner)).toBe(400);
     expect(await status("invite", { id: "nobody" }, owner)).toBe(404);
     expect((await h.send("POST", "/api/people/add", {})).status).toBe(401);
-    expect(h.store.users.count()).toBe(3);
+    expect(h.store.users.count()).toBe(4);
   });
 });
 

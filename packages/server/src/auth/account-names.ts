@@ -10,7 +10,7 @@ export class AccountNames {
   /** Whether two names are the same but for capitals, in any alphabet. */
   static areSame(a: string, b: string): boolean {
     const [left, right] = [a, b].map((name) =>
-      name.trim().normalize("NFC").toLowerCase(),
+      name.trim().normalize("NFC").toLowerCase().normalize("NFC"),
     );
     return left === right;
   }

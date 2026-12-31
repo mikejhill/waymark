@@ -26,12 +26,14 @@ const ROLES: readonly (readonly [Role, string])[] = [
 function RoleSelect(props: {
   readonly label: string;
   readonly value: Role;
+  readonly disabled?: boolean;
   readonly onChange: (role: Role) => void;
 }): ReactElement {
   return (
     <select
       aria-label={props.label}
       value={props.value}
+      disabled={props.disabled}
       onChange={(event) => {
         const chosen = ROLES.find(([role]) => role === event.target.value);
         if (chosen !== undefined) {
@@ -131,48 +133,51 @@ function AddMember(props: {
         />
       ))
     : null;
-  if (person === undefined) {
-    return (
-      <>
+  // The name being typed stays where it is, whoever turns out to be there to pick.
+  return (
+    <>
+      {person === undefined ? (
         <p className="hint">
           Everyone on this server is already here.
           {user.owner ? null : " Its owner can add more people."}
         </p>
-        {user.owner ? (
-          <div className="share-add">
-            <RoleSelect label="Role" value={role} onChange={setRole} />
-            {addNew}
-          </div>
-        ) : null}
-      </>
-    );
-  }
-  return (
-    <>
-      <div className="share-add">
-        <select
-          aria-label="Person"
-          value={person.id}
-          onChange={(event) => {
-            setChosen(event.target.value);
-          }}
-        >
-          {others.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <RoleSelect label="Role" value={role} onChange={setRole} />
-        <button
-          type="button"
-          onClick={() => {
-            props.onAdd(person.id, role);
-          }}
-        >
-          Add
-        </button>
-      </div>
+      ) : null}
+      {person !== undefined || user.owner ? (
+        <div className="share-add">
+          {person === undefined ? null : (
+            <select
+              aria-label="Person"
+              value={person.id}
+              onChange={(event) => {
+                setChosen(event.target.value);
+              }}
+            >
+              {others.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+          <RoleSelect
+            label="Role"
+            value={role}
+            // Whoever is being added gets the role chosen before the password was asked for.
+            disabled={form !== null}
+            onChange={setRole}
+          />
+          {person === undefined ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                props.onAdd(person.id, role);
+              }}
+            >
+              Add
+            </button>
+          )}
+        </div>
+      ) : null}
       {addNew}
     </>
   );
