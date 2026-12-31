@@ -77,6 +77,8 @@ export interface TaskNode {
   readonly depth: number;
   /** Whether sub-tasks come after it in the tree, or would if it were not folded. */
   readonly isParent?: boolean;
+  /** Whether it is there only with the task it is under, and the view is not about it. */
+  readonly isExtra?: boolean;
 }
 
 /** A titled group of tasks. */

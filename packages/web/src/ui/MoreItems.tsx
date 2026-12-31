@@ -15,6 +15,7 @@ import {
   People,
   PlaceActions,
   ProjectActions,
+  ProjectColors,
   Routes,
   SettingActions,
 } from "../workspace/index.ts";
@@ -22,6 +23,7 @@ import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { ListItems } from "./ListMenu.tsx";
 import { MoreChoices, type MoreProps } from "./more-choices.ts";
+import { ProjectMark } from "./PlaceMarks.tsx";
 import { ShownView } from "./shown-view.ts";
 import {
   DeleteTeam,
@@ -264,9 +266,50 @@ function ProjectItems(
           }}
         />
       ) : null}
+      {isInbox ? null : <ColorSelect project={project} state={state} />}
       {isInbox ? null : <InsideSelect project={project} state={state} />}
       {isInbox ? null : <PlaceSelect project={project} state={state} />}
     </>
+  );
+}
+
+/** Choose the color of a project, which everyone it is shared with sees. */
+function ColorSelect(props: {
+  readonly project: Project;
+  readonly state: WorkspaceState;
+}): ReactElement {
+  const controller = useController();
+  const { project, state } = props;
+  return (
+    <label className="menu-field">
+      <span>Color</span>
+      <ProjectMark id={project.id} state={state} />
+      <select
+        className="place"
+        title="The color of its icon, wherever its name stands"
+        value={ProjectColors.chosen(project)}
+        onChange={(event) => {
+          controller.run(
+            ProjectColors.choose(
+              controller.context(),
+              project,
+              event.target.value,
+            ),
+            `Changed the color of ${project.name}`,
+            { silent: true },
+          );
+        }}
+      >
+        <option value={ProjectColors.automatic}>Automatic</option>
+        {[...Object.keys(ProjectColors.hues), ProjectColors.none].map(
+          (color) => (
+            <option key={color} value={color}>
+              {`${color.charAt(0).toUpperCase()}${color.slice(1)}`}
+            </option>
+          ),
+        )}
+      </select>
+    </label>
   );
 }
 

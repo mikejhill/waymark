@@ -126,11 +126,13 @@ export class Arranger {
     this.#context = context;
   }
 
-  /** Every task a view shows, once each. */
+  /** Every task a view is about, once each. */
   static tasksOf(view: ResolvedView): Task[] {
     const seen = new Map<string, Task>();
-    for (const node of view.groups.flatMap((group) => group.nodes)) {
-      seen.set(node.task.id, node.task);
+    for (const { task, isExtra } of view.groups.flatMap(({ nodes }) => nodes)) {
+      if (isExtra !== true) {
+        seen.set(task.id, task);
+      }
     }
     return [...seen.values()];
   }

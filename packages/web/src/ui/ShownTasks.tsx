@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import {
   Arranger,
+  Branches,
   CompletedTasks,
   Displays,
   Folds,
@@ -33,6 +34,8 @@ export interface ShownTasks {
   readonly stops: readonly Stop[];
   /** The tasks among them. */
   readonly visible: readonly Task[];
+  /** Those of them that the view is about, and not only there with the task they are under. */
+  readonly found: () => readonly Task[];
 }
 
 /** The day whose page a calendar shows: today, until it is turned to another for this view. */
@@ -89,9 +92,17 @@ export function useShownTasks(
       display.showCompleted ? new CompletedTasks(shown).of(viewRef, now) : [],
     );
     // A calendar has no headings to fold tasks under.
-    return ScreenStops.isCalendar(display.layout)
-      ? arranged
-      : new Folds(shown).hide(arranged, Folds.keyOf(viewKey, viewRef));
+    if (ScreenStops.isCalendar(display.layout)) {
+      return arranged;
+    }
+    const folded = new Folds(shown).hide(
+      arranged,
+      Folds.keyOf(viewKey, viewRef),
+    );
+    // A card on a board only counts its sub-tasks.
+    return display.layout === "board"
+      ? folded
+      : Branches.shown(folded, viewRef, shown);
   }, [shown, viewRef, now, display, viewKey]);
   const { anchor, turn } = useCalendarPage(state, viewRef, now);
   const { layout } = display;
@@ -106,5 +117,9 @@ export function useShownTasks(
     () => stops.flatMap((stop) => (stop.kind === "task" ? [stop.task] : [])),
     [stops],
   );
-  return { view, viewKey, display, anchor, turn, stops, visible };
+  const found = (): readonly Task[] => {
+    const about = new Set(Arranger.tasksOf(view));
+    return visible.filter((task) => about.has(task));
+  };
+  return { view, viewKey, display, anchor, turn, stops, visible, found };
 }

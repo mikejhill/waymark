@@ -78,16 +78,18 @@ export interface Overdue {
   readonly tools: ReactElement | null;
   /** The review, while it is going on. */
   readonly review: ReactElement | null;
+  /** How many tasks are late. */
+  readonly count: number;
 }
 
 /** Shows the buttons and the review above a view that has no heading for what is late, such as one by project. */
 export function OverdueBar(props: { readonly overdue: Overdue }): ReactElement {
-  const { tools, review } = props.overdue;
+  const { tools, review, count } = props.overdue;
   return (
     <>
       {tools === null ? null : (
         <div className="overdue-bar">
-          <span className="tone-overdue">Overdue</span>
+          <span className="tone-overdue">{count} overdue</span>
           {tools}
         </div>
       )}
@@ -120,7 +122,7 @@ export function useOverdue(
     if (openIn !== null) {
       setOpenIn(null);
     }
-    return { tools: null, review: null };
+    return { tools: null, review: null, count: 0 };
   }
   // The keys act on the row of the task at hand, so the review goes with the rows.
   const isFolded = view.groups.some(
@@ -139,6 +141,7 @@ export function useOverdue(
     }
   };
   return {
+    count: late.tasks.length,
     tools: <OverdueTools {...late} reviewing={reviewing} onReview={onReview} />,
     review: reviewing ? (
       <OverdueReview

@@ -74,6 +74,7 @@ export { type ArrangedKind, Ordering } from "./ordering.ts";
 export { OverdueActions, OverdueLists } from "./overdue.ts";
 export { type PaletteToken, type Palette, Palettes } from "./palettes.ts";
 export { People } from "./people.ts";
+export { ProjectColors } from "./project-colors.ts";
 export { type PlaceChange, PlaceActions } from "./place-actions.ts";
 export { Places } from "./places.ts";
 export {
@@ -105,6 +106,7 @@ export { PastDays } from "./past-days.ts";
 export { Starters } from "./starters.ts";
 export { TableColumns } from "./table.ts";
 export { Taking } from "./taking.ts";
+export { Branches } from "./branches.ts";
 export { Tallies } from "./tallies.ts";
 export { ProjectPlaces, TeamActions } from "./team-changes.ts";
 export { Teams } from "./teams.ts";
