@@ -125,15 +125,10 @@ function MadeToken(props: { readonly made: NewToken }): ReactElement {
         <CommandField
           label="Sign In"
           command={commands.signIn}
-          hint="It asks for the token."
-        />
-        <CommandField
-          label="Check"
-          command={commands.check}
           hint={
             fingerprint === null || !api.startsWith("https:")
-              ? "It says whether everything works."
-              : `It asks once whether to trust this server's certificate. Say yes if it shows ${fingerprint}`
+              ? "It asks for the token, and tries it."
+              : `It asks for the token, and whether to trust this server's certificate. Say yes if it shows ${fingerprint}`
           }
         />
         <CommandField

@@ -12,12 +12,10 @@ export interface ApiPlace {
   readonly names: readonly string[];
 }
 
-/** What to run, in this order. A person answers what the first two ask, so none has more to fill in. */
+/** What to run, in this order. A person answers what the first one asks, so there is nothing to fill in. */
 export interface SetupCommands {
-  /** Asks to allow a server at home, and for the token. */
+  /** Asks to allow a server at home, to trust a certificate that Waymark made, and for the token, and tries it. */
   readonly signIn: string;
-  /** Asks to trust a certificate that Waymark made, and tries the token. */
-  readonly check: string;
   /** Puts the skill where most agents look for one. */
   readonly skill: string;
 }
@@ -58,7 +56,6 @@ export class AgentSetup {
     const client = "uvx codapact-waymark@latest";
     return {
       signIn: `${client} --base-url ${AgentSetup.address(place)} auth login`,
-      check: `${client} doctor`,
       skill: `${client} skill install --dir ~/.agents/skills`,
     };
   }

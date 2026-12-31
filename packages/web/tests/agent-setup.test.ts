@@ -59,12 +59,11 @@ describe("where programs find the API", () => {
 });
 
 describe("the commands for a new token", () => {
-  it("sign in, check, and install the skill, with nothing to fill in", () => {
+  it("sign in and install the skill, with nothing to fill in", () => {
     const place = Places.at("https://tasks.lan:8443", { fingerprint: "AA:BB" });
     expect(AgentSetup.commands(place)).toStrictEqual({
       signIn:
         "uvx codapact-waymark@latest --base-url https://tasks.lan:8443/api/v1 auth login",
-      check: "uvx codapact-waymark@latest doctor",
       skill: "uvx codapact-waymark@latest skill install --dir ~/.agents/skills",
     });
   });
