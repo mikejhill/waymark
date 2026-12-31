@@ -227,6 +227,18 @@ describe("people added before they open Waymark in Home Assistant", () => {
     ]);
   });
 
+  it("match by the name people see, in any alphabet, and not by a login", async () => {
+    const home = new Household();
+    const id = await home.add("Élodie");
+    const login = await home.ask("GET", "/api/session", {
+      "x-remote-user-id": "c3",
+      "x-remote-user-name": Buffer.from("Élodie").toString("latin1"),
+    });
+    expect((await Harness.json<Session>(login)).user.id).not.toBe(id);
+    const shown = Buffer.from("élodie").toString("latin1");
+    expect((await home.open("b2", shown)).user.id).toBe(id);
+  });
+
   it("are gone by their user ID when the owner gives it, whatever their name", async () => {
     const home = new Household();
     const id = await home.add("Noor");

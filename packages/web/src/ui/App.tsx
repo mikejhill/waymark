@@ -62,15 +62,30 @@ class Entrance {
       return { kind: "setup" };
     }
     // The secret follows the #, so it never reaches the server's logs.
-    const token = /^#\/join\/([\w-]+)$/.exec(window.location.hash)?.[1];
-    return token === undefined
+    const token = Entrance.joinToken();
+    return token === null
       ? { kind: "signIn", ...(done === null ? {} : { notice: done }) }
       : { kind: "join", token };
+  }
+
+  /** The secret of an invite, when that is what was opened. */
+  static joinToken(): string | null {
+    return /^#\/join\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
   }
 
   /** The secret of a link that sets a new password, when that is what was opened. */
   static resetToken(): string | null {
     return /^#\/reset\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? null;
+  }
+
+  /** Where the link that was opened leads, or null when it is no link for someone outside. */
+  static linked(canJoin: boolean): Phase | null {
+    const reset = Entrance.resetToken();
+    const invite = canJoin ? Entrance.joinToken() : null;
+    if (reset !== null) {
+      return { kind: "reset", token: reset };
+    }
+    return invite === null ? null : { kind: "join", token: invite };
   }
 
   /** The message for a failed sign in or setup. */
@@ -184,12 +199,13 @@ export function App(props: AppProps): ReactElement {
   }, [unreachable, load]);
 
   const isReset = phase.kind === "reset";
+  const canJoin = ["join", "signIn"].includes(phase.kind);
   useEffect(() => {
     // A link that is opened in a tab that shows Waymark already, and going back from it.
     const onLink = (): void => {
-      const token = Entrance.resetToken();
-      if (token !== null) {
-        setPhase({ kind: "reset", token });
+      const next = Entrance.linked(canJoin);
+      if (next !== null) {
+        setPhase(next);
       } else if (isReset) {
         load();
       }
@@ -198,7 +214,7 @@ export function App(props: AppProps): ReactElement {
     return () => {
       window.removeEventListener("hashchange", onLink);
     };
-  }, [isReset, load]);
+  }, [isReset, canJoin, load]);
 
   const begin = (session: NewSession): void => {
     memory.keep(session);
@@ -263,6 +279,10 @@ export function App(props: AppProps): ReactElement {
           token={phase.token}
           server={transport.signIn}
           onSubmit={authenticate}
+          onLeave={() => {
+            window.history.replaceState(null, "", AppAddress.of("/"));
+            setPhase({ kind: "signIn" });
+          }}
         />
       );
     case "signIn":

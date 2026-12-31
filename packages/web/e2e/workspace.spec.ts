@@ -1719,10 +1719,12 @@ test("UX-160 someone can be added and given tasks before they join", async ({
   await Steps.newProject(page, "Plumgarth");
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const share = page.getByRole("group", { name: "Share Plumgarth" });
+  await share.getByLabel("Role", { exact: true }).selectOption("Can Comment");
   await share.getByRole("button", { name: "Add Someone New" }).click();
   await share.getByRole("textbox", { name: "Name" }).fill("Tamsin");
   await page.keyboard.press("Enter");
   await expect(share.getByRole("listitem")).toHaveCount(2);
+  await expect(share.getByLabel("Role of Tamsin")).toHaveValue("commenter");
   await page.keyboard.press("Escape");
   await Steps.capture(page, "Prune the plums today +Tamsin");
   const plums = page.locator("li.task", { hasText: "Prune the plums" });
@@ -1736,15 +1738,20 @@ test("UX-160 someone can be added and given tasks before they join", async ({
   await expect(people.getByRole("alert")).toContainText("already on this");
   const row = people.getByRole("listitem").filter({ hasText: "Tamsin" });
   await expect(row).toContainText("Not here yet");
-  await row
-    .getByRole("button", { name: "Make Invite Link for Tamsin" })
-    .click();
-  const link = await people
-    .getByRole("textbox", { name: "Invite Link for Tamsin" })
-    .inputValue();
+  const make = row.getByRole("button", { name: "Make Invite Link for Tamsin" });
+  const shown = people.getByRole("textbox", { name: "Invite Link for Tamsin" });
+  await make.click();
+  const ended = await shown.inputValue();
+  await make.click();
+  await expect(shown).not.toHaveValue(ended);
+  const link = await shown.inputValue();
 
   const context = await browser.newContext();
   const guest = await context.newPage();
+  await guest.goto(ended);
+  await expect(guest.getByRole("alert")).toContainText("ask for a new one");
+  await expect(guest.getByLabel("Name")).toHaveCount(0);
+  // In the same tab, where only the part after the # changes.
   await guest.goto(link);
   await expect(guest.getByLabel("Name")).toHaveValue("Tamsin");
   await expect(guest.getByLabel("Name")).not.toBeEditable();

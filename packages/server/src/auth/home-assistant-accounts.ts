@@ -15,6 +15,8 @@ export interface HomeAssistantUser {
   readonly id: string;
   /** What to call them; can be empty. */
   readonly name: string;
+  /** Whether that is the name people see there, rather than the one they sign in with. */
+  readonly isShown: boolean;
 }
 
 /** What these accounts work with. */
@@ -90,10 +92,16 @@ export class HomeAssistantAccounts {
   }
 
   /** The account that waits for someone with this name, unless it is meant for another user. */
-  #waitingFor({ name }: HomeAssistantUser): UserRecord | null {
-    const user = this.#store.users.find({ name: name.trim() });
-    return user?.waiting === true && !this.#store.homeAssistant.isTied(user.id)
-      ? user
+  #waitingFor({ name, isShown }: HomeAssistantUser): UserRecord | null {
+    return isShown
+      ? (this.#store.users
+          .all()
+          .find(
+            (user) =>
+              user.waiting === true &&
+              AccountNames.areSame(user.name, name) &&
+              !this.#store.homeAssistant.isTied(user.id),
+          ) ?? null)
       : null;
   }
 

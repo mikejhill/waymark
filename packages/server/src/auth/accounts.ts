@@ -143,6 +143,8 @@ export class Accounts {
           passwordHash,
         );
         this.#store.invites.deleteFor(user.id);
+        // A password link made meanwhile would let someone else set another.
+        this.#store.resets.end(user.id, this.#clock.now().toISOString());
       },
     });
   }

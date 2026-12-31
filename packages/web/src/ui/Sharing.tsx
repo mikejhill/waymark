@@ -1,7 +1,7 @@
 /** @file What the Share menu holds: who has a project, what each may do, adding someone, and leaving. */
 
 import type { Member, Role } from "@waymark/core";
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.ts";
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
@@ -97,11 +97,12 @@ function AddMember(props: {
   const [chosen, setChosen] = useState("");
   const [role, setRole] = useState<Role>("editor");
   const { confirmed, form } = useConfirmation();
-  useEffect(() => {
+  const load = useCallback(() => {
     people.list().then(setEveryone, () => {
       notify("Couldn't load the people on this server.");
     });
   }, [people, notify]);
+  useEffect(load, [load]);
   const has = new Set([user.id, ...props.members.map((m) => m.userId)]);
   const others = everyone.filter((person) => !has.has(person.id));
   const person = others.find(({ id }) => id === chosen) ?? others[0];
@@ -115,6 +116,8 @@ function AddMember(props: {
           onSubmit={(name) => {
             confirmed(async () => people.add(name)).then(
               (id) => {
+                // Should sharing fail, they can be picked.
+                load();
                 props.onAdd(id, role);
               },
               (error: unknown) => {
@@ -135,7 +138,12 @@ function AddMember(props: {
           Everyone on this server is already here.
           {user.owner ? null : " Its owner can add more people."}
         </p>
-        {addNew}
+        {user.owner ? (
+          <div className="share-add">
+            <RoleSelect label="Role" value={role} onChange={setRole} />
+            {addNew}
+          </div>
+        ) : null}
       </>
     );
   }

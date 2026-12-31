@@ -1,6 +1,7 @@
 /** @file First-run setup and sign in. */
 
 import {
+  useCallback,
   useEffect,
   useState,
   type ReactElement,
@@ -132,36 +133,65 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
   );
 }
 
+/** What is known about an invite. */
+type Invite =
+  | { readonly kind: "asking" }
+  | { readonly kind: "failed"; readonly problem: string }
+  /** The name of the account that waits behind it, if one does. */
+  | { readonly kind: "works"; readonly name: string | null };
+
 /** Joins with an invite, once it is known whether an account waits behind it. */
 export function JoinScreen(props: {
   readonly token: string;
   readonly server: Pick<SignInApi, "inviteName">;
   readonly onSubmit: AuthScreenProps["onSubmit"];
+  /** Called by someone who goes on without the invite. */
+  readonly onLeave: () => void;
 }): ReactElement {
-  const { token, server, onSubmit } = props;
-  /** Null until the server answers. */
-  const [invite, setInvite] = useState<{
-    readonly name?: string;
-    readonly problem?: string;
-  } | null>(null);
-  useEffect(() => {
+  const { token, server, onSubmit, onLeave } = props;
+  const [invite, setInvite] = useState<Invite>({ kind: "asking" });
+  const ask = useCallback(() => {
     server.inviteName(token).then(
       (name) => {
-        setInvite(name === null ? {} : { name });
+        setInvite({ kind: "works", name });
       },
       (error: unknown) => {
-        setInvite({ problem: CanceledError.textOf(error) ?? "" });
+        setInvite({
+          kind: "failed",
+          problem: CanceledError.textOf(error) ?? "Try again.",
+        });
       },
     );
   }, [server, token]);
-  return invite === null ? (
-    <p className="splash">Loading…</p>
-  ) : (
-    <AuthScreen
-      mode="join"
-      knownName={invite.name}
-      problem={invite.problem}
-      onSubmit={onSubmit}
-    />
-  );
+  useEffect(ask, [ask]);
+  switch (invite.kind) {
+    case "asking":
+      return <p className="splash">Loading…</p>;
+    case "failed":
+      // Not the form: it could ask for a name where the account has one.
+      return (
+        <main className="auth">
+          <div className="auth-card">
+            <h1>{WORDS.join.title}</h1>
+            <p className="error" role="alert">
+              {invite.problem}
+            </p>
+            <button type="button" className="primary" onClick={ask}>
+              Try Again
+            </button>
+            <button type="button" className="quiet" onClick={onLeave}>
+              Go to Sign In
+            </button>
+          </div>
+        </main>
+      );
+    case "works":
+      return (
+        <AuthScreen
+          mode="join"
+          knownName={invite.name ?? undefined}
+          onSubmit={onSubmit}
+        />
+      );
+  }
 }

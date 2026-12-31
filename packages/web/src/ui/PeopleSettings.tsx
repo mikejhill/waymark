@@ -289,7 +289,12 @@ export function PeopleSettings(): ReactElement {
               setError(null);
               notify(`${person.name} is tied to that Home Assistant user`);
             }}
-            onRemove={async () => people.remove(person.id).then(load)}
+            onRemove={async () => {
+              await people.remove(person.id);
+              // A link of theirs no longer works.
+              setLink(null);
+              load();
+            }}
             onError={fail}
           />
         ))}

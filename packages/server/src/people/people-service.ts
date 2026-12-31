@@ -85,7 +85,11 @@ export class PeopleService {
       waiting: true,
     };
     this.#store.transaction(() => {
-      if (this.#store.users.find({ name: user.name }) !== null) {
+      if (
+        this.#store.users
+          .all()
+          .some(({ name: taken }) => AccountNames.areSame(taken, user.name))
+      ) {
         throw new HttpError(
           409,
           "conflict",

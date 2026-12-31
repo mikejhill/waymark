@@ -193,6 +193,20 @@ describe("adding a person before they come in", () => {
     expect((await Invites.join(h, toAlex, "Alex")).status).toBe(403);
   });
 
+  it("ends password links made before the invite was used", async () => {
+    const h = Harness.open();
+    const owner = await h.signIn();
+    const id = await add(h, owner, "Robin");
+    const made = await h.send("POST", "/api/people/reset", { id }, owner);
+    const { token } = await Harness.json<{ token: string }>(made);
+    await Invites.join(h, await inviteTo(h, owner, id), "Robin");
+    const used = await h.send("POST", "/api/reset", {
+      token,
+      password: "another long enough one",
+    });
+    expect(used.status).toBe(403);
+  });
+
   it("is for the owner, and takes a name nobody has", async () => {
     const h = Harness.open();
     const owner = await h.signIn();
@@ -207,11 +221,13 @@ describe("adding a person before they come in", () => {
       (await h.send("POST", `/api/people/${path}`, body, cookie)).status;
     expect(await status("add", { name: "Alex" }, robin)).toBe(403);
     expect(await status("add", { name: "robin" }, owner)).toBe(409);
+    expect(await status("add", { name: "Élodie" }, owner)).toBe(200);
+    expect(await status("add", { name: "élodie" }, owner)).toBe(409);
     expect(await status("add", { name: " " }, owner)).toBe(400);
     expect(await status("add", { name: "x".repeat(61) }, owner)).toBe(400);
     expect(await status("invite", { id: "nobody" }, owner)).toBe(404);
     expect((await h.send("POST", "/api/people/add", {})).status).toBe(401);
-    expect(h.store.users.count()).toBe(2);
+    expect(h.store.users.count()).toBe(3);
   });
 });
 

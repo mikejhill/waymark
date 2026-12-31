@@ -28,14 +28,14 @@ export class HomeAssistantProxy {
   /** Who is signed in to Home Assistant, or null when it does not say. */
   static userOf(context: Context): HomeAssistantUser | null {
     const id = context.req.header("x-remote-user-id") ?? "";
+    const shown = context.req.header("x-remote-user-display-name");
     return /^[\w-]{1,64}$/.test(id)
       ? {
           id,
           name: HomeAssistantProxy.#text(
-            context.req.header("x-remote-user-display-name") ??
-              context.req.header("x-remote-user-name") ??
-              "",
+            shown ?? context.req.header("x-remote-user-name") ?? "",
           ),
+          isShown: shown !== undefined,
         }
       : null;
   }
