@@ -77,6 +77,15 @@ internal class PhoneTest {
     }
 
     @Test
+    fun staysSignedInWhenClosed() {
+        phone.goHome()
+        phone.closeApp()
+        phone.until("the page gone") { !isPageThere() }
+        openApp()
+        phone.until("Waymark's page, with nobody signing in", isSo = ::isPageThere)
+    }
+
+    @Test
     fun showsWaymarkInLightAndDark() {
         phone.keepPicture("app-light")
         phone.until("a light page with words on it") { luminanceUnderTheClock() > MIDDLE && hasWords() }

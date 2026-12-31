@@ -1,5 +1,6 @@
 package io.github.mikejhill.waymark.app
 
+import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.widget.EditText
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
@@ -58,6 +61,14 @@ internal class Phone(
         device.pressBack()
     }
 
+    /** Close every screen of the app, for good. */
+    fun closeApp() {
+        test.runOnMainSync {
+            val screens = ActivityLifecycleMonitorRegistry.getInstance()
+            Stage.entries.flatMap(screens::getActivitiesInStage).forEach(Activity::finish)
+        }
+    }
+
     /** Open a screen as another app would. */
     fun open(intent: Intent) {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -102,8 +113,9 @@ internal class Phone(
     }
 
     /**
-     * Touch the screen for a moment. Both ends of the touch are sent at once: UiAutomator waits in between,
-     * and on a slow computer that becomes a long press, which selects a button's words and does not press it.
+     * Touch the screen for a moment, and wait until that is taken in. The end of the touch is sent right after
+     * its start: UiAutomator waits in between, and on a slow computer that becomes a long press, which
+     * selects a button's words and does not press it.
      */
     private fun tap(where: Point) {
         val start = SystemClock.uptimeMillis()
@@ -111,7 +123,9 @@ internal class Phone(
         ends.forEach { (action, at) ->
             val event = MotionEvent.obtain(start, at, action, where.x.toFloat(), where.y.toFloat(), 0)
             event.source = InputDevice.SOURCE_TOUCHSCREEN
-            check(test.uiAutomation.injectInputEvent(event, false)) { "The touch did not arrive" }
+            check(test.uiAutomation.injectInputEvent(event, action == MotionEvent.ACTION_UP)) {
+                "The touch did not arrive"
+            }
             event.recycle()
         }
     }
