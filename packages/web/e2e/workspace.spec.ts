@@ -3940,7 +3940,9 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
   await row("Mend the net").locator(".task-body").focus();
   await page.keyboard.press(".");
   await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("button", { name: "Complete" })).toBeFocused();
+  await expect(
+    menu.getByRole("button", { name: "Complete", exact: true }),
+  ).toBeFocused();
   // Asked for again elsewhere, it still gives the focus back to where it was.
   await page
     .getByRole("navigation", { name: "Projects" })
@@ -6531,7 +6533,7 @@ test("UX-140 a review goes through what is late, by keys or by touch", async ({
   await phone.getByRole("button", { name: "Review", exact: true }).tap();
   const small = phone.getByRole("region", { name: "Review Overdue" });
   await expect(small).toContainText("Renew the papers");
-  await small.getByRole("button", { name: "Complete" }).tap();
+  await small.getByRole("button", { name: "Complete", exact: true }).tap();
   await expect(small).toContainText("Scrape the hull");
   await small.getByRole("button", { name: "Remove Date" }).tap();
   await expect(small).toHaveCount(0);
@@ -6558,7 +6560,7 @@ test("UX-140 a review's keys are for its task", async ({ page }) => {
   await expect(review).toContainText("Air the sails");
 
   // Completing a task whose deadline stays missed is an answer: it is not asked for twice.
-  await review.getByRole("button", { name: "Complete" }).click();
+  await review.getByRole("button", { name: "Complete", exact: true }).click();
   await expect(review).toContainText("Grease the winch");
   await page.keyboard.press("Delete");
   await expect(row("Grease the winch")).toHaveCount(0);
@@ -6707,6 +6709,102 @@ test("UX-141 several repeating tasks skip together by touch", async ({
   await expect(phone.locator(".toast")).toContainText("2 tasks");
   await phone.locator(".toast").getByRole("button", { name: "Undo" }).tap();
   await expect(rows).toHaveCount(3);
+  await Steps.synced(phone);
+  await close();
+});
+
+test("UX-148 a repeating task goes on from the earlier day it was done, by menu or by key", async ({
+  page,
+}) => {
+  await Late.only(
+    page,
+    `Descale the kettle every! 7 days starting ${Late.ago(9)}`,
+  );
+  const row = page.locator(".view li.task", { hasText: "Descale the kettle" });
+  await row.click({ button: "right" });
+  await page.getByRole("button", { name: "Completed earlier…" }).click();
+  const card = page.locator(".context-menu .menu-card");
+  await expect(card.getByText("When Was It Done?")).toBeVisible();
+  await Steps.isOnScreen(page, card);
+  await card.getByRole("button", { name: "2 Days Ago" }).click();
+  await expect(page.locator(".toast")).toContainText("; next on");
+  await expect(row).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("9 days late");
+
+  // The arrows walk over the days, and stop at today.
+  await Steps.blur(page);
+  await row.hover();
+  await page.keyboard.press("Shift+E");
+  const days = card.getByRole("group", { name: "Days" });
+  await days.locator("button.today").focus();
+  await page.keyboard.press("ArrowLeft");
+  const yesterday = days.locator("button[tabindex='0']");
+  await expect(yesterday).toBeFocused();
+  const name = await yesterday.getAttribute("aria-label");
+  expect(name).not.toBe(
+    await days.locator("button.today").getAttribute("aria-label"),
+  );
+  await page.keyboard.press("ArrowDown");
+  await expect(yesterday).toBeFocused();
+  await expect(yesterday).toHaveAttribute("aria-label", name ?? "");
+  await page.keyboard.press("Escape");
+
+  // Done so long ago that the next date has passed as well.
+  await Steps.blur(page);
+  await row.hover();
+  await page.keyboard.press("O");
+  await page.getByRole("button", { name: "More for This Task" }).click();
+  await page.getByRole("button", { name: "Completed earlier…" }).click();
+  await Steps.isOnScreen(page, page.locator(".done-earlier"));
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await row.hover();
+  await page.keyboard.press("Shift+E");
+  await expect(card.getByRole("textbox", { name: "Type a Day" })).toBeFocused();
+  await page.keyboard.type("8 days ago");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".toast")).toContainText("Completed 1 task on");
+  await expect(row).toContainText("Yesterday");
+  await Steps.synced(page);
+});
+
+test("UX-148 an earlier day is given by touch, for one open task or several", async ({
+  page,
+  browser,
+}) => {
+  await Late.only(
+    page,
+    `Rinse the filter every! 7 days starting ${Late.ago(9)}`,
+    "Sweep the deck today",
+  );
+  await Steps.synced(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  const rows = await Late.open(phone, "today");
+  await rows
+    .filter({ hasText: "Rinse the filter" })
+    .locator(".task-body")
+    .tap();
+  await phone.getByRole("button", { name: "More for This Task" }).tap();
+  await phone.getByRole("button", { name: "Completed earlier…" }).tap();
+  await Steps.isOnScreen(
+    phone,
+    phone.getByRole("button", { name: "When Due" }),
+  );
+  await phone.getByRole("button", { name: "When Due" }).tap();
+  await expect(phone.locator(".toast")).toContainText("; next on");
+  await phone.locator(".toast").getByRole("button", { name: "Undo" }).tap();
+  await expect(phone.locator(".toast")).toContainText("Undid");
+  await phone.getByRole("button", { name: "Close", exact: true }).tap();
+  await Finger.hold(phone, rows.filter({ hasText: "Rinse the filter" }));
+  await rows.filter({ hasText: "Sweep the deck" }).locator(".task-body").tap();
+  const bar = phone.locator(".bulk-bar");
+  await bar.getByRole("button", { name: "Done Earlier" }).tap();
+  await Steps.isOnScreen(phone, phone.locator(".done-earlier"));
+  await bar.getByRole("button", { name: "2 Days Ago" }).tap();
+  await expect(rows).toHaveCount(0);
+  await expect(phone.locator(".toast")).toContainText("Completed 2 tasks on");
   await Steps.synced(phone);
   await close();
 });

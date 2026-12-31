@@ -28,7 +28,6 @@ export const HelpPane = Later.lesser((panes) => panes.HelpPane);
 export const HistoryPane = Later.lesser((panes) => panes.HistoryPane);
 export const ManagePane = Later.lesser((panes) => panes.ManagePane);
 export const JoinScreen = Later.lesser((panes) => panes.JoinScreen);
-export const ListItems = Later.lesser((panes) => panes.ListItems, Later.layout);
 export const ListText = Later.lesser((panes) => panes.ListText, Later.layout);
 export const Markdown = Later.lesser((panes) => panes.Markdown, {
   waiting: Typed,
@@ -37,6 +36,8 @@ export const Markdown = Later.lesser((panes) => panes.Markdown, {
 export const NotificationsPane = Later.lesser(
   (panes) => panes.NotificationsPane,
 );
+/** Its menu has the focus itself until the items are there. */
+export const MoreItems = Later.lesser((panes) => panes.MoreItems, Later.layout);
 export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
 export const RepeatField = Later.lesser(
   (panes) => panes.RepeatField,

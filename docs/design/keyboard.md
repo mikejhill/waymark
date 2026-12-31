@@ -48,6 +48,7 @@ Up and Down stop at headings, tasks, and every "Add a task" line, in the order t
 | Move it                    | Ctrl Up/Down    | Ctrl Up/Down |                  |              |
 | Nest it, or lift it out    | Ctrl Right/Left |              |                  |              |
 | Complete it                | E               |              |                  |              |
+| Complete it, done earlier  | Shift E         |              |                  |              |
 | Add a sub-task             | Shift Q         |              |                  |              |
 | Select it                  | X               |              |                  |              |
 | Delete it                  | Delete          | Delete       |                  |              |

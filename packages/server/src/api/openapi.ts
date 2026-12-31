@@ -171,7 +171,7 @@ export class OpenApiWriter {
         ? {}
         : {
             requestBody: {
-              required: true,
+              required: !input.safeParse(undefined).success,
               ...OpenApiWriter.#content(
                 OpenApiWriter.#schemaOf(input, "input"),
               ),

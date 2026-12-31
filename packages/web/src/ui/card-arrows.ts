@@ -2,9 +2,9 @@
 
 /** Moves the focus through the items of a card with the arrows. */
 export class CardArrows {
-  /** Controls whose own arrows change their value or move a caret. */
+  /** Controls whose own arrows change their value, move a caret, or walk over days. */
   static readonly #ownArrows =
-    "select, textarea, input:not([type=checkbox], [type=radio], [type=file])";
+    "select, textarea, input:not([type=checkbox], [type=radio], [type=file]), button.day";
 
   /** Go to the next item of a menu's card with the down arrow and to the one before with the up arrow. */
   static move(
@@ -33,7 +33,9 @@ export class CardArrows {
   /** Put the focus on the next or previous item of a card, around the ends. */
   static #step(card: Element, by: 1 | -1): void {
     const items = [
-      ...card.querySelectorAll<HTMLElement>("button, a, select, input"),
+      ...card.querySelectorAll<HTMLElement>(
+        "button:not(:disabled, .day[tabindex='-1']), a, select, input",
+      ),
     ];
     const at = items.findIndex((item) => item === document.activeElement);
     const next = at === -1 ? (by === 1 ? 0 : -1) : (at + by) % items.length;

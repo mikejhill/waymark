@@ -190,6 +190,24 @@ describe("Reach", () => {
     expect(Reach.header("more")).toBe(false);
   });
 
+  it.each([
+    ["goes into a menu once its choices come", "opener", "first"],
+    ["stays away from a menu that was left before its choices came", "a", "a"],
+  ])("%s", async (_name, movesTo, ends) => {
+    document.body.innerHTML = `<button id="a"></button>
+      <div class="view-actions"><div data-menu="more">
+      <button aria-expanded="true" id="opener"></button>
+      <div class="menu-card"></div></div></div>`;
+    Reach.header("more");
+    expect(Focus.at).toBe("opener");
+    Focus.to(movesTo);
+    document
+      .querySelector(".menu-card")
+      ?.insertAdjacentHTML("beforeend", '<button id="first"></button>');
+    await Promise.resolve();
+    expect(Focus.at).toBe(ends);
+  });
+
   it("asks for the menu of what has the focus, or of the open task", () => {
     document.body.innerHTML = `<button id="a"></button><div class="panel">
       <div data-menu="task"><button aria-expanded="true"></button>

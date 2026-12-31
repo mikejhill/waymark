@@ -4,7 +4,7 @@ import type { Project } from "@waymark/core";
 import { WorkspaceStates, type WorkspaceState } from "@waymark/sync";
 
 import { Routes, type ViewRef } from "../workspace/index.ts";
-import { MoreChoices, type MoreProps } from "./MoreItems.tsx";
+import { MoreChoices, type MoreProps } from "./more-choices.ts";
 
 /** What a menu is for. */
 export type Target =
