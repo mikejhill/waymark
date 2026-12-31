@@ -39,7 +39,7 @@ If publishing fails after the tag exists, rerun it from the tag:
 gh workflow run release.yml --ref vX.Y.Z
 ```
 
-If it stopped because CI failed for a passing reason, rerun CI's failed jobs, then the
+If it stopped because CI failed for a temporary reason, rerun CI's failed jobs, then the
 release's. If the commit has no CI run, start one first with
 `gh workflow run ci.yml --ref vX.Y.Z`.
 

@@ -238,7 +238,9 @@ jobs:
           fetch-depth: 0 # the released contract is read from its tag
       - name: Take the contract of the last release
         run: |
-          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          # From the parent commit: a release commit may already carry its own tag, and
+          # comparing a release with itself would find nothing.
+          tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
           echo "Comparing with $tag"
           mkdir -p .contract
           git show "$tag:docs/openapi.json" > .contract/released.json
