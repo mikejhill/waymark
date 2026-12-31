@@ -3758,6 +3758,12 @@ button.bulk-action:hover,
 }
 
 @media (width < 760px) {
+  /* The last tasks scroll clear of the bar, to be pressed too. */
+  :has(~ .bulk-bar) .view {
+    padding-bottom: 280px;
+    scroll-padding-bottom: 240px;
+  }
+
   .bulk-bar {
     inset-inline-start: 50%;
     inline-size: calc(100vw - 2 * var(--space-4));
