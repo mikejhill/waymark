@@ -5,9 +5,6 @@ import { AppAddress } from "../shared/app-address.ts";
 import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
 import { Recents } from "./recents.ts";
 
-/** How long the server may take to answer. */
-const PATIENCE_MS = 10_000;
-
 /** What ends with the session. */
 interface SessionEndDependencies {
   readonly userId: string;
@@ -17,6 +14,8 @@ interface SessionEndDependencies {
   readonly push: PushDevice;
   /** How long to wait before asking again whose session it is. */
   readonly askAgainMs: number;
+  /** How long the server may take to answer. */
+  readonly patienceMs: number;
 }
 
 /** Ends a session, and leaves nothing of it on the device. */
@@ -58,28 +57,46 @@ export class SessionEnd {
    */
   async isOver(): Promise<boolean> {
     const { engine, askAgainMs } = this.#dependencies;
-    for (;;) {
+    while (!engine.stopped) {
+      const wasAccepted = this.#accepted();
       const isSignedIn = await this.#isSignedIn();
-      if (engine.stopped) {
-        return false;
-      }
-      if (isSignedIn === false) {
-        engine.stop();
-        // Changes that never reached the server stay for when the account signs in again.
-        await this.#forget();
-        return true;
+      // Another tab may have signed in again while an older "no" was on its way.
+      const isOutdated = !wasAccepted && this.#accepted();
+      if (isSignedIn === false && !isOutdated) {
+        return this.#endHere();
       }
       if (isSignedIn === true && (await this.#syncs())) {
         return false;
       }
       await SessionEnd.#wait(askAgainMs);
     }
+    return false;
+  }
+
+  /** Keep nothing, unless the screen is gone: the device may be someone else's by now. */
+  async #endHere(): Promise<boolean> {
+    const { engine } = this.#dependencies;
+    if (engine.stopped) {
+      return false;
+    }
+    engine.stop();
+    // Changes that never reached the server stay for when the account signs in again.
+    await this.#forget();
+    return true;
+  }
+
+  /** Whether the server took this account's last sync. */
+  #accepted(): boolean {
+    const { state } = this.#dependencies.engine.status;
+    return state === "synced" || state === "queued";
   }
 
   /** Whether the server still knows the session, or null when it does not say. */
   async #isSignedIn(): Promise<boolean | null> {
     try {
-      return await this.#dependencies.transport.signIn.isSignedIn(PATIENCE_MS);
+      return await this.#dependencies.transport.signIn.isSignedIn(
+        this.#dependencies.patienceMs,
+      );
     } catch {
       return null;
     }
@@ -90,10 +107,10 @@ export class SessionEnd {
    * while a request with the old one was on its way, or someone else may have come just now.
    */
   async #syncs(): Promise<boolean> {
-    const { engine } = this.#dependencies;
-    // A sync that hangs was not refused, and is noticed if it is later.
-    await Promise.race([engine.sync(), SessionEnd.#wait(PATIENCE_MS)]);
-    return engine.status.state !== "signedOut";
+    const { engine, patienceMs } = this.#dependencies;
+    // One that hangs says nothing yet, so it does not count.
+    await Promise.race([engine.sync(), SessionEnd.#wait(patienceMs)]);
+    return this.#accepted();
   }
 
   /** Let some time pass. */

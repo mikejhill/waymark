@@ -28,6 +28,8 @@ import { EngineContext, useSyncStatus } from "./WorkspaceStore.tsx";
 const REFRESH_MS = 30_000;
 /** How long to wait before asking the server again who is signed in. */
 const ASK_AGAIN_MS = 5_000;
+/** How long the server may take to say so. */
+const PATIENCE_MS = 10_000;
 
 /** Keep an engine running, and have it sync when the window or the connection comes back. */
 function useRunning(engine: SyncEngine): void {
@@ -89,6 +91,7 @@ export function SignedIn(props: {
         engine,
         push,
         askAgainMs: ASK_AGAIN_MS,
+        patienceMs: PATIENCE_MS,
       }),
     [user.id, transport, storage, engine, push],
   );

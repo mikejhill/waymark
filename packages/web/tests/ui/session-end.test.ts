@@ -45,6 +45,7 @@ class SignedIn {
       engine: this.engine,
       push: this.push,
       askAgainMs: 1,
+      patienceMs: 20,
     });
     Recents.note("ann", "a");
     window.history.replaceState(null, "", "/#/search/secret");
@@ -134,6 +135,38 @@ describe("SessionEnd in doubt", () => {
     expect(await end.isOver()).toBe(true);
     expect(ask).toHaveBeenCalledTimes(2);
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("does not take a sync that hangs for a yes", async () => {
+    const { transport, server, end } = signedIn;
+    const ask = vi
+      .spyOn(transport.signIn, "isSignedIn")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+    vi.spyOn(server, "changes").mockReturnValue(
+      new Promise(() => {
+        // Never answers.
+      }),
+    );
+    expect(await end.isOver()).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again when a sync went through while a no was on its way", async () => {
+    const { transport, server, engine, end, clear } = signedIn;
+    vi.spyOn(server, "changes").mockRejectedValueOnce(
+      new ServerError(401, "unauthorized", "Sign in"),
+    );
+    await engine.sync();
+    expect(engine.status.state).toBe("signedOut");
+    vi.spyOn(transport.signIn, "isSignedIn")
+      .mockImplementationOnce(async () => {
+        await engine.sync();
+        return false;
+      })
+      .mockResolvedValue(true);
+    expect(await end.isOver()).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
   });
 
   it("stops asking once the screen is gone, and clears nothing", async () => {
