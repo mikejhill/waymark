@@ -27,12 +27,13 @@ export const FromTemplate = Later.lesser(
 export const HelpPane = Later.lesser((panes) => panes.HelpPane);
 export const HistoryPane = Later.lesser((panes) => panes.HistoryPane);
 export const ManagePane = Later.lesser((panes) => panes.ManagePane);
-export const ListItems = Later.lesser((panes) => panes.ListItems, Later.layout);
 export const ListText = Later.lesser((panes) => panes.ListText, Later.layout);
 export const Markdown = Later.lesser((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,
 });
+/** Its menu has the focus itself until the items are there. */
+export const MoreItems = Later.lesser((panes) => panes.MoreItems, Later.layout);
 export const NotificationsPane = Later.lesser(
   (panes) => panes.NotificationsPane,
 );

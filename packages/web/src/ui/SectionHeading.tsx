@@ -24,9 +24,9 @@ import { FocusReturns } from "./focus-returns.ts";
 import { Headings } from "./headings.ts";
 import { FoldMark } from "./Icons.tsx";
 import { InlineInput } from "./InlineInput.tsx";
-import { SectionItems } from "./LaterSectionItems.tsx";
 import { Menu } from "./Menu.tsx";
 import { SectionDrags } from "./section-drags.ts";
+import { SectionItems } from "./SectionItems.tsx";
 
 /** The heading's name, for someone who may change the section. */
 function SectionName(props: {

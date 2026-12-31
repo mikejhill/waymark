@@ -4,6 +4,8 @@
  * the task's line (P5, P8).
  */
 
+import "./calendar.css";
+
 import { Dates, TimeOfDay, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
