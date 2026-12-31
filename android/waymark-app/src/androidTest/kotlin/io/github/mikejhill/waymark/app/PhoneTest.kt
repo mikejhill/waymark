@@ -109,6 +109,8 @@ internal class PhoneTest {
         phone.press(By.desc("Send"))
         phone.until("the notification gone") { !phone.shows(By.text("Call the dentist"), Duration.ZERO) }
         assertTrue(phone.shows(By.text("Call the dentist"), Duration.ofSeconds(75)))
+        phone.press(By.desc("Complete"))
+        phone.until("the task completed on the server") { server.has("Call the dentist", "completed") }
     }
 
     @Test

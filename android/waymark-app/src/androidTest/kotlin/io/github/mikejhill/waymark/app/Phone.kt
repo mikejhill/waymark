@@ -129,7 +129,7 @@ internal class Phone(
         val PATIENCE: Duration = Duration.ofSeconds(20)
 
         /** Waymark's page, once it can be used. */
-        val WAYMARK: BySelector = By.text("Today")
+        val WAYMARK: BySelector = By.text("Add a task")
         private const val TRIES = 5
         private const val PAUSE = 250L
         private const val SETTLED = 1_000L
