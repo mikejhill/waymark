@@ -21,14 +21,14 @@ import {
   TeamActions,
   type AddSpot,
 } from "../workspace/index.ts";
-import { CommandPalette } from "./CommandPalette.tsx";
+import { AddedTeam } from "./added-team.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { ControllerContext, type Services } from "./Controller.tsx";
 import type { DataActions } from "./DataSettings.tsx";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
-import { BulkBar, ShortcutsList } from "./LaterParts.tsx";
+import { BulkBar, CommandPalette, ShortcutsList } from "./LaterParts.tsx";
 import { LeavingContext, useLeaving } from "./Leaving.tsx";
 import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";
@@ -48,7 +48,6 @@ import type { ShellActions } from "./shortcut-actions.ts";
 import { useShownTasks } from "./ShownTasks.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
-import { AddedTeam } from "./TeamActions.tsx";
 import { useAccountLook } from "./Theme.tsx";
 import { useToasts } from "./Toasts.tsx";
 import { UnfinishedNotice } from "./UnfinishedNotice.tsx";

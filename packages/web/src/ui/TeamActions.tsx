@@ -1,7 +1,7 @@
 /** @file The team view's controls: sharing, folders, and projects, and where a project, label, or view belongs. */
 
 import type { Project } from "@waymark/core";
-import type { Command, WorkspaceState } from "@waymark/sync";
+import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
 import {
@@ -12,21 +12,9 @@ import {
   TeamActions,
   Teams,
 } from "../workspace/index.ts";
-import { useController, type Controller } from "./Controller.tsx";
+import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { ShownView } from "./shown-view.ts";
-
-/** The team that was just added. */
-export class AddedTeam {
-  /** Go to the team that some commands just created. */
-  static open(controller: Controller, commands: readonly Command[]): void {
-    for (const command of commands) {
-      if (command.type === "put" && command.target.kind === "team") {
-        controller.navigate({ kind: "team", id: command.target.value.id });
-      }
-    }
-  }
-}
 
 /** Fill or rename a team. */
 export function TeamItems(props: {
