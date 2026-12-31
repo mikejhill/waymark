@@ -13,12 +13,11 @@ import {
 } from "../workspace/index.ts";
 import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
+import { Drafts } from "./drafts.ts";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
 import { Overlay } from "./Overlays.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
-
-const DRAFT = "quick-add";
 
 /** Whether the panel stays open after adding, as this device was told. */
 class KeepOpen {
@@ -51,6 +50,8 @@ export function QuickAdd(props: {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly onClose: () => void;
+  /** Told of each task that was added. */
+  readonly onAdded?: () => void;
 }): ReactElement {
   const controller = useController();
   const { drafts } = controller;
@@ -105,7 +106,7 @@ export function QuickAdd(props: {
               <Icon name="pin" />
             </button>
           }
-          {...useUnfinished(DRAFT)}
+          {...useUnfinished(Drafts.quickAdd)}
           onCancel={onClose}
           onSubmit={(draft, { more, ...extra }) => {
             const done = controller.run(
@@ -116,9 +117,12 @@ export function QuickAdd(props: {
               ),
               "Added task",
             );
+            if (done) {
+              props.onAdded?.();
+            }
             if (done && !more && !keepOpen) {
               // The line goes away before it is emptied, so there is nothing to go on with.
-              drafts.keep(DRAFT, { text: "", disabled: [] });
+              drafts.keep(Drafts.quickAdd, { text: "", disabled: [] });
               onClose();
             } else if (done) {
               // Ready for the next one, also after a button took the focus.

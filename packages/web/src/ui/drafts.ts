@@ -2,6 +2,7 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
+import type { AskedTask } from "../shared/quick-add-address.ts";
 import type { ListTarget, Picks, ViewRef } from "../workspace/index.ts";
 
 /** A line as it was left: its text, and the offsets of words kept as text. */
@@ -43,8 +44,24 @@ export class Drafts {
   /** A line nobody has typed in. */
   static readonly nothing: UnfinishedLine = { text: "", disabled: [] };
 
+  /** Where the line of quick add is kept. */
+  static readonly quickAdd = "quick-add";
+
   readonly #lines = new Map<string, UnfinishedLine>();
   readonly #texts = new Map<string, UnfinishedText>();
+
+  /** The lines for a page that was opened with something shared, which quick add goes on with. */
+  static startedWith(asked: AskedTask | null): Drafts {
+    const drafts = new Drafts();
+    if (asked !== null) {
+      drafts.keep(Drafts.quickAdd, {
+        text: asked.title,
+        disabled: [],
+        description: asked.description,
+      });
+    }
+    return drafts;
+  }
 
   /** Text for a field of one line: what was pasted on several is joined with spaces. */
   static oneLine(text: string): string {

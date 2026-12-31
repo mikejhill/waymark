@@ -6708,3 +6708,66 @@ test("UX-143 Today says how much time its tasks take together", async ({
   await Steps.capture(page, "Oil the deck today for 45 minutes");
   await expect(page.locator(".planned-time")).toHaveText("2h 15m planned");
 });
+
+test("UX-150 a shortcut and sharing open quick add over the page", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await page.goto("/?quick-add");
+  const panel = page.getByRole("dialog", { name: "New Task" });
+  await expect(panel.getByRole("textbox", { name: "New Task" })).toBeFocused();
+  // The address asks once: opening the page again shows the page.
+  await expect(page).not.toHaveURL(/quick-add/);
+
+  const shared = new URLSearchParams({
+    "shared-title": "Read about sundials",
+    "shared-text": "https://sundials.example/",
+  });
+  await page.goto(`/?${shared.toString()}`);
+  await expect(panel.getByRole("textbox", { name: "New Task" })).toHaveValue(
+    "Read about sundials",
+  );
+  await expect(panel.getByRole("textbox", { name: "Description" })).toHaveValue(
+    "https://sundials.example/",
+  );
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeVisible();
+});
+
+test("UX-151 the phone app's small window is quick add alone, and says when it can go", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, {
+      heard,
+      waymarkApp: {
+        postMessage: (text: string) => heard.push(text),
+        onmessage: null,
+      },
+    });
+  });
+  const heard = async (): Promise<unknown> =>
+    page.evaluate((): unknown => Reflect.get(window, "heard"));
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/?quick-add=alone");
+  const line = page.getByRole("textbox", { name: "New Task" });
+  await expect(line).toBeFocused();
+  await expect(page.getByRole("main")).toHaveCount(0);
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await line.fill("Wind the sundial tomorrow p1");
+  await page.getByRole("button", { name: "Add Task" }).click();
+  await expect(line).toHaveCount(0);
+  await expect.poll(heard).toEqual(["ready", "added", "closed", "sent"]);
+
+  await page.goto("/#/inbox");
+  await expect(
+    page.locator("li.task").filter({ hasText: "Wind the sundial" }),
+  ).toBeVisible();
+  // Its notifications are the app's own.
+  const settings = await Steps.openSettings(page, "Notifications");
+  await settings.getByRole("button", { name: "App settings" }).click();
+  await expect.poll(heard).toContain("settings");
+});

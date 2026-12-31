@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
+import { PhoneApp } from "../shared/phone-app.ts";
 import { Routes, type ViewRef } from "../workspace/index.ts";
 import { TaskEntries } from "./task-entries.ts";
 
@@ -93,6 +94,7 @@ export function useBackCloses(
 
 /** Open the task of a notification pressed while the app is already open. */
 export function useOpenFromNotification(open: (taskId: string) => void): void {
+  useEffect(() => PhoneApp.listen(open), [open]);
   useEffect(() => {
     // Drop the task from the address so a reload does not open it again.
     if (window.location.search !== "") {

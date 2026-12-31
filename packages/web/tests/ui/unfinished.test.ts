@@ -52,6 +52,17 @@ describe("Drafts", () => {
   });
 });
 
+describe("Drafts of what was shared", () => {
+  it("go on in quick add", () => {
+    const asked = { title: "Read this", description: "https://x.test/" };
+    expect(Drafts.startedWith(asked).of(Drafts.quickAdd)).toMatchObject({
+      text: "Read this",
+      description: "https://x.test/",
+    });
+    expect(Drafts.startedWith(null).of(Drafts.quickAdd)).toBe(Drafts.nothing);
+  });
+});
+
 describe("LineStarts", () => {
   const begin = { line: { text: "today ", disabled: [] }, picks: {} };
 

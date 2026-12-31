@@ -99,7 +99,7 @@ export class PhoneReminders {
     try {
       this.#workspace.act(userId, (state) => {
         const notification = state.notification.get(id);
-        if (notification === undefined || notification.deletedAt !== null) {
+        if (notification?.deletedAt !== null) {
           throw new HttpError(404, "notFound", "No such notification");
         }
         const context = { state, now: this.#clock.now(), newId: randomUUID };

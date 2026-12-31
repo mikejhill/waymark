@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactElement } from "react";
 
 import { PushDevice, type PushState } from "../push/index.ts";
 import { AppAddress } from "../shared/app-address.ts";
+import { PhoneApp } from "../shared/phone-app.ts";
 import { useController } from "./Controller.tsx";
 
 const EXPLANATIONS: Readonly<Record<PushState, string>> = {
@@ -19,8 +20,34 @@ const EXPLANATIONS: Readonly<Record<PushState, string>> = {
 const IN_HOME_ASSISTANT =
   "Home Assistant can send reminders to your phone. Add a webhook for Reminders in Settings under Integrations, and an automation that passes them on.";
 
-/** Turn push notifications on or off here, and try them. */
+/** Notifications on this device: the phone app's own, or the browser's. */
 export function PushSettings(): ReactElement | null {
+  return PhoneApp.isAround ? (
+    <div className="field" role="group" aria-label="This Device">
+      <span>This Device</span>
+      <p className="hint">
+        The Waymark app sets an alarm on this phone for each reminder, so they
+        come on time without a connection too.
+      </p>
+      <div className="notification-actions">
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            PhoneApp.tell("settings");
+          }}
+        >
+          App settings
+        </button>
+      </div>
+    </div>
+  ) : (
+    <BrowserPush />
+  );
+}
+
+/** Turn push notifications on or off here, and try them. */
+function BrowserPush(): ReactElement | null {
   const { push, notify } = useController();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
