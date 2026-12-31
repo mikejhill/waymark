@@ -83,6 +83,7 @@ describe("any text", () => {
             line.replaceAll(/\s/gu, ""),
           );
         }),
+        { examples: [[String.raw`\ !`]] },
       );
     }).not.toThrow();
   });

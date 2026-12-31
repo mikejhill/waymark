@@ -373,6 +373,15 @@ describe("reverting and escaping", () => {
     expect(draft.priority).toBeNull();
     expect(draft.title).toBe("Call tom about p1");
   });
+
+  it.each([
+    [String.raw`Path \ !`, String.raw`Path \!`],
+    [String.raw`\ ? next`, String.raw`\? next`],
+    [String.raw`Wait \! then`, "Wait ! then"],
+    [String.raw`Wait , then \tom .`, "Wait, then tom."],
+  ])("keeps a backslash that stands alone: %s", (line, title) => {
+    expect(Lines.parse(line).title).toBe(title);
+  });
 });
 
 describe("assignees", () => {
