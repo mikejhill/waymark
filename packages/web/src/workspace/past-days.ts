@@ -8,7 +8,7 @@ import { FieldActions } from "./fields.ts";
 /** Reads days up to today as they are typed. The same words mean a day to come when a task is planned. */
 export class PastDays {
   static readonly #counted = /^(\d{1,4}|an?|one) (day|week|month|year)s? ago$/;
-  /** The words that come round again, and after how many days or months. A year that is typed is meant. */
+  /** The words that come round again, and after how many days or months. A second number is a year, which is meant. */
   static readonly #rounds: readonly (readonly [
     words: RegExp,
     unit: "days" | "months",
@@ -17,7 +17,7 @@ export class PastDays {
     [/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/, "days", 7],
     [/^(the )?\d{1,2}(st|nd|rd|th)$/, "months", 1],
     [
-      /^(?!.*\d{4})(.*\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{1,2}[./-]\d{1,2}$)/,
+      /^(?!.*\d{4})(?!.*\d\D+\d).*\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|^\d{1,2}[./-]\d{1,2}$/,
       "months",
       12,
     ],
@@ -43,8 +43,8 @@ export class PastDays {
     if (ago !== null) {
       const [, count = "", unit = ""] = ago;
       const day = this.#ago(/^\d/.test(count) ? Number(count) : 1, unit);
-      // Dates begin with the year 1.
-      return day.year < 1 ? null : day;
+      // Dates are not kept before that.
+      return day.year < 100 ? null : day;
     }
     // "Last Friday" is never today.
     return text.startsWith("last ")

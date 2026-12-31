@@ -3874,7 +3874,9 @@ test("UX-93 a right click on a task changes it, or all the selected ones", async
   await row("Mend the net").locator(".task-body").focus();
   await page.keyboard.press(".");
   await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("button", { name: "Complete" })).toBeFocused();
+  await expect(
+    menu.getByRole("button", { name: "Complete", exact: true }),
+  ).toBeFocused();
   // Asked for again elsewhere, it still gives the focus back to where it was.
   await page
     .getByRole("navigation", { name: "Projects" })
@@ -6465,7 +6467,7 @@ test("UX-140 a review goes through what is late, by keys or by touch", async ({
   await phone.getByRole("button", { name: "Review", exact: true }).tap();
   const small = phone.getByRole("region", { name: "Review Overdue" });
   await expect(small).toContainText("Renew the papers");
-  await small.getByRole("button", { name: "Complete" }).tap();
+  await small.getByRole("button", { name: "Complete", exact: true }).tap();
   await expect(small).toContainText("Scrape the hull");
   await small.getByRole("button", { name: "Remove Date" }).tap();
   await expect(small).toHaveCount(0);
@@ -6492,7 +6494,7 @@ test("UX-140 a review's keys are for its task", async ({ page }) => {
   await expect(review).toContainText("Air the sails");
 
   // Completing a task whose deadline stays missed is an answer: it is not asked for twice.
-  await review.getByRole("button", { name: "Complete" }).click();
+  await review.getByRole("button", { name: "Complete", exact: true }).click();
   await expect(review).toContainText("Grease the winch");
   await page.keyboard.press("Delete");
   await expect(row("Grease the winch")).toHaveCount(0);
@@ -6675,6 +6677,9 @@ test("UX-148 a repeating task goes on from the earlier day it was done, by menu 
   const yesterday = days.locator("button[tabindex='0']");
   await expect(yesterday).toBeFocused();
   const name = await yesterday.getAttribute("aria-label");
+  expect(name).not.toBe(
+    await days.locator("button.today").getAttribute("aria-label"),
+  );
   await page.keyboard.press("ArrowDown");
   await expect(yesterday).toBeFocused();
   await expect(yesterday).toHaveAttribute("aria-label", name ?? "");

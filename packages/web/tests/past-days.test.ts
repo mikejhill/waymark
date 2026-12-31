@@ -3,7 +3,7 @@
 import { Dates } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import { PastDays } from "../src/workspace/index.ts";
+import { PastDays, SettingActions } from "../src/workspace/index.ts";
 import { Workspace } from "./workspace-fixtures.ts";
 
 /** Reads phrases on Thursday, 17 December 2026. */
@@ -43,6 +43,14 @@ describe("a day that has been", () => {
     expect(Phrases.read(phrase, new Date(`${today}T15:00:00Z`))).toBe(day);
   });
 
+  it("leaves a typed year alone, also one of two digits", () => {
+    const ws = new Workspace();
+    ws.run(new SettingActions(ws.context()).set("datePattern", "mmm d yy"));
+    const days = new PastDays(ws.context());
+    expect(days.read("dec 28 30")).toBeNull();
+    expect(days.read("dec 14 26")).toStrictEqual(Dates.of(2026, 12, 14));
+  });
+
   it.each([
     "",
     "soonish",
@@ -53,6 +61,7 @@ describe("a day that has been", () => {
     "every day",
     "yesterday 9am",
     "9999 years ago",
+    "1950 years ago",
   ])("is not read from %j", (phrase) => {
     expect(Phrases.read(phrase)).toBeNull();
   });
