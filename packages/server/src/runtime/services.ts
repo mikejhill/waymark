@@ -14,7 +14,7 @@ import { ImapMailbox, InboundService } from "../inbound/index.ts";
 import { MailService, SmtpSender } from "../mail/index.ts";
 import { PeopleService } from "../people/index.ts";
 import { PushService, WebPushSender } from "../push/index.ts";
-import { ReminderService } from "../reminders/index.ts";
+import { PhoneReminders, ReminderService } from "../reminders/index.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { ServerConfig } from "../shared/config.ts";
 import type { Logger } from "../shared/logger.ts";
@@ -125,6 +125,7 @@ export class Services {
       files: this.files,
       push: this.#push,
       mail: this.#mail,
+      phoneReminders: new PhoneReminders(this.workspace, this.#clock),
       feed: new FeedService({
         store: this.store,
         workspace: this.workspace,

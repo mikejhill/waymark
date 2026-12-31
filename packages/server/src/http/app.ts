@@ -13,6 +13,7 @@ import type { InboundService } from "../inbound/index.ts";
 import type { MailService } from "../mail/index.ts";
 import type { PeopleService } from "../people/index.ts";
 import type { PushService } from "../push/index.ts";
+import type { PhoneReminders } from "../reminders/index.ts";
 import { HttpError } from "../shared/errors.ts";
 import type { Logger } from "../shared/logger.ts";
 import type { SharingService } from "../sharing/index.ts";
@@ -41,6 +42,7 @@ import {
 import { CookieIdentity, type Identity } from "./identity.ts";
 import { InboundRoutes } from "./inbound-routes.ts";
 import { MailRoutes } from "./mail-routes.ts";
+import { NotificationRoutes } from "./notification-routes.ts";
 import {
   BACKUPS_PATH,
   EXPORT_PATH,
@@ -51,6 +53,7 @@ import {
   INBOUND_PATH,
   MAIL_PATH,
   MEMBERS_PATH,
+  NOTIFICATIONS_PATH,
   PEOPLE_PATH,
   PROGRESS_PATH,
   PUSH_PATH,
@@ -87,6 +90,7 @@ export interface AppDependencies {
   readonly files: FileService;
   readonly push: PushService;
   readonly mail: MailService;
+  readonly phoneReminders: PhoneReminders;
   readonly feed: FeedService;
   readonly people: PeopleService;
   readonly sharing: SharingService;
@@ -214,6 +218,7 @@ export class WaymarkApp {
       FILES_PATH,
       PUSH_PATH,
       MAIL_PATH,
+      NOTIFICATIONS_PATH,
       FEED_PATH,
       PEOPLE_PATH,
       MEMBERS_PATH,
@@ -250,6 +255,7 @@ export class WaymarkApp {
     });
     new PushRoutes(this.#app, this.#deps.push).add();
     new MailRoutes(this.#app, this.#deps.mail).add();
+    new NotificationRoutes(this.#app, this.#deps.phoneReminders).add();
     new FeedRoutes({
       app: this.#app,
       feed: this.#deps.feed,

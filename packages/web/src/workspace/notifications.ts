@@ -1,24 +1,15 @@
 /** @file Notifications and reminder settings: what to show, and the commands that read, snooze, and set them. */
 
-import {
-  Dates,
-  ReminderTimes,
-  TaskLineParser,
-  TimeOfDay,
-  type Notification,
-  type TimeZone,
-} from "@waymark/core";
+import { ReminderTimes, TimeOfDay, type Notification } from "@waymark/core";
 import {
   AccountSettings,
   Planner,
-  ReadingContexts,
+  Snoozing,
   type WorkspaceState,
 } from "@waymark/sync";
 
 /** The notifications there are, and the reminders to come. */
 export class NotificationLists {
-  static readonly #msPerMinute = 60_000;
-
   readonly #state: WorkspaceState;
 
   constructor(state: WorkspaceState) {
@@ -48,23 +39,7 @@ export class NotificationLists {
    * @returns The moment, or null when the phrase is not a time to come.
    */
   snoozeUntil(now: Date, phrase: string): Date | null {
-    const draft = TaskLineParser.parse(
-      `!${phrase.trim()}`,
-      new ReadingContexts(this.#state).forLine(now),
-    );
-    const [reminder] = draft.reminders;
-    if (reminder === undefined || draft.title !== "") {
-      return null;
-    }
-    const until =
-      reminder.kind === "before"
-        ? now.getTime() + reminder.minutes * NotificationLists.#msPerMinute
-        : NotificationLists.#instantOf(
-            reminder.due.date,
-            reminder.due.time,
-            new AccountSettings(this.#state).timeZone(),
-          );
-    return until > now.getTime() ? new Date(until) : null;
+    return new Snoozing(this.#state).until(now, phrase);
   }
 
   /** When the next reminder or daily plan goes off within `ms` from now, or null for none. */
@@ -100,11 +75,6 @@ export class NotificationLists {
       (projectId === null ||
         this.#state.project.get(projectId)?.deletedAt === null)
     );
-  }
-
-  /** The instant of a date and time in a zone. */
-  static #instantOf(date: string, time: string | null, zone: TimeZone): number {
-    return zone.instant(Dates.parse(date), TimeOfDay.parse(time ?? "00:00"));
   }
 
   /** When the daily plan arrives on the day of `now`, or 0 when it is off. */

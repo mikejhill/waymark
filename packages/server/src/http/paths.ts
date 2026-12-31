@@ -15,3 +15,4 @@ export const TOKENS_PATH = "/api/tokens";
 export const WEBHOOKS_PATH = "/api/webhooks";
 export const INBOUND_PATH = "/api/inbound";
 export const SYNC_PATH = "/api/sync";
+export const NOTIFICATIONS_PATH = "/api/notifications";
