@@ -358,15 +358,21 @@ test("UX-45 a phone shows the list first, with every place one press away", asyn
   const [title] = await Looks.boxesOf(page.getByRole("heading", { level: 1 }));
   expect(title?.y).toBeLessThan(120);
 
-  const menu = page.getByRole("button", { name: "Menu" });
-  const today = page.getByRole("link", { name: /^Today/ });
-  await expect(today).toBeHidden();
-  await menu.click();
-  await today.click();
+  // The bar at the bottom has what is used most, and the menu has every other place.
+  await Steps.blur(page);
+  const bar = page.getByRole("navigation", { name: "Quick Access" });
+  await bar.getByRole("link", { name: "Today" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Today" }),
   ).toBeVisible();
-  await expect(today).toBeHidden();
+  const upcoming = page.getByRole("link", { name: /^Upcoming/ });
+  await expect(upcoming).toBeHidden();
+  await bar.getByRole("button", { name: "Menu" }).click();
+  await upcoming.click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Upcoming" }),
+  ).toBeVisible();
+  await expect(upcoming).toBeHidden();
   for (const place of PLACES) {
     await Looks.open(page, place);
     expect.soft(await overflow(), place).toBeLessThanOrEqual(0);
