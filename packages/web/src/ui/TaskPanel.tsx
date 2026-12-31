@@ -28,6 +28,7 @@ import {
   type BulkResult,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
+import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
 import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
@@ -106,23 +107,22 @@ function DayItems(props: {
   );
 }
 
+/** What the menu of an open task is about. */
+interface PanelMenuProps extends TaskPanelProps {
+  readonly editable: boolean;
+  /** Whether the task's project takes new tasks, which a copy is. */
+  readonly accepts: boolean;
+  readonly onEditText: () => void;
+}
+
 /** What can be done with the whole task, deleting it last. */
-function PanelMenu(
-  props: TaskPanelProps & {
-    readonly editable: boolean;
-    /** Whether the task's project takes new tasks, which a copy is. */
-    readonly accepts: boolean;
-    readonly onEditText: () => void;
-  },
+function PanelItems(
+  props: PanelMenuProps & { readonly close: () => void },
 ): ReactElement {
   const controller = useController();
-  const { task, editable, accepts, onClose, onEditText } = props;
-  const item = (
-    text: string,
-    close: () => void,
-    work: () => void,
-    tip?: string,
-  ): ReactElement => (
+  const { task, editable, accepts, close, onClose, onEditText } = props;
+  const [completing, setCompleting] = useState(false);
+  const item = (text: string, work: () => void, tip?: string): ReactElement => (
     <button
       type="button"
       title={tip}
@@ -135,6 +135,82 @@ function PanelMenu(
       {text}
     </button>
   );
+  if (completing) {
+    return <CompleteOn tasks={[task]} close={close} />;
+  }
+  return (
+    <>
+      <div className="menu-part">
+        <DayItems task={task} editable={editable} close={close} />
+        <DoneEarlierItem
+          tasks={[task]}
+          editable={editable}
+          onPress={() => {
+            setCompleting(true);
+          }}
+        />
+        {accepts ? item("Edit as text", onEditText) : null}
+        {accepts
+          ? item("Duplicate", () => {
+              controller.run(
+                new TaskActions(controller.context()).duplicate(task),
+                "Duplicated task",
+              );
+            })
+          : null}
+        {editable && task.parentId !== null
+          ? item("Make a task of its own", () => {
+              controller.run(
+                new MoveActions(controller.context()).outdent(task),
+                "Lifted out a sub-task",
+              );
+            })
+          : null}
+        {editable
+          ? item(
+              task.uncompletable ? "Turn into a task" : "Turn into a note",
+              () => {
+                controller.run(
+                  new TaskActions(controller.context()).update(task, {
+                    uncompletable: !task.uncompletable,
+                  }),
+                  task.uncompletable
+                    ? "Turned into a task"
+                    : "Turned into a note",
+                );
+              },
+              task.uncompletable
+                ? "A task has a checkbox and can be completed."
+                : "A note has no checkbox. Use one for a heading, an address, or anything else that is never done.",
+            )
+          : null}
+        <a
+          className="menu-item"
+          href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
+        >
+          History
+        </a>
+      </div>
+      {editable ? (
+        <div className="menu-part">
+          {item("Delete", () => {
+            if (
+              controller.run(
+                new EntityActions(controller.context()).trash("task", task.id),
+                "Deleted task",
+              )
+            ) {
+              onClose();
+            }
+          })}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The button for the menu of the open task. */
+function PanelMenu(props: PanelMenuProps): ReactElement {
   return (
     <Menu
       bare
@@ -144,72 +220,7 @@ function PanelMenu(
       label="More for This Task"
       title="More"
     >
-      {(close) => (
-        <>
-          <div className="menu-part">
-            <DayItems task={task} editable={editable} close={close} />
-            {accepts ? item("Edit as text", close, onEditText) : null}
-            {accepts
-              ? item("Duplicate", close, () => {
-                  controller.run(
-                    new TaskActions(controller.context()).duplicate(task),
-                    "Duplicated task",
-                  );
-                })
-              : null}
-            {editable && task.parentId !== null
-              ? item("Make a task of its own", close, () => {
-                  controller.run(
-                    new MoveActions(controller.context()).outdent(task),
-                    "Lifted out a sub-task",
-                  );
-                })
-              : null}
-            {editable
-              ? item(
-                  task.uncompletable ? "Turn into a task" : "Turn into a note",
-                  close,
-                  () => {
-                    controller.run(
-                      new TaskActions(controller.context()).update(task, {
-                        uncompletable: !task.uncompletable,
-                      }),
-                      task.uncompletable
-                        ? "Turned into a task"
-                        : "Turned into a note",
-                    );
-                  },
-                  task.uncompletable
-                    ? "A task has a checkbox and can be completed."
-                    : "A note has no checkbox. Use one for a heading, an address, or anything else that is never done.",
-                )
-              : null}
-            <a
-              className="menu-item"
-              href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
-            >
-              History
-            </a>
-          </div>
-          {editable ? (
-            <div className="menu-part">
-              {item("Delete", close, () => {
-                if (
-                  controller.run(
-                    new EntityActions(controller.context()).trash(
-                      "task",
-                      task.id,
-                    ),
-                    "Deleted task",
-                  )
-                ) {
-                  onClose();
-                }
-              })}
-            </div>
-          ) : null}
-        </>
-      )}
+      {(close) => <PanelItems {...props} close={close} />}
     </Menu>
   );
 }

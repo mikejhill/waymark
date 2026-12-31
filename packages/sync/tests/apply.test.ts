@@ -287,6 +287,121 @@ describe("completion", () => {
     });
   });
 
+  it.each([
+    ["schedule", "2026-12-14", "2026-12-15"],
+    ["schedule", "2026-12-01", "2026-12-11"],
+    ["completion", "2026-12-14", "2026-12-17"],
+    ["completion", "2026-12-09", "2026-12-12"],
+  ] as const)(
+    "goes on from the earlier day it was done, by %s from %s to %s",
+    (basis, on, next) => {
+      const due = {
+        ...daily,
+        date: "2026-12-08",
+        recurrence: {
+          ...daily.recurrence,
+          basis,
+          interval: basis === "completion" ? 3 : 1,
+          anchor: "2026-12-08",
+        },
+      };
+      const planned = basis === "schedule" && on === "2026-12-01";
+      const state = Sample.applyAll(Sample.seeded(), [
+        Sample.put({
+          kind: "task",
+          value: Sample.task({
+            due: planned ? { ...due, date: "2026-12-10" } : due,
+          }),
+        }),
+        {
+          id: Sample.nextId(),
+          type: "complete",
+          at: T1,
+          taskId: "t1",
+          today: "2026-12-17",
+          on,
+        },
+      ]);
+      expect(state.task.get("t1")).toMatchObject({
+        completedAt: null,
+        completionCount: 1,
+        updatedAt: T1,
+        due: { date: next, time: "09:00" },
+      });
+    },
+  );
+
+  it("is done on the earlier day that is said, with its sub-tasks", () => {
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task() }),
+      Sample.put({
+        kind: "task",
+        value: Sample.task({ id: "child", parentId: "t1" }),
+      }),
+      {
+        id: Sample.nextId(),
+        type: "complete",
+        at: T1,
+        taskId: "t1",
+        today: "2026-12-17",
+        on: "2026-12-14",
+      },
+    ]);
+    for (const id of ["t1", "child"]) {
+      const task = state.task.get(id);
+      expect(task?.completedAt?.slice(0, 10)).toBe("2026-12-14");
+      expect(task?.updatedAt).toBe(T1);
+    }
+  });
+
+  it.each([
+    ["skipped", "2024-04-03T00:30:00.000Z", "2024-03-30T14:00:00.000Z"],
+    ["kept", "2024-04-02T15:15:00.000Z", "2024-03-30T16:15:00.000Z"],
+  ])(
+    "stays on the day that is said when the clocks skip a time of it: %s",
+    (_, at, doneAt) => {
+      const zone = Sample.put({
+        kind: "setting",
+        value: {
+          id: "timeZone",
+          value: "America/Nuuk",
+          createdAt: T1,
+          updatedAt: T1,
+          deletedAt: null,
+        },
+      });
+      const state = Sample.applyAll(Sample.seeded(), [
+        zone,
+        Sample.put({ kind: "task", value: Sample.task() }),
+        {
+          id: Sample.nextId(),
+          type: "complete",
+          at,
+          taskId: "t1",
+          today: "2024-04-02",
+          on: "2024-03-30",
+        },
+      ]);
+      expect(state.task.get("t1")?.completedAt).toBe(doneAt);
+    },
+  );
+
+  it("cannot be done on a day to come", () => {
+    const state = Sample.applyAll(Sample.seeded(), [
+      Sample.put({ kind: "task", value: Sample.task({ due: daily }) }),
+    ]);
+    expect(
+      Rejections.codeOf(state, {
+        id: Sample.nextId(),
+        type: "complete",
+        at: T1,
+        taskId: "t1",
+        today: "2026-12-17",
+        on: "2026-12-18",
+      }),
+    ).toBe("invalid");
+  });
+
   it("advances a repeat once when two devices complete the same occurrence", () => {
     const complete = (): Command => ({
       id: Sample.nextId(),

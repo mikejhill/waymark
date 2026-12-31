@@ -20,6 +20,7 @@ export type ShortcutAction =
   | "fold"
   | "unfold"
   | "complete"
+  | "completeOn"
   | "focus"
   | "mark"
   | "moveUp"
@@ -108,6 +109,7 @@ export class Shortcuts {
       shortcuts: [
         { keys: "O", description: "Open the task, then go to its fields" },
         { keys: "E", description: "Complete" },
+        { keys: "Shift E", description: "Complete, as done earlier" },
         { keys: "F", description: "Focus on it today, or no longer" },
         { keys: "Shift Q", description: "Add a sub-task" },
         { keys: "X", description: "Select, for changing several" },
@@ -194,6 +196,7 @@ export class Shortcuts {
     ["ArrowLeft", "fold"],
     ["ArrowRight", "unfold"],
     ["e", "complete"],
+    ["E", "completeOn"],
     ["f", "focus"],
     ["x", "mark"],
     ["Delete", "delete"],

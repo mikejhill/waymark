@@ -322,6 +322,20 @@ describe("tasks", () => {
     });
   });
 
+  it("are completed as of an earlier day, from which a repeat goes on", async () => {
+    const { api } = await Programs.connected();
+    const id = Programs.idOf(
+      await api.ok("POST", "/tasks", { line: "Descale every! 7 days" }),
+    );
+    expect(
+      await api.ok("POST", `/tasks/${id}/complete`, { on: "2026-12-14" }),
+    ).toMatchObject({ completedAt: null, due: { date: "2026-12-21" } });
+    for (const body of [{ on: "2026-12-18" }, { on: "monday" }, { day: 1 }]) {
+      const [status] = await api.fails("POST", `/tasks/${id}/complete`, body);
+      expect(status).toBe(400);
+    }
+  });
+
   it("are found by query and place, a page at a time", async () => {
     const { h, api } = await Programs.connected();
     const trip = Programs.idOf(

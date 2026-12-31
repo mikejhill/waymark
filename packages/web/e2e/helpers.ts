@@ -34,6 +34,24 @@ export class Steps {
     await expect(input).toHaveValue("");
   }
 
+  /** Wait for something to be shown in full, with no side of it off the screen. */
+  static async isOnScreen(page: Page, target: Locator): Promise<void> {
+    await expect(target).toBeVisible();
+    const size = page.viewportSize() ?? { width: 0, height: 0 };
+    await expect
+      .poll(async () => {
+        const box = await target.boundingBox();
+        return (
+          box !== null &&
+          box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= size.width &&
+          box.y + box.height <= size.height
+        );
+      })
+      .toBe(true);
+  }
+
   /** Open a part of Settings, and give what it holds. */
   static async openSettings(
     page: Page,

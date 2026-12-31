@@ -101,6 +101,7 @@ export {
   SidebarParts,
   SidebarActions,
 } from "./sidebar-parts.ts";
+export { PastDays } from "./past-days.ts";
 export { Starters } from "./starters.ts";
 export { TableColumns } from "./table.ts";
 export { Taking } from "./taking.ts";
