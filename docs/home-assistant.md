@@ -120,7 +120,7 @@ you open it. It serves nothing but the [API](api.md), over HTTPS. Whoever has no
 description there, which is public anyway:
 
 1. In Home Assistant, open **Settings**, then **Apps**, then **Waymark**, then **Configuration**.
-   Under **Network**, enter `8443` (or another free port), save, and let the app restart.
+   Under **Network**, enter `29296` (or another free port), save, and let the app restart.
 2. In Waymark, open **Settings**, then **Integrations**, and make a token under **API Tokens**.
    Choose **Read Only** unless the program changes things.
 3. Run the commands shown beside the token where the script or agent works. If you chose another

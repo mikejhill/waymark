@@ -41,7 +41,7 @@ ask_api() {
   docker run --rm --network "$name" --ip 172.30.33.9 --env NODE_TLS_REJECT_UNAUTHORIZED=0 --entrypoint node "$image" --eval '
     fetch(process.argv[1], { headers: { "x-remote-user-id": "a1" } })
       .then(async (answer) => { console.log(answer.status, await answer.text()); });
-  ' "https://$app_address:8443$1" 2> /dev/null
+  ' "https://$app_address:29296$1" 2> /dev/null
 }
 
 docker tag "$image" "$base"
