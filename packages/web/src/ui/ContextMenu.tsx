@@ -17,8 +17,8 @@ import { CardArrows } from "./card-arrows.ts";
 import { useController } from "./Controller.tsx";
 import { useDismiss } from "./Dismiss.tsx";
 import { FocusReturns } from "./focus-returns.ts";
+import { MoreItems } from "./LaterPanes.tsx";
 import { MenuTargets, type Opened, type Target } from "./menu-targets.ts";
-import { MoreItems } from "./MoreItems.tsx";
 import { SectionItems } from "./SectionHeading.tsx";
 import { TaskMenu } from "./TaskMenu.tsx";
 

@@ -10,8 +10,9 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { DisplayMenu } from "./DisplayMenu.tsx";
+import { MoreItems } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
-import { MoreChoices, MoreItems } from "./MoreItems.tsx";
+import { MoreChoices } from "./more-choices.ts";
 import { ShareMenu } from "./ShareMenu.tsx";
 
 /** Header button settings. */

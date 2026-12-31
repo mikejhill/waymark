@@ -4587,18 +4587,6 @@ button.bulk-action:hover,
 }
 
 /* A choice in a menu with its name in front, where the values alone do not say what they are. */
-.menu-field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-inline: var(--space-2) var(--space-1);
-}
-
-.menu-field select {
-  flex: 1;
-  min-width: 0;
-}
-
 .columns {
   margin: var(--space-3) 0 0;
   padding: 0;

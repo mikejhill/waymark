@@ -318,3 +318,17 @@
 .text-review [data-kind="deleted"] strong {
   color: var(--overdue);
 }
+
+/* A choice in the More menu, beside its name. */
+
+.menu-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2) var(--space-1);
+}
+
+.menu-field select {
+  flex: 1;
+  min-width: 0;
+}
