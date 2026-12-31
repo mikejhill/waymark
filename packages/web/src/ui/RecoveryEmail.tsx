@@ -126,7 +126,9 @@ export function RecoveryEmail(props: {
     return (
       <IntegrationSection title="Recovery Email" error={null} list={null}>
         <p className="hint">
-          This server cannot email password links yet. It needs a mail server and a web address first. Until then, the server's owner can create a link for you.
+          This server cannot email password links yet. It needs a mail server
+          and a web address first. Until then, the server's owner can create a
+          link for you.
         </p>
       </IntegrationSection>
     );

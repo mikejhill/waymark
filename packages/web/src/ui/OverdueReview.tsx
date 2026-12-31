@@ -182,7 +182,9 @@ function Answers(props: {
         className="quiet small"
         title="Keep it as it is and go to the next task"
         onClick={onNext}
-      >Keep as Is</button>
+      >
+        Keep as Is
+      </button>
     </div>
   );
 }

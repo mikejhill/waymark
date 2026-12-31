@@ -160,9 +160,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
           }}
         />
         <div className="found" role="group" aria-label="Results" ref={list}>
-          {rows.length === 0 ? (
-            <p className="empty">No matches.</p>
-          ) : null}
+          {rows.length === 0 ? <p className="empty">No matches.</p> : null}
           {groups.map(({ title, rows: own }) => (
             <section key={title ?? ""} aria-label={title ?? "More"}>
               {title === null ? null : <h2>{title}</h2>}

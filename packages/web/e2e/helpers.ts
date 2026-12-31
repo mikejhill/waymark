@@ -82,6 +82,15 @@ export class Steps {
       .click();
   }
 
+  /** Answer yes to what is asked before a place is deleted. */
+  static async confirmDelete(page: Page, name?: string): Promise<void> {
+    const question = page.getByRole("group", {
+      name: name === undefined ? /^Delete .*\?$/ : `Delete ${name}?`,
+    });
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(question).toHaveCount(0);
+  }
+
   /** Where something begins and ends across the page. */
   static async across(
     what: Locator,

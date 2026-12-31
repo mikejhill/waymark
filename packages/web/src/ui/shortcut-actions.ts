@@ -43,9 +43,7 @@ export class ShortcutActions {
     this.#scope = scope;
     this.#shell = shell;
     this.#travel = travel;
-    this.#sections = new SectionKeys(scope.controller, (id) => {
-      travel.goOnAfterSection(id);
-    });
+    this.#sections = new SectionKeys(scope.controller);
     this.#tasks = new TaskKeys(scope, targets);
   }
 

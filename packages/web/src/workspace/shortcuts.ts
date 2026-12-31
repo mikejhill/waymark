@@ -113,7 +113,10 @@ export class Shortcuts {
         { keys: "F", description: "Add to today’s focus, or remove" },
         { keys: "Shift Q", description: "Add a sub-task" },
         { keys: "X", description: "Select it, to change several at once" },
-        { keys: "Ctrl → / ←", description: "Make it a sub-task, or move it out" },
+        {
+          keys: "Ctrl → / ←",
+          description: "Make it a sub-task, or move it out",
+        },
         { keys: "T", description: "Edit as text" },
         { keys: "P", description: "Project" },
         { keys: "S", description: "Section" },
@@ -136,7 +139,10 @@ export class Shortcuts {
     {
       title: "New Task",
       shortcuts: [
-        { keys: "Tab", description: "Go to the description, then the sub-tasks" },
+        {
+          keys: "Tab",
+          description: "Go to the description, then the sub-tasks",
+        },
         { keys: "Enter", description: "Add the task" },
         { keys: "Ctrl Enter", description: "Add the task and start another" },
         { keys: "Alt ↑ / ↓", description: "Move a sub-task up or down" },
@@ -146,10 +152,16 @@ export class Shortcuts {
       title: "Description",
       shortcuts: [
         { keys: "Enter", description: "Continue a list" },
-        { keys: "Tab or Shift Tab", description: "Indent a list item, or move it back" },
+        {
+          keys: "Tab or Shift Tab",
+          description: "Indent a list item, or move it back",
+        },
         { keys: "Ctrl B", description: "Bold" },
         { keys: "Ctrl I", description: "Italic" },
-        { keys: "Ctrl Shift P", description: "Switch between preview and text" },
+        {
+          keys: "Ctrl Shift P",
+          description: "Switch between preview and text",
+        },
       ],
     },
     {
@@ -167,7 +179,10 @@ export class Shortcuts {
       title: "Search",
       shortcuts: [
         { keys: "↑ / ↓", description: "Previous or next result" },
-        { keys: "Page Up / Down", description: "Previous or next page of results" },
+        {
+          keys: "Page Up / Down",
+          description: "Previous or next page of results",
+        },
         { keys: "Enter", description: "Open it" },
       ],
     },

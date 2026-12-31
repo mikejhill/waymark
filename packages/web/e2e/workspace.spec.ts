@@ -142,6 +142,7 @@ test("UX-80 a deleted project comes back from the Trash with its tasks", async (
   await Steps.capture(page, "Count the starfish");
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Delete project" }).click();
+  await Steps.confirmDelete(page, "Tide Pools");
   await Steps.library(page, "Trash");
   const pools = page.getByRole("listitem", { name: "Project Tide Pools" });
   await expect(pools).toContainText("deleted today");
@@ -3091,6 +3092,7 @@ test("UX-68 a filter is written, changed, renamed, and deleted", async ({
   await page.keyboard.press("Enter");
   await expect(filters.getByRole("link", { name: "Paperwork" })).toBeVisible();
   await Steps.pressMore(page, "Delete filter");
+  await Steps.confirmDelete(page, "Paperwork");
   await expect(filters.getByRole("link", { name: "Paperwork" })).toHaveCount(0);
 });
 
@@ -3748,6 +3750,7 @@ test("UX-90 a right click, or a held finger, opens the menu of a place", async (
     button: "right",
   });
   await menu.getByRole("button", { name: "Delete filter" }).click();
+  await Steps.confirmDelete(page, "Lamp Wicks");
   await expect(filters.getByRole("link", { name: "Lamp Wicks" })).toHaveCount(
     0,
   );
@@ -3812,6 +3815,7 @@ test("UX-91 a section is renamed by its name, dragged by it, and has a menu", as
   await Doings.menuOf(page, "Section")
     .getByRole("button", { name: "Delete section" })
     .click();
+  await Steps.confirmDelete(page, "Hull");
   await expect(names).toHaveText(["Sails", "Masts"]);
 });
 
@@ -3845,6 +3849,7 @@ test("UX-92 a label is renamed and deleted along with its name on tasks", async 
   await expect(task).toContainText("@creaky");
 
   await Steps.pressMore(page, "Delete label");
+  await Steps.confirmDelete(page, "@creaky");
   await expect(
     page.getByRole("heading", { level: 1, name: "Inbox" }),
   ).toBeVisible();
@@ -4198,6 +4203,7 @@ test("UX-101 places are favorites by their star, and several change at once", as
 
   // Both leave the task that had them, and one press brings both back.
   await bulk.getByRole("button", { name: "Delete" }).click();
+  await Steps.confirmDelete(page, "2 labels");
   await expect(row("@jib")).toHaveCount(0);
   await expect(row("@boom")).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Deleted 2 labels");
@@ -4229,6 +4235,7 @@ test("UX-101 places are favorites by their star, and several change at once", as
   ).toBeVisible();
   await phone.keyboard.press("Escape");
   await small.list.getByRole("button", { name: "Delete" }).tap();
+  await Steps.confirmDelete(phone, "@mast");
   await expect(small.row("@mast")).toHaveCount(0);
   await close();
 });
@@ -4309,7 +4316,15 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await names.filter({ hasText: "Windlass Crew" }).focus();
   await page.keyboard.press("Control+ArrowUp");
   await expect(own.last()).toHaveText("Capstan");
+  // Escape keeps it, and the keys stay on it.
   await page.keyboard.press("Delete");
+  const question = list.getByRole("group", { name: "Delete Windlass Crew?" });
+  await expect(question).toContainText("also deletes 1 project");
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(names.filter({ hasText: "Windlass Crew" })).toBeFocused();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Enter");
   await expect(row("Windlass Crew")).toHaveCount(0);
   await expect(row("Winch")).toHaveCount(0);
   await expect(own.last()).toBeFocused();
@@ -5571,10 +5586,15 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
     await page.keyboard.press("ArrowUp");
   }
   await expect(heading("Mainsails")).toBeFocused();
-  // Held down, the key deletes one section and not the next as well.
+  // It asks first, however long the key is held, and Escape keeps the section.
   await page.keyboard.down("Delete");
   await page.keyboard.down("Delete");
   await page.keyboard.up("Delete");
+  await expect(names).toHaveText(["Mainsails", "Headsails"]);
+  await page.keyboard.press("Escape");
+  await expect(heading("Mainsails")).toBeFocused();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Enter");
   await expect(names).toHaveText(["Headsails"]);
   await page.keyboard.press("Control+z");
   await expect(names).toHaveText(["Mainsails", "Headsails"]);
@@ -5584,6 +5604,7 @@ test("UX-126 the arrows stop at sections, and keys change the one they are at", 
   }
   await expect(heading("Headsails")).toBeFocused();
   await page.keyboard.press("Delete");
+  await page.keyboard.press("Enter");
   await expect(names).toHaveText(["Mainsails"]);
   await expect(rows).toHaveCount(1);
   await page.keyboard.press("Control+z");
@@ -7159,6 +7180,7 @@ test("UX-150 Continue opens the line where the task was typed", async ({
     .getByRole("heading", { name: "Roof" })
     .click({ button: "right" });
   await page.getByText("Delete section", { exact: true }).click();
+  await Steps.confirmDelete(page, "Roof");
   await notice.getByRole("button", { name: "Continue" }).click();
   await expect(
     page
@@ -7244,4 +7266,43 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   await expect(notice).toContainText("Hang the ropes");
   await notice.getByRole("button", { name: "Discard" }).tap();
   await close();
+});
+
+test("UX-170 deleting anything but a task asks first, right there, and says what else goes", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Cooperage");
+  await Steps.capture(page, "Bend the staves @hoops");
+  await Steps.capture(page, "Char the inside");
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await more.click();
+  await page.getByRole("button", { name: "Delete project" }).click();
+  const question = page.getByRole("group", { name: "Delete Cooperage?" });
+  await expect(question).toContainText("This also deletes 2 tasks.");
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    page.getByRole("button", { name: "Delete project" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The second press of a double click is no answer.
+  await more.click();
+  await page.getByRole("button", { name: "Delete project" }).dblclick();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Cooperage" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A label says which tasks lose it; those stay.
+  await page.goto("/#/manage/labels");
+  const { list, row } = Doings.managed(page, "Labels");
+  await row("@hoops").getByRole("link").focus();
+  await page.keyboard.press("Delete");
+  await expect(
+    list.getByRole("group", { name: "Delete @hoops?" }),
+  ).toContainText("This also changes 1 task.");
+  await page.keyboard.press("Enter");
+  await expect(row("@hoops")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("Deleted @hoops");
 });

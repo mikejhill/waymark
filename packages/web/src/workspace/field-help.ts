@@ -44,7 +44,11 @@ export class FieldTips {
       key: "1 – 4",
       typed: "p1 to p4",
     },
-    assignee: { hint: "Who the task is assigned to.", key: "A", typed: "+name" },
+    assignee: {
+      hint: "Who the task is assigned to.",
+      key: "A",
+      typed: "+name",
+    },
     labels: {
       hint: "Group tasks across projects, such as errands.",
       key: "L",

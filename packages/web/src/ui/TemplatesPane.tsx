@@ -15,6 +15,7 @@ import {
   TemplateText,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { OfferSelect } from "./TeamActions.tsx";
 import { TextEditor } from "./TextEditor.tsx";
@@ -168,10 +169,12 @@ function Changes(props: {
         }}
       />
       <OfferSelect kind="template" id={template.id} state={state} />
-      <button
-        type="button"
+      <DeleteItem
+        label="Delete"
+        name={template.name}
         className="quiet small"
-        onClick={() => {
+        commands={() => []}
+        onDelete={() => {
           controller.run(
             new EntityActions(controller.context()).trash(
               "template",
@@ -180,9 +183,7 @@ function Changes(props: {
             `Deleted ${template.name}`,
           );
         }}
-      >
-        Delete
-      </button>
+      />
       {editing ? (
         <TextEditor
           title={`Edit ${template.name}`}
@@ -290,7 +291,8 @@ export function TemplatesPane(props: {
         </h2>
         {templates.length === 0 ? (
           <p className="hint template-hint">
-            Open a project and choose More, then Save as template. Its dates become days after the start.
+            Open a project and choose More, then Save as template. Its dates
+            become days after the start.
           </p>
         ) : (
           <ul className="templates">

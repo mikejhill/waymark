@@ -13,6 +13,7 @@ class Rows {
   readonly actions = {
     toggle: vi.fn(),
     change: vi.fn(),
+    askToDelete: vi.fn(),
     rename: vi.fn(),
     move: vi.fn(),
   } satisfies RowActions;
@@ -95,14 +96,15 @@ describe("ManagedRows", () => {
     ]);
   });
 
-  it("deletes what is selected, or else the row", () => {
+  it("asks about what is selected, or else the row, before deleting", () => {
     rows.press("a", "Delete");
     rows.chosen = [Rows.place("b"), Rows.place("c")];
     rows.press("a", "Delete");
-    expect(rows.actions.change.mock.calls).toMatchObject([
-      [[{ id: "a" }], "delete"],
-      [[{ id: "b" }, { id: "c" }], "delete"],
+    expect(rows.actions.askToDelete.mock.calls).toMatchObject([
+      [[{ id: "a" }]],
+      [[{ id: "b" }, { id: "c" }]],
     ]);
+    expect(rows.actions.change).not.toHaveBeenCalled();
   });
 
   it("leaves Space to a row's buttons, and shortcuts to the browser", () => {

@@ -33,6 +33,18 @@ export class Reach {
     );
   }
 
+  /** Ask whether to delete a place or section, in its menu. */
+  static askToDelete(element: Element | null): void {
+    flushSync(() => {
+      Reach.askForMenu(element);
+    });
+    flushSync(() => {
+      document
+        .querySelector<HTMLElement>('.menu-card [data-item="delete"]')
+        ?.click();
+    });
+  }
+
   /** Open the menu of the open task, where its details are. */
   static panelMenu(): void {
     Reach.#pressMenu('.panel [data-menu="task"]');

@@ -131,7 +131,8 @@ function DateFormatChoice(props: {
         />
       ) : null}
       <p className="hint">
-        Dates you type are read the same way: 3/4 is March 4, or 3 April with the day first.
+        Dates you type are read the same way: 3/4 is March 4, or 3 April with
+        the day first.
       </p>
     </>
   );

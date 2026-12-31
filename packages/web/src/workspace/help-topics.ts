@@ -23,7 +23,7 @@ export class HelpTopics {
         "Press Q anywhere to add a task. It goes to the project, section, or day of the task you are at; press Escape first to leave that task, and it goes to the page you are on. In a list, the line at its end adds to it, and each project and section has one of its own. The up and down arrow keys stop at these lines too, and Enter types in them.",
         "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
         "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
-        "Deleted tasks and projects wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
+        "Deleting a project, section, or label asks first; a task goes at once, with Undo. Both wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
       ],
     },
     {

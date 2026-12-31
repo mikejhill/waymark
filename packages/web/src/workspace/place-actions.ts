@@ -56,6 +56,16 @@ export class PlaceActions {
     ];
   }
 
+  /** "3 projects", or the name of a single one. */
+  static namesOf(places: readonly ManagedPlace[]): string {
+    const [first] = places;
+    if (first === undefined || places.length === 1) {
+      return first?.title ?? "nothing";
+    }
+    const isOneKind = places.every(({ kind }) => kind === first.kind);
+    return `${String(places.length)} ${isOneKind ? PlaceActions.#nouns[first.kind][1] : "places"}`;
+  }
+
   /** Change several places at once, leaving out those it does not fit. */
   change(places: readonly ManagedPlace[], change: PlaceChange): BulkResult {
     const fitting = places.filter((place) =>
@@ -78,7 +88,7 @@ export class PlaceActions {
       : {
           ok: true,
           commands,
-          label: `${PlaceActions.#done[change]} ${PlaceActions.#namesOf(fitting)}${change === "delete" ? PlaceActions.#alongText(this.#context.state, state, fitting) : ""}`,
+          label: `${PlaceActions.#done[change]} ${PlaceActions.namesOf(fitting)}${change === "delete" ? PlaceActions.#alongText(this.#context.state, state, fitting) : ""}`,
         };
   }
 
@@ -152,16 +162,6 @@ export class PlaceActions {
           : new LabelActions(this.#context).delete(label);
       }
     }
-  }
-
-  /** "3 projects", or the name of a single one. */
-  static #namesOf(places: readonly ManagedPlace[]): string {
-    const [first] = places;
-    if (first === undefined || places.length === 1) {
-      return first?.title ?? "nothing";
-    }
-    const isOneKind = places.every(({ kind }) => kind === first.kind);
-    return `${String(places.length)} ${isOneKind ? PlaceActions.#nouns[first.kind][1] : "places"}`;
   }
 
   /** What went to the trash inside the deleted projects without being picked: ", with 2 projects inside". */

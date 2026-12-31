@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 
 import { EntityActions, People, Teams } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 
 /** A team's folders, to rename or delete. */
@@ -39,11 +40,13 @@ export function TeamFolders(props: {
               );
             }}
           />
-          <button
-            type="button"
+          <DeleteItem
+            label={`Delete ${folder.name}`}
+            name={folder.name}
             className="quiet small"
-            title="Its projects stay in the team"
-            onClick={() => {
+            effect="Its projects stay in the team."
+            commands={() => []}
+            onDelete={() => {
               controller.run(
                 new EntityActions(controller.context()).trash(
                   "folder",
@@ -52,9 +55,7 @@ export function TeamFolders(props: {
                 `Deleted ${folder.name}; its projects are still in the team`,
               );
             }}
-          >
-            Delete {folder.name}
-          </button>
+          />
         </li>
       ))}
     </ul>

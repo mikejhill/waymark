@@ -320,7 +320,8 @@ function PasswordSecurity(): ReactElement {
         }
       >
         <p className="hint">
-          Where you are signed in. Signing out a device also removes its offline copy of your tasks the next time it connects.
+          Where you are signed in. Signing out a device also removes its offline
+          copy of your tasks the next time it connects.
         </p>
         {devices.length < 2 ? null : (
           <EndButton

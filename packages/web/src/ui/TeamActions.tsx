@@ -13,6 +13,7 @@ import {
   Teams,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { ShownView } from "./shown-view.ts";
 
@@ -85,10 +86,13 @@ export function DeleteTeam(props: {
   }
   return (
     <div className="menu-part">
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete team"
+        name={team.name}
+        commands={() =>
+          new EntityActions(controller.context()).trash("team", team.id)
+        }
+        onDelete={() => {
           if (
             controller.run(
               new EntityActions(controller.context()).trash("team", team.id),
@@ -99,9 +103,7 @@ export function DeleteTeam(props: {
           }
           props.close();
         }}
-      >
-        Delete team
-      </button>
+      />
     </div>
   );
 }

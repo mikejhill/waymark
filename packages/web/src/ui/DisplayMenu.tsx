@@ -166,7 +166,10 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
               save({ descending: direction === "descending" });
             }}
           />
-          <label className="toggle" title="Show completed tasks in the list too.">
+          <label
+            className="toggle"
+            title="Show completed tasks in the list too."
+          >
             <input
               type="checkbox"
               checked={options.showCompleted}

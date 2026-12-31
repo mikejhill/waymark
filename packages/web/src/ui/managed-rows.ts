@@ -11,6 +11,7 @@ export interface RowActions {
     places: readonly ManagedPlace[],
     change: PlaceChange,
   ) => void;
+  readonly askToDelete: (places: readonly ManagedPlace[]) => void;
   readonly rename: (place: ManagedPlace | null) => void;
   readonly move: (place: ManagedPlace, step: -1 | 1) => void;
 }
@@ -112,8 +113,8 @@ export class ManagedRows {
     return to !== undefined;
   }
 
-  /** Delete the selected items, or the row itself when nothing is. */
+  /** Ask whether to delete the selected items, or the row itself when nothing is. */
   static #removeAll({ place, chosen, actions }: RowKey): void {
-    actions.change(chosen.length === 0 ? [place] : chosen, "delete");
+    actions.askToDelete(chosen.length === 0 ? [place] : chosen);
   }
 }

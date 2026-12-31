@@ -19,6 +19,7 @@ import {
   SettingActions,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { ListItems } from "./ListMenu.tsx";
 import { MoreChoices, type MoreProps } from "./more-choices.ts";
@@ -111,10 +112,13 @@ function FilterItems(
           close();
         }}
       />
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete filter"
+        name={filter.name}
+        commands={() =>
+          new EntityActions(controller.context()).trash("view", id)
+        }
+        onDelete={() => {
           if (
             controller.run(
               new EntityActions(controller.context()).trash("view", id),
@@ -125,9 +129,7 @@ function FilterItems(
           }
           close();
         }}
-      >
-        Delete filter
-      </button>
+      />
     </div>
   );
 }
@@ -173,10 +175,11 @@ function LabelItems(
           close();
         }}
       />
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete label"
+        name={`@${label.name}`}
+        commands={() => new LabelActions(controller.context()).delete(label)}
+        onDelete={() => {
           if (
             controller.run(
               new LabelActions(controller.context()).delete(label),
@@ -187,9 +190,7 @@ function LabelItems(
           }
           close();
         }}
-      >
-        Delete label
-      </button>
+      />
     </div>
   );
 }
@@ -340,10 +341,14 @@ function EndingItems(props: {
       >
         {project.archivedAt === null ? "Archive" : "Unarchive"}
       </button>
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete project"
+        name={project.name}
+        projects={1}
+        commands={() =>
+          new EntityActions(controller.context()).trash("project", project.id)
+        }
+        onDelete={() => {
           if (
             controller.run(
               new EntityActions(controller.context()).trash(
@@ -357,9 +362,7 @@ function EndingItems(props: {
           }
           close();
         }}
-      >
-        Delete project
-      </button>
+      />
     </div>
   );
 }

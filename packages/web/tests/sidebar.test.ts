@@ -161,7 +161,9 @@ describe("filters", () => {
 
 describe("fieldTip", () => {
   it("says what a field is for, and the key that goes to it", () => {
-    expect(FieldTips.of("deadline")).toMatch(/last day.*Key: Shift D$/);
+    expect(FieldTips.of("deadline")).toMatch(
+      /has to be done by.*Key: Shift D$/,
+    );
     expect(FieldTips.of("description")).not.toContain("Key");
   });
 });

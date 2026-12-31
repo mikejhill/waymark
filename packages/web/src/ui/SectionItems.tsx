@@ -10,6 +10,8 @@ import {
   ViewContents,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
+import { Headings } from "./headings.ts";
 import { InlineInput } from "./InlineInput.tsx";
 
 /** What can be done with a section. */
@@ -86,19 +88,23 @@ export function SectionItems(props: {
         />
       </div>
       <div className="menu-part">
-        <button
-          type="button"
-          className="menu-item danger"
-          onClick={() => {
+        <DeleteItem
+          label="Delete section"
+          name={section.name}
+          commands={() =>
+            new EntityActions(controller.context()).trash("section", id)
+          }
+          onDelete={(byKeys) => {
+            if (byKeys) {
+              Headings.landBeside(id);
+            }
             controller.run(
               new EntityActions(controller.context()).trash("section", id),
               `Deleted ${section.name}`,
             );
             close();
           }}
-        >
-          Delete section
-        </button>
+        />
       </div>
     </>
   );

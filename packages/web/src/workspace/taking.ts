@@ -260,7 +260,10 @@ export class Taking {
   #inFilter(tasks: readonly Task[], filter: SavedView): BulkResult {
     const sought = this.#soughtBy(filter);
     if (sought === null) {
-      return { ok: false, error: `${filter.name} has an error in its query. Fix that first.` };
+      return {
+        ok: false,
+        error: `${filter.name} has an error in its query. Fix that first.`,
+      };
     }
     let { state } = this.#context;
     const commands: Command[] = [];

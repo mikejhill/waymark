@@ -49,7 +49,8 @@ export class RepeatText {
     const text = RepeatText.#isWorkdays(full)
       ? "every weekday"
       : `${every}${RepeatText.#daysText(full)}`;
-    const from = basis === "completion" ? ", counted from the day it is completed" : "";
+    const from =
+      basis === "completion" ? ", counted from the day it is completed" : "";
     const end =
       until === null ? "" : ` until ${dates.full(Dates.parse(until))}`;
     return `${text}${end}${from}`;

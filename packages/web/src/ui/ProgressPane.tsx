@@ -274,7 +274,9 @@ function Plan(props: { readonly setting: ProgressSetting }): ReactElement {
             </label>
           ))}
         </div>
-        <p className="hint">Missing the goal on a day off does not end your streak.</p>
+        <p className="hint">
+          Missing the goal on a day off does not end your streak.
+        </p>
       </fieldset>
       <div className="notification-actions">
         <button

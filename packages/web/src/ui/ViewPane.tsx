@@ -315,7 +315,8 @@ function ProjectNotices(props: {
     <>
       {project === undefined || project.archivedAt === null ? null : (
         <p className="notice">
-          This project is archived. Its tasks show only here. Unarchive it to add more.
+          This project is archived. Its tasks show only here. Unarchive it to
+          add more.
           {new People(state).mayEnd(project) ? (
             <button
               type="button"

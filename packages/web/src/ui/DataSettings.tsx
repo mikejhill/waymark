@@ -54,7 +54,8 @@ function Transfer(props: {
     <>
       <h3>Export</h3>
       <p className="hint">
-        One ZIP file in an open format with everything you can see, including trash, history, and attached files.
+        One ZIP file in an open format with everything you can see, including
+        trash, history, and attached files.
       </p>
       {waiting === 0 ? null : (
         <p className="hint">
@@ -73,7 +74,8 @@ function Transfer(props: {
       </a>
       <h3>Import</h3>
       <p className="hint">
-        Adds the contents of a file to what you have. Nothing already here changes. It can be a Waymark export or come from another task manager: a
+        Adds the contents of a file to what you have. Nothing already here
+        changes. It can be a Waymark export or come from another task manager: a
         CSV file or a ZIP of them, an iCalendar file with to-dos, a Trello board
         as JSON, or Google Tasks from Google Takeout.
       </p>

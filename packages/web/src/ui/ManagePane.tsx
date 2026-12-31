@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import {
+  Deletions,
   LabelNames,
   ManagedPlaces,
   OrderActions,
@@ -28,6 +29,7 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteQuestion } from "./DeleteItem.tsx";
 import { Icon } from "./Icons.tsx";
 import { EditingInput, InlineInput } from "./InlineInput.tsx";
 import { ManagedRows, type RowActions } from "./managed-rows.ts";
@@ -136,6 +138,8 @@ function ListHead(props: {
   readonly chosen: readonly ManagedPlace[];
   readonly onChoose: (all: boolean) => void;
   readonly onChange: (change: PlaceChange) => void;
+  /** What stands in the place of the changes, while it is asked. */
+  readonly question: ReactElement | null;
 }): ReactElement {
   const { places, chosen } = props;
   const isAll = chosen.length === places.length;
@@ -160,21 +164,51 @@ function ListHead(props: {
             : `${String(chosen.length)} selected`}
         </span>
       </label>
-      <div className="manage-changes" role="group" aria-label="Bulk Actions">
-        {PlaceActions.changesFor(chosen).map((change) => (
-          <button
-            key={change}
-            type="button"
-            className={change === "delete" ? "small danger" : "small"}
-            onClick={() => {
-              props.onChange(change);
-            }}
-          >
-            {CHANGES[change]}
-          </button>
-        ))}
-      </div>
+      {props.question ?? (
+        <div className="manage-changes" role="group" aria-label="Bulk Actions">
+          {PlaceActions.changesFor(chosen).map((change) => (
+            <button
+              key={change}
+              type="button"
+              className={change === "delete" ? "small danger" : "small"}
+              onClick={() => {
+                props.onChange(change);
+              }}
+            >
+              {CHANGES[change]}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** What is asked before places are deleted. */
+function PlacesQuestion(props: {
+  readonly places: readonly ManagedPlace[];
+  readonly onCancel: () => void;
+  readonly onDelete: () => void;
+}): ReactElement {
+  const controller = useController();
+  const context = controller.context();
+  const { places } = props;
+  const deletion = new PlaceActions(context).change(places, "delete");
+  return (
+    <DeleteQuestion
+      name={PlaceActions.namesOf(places)}
+      effect={
+        deletion.ok
+          ? new Deletions(context.state).effectOf(
+              deletion.commands,
+              places.filter(({ kind }) => kind === "project").length,
+            )
+          : null
+      }
+      isAlone
+      onCancel={props.onCancel}
+      onDelete={props.onDelete}
+    />
   );
 }
 
@@ -348,6 +382,7 @@ function PartPane(props: {
   const [renamed, setRenamed] = useState<string | null>(null);
   const focusNext = useNextFocus();
   const [writing, setWriting] = useState(false);
+  const [doomed, setDoomed] = useState<readonly ManagedPlace[] | null>(null);
   const groups = new ManagedPlaces(state).in(part, text);
   const places = groups.flatMap((group) => group.places);
   // Only what is on screen: a hidden row is never changed along with the others.
@@ -361,6 +396,7 @@ function PartPane(props: {
   };
   const actions: RowActions = {
     toggle: ({ key }) => {
+      setDoomed(null);
       const next = new Set(chosen.map((place) => place.key));
       if (!next.delete(key)) {
         next.add(key);
@@ -392,6 +428,9 @@ function PartPane(props: {
         setKeys(new Set());
         focusNext(next);
       }
+    },
+    askToDelete: (targets) => {
+      setDoomed(targets);
     },
     rename: (place) => {
       if (place?.editable === false) {
@@ -484,8 +523,27 @@ function PartPane(props: {
               setKeys(new Set(all ? places.map(({ key }) => key) : []));
             }}
             onChange={(change) => {
-              actions.change(chosen, change);
+              if (change === "delete") {
+                setDoomed(chosen);
+              } else {
+                actions.change(chosen, change);
+              }
             }}
+            question={
+              doomed === null ? null : (
+                <PlacesQuestion
+                  places={doomed}
+                  onCancel={() => {
+                    setDoomed(null);
+                    focusNext(doomed.map(({ key }) => key));
+                  }}
+                  onDelete={() => {
+                    setDoomed(null);
+                    actions.change(doomed, "delete");
+                  }}
+                />
+              )
+            }
           />
         )}
       </div>

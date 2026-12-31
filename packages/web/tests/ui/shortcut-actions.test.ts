@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { Headings } from "../../src/ui/headings.ts";
 import {
   ShortcutActions,
   type ShellActions,
@@ -157,12 +158,34 @@ describe("shortcuts on a section", () => {
     expect(screen.said).toStrictEqual(["Moved Jibs"]);
   });
 
-  it("delete it, and go on from the next one", () => {
+  it("ask in its menu whether to delete it", () => {
     const screen = Screen.inbox([], ["Jibs", "Spare"]).focusHeading("Jibs");
-    const land = vi.spyOn(HTMLElement.prototype, "focus");
+    const ask = vi.fn();
+    document.body.addEventListener(
+      "contextmenu",
+      () => {
+        const menu = document.createElement("div");
+        menu.className = "menu-card";
+        menu.innerHTML = '<button data-item="delete"></button>';
+        menu.firstElementChild?.addEventListener("click", ask);
+        document.body.append(menu);
+      },
+      { once: true },
+    );
     Keys.on(screen, "delete");
-    expect(screen.said).toStrictEqual(["Deleted Jibs"]);
-    expect(land.mock.contexts).toMatchObject([{ dataset: { name: "Spare" } }]);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(screen.said).toStrictEqual([]);
+  });
+
+  it.each([
+    ["Jibs", "Spare"],
+    ["Spare", "Jibs"],
+  ])("go on beside %s once it is deleted", (gone, beside) => {
+    const screen = Screen.inbox([], ["Jibs", "Spare"]).focusHeading(gone);
+    const land = vi.spyOn(HTMLElement.prototype, "focus");
+    Headings.landBeside(Headings.focused() ?? "");
+    expect(screen.said).toStrictEqual([]);
+    expect(land.mock.contexts).toMatchObject([{ dataset: { name: beside } }]);
   });
 
   it("do nothing to a task beside it", () => {
