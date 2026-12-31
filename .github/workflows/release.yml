@@ -159,13 +159,25 @@ jobs:
           push-to-registry: true
 
   github-release:
-    name: Publish the release
+    name: Publish the release, with the API contract
     needs: [target, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write # publish the draft release
     steps:
+      # Clients are generated from it, so it stands beside the image that serves it.
+      - name: Attach the contract of the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.target.outputs.tag }}
+          VERSION: ${{ needs.target.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/openapi.json?ref=$TAG" \
+            --header 'Accept: application/vnd.github.raw+json' > openapi.json
+          got=$(jq -r .info.version openapi.json)
+          [ "$got" = "$VERSION" ] || { echo "::error::contract version $got != $VERSION"; exit 1; }
+          gh release upload "$TAG" openapi.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ github.token }}

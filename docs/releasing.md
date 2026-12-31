@@ -12,7 +12,10 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
 3. The tag starts `release.yml` on exactly that commit. It builds the container image
    for Intel and ARM processors, starts each and checks it reports the tagged version, and pushes them to
    `ghcr.io/mikejhill/waymark` as `X.Y.Z` and `latest` with a provenance attestation,
-   and publishes the release.
+   attaches the API contract, `openapi.json`, and publishes the release.
+4. Within an hour, [codapact-waymark](https://github.com/mikejhill/codapact-waymark) looks at the
+   contract of the latest release. If the API changed, it generates the command line client and its
+   agent skill again, tests them against that release's image, and publishes them.
 
 The release pull request passes the same required checks as any other, so it can be
 merged as soon as it is green.

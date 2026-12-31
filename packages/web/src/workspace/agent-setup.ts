@@ -1,0 +1,48 @@
+/** @file How another program is set up with a token: where the API is, and the command line client's commands. */
+
+/** What the page and the server say about reaching the API. */
+export interface ApiPlace {
+  /** The page's own origin, such as `https://tasks.example.com`. */
+  readonly origin: string;
+  /** Whether the API has a port of its own, because Home Assistant is what answers at the page's. */
+  readonly inHomeAssistant: boolean;
+  /** The fingerprint of a certificate that Waymark made, or null when devices trust it already. */
+  readonly fingerprint: string | null;
+}
+
+/** Writes what to run where a script or an agent is to use Waymark. */
+export class AgentSetup {
+  static readonly #apiPath = "/api/v1";
+  /** What the Home Assistant app calls its API port, and Home Assistant's usual name at home. */
+  static readonly #homePort = 8443;
+  static readonly #homeName = "homeassistant.local";
+  /** Names that lead to Home Assistant at home, rather than through a way in from outside. */
+  static readonly #atHome =
+    /^(?:[^.]+|.+\.(?:local|lan|home|internal|home\.arpa)|[\d.]+|\[.+\])$/;
+
+  /** The address programs send requests to. */
+  static address({ origin, inHomeAssistant }: ApiPlace): string {
+    if (!inHomeAssistant) {
+      return `${origin}${AgentSetup.#apiPath}`;
+    }
+    const { hostname } = new URL(origin);
+    const host = AgentSetup.#atHome.test(hostname)
+      ? hostname
+      : AgentSetup.#homeName;
+    return `https://${host}:${String(AgentSetup.#homePort)}${AgentSetup.#apiPath}`;
+  }
+
+  /** The commands, one on each line. The token is not among them: signing in asks for it. */
+  static commands(place: ApiPlace): string {
+    const address = AgentSetup.address(place);
+    const { protocol, host } = new URL(address);
+    const client = "uvx codapact-waymark";
+    return [
+      ...(place.fingerprint === null || protocol !== "https:"
+        ? []
+        : [`${client} trust add ${host} ${place.fingerprint}`]),
+      `${client} --base-url ${address} auth login`,
+      `${client} skill install --dir ~/.agents/skills`,
+    ].join("\n");
+  }
+}

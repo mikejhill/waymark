@@ -11,6 +11,9 @@ init: false
 ingress: true
 ingress_port: 8099
 ingress_stream: true
+# The API, for programs with a token. Closed until a person gives it a port.
+ports:
+  8443/tcp: null
 panel_icon: mdi:sign-direction
 panel_title: Waymark
 # Each person has tasks of their own, so it is not for administrators alone.

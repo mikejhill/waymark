@@ -2502,7 +2502,18 @@ button.review-title:hover {
   min-height: var(--control);
 }
 
-.secret input {
+/* The commands scroll sideways, as a break in one would look like two. */
+.settings .commands {
+  max-width: none;
+}
+
+.commands textarea {
+  white-space: pre;
+  resize: none;
+}
+
+.secret input,
+.commands textarea {
   width: 100%;
   font-family: var(--font-mono);
   font-size: var(--type-detail);
