@@ -2,7 +2,7 @@
 
 import type { WorkspaceState } from "@waymark/sync";
 
-import type { ListTarget, Picks, ViewRef } from "../workspace/index.ts";
+import type { ListTarget, ViewRef } from "../workspace/index.ts";
 import { KeptLines } from "./kept-lines.ts";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import type { UnfinishedLine } from "./unfinished-line.ts";
