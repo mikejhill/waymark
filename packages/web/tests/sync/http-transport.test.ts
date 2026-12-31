@@ -343,8 +343,8 @@ const CASES: readonly Case[] = [
       integrations.createToken("Script", "read", null),
     sends: "POST /api/tokens",
     body: { name: "Script", access: "read", days: null },
-    answer: { secret: "s" },
-    gives: "s",
+    answer: { secret: "s", fingerprint: "AA:BB" },
+    gives: { secret: "s", fingerprint: "AA:BB" },
   },
   {
     name: "revokeToken",

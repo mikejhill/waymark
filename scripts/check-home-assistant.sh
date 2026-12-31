@@ -36,6 +36,14 @@ ask_from() {
   ' "http://$app_address:8099/api/session"
 }
 
+# Ask the port for programs, which has the API alone, from another app; prints the status and the answer.
+ask_api() {
+  docker run --rm --network "$name" --ip 172.30.33.9 --env NODE_TLS_REJECT_UNAUTHORIZED=0 --entrypoint node "$image" --eval '
+    fetch(process.argv[1], { headers: { "x-remote-user-id": "a1" } })
+      .then(async (answer) => { console.log(answer.status, await answer.text()); });
+  ' "https://$app_address:8443$1" 2> /dev/null
+}
+
 docker tag "$image" "$base"
 docker build --quiet --tag "$name" --build-arg BUILD_VERSION=check home-assistant > /dev/null
 docker network create --subnet 172.30.32.0/23 "$name" > /dev/null
@@ -57,6 +65,13 @@ proxy=$(ask_from 172.30.32.2)
 [[ "$proxy" == 200*'"name":"Mika"'* ]] || fail "The proxy is not let in: $proxy"
 other=$(ask_from 172.30.33.9)
 [[ "$other" == 403* ]] || fail "Another app is let in: $other"
+
+contract=$(ask_api /api/v1/openapi.json)
+[[ "$contract" == 200*'"openapi"'* ]] || fail "The API does not answer at its port: $contract"
+api=$(ask_api /api/v1/user)
+[[ "$api" == 401* ]] || fail "The API answers without a token: $api"
+app=$(ask_api /api/session)
+[[ "$app" == 404* ]] || fail "The port for programs has more than the API: $app"
 
 owner=$(docker exec "$name" stat --format %U /proc/1 /data/waymark.db /data/files/old | sort --unique)
 [[ "$owner" == node ]] || fail "The app runs, or keeps its files, as: $owner"

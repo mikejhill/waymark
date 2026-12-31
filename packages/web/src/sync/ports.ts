@@ -82,6 +82,13 @@ export interface SecurityReport {
 /** What a token may do. */
 export type TokenAccess = "read" | "write";
 
+/** A token just made: the only time its secret is known. */
+export interface NewToken {
+  readonly secret: string;
+  /** The fingerprint of the certificate Waymark made for itself, or null when it made none. */
+  readonly fingerprint: string | null;
+}
+
 /** A token another program uses, without its secret. */
 export interface ApiToken {
   readonly id: string;
@@ -339,12 +346,12 @@ export interface IntegrationApi {
   feedRemove(): Promise<void>;
   /** The account's API tokens, oldest first. */
   tokens(): Promise<readonly ApiToken[]>;
-  /** Make an API token that works for some days, or goes on; returns its secret. */
+  /** Make an API token that works for some days, or goes on. */
   createToken(
     name: string,
     access: TokenAccess,
     days: number | null,
-  ): Promise<string>;
+  ): Promise<NewToken>;
   /** Stop an API token from working. */
   revokeToken(id: string): Promise<void>;
   /** The addresses that turn email into tasks. */

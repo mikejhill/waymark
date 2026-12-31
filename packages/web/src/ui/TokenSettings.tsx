@@ -2,7 +2,9 @@
 
 import { useState, type ReactElement, type SubmitEvent } from "react";
 
-import type { TokenAccess } from "../sync/index.ts";
+import { AppAddress } from "../shared/app-address.ts";
+import type { NewToken, TokenAccess } from "../sync/index.ts";
+import { AgentSetup, type ApiPlace } from "../workspace/index.ts";
 import { useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
@@ -22,7 +24,7 @@ const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
 ];
 
 /** The form that makes a token. */
-function NewToken(props: {
+function NewTokenForm(props: {
   readonly onCreate: (
     name: string,
     access: TokenAccess,
@@ -92,20 +94,60 @@ function NewToken(props: {
   );
 }
 
+/** The secret of a token just made, and what to run where it is to be used. */
+function MadeToken(props: { readonly made: NewToken }): ReactElement {
+  const { secret, fingerprint } = props.made;
+  const place: ApiPlace = {
+    origin: window.location.origin,
+    inHomeAssistant: AppAddress.inHomeAssistant,
+    fingerprint,
+  };
+  const commands = AgentSetup.commands(place);
+  return (
+    <>
+      <SecretField
+        label="New Token"
+        value={secret}
+        hint="Copy it now. It is not shown again, and whoever has it can use your account this way."
+      />
+      <label className="field commands">
+        <span>Set Up an Agent or a Script</span>
+        <textarea
+          readOnly
+          rows={commands.split("\n").length}
+          value={commands}
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
+        />
+      </label>
+      <p className="hint">
+        Run these where it works, with{" "}
+        <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">
+          uv
+        </a>{" "}
+        installed. Signing in asks for the token. If the address is on your own
+        network, set the environment variable{" "}
+        <code>WAYMARK_ALLOW_PRIVATE=1</code> there, too.
+      </p>
+    </>
+  );
+}
+
 /** Make, list, and revoke tokens. */
 export function TokenSettings(): ReactElement {
   const { tokens, notify } = useController();
   const dates = useDates();
   const { items, error, run } = useServerList(tokens.list);
   const { confirmed, form } = useConfirmation();
-  const [secret, setSecret] = useState<string | null>(null);
+  const [made, setMade] = useState<NewToken | null>(null);
   const create = async (
     name: string,
     access: TokenAccess,
     days: number | null,
   ): Promise<boolean> =>
     run(async () => {
-      setSecret(await confirmed(async () => tokens.create(name, access, days)));
+      setMade(await confirmed(async () => tokens.create(name, access, days)));
     });
   /** When a token ends, or that it has. */
   const endText = (expiresAt: string | null): string => {
@@ -118,7 +160,7 @@ export function TokenSettings(): ReactElement {
   const revoke = async (id: string, name: string): Promise<void> => {
     const worked = await run(async () => tokens.revoke(id));
     if (worked) {
-      setSecret(null);
+      setMade(null);
       notify(`Revoked ${name}`);
     }
   };
@@ -156,17 +198,19 @@ export function TokenSettings(): ReactElement {
       <p className="hint">
         A token lets a script or another app use Waymark as you. Programs can
         read what the API offers at{" "}
-        <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>.
+        <a href={AppAddress.of("/api/v1/openapi.json")}>/api/v1/openapi.json</a>
+        .
       </p>
-      <NewToken onCreate={create} />
+      {AppAddress.inHomeAssistant ? (
+        <p className="hint">
+          A token opens Waymark only, nothing else of Home Assistant. Programs
+          need a port of their own: on the app’s Configuration page in Home
+          Assistant, under Network, enter 8443 and save.
+        </p>
+      ) : null}
+      <NewTokenForm onCreate={create} />
       {form}
-      {secret === null ? null : (
-        <SecretField
-          label="New Token"
-          value={secret}
-          hint="Copy it now. It is not shown again, and whoever has it can use your account this way."
-        />
-      )}
+      {made === null ? null : <MadeToken made={made} />}
       {items?.length === 0 ? <p className="hint">No tokens yet.</p> : null}
     </IntegrationSection>
   );

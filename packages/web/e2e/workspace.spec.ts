@@ -2165,6 +2165,15 @@ test("UX-38 a token lets another program use the account until it is revoked", a
     page.getByText(/Read and Change · Made .*never used · Expires/),
   ).toBeVisible();
 
+  // Beside it is what to run where it is used: this address, and the certificate made here.
+  await expect(
+    page.getByRole("textbox", { name: "Set Up an Agent" }),
+  ).toHaveValue(
+    new RegExp(
+      `trust add 127.0.0.1:${String(Steps.port(0))} [\\dA-F:]{95}\\n.*/api/v1 auth login`,
+    ),
+  );
+
   // What a program adds shows up in the app, here as soon as the window is used again.
   const added = await request.post("/api/v1/tasks", {
     headers,

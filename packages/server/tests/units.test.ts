@@ -77,6 +77,7 @@ describe("configuration", () => {
       dataDir: path.resolve("/srv", "data"),
       host: "0.0.0.0",
       homeAssistantProxy: null,
+      api: null,
       port: 8443,
       webDir: null,
       tls: {
@@ -91,6 +92,36 @@ describe("configuration", () => {
       inbound: null,
       backups: { dir: path.resolve("/srv", "data", "backups"), keep: 7 },
     });
+  });
+
+  it("reads a port for the API alone, inside Home Assistant only", () => {
+    const read = (env: Record<string, string>): ServerConfig["api"] =>
+      ConfigReader.read(
+        {
+          WAYMARK_PLAIN_HTTP: "true",
+          WAYMARK_HOME_ASSISTANT: "172.30.32.2",
+          ...env,
+        },
+        "/srv",
+      ).api;
+    expect(read({ WAYMARK_API_PORT: "" })).toBeNull();
+    expect(
+      read({ WAYMARK_API_PORT: "8443", WAYMARK_TLS_NAMES: "ha.local" }),
+    ).toStrictEqual({
+      port: 8443,
+      tls: {
+        kind: "made",
+        dir: path.resolve("/srv", "data", "tls"),
+        names: ["ha.local"],
+      },
+    });
+    expect(() => read({ WAYMARK_API_PORT: "8080" })).toThrow("another port");
+    expect(() => read({ WAYMARK_API_PORT: "http" })).toThrow(
+      "WAYMARK_API_PORT must be a port number",
+    );
+    expect(() =>
+      read({ WAYMARK_API_PORT: "8444", WAYMARK_HOME_ASSISTANT: "" }),
+    ).toThrow("needs WAYMARK_HOME_ASSISTANT");
   });
 
   it("keeps port 8080 for plain HTTP", () => {

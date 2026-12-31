@@ -11,3 +11,5 @@ configuration:
   mail_in:
     name: Address for tasks
     description: With a star where its secret goes, such as tasks+*@example.com.
+network:
+  8443/tcp: API for scripts and agents, over HTTPS, with a token from Waymark. Usually 8443. Empty is closed.

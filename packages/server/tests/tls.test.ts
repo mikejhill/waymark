@@ -94,6 +94,13 @@ describe("the certificate", () => {
     expect(second.cert).not.toBe(first.cert);
   });
 
+  it("is told of without making one, so that it is the one being served", () => {
+    expect(made().madeFingerprint()).toBeNull();
+    const { cert } = made().load();
+    now = new Date(now.getTime() + 800 * DAY);
+    expect(made().madeFingerprint()).toBe(TlsFiles.fingerprint(cert));
+  });
+
   it("is made again when the clock was ahead and was set right", () => {
     const today = now;
     now = new Date(today.getTime() + 2 * DAY);

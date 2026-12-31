@@ -81,6 +81,16 @@ export class TlsFiles {
     );
   }
 
+  /**
+   * The fingerprint of the certificate Waymark made, or null when there is none. Only the listener
+   * makes a new one, and serves it at once, so this is the one a program meets.
+   */
+  madeFingerprint(): string | null {
+    return this.#settings.kind === "made" && existsSync(this.certFile)
+      ? TlsFiles.fingerprint(readFileSync(this.certFile, "utf8"))
+      : null;
+  }
+
   /** A certificate's SHA-256 fingerprint, as browsers show it. */
   static fingerprint(cert: string): string {
     return createHash("sha256")
