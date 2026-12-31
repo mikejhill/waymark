@@ -27,6 +27,21 @@ Waymark, and no port is opened for it.
 If an update fails to install within minutes of a release, its image is still being published. Try
 again a little later.
 
+## Use the Full Page
+
+Waymark can also have the whole browser tab, with nothing of Home Assistant around it:
+
+- Open Waymark in Home Assistant, open the account menu at the bottom of the sidebar, and choose
+  **Open full page**. This browser then always shows Waymark that way, from Home Assistant's
+  sidebar too. **Show in Home Assistant**, in the same menu, turns that off.
+- The page has an address of its own, which starts with `/api/hassio_ingress/` and can be
+  bookmarked. Do so after the first visit, as each browser has to come from Home Assistant once.
+  Home Assistant chooses the address; it changes only when the app is installed again.
+- Stay signed in when Home Assistant asks. Waymark uses that sign-in to go on after a pause of more
+  than 15 minutes. Without it, the page offers a button to Home Assistant instead.
+- Home Assistant's phone app shows Waymark in its own page only. For the full page on a phone, use
+  the browser.
+
 ## Bring Your Tasks Along
 
 On the server you used before, open Settings, then Your Data, and choose Export Everything. In
@@ -85,7 +100,7 @@ Waymark's own [daily backups](data.md) are inside the app's data, and so in thos
 | Password, two-step sign-in, and signed-in devices | Home Assistant's, in your profile there                              |
 | Invites                                           | Not needed: every user of Home Assistant can open Waymark            |
 | Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back |
-| An app of its own on a phone                      | A page in the Home Assistant app                                     |
+| An app of its own on a phone                      | A page in the Home Assistant app, or a full page in the browser      |
 | API tokens and calendar links                     | Left out: other programs cannot sign in to Home Assistant            |
 
 ## How It Is Protected

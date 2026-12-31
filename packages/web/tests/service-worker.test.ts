@@ -34,15 +34,17 @@ class Browser {
   network: (path: string) => Promise<Response>;
   readonly #handlers = new Map<string, (event: object) => void>();
 
-  constructor() {
+  /** Open it, with Waymark at the root of a host or under a path. */
+  constructor(root = "") {
     this.network = async () => Promise.reject(new TypeError("offline"));
     const shell = new AppShell({
+      root,
       caches: this.#caches(),
       locks: Browser.#locks(),
       fetch: async (request) => this.network(Pages.pathOf(request)),
     });
     const scope = this.#scope();
-    new WorkerEvents(scope, shell, new PushedMessages(scope)).listen();
+    new WorkerEvents(scope, shell, new PushedMessages(scope), root).listen();
   }
 
   /** Locks that let one in at a time. */
@@ -183,9 +185,13 @@ class Browser {
   }
 
   /** Open the app; the text of the page that is shown. */
-  async open(): Promise<string> {
+  async open(root = ""): Promise<string> {
     const handled = this.#handle("fetch", {
-      request: { method: "GET", mode: "navigate", url: `${Pages.origin}/` },
+      request: {
+        method: "GET",
+        mode: "navigate",
+        url: `${Pages.origin}${root}/`,
+      },
     });
     const response = await handled.answer;
     return (await response?.text()) ?? "";
@@ -262,6 +268,12 @@ describe("the app on the device", () => {
     expect(await browser.open()).toBe(Pages.pageOf("a"));
   });
 
+  it("lets a proxy ask for a password", async () => {
+    browser.network = async () =>
+      Promise.resolve(new Response("Who are you?", { status: 401 }));
+    expect(await browser.open()).toBe("Who are you?");
+  });
+
   it("takes no page of a proxy's for a script", async () => {
     browser.network = async (file) =>
       Promise.resolve(
@@ -320,6 +332,36 @@ describe("the app on the device", () => {
     await vi.waitFor(() => {
       expect(browser.files.has("/")).toBe(true);
     });
+  });
+});
+
+describe("the app on the device, under a path of Home Assistant's", () => {
+  const root = "/api/hassio_ingress/a-B_9";
+  const page = `<title>Waymark</title><link href="${root}/icon.svg"><script src="${root}/assets/a.js"></script>`;
+  let browser: Browser;
+
+  beforeEach(async () => {
+    browser = new Browser(root);
+    browser.network = async (file) =>
+      Promise.resolve(new Response(file === `${root}/` ? page : "script"));
+    await browser.install();
+  });
+
+  it("opens after Home Assistant's session has ended", async () => {
+    expect([...browser.files.keys()]).toStrictEqual([
+      `${root}/assets/a.js`,
+      `${root}/`,
+    ]);
+    browser.network = async () =>
+      Promise.resolve(new Response("401: Unauthorized", { status: 401 }));
+    expect(await browser.open(root)).toBe(page);
+  });
+
+  it("leaves Home Assistant's own pages alone", () => {
+    const url = `${Pages.origin}/`;
+    expect(browser.answers({ method: "GET", mode: "navigate", url })).toBe(
+      false,
+    );
   });
 });
 

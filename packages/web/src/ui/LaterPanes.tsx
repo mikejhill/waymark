@@ -11,6 +11,7 @@ function Typed(props: { readonly text: string }): ReactElement {
   return <div className="markdown plain">{props.text}</div>;
 }
 
+export const AuthScreen = Later.lesser((panes) => panes.AuthScreen);
 export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
 export const CodeScreen = Later.lesser((panes) => panes.CodeScreen);
 export const Comments = Later.lesser((panes) => panes.Comments, Later.field);

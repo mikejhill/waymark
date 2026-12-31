@@ -6,6 +6,8 @@
 
 /** What the shell needs from the browser. */
 export interface AppShellDependencies {
+  /** The path Waymark is under, without a slash at the end; empty at the root. */
+  readonly root: string;
   readonly caches: Pick<CacheStorage, "open" | "keys" | "delete">;
   readonly locks: Pick<LockManager, "request">;
   readonly fetch: (
@@ -34,10 +36,10 @@ export class AppShell {
   }
 
   /** The built files a page names, or null when it is not Waymark's, but, say, a proxy's. */
-  static #filesOf(response: Response, html: string): readonly string[] | null {
-    const files = [
-      ...html.matchAll(/(?:src|href)="(?<path>\/assets\/[^"]+)"/g),
-    ].flatMap(({ groups }) => groups?.["path"] ?? []);
+  #filesOf(response: Response, html: string): readonly string[] | null {
+    const files = [...html.matchAll(/(?:src|href)="(?<path>\/[^"]+)"/g)]
+      .flatMap(({ groups }) => groups?.["path"] ?? [])
+      .filter((path) => path.startsWith(`${this.#browser.root}/assets/`));
     const isOurs =
       response.ok &&
       !response.redirected &&
@@ -46,9 +48,23 @@ export class AppShell {
     return isOurs ? files : null;
   }
 
+  /** The address of the page. */
+  get #page(): string {
+    return `${this.#browser.root}/`;
+  }
+
+  /**
+   * Whether something before the server answered in its place, which is no reason to show nothing:
+   * a proxy when the server is down, or Home Assistant when its session has ended. The page has that
+   * renewed. Elsewhere, a refusal can be a proxy that asks for a password.
+   */
+  #isInTheWay({ status }: Response): boolean {
+    return status >= 500 || (status === 401 && this.#browser.root !== "");
+  }
+
   /** Keep the app for the first time, or a new version of it. */
   async install(): Promise<void> {
-    const { isKept } = await this.#renew("/", { cache: "reload" });
+    const { isKept } = await this.#renew(this.#page, { cache: "reload" });
     if (!isKept) {
       throw new Error("Waymark's page could not be read");
     }
@@ -73,15 +89,14 @@ export class AppShell {
     goOn: (work: Promise<unknown>) => void,
   ): Promise<Response> {
     const cache = await this.#browser.caches.open(AppShell.#cache);
-    const kept = await cache.match("/");
+    const kept = await cache.match(this.#page);
     if (kept === undefined) {
       // The browser made room for something else; keep it again, if there is room now.
-      goOn(this.#renew("/").catch(() => undefined));
+      goOn(this.#renew(this.#page).catch(() => undefined));
       return this.#browser.fetch(request);
     }
     const fresh = this.#renew(request).then(
-      // A proxy answers so when the server behind it is down.
-      ({ response }) => (response.status >= 500 ? kept : response),
+      ({ response }) => (this.#isInTheWay(response) ? kept : response),
       () => kept,
     );
     // One that comes too late is still kept for the next time.
@@ -112,7 +127,7 @@ export class AppShell {
     }
     const answer = response.clone();
     const page = response.clone();
-    const files = AppShell.#filesOf(response, await response.text());
+    const files = this.#filesOf(response, await response.text());
     if (files !== null) {
       await this.#keep(page, files);
     }
@@ -126,11 +141,11 @@ export class AppShell {
   async #keep(page: Response, files: readonly string[]): Promise<void> {
     await this.#browser.locks.request(AppShell.#cache, async () => {
       const cache = await this.#browser.caches.open(AppShell.#cache);
-      const before = await cache.match("/");
+      const before = await cache.match(this.#page);
       const earlier =
         before === undefined
           ? null
-          : AppShell.#filesOf(before, await before.text());
+          : this.#filesOf(before, await before.text());
       await Promise.all(
         files.map(async (path) => {
           if ((await cache.match(path)) === undefined) {
@@ -138,8 +153,8 @@ export class AppShell {
           }
         }),
       );
-      await cache.put("/", page);
-      const needed = new Set(["/", ...files, ...(earlier ?? [])]);
+      await cache.put(this.#page, page);
+      const needed = new Set([this.#page, ...files, ...(earlier ?? [])]);
       const old = (await cache.keys()).filter(
         ({ url }) => !needed.has(new URL(url).pathname),
       );

@@ -11,6 +11,7 @@ import {
   type ReactElement,
 } from "react";
 
+import { FullPage } from "../shared/full-page.ts";
 import type { SessionUser } from "../sync/index.ts";
 import {
   AddPlaces,
@@ -245,6 +246,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       }
     },
     signout: signOut,
+    page: () => {
+      FullPage.toggle();
+    },
   };
 
   return (

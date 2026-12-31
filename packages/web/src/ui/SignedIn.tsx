@@ -21,6 +21,7 @@ import {
 } from "../sync/index.ts";
 import { AccountServices } from "./account-services.ts";
 import { SessionEnd } from "./session-end.ts";
+import { ToHomeAssistant } from "./ToHomeAssistant.tsx";
 import { WorkspaceScreen } from "./WorkspaceScreen.tsx";
 import { EngineContext, useSyncStatus } from "./WorkspaceStore.tsx";
 
@@ -149,9 +150,12 @@ export function SignedIn(props: {
     <EngineContext.Provider value={engine}>
       <SignedOutWatcher onRefused={refused} />
       {isInDoubt ? (
-        <p className="splash" role="status">
-          Asking Home Assistant who is signed in…
-        </p>
+        <main className="auth">
+          <div className="auth-card">
+            <p role="status">Asking Home Assistant who is signed in…</p>
+            <ToHomeAssistant />
+          </div>
+        </main>
       ) : null}
       {/* Kept as it is, unfinished words included, for when it is still the same person. */}
       <div className="workspace" hidden={isInDoubt}>

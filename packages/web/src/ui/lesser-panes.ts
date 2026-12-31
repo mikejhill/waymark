@@ -2,6 +2,7 @@
 
 import "./lesser-panes.css";
 
+export { AuthScreen } from "./AuthScreen.tsx";
 export { ChangesPane } from "./ChangesPane.tsx";
 export { CodeScreen } from "./CodeScreen.tsx";
 export { Comments } from "./Comments.tsx";

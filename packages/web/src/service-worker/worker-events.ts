@@ -8,15 +8,18 @@ export class WorkerEvents {
   readonly #scope: ServiceWorkerGlobalScope;
   readonly #shell: AppShell;
   readonly #messages: PushedMessages;
+  readonly #root: string;
 
   constructor(
     scope: ServiceWorkerGlobalScope,
     shell: AppShell,
     messages: PushedMessages,
+    root = "",
   ) {
     this.#scope = scope;
     this.#shell = shell;
     this.#messages = messages;
+    this.#root = root;
   }
 
   /** Listen from now on. */
@@ -54,14 +57,14 @@ export class WorkerEvents {
     if (request.method !== "GET" || origin !== this.#scope.location.origin) {
       return;
     }
-    // Every page of the app is at "/"; other addresses, such as a calendar feed, are not pages.
-    if (request.mode === "navigate" && pathname === "/") {
+    // Every page of the app is at its root; other addresses, such as a calendar feed, are not pages.
+    if (request.mode === "navigate" && pathname === `${this.#root}/`) {
       event.respondWith(
         this.#shell.page(request, (work) => {
           event.waitUntil(work);
         }),
       );
-    } else if (pathname.startsWith("/assets/")) {
+    } else if (pathname.startsWith(`${this.#root}/assets/`)) {
       event.respondWith(this.#shell.asset(request));
     }
   }
