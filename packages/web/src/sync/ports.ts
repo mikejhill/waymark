@@ -87,6 +87,8 @@ export interface NewToken {
   readonly secret: string;
   /** The fingerprint of the certificate Waymark made for itself, or null when it made none. */
   readonly fingerprint: string | null;
+  /** The names that the owner's own certificate for the API is for; none for one Waymark made. */
+  readonly names: readonly string[];
 }
 
 /** A token another program uses, without its secret. */

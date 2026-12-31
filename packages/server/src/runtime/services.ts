@@ -9,7 +9,7 @@ import { BackupService } from "../backups/index.ts";
 import { FeedService } from "../feed/index.ts";
 import { DiskBlobs, FileService } from "../files/index.ts";
 import { HistoryService } from "../history/index.ts";
-import { WaymarkApp, type App } from "../http/index.ts";
+import { WaymarkApp, type ApiCertificate, type App } from "../http/index.ts";
 import { ImapMailbox, InboundService } from "../inbound/index.ts";
 import { MailService, SmtpSender } from "../mail/index.ts";
 import { PeopleService } from "../people/index.ts";
@@ -147,7 +147,7 @@ export class Services {
       // Not with a certificate of its own making, which would bind every other site on the same host
       // to HTTPS; and behind a proxy, that is for the proxy to say.
       strictTransport: this.#config.tls?.kind === "files",
-      apiFingerprint: () => this.#apiFingerprint(),
+      apiCertificate: () => this.#apiCertificate(),
       version,
     });
   }
@@ -162,12 +162,14 @@ export class Services {
     });
   }
 
-  /** The fingerprint of the certificate Waymark made for the API, or null when it made none. */
-  #apiFingerprint(): string | null {
+  /** What a program needs to know about the API's certificate. */
+  #apiCertificate(): ApiCertificate {
     const tls = this.#config.api?.tls ?? this.#config.tls;
-    return tls === null
-      ? null
-      : new TlsFiles(tls, this.#clock).madeFingerprint();
+    if (tls === null) {
+      return { fingerprint: null, names: [] };
+    }
+    const files = new TlsFiles(tls, this.#clock);
+    return { fingerprint: files.madeFingerprint(), names: files.ownNames() };
   }
 
   /** Push notifications, with an address that push services can reach someone at. */

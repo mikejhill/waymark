@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { CanceledError } from "./ConfirmPassword.tsx";
+import { useController } from "./Controller.tsx";
 
 /** A list kept on the server. */
 export interface ServerList<T> {
@@ -96,6 +97,46 @@ export function SecretField(props: {
         />
       </label>
       <p className="hint">{props.hint}</p>
+    </div>
+  );
+}
+
+/** One command to run elsewhere, whole at any width, with a button that copies it. */
+export function CommandField(props: {
+  readonly label: string;
+  readonly command: string;
+  readonly hint: string;
+}): ReactElement {
+  const { label, command, hint } = props;
+  const { notify } = useController();
+  const copy = (): void => {
+    const refused = (): void => {
+      notify("The browser did not allow copying. Select the command instead.");
+    };
+    // Browsers offer the clipboard only over HTTPS or on localhost.
+    if (!("clipboard" in navigator)) {
+      refused();
+      return;
+    }
+    navigator.clipboard.writeText(command).then(() => {
+      notify("Copied the command");
+    }, refused);
+  };
+  return (
+    <div className="command" role="group" aria-label={label}>
+      <div className="command-heading">
+        <span>{label}</span>
+        <button
+          type="button"
+          className="small"
+          aria-label={`Copy ${label}`}
+          onClick={copy}
+        >
+          Copy
+        </button>
+      </div>
+      <code>{command}</code>
+      <p className="hint">{hint}</p>
     </div>
   );
 }

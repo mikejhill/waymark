@@ -70,7 +70,7 @@ import { SessionCookies } from "./session-cookies.ts";
 import { SessionRoutes } from "./session-routes.ts";
 import { SharingRoutes } from "./sharing-routes.ts";
 import { SyncRoutes } from "./sync-routes.ts";
-import { TokenRoutes } from "./token-routes.ts";
+import { TokenRoutes, type ApiCertificate } from "./token-routes.ts";
 import { WebRoutes } from "./web-routes.ts";
 import { WebhookRoutes } from "./webhook-routes.ts";
 
@@ -100,8 +100,8 @@ export interface AppDependencies {
   readonly strictTransport: boolean;
   /** Whether requests come through a proxy that says where they are from. */
   readonly behindProxy: boolean;
-  /** The fingerprint of the certificate Waymark made for the API, or null when it made none. */
-  readonly apiFingerprint: () => string | null;
+  /** What a program needs to know about the API's certificate. */
+  readonly apiCertificate: () => ApiCertificate;
   readonly version: string;
 }
 
@@ -283,7 +283,7 @@ export class WaymarkApp {
     new TokenRoutes({
       app: this.#app,
       tokens: this.#deps.tokens,
-      fingerprint: this.#deps.apiFingerprint,
+      certificate: this.#deps.apiCertificate,
       auth: this.#deps.auth,
     }).add();
     new WebhookRoutes({

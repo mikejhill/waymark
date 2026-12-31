@@ -115,6 +115,13 @@ describe("configuration", () => {
         names: ["ha.local"],
       },
     });
+    const cert = { WAYMARK_API_PORT: "8443", WAYMARK_API_TLS_CERT: "a.crt" };
+    expect(read({ ...cert, WAYMARK_API_TLS_KEY: "a.key" })?.tls).toStrictEqual({
+      kind: "files",
+      cert: path.resolve("/srv", "a.crt"),
+      key: path.resolve("/srv", "a.key"),
+    });
+    expect(() => read(cert)).toThrow("must be set together");
     expect(() => read({ WAYMARK_API_PORT: "8080" })).toThrow("another port");
     expect(() => read({ WAYMARK_API_PORT: "http" })).toThrow(
       "WAYMARK_API_PORT must be a port number",

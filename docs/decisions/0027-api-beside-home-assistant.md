@@ -17,7 +17,9 @@ in the house. The programs should be able to do what Waymark's tokens allow, and
 - **The number is 29296** inside the app, and proposed for the network. Ports such as 8443 are common, and
   Home Assistant runs other apps beside this one.
 - **HTTPS always**, with the certificate Waymark makes. Its fingerprint is shown beside each
-  new token, over a connection that is trusted already.
+  new token, over a connection that is trusted already. A person can choose a certificate from Home
+  Assistant's `ssl` folder instead (added the same day), so that programs trust it without a question.
+  Waymark copies it at each start, before it gives up root, and falls back to its own if it cannot serve.
 - **The same tokens as everywhere**: for one person, to read or to change, with an end.
 - **The contract is enforced.** CI compares `openapi.json` with that of the last release and
   refuses what would break programs. Each release has the document attached, and the command line
