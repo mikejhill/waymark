@@ -1,0 +1,30 @@
+name: Tell the client of a release
+
+# The command line client, codapact-waymark, is generated from the API contract attached to each
+# release. This asks it to compare that contract with its own. The last job of release.yml starts
+# it on main, because only main may use the release App's key, and a release runs on a tag.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tell:
+    name: Start the client's comparison
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: main # holds the release App's key
+    steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: mikejhill
+          repositories: codapact-waymark
+          permission-contents: write # what sending an event to a repository needs
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh api repos/mikejhill/codapact-waymark/dispatches -f event_type=waymark-release

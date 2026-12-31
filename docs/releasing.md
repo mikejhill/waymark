@@ -13,8 +13,8 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
    for Intel and ARM processors, starts each and checks it reports the tagged version, and pushes them to
    `ghcr.io/mikejhill/waymark` as `X.Y.Z` and `latest` with a provenance attestation,
    attaches the API contract, `openapi.json`, and publishes the release.
-4. Within an hour, [codapact-waymark](https://github.com/mikejhill/codapact-waymark) looks at the
-   contract of the latest release. If the API changed, it generates the command line client and its
+4. The release then has [codapact-waymark](https://github.com/mikejhill/codapact-waymark) look at its
+   contract, which that repository also does once a day by itself. If the API changed, it generates the command line client and its
    agent skill again, tests them against that release's image, and publishes them.
 
 The release pull request passes the same required checks as any other, so it can be
