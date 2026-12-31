@@ -43,7 +43,10 @@ export class PasswordGuesses {
     const before = this.#store.users.find(by);
     const right = await this.#passwords.verify(
       password,
-      before?.passwordHash ?? null,
+      // An account without a password takes as long as any other, and is as closed.
+      before === null || before.passwordHash === ""
+        ? null
+        : before.passwordHash,
     );
     if (before === null || !right) {
       return null;

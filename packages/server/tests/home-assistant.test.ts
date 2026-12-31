@@ -43,7 +43,7 @@ class Home {
     method: string,
     url: string,
     headers: Record<string, string> = {},
-    from: string = PROXY,
+    { from = PROXY, body = {} }: { from?: string; body?: unknown } = {},
   ): Promise<Response> {
     return this.server.app.request(
       url,
@@ -55,7 +55,7 @@ class Home {
           "x-ingress-path": INGRESS,
           ...headers,
         },
-        ...(method === "GET" ? {} : { body: "{}" }),
+        ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
       },
       { incoming: { socket: { remoteAddress: from } } },
     );
@@ -184,11 +184,97 @@ describe("people whom Home Assistant signs in", () => {
   });
 });
 
+describe("people added before they open Waymark in Home Assistant", () => {
+  /** A home whose owner can ask for things about people. */
+  class Household extends Home {
+    #cookie = "";
+
+    /** Ask as the owner, who comes in first. */
+    async asOwner(route: string, body: unknown): Promise<Response> {
+      if (this.#cookie === "") {
+        this.#cookie = (await this.open("a1", "Mika")).cookie;
+      }
+      return this.ask(
+        "POST",
+        `/api/people/${route}`,
+        { ...Home.person("a1", "Mika"), cookie: this.#cookie },
+        { body },
+      );
+    }
+
+    /** Add someone; gives their id. */
+    async add(name: string): Promise<string> {
+      const answer = await this.asOwner("add", { name });
+      return (await Harness.json<{ person: { id: string } }>(answer)).person.id;
+    }
+  }
+
+  it("get the account that waits for their name, once", async () => {
+    const home = new Household();
+    const noor = await home.add("Noor");
+    expect((await home.open("b2", " noor ")).user.id).toBe(noor);
+    expect((await home.open("b2", "Renamed")).user).toMatchObject({
+      id: noor,
+      name: "Noor",
+      owner: false,
+    });
+    // Someone else with that name is someone else.
+    expect((await home.open("c3", "Noor")).user.name).toBe("Noor 2");
+    expect(home.server.store.users.all().map((u) => u.waiting)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("match by the name people see, in any alphabet, and not by a login", async () => {
+    const home = new Household();
+    const id = await home.add("Élodie");
+    const login = await home.ask("GET", "/api/session", {
+      "x-remote-user-id": "c3",
+      "x-remote-user-name": Buffer.from("Élodie").toString("latin1"),
+    });
+    expect((await Harness.json<Session>(login)).user.id).not.toBe(id);
+    const shown = Buffer.from("élodie").toString("latin1");
+    expect((await home.open("b2", shown)).user.id).toBe(id);
+  });
+
+  it("are gone by their user ID when the owner gives it, whatever their name", async () => {
+    const home = new Household();
+    const id = await home.add("Noor");
+    const tied = await home.asOwner("home-assistant", {
+      id,
+      homeAssistantId: " b2 ",
+    });
+    expect(tied.status).toBe(200);
+    expect((await home.open("c3", "Noor")).user.id).not.toBe(id);
+    expect((await home.open("b2", "Eleonora")).user.id).toBe(id);
+  });
+
+  it("can have that ID corrected, but not to one that has an account", async () => {
+    const home = new Household();
+    const id = await home.add("Noor");
+    const tie = async (homeAssistantId: string, who = id): Promise<Response> =>
+      home.asOwner("home-assistant", { id: who, homeAssistantId });
+    expect((await tie("wrong")).status).toBe(200);
+    expect((await tie("b2")).status).toBe(200);
+    expect((await tie("b2")).status).toBe(200);
+    expect((await tie("no spaces")).status).toBe(400);
+    expect((await tie("b2", "nobody")).status).toBe(404);
+    const taken = await tie("a1");
+    expect(taken.status).toBe(409);
+    expect(await taken.text()).toContain("is Mika here");
+    expect((await home.open("wrong", "Guest")).user.id).not.toBe(id);
+    expect((await home.open("b2", "Eleonora")).user.id).toBe(id);
+    expect((await tie("d4")).status).toBe(409);
+  });
+});
+
 describe("the way in through Home Assistant", () => {
   it("is the only one, but for the health check", async () => {
     const home = new Home();
     const from = async (url: string, address: string): Promise<number> =>
-      (await home.ask("GET", url, Home.person("a1"), address)).status;
+      (await home.ask("GET", url, Home.person("a1"), { from: address })).status;
     expect(await from("/api/session", "172.30.33.5")).toBe(403);
     expect(await from("/api/v1/openapi.json", "172.30.33.5")).toBe(403);
     expect(await from("/api/session", "127.0.0.1")).toBe(403);
@@ -212,6 +298,7 @@ describe("the way in through Home Assistant", () => {
   it.each([
     "/api/setup",
     "/api/join",
+    "/api/join/check",
     "/api/sign-in",
     "/api/sign-in/code",
     "/api/sign-out",
