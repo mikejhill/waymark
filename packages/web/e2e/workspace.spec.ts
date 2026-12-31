@@ -7269,8 +7269,10 @@ test("UX-181 the phone app's small window is quick add alone, and says when it c
       },
     });
   });
-  const heard = async (): Promise<unknown> =>
-    page.evaluate((): unknown => Reflect.get(window, "heard"));
+  const heard = async (): Promise<readonly string[]> =>
+    page.evaluate(() =>
+      [Reflect.get(window, "heard")].flat().map((said) => String(said)),
+    );
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto("/?quick-add=alone");
   const line = page.getByRole("textbox", { name: "New Task" });
@@ -7280,7 +7282,11 @@ test("UX-181 the phone app's small window is quick add alone, and says when it c
   await line.fill("Wind the sundial tomorrow p1");
   await page.getByRole("button", { name: "Add Task" }).click();
   await expect(line).toHaveCount(0);
-  await expect.poll(heard).toEqual(["ready", "added", "closed", "sent"]);
+  const steps = async (): Promise<readonly string[]> =>
+    (await heard()).filter((said) => /^\w+$/.test(said));
+  await expect.poll(steps).toEqual(["ready", "added", "closed", "sent"]);
+  // Nothing of the page covers what is behind the window.
+  expect(await heard()).toContain('{"background":"rgba(0, 0, 0, 0)"}');
 
   await page.goto("/#/inbox");
   await expect(

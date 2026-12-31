@@ -6,6 +6,8 @@ import { JsonText } from "./json-text.ts";
 export type PhoneAppNews =
   /** The page listens from now on; in the small window, the line can be typed in. */
   | "ready"
+  /** The page listens no more, as nobody is signed in on it: the app reminds by itself. */
+  | "away"
   /** A task was added in the small window. */
   | "added"
   /** The small window is done with, and can go. */
@@ -83,6 +85,7 @@ export class PhoneApp {
     PhoneApp.tell("ready");
     return () => {
       line.onmessage = null;
+      PhoneApp.tell("away");
     };
   }
 }

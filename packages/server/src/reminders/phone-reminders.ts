@@ -57,7 +57,12 @@ export type Answer =
   | { readonly action: "read" }
   | { readonly action: "complete"; readonly completions: number }
   | { readonly action: "snooze"; readonly until: Date }
-  | { readonly action: "snooze"; readonly phrase: string };
+  | {
+      readonly action: "snooze";
+      readonly phrase: string;
+      /** When it was written, as it can arrive much later, and more than once; null for now. */
+      readonly at: Date | null;
+    };
 
 /** Says what a phone should notify of, and takes the answers. */
 export class PhoneReminders {
@@ -83,9 +88,9 @@ export class PhoneReminders {
   list(userId: string, hours: number): PhoneNotices {
     // A phone asks the moment its alarm goes off. What came due since the last check is no longer to
     // come, and would be missing from the answer.
-    this.#reminders.checkFor(userId);
-    const state = this.#workspace.state(userId);
     const now = this.#clock.now().getTime();
+    this.#reminders.checkFor(userId, now);
+    const state = this.#workspace.state(userId);
     const until = now + hours * PhoneReminders.#msPerHour;
     const waiting = [...state.notification.values()].filter(
       (notification) =>
@@ -106,7 +111,7 @@ export class PhoneReminders {
    * @throws HttpError when there is no such notification, or yet, or the time is not one to come.
    */
   answer(userId: string, id: string, answer: Answer): void {
-    this.#reminders.checkFor(userId);
+    this.#reminders.checkFor(userId, this.#clock.now().getTime());
     try {
       this.#workspace.act(userId, (state) => {
         const notification = state.notification.get(id);
@@ -130,22 +135,7 @@ export class PhoneReminders {
     answer: Answer,
   ): Command[] {
     if (answer.action === "snooze") {
-      const until =
-        "until" in answer
-          ? answer.until
-          : new Snoozing(context.state).until(context.now, answer.phrase);
-      if (until === null) {
-        throw new HttpError(
-          400,
-          "badRequest",
-          "Write a time to come, such as 2h or tomorrow 9am",
-        );
-      }
-      return [
-        PhoneReminders.#change(context, notification, {
-          snoozedUntil: until.toISOString(),
-        }),
-      ];
+      return PhoneReminders.#snooze(context, notification, answer);
     }
     const read =
       notification.readAt === null
@@ -164,11 +154,54 @@ export class PhoneReminders {
       : read;
   }
 
+  /** The change that puts a notification off. */
+  static #snooze(
+    context: ActionContext,
+    notification: Notification,
+    answer: Extract<Answer, { action: "snooze" }>,
+  ): Command[] {
+    const until =
+      "until" in answer
+        ? answer.until
+        : new Snoozing(context.state).until(
+            PhoneReminders.#earlier(answer.at, context.now),
+            answer.phrase,
+          );
+    if (until === null) {
+      throw new HttpError(
+        400,
+        "badRequest",
+        "Write a time to come, such as 2h or tomorrow 9am",
+      );
+    }
+    const at = until.toISOString();
+    if (until > context.now) {
+      return [
+        PhoneReminders.#change(context, notification, { snoozedUntil: at }),
+      ];
+    }
+    // The answer is late, and that time is over. An answer sent again finds that it came back already.
+    return Date.parse(notification.at) >= until.getTime()
+      ? []
+      : [
+          PhoneReminders.#change(context, notification, {
+            at,
+            readAt: null,
+            snoozedUntil: null,
+          }),
+        ];
+  }
+
+  /** When something was written: not later than now, whatever the phone's clock says. */
+  static #earlier(at: Date | null, now: Date): Date {
+    return at !== null && at < now ? at : now;
+  }
+
   /** A change to a notification. */
   static #change(
     context: ActionContext,
     { id }: Notification,
-    changes: { readonly readAt?: string; readonly snoozedUntil?: string },
+    changes: Partial<Pick<Notification, "at" | "readAt" | "snoozedUntil">>,
   ): Command {
     return new EntityActions(context).update({
       kind: "notification",

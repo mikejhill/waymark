@@ -41,6 +41,7 @@ describe("PhoneApp", () => {
     expect(open.mock.calls).toStrictEqual([["t1"]]);
     stop();
     expect(line.onmessage).toBeNull();
+    expect(line.heard).toStrictEqual(["ready", "away"]);
   });
 
   it("has the app save files, where there is one", () => {

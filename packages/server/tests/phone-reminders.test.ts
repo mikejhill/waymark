@@ -2,7 +2,7 @@
 
 import { TaskLineParser, type Notification, type Task } from "@waymark/core";
 import { WorkspaceStates, type Command } from "@waymark/sync";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PhoneNotice, PhoneNotices } from "../src/reminders/index.ts";
 import { Harness, Ids } from "./harness.ts";
@@ -166,6 +166,10 @@ class Phone {
 }
 
 describe("what a phone sets alarms for", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("needs a signed-in user", async () => {
     const h = Harness.open();
     expect((await h.send("GET", "/api/notifications")).status).toBe(401);
@@ -204,7 +208,33 @@ describe("what a phone sets alarms for", () => {
     phone.h.clock.advance(5 * HOUR);
     const { waiting } = await phone.list();
     expect(waiting).toHaveLength(1);
-    expect(waiting.map(({ id }) => id)).toStrictEqual(coming.map(({ id }) => id));
+    expect(waiting.map(({ id }) => id)).toStrictEqual(
+      coming.map(({ id }) => id),
+    );
+  });
+
+  it("does not lose what comes due while it is asked", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom 9am !0m");
+    phone.h.clock.advance(5 * HOUR - 2);
+    const now = phone.h.clock.now.bind(phone.h.clock);
+    vi.spyOn(phone.h.clock, "now").mockImplementation(() => {
+      phone.h.clock.advance(1);
+      return now();
+    });
+    const { waiting, coming } = await phone.list();
+    expect([...waiting, ...coming]).toHaveLength(1);
+  });
+
+  it("does not lose what could not be saved at first", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom 9am !0m");
+    phone.h.clock.advance(5 * HOUR);
+    vi.spyOn(phone.h.workspace, "apply").mockImplementationOnce(() => {
+      throw new Error("Disk full");
+    });
+    expect(() => phone.h.reminders.check()).toThrow("Disk full");
+    expect((await phone.list()).waiting).toHaveLength(1);
   });
 
   it("has the daily plan of each day, with what is due then", async () => {
@@ -237,6 +267,48 @@ describe("what a phone sets alarms for", () => {
       waiting: [],
       coming: [{ id, at: "2026-12-17T16:00:00.000Z" }],
     });
+  });
+
+  it("counts a snooze from when it was written, however often and late it arrives", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom today at 9am");
+    phone.wait(5 * HOUR);
+    const { id } = await phone.waiting();
+    const written = phone.h.clock.now().toISOString();
+    const answer = { action: "snooze", phrase: "2h", at: written };
+    await phone.answer(id, answer);
+    phone.wait(HOUR);
+    await phone.answer(id, answer);
+    const at = "2026-12-17T16:00:00.000Z";
+    expect((await phone.list()).coming).toMatchObject([{ id, at }]);
+    // Even when it is over by then.
+    phone.wait(2 * HOUR);
+    await phone.answer(id, answer);
+    expect((await phone.list()).waiting).toMatchObject([{ id, at }]);
+  });
+
+  it("brings back at once what was to come back before the answer arrived", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom today at 9am");
+    phone.wait(5 * HOUR);
+    const { id } = await phone.waiting();
+    const until = new Date(phone.h.clock.now().getTime() + 10 * MINUTE);
+    phone.wait(HOUR);
+    await phone.answer(id, { action: "snooze", until: until.toISOString() });
+    const at = "2026-12-17T14:10:00.000Z";
+    expect((await phone.list()).waiting).toMatchObject([{ id, at }]);
+  });
+
+  it("does not let a phone's clock that is fast put a snooze off further", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom today at 9am");
+    phone.wait(5 * HOUR);
+    const { id } = await phone.waiting();
+    const at = new Date(phone.h.clock.now().getTime() + HOUR).toISOString();
+    await phone.answer(id, { action: "snooze", phrase: "2h", at });
+    expect((await phone.list()).coming).toMatchObject([
+      { at: "2026-12-17T16:00:00.000Z" },
+    ]);
   });
 
   it("leaves out what is a day old, and reminders of what is done", async () => {

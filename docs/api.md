@@ -117,7 +117,8 @@ The `action` is one of these:
 - `complete`, with the `completions` that came with the reminder, completes the task. If it was
   completed since, nothing happens, so an answer can be sent twice.
 - `snooze`, with `until` as an instant or a `phrase` such as `10m` or `tomorrow 9am`, brings the
-  reminder back then. A phrase that is no time to come is refused.
+  reminder back then. A phrase counts from the moment in `at`, if there is one, so an answer
+  that arrives late means the same. A phrase that is no time to come is refused.
 
 Changing requests need the header `X-Waymark-Client: web`, as the web app sends it.
 

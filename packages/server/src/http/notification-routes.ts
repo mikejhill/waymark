@@ -59,7 +59,13 @@ export class NotificationRoutes {
       case "snooze":
         return Requests.hasField(body, "until")
           ? { action, until: Requests.instantField(body, "until") }
-          : { action, phrase: Requests.stringField(body, "phrase") };
+          : {
+              action,
+              phrase: Requests.stringField(body, "phrase"),
+              at: Requests.hasField(body, "at")
+                ? Requests.instantField(body, "at")
+                : null,
+            };
       default:
         throw new HttpError(
           400,

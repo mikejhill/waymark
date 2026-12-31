@@ -73,9 +73,9 @@ export class ReminderService {
     return total;
   }
 
-  /** Notify one user of what came due since the last check, without waiting for the next one. */
-  checkFor(userId: string): void {
-    this.#checkUser(userId, this.#clock.now().getTime());
+  /** Notify one user of what came due up to now, without waiting for the next check. */
+  checkFor(userId: string, now: number): void {
+    this.#checkUser(userId, now);
   }
 
   /** Notify one user, and remember the time so a reminder is never looked at twice. */
@@ -83,11 +83,12 @@ export class ReminderService {
     const saved = this.#store.users.remindersCheckedAt(userId);
     const last =
       this.#checked.get(userId) ?? (saved === null ? null : Date.parse(saved));
-    this.#checked.set(userId, now);
     const commands = last === null ? [] : this.#commands(userId, last, now);
     if (commands.length > 0) {
       this.#workspace.apply(userId, commands);
     }
+    // Only now: what could not be saved is looked at again.
+    this.#checked.set(userId, now);
     const stale =
       saved === null || now - Date.parse(saved) >= ReminderService.#saveEveryMs;
     if (commands.length > 0 || stale) {
