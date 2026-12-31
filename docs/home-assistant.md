@@ -45,6 +45,13 @@ Waymark can also have the whole browser tab, with nothing of Home Assistant arou
 - In Home Assistant's Android app, **Open full page** opens the phone's browser. Sign in there once,
   with **Keep me logged in**. On an iPhone, open Home Assistant in the browser yourself.
 
+### Use the Android App
+
+The [Waymark app](../android/README.md) for Android opens the full page by itself, and shows reminders as the
+phone's own notifications. Give it the address where you open Home Assistant from anywhere, such as
+Nabu Casa's, and sign in with **Keep me logged in**: the app needs that to hear of reminders while it is
+closed. It replaces installing the page from the browser, and the automation below.
+
 ### Install It as an App
 
 Open the full page in the phone's or computer's browser, at an `https://` address such as Nabu Casa's,
@@ -69,6 +76,8 @@ Home Assistant, their account in Waymark stays until you remove it in Settings u
 whom you remove only from Waymark gets a new, empty account the next time they open it.
 
 ## Reminders on Your Phone
+
+On Android, the [Waymark app](#use-the-android-app) shows reminders without any setup here.
 
 Browser notifications do not work inside Home Assistant, but its own app can show Waymark's reminders:
 
@@ -135,7 +144,7 @@ Waymark's own [daily backups](data.md) are inside the app's data, and so in thos
 | Password, two-step sign-in, and signed-in devices | Home Assistant's, in your profile there                              |
 | Invites                                           | Not needed: every user of Home Assistant can open Waymark            |
 | Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back |
-| An app of its own on a phone                      | Installed from the full page, in the browser                         |
+| An app of its own on a phone                      | The Android app, or installed from the full page, in the browser     |
 | API                                               | At a port of its own, closed until you open it                       |
 | Calendar links                                    | Left out: calendar apps cannot sign in to Home Assistant             |
 

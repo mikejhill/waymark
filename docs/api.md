@@ -98,6 +98,27 @@ An error has a status and a body that says what to do:
 | 403    | The token can only read.                                               |
 | 404    | There is nothing with that id that you can see, or it is in the trash. |
 
+## Notifications on a Phone
+
+The [Android app](../android/README.md) shows reminders with these, outside `/api/v1`. They work with the
+session of someone who is signed in, not with a token, and are not in the OpenAPI document: they can
+change with any release.
+
+| Request                               | What it does                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| `GET /api/notifications?hours=48`     | Reminders that wait for an answer, and those of the next hours, up to 336 |
+| `POST /api/notifications/{id}/answer` | Answers one, with an `action`                                             |
+
+The `action` is one of these:
+
+- `read` puts the reminder away.
+- `complete`, with the `completions` that came with the reminder, completes the task. If it was
+  completed since, nothing happens, so an answer can be sent twice.
+- `snooze`, with `until` as an instant or a `phrase` such as `10m` or `tomorrow 9am`, brings the
+  reminder back then. A phrase that is no time to come is refused.
+
+Changing requests need the header `X-Waymark-Client: web`, as the web app sends it.
+
 ## What to Expect
 
 - A token acts as the person who made it, and reaches only what they can see and change. It
