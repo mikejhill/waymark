@@ -30,6 +30,7 @@
     "test:load": "pnpm --filter @waymark/server run test:load",
     "dev:check": "node scripts/check-dev.ts",
     "e2e": "pnpm --filter @waymark/web run e2e",
+    "e2e:android": "node scripts/android-e2e.ts",
     "mutation": "pnpm --filter @waymark/core --filter @waymark/sync --workspace-concurrency 1 run mutation && node scripts/mutation-score.ts",
     "fix": "pnpm run format && pnpm run lint:fix",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run boundaries && pnpm run unused && pnpm run test && pnpm run build"
