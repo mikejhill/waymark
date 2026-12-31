@@ -106,6 +106,8 @@ describe("the certificate", () => {
     const cert = path.join(dir, "own.crt");
     const own = new TlsFiles({ kind: "files", cert, key: "own.key" }, clock);
     expect(own.ownNames()).toStrictEqual([]);
+    writeFileSync(cert, pair.cert.slice(0, 200));
+    expect(own.ownNames()).toStrictEqual([]);
     writeFileSync(cert, pair.cert);
     expect(own.ownNames()).toStrictEqual(
       expect.arrayContaining(["home.example.com", "*.example.org"]),

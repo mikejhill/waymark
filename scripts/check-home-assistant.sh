@@ -102,8 +102,9 @@ outside=$(docker exec "$name" stat --format %U /etc/passwd)
 
 names=$(api_names)
 [[ "$names" == DNS:home.example.com ]] || fail "The API does not have the chosen certificate, but one for: $names"
-# One that cannot serve must not keep people from their tasks.
-docker run --rm --user root --volume "$ssl:/ssl" --entrypoint sh "$image" -c 'echo broken > /ssl/privkey.pem'
+# One that cannot serve, here with a chain cut short, must not keep people from their tasks.
+docker run --rm --user root --volume "$ssl:/ssl" --entrypoint sh "$image" -c '
+  head -n 3 /ssl/fullchain.pem > /tmp/part && cat /tmp/part >> /ssl/fullchain.pem'
 docker restart "$name" > /dev/null
 wait_until_healthy
 names=$(api_names)

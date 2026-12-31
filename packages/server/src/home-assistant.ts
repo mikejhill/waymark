@@ -1,19 +1,22 @@
 /** @file Starts the server as a Home Assistant app: takes the app's options, and gives up root. */
 
+import { X509Certificate } from "node:crypto";
 import {
   chownSync,
   lchownSync,
-  mkdtempSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createSecureContext } from "node:tls";
 
 import { SystemClock } from "./shared/clock.ts";
 import { Logger } from "./shared/logger.ts";
-import { TlsFiles } from "./tls/index.ts";
+import { TlsError, TlsFiles } from "./tls/index.ts";
 
 /** Where a certificate and its key are. */
 interface CertificateFiles {
@@ -58,13 +61,16 @@ class HomeAssistantStart {
   static #copyCertificate(
     options: ReadonlyMap<string, unknown>,
   ): CertificateFiles | null {
+    // One is left from before when the same container starts again.
+    const dir = path.join(tmpdir(), "waymark-api-tls");
+    rmSync(dir, { recursive: true, force: true });
     const cert = HomeAssistantStart.#fileName(options, "certfile");
     const key = HomeAssistantStart.#fileName(options, "keyfile");
     if (cert === "" && key === "") {
       return null;
     }
     try {
-      const dir = mkdtempSync(path.join(tmpdir(), "api-tls-"));
+      mkdirSync(dir, { mode: 0o700 });
       const files = {
         cert: path.join(dir, "cert"),
         key: path.join(dir, "key"),
@@ -100,7 +106,16 @@ class HomeAssistantStart {
     env: NodeJS.ProcessEnv,
   ): void {
     try {
-      new TlsFiles({ kind: "files", cert, key }, new SystemClock()).load();
+      const clock = new SystemClock();
+      const pair = new TlsFiles({ kind: "files", cert, key }, clock).load();
+      // Reads the whole chain, as the listener does.
+      createSecureContext({ cert: pair.cert, key: pair.key });
+      const { validToDate } = new X509Certificate(pair.cert);
+      if (validToDate <= clock.now()) {
+        throw new TlsError(
+          `The certificate ended ${validToDate.toISOString()}`,
+        );
+      }
       env["WAYMARK_API_TLS_CERT"] = cert;
       env["WAYMARK_API_TLS_KEY"] = key;
     } catch (error) {
