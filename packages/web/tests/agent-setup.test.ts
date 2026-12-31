@@ -31,7 +31,7 @@ describe("where programs find the API", () => {
     (origin, host) => {
       expect(
         AgentSetup.address(Places.at(origin, { inHomeAssistant: true })),
-      ).toBe(`https://${host}:8443/api/v1`);
+      ).toBe(`https://${host}:29296/api/v1`);
     },
   );
 });

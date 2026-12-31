@@ -14,6 +14,8 @@ in the house. The programs should be able to do what Waymark's tokens allow, and
   with only those routes, so the headers that say who is signed in to Home Assistant mean nothing there.
 - **Closed until a person opens it.** Home Assistant publishes it once it has a number on the
   app's Configuration page. That one field is the switch.
+- **The number is 29296** inside the app, and proposed for the network. Ports such as 8443 are common, and
+  Home Assistant runs other apps beside this one.
 - **HTTPS always**, with the certificate Waymark makes. Its fingerprint is shown beside each
   new token, over a connection that is trusted already.
 - **The same tokens as everywhere**: for one person, to read or to change, with an end.
