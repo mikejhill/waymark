@@ -137,8 +137,9 @@ export class AssistService {
         text: words,
         schema: SpokenTasks.schema,
       });
-      const tasks = SpokenTasks.read(answer, projects, labels);
-      return tasks === null
+      const tasks = SpokenTasks.read(answer, projects, labels) ?? [];
+      // Something was said, even if the model found nothing to do in it.
+      return tasks.length === 0
         ? SpokenTasks.plain(words)
         : { tasks, tidied: true };
     } catch (error: unknown) {
@@ -152,12 +153,7 @@ export class AssistService {
 
   /** The ids of the open tasks that mean something like a text, the closest first. */
   async find(userId: string, text: string): Promise<string[]> {
-    const { provider, choices } = this.#open(userId, "meaning");
-    const embedder: Embedder = {
-      name: `${provider.address} ${choices.meaningModel}`,
-      embed: async (texts) =>
-        this.#models.embed(provider, choices.meaningModel, texts),
-    };
+    const embedder = this.#embedder(userId);
     const reading = this.#meanings.update(userId, embedder);
     const patience = new AbortController();
     await Promise.race([
@@ -178,6 +174,38 @@ export class AssistService {
       text.slice(0, AssistService.#maxText),
       embedder,
     );
+  }
+
+  /** What reads texts for an account, for as long as its settings stay as they are. */
+  #embedder(userId: string): Embedder {
+    const { provider, choices } = this.#open(userId, "meaning");
+    const settingsNow = (): string =>
+      JSON.stringify(this.#store.assists.get(userId));
+    const settings = settingsNow();
+    const check = (): void => {
+      if (settingsNow() !== settings) {
+        throw new HttpError(
+          409,
+          "conflict",
+          "The settings of Search by Meaning changed meanwhile",
+        );
+      }
+    };
+    return {
+      name: `${provider.address} ${choices.meaningModel}`,
+      settings,
+      embed: async (texts) => {
+        // Reading many tasks takes a while. Nothing more is sent, or kept, once it is turned off.
+        check();
+        const vectors = await this.#models.embed(
+          provider,
+          choices.meaningModel,
+          texts,
+        );
+        check();
+        return vectors;
+      },
+    };
   }
 
   /** The key that is there already. */

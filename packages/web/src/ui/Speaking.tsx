@@ -1,204 +1,26 @@
 /** @file Speaking tasks: a small panel that records, has it written down, and hands it on to be checked and added. */
 
-import { WorkspaceStates } from "@waymark/sync";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactElement,
 } from "react";
 
-import { Routes, type AddDefaults, type ViewRef } from "../workspace/index.ts";
-import { useController, type Controller } from "./Controller.tsx";
-import { Drafts, type UnfinishedText } from "./drafts.ts";
+import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { ListText } from "./LaterPanes.tsx";
-import { NewTaskKeys } from "./new-task-keys.ts";
 import { Overlay } from "./Overlays.tsx";
-import { Recorder } from "./recorder.ts";
 import "./speaking.css";
-import { SpokenLines } from "./spoken-lines.ts";
+import { Speech, type SpeechPanel, type SpeechStep } from "./speech.ts";
 
-/** Where it is at. */
-type Step =
-  | { readonly at: "asking" }
-  /** Speaking is not turned on. */
-  | { readonly at: "off" }
-  | { readonly at: "recording"; readonly recorder: Recorder }
-  | { readonly at: "writing" }
-  | {
-      readonly at: "failed";
-      readonly reason: string;
-      /** What was recorded, to try again with; null when nothing was. */
-      readonly recording: Blob | null;
-    }
-  | { readonly at: "checking"; readonly text: UnfinishedText };
-
-/** Rules for a recording, and what becomes of it. */
-class Speech {
-  /** The most that is sent at once, in seconds. */
-  static readonly limit = 300;
-  /** Under what the tasks that still have to be checked are kept. */
-  static readonly #kept = "spoken";
-
-  /** What was spoken before and not added yet, if anything. */
-  static left({ drafts }: Controller): UnfinishedText | null {
-    return drafts.textOf(Speech.#kept);
-  }
-
-  /** Keep what was spoken until it is added, or forget it for null. */
-  static keep({ drafts }: Controller, text: UnfinishedText | null): void {
-    drafts.keepText(Speech.#kept, text);
-  }
-
-  /** Say where it is once the panel is closed. */
-  static tell({ notify }: Controller): void {
-    notify("Your spoken tasks are kept. Choose Speak Tasks to add them.");
-  }
-
-  /** "1:05". */
-  static clock(seconds: number): string {
-    return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
-  }
-
-  /** What went wrong, in words. */
-  static reasonOf(error: unknown): string {
-    return error instanceof Error ? error.message : "Try again.";
-  }
-}
+/** The most that is recorded at once, in seconds. */
+const LIMIT = 300;
 
 /** Speaking settings. */
-export interface SpeakingProps {
-  /** What the tasks get where they do not say. */
-  readonly defaults: AddDefaults;
-  readonly viewRef: ViewRef;
-  /** Go on in the panel for a new task, which has what was said. */
-  readonly onOne: () => void;
+export interface SpeakingProps extends Omit<SpeechPanel, "controller"> {
   readonly onClose: () => void;
-}
-
-/** What it has to know, and do, about a recording. */
-interface Work {
-  readonly step: Step;
-  readonly begin: () => void;
-  readonly finish: (recorder: Recorder) => void;
-  readonly send: (recording: Blob) => void;
-}
-
-/** Record, send, and read the answer. */
-function useSpeech({ defaults, viewRef, onOne }: SpeakingProps): Work {
-  const controller = useController();
-  const { assist, drafts } = controller;
-  const [step, setStep] = useState<Step>(() => {
-    const text = Speech.left(controller);
-    return text === null ? { at: "asking" } : { at: "checking", text };
-  });
-  const isGone = useRef(false);
-  const send = (recording: Blob): void => {
-    setStep({ at: "writing" });
-    assist.hear(recording).then(
-      (spoken) => {
-        if (spoken.tasks.length === 0) {
-          setStep({
-            at: "failed",
-            reason: "Nothing was heard.",
-            recording: null,
-          });
-          return;
-        }
-        const context = controller.context();
-        const lines = new SpokenLines(context, spoken);
-        const one = lines.single(defaults);
-        if (
-          one !== null &&
-          !isGone.current &&
-          Drafts.isEmpty(drafts.of(NewTaskKeys.quickAdd))
-        ) {
-          drafts.keep(NewTaskKeys.quickAdd, { ...one, disabled: [] });
-          onOne();
-        } else {
-          const text: UnfinishedText = {
-            kind: "add",
-            list: "",
-            text: lines.list(),
-            viewRef,
-            target: {
-              projectId:
-                defaults.projectId ??
-                WorkspaceStates.inboxOf(context.state)?.id ??
-                "",
-              sectionId: defaults.sectionId,
-              dueToday: defaults.due === "today",
-              labels: defaults.labels,
-            },
-            opened: context.state,
-            openedAt: context.now,
-          };
-          Speech.keep(controller, text);
-          setStep({ at: "checking", text });
-          if (isGone.current) {
-            Speech.tell(controller);
-          }
-        }
-      },
-      (error: unknown) => {
-        setStep({ at: "failed", reason: Speech.reasonOf(error), recording });
-      },
-    );
-  };
-  const start = useCallback(() => {
-    const next = async (): Promise<Step> => {
-      const { keyEnd, voice } = await assist.settings();
-      return keyEnd === null || !voice
-        ? { at: "off" }
-        : { at: "recording", recorder: await Recorder.start() };
-    };
-    next().then(
-      (found) => {
-        if (isGone.current && found.at === "recording") {
-          found.recorder.end();
-        }
-        setStep(found);
-      },
-      (error: unknown) => {
-        setStep({
-          at: "failed",
-          reason: Speech.reasonOf(error),
-          recording: null,
-        });
-      },
-    );
-  }, [assist]);
-  const [first] = useState(step);
-  useEffect(() => {
-    isGone.current = false;
-    if (first.at === "asking") {
-      start();
-    }
-    return () => {
-      isGone.current = true;
-    };
-  }, [first, start]);
-  const recorder = step.at === "recording" ? step.recorder : null;
-  useEffect(
-    () => () => {
-      recorder?.end();
-    },
-    [recorder],
-  );
-  return {
-    step,
-    begin: () => {
-      setStep({ at: "asking" });
-      start();
-    },
-    send,
-    finish: (done) => {
-      setStep({ at: "writing" });
-      void done.finish().then(send);
-    },
-  };
 }
 
 /** How long it records already, and the way to end it. */
@@ -218,7 +40,7 @@ function Recording(props: {
     const timer = setInterval(() => {
       const passed = Math.floor((performance.now() - began) / 1000);
       setSeconds(passed);
-      if (passed >= Speech.limit) {
+      if (passed >= LIMIT) {
         clearInterval(timer);
         latest.current();
       }
@@ -233,7 +55,7 @@ function Recording(props: {
         <span className="speaking-dot" aria-hidden="true" />
         <strong role="status">Listening</strong>
         <span className="hint" role="timer">
-          {Speech.clock(seconds)}
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
         </span>
       </p>
       <p className="hint">
@@ -249,6 +71,8 @@ function Recording(props: {
 function Answers(props: {
   readonly done: string;
   readonly doneRef?: ReturnType<typeof useFocusOnMount<HTMLButtonElement>>;
+  /** What the way out is called. */
+  readonly cancel?: string;
   readonly onDone: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
@@ -256,7 +80,7 @@ function Answers(props: {
   return (
     <div className="dialog-actions">
       <button type="button" className="quiet" onClick={props.onCancel}>
-        Cancel
+        {props.cancel ?? "Cancel"}
       </button>
       <button
         type="button"
@@ -270,22 +94,52 @@ function Answers(props: {
   );
 }
 
+/** A recording that is not written down yet, and why. */
+function Kept(props: {
+  readonly reason: string | null;
+  readonly onSend: () => void;
+  readonly onDiscard: () => void;
+}): ReactElement {
+  const { reason } = props;
+  return (
+    <>
+      {reason === null ? (
+        <p>You left before this recording was sent.</p>
+      ) : (
+        <p className="error" role="alert">
+          {reason}
+        </p>
+      )}
+      <Answers
+        done={reason === null ? "Send" : "Try Again"}
+        cancel="Discard"
+        onDone={props.onSend}
+        onCancel={props.onDiscard}
+      />
+    </>
+  );
+}
+
 /** What the panel shows until there are tasks to check. */
 function Steps(props: {
-  readonly work: Work;
+  readonly step: SpeechStep;
+  readonly speech: Speech;
   readonly onClose: () => void;
 }): ReactElement {
-  const { work, onClose } = props;
+  const { step, speech, onClose } = props;
   const { navigate } = useController();
-  const { step } = work;
+  const discard = (): void => {
+    speech.discard();
+    onClose();
+  };
   switch (step.at) {
     case "recording":
       return (
         <Recording
           onDone={() => {
-            work.finish(step.recorder);
+            speech.finish();
           }}
-          onCancel={onClose}
+          onCancel={discard}
         />
       );
     case "off":
@@ -311,15 +165,21 @@ function Steps(props: {
           <Answers
             done="Try Again"
             onDone={() => {
-              if (step.recording === null) {
-                work.begin();
-              } else {
-                work.send(step.recording);
-              }
+              speech.begin();
             }}
             onCancel={onClose}
           />
         </>
+      );
+    case "kept":
+      return (
+        <Kept
+          reason={step.reason}
+          onSend={() => {
+            speech.resend();
+          }}
+          onDiscard={discard}
+        />
       );
     case "asking":
     case "writing":
@@ -334,25 +194,21 @@ function Steps(props: {
   }
 }
 
-/** The panel. */
+/** The panel. Escape, Back, and a press outside lose nothing that was said. */
 export function Speaking(props: SpeakingProps): ReactElement {
   const { onClose } = props;
   const controller = useController();
-  const work = useSpeech(props);
-  const { step } = work;
-  const isChecking = step.at === "checking";
-  // Escape, Back, and a press outside lose nothing that was said.
-  const leave = useCallback(() => {
-    if (Speech.left(controller) !== null) {
-      Speech.tell(controller);
-    }
-    onClose();
-  }, [controller, onClose]);
+  const speech = Speech.of(controller.drafts);
+  const step = useSyncExternalStore(speech.subscribe, speech.step);
+  const [first] = useState({ ...props, controller });
+  useEffect(() => speech.open(first), [speech, first]);
   return (
-    <Overlay onClose={leave}>
+    <Overlay onClose={onClose}>
       <div
         className={
-          isChecking ? "quick-add speaking checking" : "quick-add speaking"
+          step.at === "checking"
+            ? "quick-add speaking checking"
+            : "quick-add speaking"
         }
         role="dialog"
         aria-label="Speak Tasks"
@@ -360,24 +216,23 @@ export function Speaking(props: SpeakingProps): ReactElement {
           if (event.key === "Escape" && !event.nativeEvent.isComposing) {
             event.preventDefault();
             event.stopPropagation();
-            leave();
+            onClose();
           }
         }}
       >
         {step.at === "checking" ? (
           <ListText
-            key={Routes.hashOf(step.text.viewRef)}
             unfinished={step.text}
             onKeep={(text) => {
-              Speech.keep(controller, text);
+              speech.keep(text);
             }}
             onClose={() => {
-              Speech.keep(controller, null);
+              speech.keep(null);
               onClose();
             }}
           />
         ) : (
-          <Steps work={work} onClose={onClose} />
+          <Steps step={step} speech={speech} onClose={onClose} />
         )}
       </div>
     </Overlay>

@@ -1,11 +1,11 @@
 /** @file Tests for speaking tasks and finding them by meaning, with an account's own API key. */
 
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HttpModels, SecretBox } from "../src/assist/index.ts";
 import { HttpError } from "../src/shared/errors.ts";
@@ -177,7 +177,8 @@ describe("speaking", () => {
   it.each([
     ["the model fails", new HttpError(502, "unavailable", "No"), "gpt"],
     ["its answer is none", "nonsense", "gpt"],
-    ["there is no model for it", { tasks: [] }, ""],
+    ["it finds nothing to do in them", { tasks: [] }, "gpt"],
+    ["there is no model for it", { tasks: [TASK, TASK] }, ""],
   ])("keeps the words when %s", async (_why, written, writingModel) => {
     const desk = await Desk.open({ writingModel });
     desk.h.models.heard = "Buy  milk";
@@ -215,6 +216,60 @@ describe("finding by meaning", () => {
     await desk.find("car");
     expect(desk.h.models.asked.at(-2)?.text).toContain("Buy bread");
     expect(desk.h.models.asked.at(-2)?.text).not.toContain("milk");
+  });
+
+  it.each([
+    ["it is turned off", "/api/assist", { meaning: false }],
+    ["the key is removed", "/api/assist/remove", {}],
+  ])("sends and keeps nothing more once %s", async (_why, url, body) => {
+    const desk = await Desk.open({ meaning: true });
+    await desk.add("Buy milk");
+    const { models, store } = desk.h;
+    models.meanwhile = async () => desk.h.send("POST", url, body, desk.cookie);
+    const answer = await desk.h.send(
+      "POST",
+      "/api/assist/find",
+      { text: "food" },
+      desk.cookie,
+    );
+    expect(answer.status).toBe(409);
+    // What was searched for was not sent after the tasks.
+    expect(models.asked).toHaveLength(1);
+    const { id } = store.users.all()[0] ?? { id: "" };
+    expect(store.meanings.of(id)).toHaveLength(0);
+  });
+
+  it("compares only what one model said", async () => {
+    const desk = await Desk.open({ meaning: true });
+    const { models } = desk.h;
+    models.topics = [["milk", "food"]];
+    await desk.add("Buy milk");
+    await desk.find("food");
+    await desk.change({ meaningModel: "other" });
+    await expect(desk.find("food")).resolves.toStrictEqual(["Buy milk"]);
+    expect(models.asked.slice(-2)).toMatchObject([
+      { model: "other" },
+      { model: "other", text: "food" },
+    ]);
+  });
+
+  it("leaves out projects that are put away", async () => {
+    const desk = await Desk.open({ meaning: true });
+    const { models, store, workspace } = desk.h;
+    models.topics = [["milk", "food"]];
+    await desk.add("Buy milk");
+    const { id } = store.users.all()[0] ?? { id: "" };
+    const inbox = [...workspace.state(id).project.values()][0];
+    vi.spyOn(workspace, "state").mockReturnValue({
+      ...workspace.state(id),
+      project: new Map(
+        inbox === undefined
+          ? []
+          : [[inbox.id, { ...inbox, archivedAt: "2026-01-01T00:00:00.000Z" }]],
+      ),
+    });
+    await expect(desk.find("food")).resolves.toStrictEqual([]);
+    expect(models.asked).toHaveLength(1);
   });
 
   it("sends nothing before it is turned on, and forgets all once it is off", async () => {
@@ -256,6 +311,21 @@ describe("SecretBox", () => {
     );
     other.seal(KEY, "mika");
     expect(other.open(sealed, "mika")).toBeNull();
+  });
+});
+
+describe("a key file that cannot be read", () => {
+  it("is never replaced, as it opens the keys that are kept", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "waymark-box-"));
+    const file = path.join(dir, "secrets.key");
+    writeFileSync(file, "damaged");
+    const box = new SecretBox(dir);
+    expect(() => box.seal(KEY, "mika")).toThrow("cannot read");
+    expect(() => box.open("AAAA", "mika")).toThrow("cannot read");
+    expect(readFileSync(file, "utf8")).toBe("damaged");
+    // A folder in its place cannot be read either.
+    const odd = new SecretBox(path.join(dir, "secrets.key"));
+    expect(() => odd.seal(KEY, "mika")).toThrow("cannot read");
   });
 });
 
@@ -330,6 +400,32 @@ describe("HttpModels", () => {
       new HttpModels().embed(at, "m", ["a", "b"]),
     ).resolves.toStrictEqual([Float32Array.from([1]), Float32Array.from([2])]);
     await expect(new HttpModels().embed(at, "m", ["a"])).rejects.toThrow(
+      "could not be read",
+    );
+  });
+
+  it.each([
+    [
+      [
+        { index: 0, embedding: [1] },
+        { index: 0, embedding: [2] },
+      ],
+    ],
+    [
+      [
+        { index: 0, embedding: [1] },
+        { index: 1, embedding: [1, 2] },
+      ],
+    ],
+    [
+      [
+        { index: 0, embedding: [] },
+        { index: 1, embedding: [] },
+      ],
+    ],
+  ])("refuses numbers that do not fit the texts: %j", async (data) => {
+    const at = await provider(200, { data });
+    await expect(new HttpModels().embed(at, "m", ["a", "b"])).rejects.toThrow(
       "could not be read",
     );
   });

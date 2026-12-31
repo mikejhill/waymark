@@ -160,12 +160,19 @@ export class HttpModels implements Models {
       }),
       HttpModels.#embedded,
     );
-    if (data.length !== texts.length) {
+    const sorted = data.toSorted((a, b) => a.index - b.index);
+    const size = sorted[0]?.embedding.length ?? 0;
+    // One for each text, and all alike: a mix-up would be kept and spoil every search after it.
+    const isWhole =
+      sorted.length === texts.length &&
+      size > 0 &&
+      sorted.every(
+        ({ index, embedding }, at) => index === at && embedding.length === size,
+      );
+    if (!isWhole) {
       throw HttpModels.#problem("The provider's answer could not be read.");
     }
-    return data
-      .toSorted((a, b) => a.index - b.index)
-      .map(({ embedding }) => Float32Array.from(embedding));
+    return sorted.map(({ embedding }) => Float32Array.from(embedding));
   }
 }
 

@@ -17,6 +17,8 @@ export function UnfinishedNotice(props: {
   readonly marked: number;
   /** Open the panel for new tasks, which goes on with what was left in it. */
   readonly onQuickAdd: () => void;
+  /** Open the panel for spoken tasks, which goes on with those that were left in it. */
+  readonly onSpeak: () => void;
 }): ReactElement | null {
   const controller = useController();
   const { drafts } = controller;
@@ -27,6 +29,10 @@ export function UnfinishedNotice(props: {
   const { key, line } = left;
   const goOn = (): void => {
     const place = NewTaskKeys.placeOf(key);
+    if (place?.kind === "spoken") {
+      props.onSpeak();
+      return;
+    }
     drafts.askFor(key);
     if (place?.kind === "quickAdd") {
       drafts.takeAsked(() => true);
@@ -49,7 +55,9 @@ export function UnfinishedNotice(props: {
   return (
     <section className="left-behind" aria-label="Unfinished Task">
       <p role="status">
-        <span>Unfinished task</span>
+        <span>
+          {key === NewTaskKeys.spoken ? "Spoken tasks" : "Unfinished task"}
+        </span>
         <strong>{Drafts.nameOf(line)}</strong>
       </p>
       <button type="button" className="small" onClick={goOn}>

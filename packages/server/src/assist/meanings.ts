@@ -11,6 +11,9 @@ import type { WorkspaceService } from "../workspace/index.ts";
 export interface Embedder {
   /** The provider and model, as numbers of different ones cannot be compared. */
   readonly name: string;
+  /** Tells apart who asks with other settings, so that nobody waits for answers to the old ones. */
+  readonly settings: string;
+  /** Rejects once the account's settings are no longer those it was made with. */
   readonly embed: (
     texts: readonly string[],
   ) => Promise<readonly Float32Array[]>;
@@ -33,7 +36,7 @@ export class Meanings {
 
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
-  /** The accounts whose tasks are being read now. */
+  /** The accounts whose tasks are being read now, each with the settings they are read with. */
   readonly #running = new Map<string, Promise<void>>();
 
   constructor({ store, workspace }: MeaningsDependencies) {
@@ -43,12 +46,13 @@ export class Meanings {
 
   /** Bring the meanings of an account's tasks up to date; whoever asks meanwhile waits for the same. */
   async update(userId: string, embedder: Embedder): Promise<void> {
+    const key = `${userId}\n${embedder.settings}`;
     const running =
-      this.#running.get(userId) ??
+      this.#running.get(key) ??
       this.#updateNow(userId, embedder).finally(() => {
-        this.#running.delete(userId);
+        this.#running.delete(key);
       });
-    this.#running.set(userId, running);
+    this.#running.set(key, running);
     return running;
   }
 
@@ -62,7 +66,8 @@ export class Meanings {
     const open = this.#textsOf(userId, embedder);
     const scored = this.#store.meanings
       .of(userId)
-      .filter(({ taskId }) => open.has(taskId))
+      // Numbers of another model, or of what a task said before, say nothing about it now.
+      .filter(({ taskId, hash }) => open.get(taskId)?.hash === hash)
       .map(({ taskId, vector }) => ({
         taskId,
         score: asked === undefined ? 0 : Meanings.#likeness(asked, vector),
@@ -99,14 +104,21 @@ export class Meanings {
     return Math.max(Meanings.#least, best * 0.75, (best + mean) / 2);
   }
 
-  /** What each open task says, with a hash of it. */
+  /** What each open task says, with a hash of it; not those in projects that are put away. */
   #textsOf(
     userId: string,
     { name }: Embedder,
   ): Map<string, { readonly text: string; readonly hash: string }> {
     const state = this.#workspace.state(userId);
-    const isOpen = (task: Task): boolean =>
-      task.deletedAt === null && task.completedAt === null;
+    const isOpen = (task: Task): boolean => {
+      const project = state.project.get(task.projectId);
+      return (
+        task.deletedAt === null &&
+        task.completedAt === null &&
+        project?.deletedAt === null &&
+        project.archivedAt === null
+      );
+    };
     return new Map(
       [...state.task.values()].filter(isOpen).map((task) => {
         const text = [
@@ -152,11 +164,8 @@ export class Meanings {
     }
   }
 
-  /** Keep some meanings, unless the account or its provider went away meanwhile. */
+  /** Keep some meanings. */
   #keep(userId: string, records: readonly MeaningRecord[]): void {
-    if (this.#store.assists.get(userId) === null) {
-      return;
-    }
     this.#store.transaction(() => {
       for (const record of records) {
         this.#store.meanings.put(userId, record);

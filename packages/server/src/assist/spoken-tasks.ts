@@ -17,8 +17,6 @@ export interface Spoken {
 
 /** Says how spoken words become tasks, and reads the answer. */
 export class SpokenTasks {
-  /** More than this at once is a mistake, or a very long talk. */
-  static readonly #most = 50;
   static readonly shape = z.object({
     tasks: z.array(
       z.object({
@@ -84,8 +82,7 @@ export class SpokenTasks {
           .map((label) => SpokenTasks.#nameIn(labels, label))
           .filter((label) => label !== null),
       }))
-      .filter(({ title }) => title !== "")
-      .slice(0, SpokenTasks.#most);
+      .filter(({ title }) => title !== "");
   }
 
   /** The words as they were said, as one task. */

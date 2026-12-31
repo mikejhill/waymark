@@ -7,6 +7,7 @@ import { Routes, type AddPlace, type ViewRef } from "../workspace/index.ts";
 /** Where a new task is typed. */
 type LinePlace =
   | { readonly kind: "quickAdd" }
+  | { readonly kind: "spoken" }
   | { readonly kind: "view"; readonly ref: ViewRef }
   | { readonly kind: "subTask"; readonly taskId: string };
 
@@ -19,6 +20,8 @@ export interface DayTime {
 /** Names the places new tasks are typed in. */
 export class NewTaskKeys {
   static readonly quickAdd = "quick-add";
+  /** Tasks that were spoken and not added yet, as a list. */
+  static readonly spoken = "spoken";
   static readonly #list = "list/";
   static readonly #calendar = "calendar/";
   static readonly #subTask = "sub-task/";
@@ -63,6 +66,9 @@ export class NewTaskKeys {
   static placeOf(key: string): LinePlace | null {
     if (key === NewTaskKeys.quickAdd) {
       return { kind: "quickAdd" };
+    }
+    if (key === NewTaskKeys.spoken) {
+      return { kind: "spoken" };
     }
     if (key.startsWith(NewTaskKeys.#subTask)) {
       return {

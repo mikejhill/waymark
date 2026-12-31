@@ -152,6 +152,8 @@ class FakeModels implements Models {
   written: unknown = { tasks: [] };
   /** The words that say what a text is about, each a direction of its own. */
   topics: readonly (readonly string[])[] = [];
+  /** What happens while it reads texts. */
+  meanwhile: () => Promise<unknown> = async () => Promise.resolve();
 
   /** Write down what was said. */
   transcribe(
@@ -176,21 +178,20 @@ class FakeModels implements Models {
   }
 
   /** Point each text the way of the topics it has words of. */
-  embed(
+  async embed(
     { key }: Provider,
     model: string,
     texts: readonly string[],
   ): Promise<readonly Float32Array[]> {
     this.asked.push({ model, key, text: texts.join("|") });
-    return Promise.resolve(
-      texts.map((text) =>
-        Float32Array.from([
-          0.1,
-          ...this.topics.map((words) =>
-            words.some((word) => text.toLowerCase().includes(word)) ? 1 : 0,
-          ),
-        ]),
-      ),
+    await this.meanwhile();
+    return texts.map((text) =>
+      Float32Array.from([
+        0.1,
+        ...this.topics.map((words) =>
+          words.some((word) => text.toLowerCase().includes(word)) ? 1 : 0,
+        ),
+      ]),
     );
   }
 }

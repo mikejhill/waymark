@@ -201,7 +201,9 @@ export class Drafts {
 
   /** What to call an unfinished new task: its line after the places that begin it, or else what is there of it. */
   static nameOf({ text, description, subTasks }: UnfinishedLine): string {
-    const said = text.replace(/^(?:[#/@]\S+\s+)+/, "");
+    // Of several, the first.
+    const [first = ""] = text.split("\n");
+    const said = first.replace(/^(?:[#/@]\S+\s+)+/, "");
     return (
       [said, text, description, ...(subTasks ?? [])]
         .map((each) => each?.trim() ?? "")

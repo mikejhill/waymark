@@ -7445,7 +7445,10 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await expect(list).toHaveValue("Buy yeast p1\nWash the jars");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await page.keyboard.press("Shift+S");
+  await page.reload();
+  const notice = page.getByRole("region", { name: "Unfinished Task" });
+  await expect(notice).toContainText("Buy yeast");
+  await notice.getByRole("button", { name: "Continue" }).click();
   await expect(list).toHaveValue("Buy yeast p1\nWash the jars");
   await panel.getByRole("button", { name: "Add 2 tasks" }).click();
   await expect(
@@ -7459,9 +7462,23 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await panel.getByRole("button", { name: "Done" }).click();
   await expect(panel.getByRole("alert")).toBeVisible();
   provider.isDown = false;
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press("Shift+S");
   await panel.getByRole("button", { name: "Try Again" }).click();
   await expect(list).toBeVisible();
   await panel.getByRole("button", { name: "Cancel" }).click();
+
+  // So can one that was left, and it is not sent before.
+  await Steps.blur(page);
+  await page.keyboard.press("Shift+S");
+  await expect(panel.getByRole("timer")).toHaveText("0:01");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Your recording is kept.")).toBeVisible();
+  await page.keyboard.press("Shift+S");
+  await expect(panel.getByRole("button", { name: "Send" })).toBeVisible();
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await expect(panel).toHaveCount(0);
   await provider.stop();
 });
 

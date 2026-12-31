@@ -38,4 +38,6 @@ servers cannot run well.
 ## Consequences
 
 After restoring one of Waymark's own backups on another computer, everyone gives their API key again.
+If `secrets.key` cannot be read, the server says so and keeps the file, as a new one would make every
+stored key useless.
 A backup made by Home Assistant holds the whole data directory, with the file and the key in it.

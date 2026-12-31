@@ -134,7 +134,6 @@ function AddingOver(props: {
   ) : (
     <Speaking
       defaults={defaults}
-      viewRef={viewRef}
       onOne={() => {
         shell.addTask(spot);
       }}
@@ -453,6 +452,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         marked={marked.length}
         onQuickAdd={() => {
           shell.addTask({});
+        }}
+        onSpeak={() => {
+          shell.speak({});
         }}
       />
       {toasts.toast === null ? null : (

@@ -48,7 +48,13 @@ export class Recorder {
     } catch (error: unknown) {
       throw new MicrophoneError(Recorder.#reasonOf(error));
     }
-    return new Recorder(stream);
+    try {
+      return new Recorder(stream);
+    } catch (error: unknown) {
+      // It would listen on, with nothing on the screen to say so.
+      Recorder.#letGo(stream);
+      throw new MicrophoneError(Recorder.#reasonOf(error));
+    }
   }
 
   /** Stop, and give what was recorded. */
@@ -66,7 +72,12 @@ export class Recorder {
 
   /** Let go of the microphone. */
   end(): void {
-    for (const track of this.#stream.getTracks()) {
+    Recorder.#letGo(this.#stream);
+  }
+
+  /** Stop listening. */
+  static #letGo(stream: MediaStream): void {
+    for (const track of stream.getTracks()) {
       track.stop();
     }
   }

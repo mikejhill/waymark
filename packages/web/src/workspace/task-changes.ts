@@ -227,20 +227,20 @@ export class TaskChanges {
       return draft;
     }
     const { state, now } = this.#plan.context;
-    const { dueToday, labels } = this.#plan.target;
+    const { due, labels } = this.#plan.target;
     return {
       ...draft,
       labels: [...draft.labels, ...labels],
       due:
         draft.due ??
-        (dueToday
+        (due === "today"
           ? {
               date: Dates.format(new ReadingContexts(state).localDate(now)),
               time: null,
               recurrence: null,
               text: "today",
             }
-          : null),
+          : due),
     };
   }
 }

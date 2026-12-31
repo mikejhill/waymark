@@ -52,7 +52,7 @@ class TextMode {
     );
     return {
       ws,
-      target: { projectId, sectionId: null, dueToday: false, labels: [] },
+      target: { projectId, sectionId: null, due: null, labels: [] },
     };
   }
 
@@ -555,7 +555,7 @@ describe("text mode", () => {
     const ws = new Workspace();
     const inbox = [...ws.state.project.values()][0]?.id ?? "";
     const change = new ListChanges(ws.context()).apply(
-      { projectId: inbox, sectionId: null, dueToday: true, labels: ["home"] },
+      { projectId: inbox, sectionId: null, due: "today", labels: ["home"] },
       [],
       "Pack bags\n  Socks\n[12] Call taxi tomorrow",
     );
