@@ -30,16 +30,10 @@ export function ShortcutTables(): ReactElement {
   );
 }
 
-/** The keys over the page while they are asked for; the page stays as it was. */
+/** The keys over the page while they are asked for; the page stays as it was. Escape, the same key again, or a press outside closes it. */
 export function ShortcutsList(props: {
-  readonly open: boolean;
   readonly onClose: () => void;
-}): ReactElement | null {
-  return props.open ? <Card onClose={props.onClose} /> : null;
-}
-
-/** The card. Escape, the same key again, or a press outside closes it. */
-function Card(props: { readonly onClose: () => void }): ReactElement {
+}): ReactElement {
   const close = useFocusOnMount<HTMLButtonElement>();
   return (
     <Overlay onClose={props.onClose}>

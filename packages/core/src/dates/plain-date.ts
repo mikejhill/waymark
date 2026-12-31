@@ -34,6 +34,16 @@ export class Dates {
     );
   }
 
+  /** Whether a text is a real date, written YYYY-MM-DD. */
+  static isDate(text: string): boolean {
+    try {
+      Dates.parse(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Parse an ISO `YYYY-MM-DD` date.
    * @throws ValidationError when the text is not a real calendar date.

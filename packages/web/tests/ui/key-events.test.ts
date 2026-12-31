@@ -93,6 +93,19 @@ describe("KeyEvents", () => {
     }
   });
 
+  it("searches with a slash wherever that types nothing", () => {
+    document.body.innerHTML = `<input id="text"><textarea id="long"></textarea>
+      <input id="box" type="checkbox"><select id="choice"></select>`;
+    for (const [at, action] of [
+      ["#text", null],
+      ["#long", null],
+      ["#box", "palette"],
+      ["#choice", "palette"],
+    ] as const) {
+      expect(presses.action(Presses.on(at, "/"))).toBe(action);
+    }
+  });
+
   it("leaves the keys to an open menu, and to what took them", () => {
     expect(presses.action(Presses.on("#opener", "Delete"))).toBeNull();
     const taken = Presses.on("#page", "Delete");

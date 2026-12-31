@@ -37,6 +37,10 @@ describe("NewTaskKeys", () => {
       ).toBeNull();
     }
     expect(NewTaskKeys.timeOf(NewTaskKeys.quickAdd, INBOX)).toBeNull();
+    const [start = ""] = NewTaskKeys.inCalendar(INBOX, whole).split("2027");
+    for (const wrong of ["2027-02-31", "2027-02-03@x", "2027-02-03@1440"]) {
+      expect(NewTaskKeys.timeOf(start + wrong, INBOX)).toBeNull();
+    }
   });
 
   it("keeps the lines of two sections of a list apart", () => {
@@ -134,7 +138,7 @@ describe("Drafts of new tasks", () => {
     expect(here.leftBehind()).toBeNull();
   });
 
-  it("go on where they were typed, or else in another line that is free", () => {
+  it("go on where they were typed, or else in another line", () => {
     const drafts = new Drafts();
     const key = NewTaskKeys.ofSubTask("t");
     const asked = vi.fn<() => void>();
@@ -149,8 +153,52 @@ describe("Drafts of new tasks", () => {
     expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(true);
     expect(drafts.of(NewTaskKeys.quickAdd)).toBe(LINE);
     expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(false);
-    drafts.keep(key, LINE);
-    expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(false);
+    // One that is there already changes places with it.
+    const other = { ...LINE, text: "Dust" };
+    drafts.keep(key, other);
+    expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(true);
+    expect(drafts.of(NewTaskKeys.quickAdd)).toBe(other);
+    expect(drafts.of(key)).toBe(LINE);
+  });
+
+  it("are gone here too once their line is closed, if another tab added or discarded them", () => {
+    const [here, there] = [new Drafts("me"), new Drafts("me")];
+    here.keep(NewTaskKeys.quickAdd, LINE);
+    const stop = here.follow();
+    const key = `waymark.unfinished/me/${NewTaskKeys.quickAdd}`;
+    const tell = (): void => {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    };
+    const hide = here.show(NewTaskKeys.quickAdd);
+    there.keep(NewTaskKeys.quickAdd, { ...LINE, text: "Sweep up" });
+    there.keep(NewTaskKeys.quickAdd, Drafts.nothing);
+    tell();
+    expect(here.of(NewTaskKeys.quickAdd)).toBe(LINE);
+    // The line says again how it is, but nobody typed.
+    here.keep(NewTaskKeys.quickAdd, { ...LINE });
+    hide();
+    expect(here.leftBehind()).toBeNull();
+    // What is typed after that is newer.
+    const hideAgain = here.show(NewTaskKeys.quickAdd);
+    tell();
+    here.keep(NewTaskKeys.quickAdd, LINE);
+    hideAgain();
+    expect(here.leftBehind()?.line).toBe(LINE);
+    // And so is what is there by the time another tab's older change is told.
+    tell();
+    expect(here.leftBehind()?.line).toStrictEqual(LINE);
+    stop();
+  });
+
+  it("do not come back to the device after signing out", () => {
+    const drafts = new Drafts("me");
+    drafts.keep(NewTaskKeys.ofSubTask("t"), LINE);
+    KeptLines.forget("me");
+    drafts.move(NewTaskKeys.ofSubTask("t"), NewTaskKeys.quickAdd);
+    expect(window.localStorage).toHaveLength(0);
+    // Whoever signs in next keeps theirs.
+    new Drafts("me").keep(NewTaskKeys.quickAdd, LINE);
+    expect(KeptLines.of("me")).toHaveLength(1);
   });
 
   it.each([
@@ -194,11 +242,19 @@ describe("KeptLines", () => {
     '{"at": 1, "line": {"text": "a", "disabled": [], "subTasks": 12}}',
     '{"at": 1, "line": {"text": "a", "disabled": [], "description": 1}}',
     '{"at": 1, "line": {"text": "a", "disabled": [], "picks": []}}',
+    '{"at": 1, "line": {"text": "a", "disabled": [], "picks": {"reminders": 12}}}',
+    '{"at": 1, "line": {"text": "a", "disabled": [], "picks": {"tint": "red"}}}',
   ])("reads %s as nothing", (kept) => {
     KeptLines.keep("me", "quick-add", LINE);
     const key = window.localStorage.key(0) ?? "";
     window.localStorage.setItem(key, kept);
     expect(KeptLines.of("me")).toStrictEqual([]);
+  });
+
+  it("reads back what was picked", () => {
+    const line = { ...LINE, picks: { priority: 1, labels: ["home"] } } as const;
+    KeptLines.keep("me", "quick-add", line);
+    expect(KeptLines.at("me", "quick-add")).toStrictEqual(line);
   });
 
   it("goes on without storage", () => {
@@ -229,6 +285,13 @@ describe("LineText", () => {
     // As after pasting "red" and a break before "shoes".
     field.value = "Buy red\nshoes";
     field.setSelectionRange(8, 8);
+    expect(LineText.of(field)).toStrictEqual({
+      value: "Buy red shoes",
+      caret: 8,
+    });
+    // And after pasting a break and "red" there.
+    field.value = "Buy \nred shoes";
+    field.setSelectionRange(9, 9);
     expect(LineText.of(field)).toStrictEqual({
       value: "Buy red shoes",
       caret: 8,

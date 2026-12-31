@@ -42,6 +42,9 @@ export class Drafts {
   readonly #shown = new Map<string, number>();
   readonly #listeners = new Set<() => void>();
   readonly #userId: string | null;
+  readonly #since = KeptLines.times;
+  /** The lines on the screen that were kept or forgotten elsewhere since. */
+  readonly #elsewhere = new Set<string>();
   #left: LeftBehind | null = null;
   /** The line to be opened again, until its place is on the screen. */
   #asked: string | null = null;
@@ -65,14 +68,14 @@ export class Drafts {
   follow(): () => void {
     return this.#userId === null
       ? () => undefined
-      : KeptLines.follow(this.#userId, (key, line) => {
-          // What is being typed here is newer than what comes from elsewhere.
-          if (NewTaskKeys.placeOf(key) !== null && !this.#shown.has(key)) {
-            this.#lines.delete(key);
-            if (line !== null) {
-              this.#lines.set(key, line);
+      : KeptLines.follow(this.#userId, (key) => {
+          if (NewTaskKeys.placeOf(key) !== null) {
+            // A line on the screen stays as it is; what is typed in it next is newer.
+            this.#elsewhere.add(key);
+            if (!this.#shown.has(key)) {
+              this.#catchUp(key);
+              this.#tell();
             }
-            this.#tell();
           }
         });
   }
@@ -103,14 +106,16 @@ export class Drafts {
     };
   }
 
-  /** Have an unfinished task go on in another line, unless that has one of its own. */
+  /** Have an unfinished task go on in another line; what is there already takes its place. */
   move(from: string, to: string): boolean {
-    const line = this.of(from);
-    if (Drafts.isEmpty(line) || !Drafts.isEmpty(this.of(to))) {
+    const [line, there] = [this.of(from), this.of(to)];
+    if (Drafts.isEmpty(line)) {
       return false;
     }
-    this.keep(to, line);
+    // First out, then in, so that storage that is full still has room for them.
     this.keep(from, Drafts.nothing);
+    this.keep(to, line);
+    this.keep(from, there);
     return true;
   }
 
@@ -135,6 +140,7 @@ export class Drafts {
         this.#shown.set(key, others);
       } else {
         this.#shown.delete(key);
+        this.#catchUp(key);
       }
       this.#tell();
     };
@@ -158,6 +164,11 @@ export class Drafts {
 
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
+    // A line says how it is when it opens too, which is not typing.
+    if (JSON.stringify(line) === JSON.stringify(this.#lines.get(key))) {
+      return;
+    }
+    this.#elsewhere.delete(key);
     // Out and in again: the one typed in last is the last.
     const wasThere = this.#lines.delete(key);
     if (!Drafts.isEmpty(line)) {
@@ -166,7 +177,8 @@ export class Drafts {
       return;
     }
     if (NewTaskKeys.placeOf(key) !== null) {
-      if (this.#userId !== null) {
+      // After signing out, nothing of it stays on the device.
+      if (this.#userId !== null && KeptLines.times === this.#since) {
         KeptLines.keep(this.#userId, key, Drafts.isEmpty(line) ? null : line);
       }
       this.#tell();
@@ -211,6 +223,17 @@ export class Drafts {
   /** Where the line of a task that is being edited as text is kept. */
   static taskKey(taskId: string): string {
     return `task-line/${taskId}`;
+  }
+
+  /** Take over what was kept or forgotten elsewhere, for a line that is not on the screen. */
+  #catchUp(key: string): void {
+    if (this.#elsewhere.delete(key) && this.#userId !== null) {
+      const line = KeptLines.at(this.#userId, key);
+      this.#lines.delete(key);
+      if (line !== null) {
+        this.#lines.set(key, line);
+      }
+    }
   }
 
   /** The unfinished new tasks, the latest last. */

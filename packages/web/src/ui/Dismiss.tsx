@@ -31,7 +31,8 @@ export function useDismiss(
       }
     };
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
+      // Escape can be for a character that is still being chosen.
+      if (event.key === "Escape" && !event.isComposing) {
         event.stopPropagation();
         shut();
       }

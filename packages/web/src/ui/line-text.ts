@@ -4,6 +4,9 @@ import { Drafts } from "./drafts.ts";
 
 /** Reads the field of a line. */
 export class LineText {
+  /** A character that no text has. */
+  static readonly #mark = "\u{F8FF}";
+
   /** The text of a field without the line breaks that were pasted into it, and where the caret is then. */
   static of(field: HTMLTextAreaElement): {
     readonly value: string;
@@ -14,13 +17,14 @@ export class LineText {
       return { value, caret: selectionStart };
     }
     const all = Drafts.oneLine(value);
-    const before = value.slice(0, selectionStart);
-    const { length } = before.includes("\n") ? Drafts.oneLine(before) : before;
-    // A break just before the caret became a space, if something comes after it.
-    const isAfterBreak = /\n\s*$/.test(before) && length > 0;
+    // A mark goes where the caret is, to see where that ends up.
+    const marked = `${value.slice(0, selectionStart)}${LineText.#mark}${value.slice(selectionStart)}`;
     return {
       value: all,
-      caret: Math.min(all.length, length + (isAfterBreak ? 1 : 0)),
+      caret: Math.min(
+        all.length,
+        Drafts.oneLine(marked).indexOf(LineText.#mark),
+      ),
     };
   }
 

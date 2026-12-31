@@ -33,6 +33,9 @@ export const Markdown = Later.lesser((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,
 });
+export const NotificationsPane = Later.lesser(
+  (panes) => panes.NotificationsPane,
+);
 export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
 export const RepeatField = Later.lesser(
   (panes) => panes.RepeatField,
@@ -41,6 +44,14 @@ export const RepeatField = Later.lesser(
 export const ResetScreen = Later.lesser((panes) => panes.ResetScreen);
 export const SettingsPane = Later.lesser((panes) => panes.SettingsPane);
 export const Sharing = Later.lesser((panes) => panes.Sharing, Later.layout);
+export const ShortcutsList = Later.lesser(
+  (panes) => panes.ShortcutsList,
+  Later.layout,
+);
+export const TeamFolders = Later.lesser(
+  (panes) => panes.TeamFolders,
+  Later.layout,
+);
 export const TemplatesPane = Later.lesser((panes) => panes.TemplatesPane);
 export const TaskTable = Later.lesser((panes) => panes.TaskTable, Later.layout);
 export const TrashedThings = Later.lesser(

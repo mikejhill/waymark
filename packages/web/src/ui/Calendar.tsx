@@ -627,8 +627,9 @@ export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
   const today = new ReadingContexts(state).localDate(now);
   const [slot, setSlot] = useState<Slot | null>(null);
+  const takes = new ViewContents(state).canAdd(viewRef, view);
   useContinued(
-    (key) => NewTaskKeys.timeOf(key, viewRef) !== null,
+    (key) => takes && NewTaskKeys.timeOf(key, viewRef) !== null,
     (key) => {
       const time = NewTaskKeys.timeOf(key, viewRef);
       if (time !== null) {
@@ -645,7 +646,6 @@ export function Calendar(props: CalendarProps): ReactElement {
     view,
     CalendarPages.dates(span, shown, dates.weekStart),
   );
-  const takes = new ViewContents(state).canAdd(viewRef, view);
   const parts = {
     selectedId,
     today,

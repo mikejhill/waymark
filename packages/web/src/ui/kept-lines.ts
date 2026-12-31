@@ -1,5 +1,7 @@
 /** @file New tasks that were not finished, kept on this device so that closing the page does not lose them. */
 
+import { Schemas } from "@waymark/sync";
+
 import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** A line as it is kept, and when it was typed in last. */
@@ -22,10 +24,23 @@ export class KeptLines {
     written: (value) =>
       value === undefined || KeptLines.#isList(value, "number"),
     description: (value) => value === undefined || typeof value === "string",
-    picks: (value) => value === undefined || KeptLines.#isRecord(value),
+    picks: (value) =>
+      value === undefined ||
+      (KeptLines.#isRecord(value) &&
+        Object.entries(value).every(([field, picked]) =>
+          KeptLines.#isPick(field, picked),
+        )),
     subTasks: (value) =>
       value === undefined || KeptLines.#isList(value, "string"),
   };
+
+  /** How often lines were forgotten: whoever began before that keeps none anymore. */
+  static #times = 0;
+
+  /** What to begin with, to keep lines until they are forgotten. */
+  static get times(): number {
+    return KeptLines.#times;
+  }
 
   /** What was kept, by the place it was typed in, the latest last. */
   static of(userId: string): readonly (readonly [string, UnfinishedLine])[] {
@@ -39,6 +54,12 @@ export class KeptLines {
       })
       .sort((one, other) => one.at - other.at)
       .map(({ key, line }) => [key, line]);
+  }
+
+  /** The line that is kept for a place now; null for none. */
+  static at(userId: string, key: string): UnfinishedLine | null {
+    const name = KeptLines.#prefixOf(userId) + key;
+    return KeptLines.#read(KeptLines.#get(name))?.line ?? null;
   }
 
   /** Keep a line, or forget it for null. */
@@ -59,20 +80,14 @@ export class KeptLines {
   /**
    * Be told what another tab keeps or forgets.
    * @param userId - Whose lines to follow.
-   * @param listener - Told the place, and the line there now; null when it is gone.
+   * @param listener - Told the place; what is there by then can be newer than what it is told of.
    * @returns How to stop.
    */
-  static follow(
-    userId: string,
-    listener: (key: string, line: UnfinishedLine | null) => void,
-  ): () => void {
+  static follow(userId: string, listener: (key: string) => void): () => void {
     const prefix = KeptLines.#prefixOf(userId);
-    const onStorage = ({ key, newValue }: StorageEvent): void => {
+    const onStorage = ({ key }: StorageEvent): void => {
       if (key?.startsWith(prefix) === true) {
-        listener(
-          key.slice(prefix.length),
-          KeptLines.#read(newValue)?.line ?? null,
-        );
+        listener(key.slice(prefix.length));
       }
     };
     window.addEventListener("storage", onStorage);
@@ -83,6 +98,7 @@ export class KeptLines {
 
   /** Forget them, as when signing out: for one person, or for everyone when nobody is signed in. */
   static forget(userId: string | null): void {
+    KeptLines.#times += 1;
     const prefix =
       userId === null ? KeptLines.#prefix : KeptLines.#prefixOf(userId);
     for (const name of KeptLines.#names(prefix)) {
@@ -141,6 +157,17 @@ export class KeptLines {
       Object.entries(KeptLines.#parts).every(([name, isRight]) =>
         isRight(line[name]),
       )
+    );
+  }
+
+  /** Whether something is what a task can have in a field. */
+  static #isPick(field: string, value: unknown): boolean {
+    const fields: Readonly<
+      Record<string, { safeParse: (value: unknown) => { success: boolean } }>
+    > = Schemas.task.shape;
+    return (
+      Object.hasOwn(fields, field) &&
+      fields[field]?.safeParse(value).success === true
     );
   }
 

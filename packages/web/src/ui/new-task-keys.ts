@@ -45,11 +45,12 @@ export class NewTaskKeys {
     const [day = "", time] = key.startsWith(start)
       ? key.slice(start.length).split("@")
       : [];
-    return /^\d{4}-\d\d-\d\d$/.test(day)
-      ? {
-          date: Dates.parse(day),
-          minutes: time === undefined ? null : Number(time),
-        }
+    const minutes = time === undefined ? null : Number(time);
+    const isTime =
+      minutes === null ||
+      (Number.isInteger(minutes) && minutes >= 0 && minutes < 1440);
+    return Dates.isDate(day) && isTime
+      ? { date: Dates.parse(day), minutes }
       : null;
   }
 

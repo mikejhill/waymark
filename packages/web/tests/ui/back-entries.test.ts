@@ -46,7 +46,8 @@ describe("BackEntries", () => {
     closed();
     await back;
     expect(window.history.state).toStrictEqual({ page: 1 });
-    expect(BackEntries.pop()).toBe(false);
+    // Nothing else is closed with it, such as a task open under it.
+    expect(BackEntries.pop()).toBe(true);
     expect(close).not.toHaveBeenCalled();
   });
 
@@ -73,7 +74,7 @@ describe("BackEntries", () => {
     BackEntries.start();
     BackEntries.start();
     await back;
-    expect(BackEntries.pop()).toBe(false);
+    expect(BackEntries.pop()).toBe(true);
     expect(window.history.state).toStrictEqual({ page: 1 });
   });
 
@@ -87,7 +88,7 @@ describe("BackEntries", () => {
     });
     expect(window.history.state).not.toHaveProperty("task");
     await back;
-    expect(BackEntries.pop()).toBe(false);
+    expect(BackEntries.pop()).toBe(true);
     expect(window.history.state).toStrictEqual({ task: 1 });
     const again = Travel.gone();
     window.history.back();
@@ -105,13 +106,40 @@ describe("BackEntries", () => {
     const close = vi.fn<() => void>();
     BackEntries.add(close);
     await back;
-    expect(BackEntries.pop()).toBe(false);
+    expect(BackEntries.pop()).toBe(true);
     expect(close).not.toHaveBeenCalled();
     const again = Travel.gone();
     window.history.back();
     await again;
     expect(BackEntries.pop()).toBe(true);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("has everything wait in turn while one thing after another is left", async () => {
+    window.history.pushState({ task: 1 }, "");
+    const back = Travel.gone();
+    BackEntries.back();
+    const then: string[] = [];
+    BackEntries.whenBack(() => {
+      then.push("first");
+      BackEntries.back();
+    });
+    BackEntries.whenBack(() => {
+      then.push("second");
+    });
+    await back;
+    const further = Travel.gone();
+    expect(BackEntries.pop()).toBe(true);
+    expect(then).toStrictEqual(["first"]);
+    await further;
+    expect(BackEntries.pop()).toBe(true);
+    expect(then).toStrictEqual(["first", "second"]);
+  });
+
+  it("makes no second entry for the page it is over", () => {
+    const closed = BackEntries.add(vi.fn<() => void>());
+    expect(BackEntries.leaveFor("#/today")).toBe(false);
+    closed();
   });
 
   it("gives its entry to the page that is gone to from it", () => {

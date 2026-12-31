@@ -96,7 +96,9 @@ function FieldCard(props: {
         event.stopPropagation();
         lone.onShut();
       } else if (document.activeElement === document.body) {
-        root.current?.querySelector<HTMLElement>("input, button")?.focus();
+        root.current
+          ?.querySelector<HTMLElement>(".menu-card :is(input, button)")
+          ?.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);

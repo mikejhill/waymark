@@ -395,12 +395,6 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   const [adding, setAdding] = useState(
     () => !Drafts.isEmpty(controller.drafts.of(NewTaskKeys.ofSubTask(task.id))),
   );
-  useContinued(
-    (key) => key === NewTaskKeys.ofSubTask(task.id),
-    () => {
-      setAdding(true);
-    },
-  );
   const children = [...state.task.values()]
     .filter((child) => child.parentId === task.id && child.deletedAt === null)
     .sort((a, b) => OrderKeys.compare(a.order, b.order));
@@ -408,6 +402,12 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   const accepts =
     task.deletedAt === null &&
     new ViewContents(state).areTakenBy(task.projectId);
+  useContinued(
+    (key) => accepts && key === NewTaskKeys.ofSubTask(task.id),
+    () => {
+      setAdding(true);
+    },
+  );
   return (
     <section aria-label="Sub-Tasks">
       <h2 className="group-heading">
