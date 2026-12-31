@@ -117,7 +117,9 @@ function Row(
           {...suggesting.aria}
           onChange={(event) => {
             if (LineText.isEnter(event.nativeEvent)) {
-              props.onKey("Enter");
+              if (!suggesting.takesKey("Enter")) {
+                props.onKey("Enter");
+              }
               return;
             }
             const { value, caret } = LineText.of(event.target);

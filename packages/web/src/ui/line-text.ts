@@ -10,18 +10,25 @@ export class LineText {
     readonly caret: number;
   } {
     const { value, selectionStart } = field;
-    return value.includes("\n")
-      ? {
-          value: Drafts.oneLine(value),
-          caret: Drafts.oneLine(value.slice(0, selectionStart)).length,
-        }
-      : { value, caret: selectionStart };
+    if (!value.includes("\n")) {
+      return { value, caret: selectionStart };
+    }
+    const all = Drafts.oneLine(value);
+    const before = value.slice(0, selectionStart);
+    const { length } = before.includes("\n") ? Drafts.oneLine(before) : before;
+    // A break just before the caret became a space, if something comes after it.
+    const isAfterBreak = /\n\s*$/.test(before) && length > 0;
+    return {
+      value: all,
+      caret: Math.min(all.length, length + (isAfterBreak ? 1 : 0)),
+    };
   }
 
   /** Whether a change to a field is only Enter, from a keyboard that sends no key for it. */
   static isEnter(event: Event): boolean {
     return (
       event instanceof InputEvent &&
+      !event.isComposing &&
       (event.inputType === "insertLineBreak" ||
         event.inputType === "insertParagraph")
     );

@@ -28,9 +28,10 @@ import {
   type BulkResult,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
+import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
-import { Drafts, type UnfinishedLine } from "./drafts.ts";
+import { Drafts } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
 import { Icon } from "./Icons.tsx";
 import { Comments } from "./LaterPanes.tsx";
@@ -41,6 +42,7 @@ import { RowTyping } from "./row-work.ts";
 import { SubTaskLine } from "./SubTaskLine.tsx";
 import { TaskFields } from "./TaskFields.tsx";
 import { Check, TaskRow } from "./TaskRow.tsx";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** Task panel settings. */
 export interface TaskPanelProps {
@@ -392,6 +394,12 @@ function SubTasks(props: TaskPanelProps): ReactElement {
   // A line left unfinished is still open when the reader comes back.
   const [adding, setAdding] = useState(
     () => !Drafts.isEmpty(controller.drafts.of(NewTaskKeys.ofSubTask(task.id))),
+  );
+  useContinued(
+    (key) => key === NewTaskKeys.ofSubTask(task.id),
+    () => {
+      setAdding(true);
+    },
   );
   const children = [...state.task.values()]
     .filter((child) => child.parentId === task.id && child.deletedAt === null)

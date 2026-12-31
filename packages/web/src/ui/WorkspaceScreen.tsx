@@ -76,6 +76,14 @@ export interface WorkspaceScreenProps {
 /** What is open over the page, if anything. */
 type Overlay = "search" | "add" | "keys" | null;
 
+/** Whom the keys are for. */
+class Keys {
+  /** Whether they are for something over the page: an overlay, or the field of a task in its card. */
+  static areElsewhere(overlay: Overlay, work: RowWork | null): boolean {
+    return overlay !== null || work?.kind === "field";
+  }
+}
+
 /** Open the chosen home view when the app starts without a view in the address. */
 function useHomeView(state: WorkspaceState): void {
   const applied = useRef(false);
@@ -227,7 +235,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     shell,
   );
   const covered = overlay !== null;
-  useKeyboard(shortcuts, pointing, covered);
+  // The focus can be gone with what was pressed in a card; the keys are still not for the list.
+  useKeyboard(shortcuts, pointing, Keys.areElsewhere(overlay, work));
+  useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
   useAccountLook(state, controller, status.state === "synced");
   const recent = useRecent(user.id, viewRef, openId, overlay === "search");

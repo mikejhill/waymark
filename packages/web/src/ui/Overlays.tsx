@@ -86,7 +86,11 @@ export function Overlay(props: {
   // Wherever the focus is; a list of names offered in the panel takes the key first.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      ) {
         onClose();
       }
     };

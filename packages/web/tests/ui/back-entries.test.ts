@@ -46,7 +46,6 @@ describe("BackEntries", () => {
     closed();
     await back;
     expect(window.history.state).toStrictEqual({ page: 1 });
-    expect(BackEntries.pop()).toBe(true);
     expect(BackEntries.pop()).toBe(false);
     expect(close).not.toHaveBeenCalled();
   });
@@ -63,7 +62,36 @@ describe("BackEntries", () => {
     const away = Travel.gone();
     expect(BackEntries.pop()).toBe(true);
     await away;
-    expect(BackEntries.pop()).toBe(true);
+    // From here on it is for the page to see what is open.
+    expect(BackEntries.pop()).toBe(false);
+    expect(window.history.state).toStrictEqual({ page: 1 });
+  });
+
+  it("leaves the entry of something that was open when the page was loaded again", async () => {
+    window.history.pushState({ waymarkOver: 1 }, "");
+    const back = Travel.gone();
+    BackEntries.start();
+    BackEntries.start();
+    await back;
+    expect(BackEntries.pop()).toBe(false);
+    expect(window.history.state).toStrictEqual({ page: 1 });
+  });
+
+  it("makes no entry over one that is done with", async () => {
+    const closed = BackEntries.add(vi.fn<() => void>());
+    closed();
+    const back = Travel.gone();
+    // As when a task found in Search opens.
+    BackEntries.whenBack(() => {
+      window.history.pushState({ task: 1 }, "");
+    });
+    expect(window.history.state).not.toHaveProperty("task");
+    await back;
+    expect(BackEntries.pop()).toBe(false);
+    expect(window.history.state).toStrictEqual({ task: 1 });
+    const again = Travel.gone();
+    window.history.back();
+    await again;
     expect(window.history.state).toStrictEqual({ page: 1 });
   });
 
@@ -77,7 +105,7 @@ describe("BackEntries", () => {
     const close = vi.fn<() => void>();
     BackEntries.add(close);
     await back;
-    expect(BackEntries.pop()).toBe(true);
+    expect(BackEntries.pop()).toBe(false);
     expect(close).not.toHaveBeenCalled();
     const again = Travel.gone();
     window.history.back();

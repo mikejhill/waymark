@@ -19,6 +19,7 @@ import {
 } from "../workspace/index.ts";
 import { AddStops } from "./add-stops.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
+import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
 import { FocusReturns } from "./focus-returns.ts";
@@ -86,6 +87,12 @@ export function AddLine(
     [state, now, projectId],
   );
   const root = useRef<HTMLDivElement>(null);
+  useContinued(
+    (asked) => asked === key,
+    () => {
+      root.current?.querySelector("textarea")?.focus();
+    },
+  );
   const inUse = useInUse(root, () => {
     // A line opened for one task goes again when nothing was typed in it.
     if (Drafts.isEmpty(controller.drafts.of(key))) {
@@ -134,6 +141,12 @@ export function AddToGroup(
   // A line left unfinished is still open when the reader comes back.
   const [open, setOpen] = useState(
     () => !Drafts.isEmpty(drafts.of(NewTaskKeys.inList(props.viewRef, place))),
+  );
+  useContinued(
+    (key) => !open && key === NewTaskKeys.inList(props.viewRef, place),
+    () => {
+      setOpen(true);
+    },
   );
   if (!open) {
     return (

@@ -1,72 +1,159 @@
 /** @file New tasks that were not finished, kept on this device so that closing the page does not lose them. */
 
-import type { UnfinishedLine } from "./drafts.ts";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
-/** Keeps each person's unfinished new tasks. */
+/** A line as it is kept, and when it was typed in last. */
+interface KeptLine {
+  readonly line: UnfinishedLine;
+  readonly at: number;
+}
+
+/** Keeps each person's unfinished new tasks, each by itself, so that two tabs do not write over each other's. */
 export class KeptLines {
-  /** Where they are kept, for one person. */
+  /** Where they are kept: under the person, and the place each was typed in. */
   static readonly #prefix = "waymark.unfinished/";
 
-  /** What was kept, by the place it was typed in. */
+  /** What each part of a line has to be. */
+  static readonly #parts: Readonly<
+    Record<string, (value: unknown) => boolean>
+  > = {
+    text: (value) => typeof value === "string",
+    disabled: (value) => KeptLines.#isList(value, "number"),
+    written: (value) =>
+      value === undefined || KeptLines.#isList(value, "number"),
+    description: (value) => value === undefined || typeof value === "string",
+    picks: (value) => value === undefined || KeptLines.#isRecord(value),
+    subTasks: (value) =>
+      value === undefined || KeptLines.#isList(value, "string"),
+  };
+
+  /** What was kept, by the place it was typed in, the latest last. */
   static of(userId: string): readonly (readonly [string, UnfinishedLine])[] {
+    const prefix = KeptLines.#prefixOf(userId);
+    return KeptLines.#names(prefix)
+      .flatMap((name) => {
+        const kept = KeptLines.#read(KeptLines.#get(name));
+        return kept === null
+          ? []
+          : [{ key: name.slice(prefix.length), ...kept }];
+      })
+      .sort((one, other) => one.at - other.at)
+      .map(({ key, line }) => [key, line]);
+  }
+
+  /** Keep a line, or forget it for null. */
+  static keep(userId: string, key: string, line: UnfinishedLine | null): void {
+    const name = KeptLines.#prefixOf(userId) + key;
     try {
-      const kept: unknown = JSON.parse(
-        window.localStorage.getItem(KeptLines.#prefix + userId) ?? "[]",
-      );
-      return Array.isArray(kept)
-        ? kept.filter((each) => KeptLines.#isLine(each))
-        : [];
+      if (line === null) {
+        window.localStorage.removeItem(name);
+      } else {
+        const kept: KeptLine = { line, at: Date.now() };
+        window.localStorage.setItem(name, JSON.stringify(kept));
+      }
+    } catch {
+      // It still lasts as long as the page.
+    }
+  }
+
+  /**
+   * Be told what another tab keeps or forgets.
+   * @param userId - Whose lines to follow.
+   * @param listener - Told the place, and the line there now; null when it is gone.
+   * @returns How to stop.
+   */
+  static follow(
+    userId: string,
+    listener: (key: string, line: UnfinishedLine | null) => void,
+  ): () => void {
+    const prefix = KeptLines.#prefixOf(userId);
+    const onStorage = ({ key, newValue }: StorageEvent): void => {
+      if (key?.startsWith(prefix) === true) {
+        listener(
+          key.slice(prefix.length),
+          KeptLines.#read(newValue)?.line ?? null,
+        );
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
+  }
+
+  /** Forget them, as when signing out: for one person, or for everyone when nobody is signed in. */
+  static forget(userId: string | null): void {
+    const prefix =
+      userId === null ? KeptLines.#prefix : KeptLines.#prefixOf(userId);
+    for (const name of KeptLines.#names(prefix)) {
+      try {
+        window.localStorage.removeItem(name);
+      } catch {
+        return;
+      }
+    }
+  }
+
+  /** What the names of one person's lines begin with. */
+  static #prefixOf(userId: string): string {
+    return `${KeptLines.#prefix}${userId}/`;
+  }
+
+  /** The names in storage with a beginning; none where storage is refused. */
+  static #names(prefix: string): readonly string[] {
+    try {
+      const storage = window.localStorage;
+      return Array.from(
+        { length: storage.length },
+        (_, index) => storage.key(index) ?? "",
+      ).filter((name) => name.startsWith(prefix));
     } catch {
       return [];
     }
   }
 
-  /** Keep these and nothing else. */
-  static keep(
-    userId: string,
-    lines: readonly (readonly [string, UnfinishedLine])[],
-  ): void {
-    const key = KeptLines.#prefix + userId;
+  /** What is kept under a name. */
+  static #get(name: string): string | null {
     try {
-      if (lines.length === 0) {
-        window.localStorage.removeItem(key);
-      } else {
-        window.localStorage.setItem(key, JSON.stringify(lines));
-      }
+      return window.localStorage.getItem(name);
     } catch {
-      // They still last as long as the page.
+      return null;
     }
   }
 
-  /** Forget them, as when signing out: for one person, or for everyone when nobody is signed in. */
-  static forget(userId: string | null): void {
+  /** A line that was kept; null for anything else that is found there. */
+  static #read(text: string | null): KeptLine | null {
     try {
-      const storage = window.localStorage;
-      Array.from({ length: storage.length }, (_, index) => storage.key(index))
-        .filter((key) => key !== null)
-        .filter((key) => key.startsWith(KeptLines.#prefix + (userId ?? "")))
-        .forEach((key) => {
-          storage.removeItem(key);
-        });
+      const kept: unknown = JSON.parse(text ?? "null");
+      return KeptLines.#isKept(kept) ? kept : null;
     } catch {
-      // Nothing was kept.
+      return null;
     }
   }
 
-  /** Whether something read back is a line and where it was typed. */
-  static #isLine(each: unknown): each is readonly [string, UnfinishedLine] {
-    if (!Array.isArray(each)) {
-      return false;
-    }
-    const [key, line] = each as readonly unknown[];
+  /** Whether something read back has every part as it was written. */
+  static #isKept(kept: unknown): kept is KeptLine {
+    const line = KeptLines.#isRecord(kept) ? kept["line"] : null;
     return (
-      typeof key === "string" &&
-      typeof line === "object" &&
-      line !== null &&
-      "text" in line &&
-      typeof line.text === "string" &&
-      "disabled" in line &&
-      Array.isArray(line.disabled)
+      KeptLines.#isRecord(kept) &&
+      typeof kept["at"] === "number" &&
+      KeptLines.#isRecord(line) &&
+      Object.entries(KeptLines.#parts).every(([name, isRight]) =>
+        isRight(line[name]),
+      )
     );
+  }
+
+  /** Whether something is a list of one kind of value. */
+  static #isList(value: unknown, type: "number" | "string"): boolean {
+    return (
+      Array.isArray(value) &&
+      value.every((each: unknown) => typeof each === type)
+    );
+  }
+
+  /** Whether something is an object with named parts. */
+  static #isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
   }
 }

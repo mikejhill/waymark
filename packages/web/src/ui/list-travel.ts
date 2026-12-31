@@ -220,6 +220,8 @@ export class ListTravel {
       stop?.kind === "task" ? stop.task.id : null,
     );
     if (stop?.kind === "task") {
+      // The next key is for the task, not for the heading or the row left behind.
+      Headings.leaveList();
       document
         .querySelector(`[data-task-id="${stop.task.id}"]`)
         ?.scrollIntoView({ block: "nearest" });

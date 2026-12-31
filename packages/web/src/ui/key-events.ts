@@ -35,6 +35,7 @@ export class KeyEvents {
         KeyEvents.#isTyping(event.target) || KeyEvents.#isInForm(event.target)
       ) ||
       (ctrl && action === "palette") ||
+      (action === "palette" && !KeyEvents.#isWriting(event.target)) ||
       AddStops.isLeftBy(event);
     return isFree ? action : null;
   }
@@ -67,6 +68,17 @@ export class KeyEvents {
       target instanceof HTMLElement &&
       (target.isContentEditable ||
         target.closest("input, textarea, select") !== null)
+    );
+  }
+
+  /** Whether what has the focus takes a character, unlike a checkbox or a button. */
+  static #isWriting(target: EventTarget | null): boolean {
+    return (
+      KeyEvents.#isTyping(target) &&
+      !(
+        target instanceof HTMLInputElement &&
+        /^(?:button|checkbox|color|file|radio|range|submit)$/.test(target.type)
+      )
     );
   }
 

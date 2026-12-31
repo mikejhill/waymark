@@ -7,6 +7,23 @@ import { Routes, type ViewRef } from "../workspace/index.ts";
 import { BackEntries } from "./back-entries.ts";
 import { TaskEntries } from "./task-entries.ts";
 
+/** Links from page to page. */
+class HashLinks {
+  /** The address in the app that a click leads to in this tab; null for any other click. */
+  static followed(event: MouseEvent): string | null {
+    const link =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>('a[href^="#"]')
+        : null;
+    const isPlain =
+      event.button === 0 &&
+      !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+    return link !== null && isPlain && !event.defaultPrevented
+      ? link.getAttribute("href")
+      : null;
+  }
+}
+
 /**
  * The current view, kept in the URL hash.
  * @param onLeave - Told when another view comes, also through a link or the browser's history;
@@ -31,9 +48,19 @@ export function useViewRef(
     const onHash = (): void => {
       show(Routes.viewOf(window.location.hash));
     };
+    // A link in what is open over the page: its entry becomes that of the page it leads to.
+    const onClick = (event: MouseEvent): void => {
+      const hash = HashLinks.followed(event);
+      if (hash !== null && BackEntries.leaveFor(hash)) {
+        event.preventDefault();
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
+    };
     window.addEventListener("hashchange", onHash);
+    window.addEventListener("click", onClick);
     return () => {
       window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("click", onClick);
     };
   }, [show]);
   const navigate = useCallback(
@@ -67,7 +94,12 @@ export function useBackCloses(
         openings.current += 1;
         live.current = openings.current;
       }
-      TaskEntries.keep({ taskId: openId, opening: live.current });
+      const opening = live.current;
+      BackEntries.whenBack(() => {
+        if (live.current === opening) {
+          TaskEntries.keep({ taskId: openId, opening });
+        }
+      });
     } else if (live.current !== null) {
       const isCurrent = TaskEntries.current()?.opening === live.current;
       live.current = null;
@@ -92,6 +124,7 @@ export function useBackCloses(
       }
     };
     window.addEventListener("popstate", onPop);
+    BackEntries.start();
     return () => {
       window.removeEventListener("popstate", onPop);
     };

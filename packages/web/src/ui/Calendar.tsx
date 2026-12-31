@@ -36,10 +36,11 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
+import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
-import { NewTaskKeys } from "./new-task-keys.ts";
+import { NewTaskKeys, type DayTime } from "./new-task-keys.ts";
 import type { Overdue } from "./OverdueTools.tsx";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
@@ -64,10 +65,7 @@ export interface CalendarProps {
 }
 
 /** A day, and a time on it or null for the whole day. */
-interface Slot {
-  readonly date: PlainDate;
-  readonly minutes: number | null;
-}
+type Slot = DayTime;
 
 /** The selected tasks, for the tasks in every part of the calendar. */
 // eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it
@@ -629,6 +627,16 @@ export function Calendar(props: CalendarProps): ReactElement {
   const { span, view, viewRef, state, now, selectedId } = props;
   const today = new ReadingContexts(state).localDate(now);
   const [slot, setSlot] = useState<Slot | null>(null);
+  useContinued(
+    (key) => NewTaskKeys.timeOf(key, viewRef) !== null,
+    (key) => {
+      const time = NewTaskKeys.timeOf(key, viewRef);
+      if (time !== null) {
+        props.onTurn(time.date);
+        setSlot(time);
+      }
+    },
+  );
   const plan = usePlan(state, props.marked);
   const shown = props.anchor;
   const tray = CalendarPages.tray(view, viewRef, state, today);
@@ -658,7 +666,8 @@ export function Calendar(props: CalendarProps): ReactElement {
         />
         {slot === null || !takes ? null : (
           <AddAt
-            draftKey={NewTaskKeys.inCalendar(viewRef)}
+            key={NewTaskKeys.inCalendar(viewRef, slot)}
+            draftKey={NewTaskKeys.inCalendar(viewRef, slot)}
             slot={slot}
             view={view}
             state={state}

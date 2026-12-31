@@ -6,6 +6,9 @@ import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
 import { NewTaskKeys } from "./new-task-keys.ts";
 
+/** How long the place where a task was typed has to come up. */
+const WAITS_MS = 600;
+
 /** The notice, while there is such a task and its line is not on the screen. */
 export function UnfinishedNotice(props: {
   /** Whether something is open over the page. */
@@ -24,13 +27,24 @@ export function UnfinishedNotice(props: {
   const { key, line } = left;
   const goOn = (): void => {
     const place = NewTaskKeys.placeOf(key);
+    drafts.askFor(key);
     if (place?.kind === "quickAdd") {
+      drafts.takeAsked(() => true);
       props.onQuickAdd();
     } else if (place?.kind === "view") {
       controller.navigate(place.ref);
     } else if (place !== null) {
       controller.openTask(place.taskId);
     }
+    // Its section, its task, or its calendar can be gone: then it goes on in the panel.
+    setTimeout(() => {
+      if (
+        drafts.takeAsked((asked) => asked === key) !== null &&
+        drafts.move(key, NewTaskKeys.quickAdd)
+      ) {
+        props.onQuickAdd();
+      }
+    }, WAITS_MS);
   };
   return (
     <section className="left-behind" aria-label="Unfinished Task">

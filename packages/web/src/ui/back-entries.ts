@@ -11,6 +11,8 @@ export class BackEntries {
   static readonly #open = new Map<number, () => void>();
   /** Whether the browser is still on its way back over an entry that is done with. */
   static #isReturning = false;
+  /** What waits until it is there. */
+  static readonly #waiting: (() => void)[] = [];
 
   /**
    * Have Back close something that has just opened.
@@ -22,10 +24,11 @@ export class BackEntries {
     // Reloading the page keeps its history, so a number is not used twice.
     const opening = Date.now() * 1000 + (BackEntries.#count % 1000);
     BackEntries.#open.set(opening, close);
-    // An entry made on the way back would be the one that is left.
-    if (!BackEntries.#isReturning) {
-      BackEntries.#enter(opening);
-    }
+    BackEntries.whenBack(() => {
+      if (BackEntries.#open.has(opening)) {
+        BackEntries.#enter(opening);
+      }
+    });
     return () => {
       BackEntries.#open.delete(opening);
       // What closed it may go to another page or open a task, which has an entry of its own by then.
@@ -38,22 +41,37 @@ export class BackEntries {
   }
 
   /**
+   * Make an entry once the browser is back from any that is done with: an entry made on the way
+   * would be the one that is left, and one made over it would leave a stop where nothing happens.
+   */
+  static whenBack(work: () => void): void {
+    if (BackEntries.#isReturning || BackEntries.#passOver()) {
+      BackEntries.#waiting.push(work);
+    } else {
+      work();
+    }
+  }
+
+  /** Leave the entry of something that was open when the page was loaded again, as it is not open now. */
+  static start(): void {
+    if (!BackEntries.#isReturning) {
+      BackEntries.#passOver();
+    }
+  }
+
+  /**
    * After Back or Forward: close what was open over the entry that is left, and pass over an entry
    * whose opening is long closed.
-   * @returns Whether that is all there was to it, so that nothing else is to be closed.
+   * @returns Whether that is all there was to it, so that nothing else is to be closed yet.
    */
   static pop(): boolean {
     const at = BackEntries.#current();
     if (BackEntries.#isReturning) {
       BackEntries.#isReturning = false;
-      // What was opened meanwhile has no entry yet.
-      for (const opening of BackEntries.#open.keys()) {
-        if (at === null || opening > at) {
-          BackEntries.#enter(opening);
-        }
+      for (const work of BackEntries.#waiting.splice(0)) {
+        work();
       }
-      BackEntries.#passOver();
-      return true;
+      return BackEntries.#passOver();
     }
     const later = [...BackEntries.#open].filter(
       ([opening]) => at === null || opening > at,
@@ -68,10 +86,10 @@ export class BackEntries {
   /**
    * Go to another page from what is open over this one. The page takes the entry's place, so that
    * Back and Forward go from page to page.
-   * @returns Whether something is open; if not, the page needs an entry of its own.
+   * @returns Whether it was made for something that opened; if not, the page needs an entry of its own.
    */
   static leaveFor(hash: string): boolean {
-    if (!BackEntries.#open.has(BackEntries.#current() ?? 0)) {
+    if (BackEntries.#isReturning || BackEntries.#current() === null) {
       return false;
     }
     window.history.replaceState(null, "", hash);

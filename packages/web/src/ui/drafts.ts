@@ -5,22 +5,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import type { ListTarget, Picks, ViewRef } from "../workspace/index.ts";
 import { KeptLines } from "./kept-lines.ts";
 import { NewTaskKeys } from "./new-task-keys.ts";
-
-/** A line as it was left: its text, and the offsets of words kept as text. */
-export interface UnfinishedLine {
-  readonly text: string;
-  readonly disabled: readonly number[];
-  /** Where the words begin that picking a field wrote. */
-  readonly written?: readonly number[];
-  /** What was typed in the description of the new task. */
-  readonly description?: string;
-  /** The fields that were picked beside it. */
-  readonly picks?: Picks;
-  /** The lines of its sub-tasks. */
-  readonly subTasks?: readonly string[];
-  /** For a task already there: what the line and the description were when it was opened. */
-  readonly opened?: { readonly text: string; readonly description: string };
-}
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** A list being written as text: where it goes is settled when it is opened, not when it is saved. */
 export interface UnfinishedText {
@@ -58,6 +43,9 @@ export class Drafts {
   readonly #listeners = new Set<() => void>();
   readonly #userId: string | null;
   #left: LeftBehind | null = null;
+  /** The line to be opened again, until its place is on the screen. */
+  #asked: string | null = null;
+  readonly #askedListeners = new Set<() => void>();
 
   /**
    * Start with the new tasks that were left unfinished on this device.
@@ -71,6 +59,59 @@ export class Drafts {
       }
     }
     this.#left = this.#findLeft();
+  }
+
+  /** Go on with what other tabs keep and forget, as when someone signs out there; returns how to stop. */
+  follow(): () => void {
+    return this.#userId === null
+      ? () => undefined
+      : KeptLines.follow(this.#userId, (key, line) => {
+          // What is being typed here is newer than what comes from elsewhere.
+          if (NewTaskKeys.placeOf(key) !== null && !this.#shown.has(key)) {
+            this.#lines.delete(key);
+            if (line !== null) {
+              this.#lines.set(key, line);
+            }
+            this.#tell();
+          }
+        });
+  }
+
+  /** Ask for a line to be opened again, wherever it was typed. */
+  askFor(key: string): void {
+    this.#asked = key;
+    for (const listener of this.#askedListeners) {
+      listener();
+    }
+  }
+
+  /** Take what was asked for, if it belongs here; it is then no longer asked for. */
+  takeAsked(isOwn: (key: string) => boolean): string | null {
+    const key = this.#asked;
+    if (key === null || !isOwn(key)) {
+      return null;
+    }
+    this.#asked = null;
+    return key;
+  }
+
+  /** Be told when a line is asked for; returns how to stop. */
+  subscribeAsked(listener: () => void): () => void {
+    this.#askedListeners.add(listener);
+    return () => {
+      this.#askedListeners.delete(listener);
+    };
+  }
+
+  /** Have an unfinished task go on in another line, unless that has one of its own. */
+  move(from: string, to: string): boolean {
+    const line = this.of(from);
+    if (Drafts.isEmpty(line) || !Drafts.isEmpty(this.of(to))) {
+      return false;
+    }
+    this.keep(to, line);
+    this.keep(from, Drafts.nothing);
+    return true;
   }
 
   /** Be told when another new task is left behind; returns how to stop. */
@@ -126,7 +167,7 @@ export class Drafts {
     }
     if (NewTaskKeys.placeOf(key) !== null) {
       if (this.#userId !== null) {
-        KeptLines.keep(this.#userId, this.#newTasks());
+        KeptLines.keep(this.#userId, key, Drafts.isEmpty(line) ? null : line);
       }
       this.#tell();
     }

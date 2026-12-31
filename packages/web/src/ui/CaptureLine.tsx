@@ -34,7 +34,7 @@ import {
   type ReadLine,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { Drafts, type UnfinishedLine } from "./drafts.ts";
+import { Drafts } from "./drafts.ts";
 import { Icon } from "./Icons.tsx";
 import { LineStarts, type BegunLine, type GivenLine } from "./line-starts.ts";
 import { LineText } from "./line-text.ts";
@@ -45,6 +45,7 @@ import { NewTaskFields } from "./NewTaskFields.tsx";
 import { SaveKey } from "./save-key.ts";
 import { useSuggesting } from "./Suggest.tsx";
 import { TokenLabels } from "./token-labels.ts";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** What is said about a line besides its text. */
 interface LineExtra {
@@ -390,8 +391,10 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
               onChange={(event) => {
                 // Some phone keyboards send no key for Enter, only the new row it would make.
                 if (LineText.isEnter(event.nativeEvent)) {
-                  suggesting.offerAt(null);
-                  submit(false);
+                  if (!suggesting.takesKey("Enter")) {
+                    suggesting.offerAt(null);
+                    submit(false);
+                  }
                   return;
                 }
                 const { value, caret } = LineText.of(event.target);

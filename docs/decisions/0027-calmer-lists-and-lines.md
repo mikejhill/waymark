@@ -19,7 +19,7 @@ was over. Back left the page while a task was being written, without a word abou
   the browser's history. The entry goes when it is closed another way.
 - **Unfinished new tasks are kept and pointed out**, rather than asked about. A question on
   every way out would stop people who only want to look something up. The words are kept in the browser's
-  storage for each person, and go on signing out.
+  storage for each person, and go on signing out, in every tab.
 - **The line of a new task is a text area without line breaks.** It wraps, and Enter still adds the task.
 
 ## Alternatives Considered
@@ -32,6 +32,9 @@ was over. Back left the page while a task was being written, without a word abou
 | Only `/` for Search                      | It is a letter in every field, so Search needs a key there too     |
 
 ## Consequences
+
+Two tabs keep their lines side by side, and what one discards goes from the other. The words in a line
+that is open in the other tab stay there until that tab learns of the sign-out, as all of its page does.
 
 A browser that keeps no storage holds unfinished tasks until the page is closed. On a shared computer
 the words stay in the browser until sign-out, as the synced tasks do.

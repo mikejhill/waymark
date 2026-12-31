@@ -1,5 +1,6 @@
 /** @file Tests for new tasks that were left unfinished: where each was typed, and that nothing loses them. */
 
+import { Dates } from "@waymark/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Drafts } from "../../src/ui/drafts.ts";
@@ -8,6 +9,7 @@ import { LineText } from "../../src/ui/line-text.ts";
 import { NewTaskKeys } from "../../src/ui/new-task-keys.ts";
 
 const INBOX = { kind: "builtin", id: "inbox" } as const;
+const NOON = { date: Dates.of(2027, 1, 4), minutes: 720 };
 const LINE = { text: "Sweep", disabled: [] };
 
 describe("NewTaskKeys", () => {
@@ -19,10 +21,22 @@ describe("NewTaskKeys", () => {
       NewTaskKeys.inList(INBOX, { projectId: "p", sectionId: "s" }),
       { kind: "view", ref: INBOX },
     ],
-    [NewTaskKeys.inCalendar(INBOX), { kind: "view", ref: INBOX }],
+    [NewTaskKeys.inCalendar(INBOX, NOON), { kind: "view", ref: INBOX }],
     [Drafts.taskKey("t"), null],
   ])("knows where %s was typed", (key, place) => {
     expect(NewTaskKeys.placeOf(key)).toStrictEqual(place);
+  });
+
+  it("knows the day and the time of a line in a calendar", () => {
+    const whole = { ...NOON, minutes: null };
+    for (const time of [NOON, whole]) {
+      const key = NewTaskKeys.inCalendar(INBOX, time);
+      expect(NewTaskKeys.timeOf(key, INBOX)).toStrictEqual(time);
+      expect(
+        NewTaskKeys.timeOf(key, { kind: "builtin", id: "today" }),
+      ).toBeNull();
+    }
+    expect(NewTaskKeys.timeOf(NewTaskKeys.quickAdd, INBOX)).toBeNull();
   });
 
   it("keeps the lines of two sections of a list apart", () => {
@@ -87,6 +101,58 @@ describe("Drafts of new tasks", () => {
     expect(new Drafts().leftBehind()).toBeNull();
   });
 
+  it("follow what another tab keeps and forgets, but for a line being typed here", () => {
+    const [here, there] = [new Drafts("me"), new Drafts("me")];
+    const stop = here.follow();
+    /** What the browser tells the other tabs. */
+    const tell = (key: string, line: string | null): void => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: `waymark.unfinished/me/${key}`,
+          newValue: line,
+        }),
+      );
+    };
+    const kept = (key: string): string | null =>
+      window.localStorage.getItem(`waymark.unfinished/me/${key}`);
+    here.keep(NewTaskKeys.quickAdd, LINE);
+    const subTask = NewTaskKeys.ofSubTask("t");
+    there.keep(subTask, { ...LINE, text: "Dust" });
+    tell(subTask, kept(subTask));
+    expect(here.leftBehind()?.line.text).toBe("Dust");
+    // Neither wrote over what the other kept.
+    expect(KeptLines.of("me").map(([key]) => key)).toHaveLength(2);
+    here.show(NewTaskKeys.quickAdd);
+    KeptLines.forget("me");
+    tell(subTask, null);
+    tell(NewTaskKeys.quickAdd, null);
+    expect(here.leftBehind()).toBeNull();
+    expect(here.of(subTask)).toBe(Drafts.nothing);
+    expect(here.of(NewTaskKeys.quickAdd)).toBe(LINE);
+    stop();
+    tell(subTask, "{}");
+    expect(here.leftBehind()).toBeNull();
+  });
+
+  it("go on where they were typed, or else in another line that is free", () => {
+    const drafts = new Drafts();
+    const key = NewTaskKeys.ofSubTask("t");
+    const asked = vi.fn<() => void>();
+    const stop = drafts.subscribeAsked(asked);
+    drafts.keep(key, LINE);
+    drafts.askFor(key);
+    expect(asked).toHaveBeenCalledOnce();
+    expect(drafts.takeAsked(() => false)).toBeNull();
+    expect(drafts.takeAsked((each) => each === key)).toBe(key);
+    expect(drafts.takeAsked(() => true)).toBeNull();
+    stop();
+    expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(true);
+    expect(drafts.of(NewTaskKeys.quickAdd)).toBe(LINE);
+    expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(false);
+    drafts.keep(key, LINE);
+    expect(drafts.move(key, NewTaskKeys.quickAdd)).toBe(false);
+  });
+
   it.each([
     [{ text: "#Inbox Sweep" }, "Sweep"],
     [{ text: "#Inbox /Now @home Sweep #up" }, "Sweep #up"],
@@ -107,7 +173,7 @@ describe("KeptLines", () => {
   it("forgets one person's lines, or everyone's, and nothing else", () => {
     window.localStorage.setItem("other", "stays");
     for (const each of ["me", "you"]) {
-      KeptLines.keep(each, [["quick-add", LINE]]);
+      KeptLines.keep(each, "quick-add", LINE);
     }
     KeptLines.forget("me");
     expect(KeptLines.of("me")).toStrictEqual([]);
@@ -119,13 +185,17 @@ describe("KeptLines", () => {
 
   it.each([
     "nonsense",
-    "{}",
-    "[1]",
-    '[["a"]]',
-    '[["a", null]]',
-    '[["a", {"text": 1}]]',
+    "[]",
+    '{"at": 1}',
+    '{"at": 1, "line": null}',
+    '{"line": {"text": "a", "disabled": []}}',
+    '{"at": 1, "line": {"text": 1, "disabled": []}}',
+    '{"at": 1, "line": {"text": "a", "disabled": ["b"]}}',
+    '{"at": 1, "line": {"text": "a", "disabled": [], "subTasks": 12}}',
+    '{"at": 1, "line": {"text": "a", "disabled": [], "description": 1}}',
+    '{"at": 1, "line": {"text": "a", "disabled": [], "picks": []}}',
   ])("reads %s as nothing", (kept) => {
-    KeptLines.keep("me", [["quick-add", LINE]]);
+    KeptLines.keep("me", "quick-add", LINE);
     const key = window.localStorage.key(0) ?? "";
     window.localStorage.setItem(key, kept);
     expect(KeptLines.of("me")).toStrictEqual([]);
@@ -156,6 +226,13 @@ describe("LineText", () => {
       value: "one two three",
       caret: 7,
     });
+    // As after pasting "red" and a break before "shoes".
+    field.value = "Buy red\nshoes";
+    field.setSelectionRange(8, 8);
+    expect(LineText.of(field)).toStrictEqual({
+      value: "Buy red shoes",
+      caret: 8,
+    });
     field.value = "plain";
     field.setSelectionRange(2, 2);
     expect(LineText.of(field)).toStrictEqual({ value: "plain", caret: 2 });
@@ -168,6 +245,15 @@ describe("LineText", () => {
     expect(typed("insertParagraph")).toBe(true);
     expect(typed("insertText")).toBe(false);
     expect(LineText.isEnter(new Event("input"))).toBe(false);
+    // Choosing a character is not Enter.
+    expect(
+      LineText.isEnter(
+        new InputEvent("beforeinput", {
+          inputType: "insertLineBreak",
+          isComposing: true,
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("keeps an arrow in a line of several rows until the caret is at its end", () => {

@@ -4,7 +4,7 @@ import { useCallback, useEffect } from "react";
 
 import type { CaptureLineProps } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
-import type { UnfinishedLine } from "./drafts.ts";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** What was left in the line of a place, and how to keep what is typed there. */
 export function useUnfinished(

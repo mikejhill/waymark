@@ -1,5 +1,7 @@
 /** @file Where the line of a new task is kept while it is unfinished, and how to get back to it. */
 
+import { Dates, type PlainDate } from "@waymark/core";
+
 import { Routes, type AddPlace, type ViewRef } from "../workspace/index.ts";
 
 /** Where a new task is typed. */
@@ -7,6 +9,12 @@ type LinePlace =
   | { readonly kind: "quickAdd" }
   | { readonly kind: "view"; readonly ref: ViewRef }
   | { readonly kind: "subTask"; readonly taskId: string };
+
+/** A day, and the minutes into it; null for the day as a whole. */
+export interface DayTime {
+  readonly date: PlainDate;
+  readonly minutes: number | null;
+}
 
 /** Names the places new tasks are typed in. */
 export class NewTaskKeys {
@@ -25,9 +33,24 @@ export class NewTaskKeys {
       : `${list}${NewTaskKeys.#between}${place.sectionId ?? place.projectId}`;
   }
 
-  /** The line of a calendar; it goes to the time pressed next. */
-  static inCalendar(ref: ViewRef): string {
-    return NewTaskKeys.#calendar + Routes.hashOf(ref);
+  /** The line of a calendar, for the day and the time that were pressed. */
+  static inCalendar(ref: ViewRef, { date, minutes }: DayTime): string {
+    const time = minutes === null ? "" : `@${String(minutes)}`;
+    return `${NewTaskKeys.#calendar}${Routes.hashOf(ref)}${NewTaskKeys.#between}${Dates.format(date)}${time}`;
+  }
+
+  /** The day and the time of a line in a view's calendar; null for any other line. */
+  static timeOf(key: string, ref: ViewRef): DayTime | null {
+    const start = `${NewTaskKeys.#calendar}${Routes.hashOf(ref)}${NewTaskKeys.#between}`;
+    const [day = "", time] = key.startsWith(start)
+      ? key.slice(start.length).split("@")
+      : [];
+    return /^\d{4}-\d\d-\d\d$/.test(day)
+      ? {
+          date: Dates.parse(day),
+          minutes: time === undefined ? null : Number(time),
+        }
+      : null;
   }
 
   /** The next sub-task of a task, wherever it is typed. */

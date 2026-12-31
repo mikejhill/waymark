@@ -5885,6 +5885,15 @@ test("UX-128 Left and Right fold sections and sub-tasks, and so do buttons", asy
   // What was folded within it still is.
   await expect(rows).toHaveCount(5);
   await expect(page.locator(".panel")).toHaveCount(0);
+
+  // After Right a key is for the task, and not for the heading it is under.
+  await page.keyboard.press("ArrowUp");
+  await expect(frames).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(parent).toHaveClass(/selected/);
+  await page.keyboard.press("Delete");
+  await expect(frames).toBeVisible();
+  await expect(rows).toHaveCount(2);
 });
 
 test("UX-129 Everything shows projects with their sections, which fold and change in place", async ({
@@ -6757,6 +6766,11 @@ test("UX-149 a key changes one field beside its row, and one Escape is back in t
   await page.keyboard.type("ebb");
   await page.keyboard.press("Enter");
   await expect(row).toContainText("@ebb");
+  // With a button gone from under the keys, they are still not for the list.
+  await card.getByRole("button", { name: /Remove.*ebb/ }).press("Enter");
+  await expect(row).not.toContainText("@ebb");
+  await page.keyboard.press("e");
+  await expect(row).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 
@@ -6905,4 +6919,88 @@ test("UX-153 a slash searches, but is only a letter while typing", async ({
   await expect(line).toHaveValue("Either/or");
   await expect(search).toHaveCount(0);
   await line.fill("");
+});
+
+test("UX-150 Back and Forward go from page to page, whatever was opened on the way", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lock Keeper");
+  await Steps.capture(page, "Oil the sluice gate");
+  await page.goto("/#/today");
+  const panel = page.locator(".panel");
+  // A task found in Search closes with one press.
+  await Steps.blur(page);
+  await page.keyboard.press("/");
+  await page.keyboard.type("sluice");
+  await page.keyboard.press("Enter");
+  await expect(panel).toContainText("Oil the sluice gate");
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/today$/);
+
+  // So does a page that was loaded again while something was open.
+  await page.goto("/#/inbox");
+  await page.keyboard.press("q");
+  await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "New Task" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/today$/);
+
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto("/#/inbox");
+  await phone.getByRole("button", { name: "Menu" }).tap();
+  await phone.getByRole("link", { name: "Upcoming" }).tap();
+  const title = phone.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Upcoming");
+  await phone.goBack();
+  await expect(title).toHaveText("Inbox");
+  await phone.goForward();
+  await expect(title).toHaveText("Upcoming");
+  await close();
+});
+
+test("UX-150 Continue opens the line where the task was typed", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Boat House");
+  await Steps.pressMore(page, "Add section");
+  await page.getByRole("textbox", { name: "Add section" }).fill("Roof");
+  await page.keyboard.press("Enter");
+  const notice = page.getByRole("region", { name: "Unfinished Task" });
+  const add = page.getByRole("button", { name: "Add Task to Roof" });
+  const line = page.getByRole("textbox", { name: "New Task in Roof" });
+  await add.click();
+  await line.fill("Patch the slates");
+  await page.keyboard.press("Escape");
+  await expect(line).toHaveCount(0);
+  await notice.getByRole("button", { name: "Continue" }).click();
+  await expect(line).toBeFocused();
+  await expect(line).toHaveValue("Patch the slates");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Clear the gutter");
+  await page.keyboard.press("Escape");
+  await expect(notice).toContainText("Clear the gutter");
+
+  // With the section gone it goes on in the panel.
+  await page
+    .locator(".view")
+    .getByRole("heading", { name: "Roof" })
+    .click({ button: "right" });
+  await page.getByText("Delete section", { exact: true }).click();
+  await notice.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "New Task" })
+      .getByRole("textbox", { name: "New Task" }),
+  ).toHaveValue(/Clear the gutter/);
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
 });

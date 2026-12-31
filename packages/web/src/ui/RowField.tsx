@@ -95,6 +95,8 @@ function FieldCard(props: {
         event.preventDefault();
         event.stopPropagation();
         lone.onShut();
+      } else if (document.activeElement === document.body) {
+        root.current?.querySelector<HTMLElement>("input, button")?.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
