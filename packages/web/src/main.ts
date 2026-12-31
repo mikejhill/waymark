@@ -14,11 +14,23 @@ class Main {
       return;
     }
     DeviceLook.show(DeviceLook.read());
+    const renewal = Main.#renewal();
+    if (FullPage.isOn) {
+      void FullPage.claim(renewal).then(() => {
+        Main.#open(renewal);
+      });
+    } else {
+      Main.#open(renewal);
+    }
+  }
+
+  /** Draw the app. */
+  static #open(renewal: (() => Promise<boolean>) | null): void {
     Main.#keepOffline();
     const element = document.getElementById("root");
     if (element !== null) {
       Root.draw(element, {
-        transport: new HttpTransport(AppAddress.base, Main.#renewal()),
+        transport: new HttpTransport(AppAddress.base, renewal),
         storage: new IdbStorage(),
         memory: new LocalUserMemory(),
       });

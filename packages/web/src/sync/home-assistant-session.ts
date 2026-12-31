@@ -23,10 +23,12 @@ export interface HomeAssistantBrowser {
 export class HomeAssistantSession {
   /** How long each step may take. */
   static readonly #patienceMs = 10_000;
+  /** How long a refused sign-in is left alone. Home Assistant can ban an address that goes on trying. */
+  static readonly #pauseMs = 600_000;
 
   readonly #browser: HomeAssistantBrowser;
-  /** The sign-in that got nothing here. Home Assistant can ban an address that goes on trying. */
-  #refused: string | null = null;
+  /** The sign-in that got nothing here, and until when to leave it alone, should the storage be full. */
+  #refused: { readonly mark: string; readonly until: number } | null = null;
 
   constructor(browser: HomeAssistantBrowser) {
     this.#browser = browser;
@@ -63,7 +65,7 @@ export class HomeAssistantSession {
   #usable(): KeptSignIn | null {
     const kept = HomeAssistantSignIn.read();
     return kept === null ||
-      kept.mark === this.#refused ||
+      (this.#refused?.mark === kept.mark && Date.now() < this.#refused.until) ||
       HomeAssistantSignIn.isPaused(kept)
       ? null
       : kept;
@@ -125,8 +127,9 @@ export class HomeAssistantSession {
 
   /** Do not send a sign-in again that was refused: not from this page, nor soon from another. */
   #leaveAlone(kept: KeptSignIn): void {
-    this.#refused = kept.mark;
-    HomeAssistantSignIn.pause(kept);
+    const until = Date.now() + HomeAssistantSession.#pauseMs;
+    this.#refused = { mark: kept.mark, until };
+    HomeAssistantSignIn.pause(kept, until);
   }
 
   /** Ask for the session over a connection of its own; null when there is none to be had. */

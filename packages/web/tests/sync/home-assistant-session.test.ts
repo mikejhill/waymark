@@ -215,6 +215,8 @@ describe("HomeAssistantSession", () => {
     ).toStrictEqual([false, false, false]);
     expect(browser.fetch).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(600_000);
-    expect(await browser.session().renew("x_waymark")).toBe(true);
+    for (const tab of tabs) {
+      expect(await tab.renew("x_waymark")).toBe(true);
+    }
   });
 });

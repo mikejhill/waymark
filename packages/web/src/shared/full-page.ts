@@ -12,9 +12,6 @@ export class FullPage {
   static readonly #cookie = "waymark_full_page";
   static readonly #yearSeconds = 31_536_000;
 
-  /** Who was signed in as this page opened, whom Home Assistant's session was made for. */
-  static #opener: string | null = null;
-
   /** Whether this is Home Assistant's address, with nothing around Waymark. */
   static get isOn(): boolean {
     return AppAddress.inHomeAssistant && window.parent === window;
@@ -53,7 +50,10 @@ export class FullPage {
 
   /** Leave the page around Waymark if this browser was told to; whether it does. */
   static resume(): boolean {
-    FullPage.#opener = HomeAssistantSignIn.read()?.mark ?? null;
+    if (AppAddress.inHomeAssistant && !FullPage.isOn) {
+      // The page around it just got a session, for someone it does not tell.
+      HomeAssistantSignIn.forgetSession();
+    }
     const isLeaving = FullPage.canOpen && FullPage.app !== null;
     if (isLeaving) {
       FullPage.#open();
@@ -82,10 +82,6 @@ export class FullPage {
       FullPage.#leave(FullPage.app);
       return false;
     }
-    if (!HomeAssistantSignIn.hasSession(signIn)) {
-      // Home Assistant's session outlives a sign-out, so it can be someone else's.
-      document.cookie = "ingress_session=;path=/api/hassio_ingress/;max-age=0";
-    }
     const check = (): void => {
       if (HomeAssistantSignIn.read()?.mark !== signIn.mark) {
         window.location.reload();
@@ -96,6 +92,21 @@ export class FullPage {
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return true;
+  }
+
+  /**
+   * Have the session be that of whoever is signed in: Home Assistant's outlives a sign-out, so what
+   * is there can be someone else's, but still gets the file that renews it.
+   * @param renew - Gets a new one, where that can be done.
+   */
+  static async claim(renew: (() => Promise<boolean>) | null): Promise<void> {
+    const signIn = HomeAssistantSignIn.read();
+    if (signIn !== null && HomeAssistantSignIn.hasSession(signIn)) {
+      return;
+    }
+    if (renew === null || !(await renew())) {
+      document.cookie = "ingress_session=;path=/api/hassio_ingress/;max-age=0";
+    }
   }
 
   /** Have the browser keep what the app is called, for this Waymark's own address. */
@@ -110,12 +121,6 @@ export class FullPage {
 
   /** Go on in place of the page around this one, so that going back does not lead through it. */
   static #open(): void {
-    const signIn = HomeAssistantSignIn.read();
-    // Someone else may have signed in since; the full page then gets a session of theirs.
-    const isOpener = signIn?.mark === FullPage.#opener;
-    if (signIn !== null && isOpener) {
-      HomeAssistantSignIn.noteSession(signIn);
-    }
     FullPage.#keep(FullPage.#around() ?? "", FullPage.#yearSeconds);
     window.parent.location.replace(window.location.href);
   }

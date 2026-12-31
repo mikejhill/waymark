@@ -131,27 +131,38 @@ describe("FullPage", () => {
     expect(tab.went).toStrictEqual(["/app/1a2b_waymark"]);
   });
 
-  it("goes on with the session of whoever is signed in, and with nobody else's", () => {
+  it("goes on with a session made for whoever is signed in, and replaces any other", async () => {
+    const renew = vi.fn(async () => {
+      const signIn = HomeAssistantSignIn.read();
+      if (signIn !== null) {
+        HomeAssistantSignIn.noteSession(signIn);
+      }
+      return Promise.resolve(true);
+    });
+    tab.show(INGRESS, null);
+    await FullPage.claim(renew);
+    await FullPage.claim(renew);
+    expect(renew).toHaveBeenCalledOnce();
+    tab.signIn("second-sign-in");
+    await FullPage.claim(renew);
+    expect(renew).toHaveBeenCalledTimes(2);
+    // Home Assistant's own page gets another one, and does not say for whom.
     tab.show(INGRESS, "/app/1a2b_waymark");
     FullPage.resume();
-    FullPage.toggle();
     tab.show(INGRESS, null);
-    expect(FullPage.begin()).toBe(true);
-    expect(tab.cookies.get("ingress_session")).toBe("before");
-    tab.signIn("second-sign-in");
-    expect(FullPage.begin()).toBe(true);
-    expect(tab.cookies.has("ingress_session")).toBe(false);
+    await FullPage.claim(renew);
+    expect(renew).toHaveBeenCalledTimes(3);
+    expect(tab.cookies.has("ingress_session")).toBe(true);
   });
 
-  it("does not take the session of a frame left open for that of who signed in since", () => {
-    tab.show(INGRESS, "/app/1a2b_waymark");
-    FullPage.resume();
-    tab.signIn("second-sign-in");
-    FullPage.toggle();
-    tab.show(INGRESS, null);
-    expect(FullPage.begin()).toBe(true);
-    expect(tab.cookies.has("ingress_session")).toBe(false);
-  });
+  it.each([null, async () => Promise.resolve(false)])(
+    "drops a session of nobody knows whom when it gets no other",
+    async (renew) => {
+      tab.show(INGRESS, null);
+      await FullPage.claim(renew);
+      expect(tab.cookies.has("ingress_session")).toBe(false);
+    },
+  );
 
   it("still knows the app after a sign-out, which empties the storage", () => {
     tab.show(INGRESS, "/app/1a2b_waymark");

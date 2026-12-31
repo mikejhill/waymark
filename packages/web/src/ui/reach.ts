@@ -85,17 +85,25 @@ export class Reach {
     }
     const waiting = new AbortController();
     const { signal } = waiting;
+    const stop = (): void => {
+      waiting.abort();
+    };
     const hold = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
       event.stopImmediatePropagation();
       event.preventDefault();
       if (event.key === "Escape") {
-        waiting.abort();
+        stop();
       }
     };
     window.addEventListener("keydown", hold, { capture: true, signal });
+    // Someone who goes elsewhere types there.
+    window.addEventListener("pointerdown", stop, { capture: true, signal });
     const arrival = new MutationObserver(() => {
       if (document.querySelector(".bulk-bar") !== null) {
-        waiting.abort();
+        stop();
         Reach.field(".bulk-bar", field);
       }
     });
@@ -103,9 +111,7 @@ export class Reach {
       arrival.disconnect();
     });
     arrival.observe(document.body, { childList: true, subtree: true });
-    setTimeout(() => {
-      waiting.abort();
-    }, Reach.#patienceMs);
+    setTimeout(stop, Reach.#patienceMs);
   }
 
   /** Why an open task does not have a field. */

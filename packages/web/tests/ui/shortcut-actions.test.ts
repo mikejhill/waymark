@@ -434,16 +434,18 @@ describe("shortcuts on a task", () => {
     document.removeEventListener("keydown", pressed);
   });
 
-  it("stop waiting for it at an Escape", () => {
+  it.each([
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    new MouseEvent("pointerdown", { bubbles: true }),
+  ])("stop waiting for it at an Escape or a click", (end) => {
     const screen = Screen.inbox(["One", "Two"]).mark("One", "Two");
     const pressed = vi.fn();
     document.addEventListener("keydown", pressed);
     Keys.on(screen, "labels");
-    for (const key of ["Escape", "e"]) {
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", { key, bubbles: true }),
-      );
-    }
+    document.body.dispatchEvent(end);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "e", bubbles: true }),
+    );
     expect(pressed).toHaveBeenCalledOnce();
     document.removeEventListener("keydown", pressed);
   });
