@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.widget.Button
 import android.widget.EditText
+import androidx.core.graphics.get
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -42,7 +43,7 @@ internal class PhoneTest {
             override fun failed(
                 e: Throwable,
                 description: Description,
-            ) = phone.keepPicture("failed-${description.methodName}")
+            ) = phone.keepFailure(description.methodName)
 
             override fun finished(description: Description) {
                 phone.run("cmd uimode night no")
@@ -173,8 +174,7 @@ internal class PhoneTest {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text)
 
-    private fun luminanceUnderTheClock(): Float =
-        phone.picture().let { Color.luminance(it.getPixel(it.width / 2, 2)) }
+    private fun luminanceUnderTheClock(): Float = phone.picture().let { Color.luminance(it[it.width / 2, 2]) }
 
     private companion object {
         val LINE: BySelector = By.clazz(EditText::class.java).pkg("io.github.mikejhill.waymark")

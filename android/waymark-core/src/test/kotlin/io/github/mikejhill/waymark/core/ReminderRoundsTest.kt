@@ -46,6 +46,17 @@ internal class ReminderRoundsTest {
     }
 
     @Test
+    fun `rings beside the page, too, when the server takes too long for it`() {
+        begin()
+        phone.isWatched = true
+        val end = CountDownLatch(1)
+        phone.meanwhile = end::await
+        rounds.ring(Duration.ofMillis(50))
+        assertEquals(listOf("a"), phone.timesShown)
+        end.countDown()
+    }
+
+    @Test
     fun `rings all the same when asking goes wrong`() {
         begin()
         phone.meanwhile = { error("Not foreseen") }

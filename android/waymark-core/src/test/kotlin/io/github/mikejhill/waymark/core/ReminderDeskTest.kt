@@ -81,9 +81,21 @@ internal class ReminderDeskTest {
         phone.sync()
         phone.isWatched = true
         phone.wait(Duration.ofHours(1))
+        assertEquals(emptyList(), phone.timesShown)
         phone.isWatched = false
         phone.sync()
         assertEquals(emptyList(), phone.timesShown)
+    }
+
+    @Test
+    fun `whoever looks at Waymark without a connection is told by the phone`() {
+        phone.heard = Notices(coming = listOf(notice("a", "10:00")))
+        phone.sync()
+        phone.isWatched = true
+        phone.failure = OfflineException()
+        phone.sync()
+        phone.wait(Duration.ofHours(1))
+        assertEquals(listOf("a"), phone.timesShown)
     }
 
     @Test
@@ -110,6 +122,10 @@ internal class ReminderDeskTest {
         assertEquals(emptySet(), phone.showing())
         phone.wait(Duration.ofMinutes(10))
         assertEquals(setOf("a"), phone.showing())
+        assertEquals(listOf("a", "a"), phone.timesShown)
+        // The server writes the same moment in another way.
+        phone.heard = Notices(waiting = listOf(notice("a", "10:10").copy(at = "2026-12-17T10:10:00.000Z")))
+        phone.sync()
         assertEquals(listOf("a", "a"), phone.timesShown)
     }
 

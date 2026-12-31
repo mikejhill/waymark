@@ -22,7 +22,7 @@ public data class Notice(
     public val instant: Instant get() = Instant.parse(at)
 
     /** Tells this time from the next one, when it is put off. */
-    internal val key: String get() = "$id@$at"
+    internal val key: String get() = "$id@${instant.toEpochMilli()}"
 }
 
 /** What the server says to notify of. */

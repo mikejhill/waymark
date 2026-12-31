@@ -52,6 +52,10 @@ public class ReminderDesk(
     /** One round at a time: two would send the same answer twice, and then drop the one after it. */
     private val round = Any()
 
+    /** Whether the server was heard in the last round. The page hears of reminders from it, too. */
+    @Volatile
+    private var isInReach = false
+
     /** How a round with the server went. */
     public enum class Outcome {
         /** All is as the server has it. */
@@ -68,7 +72,7 @@ public class ReminderDesk(
     public fun ring() {
         change { book ->
             val due = book.due(clock.instant())
-            if (!board.isWatched) {
+            if (!(board.isWatched && isInReach)) {
                 due.forEach { notice -> board.show(notice) }
             }
             book.afterShowing(due)
@@ -110,8 +114,10 @@ public class ReminderDesk(
 
     /** A round, when nothing is in its way. */
     private fun hear(server: NoticeServer): Outcome {
+        isInReach = false
         send(server)
         val heard = server.notices(HOURS_AHEAD)
+        isInReach = true
         change { book -> book.afterHearing(heard) }
         board.sayIsSignedOut(false)
         val book = shelf.read()
