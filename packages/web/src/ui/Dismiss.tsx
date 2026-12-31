@@ -2,6 +2,39 @@
 
 import { useEffect, type RefObject } from "react";
 
+import { Phone } from "./phone.ts";
+
+/** A press beside a card that lies over the page. */
+class PressAway {
+  /** How long after a press its click can come. */
+  static readonly #waits = 700;
+
+  /** Keep the click of a press that has just begun from what is under it. */
+  static takeClick(): void {
+    const listeners = new AbortController();
+    const early = { capture: true, signal: listeners.signal };
+    window.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        listeners.abort();
+      },
+      early,
+    );
+    window.addEventListener(
+      "pointerdown",
+      () => {
+        listeners.abort();
+      },
+      early,
+    );
+    setTimeout(() => {
+      listeners.abort();
+    }, PressAway.#waits);
+  }
+}
+
 /**
  * Shut something that is open when the reader turns to anything else.
  * @param root - What holds it; presses and the focus inside it leave it open.
@@ -27,6 +60,10 @@ export function useDismiss(
       target instanceof Node && element?.contains(target) === false;
     const onPress = (event: PointerEvent): void => {
       if (isOutside(event.target)) {
+        // Over a page that is covered, a press closes the card and does nothing else.
+        if (Phone.hasSheet(element)) {
+          PressAway.takeClick();
+        }
         shut();
       }
     };

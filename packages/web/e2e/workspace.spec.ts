@@ -3457,13 +3457,14 @@ test("UX-78 the mark leads home, the menu leaves the bar in place, and search ma
   await Accounts.signIn(page);
   const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/upcoming");
+  await phone.getByRole("button", { name: "Menu" }).click();
   await phone.getByRole("link", { name: "Waymark" }).click();
   await expect(phone).toHaveURL(/#\/today$/);
 
-  const brand = phone.locator(".brand");
-  const before = await brand.boundingBox();
+  const bar = phone.getByRole("navigation", { name: "Quick Access" });
+  const before = await bar.boundingBox();
   await phone.getByRole("button", { name: "Menu" }).click();
-  expect((await brand.boundingBox())?.y).toBe(before?.y);
+  expect((await bar.boundingBox())?.y).toBe(before?.y);
   await phone.getByRole("button", { name: "Menu" }).click();
 
   await phone.getByRole("button", { name: "Search" }).click();
@@ -7003,4 +7004,80 @@ test("UX-150 Continue opens the line where the task was typed", async ({
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Delete");
   await page.keyboard.press("Escape");
+});
+
+/** Measures what comes up from the bottom of a phone. */
+class Sheets {
+  /** Where something is on the page. */
+  static async boxOf(
+    what: Locator,
+  ): Promise<NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>> {
+    const box = await what.boundingBox();
+    if (box === null) {
+      throw new Error("What is measured is not on the page");
+    }
+    return box;
+  }
+
+  /** How far down the page something ends. */
+  static async bottomOf(what: Locator): Promise<number> {
+    const { y, height } = await Sheets.boxOf(what);
+    return Math.round(y + height);
+  }
+}
+
+test("UX-154 on a phone, what is used most is at the bottom, and cards come up from there", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto("/#/inbox");
+  await Steps.capture(phone, "Rinse the wetsuits");
+  await Steps.blur(phone);
+  const { height } = phone.viewportSize() ?? { height: 0 };
+  const bar = phone.getByRole("navigation", { name: "Quick Access" });
+  await expect(bar.getByRole("link")).toHaveText(["Inbox", "Today"]);
+  await expect(bar.getByRole("button")).toHaveCount(3);
+  for (const each of await bar.locator("a, button").all()) {
+    const box = await Sheets.boxOf(each);
+    expect(box.y).toBeGreaterThan(height - 64);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+
+  // A card comes up from the bottom, as wide as the screen.
+  const card = phone.getByRole("group", { name: "Display Options" });
+  const display = phone.getByRole("button", { name: "Display", exact: true });
+  await display.tap();
+  await expect(card).toBeVisible();
+  await expect.poll(async () => Sheets.bottomOf(card)).toBe(height);
+  // A press beside it closes it, and opens nothing under it.
+  await phone.touchscreen.tap(150, 90);
+  await expect(card).toHaveCount(0);
+  await expect(phone.locator(".panel")).toHaveCount(0);
+
+  // Back closes it and stays on the page; so does pulling it down, but not a little.
+  await display.tap();
+  await expect(card).toBeVisible();
+  await phone.goBack();
+  await expect(card).toHaveCount(0);
+  await expect(phone).toHaveURL(/#\/inbox$/);
+  await display.tap();
+  await Finger.pullDown(phone, card, 40);
+  await expect(card).toBeVisible();
+  await Finger.pullDown(phone, card, 160);
+  await expect(card).toHaveCount(0);
+  await expect(phone).toHaveURL(/#\/inbox$/);
+
+  // The panel for a new task stands on the bottom too, and what is typed in it is kept.
+  await bar.getByRole("button", { name: "New Task" }).tap();
+  const dialog = phone.getByRole("dialog", { name: "New Task" });
+  await phone.keyboard.type("Hang the ropes");
+  await expect.poll(async () => Sheets.bottomOf(dialog)).toBe(height);
+  await Finger.pullDown(phone, dialog, 160);
+  await expect(dialog).toHaveCount(0);
+  const notice = phone.getByRole("region", { name: "Unfinished Task" });
+  await expect(notice).toContainText("Hang the ropes");
+  await notice.getByRole("button", { name: "Discard" }).tap();
+  await close();
 });

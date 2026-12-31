@@ -92,7 +92,13 @@ function QueryBar(props: {
     }
   };
   return (
-    <div className="query-bar">
+    <div
+      className={
+        viewRef.kind === "saved" || viewRef.kind === "query"
+          ? "query-bar"
+          : "query-bar given"
+      }
+    >
       {view.editableQuery ? (
         <InlineInput
           // Going to another view leaves behind what was being typed for this one.

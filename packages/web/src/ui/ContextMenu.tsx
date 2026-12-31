@@ -13,12 +13,14 @@ import {
   type ReactElement,
 } from "react";
 
+import { useBackToClose } from "./BackCloses.tsx";
 import { CardArrows } from "./card-arrows.ts";
 import { useController } from "./Controller.tsx";
 import { useDismiss } from "./Dismiss.tsx";
 import { FocusReturns } from "./focus-returns.ts";
 import { MenuTargets, type Opened, type Target } from "./menu-targets.ts";
 import { MoreItems } from "./MoreItems.tsx";
+import { Phone } from "./phone.ts";
 import { SectionItems } from "./SectionHeading.tsx";
 import { TaskMenu } from "./TaskMenu.tsx";
 
@@ -158,6 +160,7 @@ function Card(props: {
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   useDismiss(root, true, close);
+  useBackToClose(Phone.isNarrow(), close);
   useLayoutEffect(() => {
     const element = card.current;
     if (element === null) {

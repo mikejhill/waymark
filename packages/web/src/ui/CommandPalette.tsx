@@ -12,6 +12,7 @@ import {
 
 import { Finder, FindText } from "../workspace/index.ts";
 import { useFocusOnMount } from "./Focus.tsx";
+import { Icon } from "./Icons.tsx";
 import { Overlay } from "./Overlays.tsx";
 import {
   PaletteRows,
@@ -143,6 +144,14 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
           }}
           onKeyDown={onKeyDown}
         />
+        <button
+          type="button"
+          className="icon-button palette-close"
+          aria-label="Close"
+          onClick={props.onClose}
+        >
+          <Icon name="close" />
+        </button>
         <Scopes
           typed={typed}
           onChange={(next) => {

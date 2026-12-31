@@ -110,7 +110,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
     );
   };
   return (
-    <Menu label="Display" title="Display Options" name="display">
+    <Menu label="Display" title="Display Options" name="display" sign="gear">
       {() => (
         <div className="menu-options">
           <Choice

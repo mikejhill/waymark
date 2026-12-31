@@ -44,6 +44,7 @@ import { useRecent } from "./RecentPlaces.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
 import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
+import { SheetDrags } from "./sheet-drags.ts";
 import type { ShellActions } from "./shortcut-actions.ts";
 import { ShortcutsList } from "./ShortcutsList.tsx";
 import { useShownTasks } from "./ShownTasks.tsx";
@@ -239,6 +240,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   useKeyboard(shortcuts, pointing, Keys.areElsewhere(overlay, work));
   useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
+  useEffect(
+    () =>
+      SheetDrags.follow(() => {
+        window.history.back();
+      }),
+    [],
+  );
   useAccountLook(state, controller, status.state === "synced");
   const recent = useRecent(user.id, viewRef, openId, overlay === "search");
 

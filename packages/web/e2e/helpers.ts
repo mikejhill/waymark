@@ -189,6 +189,30 @@ export class Finger {
     await session.detach();
   }
 
+  /** Pull a card down by its top edge, on a page that has touch. */
+  static async pullDown(
+    page: Page,
+    card: Locator,
+    distance: number,
+  ): Promise<void> {
+    await card.hover({ trial: true });
+    const box = await card.boundingBox();
+    const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    const y = (box?.y ?? 0) + 8;
+    const session = await page.context().newCDPSession(page);
+    for (let step = 0; step <= 8; step += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: step === 0 ? "touchStart" : "touchMove",
+        touchPoints: [{ x, y: y + (distance * step) / 8 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await session.detach();
+  }
+
   /** Rest a finger on the middle of what is given, long enough to be a hold, on a page that has touch. */
   static async hold(page: Page, target: Locator): Promise<void> {
     // In the middle of the screen, clear of the bars and messages at its edges.
