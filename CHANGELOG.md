@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/mikejhill/waymark/compare/v1.19.0...v1.20.0) (2026-12-31)
+
+
+### Features
+
+* complete a task as of an earlier day ([#135](https://github.com/mikejhill/waymark/issues/135)) ([6466708](https://github.com/mikejhill/waymark/commit/64667083eef0ed51dae0445e404373d646440068))
+
 ## [1.19.0](https://github.com/mikejhill/waymark/compare/v1.18.0...v1.19.0) (2026-12-31)
 
 
