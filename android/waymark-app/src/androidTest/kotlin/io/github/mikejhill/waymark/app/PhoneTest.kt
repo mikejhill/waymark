@@ -75,9 +75,11 @@ internal class PhoneTest {
     @Test
     fun showsWaymarkInLightAndDark() {
         phone.keepPicture("app-light")
-        assertTrue(luminanceUnderTheClock() > MIDDLE)
+        phone.until("a light page with words on it") { luminanceUnderTheClock() > MIDDLE && hasWords() }
         phone.run("cmd uimode night yes")
-        phone.until("a dark page, clock and all") { luminanceUnderTheClock() < MIDDLE }
+        phone.until("a dark page with words on it, clock and all") {
+            luminanceUnderTheClock() < MIDDLE && hasWords()
+        }
         phone.keepPicture("app-dark")
     }
 
@@ -108,8 +110,9 @@ internal class PhoneTest {
         phone.press(By.desc("Snooze…"))
         phone.find(By.clazz(EditText::class.java)).text = "1m"
         phone.press(By.desc("Send"))
+        val back = LocalDateTime.now().plusMinutes(1)
         phone.until("the notification gone") { !phone.shows(By.text("Call the dentist"), Duration.ZERO) }
-        assertTrue(phone.shows(By.text("Call the dentist"), Duration.ofSeconds(75)))
+        assertComesAt(back, "Call the dentist")
         phone.press(By.desc("Complete"))
         phone.until("the task completed on the server") { server.has("Call the dentist", "completed") }
     }
@@ -154,11 +157,7 @@ internal class PhoneTest {
         openApp()
         phone.goHome()
         phone.openNotifications()
-        val until = { moment: LocalDateTime ->
-            maxOf(Duration.between(LocalDateTime.now(), moment), Duration.ZERO)
-        }
-        assertTrue(!phone.shows(By.text(title), until(at.minusSeconds(EARLY))), "The reminder came early")
-        assertTrue(phone.shows(By.text(title), until(at.plusSeconds(LATE))), "The reminder is late")
+        assertComesAt(at, title)
         if (!phone.shows(By.desc("Complete"), Duration.ofSeconds(1))) {
             phone.press(By.desc("Expand"))
         }
@@ -182,6 +181,28 @@ internal class PhoneTest {
             .setClass(phone.context, QuickAddActivity::class.java)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text)
+
+    /** A reminder comes when it should, neither before nor much after. */
+    private fun assertComesAt(
+        at: LocalDateTime,
+        title: String,
+    ) {
+        val until = { moment: LocalDateTime ->
+            maxOf(Duration.between(LocalDateTime.now(), moment), Duration.ZERO)
+        }
+        assertTrue(!phone.shows(By.text(title), until(at.minusSeconds(EARLY))), "The reminder came early")
+        assertTrue(phone.shows(By.text(title), until(at.plusSeconds(LATE))), "The reminder is late")
+    }
+
+    /** Whether the upper half of the page, below the clock, has both light and dark on it. */
+    private fun hasWords(): Boolean {
+        val picture = phone.picture()
+        val seen =
+            (picture.height / 16 until picture.height / 2 step 2).flatMap { y ->
+                (0 until picture.width / 2 step 2).map { x -> Color.luminance(picture[x, y]) }
+            }
+        return seen.max() - seen.min() > MIDDLE
+    }
 
     private fun luminanceUnderTheClock(): Float = phone.picture().let { Color.luminance(it[it.width / 2, 2]) }
 
