@@ -320,3 +320,36 @@ test("UX-146 a full page closes when someone signs out of Home Assistant", async
   ).toBeVisible();
   await expect(page.getByText("Hide the present")).toHaveCount(0);
 });
+
+test("UX-147 the full page can be installed as an app, and one link leads there from a phone", async ({
+  page,
+  context,
+}) => {
+  await Home.be(context, "wim");
+  await page.goto(Home.url);
+  // Without a sign-in that Home Assistant keeps, the item says what is missing.
+  await page.goto(`${Home.url}app/${FakeHomeAssistant.app}?waymark-full-page`);
+  const frame = page.frameLocator("iframe");
+  await frame.getByRole("button", { name: "Wim", exact: true }).click();
+  await frame.getByRole("button", { name: "Open full page" }).click();
+  await expect(frame.getByText("Keep me logged in")).toBeVisible();
+
+  await Home.signIn(page);
+  await page.goto(`${Home.url}app/${FakeHomeAssistant.app}?waymark-full-page`);
+  await expect(page).toHaveURL(Home.full);
+  await page.evaluate(async () => navigator.serviceWorker.ready);
+
+  const browser = await context.newCDPSession(page);
+  const { url, errors } = await browser.send("Page.getAppManifest");
+  expect(url).toBe(
+    `${Home.url}${FakeHomeAssistant.path.slice(1)}/manifest.webmanifest`,
+  );
+  expect(errors).toStrictEqual([]);
+  const { installabilityErrors } = await browser.send(
+    "Page.getInstallabilityErrors",
+  );
+  // A test's browser window keeps nothing, which is all that is in the way.
+  expect(
+    installabilityErrors.filter(({ errorId }) => errorId !== "in-incognito"),
+  ).toStrictEqual([]);
+});

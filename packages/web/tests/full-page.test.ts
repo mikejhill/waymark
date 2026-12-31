@@ -32,10 +32,18 @@ class Tab {
 
   /** Have Waymark be at a path, inside another page or not. */
   show(pathname: string, around: string | null, userAgent = "Firefox"): void {
-    const { cookies } = this;
+    const { cookies, went } = this;
     const location = (path: string): object => ({
-      pathname: path,
-      href: `https://ha.test${path}`,
+      pathname: path.split("?")[0],
+      search: path.includes("?") ? `?${path.split("?")[1] ?? ""}` : "",
+      host: "ha.test",
+      protocol: "https:",
+      get href() {
+        return `https://ha.test${path}`;
+      },
+      set href(to: string) {
+        went.push(to);
+      },
       origin: "https://ha.test",
       reload: () => {
         this.reloads++;
@@ -114,13 +122,45 @@ describe("FullPage", () => {
     expect(FullPage.resume()).toBe(false);
   });
 
-  it("is not offered where Home Assistant keeps no sign-in, nor in a browser that keeps nothing", () => {
+  it("says what to do where Home Assistant keeps no sign-in, or the browser keeps nothing", () => {
     tab.show(INGRESS, "/app/1a2b_waymark");
     tab.signIn(null);
-    expect(FullPage.other).toBeNull();
+    expect(FullPage.toggle()).toContain("Keep me logged in");
     vi.stubGlobal("localStorage", undefined);
-    expect(FullPage.other).toBeNull();
+    expect(FullPage.toggle()).toContain("Keep me logged in");
     expect(FullPage.resume()).toBe(false);
+    expect(tab.went).toStrictEqual([]);
+  });
+
+  it("opens the browser of an Android phone from Home Assistant's app, and the full page there", () => {
+    tab.signIn(null);
+    tab.show(
+      INGRESS,
+      "/app/1a2b_waymark",
+      "Mozilla/5.0 Home Assistant/2026.12.1 (Android 16)",
+    );
+    expect(FullPage.other).toBe("Open full page");
+    expect(FullPage.toggle()).toBeNull();
+    expect(tab.went).toStrictEqual([
+      "intent://ha.test/app/1a2b_waymark?waymark-full-page#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end",
+    ]);
+    const browser = new Tab();
+    browser.signIn("in-the-browser");
+    browser.show(INGRESS, "/app/1a2b_waymark?waymark-full-page");
+    expect(FullPage.resume()).toBe(true);
+    expect(FullPage.app).toBe("1a2b_waymark");
+  });
+
+  it("says to use the browser in Home Assistant's app on other phones", () => {
+    tab.show(
+      INGRESS,
+      "/app/1a2b_waymark",
+      "Home Assistant/2026.12.1 (io.robbie.HomeAssistant; iOS 26.1)",
+    );
+    tab.cookies.set("waymark_full_page", "1a2b_waymark");
+    expect(FullPage.resume()).toBe(false);
+    expect(FullPage.toggle()).toContain("browser");
+    expect(tab.went).toStrictEqual([]);
   });
 
   it("goes to Home Assistant when nobody is signed in to it", () => {
@@ -203,16 +243,10 @@ describe("FullPage", () => {
   });
 
   it.each([
-    ["on a server of its own", "/", null, "Firefox"],
-    ["in a dashboard", INGRESS, "/lovelace/0", "Firefox"],
-    [
-      "in Home Assistant's phone app",
-      INGRESS,
-      "/app/1a2b_waymark",
-      "Mozilla/5.0 Home Assistant/2026.12.1 (Android 16)",
-    ],
-  ])("is not offered %s", (_where, path, around, userAgent) => {
-    tab.show(path, around, userAgent);
+    ["on a server of its own", "/", null],
+    ["in a dashboard", INGRESS, "/lovelace/0"],
+  ])("is not offered %s", (_where, path, around) => {
+    tab.show(path, around);
     tab.cookies.set("waymark_full_page", "1a2b_waymark");
     expect(FullPage.other).toBeNull();
     expect(FullPage.resume()).toBe(false);

@@ -45,7 +45,10 @@ export class FakeHomeAssistant {
         answer
           .writeHead(200, { "content-type": "application/json" })
           .end(JSON.stringify({ ["access_token"]: "e2e-access" }));
-      } else if (url === "/" || url === `/app/${FakeHomeAssistant.app}`) {
+      } else if (
+        url === "/" ||
+        url.startsWith(`/app/${FakeHomeAssistant.app}`)
+      ) {
         answer
           .writeHead(200, {
             "content-type": "text/html",
