@@ -32,6 +32,14 @@ Notifications, and choose **App settings**.
 A reminder that is new or was changed elsewhere reaches the phone when Waymark is opened or closed, and
 otherwise within about 15 minutes, when Android lets the app ask.
 
+## Known Limits
+
+- **Screen readers can find an empty page.** When Waymark's screen was closed and is opened again while
+  the app still runs in the background, Android's WebView often (about every second time on the test
+  emulator, with WebView 133) shows the page but tells screen readers nothing of it. Force-stop the app
+  and open it again. It also happens to a WebView without any of this app's code; newer versions of
+  WebView are untested. The quick add window did not have this in 30 tries.
+
 ## Work on It
 
 You need JDK 25, and the Android SDK with platform 37. A build
