@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/mikejhill/waymark/compare/v1.16.0...v1.17.0) (2026-12-31)
+
+
+### Features
+
+* fill the whole page at Home Assistant's address ([#131](https://github.com/mikejhill/waymark/issues/131)) ([ccc4dbd](https://github.com/mikejhill/waymark/commit/ccc4dbd5d2de60ec7d9e835d6cf2c6cd06d6991a))
+
 ## [1.16.0](https://github.com/mikejhill/waymark/compare/v1.15.0...v1.16.0) (2026-12-31)
 
 
