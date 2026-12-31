@@ -561,3 +561,62 @@ describe("HttpTransport", () => {
     await expect(refusal).rejects.toMatchObject({ status: 409, code, message });
   });
 });
+
+describe("HttpTransport behind Home Assistant", () => {
+  let network: Network;
+  let isLetThrough: boolean;
+  let renewed: number;
+  let transport: HttpTransport;
+
+  beforeEach(() => {
+    network = new Network();
+    vi.stubGlobal("fetch", network.fetch);
+    isLetThrough = false;
+    renewed = 0;
+    network.answer = () =>
+      isLetThrough
+        ? Response.json({ days: [] })
+        : new Response("401: Unauthorized", { status: 401 });
+    transport = new HttpTransport("/ha", async () => {
+      renewed++;
+      isLetThrough = true;
+      return Promise.resolve(true);
+    });
+  });
+
+  it("has requests that were turned away let through, with one renewal for all", async () => {
+    const [first, second] = await Promise.all([
+      transport.data.completions(),
+      transport.data.completions(),
+    ]);
+    expect([first, second]).toStrictEqual([[], []]);
+    expect(renewed).toBe(1);
+    expect(network.sent).toHaveLength(4);
+    expect(network.sent[0]?.path).toBe("/ha/api/progress");
+  });
+
+  it("says so when they are turned away all the same", async () => {
+    const refused = new HttpTransport("/ha", async () => Promise.resolve(true));
+    await expect(refused.data.completions()).rejects.toBeInstanceOf(
+      ServerError,
+    );
+    expect(network.sent).toHaveLength(2);
+  });
+
+  it("does not send again for one person what another asked for", async () => {
+    const shared = new HttpTransport("/ha", async () => {
+      shared.signIn.resume({ ...ANN, id: "ben" });
+      return Promise.resolve(true);
+    });
+    shared.signIn.resume(ANN);
+    await expect(shared.data.completions()).rejects.toThrow("401");
+    expect(network.sent).toHaveLength(1);
+  });
+
+  it("renews nothing when Waymark itself refuses", async () => {
+    network.answer = () =>
+      Response.json({ error: { code: "x", message: "No" } }, { status: 401 });
+    await expect(transport.data.completions()).rejects.toThrow("No");
+    expect(renewed).toBe(0);
+  });
+});

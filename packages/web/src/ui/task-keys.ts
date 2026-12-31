@@ -94,7 +94,7 @@ export class TaskKeys {
     if (marked.length > 0) {
       // A list being edited as text hides what is selected in it.
       if (marked.every((task) => KeyTargets.isListed(task))) {
-        Reach.field(".bulk-bar", field);
+        Reach.barField(field);
       }
       return;
     }

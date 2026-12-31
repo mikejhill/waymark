@@ -4,6 +4,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { useEffect, useState, type ReactElement } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
+import { FullPage } from "../shared/full-page.ts";
 import type { SyncStatus } from "../sync/index.ts";
 import {
   Looks,
@@ -167,6 +168,20 @@ function AccountItems(
           Keyboard shortcuts
         </button>
       </div>
+      {FullPage.other === null ? null : (
+        <div className="menu-part">
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              FullPage.toggle();
+            }}
+          >
+            <Icon name="out" />
+            {FullPage.other}
+          </button>
+        </div>
+      )}
       {AppAddress.inHomeAssistant ? null : (
         <div className="menu-part">
           <button

@@ -4,6 +4,7 @@ import type { Priority } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { AppAddress } from "../shared/app-address.ts";
+import { FullPage } from "../shared/full-page.ts";
 import { ManagedPlaces } from "./manage.ts";
 import { Places } from "./places.ts";
 import { Routes } from "./routes.ts";
@@ -23,7 +24,8 @@ export type FindKind =
   | "command";
 
 /** What can be done from the search besides going somewhere. */
-export type FindCommand = "add" | "undo" | "shortcuts" | "team" | "signout";
+export type FindCommand =
+  "add" | "undo" | "shortcuts" | "team" | "signout" | "page";
 
 /** What choosing a result does. */
 type FindTarget =
@@ -234,6 +236,14 @@ export class Findables {
       adding("New Label", "labels"),
       command("team", "New Team"),
       ...(AppAddress.inHomeAssistant ? [] : [command("signout", "Sign Out")]),
+      ...(FullPage.other === null
+        ? []
+        : [
+            command(
+              "page",
+              FullPage.isOn ? "Show in Home Assistant" : "Open Full Page",
+            ),
+          ]),
     ];
   }
 }

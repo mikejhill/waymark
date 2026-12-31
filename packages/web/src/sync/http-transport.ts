@@ -20,8 +20,9 @@ export class HttpTransport implements Transport {
   readonly integrations: IntegrationCalls;
   readonly data: DataCalls;
 
-  constructor(base = "") {
-    const client = new HttpClient(base);
+  /** Call the API under a path; `renew` is for what is in front of it, as HttpClient says. */
+  constructor(base = "", renew: (() => Promise<boolean>) | null = null) {
+    const client = new HttpClient(base, renew);
     this.signIn = new SignInCalls(client);
     this.sync = new SyncCalls(client);
     this.account = new AccountCalls(client);

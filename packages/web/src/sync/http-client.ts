@@ -39,14 +39,37 @@ class ServerAnswers {
   }
 }
 
+/** What a request is made of. */
+interface RequestSettings {
+  readonly method: string;
+  readonly headers: Record<string, string>;
+  readonly body?: BodyInit;
+  readonly signal?: AbortSignal;
+}
+
 /** Sends requests to the Waymark API. Responses are trusted as the server's own JSON. */
 export class HttpClient {
   readonly #base: string;
+  readonly #renew: (() => Promise<boolean>) | null;
+  /** Requests that are turned away together wait for one renewal. */
+  #renewing: Promise<boolean> | null = null;
   /** Who this tab belongs to; the server refuses requests when someone else has signed in since. */
   userId: string | null = null;
 
-  constructor(base = "") {
+  /**
+   * Reach an API.
+   * @param base - The path before the API's.
+   * @param renew - Gets what is in front of Waymark to let requests through again; whether it does.
+   */
+  constructor(base = "", renew: (() => Promise<boolean>) | null = null) {
     this.#base = base;
+    this.#renew = renew;
+  }
+
+  /** Whether something in front of Waymark refused a request; Waymark itself answers in JSON. */
+  static #isTurnedAway(response: Response): boolean {
+    const type = response.headers.get("content-type") ?? "";
+    return response.status === 401 && !type.startsWith("application/json");
   }
 
   /** Send a JSON request and decode the JSON answer. */
@@ -59,18 +82,28 @@ export class HttpClient {
   }
 
   /** Fetch with the session cookie and client header, and decode the JSON answer. */
-  async fetch<T>(
-    path: string,
-    init: {
-      method: string;
-      headers: Record<string, string>;
-      body?: BodyInit;
-      signal?: AbortSignal;
-    },
-  ): Promise<T> {
-    let response: Response;
+  async fetch<T>(path: string, init: RequestSettings): Promise<T> {
+    const { userId } = this;
+    let response = await this.#send(path, init);
+    if (
+      HttpClient.#isTurnedAway(response) &&
+      (await this.#letThrough()) &&
+      // What one person asked for is not done for the next.
+      this.userId === userId
+    ) {
+      response = await this.#send(path, init);
+    }
+    if (!response.ok) {
+      throw await ServerAnswers.failure(response);
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the server is part of Waymark, and its answers are typed by the ports
+    return (await response.json()) as T;
+  }
+
+  /** Send a request, for whoever this tab belongs to. */
+  async #send(path: string, init: RequestSettings): Promise<Response> {
     try {
-      response = await fetch(`${this.#base}${path}`, {
+      return await fetch(`${this.#base}${path}`, {
         ...init,
         credentials: "same-origin",
         headers: {
@@ -82,10 +115,16 @@ export class HttpClient {
     } catch {
       throw new OfflineError("Can't reach the server");
     }
-    if (!response.ok) {
-      throw await ServerAnswers.failure(response);
+  }
+
+  /** Have requests let through again; whether they are. */
+  async #letThrough(): Promise<boolean> {
+    if (this.#renew === null) {
+      return false;
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the server is part of Waymark, and its answers are typed by the ports
-    return (await response.json()) as T;
+    this.#renewing ??= this.#renew().finally(() => {
+      this.#renewing = null;
+    });
+    return this.#renewing;
   }
 }

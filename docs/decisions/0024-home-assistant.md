@@ -21,6 +21,7 @@ app, through a proxy that says who is signed in.
 - **The page works under a path.** Scripts and styles find each other from where they are, and the
   server writes the path into the page.
 - **No service worker, and none touched.** The one a browser finds there is Home Assistant's.
+  [Decision 0025](0025-full-page-in-home-assistant.md) adds one for the full page, under its own path.
 - **Reminders go by webhook.** The app asks for no access to Home Assistant.
 
 ## Alternatives Considered

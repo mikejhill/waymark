@@ -50,6 +50,7 @@ export class PlaceIcons {
     shortcuts: "keyboard",
     team: "people",
     signout: "out",
+    page: "out",
   };
 
   /** The icon of a place. */

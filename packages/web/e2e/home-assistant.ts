@@ -12,6 +12,10 @@ import {
 export class FakeHomeAssistant {
   /** Where it shows Waymark. */
   static readonly path = "/api/hassio_ingress/e2e-token";
+  /** What it calls Waymark, in the addresses of its own pages. */
+  static readonly app = "e2e_waymark";
+  /** The cookie its own page sets, without which nothing gets to Waymark. */
+  static readonly cookie = "ingress_session=e2e";
 
   readonly #waymarkPort: number;
 
@@ -24,14 +28,29 @@ export class FakeHomeAssistant {
     createServer((incoming, answer) => {
       const url = incoming.url ?? "/";
       if (url.startsWith(`${FakeHomeAssistant.path}/`)) {
+        if (
+          !(incoming.headers.cookie ?? "").includes(FakeHomeAssistant.cookie)
+        ) {
+          answer
+            .writeHead(401, { "content-type": "text/plain" })
+            .end("401: Unauthorized");
+          return;
+        }
         this.#pass(incoming, answer, url.slice(FakeHomeAssistant.path.length));
       } else if (url === "/sw.js") {
         answer
           .writeHead(200, { "content-type": "text/javascript" })
           .end("// Home Assistant's own");
-      } else if (url === "/") {
+      } else if (url === "/auth/token") {
         answer
-          .writeHead(200, { "content-type": "text/html" })
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify({ ["access_token"]: "e2e-access" }));
+      } else if (url === "/" || url === `/app/${FakeHomeAssistant.app}`) {
+        answer
+          .writeHead(200, {
+            "content-type": "text/html",
+            "set-cookie": `${FakeHomeAssistant.cookie}; Path=/api/hassio_ingress/; SameSite=Strict`,
+          })
           .end(
             `<!doctype html><title>Home Assistant</title><style>html,body,iframe{margin:0;border:0;width:100%;height:100%}</style><iframe title="Waymark" src="${FakeHomeAssistant.path}/"></iframe>`,
           );

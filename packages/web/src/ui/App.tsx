@@ -19,10 +19,15 @@ import {
   type Transport,
   type UserMemory,
 } from "../sync/index.ts";
-import { AuthScreen } from "./AuthScreen.tsx";
-import { CodeScreen, ForgotScreen, ResetScreen } from "./LaterPanes.tsx";
+import {
+  AuthScreen,
+  CodeScreen,
+  ForgotScreen,
+  ResetScreen,
+} from "./LaterPanes.tsx";
 import { Recents } from "./recents.ts";
 import { SignedIn } from "./SignedIn.tsx";
+import { ToHomeAssistant } from "./ToHomeAssistant.tsx";
 
 /** App settings: the collaborators the browser provides. */
 export interface AppProps {
@@ -244,6 +249,7 @@ export function App(props: AppProps): ReactElement {
             <button type="button" className="primary" onClick={load}>
               Try Again
             </button>
+            <ToHomeAssistant />
           </div>
         </main>
       );

@@ -29,7 +29,7 @@ const WORDS: Readonly<
 };
 
 /** Auth screen settings. */
-export interface AuthScreenProps {
+interface AuthScreenProps {
   readonly mode: AuthMode;
   /** What went wrong before, to say at the start. */
   readonly problem?: string | undefined;

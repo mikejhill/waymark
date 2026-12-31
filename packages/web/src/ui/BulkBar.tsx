@@ -21,7 +21,7 @@ import { PickList } from "./PickList.tsx";
 import { RowTyping } from "./row-work.ts";
 
 /** Bulk bar settings. */
-export interface BulkBarProps {
+interface BulkBarProps {
   readonly marked: readonly Task[];
   readonly state: WorkspaceState;
   /** Whether something is open over the page, which the bar is then part of. */
