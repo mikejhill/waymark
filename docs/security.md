@@ -35,6 +35,9 @@ Without it, everyone seems to come from the proxy and shares its waits.
 
 Refused sign-ins are in the server's log with the address they came from, as `Sign-in refused`.
 
+Wrong API tokens do not have to wait, and are not in the log. A token is 256 random bits, so nobody
+can find one by guessing. What protects it is to keep it secret, and to revoke it when it may have leaked.
+
 ## Two-Step Sign-In
 
 With two-step sign-in, signing in also takes a code from an authenticator app, so a stolen password
