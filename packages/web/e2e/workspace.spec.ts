@@ -7183,11 +7183,12 @@ test("UX-156 a project has a color of its own, the same wherever its name stands
   const picked = await paintOf(link.locator(".hue .icon"));
 
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByLabel("Color").selectOption("Pink");
+  // The one color that is never picked by itself.
+  await page.getByLabel("Color").selectOption("Red");
   await expect
     .poll(async () => paintOf(link.locator(".hue .icon")))
     .not.toBe(picked);
-  const pink = await paintOf(link.locator(".hue .icon"));
+  const red = await paintOf(link.locator(".hue .icon"));
   await page.keyboard.press("Escape");
 
   // It stands at the end of the line of details, after the date.
@@ -7195,7 +7196,7 @@ test("UX-156 a project has a color of its own, the same wherever its name stands
   const row = page.locator(".view li.task", { hasText: "Stir the indigo" });
   const project = row.locator(".project-name");
   await expect(project).toHaveText("Project Dyeworks");
-  expect(await paintOf(project.locator(".hue"))).toBe(pink);
+  expect(await paintOf(project.locator(".hue"))).toBe(red);
   const { end } = await Steps.across(project);
   const edge = await Steps.across(row);
   expect(edge.end - end).toBeLessThan(40);
@@ -7204,7 +7205,7 @@ test("UX-156 a project has a color of its own, the same wherever its name stands
     await paintOf(
       page.locator(".group-heading", { hasText: "Dyeworks" }).locator(".hue"),
     ),
-  ).toBe(pink);
+  ).toBe(red);
 });
 
 test("UX-157 the sub-tasks of what a list finds are there to complete and to add to", async ({
