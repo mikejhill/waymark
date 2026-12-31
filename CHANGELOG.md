@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.23.0](https://github.com/mikejhill/waymark/compare/v1.22.0...v1.23.0) (2026-12-31)
+
+
+### Features
+
+* add an Android app with quick add and reminders ([#151](https://github.com/mikejhill/waymark/issues/151)) ([0dbce47](https://github.com/mikejhill/waymark/commit/0dbce471a94c3d5fd7addf7c8bc6d8923c40d0bd))
+* allow the home server in a token's set-up commands ([#148](https://github.com/mikejhill/waymark/issues/148)) ([58abd31](https://github.com/mikejhill/waymark/commit/58abd315d7efa5705751c1bc39a0abd0a13bcae4))
+* connect an agent without typing a fingerprint, and at your own name ([#153](https://github.com/mikejhill/waymark/issues/153)) ([eb29416](https://github.com/mikejhill/waymark/commit/eb29416acac90af9770e3d5a865ef935e08bb1b2))
+
 ## [1.22.0](https://github.com/mikejhill/waymark/compare/v1.21.0...v1.22.0) (2026-12-31)
 
 
