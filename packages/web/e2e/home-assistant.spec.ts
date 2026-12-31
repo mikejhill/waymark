@@ -327,12 +327,15 @@ test("UX-147 the full page can be installed as an app, and one link leads there 
 }) => {
   await Home.be(context, "wim");
   await page.goto(Home.url);
-  // Without a sign-in that Home Assistant keeps, the item says what is missing.
+  // Without a sign-in that Home Assistant keeps, the item says what is missing, on a phone too.
+  await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(`${Home.url}app/${FakeHomeAssistant.app}?waymark-full-page`);
   const frame = page.frameLocator("iframe");
+  await frame.getByRole("button", { name: "Menu", exact: true }).click();
   await frame.getByRole("button", { name: "Wim", exact: true }).click();
   await frame.getByRole("button", { name: "Open full page" }).click();
-  await expect(frame.getByText("Keep me logged in")).toBeVisible();
+  // Nothing may be over it.
+  await frame.getByText("Keep me logged in").click({ trial: true });
 
   await Home.signIn(page);
   await page.goto(`${Home.url}app/${FakeHomeAssistant.app}?waymark-full-page`);

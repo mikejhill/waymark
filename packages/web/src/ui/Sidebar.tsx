@@ -326,7 +326,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       {shown.has("labels") ? <Labels {...props} /> : null}
       {shown.has("filters") ? <Filters {...props} /> : null}
       {shown.has("library") ? <Library {...props} /> : null}
-      <Footer {...props} />
+      <Footer {...props} onOther={folding(props.onOther)} />
     </aside>
   );
 }

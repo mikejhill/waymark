@@ -49,8 +49,11 @@ Waymark can also have the whole browser tab, with nothing of Home Assistant arou
 
 Open the full page in the phone's or computer's browser, at an `https://` address such as Nabu Casa's,
 and choose **Install app** or **Add to Home screen** in the browser's menu. Waymark then has an icon
-and a window of its own, and opens without a connection. If Waymark is removed from Home Assistant
-and installed again, install the app again too, as its address is new.
+and a window of its own. It needs a connection to open. If Waymark is removed from Home Assistant and
+installed again, install the app again too, as its address is new.
+
+At home, Home Assistant's phone app can use a local `http://` address, and **Open full page** then
+opens that one. Open the `https://` address in the browser yourself to install Waymark.
 
 ## Bring Your Tasks Along
 
