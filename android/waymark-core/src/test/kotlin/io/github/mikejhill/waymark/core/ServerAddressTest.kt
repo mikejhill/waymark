@@ -48,11 +48,19 @@ internal class ServerAddressTest {
     fun `makes addresses that open quick add, or a task`() {
         val server = ServerAddress.kept("https://tasks.test/")!!
         assertFalse(server.isInHomeAssistant)
-        assertEquals("https://tasks.test/?quick-add=alone", server.quickAdd(null, null))
+        assertEquals("https://tasks.test/?quick-add=alone", server.quickAdd(Shared(), isAlone = true))
         assertEquals(
-            "https://tasks.test/?quick-add=alone&shared-title=A%26B&shared-text=c%20d",
-            server.quickAdd("A&B", "c d"),
+            "https://tasks.test/?quick-add=&shared-title=A%26B&shared-text=c%20d",
+            server.quickAdd(Shared("A&B", "c d"), isAlone = false),
         )
         assertEquals("https://tasks.test/?task=t%2F1", server.task("t/1").replace("t/1", "t%2F1"))
+    }
+
+    @Test
+    fun `tells what the server hands out from its pages`() {
+        val server = ServerAddress.kept("https://ha.test/api/hassio_ingress/a/")!!
+        assertTrue(server.handsOut("https://ha.test/api/hassio_ingress/a/api/files/1"))
+        assertFalse(server.handsOut("https://ha.test/api/hassio_ingress/a/#/inbox"))
+        assertFalse(server.handsOut("https://ha.test/api/files/1"))
     }
 }

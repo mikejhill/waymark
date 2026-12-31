@@ -30,6 +30,9 @@ internal class FakePhone :
 
     /** What happens while the server is thinking. */
     var meanwhile: () -> Unit = {}
+
+    /** What happens before the server takes an answer. */
+    var beforeAnswer: () -> Unit = {}
     private var text = ""
 
     val desk: ReminderDesk =
@@ -92,6 +95,7 @@ internal class FakePhone :
     }
 
     override fun answer(answer: Answer) {
+        beforeAnswer()
         (failure ?: refusal)?.let { throw it }
         answered += answer
     }

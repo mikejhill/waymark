@@ -1,6 +1,6 @@
+// The versions and rules of every module are in waymark-build-logic.
 plugins {
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.detekt) apply false
-    alias(libs.plugins.ktlint) apply false
+    id("waymark.android-application") apply false
+    id("waymark.android-library") apply false
+    id("waymark.kotlin-library") apply false
 }

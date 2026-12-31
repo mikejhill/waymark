@@ -46,6 +46,9 @@ public class ReminderDesk(
     private val alarm: AlarmClock,
     private val clock: Clock,
 ) {
+    /** One round at a time: two would send the same answer twice, and then drop the one after it. */
+    private val round = Any()
+
     /** How a round with the server went. */
     public enum class Outcome {
         /** All is as the server has it. */
@@ -82,11 +85,14 @@ public class ReminderDesk(
     public fun sync(server: NoticeServer): Outcome {
         val outcome =
             try {
-                hear(server)
+                synchronized(round) { hear(server) }
             } catch (_: OfflineException) {
                 Outcome.AGAIN
             } catch (_: SignedOutException) {
-                board.sayIsSignedOut(true)
+                // Whoever is looking at Waymark sees that it asks them to sign in.
+                if (!board.isWatched) {
+                    board.sayIsSignedOut(true)
+                }
                 Outcome.STOPPED
             } catch (_: RefusedException) {
                 Outcome.STOPPED

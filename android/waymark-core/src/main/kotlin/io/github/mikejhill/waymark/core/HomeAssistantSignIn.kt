@@ -1,6 +1,7 @@
 package io.github.mikejhill.waymark.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 
 /** Someone signed in to Home Assistant with "keep me logged in", and what it calls Waymark. */
 @Serializable
@@ -9,9 +10,20 @@ public data class HomeAssistantSignIn(
     val clientId: String,
     val app: String,
 ) {
+    /** As text, to be kept. */
+    public fun toText(): String = JsonTexts.lenient.encodeToString(this)
+
     /** Reads what Home Assistant's page keeps. */
     public companion object {
         private val APP = Regex("(?:^|; )waymark_full_page=(\\w+)")
+
+        /** What `toText` gave, or null for anything else. */
+        public fun kept(text: String): HomeAssistantSignIn? =
+            try {
+                JsonTexts.lenient.decodeFromString(text)
+            } catch (_: SerializationException) {
+                null
+            }
 
         /**
          * The sign-in that a page of Home Assistant's keeps, or null when it keeps none for this address.

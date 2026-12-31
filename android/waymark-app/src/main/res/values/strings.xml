@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Waymark</string>
+    <string name="settings">Waymark Settings</string>
+
+    <!-- Adding -->
+    <string name="add_task">Add Task</string>
+    <string name="add_to_waymark">Add to Waymark</string>
+    <string name="added">Task added</string>
+    <string name="widget_description">Opens a small window to add a task</string>
+
+    <!-- Files and links -->
+    <string name="downloading">Downloading…</string>
+    <string name="saved">Saved to Downloads: %1$s</string>
+    <string name="not_saved">Can\'t save the file. Try again once Waymark is synced.</string>
+    <string name="no_app_for_link">No app on this phone opens that link</string>
+
+    <!-- Problems -->
+    <string name="offline_title">Can\'t Reach Waymark</string>
+    <string name="offline_text">Nothing answers at %1$s. Check the phone\'s connection, and that the server is on.</string>
+    <string name="untrusted_title">Certificate Not Trusted</string>
+    <string name="untrusted_text">This phone does not trust the certificate of %1$s. If it is one that Waymark made, install it on the phone first, as Waymark\'s guide to HTTPS tells.</string>
+    <string name="refused_title">Waymark Isn\'t There</string>
+    <string name="refused_text">%1$s answers, but not with Waymark. Check the address.</string>
+    <string name="trouble_title">The Server Has a Problem</string>
+    <string name="trouble_text">%1$s answered with error %2$d. If Waymark is just starting, try again in a minute.</string>
+    <string name="retry">Try Again</string>
+    <string name="change_address">Change Address</string>
+
+    <!-- Setting up -->
+    <string name="address_title">Connect to Your Server</string>
+    <string name="address_text">The address you open Waymark at in a browser, such as tasks.example.com, or that of Home Assistant if Waymark runs in it.</string>
+    <string name="address_label">Server Address</string>
+    <string name="connect">Connect</string>
+    <string name="looking">Looking for Waymark…</string>
+    <string name="no_address">That is not a web address. Write one such as tasks.example.com.</string>
+    <string name="not_waymark">Something answers there, but it is neither Waymark nor Home Assistant.</string>
+    <string name="not_trusted">This phone does not trust the server\'s certificate. If Waymark made it, install it on the phone first, as Waymark\'s guide to HTTPS tells.</string>
+    <string name="no_answer">Nothing answers there. Check the address and the phone\'s connection. A server without HTTPS needs http:// in front.</string>
+    <string name="no_answer_http">Nothing answers there. Check the address and the phone\'s connection.</string>
+    <string name="home_assistant_title">Sign In to Home Assistant</string>
+    <string name="home_assistant_text">Home Assistant opens next. When you sign in, tick \"Keep me logged in\": without it, reminders stop once the app is closed.</string>
+    <string name="go_on">Continue</string>
+
+    <!-- Settings -->
+    <string name="connected_to">Connected to %1$s</string>
+    <string name="open">Open Waymark</string>
+    <string name="reminders_title">Reminders</string>
+    <string name="reminders_on">Reminders show on this phone, on time and without a connection too.</string>
+    <string name="reminders_off">The phone\'s settings keep reminders from showing.</string>
+    <string name="notification_settings">Notification Settings</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="disconnect_title">Disconnect This Phone?</string>
+    <string name="disconnect_text">Your tasks stay on the server. Changes that are not synced yet are lost.</string>
+    <string name="cancel">Cancel</string>
+</resources>

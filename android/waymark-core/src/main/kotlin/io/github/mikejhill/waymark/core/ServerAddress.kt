@@ -3,6 +3,12 @@ package io.github.mikejhill.waymark.core
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+/** What another app shared, to begin a task with. */
+public data class Shared(
+    val title: String? = null,
+    val text: String? = null,
+)
+
 /** Where Waymark is: at the root of a host, or under the path Home Assistant gives it. */
 public class ServerAddress private constructor(
     private val root: HttpUrl,
@@ -31,17 +37,20 @@ public class ServerAddress private constructor(
     /** The address of something of Waymark's, from its path, which begins with a slash. */
     public fun of(below: String): String = "$origin$path$below"
 
-    /** The page that has nothing but quick add, with what was shared. */
+    /** Whether an address is something that Waymark's server hands out, such as an attachment, and no page. */
+    public fun handsOut(address: String): Boolean = address.startsWith("${page}api/")
+
+    /** Quick add with what was shared: alone, or over the page. */
     public fun quickAdd(
-        title: String?,
-        text: String?,
+        shared: Shared,
+        isAlone: Boolean,
     ): String =
         root
             .newBuilder()
-            .addQueryParameter("quick-add", "alone")
+            .addQueryParameter("quick-add", if (isAlone) "alone" else "")
             .apply {
-                title?.let { addQueryParameter("shared-title", it) }
-                text?.let { addQueryParameter("shared-text", it) }
+                shared.title?.let { addQueryParameter("shared-title", it) }
+                shared.text?.let { addQueryParameter("shared-text", it) }
             }.build()
             .toString()
 

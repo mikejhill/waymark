@@ -9,6 +9,9 @@ complexity:
     allowedDepth: 3
   CyclomaticComplexMethod:
     allowedComplexity: 10
+  TooManyFunctions:
+    # What Android and the core's interfaces ask for is not the class's choice.
+    ignoreOverridden: true
 style:
   # ktlint owns layout.
   MaxLineLength:

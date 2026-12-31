@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -181,7 +180,8 @@ internal class WaymarkClientTest {
         assertNull(HomeAssistantSignIn.read("null", page, server))
         assertNull(HomeAssistantSignIn.read(tokens.replace("ha.test", "other.test"), page, server))
         assertTrue(server.isInHomeAssistant)
-        assertFalse(tokens.isEmpty())
+        assertEquals(signIn, HomeAssistantSignIn.kept(signIn.toText()))
+        assertNull(HomeAssistantSignIn.kept("anything else"))
     }
 
     /** Cookies of a page. */

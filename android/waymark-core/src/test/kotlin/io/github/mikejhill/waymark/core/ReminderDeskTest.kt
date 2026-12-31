@@ -5,6 +5,8 @@ import io.github.mikejhill.waymark.core.ReminderDesk.Outcome
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -145,9 +147,46 @@ internal class ReminderDeskTest {
     }
 
     @Test
+    fun `leaves it to the page to say so while someone is looking at it`() {
+        phone.isWatched = true
+        phone.failure = SignedOutException()
+        assertEquals(Outcome.STOPPED, phone.sync())
+        assertEquals(false, phone.isSignedOutShown)
+    }
+
+    @Test
     fun `an answer to something unknown is nothing`() {
         phone.desk.answer("a", Answer::complete)
         assertEquals(Outcome.DONE, phone.sync())
         assertEquals(emptyList(), phone.answered)
+    }
+
+    @Test
+    fun `two rounds at once send each answer once, and lose none`() {
+        phone.heard = Notices(waiting = listOf(notice("a", "08:00"), notice("b", "08:30")))
+        phone.sync()
+        phone.desk.answer("a", Answer::complete)
+        phone.desk.answer("b", Answer::complete)
+        phone.heard = Notices()
+        val isSecondStarted = CountDownLatch(1)
+        val second =
+            thread(start = false) {
+                isSecondStarted.countDown()
+                phone.sync()
+            }
+        phone.beforeAnswer = {
+            phone.beforeAnswer = {}
+            second.start()
+            isSecondStarted.await()
+            // Time for the second round to get in the way of this one, if it could.
+            second.join(OVERLAP_MILLIS)
+        }
+        phone.sync()
+        second.join()
+        assertEquals(listOf("a", "b"), phone.answered.map { it.id })
+    }
+
+    private companion object {
+        const val OVERLAP_MILLIS = 200L
     }
 }
