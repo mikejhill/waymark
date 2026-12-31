@@ -128,7 +128,7 @@ function MadeToken(props: { readonly made: NewToken }): ReactElement {
           hint={
             fingerprint === null || !api.startsWith("https:")
               ? "It asks for the token, and tries it."
-              : `It asks for the token, and whether to trust this server's certificate. Say yes if it shows ${fingerprint}`
+              : `It asks for the token, and whether to trust this server's certificate. Accept it if it shows ${fingerprint}`
           }
         />
         <CommandField
