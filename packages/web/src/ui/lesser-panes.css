@@ -858,3 +858,45 @@
 .col-priority.prio-3 {
   color: var(--p3);
 }
+
+/* What to run for an agent: each command whole, as one click selects it. */
+
+.setup {
+  margin-block: var(--space-4);
+}
+
+.setup h3 {
+  margin: 0 0 var(--space-1);
+  font-size: inherit;
+}
+
+.command {
+  margin-top: var(--space-3);
+}
+
+.command-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font-size: var(--type-small);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.command code {
+  display: block;
+  padding: var(--space-2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.command .hint {
+  overflow-wrap: anywhere;
+}

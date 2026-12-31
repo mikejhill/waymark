@@ -98,11 +98,12 @@ describe("BackEntries", () => {
 
   it("waits with a new entry while the browser is on its way back", async () => {
     const closed = BackEntries.add(vi.fn<() => void>());
+    // Listened for first, as the browser can be back before the wait below is over.
+    const back = Travel.gone();
     closed();
     await new Promise((resolve) => {
       setTimeout(resolve);
     });
-    const back = Travel.gone();
     const close = vi.fn<() => void>();
     BackEntries.add(close);
     await back;
@@ -139,7 +140,7 @@ describe("BackEntries", () => {
   it("makes no second entry for the page it is over", async () => {
     const closed = BackEntries.add(vi.fn<() => void>());
     expect(BackEntries.leaveFor("#/today")).toBe(false);
-    // On its way back, it would take the next test along.
+    // Its way back must not reach into the next test.
     const back = Travel.gone();
     closed();
     await back;

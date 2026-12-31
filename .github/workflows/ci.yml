@@ -7,16 +7,17 @@ on:
   push:
     branches: [main]
   merge_group:
-  # Lets the release workflow start CI on its pull request.
+  # Also the release's recovery path: it must run every test job.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # Only pull request pushes supersede each other; every main commit keeps a result.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Each push to main gets its own group: a release waits for its commit's run, so
+  # a later push must not cancel or replace it.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 env:
   FORCE_COLOR: "1"
@@ -237,7 +238,9 @@ jobs:
           fetch-depth: 0 # the released contract is read from its tag
       - name: Take the contract of the last release
         run: |
-          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          # From the parent commit: a release commit may already carry its own tag, and
+          # comparing a release with itself would find nothing.
+          tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
           echo "Comparing with $tag"
           mkdir -p .contract
           git show "$tag:docs/openapi.json" > .contract/released.json

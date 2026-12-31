@@ -91,6 +91,24 @@ export class TlsFiles {
       : null;
   }
 
+  /** The names that the owner's own certificate is for; none for one Waymark made, or when it cannot be read. */
+  ownNames(): string[] {
+    if (this.#settings.kind === "made") {
+      return [];
+    }
+    let subjectAltName = "";
+    try {
+      ({ subjectAltName = "" } = new X509Certificate(
+        readFileSync(this.certFile),
+      ));
+    } catch {
+      // A renewal may be half written, while the listener still serves the one before.
+    }
+    return [...subjectAltName.matchAll(/DNS:([\w*.-]+)/g)].map(
+      ([, name = ""]) => name.toLowerCase(),
+    );
+  }
+
   /** A certificate's SHA-256 fingerprint, as browsers show it. */
   static fingerprint(cert: string): string {
     return createHash("sha256")

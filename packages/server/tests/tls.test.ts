@@ -101,6 +101,21 @@ describe("the certificate", () => {
     expect(made().madeFingerprint()).toBe(TlsFiles.fingerprint(cert));
   });
 
+  it("tells its names only when it is the owner's own", () => {
+    const pair = made("home.example.com", "*.example.org", "10.0.0.2").load();
+    const cert = path.join(dir, "own.crt");
+    const own = new TlsFiles({ kind: "files", cert, key: "own.key" }, clock);
+    expect(own.ownNames()).toStrictEqual([]);
+    writeFileSync(cert, pair.cert.slice(0, 200));
+    expect(own.ownNames()).toStrictEqual([]);
+    writeFileSync(cert, pair.cert);
+    expect(own.ownNames()).toStrictEqual(
+      expect.arrayContaining(["home.example.com", "*.example.org"]),
+    );
+    expect(own.ownNames()).not.toContain("10.0.0.2");
+    expect(made().ownNames()).toStrictEqual([]);
+  });
+
   it("is made again when the clock was ahead and was set right", () => {
     const today = now;
     now = new Date(today.getTime() + 2 * DAY);

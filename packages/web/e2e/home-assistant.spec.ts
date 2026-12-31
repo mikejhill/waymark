@@ -410,12 +410,16 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
   const secret = frame.getByRole("textbox", { name: "New Token" });
   await expect(secret).toHaveValue(/^waymark_/);
   const token = await secret.inputValue();
-  // What to run names the port and the certificate, and leaves the token out.
-  const commands = frame.getByRole("textbox", { name: "Set Up an Agent" });
-  await expect(commands).toHaveValue(
-    /trust add 127\.0\.0\.1:29296 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:29296\/api\/v1 auth login\n/,
+  // What to run names the port, and leaves the token out.
+  const setup = frame.getByRole("region", { name: "Set Up an Agent" });
+  await expect(setup.getByRole("group", { name: "Sign In" })).toContainText(
+    "--base-url https://127.0.0.1:29296/api/v1 auth login",
   );
-  expect(await commands.inputValue()).not.toContain(token);
+  // The certificate to say yes to is shown, for comparing.
+  await expect(setup.getByRole("group", { name: "Check" })).toContainText(
+    /doctor.*(?:[\dA-F]{2}:){31}[\dA-F]{2}/,
+  );
+  await expect(setup).not.toContainText(token);
 
   const api = `https://127.0.0.1:${String(Steps.port(9))}`;
   const headers = { authorization: `Bearer ${token}` };

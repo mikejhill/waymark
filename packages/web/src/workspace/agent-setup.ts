@@ -8,6 +8,18 @@ export interface ApiPlace {
   readonly inHomeAssistant: boolean;
   /** The fingerprint of a certificate that Waymark made, or null when devices trust it already. */
   readonly fingerprint: string | null;
+  /** The names that the owner's own certificate for the API is for, if it has one. */
+  readonly names: readonly string[];
+}
+
+/** What to run, in this order. A person answers what the first two ask, so none has more to fill in. */
+export interface SetupCommands {
+  /** Asks to allow a server at home, and for the token. */
+  readonly signIn: string;
+  /** Asks to trust a certificate that Waymark made, and tries the token. */
+  readonly check: string;
+  /** Puts the skill where most agents look for one. */
+  readonly skill: string;
 }
 
 /** Writes what to run where a script or an agent is to use Waymark. */
@@ -16,33 +28,38 @@ export class AgentSetup {
   /** What the Home Assistant app calls its API port, and Home Assistant's usual name at home. */
   static readonly #homePort = 29296;
   static readonly #homeName = "homeassistant.local";
-  /** Names that lead to Home Assistant at home, rather than through a way in from outside. */
-  static readonly #atHome =
-    /^(?:[^.]+|.+\.(?:local|lan|home|internal|home\.arpa)|[\d.]+|\[.+\])$/;
+  /** Where Nabu Casa leads to Home Assistant from outside, and to no other port. */
+  static readonly #tunnel = /\.nabu\.casa$/;
 
   /** The address programs send requests to. */
-  static address({ origin, inHomeAssistant }: ApiPlace): string {
+  static address({ origin, inHomeAssistant, names }: ApiPlace): string {
     if (!inHomeAssistant) {
       return `${origin}${AgentSetup.#apiPath}`;
     }
     const { hostname } = new URL(origin);
-    const host = AgentSetup.#atHome.test(hostname)
+    const host = AgentSetup.#covers(names, hostname)
       ? hostname
-      : AgentSetup.#homeName;
+      : (names.find((name) => !name.startsWith("*")) ??
+        (AgentSetup.#tunnel.test(hostname) ? AgentSetup.#homeName : hostname));
     return `https://${host}:${String(AgentSetup.#homePort)}${AgentSetup.#apiPath}`;
   }
 
-  /** The commands, one on each line. The token is not among them: signing in asks for it. */
-  static commands(place: ApiPlace): string {
-    const address = AgentSetup.address(place);
-    const { protocol, host } = new URL(address);
-    const client = "uvx codapact-waymark";
-    return [
-      ...(place.fingerprint === null || protocol !== "https:"
-        ? []
-        : [`${client} trust add ${host} ${place.fingerprint}`]),
-      `${client} --base-url ${address} auth login`,
-      `${client} skill install --dir ~/.agents/skills`,
-    ].join("\n");
+  /** Whether a certificate for these names is good for this one. A star stands for one part. */
+  static #covers(names: readonly string[], hostname: string): boolean {
+    return (
+      names.includes(hostname) ||
+      names.includes(hostname.replace(/^[^.]+/, "*"))
+    );
+  }
+
+  /** The commands, each on its own. The token is not among them: signing in asks for it. */
+  static commands(place: ApiPlace): SetupCommands {
+    // The latest, as an older one that uv kept may ask for less, and so stop an agent later.
+    const client = "uvx codapact-waymark@latest";
+    return {
+      signIn: `${client} --base-url ${AgentSetup.address(place)} auth login`,
+      check: `${client} doctor`,
+      skill: `${client} skill install --dir ~/.agents/skills`,
+    };
   }
 }

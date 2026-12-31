@@ -9,7 +9,8 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
    as it did for 1.0.0.
 2. Merging the release pull request tags `vX.Y.Z` as the release App and creates a draft
    GitHub release.
-3. The tag starts `release.yml` on exactly that commit. It builds the container image
+3. The tag starts `release.yml` on exactly that commit. It waits for `main`'s CI run on
+   that commit and stops unless it passed, then builds the container image
    for Intel and ARM processors, starts each and checks it reports the tagged version, and pushes them to
    `ghcr.io/mikejhill/waymark` as `X.Y.Z` and `latest` with a provenance attestation,
    attaches the API contract, `openapi.json`, and publishes the release.
@@ -37,6 +38,10 @@ If publishing fails after the tag exists, rerun it from the tag:
 ```powershell
 gh workflow run release.yml --ref vX.Y.Z
 ```
+
+If it stopped because CI failed for a temporary reason, rerun CI's failed jobs, then the
+release's. If the commit has no CI run, start one first with
+`gh workflow run ci.yml --ref vX.Y.Z`.
 
 A recovery run never creates a tag or a release. A defect in the tagged source needs a
 new patch release.

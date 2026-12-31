@@ -129,11 +129,27 @@ description there, which is public anyway:
 A token opens Waymark as the person who made it, and nothing of Home Assistant. Do not give a
 program one of Home Assistant's own long-lived tokens: those open the whole house.
 
-- **Keep the port at home.** Do not forward it on your router. Nabu Casa does not lead to it.
+- **Nabu Casa does not lead to the port.** At home, `homeassistant.local` or the device's address does.
+  To use it from elsewhere, forward the port on your router, and only with
+  [a certificate of your own](#use-home-assistants-certificate). It is then open to the whole
+  internet, with the tokens as its only lock, so give each an end date.
 - **Tokens outlive a Home Assistant user.** Home Assistant does not tell Waymark that you removed
   someone, so remove them in Waymark as well, under People. That ends their tokens.
 - **The certificate is one Waymark makes**, about every two years. The app's log shows the new
   fingerprint, and each client has to [accept it](https.md#trust-it-in-the-command-line-client).
+
+### Use Home Assistant's Certificate
+
+If your Home Assistant has a name and a certificate of its own, such as one from Let's Encrypt, the API can
+use both. Programs then trust it without being asked, and the commands beside a new token have that name:
+
+1. On the app's **Configuration** page, enter the certificate's file in Home Assistant's `ssl` folder
+   under **Certificate for the API**, usually `fullchain.pem`, and its key, usually `privkey.pem`.
+2. Save, and let the app restart.
+
+Waymark reads the files when it starts, so restart the app after the certificate is renewed. A daily
+backup of the app does that by itself. If the files cannot be used, the app's log says why, and the
+API has Waymark's own certificate until they can.
 
 ## Backups
 
@@ -158,7 +174,8 @@ The app takes requests from Home Assistant's proxy at `172.30.32.2` only, so ano
 pretend to be you. The API's port is the exception: it takes tokens from anyone who can reach it, which
 until you open it is the other apps in Home Assistant, and pays no heed to who a request says it is
 from. It learns who is asking from headers that the proxy sets itself and removes from
-what a browser sends. It has no access to Home Assistant's API, runs without root, and its page can
+what a browser sends. It can read Home Assistant's `ssl` folder, but not change it, and
+gives that up with root once it has started. It has no access to Home Assistant's API, runs without root, and its page can
 be framed only by Home Assistant's own.
 
 These are the settings the app is started with, should you want to run the image behind Home
@@ -169,3 +186,5 @@ Assistant's proxy another way:
 | `WAYMARK_HOME_ASSISTANT` | The IP address of the proxy. Every other address is turned away, and passwords are off |
 | `WAYMARK_PLAIN_HTTP`     | Must be `true`: the proxy speaks plain HTTP, inside the device                         |
 | `WAYMARK_API_PORT`       | A second port that has the API alone, over HTTPS                                       |
+| `WAYMARK_API_TLS_CERT`   | A certificate file for that port; otherwise, Waymark makes one                         |
+| `WAYMARK_API_TLS_KEY`    | The file with its key. Set both together                                               |
