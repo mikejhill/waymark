@@ -320,6 +320,22 @@ describe("the tally of completions", () => {
     ]);
   });
 
+  it("counts on the earlier day a task was done, which the history names", () => {
+    const group = new Group();
+    group.run("ana", {
+      id: Ids.next(),
+      type: "complete",
+      at: Made.at,
+      taskId: "t1",
+      today: "2026-12-16",
+      on: "2026-12-14",
+    });
+    expect(group.h.store.activity.completionTallies("ana")).toMatchObject([
+      { day: "2026-12-14", count: 1 },
+    ]);
+    expect(Told.told(group, "ana").at(-1)).toMatch(/, done on 2026-12-14$/);
+  });
+
   it("takes back a task that is reopened", () => {
     const group = new Group();
     complete(group, "ana", "t1", "2026-12-16");

@@ -52,6 +52,20 @@ export class Reach {
     Reach.askForMenu(at);
   }
 
+  /** Ask for the earlier day a task was done, in its menu; returns whether the menu has that. */
+  static doneEarlier(taskId: string): boolean {
+    flushSync(() => {
+      Reach.menu(taskId);
+    });
+    const item = document.querySelector<HTMLElement>(
+      '.menu-card [data-item="done-earlier"]',
+    );
+    flushSync(() => {
+      item?.click();
+    });
+    return item !== null;
+  }
+
   /**
    * Go to a field: open its menu or choices, or put the caret in it.
    * @param root - A selector for what holds the field.
@@ -145,10 +159,37 @@ export class Reach {
       });
     }
     if (!menu.contains(document.activeElement)) {
-      menu
-        .querySelector<HTMLElement>(".menu-card :is(button, input, select)")
-        ?.focus();
+      const first = Reach.#firstChoice(menu);
+      if (first === null && Reach.#cardOf(menu) !== null) {
+        Reach.#awaitChoices(menu, button);
+        button.focus();
+      }
+      first?.focus();
     }
+  }
+
+  /** The open card of a menu. */
+  static #cardOf(menu: HTMLElement): Element | null {
+    return menu.querySelector(".menu-card");
+  }
+
+  /** What a menu starts with; null while its choices are on their way. */
+  static #firstChoice(menu: HTMLElement): HTMLElement | null {
+    return menu.querySelector(".menu-card :is(button, input, select)");
+  }
+
+  /** Go on from a menu's button to its first choice once the choices are there, unless the focus has moved on. */
+  static #awaitChoices(menu: HTMLElement, button: HTMLElement): void {
+    const watcher = new MutationObserver(() => {
+      const first = Reach.#firstChoice(menu);
+      if (first !== null || Reach.#cardOf(menu) === null) {
+        watcher.disconnect();
+        if (document.activeElement === button) {
+          first?.focus();
+        }
+      }
+    });
+    watcher.observe(menu, { childList: true, subtree: true });
   }
 
   /** Open a menu by its button; returns whether it is there. */

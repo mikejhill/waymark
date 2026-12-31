@@ -17,8 +17,8 @@ import { CardArrows } from "./card-arrows.ts";
 import { useController } from "./Controller.tsx";
 import { useDismiss } from "./Dismiss.tsx";
 import { FocusReturns } from "./focus-returns.ts";
+import { MoreItems } from "./LaterPanes.tsx";
 import { MenuTargets, type Opened, type Target } from "./menu-targets.ts";
-import { MoreItems } from "./MoreItems.tsx";
 import { SectionItems } from "./SectionHeading.tsx";
 import { TaskMenu } from "./TaskMenu.tsx";
 
@@ -163,14 +163,26 @@ function Card(props: {
     if (element === null) {
       return;
     }
-    const { offsetWidth: width, offsetHeight: height } = element;
     const keep = (at: number, size: number, all: number): string =>
       `${String(Math.max(8, Math.min(at, all - size - 8)))}px`;
-    element.style.setProperty("--x", keep(opened.x, width, window.innerWidth));
-    element.style.setProperty(
-      "--y",
-      keep(opened.y, height, window.innerHeight),
-    );
+    const place = (): void => {
+      const { offsetWidth: width, offsetHeight: height } = element;
+      element.style.setProperty(
+        "--x",
+        keep(opened.x, width, window.innerWidth),
+      );
+      element.style.setProperty(
+        "--y",
+        keep(opened.y, height, window.innerHeight),
+      );
+    };
+    place();
+    // A choice may ask for more, such as a day, which takes more room.
+    const watcher = new ResizeObserver(place);
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+    };
   }, [opened]);
   // The focus comes back to where it was, unless what was chosen has moved it on.
   useEffect(() => {

@@ -67,8 +67,12 @@ export class PublicApi {
     if (method === "get") {
       return context.req.query();
     }
+    const text = await context.req.text();
+    if (text === "" && input.safeParse(undefined).success) {
+      return undefined;
+    }
     try {
-      const body: unknown = await context.req.json();
+      const body: unknown = JSON.parse(text);
       return body;
     } catch {
       throw new HttpError(400, "badRequest", "Send a JSON body");

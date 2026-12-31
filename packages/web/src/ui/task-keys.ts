@@ -139,6 +139,23 @@ export class TaskKeys {
     this.#remove((actions, tasks) => actions.complete(tasks));
   }
 
+  /** Ask on which earlier day the task was done, or all that are selected, in the menu that has it. */
+  completeOn(): void {
+    const { controller, marked } = this.#scope;
+    const task = marked[0] ?? this.#targets.forField();
+    if (task === undefined) {
+      return;
+    }
+    const tasks = marked.length > 0 ? marked : [task];
+    if (!BulkActions.mayComplete(tasks)) {
+      controller.notify("There is nothing left to complete here.");
+      return;
+    }
+    if (!Reach.doneEarlier(task.id)) {
+      controller.notify("This task cannot be changed here.");
+    }
+  }
+
   /** Delete the task, or all that are selected. */
   delete(): void {
     this.#remove((actions, tasks) => actions.delete(tasks));

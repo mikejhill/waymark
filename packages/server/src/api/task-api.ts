@@ -18,6 +18,7 @@ import {
   TaskActions,
   TaskLineActions,
   type ActionContext,
+  type Command,
   type WorkspaceState,
 } from "@waymark/sync";
 import type { z } from "zod";
@@ -198,14 +199,32 @@ export class TaskApi {
     return ApiViews.task(new Finder(state).find("task", id));
   }
 
-  /** Complete a task, which moves a repeating one to its next date, or reopen it. */
-  setCompleted(userId: string, id: string, completed: boolean): object {
-    const state = this.#edits.act(userId, (context) => {
-      const task = new Finder(context.state).find("task", id);
-      return (task.completedAt !== null) === completed
-        ? []
-        : new TaskActions(context).toggleComplete(task);
-    });
+  /** Complete a task, which moves a repeating one to its next date; `on` is the day it was done, if earlier. */
+  complete(userId: string, id: string, on?: string): object {
+    return this.#change(userId, id, (task, actions) =>
+      task.completedAt === null ? actions.complete(task, on) : [],
+    );
+  }
+
+  /** Reopen a completed task. */
+  reopen(userId: string, id: string): object {
+    return this.#change(userId, id, (task, actions) =>
+      task.completedAt === null ? [] : actions.toggleComplete(task),
+    );
+  }
+
+  /** Run what one task needs, and show it afterwards. */
+  #change(
+    userId: string,
+    id: string,
+    build: (task: Task, actions: TaskActions) => readonly Command[],
+  ): object {
+    const state = this.#edits.act(userId, (context) =>
+      build(
+        new Finder(context.state).find("task", id),
+        new TaskActions(context),
+      ),
+    );
     return ApiViews.task(new Finder(state).find("task", id));
   }
 }

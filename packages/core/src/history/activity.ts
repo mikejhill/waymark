@@ -39,7 +39,7 @@ export interface Activity {
   readonly taskId: string | null;
   /** The name of the task, section, project, or team at the time. */
   readonly title: string;
-  /** What changed, where it moved, what a comment said, or who joined. */
+  /** What changed, where it moved, what a comment said, who joined, or the earlier day it was done. */
   readonly detail: string;
 }
 
@@ -73,6 +73,7 @@ export class ActivityText {
   /** What joins a title to its detail, for events whose detail comes after. */
   static readonly #joins: Readonly<Partial<Record<ActivityEvent, string>>> = {
     commented: ": ",
+    completed: ", done on ",
     moved: " ",
   };
 

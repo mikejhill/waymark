@@ -2379,181 +2379,6 @@ button.review-title:hover {
   width: var(--check);
 }
 
-/* Progress: ink bars that fill in when the goal is met; shown only when asked for (P6). */
-.progress-offer {
-  max-width: 52ch;
-}
-
-.progress-tiles,
-.progress-charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-6);
-  margin-block: var(--space-4) var(--space-6);
-}
-
-.progress-tile h2,
-.bars figcaption {
-  margin: 0;
-  font-size: var(--type-body);
-  font-weight: 650;
-}
-
-.progress-count {
-  margin: 0;
-  font-size: var(--type-lead);
-  color: var(--ink-2);
-}
-
-.progress-count strong {
-  font-size: 2.75rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink);
-}
-
-.view progress {
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 8px;
-  border: 0;
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--rule);
-}
-
-.view progress::-webkit-progress-bar {
-  background: var(--rule);
-}
-
-.view progress::-webkit-progress-value {
-  background: var(--ink);
-}
-
-.view progress::-moz-progress-bar {
-  background: var(--ink);
-}
-
-.bars {
-  --bars: 120px;
-
-  position: relative;
-  margin-block: 0;
-}
-
-.progress-charts .bars {
-  margin-inline: 0;
-}
-
-.bars figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-bottom: var(--space-6);
-}
-
-.bars figcaption .hint {
-  font-weight: 400;
-}
-
-.bars ol {
-  display: flex;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bars li {
-  flex: 1;
-  min-width: 0;
-}
-
-.bar-track {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  height: var(--bars);
-  border-bottom: 1px solid var(--ink-3);
-}
-
-.bars li:hover .bar-track {
-  background: var(--hover);
-}
-
-.tally-bar {
-  width: 100%;
-  max-width: 24px;
-  border: 1px solid var(--ink-2);
-  border-bottom: 0;
-  border-radius: 4px 4px 0 0;
-}
-
-.tally-bar[style*="height: 0%"] {
-  border: 0;
-}
-
-.tally-bar.met {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.bar-value {
-  font-size: var(--type-small);
-  font-weight: 650;
-}
-
-.bar-label {
-  display: block;
-  height: 20px;
-  font-size: var(--type-small);
-  text-align: center;
-  white-space: nowrap;
-  color: var(--ink-2);
-}
-
-.bar-goal {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 20px;
-  border-top: 1px dashed var(--ink-3);
-  pointer-events: none;
-}
-
-.progress-plan {
-  margin-block: var(--space-6);
-}
-
-.progress-plan summary {
-  cursor: pointer;
-  color: var(--ink-2);
-}
-
-.progress-goals,
-.progress-days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-}
-
-.progress-goals input {
-  width: 110px;
-}
-
-.project-progress {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 var(--lane);
-}
-
-.project-progress li {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-}
-
 /* Integrations: text lines up with the templates list. */
 .integration-body {
   padding-inline-start: var(--lane);
@@ -3147,6 +2972,39 @@ textarea.description-field:focus {
 
 .date-picker {
   gap: var(--space-2);
+}
+
+/* A menu that goes on to ask for a day makes room for the month. */
+.context-menu .menu-card:has(> .done-earlier),
+.panel-head .menu-card:has(> .done-earlier) {
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+}
+
+/* No wider than the panel, which would cut it off. */
+.panel-head .menu-card:has(> .done-earlier) {
+  width: 340px;
+}
+
+.done-earlier .menu-heading {
+  padding-inline: 0;
+}
+
+/* On a phone it comes up from the bottom, whichever menu it is in. */
+@media (width < 760px) {
+  .context-menu .menu-card:has(> .done-earlier),
+  .panel-head .menu-card:has(> .done-earlier) {
+    position: fixed;
+    inset: auto var(--space-2)
+      calc(var(--space-2) + env(safe-area-inset-bottom));
+    z-index: 30;
+    width: auto;
+    max-height: 80dvh;
+  }
+}
+
+button.day:disabled {
+  opacity: 0.35;
 }
 
 .pick-list input {
@@ -4565,18 +4423,6 @@ button.bulk-action:hover,
 }
 
 /* A choice in a menu with its name in front, where the values alone do not say what they are. */
-.menu-field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-inline: var(--space-2) var(--space-1);
-}
-
-.menu-field select {
-  flex: 1;
-  min-width: 0;
-}
-
 .columns {
   margin: var(--space-3) 0 0;
   padding: 0;

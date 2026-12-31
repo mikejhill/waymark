@@ -59,10 +59,16 @@ export class ActivityFinder {
             ({ kind, id }) => kind === command.kind && id === command.entityId,
           )
         : changes;
-    return own.flatMap((change) => [
+    const entries = own.flatMap((change) => [
       ...this.#departures(change),
       ...this.#entriesFor(change),
     ]);
+    const day = command.type === "complete" ? command.on : undefined;
+    return day === undefined
+      ? entries
+      : entries.map((entry) =>
+          entry.event === "completed" ? { ...entry, detail: day } : entry,
+        );
   }
 
   /** Join names the way a sentence does: "date, labels, and priority". */
