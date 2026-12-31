@@ -151,10 +151,11 @@ export class Operations {
       path: "/tasks/:id/complete",
       name: "completeTask",
       summary: "Complete a task; a repeating one moves to its next date",
-      input: null,
+      ...Taking.with(ApiSchemas.completion, ({ api, userId, id }, completion) =>
+        api.tasks.complete(userId, id, completion?.on),
+      ),
       output: ApiSchemas.taskOutput,
       status: 200,
-      run: ({ api, userId, id }) => api.tasks.setCompleted(userId, id, true),
     },
     {
       method: "post",
@@ -164,7 +165,7 @@ export class Operations {
       input: null,
       output: ApiSchemas.taskOutput,
       status: 200,
-      run: ({ api, userId, id }) => api.tasks.setCompleted(userId, id, false),
+      run: ({ api, userId, id }) => api.tasks.reopen(userId, id),
     },
     Taking.removal("task"),
     {

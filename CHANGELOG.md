@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/mikejhill/waymark/compare/v1.18.0...v1.19.0) (2026-12-31)
+
+
+### Features
+
+* let scripts and agents use Waymark in Home Assistant ([#137](https://github.com/mikejhill/waymark/issues/137)) ([68603b8](https://github.com/mikejhill/waymark/commit/68603b8b540e6a6135f1c9077292aee9b0892700))
+
 ## [1.18.0](https://github.com/mikejhill/waymark/compare/v1.17.0...v1.18.0) (2026-12-31)
 
 

@@ -52,6 +52,20 @@ export class Reach {
     Reach.askForMenu(at);
   }
 
+  /** Ask for the earlier day a task was done, in its menu; returns whether the menu has that. */
+  static doneEarlier(taskId: string): boolean {
+    flushSync(() => {
+      Reach.menu(taskId);
+    });
+    const item = document.querySelector<HTMLElement>(
+      '.menu-card [data-item="done-earlier"]',
+    );
+    flushSync(() => {
+      item?.click();
+    });
+    return item !== null;
+  }
+
   /**
    * Go to a field: open its menu or choices, or put the caret in it.
    * @param root - A selector for what holds the field.

@@ -183,7 +183,8 @@ export class Commands {
     /**
      * Complete a task, or advance a recurring one; `today` is the client's local date. For a
      * recurring task, `occurrence` names the one the client saw, so a second device completing
-     * the same one changes nothing.
+     * the same one changes nothing. `on` is the day it was done, when that was before today: a
+     * repeating task goes on from there.
      */
     z.object({
       id: Commands.#commandId,
@@ -191,6 +192,7 @@ export class Commands {
       at: Commands.#at,
       taskId: Commands.#entityId,
       today: Schemas.isoDate,
+      on: z.optional(Schemas.isoDate),
       occurrence: z.optional(Commands.#occurrence),
     }),
     /**

@@ -155,6 +155,15 @@ export class ApiSchemas {
     title: ApiSchemas.#title.optional(),
     ...ApiSchemas.#taskFields,
   });
+  /** What may be said about a completion; sending nothing completes it now. */
+  static readonly completion = z
+    .strictObject({
+      on: ApiSchemas.#day.optional().meta({
+        description:
+          "The day it was done, today or earlier in the account's time zone. A repeating task goes on from there.",
+      }),
+    })
+    .optional();
   static readonly newProject = z.strictObject({
     name: ApiSchemas.#name,
     description: ApiSchemas.#description.optional(),
