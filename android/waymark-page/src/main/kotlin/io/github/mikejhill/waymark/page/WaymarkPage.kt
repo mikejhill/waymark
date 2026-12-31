@@ -70,7 +70,7 @@ public class WaymarkPage(
         use: (String?) -> Unit,
     ) {
         view.evaluateJavascript("localStorage.getItem('$key')") { json ->
-            use(JSONTokener(json.orEmpty().ifEmpty { "null" }).nextValue() as? String)
+            use(JSONTokener(json).nextValue() as? String)
         }
     }
 

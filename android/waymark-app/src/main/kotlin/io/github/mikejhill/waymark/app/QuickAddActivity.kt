@@ -105,6 +105,7 @@ internal class QuickAddActivity :
         val size = FrameLayout.LayoutParams.WRAP_CONTENT
         frame.addView(progress, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         setContentView(frame)
+        timer.removeCallbacksAndMessages(null)
         timer.postDelayed(::openWhole, PATIENCE.toMillis())
         made.open(connection.server.quickAdd(AppLinks.sharedOf(intent), isAlone = true))
     }

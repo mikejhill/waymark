@@ -63,4 +63,11 @@ internal class ServerAddressTest {
         assertFalse(server.handsOut("https://ha.test/api/hassio_ingress/a/#/inbox"))
         assertFalse(server.handsOut("https://ha.test/api/files/1"))
     }
+
+    @Test
+    fun `does not take Waymark in Home Assistant for a file before it is known to be there`() {
+        val server = ServerAddress.typed("ha.test")!!
+        assertFalse(server.handsOut("https://ha.test/api/hassio_ingress/a/"))
+        assertTrue(server.handsOut("https://ha.test/api/files/1"))
+    }
 }

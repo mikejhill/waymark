@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient.FileChooserParams
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import io.github.mikejhill.waymark.core.Connection
 import io.github.mikejhill.waymark.core.PageNews
@@ -31,7 +32,7 @@ internal class MainActivity :
     private var files: ValueCallback<Array<Uri>>? = null
     private val chooser =
         registerForActivityResult(StartActivityForResult()) { result ->
-            files?.onReceiveValue(FileChooserParams.parseResult(result.resultCode, result.data))
+            files?.onReceiveValue(chosenIn(result))
             files = null
         }
 
@@ -162,6 +163,13 @@ internal class MainActivity :
 
     override fun died() {
         recreate()
+    }
+
+    /** The files someone chose, or null when they went back. */
+    private fun chosenIn(result: ActivityResult): Array<Uri>? {
+        val data = result.data?.takeIf { result.resultCode == RESULT_OK } ?: return null
+        val several = data.clipData?.let { clip -> List(clip.itemCount) { clip.getItemAt(it).uri } }
+        return (several ?: listOfNotNull(data.data)).toTypedArray()
     }
 
     private fun begin() {

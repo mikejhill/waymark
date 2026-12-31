@@ -38,7 +38,10 @@ public class ServerAddress private constructor(
     public fun of(below: String): String = "$origin$path$below"
 
     /** Whether an address is something that Waymark's server hands out, such as an attachment, and no page. */
-    public fun handsOut(address: String): Boolean = address.startsWith("${page}api/")
+    public fun handsOut(address: String): Boolean =
+        address.startsWith("${page}api/") &&
+            // Home Assistant has whole pages there too, Waymark's among them.
+            (isInHomeAssistant || ofIngressPage(address) == null)
 
     /** Quick add with what was shared: alone, or over the page. */
     public fun quickAdd(

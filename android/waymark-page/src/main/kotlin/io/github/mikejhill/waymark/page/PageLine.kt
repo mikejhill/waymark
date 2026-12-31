@@ -13,7 +13,7 @@ internal class PageLine(
     private val server: () -> ServerAddress,
     private val hear: (PageNews) -> Unit,
 ) {
-    private var reply: JavaScriptReplyProxy? = null
+    private var reply: ((String) -> Unit)? = null
 
     /** Whether the page listens. */
     val isOpen: Boolean get() = reply != null
@@ -26,17 +26,15 @@ internal class PageLine(
         }
         val origins = setOf(server().origin)
         WebViewCompat.addWebMessageListener(view, NAME, origins) { _, message, _, isMainFrame, reply ->
-            // Home Assistant's own pages have the same origin, and no business with the app.
-            if (isMainFrame && server().holds(view.url.orEmpty())) {
-                take(message.data.orEmpty(), reply)
+            if (isMainFrame) {
+                take(message.data.orEmpty(), view.url.orEmpty()) { sayTo(reply, it) }
             }
         }
     }
 
-    /** Say something to the page, if it listens. Lint does not see that it only can where the feature is. */
-    @SuppressLint("RequiresFeature")
+    /** Say something to the page, if it listens. */
     fun say(text: String) {
-        reply?.postMessage(text)
+        reply?.invoke(text)
     }
 
     /** The page is about to go. */
@@ -44,15 +42,27 @@ internal class PageLine(
         reply = null
     }
 
-    private fun take(
+    /** A page said something, and can be answered. */
+    fun take(
         text: String,
-        reply: JavaScriptReplyProxy,
+        address: String,
+        reply: (String) -> Unit,
     ) {
-        val news = PageNews.read(text) ?: return
+        // Home Assistant's own pages have the same origin, and no business with the app.
+        val news = PageNews.read(text)?.takeIf { server().holds(address) } ?: return
         if (news == PageNews.Ready) {
             this.reply = reply
         }
         hear(news)
+    }
+
+    // Lint does not see that there is something to answer only where the feature is.
+    @SuppressLint("RequiresFeature")
+    private fun sayTo(
+        reply: JavaScriptReplyProxy,
+        text: String,
+    ) {
+        reply.postMessage(text)
     }
 
     private companion object {

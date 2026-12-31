@@ -70,7 +70,7 @@ internal class PageGuide(
     override fun onReceivedError(
         view: WebView,
         request: WebResourceRequest,
-        error: WebResourceError,
+        error: WebResourceError?,
     ) {
         if (request.isForMainFrame) {
             fail(PageProblem.Offline)
