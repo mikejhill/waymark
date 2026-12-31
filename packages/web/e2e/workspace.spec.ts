@@ -7005,6 +7005,10 @@ test("UX-150 Back closes what is open first, and an unfinished task is pointed o
     .getByRole("navigation", { name: "Projects" })
     .getByRole("link", { name: "Slipway", exact: true })
     .click();
+  // Today has such a line too, so the project has to be there first.
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Slipway" }),
+  ).toBeVisible();
   const inList = page.getByRole("textbox", { name: "Add Task" });
   await inList.fill("Order new timber");
   await page.goto("/#/today");
