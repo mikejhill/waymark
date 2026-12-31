@@ -56,6 +56,14 @@ export class PlaceActions {
     ];
   }
 
+  /** Those of the places a change fits, and that the user may change so. */
+  static fitting(
+    places: readonly ManagedPlace[],
+    change: PlaceChange,
+  ): ManagedPlace[] {
+    return places.filter((place) => PlaceActions.#takes(place, change));
+  }
+
   /** "3 projects", or the name of a single one. */
   static namesOf(places: readonly ManagedPlace[]): string {
     const [first] = places;
@@ -68,9 +76,7 @@ export class PlaceActions {
 
   /** Change several places at once, leaving out those it does not fit. */
   change(places: readonly ManagedPlace[], change: PlaceChange): BulkResult {
-    const fitting = places.filter((place) =>
-      PlaceActions.#takes(place, change),
-    );
+    const fitting = PlaceActions.fitting(places, change);
     // One after another: a task can have two of the labels, and a project be inside another.
     let { state } = this.#context;
     const commands = fitting.flatMap((place) => {

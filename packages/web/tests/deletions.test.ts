@@ -8,6 +8,8 @@ import {
   ManagedPlaces,
   PlaceActions,
   ProjectActions,
+  TaskActions,
+  TeamActions,
   TaskLineActions,
 } from "../src/workspace/index.ts";
 import { Workspaces, Workspace } from "./workspace-fixtures.ts";
@@ -38,7 +40,7 @@ class Yard {
     const result = new PlaceActions(ws.context()).change(places, "delete");
     return new Deletions(ws.state).effectOf(
       result.ok ? result.commands : [],
-      places.filter(({ kind }) => kind === "project").length,
+      places.map(({ id }) => id),
     );
   }
 }
@@ -58,6 +60,27 @@ describe("Deletions", () => {
     );
   });
 
+  it("counts tasks that are done apart", () => {
+    const yard = new Yard();
+    const { ws } = yard;
+    ws.run(new TaskActions(ws.context()).toggleComplete(ws.task("Fill")));
+    expect(yard.said("projects", ["Yard"])).toBe(
+      "This also deletes 1 project, 2 tasks, and 1 completed task.",
+    );
+    expect(yard.said("labels", ["@wet"])).toBe("This also changes 2 tasks.");
+  });
+
+  it("names everything in a team", () => {
+    const { ws } = new Yard();
+    ws.run(new TeamActions(ws.context()).addTeam("Crew"));
+    const team = [...ws.state.team.values()][0]?.id ?? "";
+    ws.run(new TeamActions(ws.context()).addFolder(team, "Spring"));
+    const trash = new EntityActions(ws.context()).trash("team", team);
+    expect(new Deletions(ws.state).effectOf(trash, [team])).toBe(
+      "This also deletes 1 folder.",
+    );
+  });
+
   it("says nothing about an empty place", () => {
     const { ws } = new Yard();
     ws.run(new ProjectActions(ws.context()).add("Shed", null));
@@ -65,6 +88,8 @@ describe("Deletions", () => {
       "project",
       ws.projectId("Shed"),
     );
-    expect(new Deletions(ws.state).effectOf(trash, 1)).toBeNull();
+    expect(
+      new Deletions(ws.state).effectOf(trash, [ws.projectId("Shed")]),
+    ).toBeNull();
   });
 });

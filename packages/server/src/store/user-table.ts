@@ -39,7 +39,7 @@ export class UserTable {
   insert(user: UserRecord): void {
     this.#db
       .prepare(
-        "INSERT INTO users (id, name, password_hash, created_at, rev, owner) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, name, password_hash, created_at, rev, owner, waiting) VALUES (?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         user.id,
@@ -48,6 +48,7 @@ export class UserTable {
         user.createdAt,
         user.rev,
         user.owner ? 1 : 0,
+        user.waiting === true ? 1 : 0,
       );
   }
 
@@ -65,11 +66,19 @@ export class UserTable {
     return row === undefined ? null : Rows.user(row);
   }
 
-  /** Replace a user's password hash unless it changed meanwhile; returns whether it did not. */
+  /** Note that someone who was added ahead of time has come in. */
+  arrive(userId: string): void {
+    this.#db.prepare("UPDATE users SET waiting = 0 WHERE id = ?").run(userId);
+  }
+
+  /**
+   * Replace a user's password hash unless it changed meanwhile; returns whether it did not.
+   * Whoever has a password is no longer waited for.
+   */
   replacePassword(userId: string, from: string, to: string): boolean {
     const { changes } = this.#db
       .prepare(
-        "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?",
+        "UPDATE users SET password_hash = ?, waiting = 0 WHERE id = ? AND password_hash = ?",
       )
       .run(to, userId, from);
     return Number(changes) > 0;

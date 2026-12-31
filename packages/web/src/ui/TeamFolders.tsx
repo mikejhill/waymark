@@ -43,6 +43,7 @@ export function TeamFolders(props: {
           <DeleteItem
             label={`Delete ${folder.name}`}
             name={folder.name}
+            id={folder.id}
             className="quiet small"
             effect="Its projects stay in the team."
             commands={() => []}

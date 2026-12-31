@@ -148,6 +148,8 @@ export function Menu(props: MenuProps): ReactElement {
   useDismiss(root, open, shut, lone?.within);
   // On a phone the card lies over the page, and Back closes that first.
   useBackToClose(open && lone === null && Phone.isNarrow(), shut);
+  // It belongs to the layout it opened in: only a card on a phone has a place in the history.
+  useEffect(() => (open ? Phone.onTurn(shut) : undefined), [open, shut]);
   useLayoutEffect(() => {
     if (open && root.current !== null) {
       MenuCards.place(root.current);

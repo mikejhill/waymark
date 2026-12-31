@@ -1712,6 +1712,65 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   await context.close();
 });
 
+test("UX-160 someone can be added and given tasks before they join", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Plumgarth");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("group", { name: "Share Plumgarth" });
+  await share.getByLabel("Role", { exact: true }).selectOption("Can Comment");
+  await share.getByRole("button", { name: "Add Someone New" }).click();
+  await share.getByRole("textbox", { name: "Name" }).fill("Tamsin");
+  await page.keyboard.press("Enter");
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+  await expect(share.getByLabel("Role of Tamsin")).toHaveValue("commenter");
+  await page.keyboard.press("Escape");
+  await Steps.capture(page, "Prune the plums today +Tamsin");
+  const plums = page.locator("li.task", { hasText: "Prune the plums" });
+  await expect(plums.locator(".assignee")).toHaveText("Assignee Tamsin");
+  await Steps.synced(page);
+
+  const people = await Steps.openSettings(page, "People");
+  await people.getByRole("button", { name: "Add Someone" }).click();
+  await people.getByRole("textbox", { name: "Name" }).fill("tamsin");
+  await page.keyboard.press("Enter");
+  await expect(people.getByRole("alert")).toContainText("already on this");
+  const row = people.getByRole("listitem").filter({ hasText: "Tamsin" });
+  await expect(row).toContainText("Not here yet");
+  const make = row.getByRole("button", {
+    name: "Create Invite Link for Tamsin",
+  });
+  const shown = people.getByRole("textbox", { name: "Invite Link for Tamsin" });
+  await make.click();
+  const ended = await shown.inputValue();
+  await make.click();
+  await expect(shown).not.toHaveValue(ended);
+  const link = await shown.inputValue();
+
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  await guest.goto(ended);
+  await expect(guest.getByRole("alert")).toContainText("ask for a new one");
+  await expect(guest.getByLabel("Name")).toHaveCount(0);
+  // In the same tab, where only the part after the # changes.
+  await guest.goto(link);
+  await expect(guest.getByLabel("Name")).toHaveValue("Tamsin");
+  await expect(guest.getByLabel("Name")).not.toBeEditable();
+  await guest.getByLabel("Password").fill(Accounts.guestPassword);
+  await guest.getByRole("button", { name: "Create Account" }).click();
+  await Steps.synced(guest);
+  await guest.getByRole("link", { name: "Today" }).click();
+  await expect(
+    guest.locator("li.task", { hasText: "Prune the plums" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText("Not here yet");
+  await context.close();
+});
+
 test("UX-32 people hear when they are mentioned or given a task, and can react", async ({
   page,
   browser,
@@ -7245,6 +7304,18 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   await expect(card).toHaveCount(0);
   await expect(phone.locator(".panel")).toHaveCount(0);
 
+  // Nor does a swipe beside it do anything to the task under the finger.
+  const tasks = phone.locator("main .task");
+  const count = await tasks.count();
+  await display.tap();
+  await expect(card).toBeVisible();
+  await Finger.swipeAt(phone, [150, 90], 160);
+  await expect(card).toHaveCount(0);
+  await expect(phone.locator(".toast")).toHaveCount(0);
+  // The browser takes a tap right after a swipe as the end of it, so the page starts afresh.
+  await phone.reload();
+  await expect(tasks).toHaveCount(count);
+
   // Back closes it and stays on the page; so does pulling it down, but not a little.
   await display.tap();
   await expect(card).toBeVisible();
@@ -7302,9 +7373,14 @@ test("UX-170 deleting anything but a task asks first, right there, and says what
   const { list, row } = Doings.managed(page, "Labels");
   await row("@hoops").getByRole("link").focus();
   await page.keyboard.press("Delete");
-  await expect(
-    list.getByRole("group", { name: "Delete @hoops?" }),
-  ).toContainText("This also changes 1 task.");
+  // Looking for something else is no answer, and takes the question away.
+  const asked = list.getByRole("group", { name: "Delete @hoops?" });
+  await expect(asked).toBeVisible();
+  await list.getByRole("searchbox").fill("hoop");
+  await expect(asked).toHaveCount(0);
+  await row("@hoops").getByRole("link").focus();
+  await page.keyboard.press("Delete");
+  await expect(asked).toContainText("This also changes 1 task.");
   await page.keyboard.press("Enter");
   await expect(row("@hoops")).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Deleted @hoops");

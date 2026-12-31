@@ -1,7 +1,7 @@
 /** @file Deleting a place, which asks first, right where it was chosen. */
 
 import type { Command } from "@waymark/sync";
-import { useRef, useState, type ReactElement } from "react";
+import { useId, useRef, useState, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 
 import { Deletions } from "../workspace/index.ts";
@@ -20,6 +20,7 @@ export function DeleteQuestion(props: {
   readonly onDelete: (byKeys: boolean) => void;
 }): ReactElement {
   const answer = useFocusOnMount<HTMLButtonElement>();
+  const effect = useId();
   const question = `Delete ${props.name}?`;
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape is an answer wherever the focus is in it
@@ -40,7 +41,9 @@ export function DeleteQuestion(props: {
     >
       <p>
         <strong>{question}</strong>
-        {props.effect === null ? null : <span> {props.effect}</span>}
+        {props.effect === null ? null : (
+          <span id={effect}> {props.effect}</span>
+        )}
       </p>
       <div className="answers">
         <button type="button" className="small" onClick={props.onCancel}>
@@ -50,6 +53,7 @@ export function DeleteQuestion(props: {
           type="button"
           className="small danger"
           ref={answer}
+          aria-describedby={props.effect === null ? undefined : effect}
           onClick={({ detail }) => {
             // Nor is the second press of a double click.
             if (detail < 2) {
@@ -69,11 +73,10 @@ export function DeleteItem(props: {
   /** What the button says. */
   readonly label: string;
   readonly name: string;
+  readonly id: string;
   readonly commands: () => readonly Command[];
   /** What to say about it, when the commands do not show it. */
   readonly effect?: string;
-  /** How many projects are deleted by name. */
-  readonly projects?: number;
   /** Set outside a menu: how the button looks there. */
   readonly className?: string;
   readonly onDelete: (byKeys: boolean) => void;
@@ -88,10 +91,9 @@ export function DeleteItem(props: {
         name={props.name}
         effect={
           props.effect ??
-          new Deletions(controller.context().state).effectOf(
-            props.commands(),
-            props.projects,
-          )
+          new Deletions(controller.context().state).effectOf(props.commands(), [
+            props.id,
+          ])
         }
         isAlone={className !== undefined}
         onCancel={() => {

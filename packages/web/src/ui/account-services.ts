@@ -72,7 +72,10 @@ export class AccountServices implements Services {
     };
     this.people = {
       list: async () => transport.people.people(),
-      invite: async () => transport.people.invite(),
+      add: async (name) => transport.people.addPerson(name),
+      tie: async (id, homeAssistantId) =>
+        transport.people.tiePerson(id, homeAssistantId),
+      invite: async (id) => transport.people.invite(id),
       turnOffTwoStep: async (id) => transport.people.turnOffTwoStepFor(id),
       makeReset: async (id) => transport.people.makeReset(id),
       remove: async (id) => transport.people.removePerson(id),

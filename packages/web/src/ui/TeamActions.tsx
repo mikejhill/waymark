@@ -89,6 +89,7 @@ export function DeleteTeam(props: {
       <DeleteItem
         label="Delete team"
         name={team.name}
+        id={team.id}
         commands={() =>
           new EntityActions(controller.context()).trash("team", team.id)
         }

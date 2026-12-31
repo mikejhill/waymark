@@ -51,7 +51,18 @@ export class SignInCalls implements SignInApi {
     );
   }
 
-  /** Create an account with an invite. */
+  /** The name of the account an invite opens, or null when it makes a new one. */
+  async inviteName(token: string): Promise<string | null> {
+    return (
+      await this.#client.request<{ name: string | null }>(
+        "POST",
+        "/api/join/check",
+        { token },
+      )
+    ).name;
+  }
+
+  /** Create an account with an invite, or open the one it is for. */
   async join(
     token: string,
     name: string,
