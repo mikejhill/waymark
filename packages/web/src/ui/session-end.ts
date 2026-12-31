@@ -12,6 +12,11 @@ interface SessionEndDependencies {
   readonly storage: SnapshotStorage;
   readonly engine: SyncEngine;
   readonly push: PushDevice;
+  /**
+   * How long to wait before asking again whose session it is, where nobody can go on until that is
+   * known; null where the last one goes on meanwhile.
+   */
+  readonly askAgainMs: number | null;
 }
 
 /** Ends a session, and leaves nothing of it on the device. */
@@ -22,12 +27,21 @@ export class SessionEnd {
     this.#dependencies = dependencies;
   }
 
-  /** Whether the server still knows the session; out of reach, the next sync finds out. */
-  static async #isSignedIn(transport: Transport): Promise<boolean> {
-    try {
-      return await transport.signIn.isSignedIn();
-    } catch {
-      return true;
+  /** Whether the server still knows the session. */
+  async #isSignedIn(): Promise<boolean> {
+    const { transport, askAgainMs } = this.#dependencies;
+    for (;;) {
+      try {
+        return await transport.signIn.isSignedIn();
+      } catch {
+        if (askAgainMs === null) {
+          // Out of reach; the next sync finds out.
+          return true;
+        }
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, askAgainMs);
+      });
     }
   }
 
@@ -60,8 +74,8 @@ export class SessionEnd {
    * @returns Whether it is.
    */
   async isOver(): Promise<boolean> {
-    const { engine, transport } = this.#dependencies;
-    if (await SessionEnd.#isSignedIn(transport)) {
+    const { engine } = this.#dependencies;
+    if (await this.#isSignedIn()) {
       // Another tab got a new session while a request with the old one was on its way.
       await engine.sync();
       return false;

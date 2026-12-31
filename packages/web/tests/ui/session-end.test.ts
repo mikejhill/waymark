@@ -43,6 +43,7 @@ class SignedIn {
       storage: this.storage,
       engine: this.engine,
       push: this.push,
+      askAgainMs: null,
     });
     Recents.note("ann", "a");
     window.history.replaceState(null, "", "/#/search/secret");
@@ -98,6 +99,30 @@ describe("SessionEnd", () => {
     expect(await end.isOver()).toBe(isOver);
     expect(clear).toHaveBeenCalledTimes(isOver ? 1 : 0);
   });
+});
+
+describe("SessionEnd where someone else may be there", () => {
+  it.each([true, false])(
+    "asks until the server says whether it is the same person: %s",
+    async (isSame) => {
+      const { transport, storage, engine, push } = new SignedIn();
+      const end = new SessionEnd({
+        userId: "ann",
+        transport,
+        storage,
+        engine,
+        push,
+        askAgainMs: 1,
+      });
+      const ask = vi
+        .spyOn(transport.signIn, "isSignedIn")
+        .mockRejectedValueOnce(new Error("x"))
+        .mockRejectedValueOnce(new Error("x"))
+        .mockResolvedValue(isSame);
+      expect(await end.isOver()).toBe(!isSame);
+      expect(ask).toHaveBeenCalledTimes(3);
+    },
+  );
 });
 
 describe("AccountServices", () => {

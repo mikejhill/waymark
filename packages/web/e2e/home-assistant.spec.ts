@@ -147,11 +147,34 @@ test("UX-145 nothing of one Home Assistant user is shown to the next, whatever h
   ).toBeVisible();
   await line.fill("Half a thought");
 
-  // Someone else signs in while the page is open; it notices as it syncs.
-  await Home.be(context, "ines");
-  await frame.locator("body").evaluate(() => {
-    window.dispatchEvent(new Event("focus"));
+  // Someone else signs in while the page is open, just as the server cannot say who.
+  let asked = 0;
+  await page.route("**/api/session", async (route) => {
+    asked++;
+    await route.fulfill({ status: 502, body: "" });
   });
+  const sync = async (): Promise<void> =>
+    frame.locator("body").evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+  await Home.be(context, "ines");
+  await sync();
+  await expect(frame.getByText("Asking Home Assistant who")).toBeVisible();
+  await expect(frame.getByText("Order the cake")).toBeHidden();
+  await expect(line).toBeHidden();
+  // It asks again now and then, not all the time.
+  await sync();
+  await sync();
+  expect(asked).toBeLessThan(3);
+  // Back as the first, they find what they were typing.
+  await Home.be(context, "omar");
+  await page.unroute("**/api/session");
+  await expect(line).toHaveValue("Half a thought", { timeout: 10_000 });
+  await expect(line).toBeVisible();
+
+  // The other one again, and now the server does say so.
+  await Home.be(context, "ines");
+  await sync();
   await expect(
     frame.getByRole("button", { name: "Ines", exact: true }),
   ).toBeVisible();

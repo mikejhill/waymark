@@ -366,6 +366,15 @@ kbd {
 
 /* Layout */
 
+/* Nothing of its own: it is there to be hidden as a whole. */
+.workspace {
+  display: contents;
+}
+
+.workspace[hidden] {
+  display: none;
+}
+
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
