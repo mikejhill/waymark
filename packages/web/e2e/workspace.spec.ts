@@ -6742,7 +6742,7 @@ test("UX-149 a key changes one field beside its row, and one Escape is back in t
   page,
 }) => {
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Tide Table");
+  await Steps.newProject(page, "Tide Gauge");
   await Steps.capture(page, "Read the gauge");
   await Steps.blur(page);
   const row = page.locator(".view li.task", { hasText: "Read the gauge" });
@@ -6969,7 +6969,7 @@ test("UX-150 Continue opens the line where the task was typed", async ({
   page,
 }) => {
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Boat House");
+  await Steps.newProject(page, "Rigging Shed");
   await Steps.pressMore(page, "Add section");
   await page.getByRole("textbox", { name: "Add section" }).fill("Roof");
   await page.keyboard.press("Enter");
