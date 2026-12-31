@@ -102,7 +102,7 @@ export function useSuggesting(line: SuggestingLine): Suggesting {
     const at = caretAfter.current;
     if (at !== null) {
       caretAfter.current = null;
-      root.current?.querySelector("input")?.setSelectionRange(at, at);
+      root.current?.querySelector("textarea")?.setSelectionRange(at, at);
     }
   }, [text, root]);
   const offerAt = (next: number | null): void => {

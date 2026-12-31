@@ -2,15 +2,18 @@
 
 import { createContext, useContext } from "react";
 
-import type { TaskGroup } from "../workspace/index.ts";
+import type { KeyedField, TaskGroup } from "../workspace/index.ts";
 
-/** What is being typed, and in which row: a task can be in several groups. */
-export interface RowWork {
-  readonly kind: "title" | "subTask";
+/** What is being typed or picked, and in which row: a task can be in several groups. */
+export type RowWork = {
   readonly taskId: string;
   /** The key of the group the row is in. */
   readonly group: string;
-}
+} & (
+  | { readonly kind: "title" | "subTask" }
+  /** One field of the task, picked beside its row. */
+  | { readonly kind: "field"; readonly field: KeyedField }
+);
 
 /** What is being typed in a row now; null for nothing. */
 // eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it

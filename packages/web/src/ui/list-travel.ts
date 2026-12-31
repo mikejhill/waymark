@@ -11,6 +11,16 @@ import { Headings } from "./headings.ts";
 import type { KeyScope, KeyTargets } from "./key-targets.ts";
 import type { Stop } from "./list-stops.ts";
 
+/** A heading or a task that something can be under. */
+interface Level {
+  readonly stop: Exclude<Stop, { kind: "add" }>;
+  /** Where it is among the stops. */
+  readonly index: number;
+  readonly isFolded: boolean;
+  /** Whether something is under it, and in sight. */
+  readonly isOpen: boolean;
+}
+
 /** Goes from stop to stop in a list: its tasks, the headings between them, and the add lines. */
 export class ListTravel {
   readonly #scope: KeyScope;
@@ -74,7 +84,10 @@ export class ListTravel {
     return this.#groupOf(Headings.focused() ?? "")?.projectId ?? null;
   }
 
-  /** What the keys are at, for a new task to go with it; nothing when no part of the list is highlighted. */
+  /**
+   * What the keys are at, for a new task to go with it; nothing when no part of the list is
+   * highlighted, or only by a pointer that passed over it on its way elsewhere.
+   */
   spot(view: ResolvedView): AddSpot {
     const { pointing, stops } = this.#scope;
     const stop = pointing.taskId === null ? stops[this.#focused()] : undefined;
@@ -83,6 +96,9 @@ export class ListTravel {
     }
     if (stop?.kind === "add") {
       return { group: view.groups.find(({ key }) => key === stop.key) };
+    }
+    if (pointing.isAiming) {
+      return {};
     }
     const task = this.#targets.take();
     const groups = view.groups.filter(
@@ -98,24 +114,100 @@ export class ListTravel {
     };
   }
 
-  /** Hide or show what is under the heading or the task the keys are at. */
-  fold(folded: boolean): void {
-    const { pointing, stops, controller } = this.#scope;
-    const heading = this.#groupOf(Headings.focused() ?? "");
-    if (heading !== undefined && pointing.taskId === null) {
-      this.#setFolded(heading, folded);
+  /** Go one level out: hide what is under the heading or the task the keys are at, or else go to what it is under. */
+  outward(): void {
+    const at = this.#levelAt();
+    if (at === null) {
       return;
     }
-    const task = this.#targets.focused() ?? this.#targets.take();
-    const isParent = stops.some(
-      (stop) =>
-        stop.kind === "task" &&
-        stop.task.id === task?.id &&
-        stop.isParent === true,
+    if (at.isOpen) {
+      this.#setFoldedAt(at.stop, true);
+    } else {
+      this.#go(this.#above(at.index) ?? at.stop);
+    }
+  }
+
+  /** Go one level in: show what is under the heading or the task the keys are at, or else go to the first of it. */
+  inward(): void {
+    const at = this.#levelAt();
+    if (at === null) {
+      return;
+    }
+    if (at.isFolded) {
+      this.#setFoldedAt(at.stop, false);
+    } else if (at.isOpen) {
+      const next = this.#scope.stops[at.index + 1];
+      // An empty section has nothing to go to, and what follows is not in it.
+      const within = at.stop.kind === "heading" ? at.stop.group.key : null;
+      const isInside = next?.kind !== "heading" || next.group.within === within;
+      this.#go(isInside ? next : at.stop);
+    }
+  }
+
+  /** The heading or the task the keys are at, as a level; null for neither. */
+  #levelAt(): Level | null {
+    const { pointing, stops } = this.#scope;
+    const heading = pointing.taskId === null ? Headings.focused() : null;
+    const task =
+      heading === null
+        ? (this.#targets.focused() ?? this.#targets.take())
+        : undefined;
+    const index = stops.findIndex((stop) =>
+      stop.kind === "heading"
+        ? stop.group.key === heading
+        : stop.kind === "task" && stop.task.id === task?.id,
     );
-    if (task !== undefined && isParent) {
+    const stop = stops[index];
+    return stop === undefined || stop.kind === "add"
+      ? null
+      : { stop, index, ...ListTravel.#stateOf(stop, stops[index + 1]) };
+  }
+
+  /** Whether what is under a stop is hidden or shown, given the stop after it. */
+  static #stateOf(
+    stop: Level["stop"],
+    next: Stop | undefined,
+  ): Pick<Level, "isFolded" | "isOpen"> {
+    if (stop.kind === "task") {
+      const isParent = stop.isParent === true;
+      const isFolded = isParent && stop.task.collapsed;
+      return { isFolded, isOpen: isParent && !isFolded };
+    }
+    const { fold } = stop.group;
+    const isFolded = fold?.folded === true;
+    return {
+      isFolded,
+      isOpen: !isFolded && (fold !== undefined || next?.kind === "task"),
+    };
+  }
+
+  /** What a stop is under: the task it is a sub-task of, or else the heading over it. */
+  #above(index: number): Stop | undefined {
+    const { stops } = this.#scope;
+    const stop = stops[index];
+    const before = stops.slice(0, Math.max(index, 0));
+    if (stop?.kind === "heading") {
+      return before.findLast(
+        (each) =>
+          each.kind === "heading" && each.group.key === stop.group.within,
+      );
+    }
+    const parentId = stop?.kind === "task" ? stop.task.parentId : null;
+    return (
+      before.findLast(
+        (each) => each.kind === "task" && each.task.id === parentId,
+      ) ?? before.findLast(({ kind }) => kind === "heading")
+    );
+  }
+
+  /** Hide or show what is under a heading or a task. */
+  #setFoldedAt(stop: Level["stop"], folded: boolean): void {
+    const { controller } = this.#scope;
+    if (stop.kind === "heading") {
+      this.#setFolded(stop.group, folded);
+    } else {
       controller.run(
-        new FoldActions(controller.context()).foldTask(task.id, folded),
+        new FoldActions(controller.context()).foldTask(stop.task.id, folded),
         null,
       );
     }

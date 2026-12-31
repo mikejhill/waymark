@@ -42,6 +42,7 @@ import { usePointing } from "./Pointing.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useRecent } from "./RecentPlaces.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
+import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
 import type { ShellActions } from "./shortcut-actions.ts";
 import { ShortcutsList } from "./ShortcutsList.tsx";
@@ -51,6 +52,7 @@ import { TaskPanel } from "./TaskPanel.tsx";
 import { AddedTeam } from "./TeamActions.tsx";
 import { useAccountLook } from "./Theme.tsx";
 import { useToasts } from "./Toasts.tsx";
+import { UnfinishedNotice } from "./UnfinishedNotice.tsx";
 import { useViewRef } from "./ViewAddress.tsx";
 import { ViewPane } from "./ViewPane.tsx";
 import {
@@ -135,7 +137,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [pointing, clearMarks],
   );
   const [viewRef, navigate] = useViewRef(leaveView);
-  const [drafts] = useState(() => new Drafts());
+  const [drafts] = useState(() => new Drafts(user.id));
   const opened = useOpenTask(pointing, drafts, setSelectedId);
   const { openId, open: openDetails, setAsText } = opened;
   const open = useCallback(
@@ -333,6 +335,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         />
       )}
       <ContextMenu state={state} />
+      <RowField work={work} state={state} now={now} />
       {overlay === "search" ? (
         <CommandPalette
           state={state}
@@ -365,6 +368,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       {viewRef.kind === "notifications" ? null : (
         <ReminderAlert state={state} />
       )}
+      <UnfinishedNotice
+        covered={covered}
+        marked={marked.length}
+        onQuickAdd={() => {
+          shell.addTask({});
+        }}
+      />
       {toasts.toast === null ? null : (
         <Toast
           key={toasts.toast.id}

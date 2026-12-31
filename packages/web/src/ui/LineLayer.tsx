@@ -1,7 +1,7 @@
 /** @file The marks behind a task line: each part it understands is underlined as it is typed (P1). */
 
 import type { LineToken } from "@waymark/core";
-import type { ReactElement, Ref } from "react";
+import type { ReactElement } from "react";
 
 /** Splits a line into plain text and what was recognized. */
 class LineSegments {
@@ -25,21 +25,19 @@ class LineSegments {
   }
 }
 
-/** The layer; the field over it holds the same text in the same place. */
+/** The layer. The field over it holds the same text in the same place, and is as tall as the layer: a long line goes on in the next row. */
 export function LineLayer({
   text,
   tokens,
-  layerRef,
   ghost = "",
 }: {
   readonly text: string;
   readonly tokens: readonly LineToken[];
-  readonly layerRef: Ref<HTMLDivElement>;
   /** What to write there, after the text, while it only says where the task goes. */
   readonly ghost?: string;
 }): ReactElement {
   return (
-    <div className="capture-layer" ref={layerRef} aria-hidden="true">
+    <div className="capture-layer" aria-hidden="true">
       {LineSegments.of(text, tokens).map((part, index) =>
         part.kind === null ? (
           <span key={index}>{part.text}</span>
@@ -50,6 +48,8 @@ export function LineLayer({
         ),
       )}
       {ghost === "" ? null : <span className="ghost">{ghost}</span>}
+      {/* An empty line, or one that ends in a space, is as tall as any other. */}
+      {"\u200B"}
     </div>
   );
 }

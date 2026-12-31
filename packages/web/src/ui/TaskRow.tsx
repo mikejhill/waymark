@@ -463,7 +463,26 @@ function useRowTouch(
   };
 }
 
-/** What a row says, as a button that opens the task. */
+/** Opens a sub-task from the details of its task, where a press on its title edits that. */
+function OpenPart(props: { readonly task: Task }): ReactElement {
+  const controller = useController();
+  const { id, title } = props.task;
+  return (
+    <button
+      type="button"
+      className="icon-button open-part"
+      aria-label={`Open ${title}`}
+      title="Open its details. Key: O"
+      onClick={() => {
+        controller.openTask(id);
+      }}
+    >
+      <Icon name="right" />
+    </button>
+  );
+}
+
+/** What a row says, as a button that opens the task, or edits the title of one in the details of another. */
 function Body(
   props: TaskRowProps & { readonly touch: TaskTouch },
 ): ReactElement {
@@ -488,6 +507,11 @@ function Body(
             (touch.byTouch(event) && controller.marking()));
         if (adding) {
           controller.toggleMark(task.id);
+        } else if (
+          props.group === RowTyping.panel &&
+          new People(props.state).mayEdit(task.projectId)
+        ) {
+          RowTyping.editTitle(controller, task, props.group);
         } else {
           controller.openTask(task.id);
         }
@@ -569,10 +593,16 @@ export function TaskRow(props: TaskRowProps): ReactElement {
       ) : (
         <Body {...props} touch={touch} />
       )}
-      {props.selected && !props.trashed && !isTyped ? (
+      {props.selected &&
+      !props.trashed &&
+      !isTyped &&
+      props.group !== RowTyping.panel ? (
         <AddSubTask task={task} state={props.state} group={props.group} />
       ) : null}
       <TaskFold task={task} isParent={props.isParent} />
+      {props.group === RowTyping.panel && !isTyped ? (
+        <OpenPart task={task} />
+      ) : null}
       {props.trashed ? <Restore task={task} state={props.state} /> : null}
     </li>
   );

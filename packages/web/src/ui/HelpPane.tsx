@@ -97,8 +97,8 @@ function Finding(): ReactElement {
   return (
     <Part id="finding">
       <p>
-        Search, or <kbd>Ctrl K</kbd>, finds places, commands, and tasks. Begin
-        with <code>#</code> for projects only, <code>@</code> for labels, or{" "}
+        Search, or <kbd>/</kbd>, finds places, commands, and tasks. Begin with{" "}
+        <code>#</code> for projects only, <code>@</code> for labels, or{" "}
         <code>&gt;</code> for commands. It also runs filters. This is everything
         a filter can say. Press one to try it, and keep it with Save as Filter,
         or write a new one in <a href="#/manage/filters">Manage</a>.

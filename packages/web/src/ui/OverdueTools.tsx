@@ -82,9 +82,9 @@ function OverdueTools(
       <Menu
         className="small"
         icon="calendar"
-        label="Reschedule"
-        title="Reschedule"
-        tip="Give all of these another day. Missed deadlines and today’s focus stay."
+        label="Reschedule All"
+        title="Reschedule All"
+        tip="Move all of these to another day. Missed deadlines and today’s focus stay."
         wide
         free
       >
@@ -108,12 +108,13 @@ function OverdueTools(
         type="button"
         className="small"
         aria-expanded={props.reviewing}
-        title="Go through these one by one"
+        aria-label="Reschedule One by One"
+        title="Choose a day for each of these in turn"
         onClick={() => {
           props.onReview(!props.reviewing);
         }}
       >
-        Review
+        One by One
       </button>
     </span>
   );
@@ -330,7 +331,7 @@ function OverdueReview(
   return (
     <section
       className="review"
-      aria-label="Review Overdue"
+      aria-label="Overdue, One by One"
       onKeyDownCapture={() => {
         // The key is for this task, whatever the pointer has passed since.
         flushSync(() => {

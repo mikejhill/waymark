@@ -85,12 +85,12 @@ export class TaskKeys {
       setAsText(task.id);
     });
     // The line may have been open already, with the focus elsewhere.
-    document.querySelector<HTMLElement>(".panel-line input")?.focus();
+    document.querySelector<HTMLElement>(".panel-line .capture-input")?.focus();
   }
 
-  /** Go to a field of the task, opened if need be; of several tasks, to what the bar can change. */
+  /** Go to a field of the task: beside its row, or in its details once it is open; of several tasks, to what the bar can change. */
   toField(field: KeyedField): void {
-    const { marked, controller } = this.#scope;
+    const { marked, controller, openId, pointing } = this.#scope;
     if (marked.length > 0) {
       // A list being edited as text hides what is selected in it.
       if (marked.every((task) => KeyTargets.isListed(task))) {
@@ -103,6 +103,12 @@ export class TaskKeys {
     const isReviewed =
       document.activeElement?.closest(".review") instanceof Element;
     if (task === undefined || (isReviewed && Reach.field(".review", field))) {
+      return;
+    }
+    if (
+      task.id !== openId &&
+      RowTyping.pickField(controller, task, field, pointing.groupOf(task.id))
+    ) {
       return;
     }
     this.#openNow(task);

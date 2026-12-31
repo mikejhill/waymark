@@ -3,6 +3,7 @@
 import type { PushDevice } from "../push/index.ts";
 import { AppAddress } from "../shared/app-address.ts";
 import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
+import { KeptLines } from "./kept-lines.ts";
 import { Recents } from "./recents.ts";
 
 /** What ends with the session. */
@@ -125,6 +126,7 @@ export class SessionEnd {
     const { storage, userId } = this.#dependencies;
     await Promise.allSettled([storage.clear(userId)]);
     Recents.forget(userId);
+    KeptLines.forget(userId);
     // The address can say what was searched for.
     window.history.replaceState(null, "", AppAddress.of("/"));
   }

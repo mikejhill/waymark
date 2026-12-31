@@ -13,7 +13,6 @@ import {
 import {
   NewTasks,
   ReadingContexts,
-  Routes,
   type AddPlace,
   type ResolvedView,
   type ViewRef,
@@ -26,6 +25,7 @@ import { FocusReturns } from "./focus-returns.ts";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
 import { useInUse } from "./InUse.tsx";
+import { NewTaskKeys } from "./new-task-keys.ts";
 import { useUnfinished } from "./Unfinished.tsx";
 
 /** What every add line needs to know about where it is. */
@@ -36,17 +36,6 @@ export interface AddLineProps {
   readonly now: Date;
   /** Called instead of pasting when the pasted text has several lines. */
   readonly onPasteLines: (text: string, place: AddPlace | null) => void;
-}
-
-/** Where lines that are not finished are kept for each list. */
-class ListDrafts {
-  /** Where what is left in a line is kept: with its own list, as that decides where the task goes, and on which day. */
-  static keyOf(viewRef: ViewRef, place: AddPlace | undefined): string {
-    const list = `list/${Routes.hashOf(viewRef)}`;
-    return place === undefined
-      ? list
-      : `${list}/${place.sectionId ?? place.projectId}`;
-  }
 }
 
 /** What the arrow keys stop at for a line that adds tasks; Enter then types in it, and Escape comes back to it. */
@@ -83,13 +72,13 @@ export function AddLine(
   props: AddLineProps & {
     readonly label: string;
     readonly place?: AddPlace;
-    readonly inputRef?: Ref<HTMLInputElement>;
+    readonly inputRef?: Ref<HTMLTextAreaElement>;
     readonly onCancel?: () => void;
   },
 ): ReactElement {
   const controller = useController();
   const { view, state, now, place, inputRef, onCancel } = props;
-  const key = ListDrafts.keyOf(props.viewRef, place);
+  const key = NewTaskKeys.inList(props.viewRef, place);
   const defaults = { ...view.defaults, ...place };
   const { projectId } = defaults;
   const context = useMemo(
@@ -144,7 +133,7 @@ export function AddToGroup(
   const { place, title } = props;
   // A line left unfinished is still open when the reader comes back.
   const [open, setOpen] = useState(
-    () => !Drafts.isEmpty(drafts.of(ListDrafts.keyOf(props.viewRef, place))),
+    () => !Drafts.isEmpty(drafts.of(NewTaskKeys.inList(props.viewRef, place))),
   );
   if (!open) {
     return (
@@ -178,7 +167,7 @@ function FocusedLine(
     readonly onCancel: () => void;
   },
 ): ReactElement {
-  const input = useFocusOnMount<HTMLInputElement>();
+  const input = useFocusOnMount<HTMLTextAreaElement>();
   return (
     <AddLine {...props} inputRef={input} label={`New Task in ${props.title}`} />
   );

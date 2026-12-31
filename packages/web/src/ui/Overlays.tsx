@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import type { LostChange } from "../sync/index.ts";
+import { useBackToClose } from "./BackCloses.tsx";
 import { Icon } from "./Icons.tsx";
 import { useSwipeAway } from "./Swipe.tsx";
 
@@ -81,6 +82,7 @@ export function Overlay(props: {
   readonly children: ReactNode;
 }): ReactElement {
   const { onClose } = props;
+  useBackToClose(true, onClose);
   // Wherever the focus is; a list of names offered in the panel takes the key first.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {

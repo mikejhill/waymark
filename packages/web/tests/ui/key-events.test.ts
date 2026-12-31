@@ -116,7 +116,7 @@ describe("KeyEvents", () => {
   it("takes the arrows from a line for a new task while it is empty", () => {
     document.body.innerHTML = `
       <div data-add-stop="s"><div class="add-line"><form class="capture">
-        <div class="capture-field"><input class="capture-input" id="line"></div>
+        <div class="capture-field"><div class="capture-text"><textarea class="capture-input" id="line"></textarea></div></div>
       </form></div></div>`;
     expect(presses.action(Presses.on("#line", "ArrowDown"))).toBe("next");
     expect(presses.action(Presses.on("#line", "ArrowUp"))).toBe("previous");
@@ -124,8 +124,8 @@ describe("KeyEvents", () => {
     expect(
       presses.action(Presses.on("#line", "ArrowDown", { ctrlKey: true })),
     ).toBeNull();
-    const line = document.querySelector<HTMLInputElement>("#line");
-    line?.setAttribute("value", "Sweep");
+    const line = document.querySelector<HTMLTextAreaElement>("#line");
+    line?.append("Sweep");
     expect(presses.action(Presses.on("#line", "ArrowDown"))).toBeNull();
   });
 

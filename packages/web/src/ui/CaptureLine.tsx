@@ -29,7 +29,7 @@ import {
   ReadingContexts,
   type ActionContext,
   type AddDefaults,
-  type LineText,
+  type LineText as LineWords,
   type Picks,
   type ReadLine,
 } from "../workspace/index.ts";
@@ -37,6 +37,7 @@ import { useController } from "./Controller.tsx";
 import { Drafts, type UnfinishedLine } from "./drafts.ts";
 import { Icon } from "./Icons.tsx";
 import { LineStarts, type BegunLine, type GivenLine } from "./line-starts.ts";
+import { LineText } from "./line-text.ts";
 import { LineLayer } from "./LineLayer.tsx";
 import { MarkdownBox } from "./MarkdownBox.tsx";
 import { NewSubTasks } from "./NewSubTasks.tsx";
@@ -92,7 +93,7 @@ export interface CaptureLineProps extends GivenLine {
   readonly onCancel?: () => void;
   /** Called instead of pasting when the pasted text has several lines. */
   readonly onPasteLines?: (text: string) => void;
-  readonly inputRef?: Ref<HTMLInputElement>;
+  readonly inputRef?: Ref<HTMLTextAreaElement>;
   /** Whether the task can only go in one place, as a sub-task does. */
   readonly fixedPlace?: boolean;
   /** Called with the line as it changes, to show it again later. */
@@ -102,9 +103,9 @@ export interface CaptureLineProps extends GivenLine {
 }
 
 /** The text of a line, and the words and description that go with it. */
-interface Line extends Required<LineText> {
+interface Line extends Required<LineWords> {
   /** Put other text in its place, with the offsets that go with it. */
-  readonly write: (line: LineText) => void;
+  readonly write: (line: LineWords) => void;
   readonly description: string;
   readonly setDescription: (description: string) => void;
   readonly picks: Picks;
@@ -122,7 +123,7 @@ interface Line extends Required<LineText> {
 function useLine(props: CaptureLineProps): Line {
   const { initial = "", onKeep, begin } = props;
   const [start] = useState(() => LineStarts.of(props, begin));
-  const [typed, write] = useState<LineText>(start);
+  const [typed, write] = useState<LineWords>(start);
   const [description, setDescription] = useState(start.description);
   const [picks, setPicks] = useState<Picks>(start.picks);
   const [subTasks, setSubTasks] = useState(start.subTasks);
@@ -207,7 +208,7 @@ interface Reading {
   readonly subContext: LineContext;
   readonly projectId: string;
   /** Read other words the same way. */
-  readonly read: (line: LineText) => TaskDraft;
+  readonly read: (line: LineWords) => TaskDraft;
 }
 
 /** Read a line. */
@@ -220,7 +221,7 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
   const [context, draft, read] = useMemo(
     () => {
       const base = LineReaders.contextWith(given, picks, { state, now });
-      const readLine = (each: LineText): TaskDraft =>
+      const readLine = (each: LineWords): TaskDraft =>
         TaskLineParser.parse(each.text, {
           ...base,
           disabled: each.disabled,
@@ -256,7 +257,7 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
   return { context, draft, subContext, projectId, read };
 }
 
-/** A single-line task editor with live token highlights, and under it what they set. */
+/** An editor for a task written as one line, which wraps, with live token highlights, and under it what they set. */
 export function CaptureLine(props: CaptureLineProps): ReactElement {
   const { inputRef, onSubmit, onCancel, described } = props;
   const line = useLine(props);
@@ -265,13 +266,12 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   const form = useRef<HTMLFormElement>(null);
   useEscapeFromButtons(form, onCancel);
   const root = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
   const { context, draft, subContext, projectId, read } = useReading(
     props,
     line,
   );
   const settled = (
-    each: LineText,
+    each: LineWords,
     caret?: number,
   ): ReturnType<typeof LineSettling.settle> =>
     LineSettling.settle(each, (words) => read(words).tokens, caret);
@@ -313,7 +313,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   const submitAndStay = (): void => {
     submit(false);
     // Ready for the next task, where the line is still there.
-    root.current?.querySelector("input")?.focus();
+    root.current?.querySelector("textarea")?.focus();
   };
   const keepAsText = (tokens: readonly LineToken[]): void => {
     // Every word of them, or the rest would be read on its own.
@@ -327,7 +327,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // A key that ends composing a character is not for the line.
     if (event.nativeEvent.isComposing) {
       return;
@@ -350,7 +350,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     props.describable,
     `${text}${description}${line.subTasks.join("")}`,
   );
-  const addName = isOpen ? LineLook.addNameOf(props) : null;
+  const addName = LineLook.addNameOf(props, isOpen, text);
 
   return (
     <>
@@ -365,73 +365,78 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         ref={form}
       >
         <div className="capture-field" ref={root}>
-          <LineLayer
-            text={text}
-            tokens={draft.tokens}
-            layerRef={layer}
-            ghost={
-              text !== "" && draft.title.trim() === "" ? props.placeholder : ""
-            }
-          />
-          <input
-            ref={inputRef}
-            className="capture-input"
-            aria-label={props.label}
-            placeholder={props.placeholder}
-            value={text}
-            spellCheck={false}
-            autoComplete="off"
-            aria-autocomplete="list"
-            {...suggesting.aria}
-            onChange={(event) => {
-              const { value, selectionStart } = event.target;
-              const caret = selectionStart ?? value.length;
-              const next = {
-                text: value,
-                disabled: LineEdits.moveOffsets(text, value, caret, disabled),
-                written: LineEdits.moveOffsets(text, value, caret, written),
-              };
-              LineLook.writeWithCaret(
-                event.target,
-                settled(next, caret),
-                write,
-              );
-              suggesting.offerAt(selectionStart);
-              setHint(null);
-            }}
-            onFocus={(event) => {
-              // The title goes after what the line begins with.
-              if (props.begin !== undefined && draft.title.trim() === "") {
-                const { length } = event.currentTarget.value;
-                event.currentTarget.setSelectionRange(length, length);
+          <div className="capture-text">
+            <LineLayer
+              text={text}
+              tokens={draft.tokens}
+              ghost={
+                text !== "" && draft.title.trim() === ""
+                  ? props.placeholder
+                  : ""
               }
-            }}
-            onScroll={(event) => {
-              if (layer.current !== null) {
-                layer.current.scrollLeft = event.currentTarget.scrollLeft;
-              }
-            }}
-            onKeyDown={onKeyDown}
-            onKeyUp={(event) => {
-              // The list follows the caret in and out of a name.
-              if (/^(ArrowLeft|ArrowRight|Home|End)$/.test(event.key)) {
-                suggesting.offerAt(event.currentTarget.selectionStart);
-              }
-            }}
-            onBlur={() => {
-              suggesting.offerAt(null);
-            }}
-            onPaste={(event) => {
-              const pasted = event.clipboardData.getData("text");
-              if (
-                props.onPasteLines !== undefined &&
-                /\r?\n\s*\S/.test(pasted.trim())
-              ) {
-                event.preventDefault();
-                props.onPasteLines(pasted);
-              }
-            }}
-          />
+            />
+            <textarea
+              ref={inputRef}
+              className="capture-input"
+              aria-label={props.label}
+              placeholder={props.placeholder}
+              rows={1}
+              value={text}
+              spellCheck={false}
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-autocomplete="list"
+              {...suggesting.aria}
+              onChange={(event) => {
+                // Some phone keyboards send no key for Enter, only the new row it would make.
+                if (LineText.isEnter(event.nativeEvent)) {
+                  suggesting.offerAt(null);
+                  submit(false);
+                  return;
+                }
+                const { value, caret } = LineText.of(event.target);
+                const next = {
+                  text: value,
+                  disabled: LineEdits.moveOffsets(text, value, caret, disabled),
+                  written: LineEdits.moveOffsets(text, value, caret, written),
+                };
+                LineLook.writeWithCaret(
+                  event.target,
+                  settled(next, caret),
+                  write,
+                );
+                suggesting.offerAt(caret);
+                setHint(null);
+              }}
+              onFocus={(event) => {
+                // The title goes after what the line begins with.
+                if (props.begin !== undefined && draft.title.trim() === "") {
+                  const { length } = event.currentTarget.value;
+                  event.currentTarget.setSelectionRange(length, length);
+                }
+              }}
+              onKeyDown={onKeyDown}
+              onKeyUp={(event) => {
+                // The list follows the caret in and out of a name.
+                if (/^(ArrowLeft|ArrowRight|Home|End)$/.test(event.key)) {
+                  suggesting.offerAt(event.currentTarget.selectionStart);
+                }
+              }}
+              onBlur={() => {
+                suggesting.offerAt(null);
+              }}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData("text");
+                if (
+                  props.onPasteLines !== undefined &&
+                  /\r?\n\s*\S/.test(pasted.trim())
+                ) {
+                  event.preventDefault();
+                  props.onPasteLines(pasted);
+                }
+              }}
+            />
+          </div>
           {suggesting.list}
         </div>
         {isOpen ? (
@@ -441,12 +446,11 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
             divisible={props.divisible === true}
             context={subContext}
             projectId={projectId}
-            addName={addName}
-            beside={props.beside}
             onSubmit={submitAndStay}
             onCancel={onCancel}
           />
         ) : null}
+        <LineEnd addName={addName} beside={props.beside} />
         {props.fields === undefined ? (
           <TokenChips
             tokens={draft.tokens}
@@ -473,6 +477,27 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         />
       )}
     </>
+  );
+}
+
+/** What stands at the end of a line: the button that adds the task, which Tab comes to after the rest, and what goes with it. */
+function LineEnd(props: {
+  readonly addName: string | null;
+  readonly beside: ReactNode;
+}): ReactElement | null {
+  const { addName, beside } = props;
+  return addName === null ? null : (
+    <div className="capture-end">
+      <button
+        type="submit"
+        className="primary capture-add"
+        aria-label={addName}
+        title={`${addName}. Key: Enter`}
+      >
+        <Icon name="plus" />
+      </button>
+      {beside}
+    </div>
   );
 }
 
@@ -566,9 +591,9 @@ export class LineReaders {
 class LineLook {
   /** Write a line that is not quite as it was typed, with the caret where it was among its words. */
   static writeWithCaret(
-    input: HTMLInputElement,
+    input: HTMLTextAreaElement,
     settled: ReturnType<typeof LineSettling.settle>,
-    write: (line: LineText) => void,
+    write: (line: LineWords) => void,
   ): void {
     const { line, caret } = settled;
     if (line.text === input.value) {
@@ -597,9 +622,15 @@ class LineLook {
       : null;
   }
 
-  /** The name of the button that adds the task; null where other buttons do its work. */
-  static addNameOf({ footer, addName }: CaptureLineProps): string | null {
-    return footer === undefined ? (addName ?? "Add") : null;
+  /** The name of the button that adds the task; null where other buttons do its work, and before there is anything to add. */
+  static addNameOf(
+    { footer, addName = "Add", describable }: CaptureLineProps,
+    isOpen: boolean,
+    text: string,
+  ): string | null {
+    // Where there is nothing but the line, the button comes with the first word.
+    const isBegun = describable === undefined && text.trim() !== "";
+    return footer === undefined && (isOpen || isBegun) ? addName : null;
   }
 
   /** The line's look: how much room it leaves for what stands at its end. */
@@ -623,7 +654,7 @@ class LineLook {
   }
 }
 
-/** What comes after the line, each a Tab further: the description, the sub-tasks, and the button that adds it all. */
+/** What comes after the line, each a Tab further: the description, then the sub-tasks. */
 function More(props: {
   readonly label: string;
   readonly line: Line;
@@ -631,13 +662,10 @@ function More(props: {
   /** What the line of a sub-task is read with. */
   readonly context: LineContext;
   readonly projectId: string;
-  /** The button's name, or null where other buttons do its work. */
-  readonly addName: string | null;
-  readonly beside: ReactNode;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
 }): ReactElement {
-  const { line, addName, onSubmit, onCancel } = props;
+  const { line, onSubmit, onCancel } = props;
   return (
     <>
       <NewDescription
@@ -657,19 +685,6 @@ function More(props: {
           onCancel={onCancel}
         />
       ) : null}
-      {addName === null ? null : (
-        <div className="capture-end">
-          <button
-            type="submit"
-            className="primary capture-add"
-            aria-label={addName}
-            title={`${addName}. Key: Enter`}
-          >
-            <Icon name="plus" />
-          </button>
-          {props.beside}
-        </div>
-      )}
     </>
   );
 }

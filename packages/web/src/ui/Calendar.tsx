@@ -28,7 +28,6 @@ import {
   DropActions,
   NewTasks,
   ReadingContexts,
-  Routes,
   ViewContents,
   type CalendarBlock,
   type CalendarDay,
@@ -40,6 +39,7 @@ import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
+import { NewTaskKeys } from "./new-task-keys.ts";
 import type { Overdue } from "./OverdueTools.tsx";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
@@ -540,7 +540,7 @@ function AddAt(props: {
 }): ReactElement {
   const controller = useController();
   const { slot, view, state, now, onClose } = props;
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     input.current?.focus();
   }, [slot]);
@@ -658,7 +658,7 @@ export function Calendar(props: CalendarProps): ReactElement {
         />
         {slot === null || !takes ? null : (
           <AddAt
-            draftKey={`calendar/${Routes.hashOf(viewRef)}`}
+            draftKey={NewTaskKeys.inCalendar(viewRef)}
             slot={slot}
             view={view}
             state={state}

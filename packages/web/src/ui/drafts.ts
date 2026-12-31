@@ -3,6 +3,8 @@
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { ListTarget, Picks, ViewRef } from "../workspace/index.ts";
+import { KeptLines } from "./kept-lines.ts";
+import { NewTaskKeys } from "./new-task-keys.ts";
 
 /** A line as it was left: its text, and the offsets of words kept as text. */
 export interface UnfinishedLine {
@@ -38,13 +40,64 @@ export interface UnfinishedText {
   readonly openedAt: Date;
 }
 
-/** Keeps what was left in each add line until the app is closed. */
+/** A new task left unfinished in a line that is not on the screen. */
+interface LeftBehind {
+  readonly key: string;
+  readonly line: UnfinishedLine;
+}
+
+/** Keeps what was left in each line: new tasks on this device, and everything else until the app is closed. */
 export class Drafts {
   /** A line nobody has typed in. */
   static readonly nothing: UnfinishedLine = { text: "", disabled: [] };
 
   readonly #lines = new Map<string, UnfinishedLine>();
   readonly #texts = new Map<string, UnfinishedText>();
+  /** The lines on the screen, each as often as it is drawn. */
+  readonly #shown = new Map<string, number>();
+  readonly #listeners = new Set<() => void>();
+  readonly #userId: string | null;
+  #left: LeftBehind | null = null;
+
+  /**
+   * Start with the new tasks that were left unfinished on this device.
+   * @param userId - Whose they are; null keeps them only until the app is closed.
+   */
+  constructor(userId: string | null = null) {
+    this.#userId = userId;
+    for (const [key, line] of userId === null ? [] : KeptLines.of(userId)) {
+      if (NewTaskKeys.placeOf(key) !== null) {
+        this.#lines.set(key, line);
+      }
+    }
+    this.#left = this.#findLeft();
+  }
+
+  /** Be told when another new task is left behind; returns how to stop. */
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  /** The new task left behind last, or null; the same object until that changes. */
+  readonly leftBehind = (): LeftBehind | null => this.#left;
+
+  /** Say that a line is on the screen; returns how to say that it is gone. */
+  show(key: string): () => void {
+    this.#shown.set(key, (this.#shown.get(key) ?? 0) + 1);
+    this.#tell();
+    return () => {
+      const others = (this.#shown.get(key) ?? 0) - 1;
+      if (others > 0) {
+        this.#shown.set(key, others);
+      } else {
+        this.#shown.delete(key);
+      }
+      this.#tell();
+    };
+  }
 
   /** Text for a field of one line: what was pasted on several is joined with spaces. */
   static oneLine(text: string): string {
@@ -64,10 +117,18 @@ export class Drafts {
 
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
-    if (Drafts.isEmpty(line)) {
-      this.#lines.delete(key);
-    } else {
+    // Out and in again: the one typed in last is the last.
+    const wasThere = this.#lines.delete(key);
+    if (!Drafts.isEmpty(line)) {
       this.#lines.set(key, line);
+    } else if (!wasThere) {
+      return;
+    }
+    if (NewTaskKeys.placeOf(key) !== null) {
+      if (this.#userId !== null) {
+        KeptLines.keep(this.#userId, this.#newTasks());
+      }
+      this.#tell();
     }
   }
 
@@ -84,6 +145,17 @@ export class Drafts {
       this.#texts.set(view, text);
     }
   }
+
+  /** What to call an unfinished new task: its line after the places that begin it, or else what is there of it. */
+  static nameOf({ text, description, subTasks }: UnfinishedLine): string {
+    const said = text.replace(/^(?:[#/@]\S+\s+)+/, "");
+    return (
+      [said, text, description, ...(subTasks ?? [])]
+        .map((each) => each?.trim() ?? "")
+        .find((each) => each !== "") ?? "Without a title"
+    );
+  }
+
   /** Whether nothing is typed in a line, its description, or its sub-tasks, or picked beside it. Emptying a task's own line is an edit. */
   static isEmpty(line: UnfinishedLine): boolean {
     return (
@@ -98,5 +170,29 @@ export class Drafts {
   /** Where the line of a task that is being edited as text is kept. */
   static taskKey(taskId: string): string {
     return `task-line/${taskId}`;
+  }
+
+  /** The unfinished new tasks, the latest last. */
+  #newTasks(): readonly (readonly [string, UnfinishedLine])[] {
+    return [...this.#lines].filter(
+      ([key]) => NewTaskKeys.placeOf(key) !== null,
+    );
+  }
+
+  /** The latest new task whose line is not on the screen. */
+  #findLeft(): LeftBehind | null {
+    const found = this.#newTasks().findLast(([key]) => !this.#shown.has(key));
+    return found === undefined ? null : { key: found[0], line: found[1] };
+  }
+
+  /** Tell who listens, if another new task is left behind now. */
+  #tell(): void {
+    const left = this.#findLeft();
+    if (left?.key !== this.#left?.key || left?.line !== this.#left?.line) {
+      this.#left = left;
+      for (const listener of this.#listeners) {
+        listener();
+      }
+    }
   }
 }

@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { Icon } from "./Icons.tsx";
+import { LineText } from "./line-text.ts";
 import { LineLayer } from "./LineLayer.tsx";
 import { SaveKey } from "./save-key.ts";
 import { useSuggesting } from "./Suggest.tsx";
@@ -52,7 +53,6 @@ function Row(
 ): ReactElement {
   const { index, text, context, last } = props;
   const root = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
   const { tokens } = useMemo(
     () => TaskLineParser.parse(text, context),
     [text, context],
@@ -68,7 +68,9 @@ function Row(
       props.onText(line);
     },
   });
-  const takesWithCtrl = (event: KeyboardEvent<HTMLInputElement>): boolean => {
+  const takesWithCtrl = (
+    event: KeyboardEvent<HTMLTextAreaElement>,
+  ): boolean => {
     if (SaveKey.isPressed(event)) {
       props.onSubmit();
       return true;
@@ -79,7 +81,10 @@ function Row(
     }
     return false;
   };
-  const takes = (event: KeyboardEvent<HTMLInputElement>): boolean => {
+  // In a line of several rows the arrows go through them first.
+  const leaves = (event: KeyboardEvent<HTMLTextAreaElement>): boolean =>
+    !LineText.staysIn(event.currentTarget, event.key) && props.onKey(event.key);
+  const takes = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return takesWithCtrl(event);
     }
@@ -92,66 +97,67 @@ function Row(
       return true;
     }
     return (
-      event.key === "Escape" ||
-      suggesting.takesKey(event.key) ||
-      props.onKey(event.key)
+      event.key === "Escape" || suggesting.takesKey(event.key) || leaves(event)
     );
   };
   return (
     <div className="capture-field sub-line" ref={root}>
-      <LineLayer text={text} tokens={tokens} layerRef={layer} />
-      <input
-        className="capture-input"
-        aria-label={`Sub-Task ${String(index + 1)}`}
-        placeholder={last ? "Add a sub-task" : ""}
-        value={text}
-        spellCheck={false}
-        autoComplete="off"
-        enterKeyHint="next"
-        aria-autocomplete="list"
-        {...suggesting.aria}
-        onChange={(event) => {
-          props.onText(event.target.value);
-          suggesting.offerAt(event.target.selectionStart);
-        }}
-        onScroll={(event) => {
-          if (layer.current !== null) {
-            layer.current.scrollLeft = event.currentTarget.scrollLeft;
-          }
-        }}
-        onBlur={() => {
-          suggesting.offerAt(null);
-        }}
-        onKeyDown={(event) => {
-          if (!event.nativeEvent.isComposing && takes(event)) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
-        onPaste={(event) => {
-          const lines = event.clipboardData
-            .getData("text")
-            .split(/\r?\n/)
-            // The bullets of a list are not part of what is in it.
-            .map((line) =>
-              line.replace(/^\s*(?:[-*+] (?:\[[ xX]\] )?)?/, "").trim(),
-            )
-            .filter((line) => line !== "");
-          if (lines.length > 1) {
-            event.preventDefault();
-            const { selectionStart, selectionEnd } = event.currentTarget;
-            const before = text.slice(0, selectionStart ?? text.length);
-            const after = text.slice(selectionEnd ?? text.length);
-            props.onLines(
-              [
-                `${before}${lines[0] ?? ""}`,
-                ...lines.slice(1, -1),
-                `${lines.at(-1) ?? ""}${after}`,
-              ].map((line) => line.trim()),
-            );
-          }
-        }}
-      />
+      <div className="capture-text">
+        <LineLayer text={text} tokens={tokens} />
+        <textarea
+          className="capture-input"
+          aria-label={`Sub-Task ${String(index + 1)}`}
+          placeholder={last ? "Add a sub-task" : ""}
+          rows={1}
+          value={text}
+          spellCheck={false}
+          autoComplete="off"
+          enterKeyHint="next"
+          aria-autocomplete="list"
+          {...suggesting.aria}
+          onChange={(event) => {
+            if (LineText.isEnter(event.nativeEvent)) {
+              props.onKey("Enter");
+              return;
+            }
+            const { value, caret } = LineText.of(event.target);
+            props.onText(value);
+            suggesting.offerAt(caret);
+          }}
+          onBlur={() => {
+            suggesting.offerAt(null);
+          }}
+          onKeyDown={(event) => {
+            if (!event.nativeEvent.isComposing && takes(event)) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          onPaste={(event) => {
+            const lines = event.clipboardData
+              .getData("text")
+              .split(/\r?\n/)
+              // The bullets of a list are not part of what is in it.
+              .map((line) =>
+                line.replace(/^\s*(?:[-*+] (?:\[[ xX]\] )?)?/, "").trim(),
+              )
+              .filter((line) => line !== "");
+            if (lines.length > 1) {
+              event.preventDefault();
+              const { selectionStart, selectionEnd } = event.currentTarget;
+              const before = text.slice(0, selectionStart);
+              const after = text.slice(selectionEnd);
+              props.onLines(
+                [
+                  `${before}${lines[0] ?? ""}`,
+                  ...lines.slice(1, -1),
+                  `${lines.at(-1) ?? ""}${after}`,
+                ].map((line) => line.trim()),
+              );
+            }
+          }}
+        />
+      </div>
       {last ? null : <SubTaskGrip index={index} onMove={props.onMove} />}
       {last ? null : (
         <button
@@ -238,7 +244,7 @@ export function NewSubTasks(props: NewSubTasksProps): ReactElement {
   const goTo = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (goTo.current !== null) {
-      list.current?.querySelectorAll("input")[goTo.current]?.focus();
+      list.current?.querySelectorAll("textarea")[goTo.current]?.focus();
       goTo.current = null;
     }
   });
@@ -247,7 +253,7 @@ export function NewSubTasks(props: NewSubTasksProps): ReactElement {
     onChange(next);
   };
   const goToRow = (index: number): boolean => {
-    const input = list.current?.querySelectorAll("input")[index];
+    const input = list.current?.querySelectorAll("textarea")[index];
     input?.focus();
     return input !== undefined;
   };

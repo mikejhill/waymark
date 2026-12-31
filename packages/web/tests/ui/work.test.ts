@@ -137,8 +137,9 @@ describe("RowSwipes", () => {
     };
     run("none");
     run("schedule");
+    // Beside the row, and without opening the task.
     expect([screen.openId, screen.focused]).toStrictEqual([
-      one.id,
+      null,
       "first choice",
     ]);
     run("focus");

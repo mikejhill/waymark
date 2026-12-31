@@ -19,6 +19,7 @@ import {
   type Transport,
   type UserMemory,
 } from "../sync/index.ts";
+import { KeptLines } from "./kept-lines.ts";
 import {
   AuthScreen,
   CodeScreen,
@@ -133,6 +134,7 @@ export function App(props: AppProps): ReactElement {
             // There is nothing to clear where the browser keeps nothing.
           });
           Recents.forget(null);
+          KeptLines.forget(null);
         }
         if (
           AppAddress.inHomeAssistant &&
@@ -145,6 +147,7 @@ export function App(props: AppProps): ReactElement {
             // There is nothing to clear where the browser keeps nothing.
           });
           Recents.forget(before.id);
+          KeptLines.forget(before.id);
         }
         setResetsByEmail(session.resetsByEmail);
         const token = Entrance.resetToken();

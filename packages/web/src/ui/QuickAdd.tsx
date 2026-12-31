@@ -15,10 +15,9 @@ import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
+import { NewTaskKeys } from "./new-task-keys.ts";
 import { Overlay } from "./Overlays.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
-
-const DRAFT = "quick-add";
 
 /** Whether the panel stays open after adding, as this device was told. */
 class KeepOpen {
@@ -55,7 +54,7 @@ export function QuickAdd(props: {
   const controller = useController();
   const { drafts } = controller;
   const { defaults, state, now, onClose } = props;
-  const input = useFocusOnMount<HTMLInputElement>();
+  const input = useFocusOnMount<HTMLTextAreaElement>();
   const [keepOpen, setKeepOpen] = useState(() => KeepOpen.isChosen());
   const context = useMemo(
     () => new ReadingContexts(state).forLine(now, [], null),
@@ -105,7 +104,7 @@ export function QuickAdd(props: {
               <Icon name="pin" />
             </button>
           }
-          {...useUnfinished(DRAFT)}
+          {...useUnfinished(NewTaskKeys.quickAdd)}
           onCancel={onClose}
           onSubmit={(draft, { more, ...extra }) => {
             const done = controller.run(
@@ -118,7 +117,7 @@ export function QuickAdd(props: {
             );
             if (done && !more && !keepOpen) {
               // The line goes away before it is emptied, so there is nothing to go on with.
-              drafts.keep(DRAFT, { text: "", disabled: [] });
+              drafts.keep(NewTaskKeys.quickAdd, { text: "", disabled: [] });
               onClose();
             } else if (done) {
               // Ready for the next one, also after a button took the focus.

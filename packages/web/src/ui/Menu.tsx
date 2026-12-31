@@ -1,7 +1,9 @@
 /** @file A button that opens a card of choices under it, such as Display or More. */
 
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -46,6 +48,17 @@ export interface MenuProps {
   /** The card's content; `close` shuts the menu. */
   readonly children: (close: () => void) => ReactElement;
 }
+
+/** What shows a menu by itself, open from the start and gone once it is shut. */
+export interface LoneMenu {
+  /** A selector for what holds it: a press in there does not shut it. */
+  readonly within: string;
+  readonly onShut: () => void;
+}
+
+/** Set around a menu that is shown by itself; null for one behind its button. */
+// eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it
+export const LoneMenuContext = createContext<LoneMenu | null>(null);
 
 /** The button's content: an icon, text, or both, and a mark that it opens something. */
 function Face(props: MenuProps): ReactElement {
@@ -116,19 +129,21 @@ class MenuCards {
 
 /** A menu that shuts with its button, Escape, or a press anywhere else. */
 export function Menu(props: MenuProps): ReactElement {
-  const [open, setOpen] = useState(false);
+  const lone = useContext(LoneMenuContext);
+  const [open, setOpen] = useState(lone !== null);
   const root = useRef<HTMLDivElement>(null);
   const shut = useCallback(() => {
     setOpen(false);
-  }, []);
-  useDismiss(root, open, shut);
+    lone?.onShut();
+  }, [lone]);
+  useDismiss(root, open, shut, lone?.within);
   useLayoutEffect(() => {
     if (open && root.current !== null) {
       MenuCards.place(root.current);
     }
   }, [open]);
   useEffect(() => {
-    if (!open) {
+    if (!open || lone !== null) {
       return;
     }
     const menu = root.current;
@@ -138,7 +153,7 @@ export function Menu(props: MenuProps): ReactElement {
         menu?.querySelector("button")?.focus();
       });
     };
-  }, [open]);
+  }, [open, lone]);
   return (
     // The arrows go through what is in the open card; a press is for the buttons themselves.
     <div

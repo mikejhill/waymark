@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
 import { Routes, type ViewRef } from "../workspace/index.ts";
+import { BackEntries } from "./back-entries.ts";
 import { TaskEntries } from "./task-entries.ts";
 
 /**
@@ -37,7 +38,10 @@ export function useViewRef(
   }, [show]);
   const navigate = useCallback(
     (next: ViewRef) => {
-      window.location.hash = Routes.hashOf(next);
+      const hash = Routes.hashOf(next);
+      if (!BackEntries.leaveFor(hash)) {
+        window.location.hash = hash;
+      }
       show(next);
     },
     [show],
@@ -75,6 +79,9 @@ export function useBackCloses(
   }, [openId]);
   useEffect(() => {
     const onPop = (): void => {
+      if (BackEntries.pop()) {
+        return;
+      }
       // A link just followed makes an entry with nothing on it; Back or Forward finds one seen.
       if (TaskEntries.isNew()) {
         TaskEntries.see();

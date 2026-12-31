@@ -1,6 +1,6 @@
 /** @file The line kept for a place where tasks are added, to go on with after going elsewhere. */
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 import type { CaptureLineProps } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
@@ -17,5 +17,6 @@ export function useUnfinished(
     },
     [drafts, key],
   );
+  useEffect(() => drafts.show(key), [drafts, key]);
   return { unfinished: drafts.of(key), onKeep };
 }

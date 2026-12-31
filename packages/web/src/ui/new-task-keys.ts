@@ -1,0 +1,58 @@
+/** @file Where the line of a new task is kept while it is unfinished, and how to get back to it. */
+
+import { Routes, type AddPlace, type ViewRef } from "../workspace/index.ts";
+
+/** Where a new task is typed. */
+type LinePlace =
+  | { readonly kind: "quickAdd" }
+  | { readonly kind: "view"; readonly ref: ViewRef }
+  | { readonly kind: "subTask"; readonly taskId: string };
+
+/** Names the places new tasks are typed in. */
+export class NewTaskKeys {
+  static readonly quickAdd = "quick-add";
+  static readonly #list = "list/";
+  static readonly #calendar = "calendar/";
+  static readonly #subTask = "sub-task/";
+  /** What stands between a list and a place in it, which no address has. */
+  static readonly #between = "|";
+
+  /** The line at the end of a list, or of a project or section in it: with its own list, as that decides where the task goes, and on which day. */
+  static inList(ref: ViewRef, place: AddPlace | undefined): string {
+    const list = NewTaskKeys.#list + Routes.hashOf(ref);
+    return place === undefined
+      ? list
+      : `${list}${NewTaskKeys.#between}${place.sectionId ?? place.projectId}`;
+  }
+
+  /** The line of a calendar; it goes to the time pressed next. */
+  static inCalendar(ref: ViewRef): string {
+    return NewTaskKeys.#calendar + Routes.hashOf(ref);
+  }
+
+  /** The next sub-task of a task, wherever it is typed. */
+  static ofSubTask(taskId: string): string {
+    return NewTaskKeys.#subTask + taskId;
+  }
+
+  /** Where a line was typed; null when it is not that of a new task. */
+  static placeOf(key: string): LinePlace | null {
+    if (key === NewTaskKeys.quickAdd) {
+      return { kind: "quickAdd" };
+    }
+    if (key.startsWith(NewTaskKeys.#subTask)) {
+      return {
+        kind: "subTask",
+        taskId: key.slice(NewTaskKeys.#subTask.length),
+      };
+    }
+    const prefix = [NewTaskKeys.#list, NewTaskKeys.#calendar].find((each) =>
+      key.startsWith(each),
+    );
+    if (prefix === undefined) {
+      return null;
+    }
+    const [hash = ""] = key.slice(prefix.length).split(NewTaskKeys.#between);
+    return { kind: "view", ref: Routes.viewOf(hash) };
+  }
+}
