@@ -15,6 +15,7 @@ class Strangers {
     "POST /api/sign-in/code",
     "POST /api/sign-out",
     "POST /api/join",
+    "POST /api/join/check",
     "POST /api/reset",
     "POST /api/reset/ask",
     "POST /api/reset/check",

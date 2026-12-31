@@ -186,3 +186,15 @@ jobs:
           if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           fi
+
+  tell-client:
+    name: Tell the command line client
+    needs: github-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start tell-clients.yml
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tell-clients.yml --repo "$GITHUB_REPOSITORY" --ref main

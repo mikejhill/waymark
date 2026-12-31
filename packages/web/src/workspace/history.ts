@@ -61,7 +61,10 @@ export class HistoryText {
         entry,
         time: dates.time(at),
         who: entry.actorId === userId ? "You" : entry.actor,
-        ...ActivityText.phrase(entry),
+        ...ActivityText.phrase({
+          ...entry,
+          detail: HistoryText.#detailOf(entry, dates),
+        }),
       };
       days.set(key, [...(days.get(key) ?? []), line]);
     }
@@ -112,6 +115,13 @@ export class HistoryText {
     return [...people]
       .map(([userId, name]) => ({ userId, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** What there is to say about an entry; the day a task was done as the account writes dates, with its year when that was another. */
+  static #detailOf({ event, detail, at }: Activity, dates: DateText): string {
+    return event === "completed" && detail !== ""
+      ? dates.weekday(Dates.parse(detail), dates.dayOf(new Date(at)).year)
+      : detail;
   }
 
   /** Keep text from being read as Markdown. */

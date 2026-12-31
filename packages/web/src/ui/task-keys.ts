@@ -85,12 +85,12 @@ export class TaskKeys {
       setAsText(task.id);
     });
     // The line may have been open already, with the focus elsewhere.
-    document.querySelector<HTMLElement>(".panel-line input")?.focus();
+    document.querySelector<HTMLElement>(".panel-line .capture-input")?.focus();
   }
 
-  /** Go to a field of the task, opened if need be; of several tasks, to what the bar can change. */
+  /** Go to a field of the task: beside its row, or in its details once it is open; of several tasks, to what the bar can change. */
   toField(field: KeyedField): void {
-    const { marked, controller } = this.#scope;
+    const { marked, controller, openId, pointing } = this.#scope;
     if (marked.length > 0) {
       // A list being edited as text hides what is selected in it.
       if (marked.every((task) => KeyTargets.isListed(task))) {
@@ -103,6 +103,12 @@ export class TaskKeys {
     const isReviewed =
       document.activeElement?.closest(".review") instanceof Element;
     if (task === undefined || (isReviewed && Reach.field(".review", field))) {
+      return;
+    }
+    if (
+      task.id !== openId &&
+      RowTyping.pickField(controller, task, field, pointing.groupOf(task.id))
+    ) {
       return;
     }
     this.#openNow(task);
@@ -137,6 +143,23 @@ export class TaskKeys {
   /** Complete the task, or all that are selected. */
   complete(): void {
     this.#remove((actions, tasks) => actions.complete(tasks));
+  }
+
+  /** Ask on which earlier day the task was done, or all that are selected, in the menu that has it. */
+  completeOn(): void {
+    const { controller, marked } = this.#scope;
+    const task = marked[0] ?? this.#targets.forField();
+    if (task === undefined) {
+      return;
+    }
+    const tasks = marked.length > 0 ? marked : [task];
+    if (!BulkActions.mayComplete(tasks)) {
+      controller.notify("There is nothing left to complete here.");
+      return;
+    }
+    if (!Reach.doneEarlier(task.id)) {
+      controller.notify("This task cannot be changed here.");
+    }
   }
 
   /** Delete the task, or all that are selected. */

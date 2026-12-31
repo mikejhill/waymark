@@ -10,11 +10,11 @@ import {
   HelpPane,
   HistoryPane,
   ManagePane,
+  NotificationsPane,
   ProgressPane,
   SettingsPane,
   TemplatesPane,
 } from "./LaterPanes.tsx";
-import { NotificationsPane } from "./Notifications.tsx";
 
 /** A screen about the app itself: where everything is, how to use it, or what is new. */
 function AboutPane(props: {

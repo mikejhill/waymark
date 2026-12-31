@@ -15,6 +15,8 @@ export class Pointing {
   #last: HTMLElement | null = null;
   #x = -1;
   #y = -1;
+  /** Whether the pointer put the highlight where it is, and not the arrow keys. */
+  #isAiming = false;
   readonly #onPoint: (taskId: string) => void;
 
   /**
@@ -31,6 +33,14 @@ export class Pointing {
       return null;
     }
     return this.#task.dataset["taskId"] ?? null;
+  }
+
+  /**
+   * Whether the task that is highlighted is only one the pointer passed. A key changes it all the
+   * same, but a new task does not take its project or day from it.
+   */
+  get isAiming(): boolean {
+    return this.#isAiming;
   }
 
   /** The group whose row of a task was pointed at last, as a task can be in several; null for none. */
@@ -67,10 +77,22 @@ export class Pointing {
     delete document.documentElement.dataset["pointing"];
   }
 
+  /** The highlighted task is meant after all, as when it was opened. */
+  settle(): void {
+    this.#aim(false);
+  }
+
   /** Forget the row pointed at last too, because the keys have gone on from it. */
   forget(): void {
     this.clear();
     this.#last = null;
+    this.#aim(false);
+  }
+
+  /** Say who put the highlight where it is, also to the styles: the pointer's is fainter. */
+  #aim(byPointer: boolean): void {
+    this.#isAiming = byPointer;
+    document.documentElement.toggleAttribute("data-aiming", byPointer);
   }
 
   /** Point at the task an element is part of, if it is part of one. */
@@ -81,6 +103,7 @@ export class Pointing {
     }
     this.#task = task;
     this.#last = task;
+    this.#aim(true);
     const { taskId } = this;
     if (taskId !== null) {
       this.#onPoint(taskId);

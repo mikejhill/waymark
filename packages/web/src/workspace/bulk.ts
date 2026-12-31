@@ -1,15 +1,18 @@
 /** @file Bulk actions: one change applied to many tasks at once, undone as one step. */
 
-import { Dates, type Priority, type Task } from "@waymark/core";
+import { Dates, type PlainDate, type Priority, type Task } from "@waymark/core";
 import {
+  CommandRunner,
   FocusMarks,
   EntityActions,
   LabelNames,
+  ReadingContexts,
   TaskActions,
   type ActionContext,
   type Command,
 } from "@waymark/sync";
 
+import { DateFormats } from "./date-text.ts";
 import { FieldActions, type DateChange } from "./fields.ts";
 import { FocusActions } from "./focus.ts";
 import { MoveActions } from "./moves.ts";
@@ -33,18 +36,61 @@ export class BulkActions {
     return `${String(count)} ${count === 1 ? "task" : "tasks"}`;
   }
 
+  /** Whether any of some tasks can be completed. */
+  static mayComplete(tasks: readonly Task[]): boolean {
+    return tasks.some((task) => BulkActions.#isToDo(task));
+  }
+
   /** Complete every open task among them. */
   complete(tasks: readonly Task[]): BulkResult {
-    const open = tasks.filter(
-      (task) => task.completedAt === null && !task.uncompletable,
-    );
+    const open = tasks.filter((task) => BulkActions.#isToDo(task));
     return BulkActions.#done(
-      open.flatMap((task) =>
-        new TaskActions(this.#context).toggleComplete(task),
-      ),
+      open.flatMap((task) => new TaskActions(this.#context).complete(task)),
       "Completed",
       open.length,
     );
+  }
+
+  /**
+   * Complete every open task among them as of an earlier day, from which those that repeat go on.
+   * For one that repeats, the label says its next date, since that is what the day decides.
+   */
+  completeOn(tasks: readonly Task[], day: PlainDate): BulkResult {
+    const { state, now } = this.#context;
+    const today = new ReadingContexts(state).localDate(now);
+    if (Dates.compare(day, today) > 0) {
+      return { ok: false, error: "That day is still to come." };
+    }
+    const open = tasks.filter((task) => BulkActions.#isToDo(task));
+    const commands = open.flatMap((task) =>
+      new TaskActions(this.#context).complete(task, Dates.format(day)),
+    );
+    const dates = DateFormats.textOf(state);
+    const next = open.length === 1 ? this.#nextAfter(commands) : null;
+    const goesOn =
+      next === null ? "" : `; next on ${dates.weekday(next, today.year)}`;
+    return {
+      ok: true,
+      commands,
+      label: `Completed ${BulkActions.countOf(open.length)} on ${dates.weekday(day, today.year)}${goesOn}`,
+    };
+  }
+
+  /** The date a repeating task has once a command has completed it; null when it is done for good. */
+  #nextAfter([command]: readonly Command[]): PlainDate | null {
+    if (command?.type !== "complete") {
+      return null;
+    }
+    const { state } = CommandRunner.applyTo(this.#context.state, command);
+    const task = state.task.get(command.taskId);
+    return task?.completedAt === null && task.due !== null
+      ? Dates.parse(task.due.date)
+      : null;
+  }
+
+  /** Whether a task is still to be done, and can be. */
+  static #isToDo(task: Task): boolean {
+    return task.completedAt === null && !task.uncompletable;
   }
 
   /** Whether a task's repeat ends before a day. */

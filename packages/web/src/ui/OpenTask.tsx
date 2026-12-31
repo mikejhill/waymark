@@ -38,6 +38,7 @@ export function useOpenTask(
       setAsText((current) => (current === taskId || isWriting ? taskId : null));
       if (taskId !== null) {
         select(taskId);
+        pointing.settle();
         if (pointing.taskId !== taskId) {
           pointing.clear();
         }

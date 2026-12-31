@@ -70,7 +70,9 @@ class Stopwatch {
         } else {
           // As the browser does it: the value first, then the event React listens for.
           Object.getOwnPropertyDescriptor(
-            HTMLInputElement.prototype,
+            element instanceof HTMLTextAreaElement
+              ? HTMLTextAreaElement.prototype
+              : HTMLInputElement.prototype,
             "value",
           )?.set?.call(element, typed);
           element.dispatchEvent(new InputEvent("input", { bubbles: true }));

@@ -8,7 +8,7 @@ import {
   type Task,
 } from "@waymark/core";
 import { Access, type WorkspaceState } from "@waymark/sync";
-import type { ReactElement, ReactNode } from "react";
+import { useContext, type ReactElement, type ReactNode } from "react";
 
 import {
   FieldActions,
@@ -19,6 +19,7 @@ import {
   RepeatText,
   TaskActions,
   type DateText,
+  type KeyedField,
   type TaskField,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
@@ -26,7 +27,7 @@ import { DatePicker } from "./DatePicker.tsx";
 import { useDates } from "./Dates.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
-import { Menu } from "./Menu.tsx";
+import { LoneMenuContext, Menu } from "./Menu.tsx";
 import { PickList, type PickItem } from "./PickList.tsx";
 import { ReminderPicker } from "./ReminderPicker.tsx";
 
@@ -149,6 +150,8 @@ class TaskDates {
 function DateField(props: FieldProps): ReactElement {
   const controller = useController();
   const dates = useDates();
+  // Beside a row, a day is the whole answer; what is typed can say a time with it.
+  const isAlone = useContext(LoneMenuContext) !== null;
   const { task, today } = props;
   const text = TaskDates.inFull(task, dates, today);
   const late = TaskDates.isPast(task, task.due?.date, today)
@@ -194,7 +197,10 @@ function DateField(props: FieldProps): ReactElement {
             onDone={close}
             onPick={(change) => {
               // A day is often only the start; what is typed says it all.
-              const done = change.kind === "due" || change.kind === "none";
+              const done =
+                change.kind === "due" ||
+                change.kind === "none" ||
+                (isAlone && change.kind === "day");
               // While the card is open it shows the change, and a message would be in its way.
               controller.run(
                 new FieldActions(controller.context()).changeDue(task, change),
@@ -315,59 +321,72 @@ function ParentField(props: { readonly parent: Task }): ReactElement {
   );
 }
 
-/** The project and section the task is in; a sub-task is where its task is. */
-function PlaceFields(props: FieldProps): ReactElement {
+/** The project the task is in; a sub-task is where its task is. */
+function ProjectField(props: FieldProps): ReactElement {
   const controller = useController();
   const { task, state, editable } = props;
-  const parent =
-    task.parentId === null ? undefined : state.task.get(task.parentId);
-  if (parent !== undefined) {
-    return <ParentField parent={parent} />;
-  }
   const own = state.project.get(task.projectId);
   const choices = new FieldChoices(state).projects();
   const projects =
     own === undefined || choices.includes(own) ? choices : [own, ...choices];
-  const sections = new FieldChoices(state).sections(task.projectId);
   return (
+    <Choice
+      find="Find a Project"
+      field="project"
+      name="Project"
+      value={task.projectId}
+      options={projects.map(({ id, name }) => [id, name])}
+      editable={editable}
+      onChoose={(projectId) => {
+        controller.run(
+          new MoveActions(controller.context()).toProject(task, projectId),
+          "Moved task",
+        );
+      }}
+    />
+  );
+}
+
+/** The section the task is in, where its project has any. */
+function SectionField(props: FieldProps): ReactElement | null {
+  const controller = useController();
+  const { task, state, editable } = props;
+  const sections = new FieldChoices(state).sections(task.projectId);
+  return sections.length === 0 ? null : (
+    <Choice
+      find="Find a Section"
+      field="section"
+      name="Section"
+      value={task.sectionId ?? ""}
+      options={[
+        ["", "No Section"],
+        ...sections.map(({ id, name }) => [id, name] as const),
+      ]}
+      editable={editable}
+      onChoose={(id) => {
+        controller.run(
+          new FieldActions(controller.context()).moveToSection(
+            task,
+            id === "" ? null : id,
+          ),
+          "Moved task",
+        );
+      }}
+    />
+  );
+}
+
+/** Where the task is: in its project and section, or under its task. */
+function PlaceFields(props: FieldProps): ReactElement {
+  const { task, state } = props;
+  const parent = state.task.get(task.parentId ?? "");
+  return parent === undefined ? (
     <>
-      <Choice
-        find="Find a Project"
-        field="project"
-        name="Project"
-        value={task.projectId}
-        options={projects.map(({ id, name }) => [id, name])}
-        editable={editable}
-        onChoose={(projectId) => {
-          controller.run(
-            new MoveActions(controller.context()).toProject(task, projectId),
-            "Moved task",
-          );
-        }}
-      />
-      {sections.length === 0 ? null : (
-        <Choice
-          find="Find a Section"
-          field="section"
-          name="Section"
-          value={task.sectionId ?? ""}
-          options={[
-            ["", "No Section"],
-            ...sections.map(({ id, name }) => [id, name] as const),
-          ]}
-          editable={editable}
-          onChoose={(id) => {
-            controller.run(
-              new FieldActions(controller.context()).moveToSection(
-                task,
-                id === "" ? null : id,
-              ),
-              "Moved task",
-            );
-          }}
-        />
-      )}
+      <ProjectField {...props} />
+      <SectionField {...props} />
     </>
+  ) : (
+    <ParentField parent={parent} />
   );
 }
 
@@ -526,6 +545,36 @@ function AssigneeField(props: FieldProps): ReactElement | null {
       }}
     />
   );
+}
+
+/** What shows each field that has a key of its own. */
+const FIELDS: Readonly<
+  Record<KeyedField, (props: FieldProps) => ReactElement | null>
+> = {
+  project: ProjectField,
+  section: SectionField,
+  assignee: AssigneeField,
+  labels: LabelsField,
+  due: DateField,
+  deadline: DeadlineField,
+  reminders: RemindersField,
+};
+
+/** One field of a task, for a key that changes only that; nothing when the task does not have it. */
+export function TaskFieldAlone(
+  props: Omit<FieldProps, "editable"> & { readonly field: KeyedField },
+): ReactElement | null {
+  const { field, ...rest } = props;
+  const { task, state } = props;
+  const isPlace = field === "project" || field === "section";
+  if (
+    !new People(state).mayEdit(task.projectId) ||
+    (isPlace && task.parentId !== null)
+  ) {
+    return null;
+  }
+  const Field = FIELDS[field];
+  return <Field {...rest} editable />;
 }
 
 /** Every field of a task besides its title and description. */

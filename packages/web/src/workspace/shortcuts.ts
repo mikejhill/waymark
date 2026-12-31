@@ -20,6 +20,7 @@ export type ShortcutAction =
   | "fold"
   | "unfold"
   | "complete"
+  | "completeOn"
   | "focus"
   | "mark"
   | "moveUp"
@@ -73,7 +74,8 @@ export class Shortcuts {
       title: "Anywhere",
       shortcuts: [
         { keys: "Q", description: "Add a task" },
-        { keys: "Ctrl K", description: "Search or run a command" },
+        { keys: "/", description: "Search or run a command" },
+        { keys: "Ctrl K", description: "The same, also while typing" },
         { keys: "Ctrl Z", description: "Undo" },
         { keys: "?", description: "Show these shortcuts" },
         { keys: "M", description: "More for this list" },
@@ -89,7 +91,10 @@ export class Shortcuts {
           keys: "↑ / ↓",
           description: "Previous or next task, heading, or Add a task",
         },
-        { keys: "← / →", description: "Hide or show what is under it" },
+        {
+          keys: "← / →",
+          description: "Close it or go to its parent; open it or go into it",
+        },
         {
           keys: "Enter",
           description: "Edit its name, or type in Add a task",
@@ -104,6 +109,7 @@ export class Shortcuts {
       shortcuts: [
         { keys: "O", description: "Open the task, then go to its fields" },
         { keys: "E", description: "Complete" },
+        { keys: "Shift E", description: "Complete, as done earlier" },
         { keys: "F", description: "Focus on it today, or no longer" },
         { keys: "Shift Q", description: "Add a sub-task" },
         { keys: "X", description: "Select, for changing several" },
@@ -182,6 +188,7 @@ export class Shortcuts {
   static readonly #single: ReadonlyMap<string, ShortcutAction> = new Map([
     ["q", "addTask"],
     ["Q", "addSubTask"],
+    ["/", "palette"],
     ["ArrowDown", "next"],
     ["ArrowUp", "previous"],
     ["Enter", "edit"],
@@ -189,6 +196,7 @@ export class Shortcuts {
     ["ArrowLeft", "fold"],
     ["ArrowRight", "unfold"],
     ["e", "complete"],
+    ["E", "completeOn"],
     ["f", "focus"],
     ["x", "mark"],
     ["Delete", "delete"],

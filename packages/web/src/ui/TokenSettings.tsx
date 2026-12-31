@@ -205,7 +205,7 @@ export function TokenSettings(): ReactElement {
         <p className="hint">
           A token opens Waymark only, nothing else of Home Assistant. Programs
           need a port of their own: on the app’s Configuration page in Home
-          Assistant, under Network, enter 8443 and save.
+          Assistant, under Network, enter 29296 and save.
         </p>
       ) : null}
       <NewTokenForm onCreate={create} />

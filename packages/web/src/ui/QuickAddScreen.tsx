@@ -36,7 +36,7 @@ export function QuickAddScreen(props: {
   const status = useSyncStatus();
   const now = useNow();
   const toasts = useToasts();
-  const [drafts] = useState(() => Drafts.startedWith(asked));
+  const [drafts] = useState(() => Drafts.startedWith(user.id, asked));
   const [isClosed, setClosed] = useState(false);
   const { controller } = useMadeController({
     user,

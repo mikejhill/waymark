@@ -78,7 +78,7 @@ To run from source instead, see [contributing](CONTRIBUTING.md).
 | `Call mom tomorrow 6pm !1h`                 | Reminds you an hour before                  |
 | `Pack bags friday !thu 8pm`                 | Reminds you Thursday at 8 PM                |
 
-Press `?` in the app for every keyboard shortcut, and `Ctrl K` to search or run a query
+Press `?` in the app for every keyboard shortcut, and `/` to search or run a query
 such as `today & @home | overdue`.
 
 ## Documentation

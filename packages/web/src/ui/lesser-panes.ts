@@ -2,7 +2,7 @@
 
 import "./lesser-panes.css";
 
-export { AuthScreen } from "./AuthScreen.tsx";
+export { AuthScreen, JoinScreen } from "./AuthScreen.tsx";
 export { ChangesPane } from "./ChangesPane.tsx";
 export { CodeScreen } from "./CodeScreen.tsx";
 export { Comments } from "./Comments.tsx";
@@ -10,13 +10,16 @@ export { FeedSettings } from "./FeedSettings.tsx";
 export { ForgotScreen, ResetScreen } from "./ResetScreens.tsx";
 export { HelpPane } from "./HelpPane.tsx";
 export { HistoryPane } from "./HistoryPane.tsx";
-export { FromTemplate, ListItems } from "./ListMenu.tsx";
+export { FromTemplate } from "./ListMenu.tsx";
 export { ListText } from "./ListText.tsx";
 export { ManagePane } from "./ManagePane.tsx";
+export { NotificationsPane } from "./Notifications.tsx";
+export { MoreItems } from "./MoreItems.tsx";
 export { ProgressPane } from "./ProgressPane.tsx";
 export { RepeatField } from "./RepeatField.tsx";
 export { SettingsPane } from "./SettingsPane.tsx";
 export { Sharing } from "./Sharing.tsx";
+export { TeamFolders } from "./TeamFolders.tsx";
 export { TemplatesPane } from "./TemplatesPane.tsx";
 export { Markdown } from "./Markdown.tsx";
 export { TaskTable } from "./TaskTable.tsx";

@@ -1,7 +1,8 @@
 /** @file What a line to add starts as. */
 
 import type { PickedLine } from "../workspace/index.ts";
-import { Drafts, type UnfinishedLine } from "./drafts.ts";
+import { Drafts } from "./drafts.ts";
+import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** A line as it begins: words that say what the view gives, and what no words can say. */
 export type BegunLine = PickedLine;

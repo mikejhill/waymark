@@ -17,6 +17,7 @@ import {
   ViewResolver,
   type ViewRef,
 } from "../workspace/index.ts";
+import { useBackToClose } from "./BackCloses.tsx";
 import { Connection } from "./Connection.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
 import { Logo } from "./Logo.tsx";
@@ -259,6 +260,9 @@ function useUnfolded(): [boolean, (open: boolean) => void] {
 /** The sidebar; on a narrow screen a bar with a Menu button that unfolds it. */
 export function Sidebar(props: SidebarProps): ReactElement {
   const [open, setOpen] = useUnfolded();
+  useBackToClose(open, () => {
+    setOpen(false);
+  });
   const shown = new SidebarParts(props.state).shown();
   const drops = usePlaceDrops();
   const folding =
@@ -289,8 +293,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
           type="button"
           className="icon-button search"
           aria-label="Search"
-          title="Search (Ctrl K)"
-          aria-keyshortcuts="Control+K"
+          title="Search (/)"
+          aria-keyshortcuts="/ Control+K"
           onClick={folding(props.onSearch)}
         >
           <Icon name="search" />
@@ -299,8 +303,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
           type="button"
           className="icon-button add"
           aria-label="New Task"
-          title="New Task (N)"
-          aria-keyshortcuts="N"
+          title="New Task (Q)"
+          aria-keyshortcuts="Q"
           onClick={folding(props.onAdd)}
         >
           <Icon name="plus" />

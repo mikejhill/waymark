@@ -157,6 +157,45 @@ test("UX-144 Waymark opens inside Home Assistant without a sign-in of its own", 
   expect(workers).toEqual(["/"]);
 });
 
+test("UX-160 someone added by name finds their account when Home Assistant first brings them", async ({
+  page,
+  context,
+}) => {
+  const frame = await Home.open(page);
+  await Home.go(page, frame, "#/settings/people");
+  for (const name of ["Ottilie", "Wilhelmina"]) {
+    await frame.getByRole("button", { name: "Add Someone" }).click();
+    await frame.getByRole("textbox", { name: "Name" }).fill(name);
+    await page.keyboard.press("Enter");
+    await expect(
+      frame.getByRole("listitem").filter({ hasText: name }),
+    ).toContainText("Not here yet");
+  }
+  await frame
+    .getByRole("button", { name: "Set Home Assistant ID for Wilhelmina" })
+    .click();
+  await frame
+    .getByRole("textbox", { name: "Home Assistant ID of Wilhelmina" })
+    .fill("id-minna");
+  await page.keyboard.press("Enter");
+  await expect(frame.getByText("Wilhelmina is tied to")).toBeVisible();
+
+  for (const [person, name] of [
+    ["ottilie", "Ottilie"],
+    ["minna", "Wilhelmina"],
+  ] as const) {
+    await Home.be(context, person);
+    const theirs = await Home.open(page);
+    await expect(
+      theirs.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+    await Home.go(page, theirs, "#/settings/people");
+    await expect(
+      theirs.getByRole("listitem").filter({ hasText: name }),
+    ).not.toContainText("Not here yet");
+  }
+});
+
 test("UX-145 each Home Assistant user has tasks of their own, on one browser too", async ({
   page,
   context,
@@ -374,7 +413,7 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
   // What to run names the port and the certificate, and leaves the token out.
   const commands = frame.getByRole("textbox", { name: "Set Up an Agent" });
   await expect(commands).toHaveValue(
-    /trust add 127\.0\.0\.1:8443 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:8443\/api\/v1 auth login\n/,
+    /trust add 127\.0\.0\.1:29296 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:29296\/api\/v1 auth login\n/,
   );
   expect(await commands.inputValue()).not.toContain(token);
 

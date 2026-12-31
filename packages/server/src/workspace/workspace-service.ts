@@ -204,7 +204,9 @@ export class WorkspaceService {
     for (const { event, entityId, projectId } of entries) {
       if (event === "completed") {
         const day =
-          command.type === "complete" ? command.today : this.#today(state);
+          command.type === "complete"
+            ? (command.on ?? command.today)
+            : this.#today(state);
         this.#store.activity.insertCompletion(userId, day, entityId, projectId);
       } else if (event === "reopened") {
         this.#store.activity.deleteLastCompletion(entityId);

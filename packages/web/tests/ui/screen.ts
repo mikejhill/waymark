@@ -60,6 +60,9 @@ export class Screen {
       },
       workOn: (work) => {
         this.work = work;
+        if (work?.kind === "field") {
+          this.draw();
+        }
       },
       notify: (message) => {
         this.said.push(message);
@@ -223,6 +226,12 @@ export class Screen {
         <ul>${this.stops.map((stop) => Screen.#htmlOf(stop)).join("")}</ul>
       </main>
       ${
+        this.work?.kind === "field" && this.work.field === "due"
+          ? `<div class="row-field"><div class="menu" data-field="due"><button aria-expanded="true"></button>
+          <div class="menu-card"><button data-name="first choice"></button></div></div></div>`
+          : ""
+      }
+      ${
         task === undefined
           ? ""
           : `<aside class="panel" data-open-task="${task.id}">
@@ -230,7 +239,7 @@ export class Screen {
         <textarea data-field="title" data-name="title"></textarea>
         <div data-field="due"><button data-name="due" aria-expanded="false"></button>
           <div class="menu-card"><button data-name="first choice"></button></div></div>
-        <form class="panel-line"><input data-name="line"></form>
+        <form class="panel-line"><textarea class="capture-input" data-name="line"></textarea></form>
       </aside>`
       }`;
   }
@@ -244,8 +253,8 @@ export class Screen {
     }
     if (stop.kind === "add") {
       return `<li data-add-stop="${stop.key}" data-name="add" tabindex="-1">
-        <div class="add-line"><form class="capture"><div class="capture-field">
-        <input class="capture-input" data-name="new task"></div></form></div></li>`;
+        <div class="add-line"><form class="capture"><div class="capture-field"><div class="capture-text">
+        <textarea class="capture-input" data-name="new task"></textarea></div></div></form></div></li>`;
     }
     const { key, title } = stop.group;
     return `<li data-heading-stop="${key}" data-name="${title ?? ""}" tabindex="-1">

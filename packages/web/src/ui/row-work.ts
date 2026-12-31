@@ -3,7 +3,12 @@
 import type { Task } from "@waymark/core";
 import { flushSync } from "react-dom";
 
-import { FoldActions, People, ViewContents } from "../workspace/index.ts";
+import {
+  FoldActions,
+  People,
+  ViewContents,
+  type KeyedField,
+} from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
 import { Reach } from "./reach.ts";
 
@@ -72,6 +77,32 @@ export class RowTyping {
     document
       .querySelector<HTMLElement>(".view .new-sub-task .capture-input")
       ?.focus();
+  }
+
+  /**
+   * Pick one field of a task beside its row, without opening the task.
+   * @returns Whether that can be done here: not where the task has no row, nor in its own details.
+   */
+  static pickField(
+    controller: Controller,
+    task: Task,
+    field: KeyedField,
+    near: string | null,
+  ): boolean {
+    const group = RowTyping.#groupOf(task.id, near);
+    if (group === null) {
+      return false;
+    }
+    flushSync(() => {
+      controller.workOn({ kind: "field", taskId: task.id, group, field });
+    });
+    if (!Reach.field(".row-field", field)) {
+      controller.workOn(null);
+      controller.notify(
+        Reach.whyAbsent(controller.context().state, task, field),
+      );
+    }
+    return true;
   }
 
   /** Give the keys back to the row of a sub-task in the open task. */

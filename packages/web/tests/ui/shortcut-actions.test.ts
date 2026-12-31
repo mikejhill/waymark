@@ -284,6 +284,23 @@ describe("shortcuts on a task", () => {
     expect(screen.titles).toStrictEqual(["One", "Two"]);
   });
 
+  it("go to what a task is under, and into it", () => {
+    const screen = Screen.inbox(["One /Jibs", "Two /Jibs"], ["Jibs"]);
+    Keys.on(screen.select("Two"), "indent");
+    Keys.on(screen, "fold");
+    expect(screen.selected).toBe("One");
+    Keys.on(screen, "unfold");
+    expect(screen.selected).toBe("Two");
+    expect(screen.titles).toStrictEqual(["One", "Two"]);
+    // Out of a task that hides its own, and then to the heading.
+    Keys.on(screen, "fold", "fold");
+    expect(screen.titles).toStrictEqual(["One"]);
+    Keys.on(screen, "fold");
+    expect([screen.selected, screen.focused]).toStrictEqual([null, "Jibs"]);
+    Keys.on(screen, "unfold");
+    expect(screen.selected).toBe("One");
+  });
+
   it("leave one without sub-tasks as it is", () => {
     const screen = Keys.on(Screen.inbox(["One"]).select("One"), "fold");
     expect(screen.said).toStrictEqual([]);
@@ -384,6 +401,12 @@ describe("shortcuts on a task", () => {
   it("go into the choices of a field", () => {
     const screen = Screen.inbox(["One"]).select("One");
     expect(Keys.on(screen, "due").focused).toBe("first choice");
+    expect(screen.openId).toBeNull();
+    // Once the task is open, its details have the field.
+    screen.controller.workOn(null);
+    screen.controller.openTask(screen.ws.task("One").id);
+    expect(Keys.on(screen, "due").focused).toBe("first choice");
+    expect(screen.work).toBeNull();
   });
 
   it("say why a field is not there", () => {

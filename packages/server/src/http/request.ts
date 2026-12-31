@@ -86,6 +86,13 @@ export class Requests {
     return value;
   }
 
+  /** Read one string field that can be left out, which gives null. */
+  static optionalField(body: unknown, name: string): string | null {
+    return Requests.#field(body, name) === undefined
+      ? null
+      : Requests.stringField(body, name);
+  }
+
   /** Read a list of strings from a request body. */
   static listField(body: unknown, name: string): string[] {
     const value = Requests.#field(body, name);

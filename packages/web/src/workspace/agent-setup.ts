@@ -14,7 +14,7 @@ export interface ApiPlace {
 export class AgentSetup {
   static readonly #apiPath = "/api/v1";
   /** What the Home Assistant app calls its API port, and Home Assistant's usual name at home. */
-  static readonly #homePort = 8443;
+  static readonly #homePort = 29296;
   static readonly #homeName = "homeassistant.local";
   /** Names that lead to Home Assistant at home, rather than through a way in from outside. */
   static readonly #atHome =

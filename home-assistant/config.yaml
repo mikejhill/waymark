@@ -1,6 +1,6 @@
 # The Home Assistant app: Waymark's own image, reached only through Home Assistant's login.
 name: Waymark
-version: "1.19.0" # x-release-please-version
+version: "1.20.0" # x-release-please-version
 slug: waymark
 description: Task manager that captures anything in one line and finds it with one query
 url: https://github.com/mikejhill/waymark/blob/main/docs/home-assistant.md
@@ -13,7 +13,7 @@ ingress_port: 8099
 ingress_stream: true
 # The API, for programs with a token. Closed until a person gives it a port.
 ports:
-  8443/tcp: null
+  29296/tcp: null
 panel_icon: mdi:sign-direction
 panel_title: Waymark
 # Each person has tasks of their own, so it is not for administrators alone.

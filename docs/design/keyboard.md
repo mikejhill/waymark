@@ -7,11 +7,13 @@ not only because a letter is free. `?` in the app lists every key, and
 ## Rules
 
 1. **One key per action.** In a given place an action has one key. There are no second ways, such
-   as letters that do what the arrows do.
+   as letters that do what the arrows do. Search is the exception: `/` is a letter while something
+   is typed, so `Ctrl K` works there.
 2. **One key, one meaning.** A key does the same kind of thing wherever it works. Enter always
    changes the name of what is highlighted, or opens a field.
 3. **The highlight decides.** Keys act on the highlighted item, whether the arrows or the pointer
-   put it there. Where tasks are selected with `X`, a key that changes tasks is for those; Enter
+   put it there. A new task is the exception: it goes with the highlight only where the arrows put
+   it, because the pointer is often somewhere by chance. The pointer's highlight is fainter. Where tasks are selected with `X`, a key that changes tasks is for those; Enter
    and `O` are always for the highlighted one.
 4. **Nothing needs a key.** Whatever a key does, a pointer and a finger can do too.
 5. **The browser keeps its keys.** Alt with an arrow stays Back and Forward.
@@ -25,8 +27,10 @@ flowchart LR
   A[Page] -->|Up, Down, or the pointer| B[Highlighted item]
   B -->|Enter| C[Its name is edited in place]
   B -->|O| D[Task open beside the list]
+  B -->|A field's key| G[That field is edited beside the row]
   D -->|O| E[Its fields] -->|Enter| F[A field is edited]
   C -->|Esc| B
+  G -->|Esc| B
   F -->|Esc| E
   E -->|Esc| B
   D -->|Esc| B
@@ -40,27 +44,30 @@ highlight.
 
 Up and Down stop at headings, tasks, and every "Add a task" line, in the order they are seen.
 
-| To                         | Task            | Section      | Project heading  | "Add a task" |
-| -------------------------- | --------------- | ------------ | ---------------- | ------------ |
-| Change it                  | Enter           | Enter        | Enter goes there | Enter types  |
-| Open the details           | O               |              |                  |              |
-| Hide or show what is in it | Left, Right     | Left, Right  | Left, Right      |              |
-| Move it                    | Ctrl Up/Down    | Ctrl Up/Down |                  |              |
-| Nest it, or lift it out    | Ctrl Right/Left |              |                  |              |
-| Complete it                | E               |              |                  |              |
-| Add a sub-task             | Shift Q         |              |                  |              |
-| Select it                  | X               |              |                  |              |
-| Delete it                  | Delete          | Delete       |                  |              |
-| Open its menu              | `.`             | `.`          | `.`              |              |
+| To                                         | Task            | Section      | Project heading  | "Add a task" |
+| ------------------------------------------ | --------------- | ------------ | ---------------- | ------------ |
+| Change it                                  | Enter           | Enter        | Enter goes there | Enter types  |
+| Open the details                           | O               |              |                  |              |
+| Hide what is in it, or go to what it is in | Left            | Left         | Left             |              |
+| Show what is in it, or go into it          | Right           | Right        | Right            |              |
+| Move it                                    | Ctrl Up/Down    | Ctrl Up/Down |                  |              |
+| Nest it, or lift it out                    | Ctrl Right/Left |              |                  |              |
+| Complete it                                | E               |              |                  |              |
+| Complete it, done earlier                  | Shift E         |              |                  |              |
+| Add a sub-task                             | Shift Q         |              |                  |              |
+| Select it                                  | X               |              |                  |              |
+| Delete it                                  | Delete          | Delete       |                  |              |
+| Open its menu                              | `.`             | `.`          | `.`              |              |
 
-A field of a task has the first letter of its name: `P` project, `S` section, `A` assignee, `L`
+A field of a task has the first letter of its name, and is edited beside the row unless the task is
+open: `P` project, `S` section, `A` assignee, `L`
 labels, `D` date, `Shift D` deadline, and `R` reminders. `1` to `4` set the priority, `F` puts the
 task in the focus of today or takes it out, and `T` edits the whole task as text.
 
 ## Where a New Task Goes
 
-`Q` opens quick add with what the highlighted item says: its project, section, day, or label.
-With nothing highlighted the page says it, and a page with no project of its own means the Inbox.
+`Q` opens quick add with what the item the arrow keys are at says: its project, section, day, or label.
+With nothing highlighted, or only by the pointer, the page says it, and a page with no project of its own means the Inbox.
 The Add Task button in the sidebar always takes the page.
 
 ## On the Manage Page

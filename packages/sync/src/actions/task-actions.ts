@@ -45,16 +45,25 @@ export class TaskActions {
         { id: this.#context.newId(), type: "uncomplete", at, taskId: task.id },
       ];
     }
+    return this.complete(task);
+  }
+
+  /**
+   * Commands completing an open task; `on` is the day it was done, when that was before today. A
+   * repeating task then goes on from that day.
+   */
+  complete(task: Task, on?: string): Command[] {
+    const { state, now, newId } = this.#context;
+    const today = Dates.format(new ReadingContexts(state).localDate(now));
     const occurrence = Commands.occurrenceOf(task);
     return [
       {
-        id: this.#context.newId(),
+        id: newId(),
         type: "complete",
-        at,
+        at: now.toISOString(),
         taskId: task.id,
-        today: Dates.format(
-          new ReadingContexts(this.#context.state).localDate(this.#context.now),
-        ),
+        today,
+        ...(on === undefined || on === today ? {} : { on }),
         ...(occurrence === null ? {} : { occurrence }),
       },
     ];

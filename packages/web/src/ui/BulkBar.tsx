@@ -12,6 +12,7 @@ import {
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.ts";
+import { CompleteOn } from "./CompleteOn.tsx";
 import { useController } from "./Controller.tsx";
 import { DatePicker } from "./DatePicker.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
@@ -140,6 +141,21 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             apply((context) => new BulkActions(context).complete(marked));
           }}
         />
+        {BulkActions.mayComplete(marked) ? (
+          <Menu
+            {...menu}
+            icon="done"
+            label="Done Earlier"
+            title="Done Earlier"
+            tip="Complete them as of an earlier day, from which those that repeat go on. Key: Shift E"
+            name="done-earlier"
+            wide
+          >
+            {(close) => (
+              <CompleteOn tasks={marked} close={close} onDone={props.onClear} />
+            )}
+          </Menu>
+        ) : null}
         <Action
           icon="target"
           label="Focus"

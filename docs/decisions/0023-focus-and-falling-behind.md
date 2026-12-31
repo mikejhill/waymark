@@ -20,7 +20,7 @@ task another day by hand, and nothing said what to do first.
   it expires by itself, works in shared projects without showing there, and adds nothing to the
   task or its history. A completed occurrence of a repeating task leaves it.
 - **Late tasks move only when asked.** Reschedule moves all at once and leaves those whose deadline
-  or repeat ends first, and what is in focus: that is for today. Review goes through them one by one.
+  or repeat ends first, and what is in focus: that is for today. "One by One" goes through them in turn.
 - **Skipping is not completing.** A repeating task can go on to its next date. If it was missed, that
   is the first date from today on.
 
