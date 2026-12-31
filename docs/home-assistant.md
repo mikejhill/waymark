@@ -103,7 +103,8 @@ Email works, too: fill in a mail server on the app's **Configuration** page.
 ## Scripts and Agents
 
 Programs cannot sign in to Home Assistant, so the API has a port of its own, which is closed until
-you open it. It serves nothing but the [API](api.md), over HTTPS, and only to whoever has a token:
+you open it. It serves nothing but the [API](api.md), over HTTPS. Whoever has no token gets only its
+description there, which is public anyway:
 
 1. In Home Assistant, open **Settings**, then **Apps**, then **Waymark**, then **Configuration**.
    Under **Network**, enter `8443` (or another free port), save, and let the app restart.

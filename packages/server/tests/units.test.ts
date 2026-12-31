@@ -91,9 +91,16 @@ describe("configuration", () => {
     });
   });
 
-  it("reads a port for the API alone, beside plain HTTP only", () => {
+  it("reads a port for the API alone, inside Home Assistant only", () => {
     const read = (env: Record<string, string>): ServerConfig["api"] =>
-      ConfigReader.read({ WAYMARK_PLAIN_HTTP: "true", ...env }, "/srv").api;
+      ConfigReader.read(
+        {
+          WAYMARK_PLAIN_HTTP: "true",
+          WAYMARK_HOME_ASSISTANT: "172.30.32.2",
+          ...env,
+        },
+        "/srv",
+      ).api;
     expect(read({ WAYMARK_API_PORT: "" })).toBeNull();
     expect(
       read({ WAYMARK_API_PORT: "8443", WAYMARK_TLS_NAMES: "ha.local" }),
@@ -110,8 +117,8 @@ describe("configuration", () => {
       "WAYMARK_API_PORT must be a port number",
     );
     expect(() =>
-      read({ WAYMARK_API_PORT: "8444", WAYMARK_PLAIN_HTTP: "false" }),
-    ).toThrow("WAYMARK_PLAIN_HTTP");
+      read({ WAYMARK_API_PORT: "8444", WAYMARK_HOME_ASSISTANT: "" }),
+    ).toThrow("needs WAYMARK_HOME_ASSISTANT");
   });
 
   it("keeps port 8080 for plain HTTP", () => {

@@ -38,6 +38,8 @@ export class TokenRoutes {
 
     this.#app.post(TOKENS_PATH, async (context) => {
       const body = await Requests.jsonBody(context);
+      // Before the token is made, which nobody would see if this failed after it.
+      const fingerprint = this.#fingerprint();
       const secret = new Noting(this.#auth).noted(context, "tokenMade", () =>
         this.#tokens.create(
           context.get("user").id,
@@ -46,7 +48,7 @@ export class TokenRoutes {
           TokenRoutes.#daysField(body),
         ),
       );
-      return context.json({ secret, fingerprint: this.#fingerprint() });
+      return context.json({ secret, fingerprint });
     });
 
     this.#app.post(`${TOKENS_PATH}/revoke`, async (context) => {

@@ -36,7 +36,7 @@ export interface InboundSettings {
   readonly allowPlain: boolean;
 }
 
-/** A port of its own for the API, where the main one is not for other programs. */
+/** A port of its own for the API, as only Home Assistant's proxy gets to the main one. */
 export interface ApiPortSettings {
   readonly port: number;
   readonly tls: TlsSettings;
@@ -57,7 +57,7 @@ export interface ServerConfig {
   readonly behindProxy: boolean;
   /** Set when Home Assistant signs people in: the only address requests may come from. */
   readonly homeAssistantProxy: string | null;
-  /** Where to serve the API alone, over HTTPS, or null when it is only where the rest is. */
+  /** Where to serve the API alone inside Home Assistant, or null when it is only where the rest is. */
   readonly api: ApiPortSettings | null;
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
@@ -123,7 +123,7 @@ export class ConfigReader {
         env["WAYMARK_HOME_ASSISTANT"],
         tls,
       ),
-      api: ConfigReader.#readApi(env, dataDir, { port, tls }),
+      api: ConfigReader.#readApi(env, dataDir, port),
       publicUrl: ConfigReader.#readUrl(
         "WAYMARK_PUBLIC_URL",
         env["WAYMARK_PUBLIC_URL"],
@@ -173,19 +173,19 @@ export class ConfigReader {
   static #readApi(
     env: Readonly<Record<string, string | undefined>>,
     dataDir: string,
-    main: Pick<ServerConfig, "port" | "tls">,
+    mainPort: number,
   ): ApiPortSettings | null {
     const value = env["WAYMARK_API_PORT"];
     if (value === undefined || value === "") {
       return null;
     }
-    if (main.tls !== null) {
+    if ((env["WAYMARK_HOME_ASSISTANT"] ?? "") === "") {
       throw new ConfigError(
-        "WAYMARK_API_PORT is for a server with WAYMARK_PLAIN_HTTP; otherwise the API is at WAYMARK_PORT",
+        "WAYMARK_API_PORT needs WAYMARK_HOME_ASSISTANT; without it, the API is at WAYMARK_PORT",
       );
     }
     const port = ConfigReader.#readPort("WAYMARK_API_PORT", value, 0);
-    if (port === main.port) {
+    if (port === mainPort) {
       throw new ConfigError(
         "WAYMARK_API_PORT must be another port than WAYMARK_PORT",
       );

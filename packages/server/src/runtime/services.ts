@@ -165,9 +165,9 @@ export class Services {
   /** The fingerprint of the certificate Waymark made for the API, or null when it made none. */
   #apiFingerprint(): string | null {
     const tls = this.#config.api?.tls ?? this.#config.tls;
-    return tls?.kind === "made"
-      ? TlsFiles.fingerprint(new TlsFiles(tls, this.#clock).load().cert)
-      : null;
+    return tls === null
+      ? null
+      : new TlsFiles(tls, this.#clock).madeFingerprint();
   }
 
   /** Push notifications, with an address that push services can reach someone at. */
