@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import type { Person } from "../sync/index.ts";
 import { TeamActions } from "../workspace/index.ts";
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
@@ -59,23 +60,25 @@ function PersonRow(props: {
           </span>
         ) : props.removable ? (
           <span className="person-confirm">
-            <button
-              type="button"
-              className="quiet small"
-              aria-label={`Make Password Link for ${person.name}`}
-              disabled={busy}
-              onClick={() => {
-                // Each link ends the one before, so two at once could show the wrong one.
-                setBusy(true);
-                confirmed(props.onReset)
-                  .catch(props.onError)
-                  .finally(() => {
-                    setBusy(false);
-                  });
-              }}
-            >
-              Make Password Link
-            </button>
+            {AppAddress.inHomeAssistant ? null : (
+              <button
+                type="button"
+                className="quiet small"
+                aria-label={`Make Password Link for ${person.name}`}
+                disabled={busy}
+                onClick={() => {
+                  // Each link ends the one before, so two at once could show the wrong one.
+                  setBusy(true);
+                  confirmed(props.onReset)
+                    .catch(props.onError)
+                    .finally(() => {
+                      setBusy(false);
+                    });
+                }}
+              >
+                Make Password Link
+              </button>
+            )}
             {person.twoStep === true ? (
               <EndButton
                 verb="Turn Off"
@@ -216,7 +219,12 @@ export function PeopleSettings(): ReactElement {
           hint={`Send this link to ${reset.name} alone: whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`}
         />
       )}
-      {user.owner ? (
+      {AppAddress.inHomeAssistant ? (
+        <p className="hint">
+          Everyone who can sign in to Home Assistant gets an account the first
+          time they open Waymark.
+        </p>
+      ) : user.owner ? (
         <>
           {form}
           <Invite

@@ -8,37 +8,56 @@ import type { NewSession } from "../auth/index.ts";
 /** Sets, reads, and clears the session cookie. */
 export class SessionCookies {
   readonly #secure: boolean;
+  readonly #pathOf: (context: Context) => string;
 
-  constructor(secure: boolean) {
+  /**
+   * Cookies for one server.
+   * @param secure - Whether browsers reach this server over HTTPS only.
+   * @param pathOf - The path Waymark is under, without a slash at the end; none, if left out.
+   */
+  constructor(
+    secure: boolean,
+    pathOf: (context: Context) => string = () => "",
+  ) {
     this.#secure = secure;
+    this.#pathOf = pathOf;
   }
 
   /** The token a browser sent, if any. */
   read(context: Context): string | undefined {
-    return getCookie(context, this.#name);
+    return getCookie(context, this.#nameFor(context));
   }
 
   /** Give a browser a session. */
   set(context: Context, session: NewSession): void {
-    setCookie(context, this.#name, session.token, {
+    setCookie(context, this.#nameFor(context), session.token, {
       httpOnly: true,
       sameSite: "Strict",
       secure: this.#secure,
-      path: "/",
+      path: `${this.#pathOf(context)}/`,
       expires: session.expiresAt,
     });
   }
 
   /** Take the session away from a browser. */
   clear(context: Context): void {
-    deleteCookie(context, this.#name, { path: "/", secure: this.#secure });
+    deleteCookie(context, this.#nameFor(context), {
+      path: `${this.#pathOf(context)}/`,
+      secure: this.#secure,
+    });
   }
 
   /**
    * The name of the session cookie. Browsers take a `__Host-` cookie only over HTTPS and only from this
    * host, and one from before HTTPS, which they would still send in the open, no longer signs in.
    */
-  get #name(): string {
-    return this.#secure ? "__Host-waymark_session" : "waymark_session";
+  #nameFor(context: Context): string {
+    if (!this.#secure) {
+      return "waymark_session";
+    }
+    // The stricter kind is for a whole host only, not for a path on it.
+    return this.#pathOf(context) === ""
+      ? "__Host-waymark_session"
+      : "__Secure-waymark_session";
   }
 }

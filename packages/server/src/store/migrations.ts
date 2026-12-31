@@ -190,6 +190,10 @@ export class Migrations {
      address TEXT NOT NULL
    );
    ALTER TABLE tokens ADD COLUMN expires_at TEXT;`,
+    `CREATE TABLE home_assistant_users (
+     home_assistant_id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
+   );`,
   ];
 
   readonly #db: DatabaseSync;

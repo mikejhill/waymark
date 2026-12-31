@@ -3,6 +3,7 @@
 import "./lesser-panes.css";
 
 export { ChangesPane } from "./ChangesPane.tsx";
+export { CodeScreen } from "./CodeScreen.tsx";
 export { Comments } from "./Comments.tsx";
 export { FeedSettings } from "./FeedSettings.tsx";
 export { ForgotScreen, ResetScreen } from "./ResetScreens.tsx";

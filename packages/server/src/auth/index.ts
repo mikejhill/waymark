@@ -2,6 +2,7 @@
 
 export { AuthService } from "./auth-service.ts";
 export type { NewSession, SessionUser, SignedIn } from "./signed-in.ts";
+export type { HomeAssistantUser } from "./home-assistant-accounts.ts";
 export { HostReset } from "./host-command.ts";
 export { Attempts } from "./attempts.ts";
 export { PasswordHasher, WorkQueue } from "./password.ts";

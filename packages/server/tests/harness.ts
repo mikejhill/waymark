@@ -141,6 +141,8 @@ interface HarnessOptions {
   readonly webDir?: string;
   readonly imapUrl?: string;
   readonly publicUrl?: string;
+  readonly homeAssistantProxy?: string;
+  readonly secureCookies?: boolean;
 }
 
 /** What a request carries besides its body. */
@@ -178,7 +180,13 @@ export class Harness {
   readonly clock: FakeClock;
   readonly logs: string[];
 
-  private constructor({ webDir, imapUrl, publicUrl }: HarnessOptions) {
+  private constructor({
+    webDir,
+    imapUrl,
+    publicUrl,
+    homeAssistantProxy,
+    secureCookies,
+  }: HarnessOptions) {
     this.clock = new FakeClock();
     this.store = new SqliteStore(":memory:");
     this.workspace = new WorkspaceService(this.store, this.clock);
@@ -312,9 +320,10 @@ export class Harness {
       sharing: this.sharing,
       logger,
       webDir: webDir ?? null,
-      secureCookies: false,
+      secureCookies: secureCookies ?? false,
       strictTransport: false,
       behindProxy: true,
+      homeAssistantProxy: homeAssistantProxy ?? null,
       version: "test",
     });
   }

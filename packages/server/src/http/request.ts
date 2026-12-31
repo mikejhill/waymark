@@ -38,7 +38,7 @@ export class Requests {
       address: Networks.plain(
         behindProxy && forwarded !== undefined
           ? forwarded
-          : Requests.#connectionOf(context),
+          : Requests.connectionOf(context),
       ),
       device: Devices.nameOf(context.req.header("user-agent")),
     };
@@ -102,9 +102,9 @@ export class Requests {
   }
 
   /** The address at the other end of the connection. */
-  static #connectionOf(context: Context): string {
+  static connectionOf(context: Context): string {
     try {
-      return getConnInfo(context).remote.address ?? "unknown";
+      return Networks.plain(getConnInfo(context).remote.address ?? "unknown");
     } catch {
       // Called without a connection, as tests do.
       return "unknown";

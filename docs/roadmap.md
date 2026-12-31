@@ -116,6 +116,7 @@ integration outside the tests.
   a record of what happened, and alerts.
 - Done: two-step sign-in with an authenticator app.
 - Done: password resets, and API tokens that end.
+- Done: running inside Home Assistant, with its sign-in.
 
 ## Phase 11: Assisted Capture (Future)
 

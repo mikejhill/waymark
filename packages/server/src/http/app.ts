@@ -33,6 +33,12 @@ import { FeedRoutes } from "./feed-routes.ts";
 import { FileRoutes } from "./file-routes.ts";
 import { Guards } from "./guards.ts";
 import { HistoryRoutes } from "./history-routes.ts";
+import {
+  HomeAssistantDoor,
+  HomeAssistantIdentity,
+  HomeAssistantProxy,
+} from "./home-assistant.ts";
+import { CookieIdentity, type Identity } from "./identity.ts";
 import { InboundRoutes } from "./inbound-routes.ts";
 import { MailRoutes } from "./mail-routes.ts";
 import {
@@ -88,6 +94,8 @@ export interface AppDependencies {
   readonly logger: Logger;
   readonly webDir: string | null;
   readonly secureCookies: boolean;
+  /** The only address requests may come from when Home Assistant signs people in, or null. */
+  readonly homeAssistantProxy: string | null;
   /** Tell browsers to use nothing but HTTPS for this host from now on. */
   readonly strictTransport: boolean;
   /** Whether requests come through a proxy that says where they are from. */
@@ -100,23 +108,43 @@ export class WaymarkApp {
   readonly #app: App;
   readonly #deps: AppDependencies;
   readonly #cookies: SessionCookies;
+  readonly #identity: Identity;
   readonly #guards: Guards;
 
   constructor(app: App, deps: AppDependencies) {
     this.#app = app;
     this.#deps = deps;
-    this.#cookies = new SessionCookies(deps.secureCookies);
-    this.#guards = new Guards(deps.auth, this.#cookies);
+    if (deps.homeAssistantProxy === null) {
+      this.#cookies = new SessionCookies(deps.secureCookies);
+      this.#identity = new CookieIdentity(deps.auth, this.#cookies);
+    } else {
+      this.#cookies = new SessionCookies(deps.secureCookies, (context) =>
+        HomeAssistantProxy.pathOf(context),
+      );
+      this.#identity = new HomeAssistantIdentity(deps.auth, this.#cookies);
+    }
+    this.#guards = new Guards(deps.auth, this.#identity);
   }
 
   /** Build the application. */
   static create(deps: AppDependencies): App {
     const app: App = new Hono<{ Variables: Variables }>();
-    new Defenses(app, deps.logger).add(deps.strictTransport);
+    const inHomeAssistant = deps.homeAssistantProxy !== null;
+    new Defenses(app, deps.logger).add({
+      strictTransport: deps.strictTransport,
+      isFramed: inHomeAssistant,
+    });
+    if (deps.homeAssistantProxy !== null) {
+      new HomeAssistantDoor(app, deps.homeAssistantProxy).add();
+    }
     app.route(API_PATH, PublicApi.create(deps.api, deps.tokens, deps.version));
     new WaymarkApp(app, deps).#addApi();
     if (deps.webDir !== null) {
-      new WebRoutes(app, deps.webDir).add();
+      new WebRoutes(app, deps.webDir).add(
+        inHomeAssistant
+          ? (context) => HomeAssistantProxy.pathOf(context)
+          : undefined,
+      );
     }
     return app;
   }
@@ -127,12 +155,19 @@ export class WaymarkApp {
       context.json({ status: "ok", version: this.#deps.version }),
     );
     this.#app.use("/api/*", async (context: AppContext, next) => {
-      context.set("place", Requests.placeOf(context, this.#deps.behindProxy));
+      const place = Requests.placeOf(context, this.#deps.behindProxy);
+      context.set(
+        "place",
+        this.#deps.homeAssistantProxy === null
+          ? place
+          : { ...place, address: HomeAssistantProxy.addressOf(context) },
+      );
       await next();
     });
     const sessions = new SessionRoutes(this.#app, {
       auth: this.#deps.auth,
       cookies: this.#cookies,
+      identity: this.#identity,
       logger: this.#deps.logger,
     });
     sessions.add();

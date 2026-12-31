@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import { Routes, type ViewRef } from "../workspace/index.ts";
 import { TaskEntries } from "./task-entries.ts";
 
@@ -95,7 +96,11 @@ export function useOpenFromNotification(open: (taskId: string) => void): void {
   useEffect(() => {
     // Drop the task from the address so a reload does not open it again.
     if (window.location.search !== "") {
-      window.history.replaceState(null, "", `/${window.location.hash}`);
+      window.history.replaceState(
+        null,
+        "",
+        AppAddress.of(`/${window.location.hash}`),
+      );
     }
     if (!("serviceWorker" in navigator)) {
       return;

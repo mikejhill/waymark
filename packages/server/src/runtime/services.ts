@@ -140,6 +140,7 @@ export class Services {
       webDir: this.#config.webDir,
       secureCookies: this.#config.secureCookies,
       behindProxy: this.#config.behindProxy,
+      homeAssistantProxy: this.#config.homeAssistantProxy,
       // Not with a certificate of its own making, which would bind every other site on the same host
       // to HTTPS; and behind a proxy, that is for the proxy to say.
       strictTransport: this.#config.tls?.kind === "files",

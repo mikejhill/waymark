@@ -3,9 +3,10 @@ name: Release
 # Every push to main updates one release pull request (version bump and
 # CHANGELOG from Conventional Commits). Merging it makes Release Please tag
 # vX.Y.Z as the release App and create a draft release. The App's tag push
-# starts a run on the tag, which builds the container image once from exactly
-# the tagged commit, starts it and checks it serves, pushes it to GitHub
-# Container Registry with a provenance attestation, and publishes the release.
+# starts a run on the tag, which builds the container image from exactly the
+# tagged commit, once for each kind of processor, starts it and checks it
+# serves, pushes it to GitHub Container Registry with a provenance attestation,
+# and publishes the release.
 # Main runs never build or publish.
 
 on:
@@ -68,15 +69,19 @@ jobs:
           { echo "tag=$tag"; echo "version=${tag#v}"; } >> "$GITHUB_OUTPUT"
 
   image:
-    name: Build, check, and push the container image
+    name: Build, check, and push the ${{ matrix.arch }} image
     needs: target
-    runs-on: ubuntu-latest
+    # Each kind of processor builds and tries its own image.
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write # push to ghcr.io
-      id-token: write # sign the provenance attestation
-      attestations: write # store the attestation
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       VERSION: ${{ needs.target.outputs.version }}
@@ -89,6 +94,10 @@ jobs:
         run: |
           got=$(jq -r .version packages/server/package.json)
           [ "$got" = "$VERSION" ] || { echo "::error::server version $got != $VERSION"; exit 1; }
+      - name: The Home Assistant app's version matches the tag
+        run: |
+          got=$(sed -nE 's/^version: "([^"]+)".*/\1/p' home-assistant/config.yaml)
+          [ "$got" = "$VERSION" ] || { echo "::error::app version $got != $VERSION"; exit 1; }
       - name: Build the image (no cache from other runs)
         run: docker build --no-cache --tag "$IMAGE:$VERSION" .
       - name: Start it and check it reports the release version
@@ -108,14 +117,41 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Push the version and latest tags
+      - name: Push it under a tag of its own
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker tag "$IMAGE:$VERSION" "$IMAGE:$VERSION-$ARCH"
+          docker push "$IMAGE:$VERSION-$ARCH"
+
+  publish:
+    name: Publish one image for every processor
+    needs: [target, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ needs.target.outputs.version }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Join the images as the version and latest tags
         id: push
         run: |
-          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
-          docker push "$IMAGE:$VERSION"
-          docker push "$IMAGE:latest"
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")
-          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools create \
+            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
@@ -124,7 +160,7 @@ jobs:
 
   github-release:
     name: Publish the release
-    needs: [target, image]
+    needs: [target, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

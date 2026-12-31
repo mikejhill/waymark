@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import {
   ServerError,
   SessionStart,
@@ -19,8 +20,7 @@ import {
   type UserMemory,
 } from "../sync/index.ts";
 import { AuthScreen } from "./AuthScreen.tsx";
-import { CodeScreen } from "./CodeScreen.tsx";
-import { ForgotScreen, ResetScreen } from "./LaterPanes.tsx";
+import { CodeScreen, ForgotScreen, ResetScreen } from "./LaterPanes.tsx";
 import { Recents } from "./recents.ts";
 import { SignedIn } from "./SignedIn.tsx";
 
@@ -86,7 +86,7 @@ class Entrance {
     }
     if (phase.kind === "join") {
       const session = await transport.signIn.join(phase.token, name, password);
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", AppAddress.of("/"));
       return session;
     }
     return transport.signIn.signIn(name, password);
@@ -112,7 +112,12 @@ export function App(props: AppProps): ReactElement {
       return;
     }
     finding.current = true;
-    const found = SessionStart.find(transport.signIn, memory).finally(() => {
+    const before = memory.read();
+    const found = SessionStart.find(
+      transport.signIn,
+      memory,
+      !AppAddress.inHomeAssistant,
+    ).finally(() => {
       finding.current = false;
     });
     found.then(
@@ -123,6 +128,18 @@ export function App(props: AppProps): ReactElement {
             // There is nothing to clear where the browser keeps nothing.
           });
           Recents.forget(null);
+        }
+        if (
+          AppAddress.inHomeAssistant &&
+          session.user !== null &&
+          before !== null &&
+          before.id !== session.user.id
+        ) {
+          // Nobody signs out of Waymark there, so what the last one left goes now.
+          storage.clear(before.id).catch(() => {
+            // There is nothing to clear where the browser keeps nothing.
+          });
+          Recents.forget(before.id);
         }
         setResetsByEmail(session.resetsByEmail);
         const token = Entrance.resetToken();
@@ -262,7 +279,7 @@ export function App(props: AppProps): ReactElement {
           token={phase.token}
           server={transport.signIn}
           onLeave={(notice) => {
-            window.history.replaceState(null, "", "/");
+            window.history.replaceState(null, "", AppAddress.of("/"));
             // Someone else may be signed in here, who goes on.
             done.current = notice;
             load();
@@ -281,12 +298,20 @@ export function App(props: AppProps): ReactElement {
     case "ready":
       return (
         <SignedIn
+          // Nothing on the screen of one person stays for the next.
+          key={phase.user.id}
           user={phase.user}
           transport={transport}
           storage={storage}
           onSignedOut={() => {
             memory.forget(phase.user);
-            setPhase({ kind: "signIn" });
+            if (AppAddress.inHomeAssistant) {
+              // Someone else signed in to Home Assistant, which is all there is to signing in.
+              setPhase({ kind: "loading" });
+              load();
+            } else {
+              setPhase({ kind: "signIn" });
+            }
           }}
         />
       );

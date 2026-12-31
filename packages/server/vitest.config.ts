@@ -19,6 +19,7 @@ export default defineConfig({
       exclude: [
         "src/main.ts",
         "src/health.ts",
+        "src/home-assistant.ts",
         "src/index.ts",
         "src/**/index.ts",
       ],

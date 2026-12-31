@@ -169,10 +169,15 @@ jobs:
         run: pnpm run test:load
 
   container:
-    name: Container image builds and serves
+    name: Container image builds and serves (${{ matrix.arch }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -198,6 +203,8 @@ jobs:
           curl --fail --silent --cacert waymark.crt https://localhost:8443/api/health
           curl --fail --silent --cacert waymark.crt https://localhost:8443/ | grep -q '<div id="root">'
           docker exec waymark node dist/health.js
+      - name: The Home Assistant app starts from it, and answers its proxy only
+        run: scripts/check-home-assistant.sh waymark:ci
       - name: Server log
         if: always()
         run: docker logs waymark || true

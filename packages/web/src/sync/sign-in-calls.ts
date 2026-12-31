@@ -28,13 +28,14 @@ export class SignInCalls implements SignInApi {
     return session;
   }
 
-  /** Whether the account of this tab is still the one that is signed in. */
-  async isSignedIn(): Promise<boolean> {
+  /** Whether this tab's account is still signed in, unless the server takes too long to say. */
+  async isSignedIn(patience: number): Promise<boolean> {
     // Not `session`, after which this tab would speak for whoever that says.
-    const { user } = await this.#client.request<SessionInfo>(
-      "GET",
-      "/api/session",
-    );
+    const { user } = await this.#client.fetch<SessionInfo>("/api/session", {
+      method: "GET",
+      headers: {},
+      signal: AbortSignal.timeout(patience),
+    });
     return user?.id === this.#client.userId;
   }
 

@@ -261,7 +261,7 @@ export default defineConfig(
     // Entry files: one statement starts one class
     files: [
       "**/src/main.ts",
-      "packages/server/src/{health,reset-password}.ts",
+      "packages/server/src/{health,home-assistant,reset-password}.ts",
       "**/scripts/**/*.{ts,mts}",
       "packages/web/{e2e/serve,src/service-worker/main}.ts",
     ],

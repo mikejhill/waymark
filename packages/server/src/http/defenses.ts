@@ -12,6 +12,14 @@ import type { Logger } from "../shared/logger.ts";
 import { FILES_PATH, IMPORT_PATH } from "./paths.ts";
 import type { App, Variables } from "./request.ts";
 
+/** What protection depends on where Waymark runs. */
+interface Protection {
+  /** Tell browsers to use nothing but HTTPS for this host. */
+  readonly strictTransport: boolean;
+  /** Let a page of the same host show Waymark inside it, as Home Assistant does. */
+  readonly isFramed: boolean;
+}
+
 /** Puts the same protection around every route. */
 export class Defenses {
   static readonly #clientHeader = "x-waymark-client";
@@ -25,9 +33,9 @@ export class Defenses {
     this.#logger = logger;
   }
 
-  /** Add everything; `strictTransport` tells browsers to use nothing but HTTPS for this host. */
-  add(strictTransport: boolean): void {
-    this.#addHeaders(strictTransport);
+  /** Add everything. */
+  add(protection: Protection): void {
+    this.#addHeaders(protection);
     this.#addLimits();
     this.#app.use("/api/*", async (context, next) => {
       // Browsers cannot send this header cross-site without a CORS preflight, which this server never allows.
@@ -49,7 +57,7 @@ export class Defenses {
   }
 
   /** Add the headers that say what a page may do, and what may be kept of an answer. */
-  #addHeaders(strictTransport: boolean): void {
+  #addHeaders({ strictTransport, isFramed }: Protection): void {
     this.#app.use(
       "*",
       secureHeaders({
@@ -60,7 +68,7 @@ export class Defenses {
           imgSrc: ["'self'", "data:"],
           styleSrc: ["'self'"],
           connectSrc: ["'self'"],
-          frameAncestors: ["'none'"],
+          frameAncestors: [isFramed ? "'self'" : "'none'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],

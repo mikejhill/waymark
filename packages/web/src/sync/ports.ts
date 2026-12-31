@@ -226,7 +226,7 @@ export interface SignInApi {
   /** Who is signed in, and whether the server needs setup. Gives up after `patience` milliseconds. */
   session(patience: number): Promise<SessionInfo>;
   /** Whether the account of this tab is still the one that is signed in. */
-  isSignedIn(): Promise<boolean>;
+  isSignedIn(patience: number): Promise<boolean>;
   /** Go on as someone who was signed in, without asking the server. */
   resume(user: SessionUser): void;
   /** Create the owner account. */

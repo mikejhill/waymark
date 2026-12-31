@@ -1,8 +1,17 @@
 /** @file The workspace of the signed-in user, with one sync engine for it. */
 
-import { useCallback, useEffect, useMemo, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 
 import { PushDevice } from "../push/index.ts";
+import { AppAddress } from "../shared/app-address.ts";
 import {
   Ids,
   SyncEngine,
@@ -17,6 +26,10 @@ import { EngineContext, useSyncStatus } from "./WorkspaceStore.tsx";
 
 /** How often to ask the server for changes made elsewhere. */
 const REFRESH_MS = 30_000;
+/** How long to wait before asking the server again who is signed in. */
+const ASK_AGAIN_MS = 5_000;
+/** How long the server may take to say so. */
+const PATIENCE_MS = 10_000;
 
 /** Keep an engine running, and have it sync when the window or the connection comes back. */
 function useRunning(engine: SyncEngine): void {
@@ -70,7 +83,16 @@ export function SignedIn(props: {
     [transport, engine, push],
   );
   const end = useMemo(
-    () => new SessionEnd({ userId: user.id, transport, storage, engine, push }),
+    () =>
+      new SessionEnd({
+        userId: user.id,
+        transport,
+        storage,
+        engine,
+        push,
+        askAgainMs: ASK_AGAIN_MS,
+        patienceMs: PATIENCE_MS,
+      }),
     [user.id, transport, storage, engine, push],
   );
 
@@ -82,24 +104,64 @@ export function SignedIn(props: {
     return problem;
   }, [end, onSignedOut]);
 
+  /** Someone else may be in front of the screen, so it shows nothing until that is known. */
+  const [isInDoubt, setInDoubt] = useState(false);
+  const asking = useRef(false);
   /** The server refused this device. */
   const refused = useCallback(() => {
-    void end.isOver().then((isOver) => {
-      if (isOver) {
-        onSignedOut();
-      }
-    });
+    if (asking.current) {
+      return;
+    }
+    asking.current = true;
+    setInDoubt(AppAddress.inHomeAssistant);
+    void end
+      .isOver()
+      .then((isOver) => {
+        if (isOver) {
+          onSignedOut();
+        } else {
+          setInDoubt(false);
+        }
+      })
+      .finally(() => {
+        asking.current = false;
+      });
   }, [end, onSignedOut]);
+
+  // The screens listen for keys on the window, hidden or not. A layout effect listens before them.
+  const inDoubt = useRef(false);
+  useLayoutEffect(() => {
+    inDoubt.current = isInDoubt;
+  }, [isInDoubt]);
+  useLayoutEffect(() => {
+    const holdBack = (event: KeyboardEvent): void => {
+      if (inDoubt.current) {
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("keydown", holdBack, true);
+    return () => {
+      window.removeEventListener("keydown", holdBack, true);
+    };
+  }, []);
 
   return (
     <EngineContext.Provider value={engine}>
       <SignedOutWatcher onRefused={refused} />
-      <WorkspaceScreen
-        user={user}
-        services={services}
-        data={services.data}
-        onSignOut={signOut}
-      />
+      {isInDoubt ? (
+        <p className="splash" role="status">
+          Asking Home Assistant who is signed in…
+        </p>
+      ) : null}
+      {/* Kept as it is, unfinished words included, for when it is still the same person. */}
+      <div className="workspace" hidden={isInDoubt}>
+        <WorkspaceScreen
+          user={user}
+          services={services}
+          data={services.data}
+          onSignOut={signOut}
+        />
+      </div>
     </EngineContext.Provider>
   );
 }

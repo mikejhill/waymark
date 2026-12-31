@@ -26,6 +26,7 @@ class Guesses {
   static readonly here = { address: "192.0.2.1", device: "Firefox on Linux" };
   /** Takes back what the update to 1.7 added to the database. */
   static readonly undoSecurity = `
+  DROP TABLE home_assistant_users;
   DROP INDEX sessions_by_id;
   DROP INDEX sessions_by_user;
   ALTER TABLE sessions DROP COLUMN id;
@@ -72,6 +73,7 @@ describe("configuration", () => {
     expect(ConfigReader.read({}, "/srv")).toStrictEqual({
       dataDir: path.resolve("/srv", "data"),
       host: "0.0.0.0",
+      homeAssistantProxy: null,
       port: 8443,
       webDir: null,
       tls: {

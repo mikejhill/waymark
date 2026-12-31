@@ -3,6 +3,7 @@
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import { Routes, Views, type SettingsSection } from "../workspace/index.ts";
 import { AppearanceSettings } from "./AppearanceSettings.tsx";
 import { DataSettings, type DataActions } from "./DataSettings.tsx";
@@ -43,7 +44,8 @@ function Content(props: SettingsPaneProps): ReactElement {
       return (
         <>
           <MailInSettings state={state} />
-          <TokenSettings />
+          {/* Other programs cannot sign in to Home Assistant, so a token would open nothing. */}
+          {AppAddress.inHomeAssistant ? null : <TokenSettings />}
           <WebhookSettings />
         </>
       );

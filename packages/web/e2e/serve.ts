@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { ImapSource } from "../../server/tests/imap-source.ts";
 import { SmtpSink } from "../../server/tests/smtp-sink.ts";
+import { FakeHomeAssistant } from "./home-assistant.ts";
 
 /** The server under test, with the mail servers it talks to. */
 class TestServer {
@@ -35,6 +36,9 @@ class TestServer {
       WAYMARK_IMAP_URL: await mailbox.listen(),
       WAYMARK_MAIL_IN: "tasks+*@example.com",
     });
+    if (env["WAYMARK_HOME_ASSISTANT"] !== undefined) {
+      new FakeHomeAssistant(Number(port)).listen(Number(port) + 2);
+    }
     await import("../../server/src/main.ts");
   }
 }

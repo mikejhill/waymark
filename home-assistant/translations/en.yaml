@@ -1,0 +1,13 @@
+configuration:
+  smtp_url:
+    name: Mail server for sending
+    description: Such as smtps://user:password@mail.example.com. For reminders by email.
+  mail_from:
+    name: Sender address
+    description: The address email comes from. Set it together with the server.
+  imap_url:
+    name: Mailbox for tasks
+    description: Such as imaps://user:password@mail.example.com. Mail there becomes tasks.
+  mail_in:
+    name: Address for tasks
+    description: With a star where its secret goes, such as tasks+*@example.com.

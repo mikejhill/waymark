@@ -9,6 +9,7 @@ import {
 import { AccountSettings, type WorkspaceState } from "@waymark/sync";
 import { useId, useMemo, useState, type ReactElement } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import {
   DateFormats,
   NotificationChanges,
@@ -285,9 +286,13 @@ export function GeneralSettings(props: {
         <span>Account</span>
         <p className="sign-out">
           Signed in as {user.name}
-          <button type="button" className="small" onClick={props.onSignOut}>
-            Sign Out
-          </button>
+          {AppAddress.inHomeAssistant ? (
+            " through Home Assistant"
+          ) : (
+            <button type="button" className="small" onClick={props.onSignOut}>
+              Sign Out
+            </button>
+          )}
         </p>
       </div>
       <p className="hint">Waymark {import.meta.env.APP_VERSION}</p>

@@ -110,6 +110,14 @@ describe("opening Waymark", () => {
     expect(server.resumed).toStrictEqual(Sessions.sam);
   });
 
+  it("needs the server where someone else may be signed in by now", async () => {
+    const server = new Server(null);
+    await expect(
+      SessionStart.find(server, Sessions.memoryOf(Sessions.sam), false),
+    ).rejects.toBeInstanceOf(OfflineError);
+    expect(server.resumed).toBeNull();
+  });
+
   it("needs the server once the session would have ended", async () => {
     const memory = Sessions.memoryOf(
       Sessions.sam,

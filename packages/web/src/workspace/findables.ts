@@ -3,6 +3,7 @@
 import type { Priority } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
+import { AppAddress } from "../shared/app-address.ts";
 import { ManagedPlaces } from "./manage.ts";
 import { Places } from "./places.ts";
 import { Routes } from "./routes.ts";
@@ -232,7 +233,7 @@ export class Findables {
       adding("New Filter", "filters"),
       adding("New Label", "labels"),
       command("team", "New Team"),
-      command("signout", "Sign Out"),
+      ...(AppAddress.inHomeAssistant ? [] : [command("signout", "Sign Out")]),
     ];
   }
 }

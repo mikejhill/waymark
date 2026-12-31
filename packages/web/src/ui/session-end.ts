@@ -1,6 +1,7 @@
 /** @file The end of a session: signing out, or finding that the server signed this device out. */
 
 import type { PushDevice } from "../push/index.ts";
+import { AppAddress } from "../shared/app-address.ts";
 import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
 import { Recents } from "./recents.ts";
 
@@ -11,6 +12,10 @@ interface SessionEndDependencies {
   readonly storage: SnapshotStorage;
   readonly engine: SyncEngine;
   readonly push: PushDevice;
+  /** How long to wait before asking again whose session it is. */
+  readonly askAgainMs: number;
+  /** How long the server may take to answer. */
+  readonly patienceMs: number;
 }
 
 /** Ends a session, and leaves nothing of it on the device. */
@@ -19,15 +24,6 @@ export class SessionEnd {
 
   constructor(dependencies: SessionEndDependencies) {
     this.#dependencies = dependencies;
-  }
-
-  /** Whether the server still knows the session; out of reach, the next sync finds out. */
-  static async #isSignedIn(transport: Transport): Promise<boolean> {
-    try {
-      return await transport.signIn.isSignedIn();
-    } catch {
-      return true;
-    }
   }
 
   /** Sign out; resolves to why not, or null when signed out. */
@@ -55,14 +51,32 @@ export class SessionEnd {
   }
 
   /**
-   * After the server refused this device, find out whether it is signed out, and then keep nothing.
+   * After the server refused this device, ask until it is known whether it is signed out, and then
+   * keep nothing.
    * @returns Whether it is.
    */
   async isOver(): Promise<boolean> {
-    const { engine, transport } = this.#dependencies;
-    if (await SessionEnd.#isSignedIn(transport)) {
-      // Another tab got a new session while a request with the old one was on its way.
-      await engine.sync();
+    const { engine, askAgainMs } = this.#dependencies;
+    while (!engine.stopped) {
+      const wasAccepted = this.#accepted();
+      const isSignedIn = await this.#isSignedIn();
+      // Another tab may have signed in again while an older "no" was on its way.
+      const isOutdated = !wasAccepted && this.#accepted();
+      if (isSignedIn === false && !isOutdated) {
+        return this.#endHere();
+      }
+      if (isSignedIn === true && (await this.#syncs())) {
+        return false;
+      }
+      await SessionEnd.#wait(askAgainMs);
+    }
+    return false;
+  }
+
+  /** Keep nothing, unless the screen is gone: the device may be someone else's by now. */
+  async #endHere(): Promise<boolean> {
+    const { engine } = this.#dependencies;
+    if (engine.stopped) {
       return false;
     }
     engine.stop();
@@ -71,12 +85,47 @@ export class SessionEnd {
     return true;
   }
 
+  /** Whether the server took this account's last sync. */
+  #accepted(): boolean {
+    const { state } = this.#dependencies.engine.status;
+    return state === "synced" || state === "queued";
+  }
+
+  /** Whether the server still knows the session, or null when it does not say. */
+  async #isSignedIn(): Promise<boolean | null> {
+    try {
+      return await this.#dependencies.transport.signIn.isSignedIn(
+        this.#dependencies.patienceMs,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Whether the server takes this account's requests again: another tab may have got a new session
+   * while a request with the old one was on its way, or someone else may have come just now.
+   */
+  async #syncs(): Promise<boolean> {
+    const { engine, patienceMs } = this.#dependencies;
+    // One that hangs says nothing yet, so it does not count.
+    await Promise.race([engine.sync(), SessionEnd.#wait(patienceMs)]);
+    return this.#accepted();
+  }
+
+  /** Let some time pass. */
+  static async #wait(ms: number): Promise<void> {
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  }
+
   /** Clear what the device keeps for the user. */
   async #forget(): Promise<void> {
     const { storage, userId } = this.#dependencies;
     await Promise.allSettled([storage.clear(userId)]);
     Recents.forget(userId);
     // The address can say what was searched for.
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", AppAddress.of("/"));
   }
 }
