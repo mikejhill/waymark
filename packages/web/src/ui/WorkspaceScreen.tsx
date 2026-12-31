@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { FullPage } from "../shared/full-page.ts";
+import { QuickAddAddress } from "../shared/quick-add-address.ts";
 import type { SessionUser } from "../sync/index.ts";
 import {
   AddPlaces,
@@ -107,6 +108,31 @@ function useHomeView(state: WorkspaceState): void {
   }, [state]);
 }
 
+/** What is open over the page: quick add at first, when the address asks for it. */
+function useOverlay(
+  state: WorkspaceState,
+  userId: string,
+): {
+  readonly drafts: Drafts;
+  readonly overlay: Overlay;
+  readonly setOverlay: (overlay: Overlay) => void;
+} {
+  // Read once, as the address is tidied right after.
+  const [asked] = useState(() => QuickAddAddress.read(window.location.search));
+  const [drafts] = useState(() => Drafts.startedWith(userId, asked));
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  // Quick add needs the Inbox. Only then does the page have its address, which goes under what is open.
+  const isReady = state.project.size > 0;
+  const isOwed = useRef(asked !== null);
+  useEffect(() => {
+    if (isReady && isOwed.current) {
+      isOwed.current = false;
+      setOverlay("add");
+    }
+  }, [isReady]);
+  return { drafts, overlay, setOverlay };
+}
+
 /** The signed-in screen. */
 export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const engine = useEngine();
@@ -154,7 +180,8 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [pointing, clearMarks],
   );
   const [viewRef, navigate] = useViewRef(leaveView);
-  const [drafts] = useState(() => new Drafts(user.id));
+  useHomeView(state);
+  const { drafts, overlay, setOverlay } = useOverlay(state, user.id);
   const opened = useOpenTask(pointing, drafts, setSelectedId);
   const { openId, open: openDetails, setAsText } = opened;
   const open = useCallback(
@@ -169,11 +196,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     },
     [openDetails],
   );
-  const [overlay, setOverlay] = useState<Overlay>(null);
   // Where the keys were when it was opened, as it takes the focus.
   const [spot, setSpot] = useState<AddSpot>({});
   const toasts = useToasts();
-  useHomeView(state);
 
   const { leaving, leave, stop } = useLeaving();
   const shown = useShownTasks(viewRef, state, leaving, now);
@@ -223,11 +248,11 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         setOverlay("keys");
       },
     }),
-    [undo],
+    [undo, setOverlay],
   );
   const closeOverlay = useCallback(() => {
     setOverlay(null);
-  }, []);
+  }, [setOverlay]);
   const shortcuts = useShortcutActions(
     {
       pointing,

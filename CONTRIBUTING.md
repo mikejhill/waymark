@@ -29,6 +29,7 @@ pnpm --filter @waymark/web dev
 | `packages/sync`   | The command protocol shared by server and clients: schemas, apply, validation, undo.       |
 | `packages/server` | Node service: SQLite store, accounts and sessions, the HTTP API, static web serving.       |
 | `packages/web`    | React app: local-first sync engine, views, capture line, keyboard map.                     |
+| `android`         | The [Android app](android/README.md), a Gradle build of its own around the web app.        |
 
 dependency-cruiser enforces the direction: `core` depends on nothing, `sync` on `core`,
 and `server` and `web` on both.
@@ -39,6 +40,7 @@ and `server` and `web` on both.
 - The pull request title is the commit message: use
   [Conventional Commits](https://www.conventionalcommits.org/) with a lowercase subject,
   for example `feat: add saved view colors`.
+- Run `./gradlew check` in `android` when that app changes; see its [README](android/README.md).
 - Run `pnpm check` before pushing, and `pnpm e2e` when user-facing behavior changes.
 - A new user-facing promise needs a row in the [UX contract](docs/design/ux-contract.md)
   and a test. See [testing](docs/testing.md).

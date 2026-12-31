@@ -63,6 +63,29 @@ export class Requests {
     return value;
   }
 
+  /** Whether a JSON object has a field. */
+  static hasField(body: unknown, name: string): boolean {
+    return Requests.#field(body, name) !== undefined;
+  }
+
+  /** Read a whole number that is not negative from a JSON object. */
+  static countField(body: unknown, name: string): number {
+    const value = Requests.#field(body, name);
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+      throw new HttpError(400, "badRequest", `Send ${name} as a whole number`);
+    }
+    return value;
+  }
+
+  /** Read a moment, such as `2026-12-31T09:00:00Z`, from a JSON object. */
+  static instantField(body: unknown, name: string): Date {
+    const value = new Date(Requests.stringField(body, name));
+    if (Number.isNaN(value.getTime())) {
+      throw new HttpError(400, "badRequest", `Send ${name} as a date and time`);
+    }
+    return value;
+  }
+
   /** Read one string field that can be left out, which gives null. */
   static optionalField(body: unknown, name: string): string | null {
     return Requests.#field(body, name) === undefined

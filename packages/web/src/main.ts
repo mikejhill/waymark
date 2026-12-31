@@ -2,6 +2,7 @@
 
 import { AppAddress } from "./shared/app-address.ts";
 import { FullPage } from "./shared/full-page.ts";
+import { PhoneApp } from "./shared/phone-app.ts";
 import { HttpTransport, IdbStorage, LocalUserMemory } from "./sync/index.ts";
 import { Root } from "./ui/Root.tsx";
 import { DeviceLook } from "./ui/Theme.tsx";
@@ -14,6 +15,13 @@ class Main {
       return;
     }
     DeviceLook.show(DeviceLook.read());
+    // The system's theme can change while the page is open, and the phone app shows it too.
+    matchMedia("(prefers-color-scheme: dark)").addEventListener(
+      "change",
+      () => {
+        PhoneApp.paint();
+      },
+    );
     const renewal = Main.#renewal();
     if (FullPage.isOn) {
       void FullPage.claim(renewal).then(() => {

@@ -3,6 +3,7 @@
 import type { WorkspaceState } from "@waymark/sync";
 import { useEffect, useRef } from "react";
 
+import { PhoneApp } from "../shared/phone-app.ts";
 import { Looks, Palettes, Preferences, type Look } from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
 import { Motion } from "./motion.ts";
@@ -60,6 +61,7 @@ export class DeviceLook {
       .querySelector("meta[name='theme-color']")
       ?.setAttribute("content", palette.mark[0]);
     DeviceLook.#showIcon(Palettes.markSvg(palette));
+    PhoneApp.paint();
   }
 
   /** Point the browser tab's icon at the palette's own. */

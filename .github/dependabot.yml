@@ -38,6 +38,19 @@ updates:
     cooldown:
       default-days: 7
 
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    groups:
+      android:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: docker
     directory: /
     schedule:

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_add"
+        android:shortcutId="add-task"
+        android:shortcutShortLabel="@string/add_task">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="io.github.mikejhill.waymark.app.QuickAddActivity"
+            android:targetPackage="io.github.mikejhill.waymark" />
+    </shortcut>
+</shortcuts>

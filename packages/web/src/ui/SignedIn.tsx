@@ -12,6 +12,7 @@ import {
 
 import { PushDevice } from "../push/index.ts";
 import { AppAddress } from "../shared/app-address.ts";
+import { QuickAddAddress } from "../shared/quick-add-address.ts";
 import {
   Ids,
   SyncEngine,
@@ -20,6 +21,7 @@ import {
   type Transport,
 } from "../sync/index.ts";
 import { AccountServices } from "./account-services.ts";
+import { QuickAddScreen } from "./LaterParts.tsx";
 import { SessionEnd } from "./session-end.ts";
 import { ToHomeAssistant } from "./ToHomeAssistant.tsx";
 import { WorkspaceScreen } from "./WorkspaceScreen.tsx";
@@ -69,6 +71,14 @@ export function SignedIn(props: {
       }),
     [user.id, transport, storage],
   );
+  const [asked] = useState(() => QuickAddAddress.read(window.location.search));
+  const isAlone = asked?.alone === true;
+  // Before the panel's file is here, as nothing of the page is to cover what is behind the window.
+  useLayoutEffect(() => {
+    if (isAlone) {
+      document.documentElement.dataset["alone"] = "";
+    }
+  }, [isAlone]);
   useRunning(engine);
   const push = useMemo(
     () => new PushDevice(transport.push, user.id),
@@ -159,12 +169,16 @@ export function SignedIn(props: {
       ) : null}
       {/* Kept as it is, unfinished words included, for when it is still the same person. */}
       <div className="workspace" hidden={isInDoubt}>
-        <WorkspaceScreen
-          user={user}
-          services={services}
-          data={services.data}
-          onSignOut={signOut}
-        />
+        {isAlone ? (
+          <QuickAddScreen user={user} services={services} asked={asked} />
+        ) : (
+          <WorkspaceScreen
+            user={user}
+            services={services}
+            data={services.data}
+            onSignOut={signOut}
+          />
+        )}
       </div>
     </EngineContext.Provider>
   );

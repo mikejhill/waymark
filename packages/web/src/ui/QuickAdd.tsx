@@ -50,6 +50,8 @@ export function QuickAdd(props: {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly onClose: () => void;
+  /** Told of each task that was added. */
+  readonly onAdded?: () => void;
 }): ReactElement {
   const controller = useController();
   const { drafts } = controller;
@@ -115,6 +117,9 @@ export function QuickAdd(props: {
               ),
               "Added task",
             );
+            if (done) {
+              props.onAdded?.();
+            }
             if (done && !more && !keepOpen) {
               // The line goes away before it is emptied, so there is nothing to go on with.
               drafts.keep(NewTaskKeys.quickAdd, { text: "", disabled: [] });

@@ -135,7 +135,11 @@ jobs:
 
   publish:
     name: Publish one image for every processor
-    needs: [target, image]
+    # Nobody gets a version whose Android app could not be built and signed.
+    needs: [target, image, android]
+    if: >-
+      !cancelled() && needs.target.result == 'success' && needs.image.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -152,11 +156,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Join the images as the version and latest tags
+      - name: Join the images as the version tag, and latest for the newest version
         id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+          tags=(--tag "$IMAGE:$VERSION")
+          # Building an older version again must not put everyone back to it.
+          newest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ "$newest" = "v$VERSION" ]; then tags+=(--tag "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -167,9 +177,84 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  android:
+    name: Build and sign the Android app
+    # The owner switches it on once the key is in the environment; without it a release has no app.
+    if: vars.ANDROID_RELEASES == 'true'
+    needs: [target, require-ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: android-release # holds the key; only release tags reach it
+    permissions:
+      contents: write # attach the app to the draft release
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    env:
+      TAG: ${{ needs.target.outputs.tag }}
+      VERSION: ${{ needs.target.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Build and sign it (no cache from other runs)
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.WAYMARK_KEYSTORE_BASE64 }}
+          WAYMARK_KEYSTORE: ${{ runner.temp }}/waymark.keystore
+          WAYMARK_KEYSTORE_PASSWORD: ${{ secrets.WAYMARK_KEYSTORE_PASSWORD }}
+          WAYMARK_KEY_ALIAS: ${{ secrets.WAYMARK_KEY_ALIAS }}
+          WAYMARK_KEY_PASSWORD: ${{ secrets.WAYMARK_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$WAYMARK_KEYSTORE"' EXIT
+          base64 --decode <<< "$KEYSTORE" > "$WAYMARK_KEYSTORE"
+          ./gradlew --no-build-cache --no-daemon :waymark-app:assembleRelease
+      - name: Check its version and its signature
+        env:
+          CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE_SHA256 }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          apk=waymark-$VERSION.apk
+          cp android/waymark-app/build/outputs/apk/release/waymark-app-release.apk "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -q "versionName='$VERSION'" || {
+            echo "::error::the app's version is not $VERSION"; exit 1; }
+          # An app signed with another key could not be installed over the one before.
+          got=$("$tools/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | head -1)
+          [ -n "$CERTIFICATE" ] && [ "$got" = "$CERTIFICATE" ] || {
+            echo "::error::signed with $got, not the key in ANDROID_CERTIFICATE_SHA256"; exit 1; }
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: waymark-${{ needs.target.outputs.version }}.apk
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=waymark-$VERSION.apk
+          release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets)
+          has() { jq -e --arg name "$1" 'any(.assets[]; .name == $name)' <<< "$release" > /dev/null; }
+          # Replacing a file deletes it first, so what people can download already stays as it is.
+          if [ "$(jq .isDraft <<< "$release")" = false ] && has "$apk"; then
+            if ! has "$apk.sha256"; then
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$apk" --clobber
+              sha256sum "$apk" > "$apk.sha256"
+              gh release upload "$TAG" "$apk.sha256" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release upload "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+
   github-release:
     name: Publish the release, with the API contract
-    needs: [target, publish]
+    needs: [target, publish, android]
+    # A release may have no Android app, but never one that failed to build.
+    if: >-
+      !cancelled() && needs.publish.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -186,7 +271,10 @@ jobs:
             --header 'Accept: application/vnd.github.raw+json' > openapi.json
           got=$(jq -r .info.version openapi.json)
           [ "$got" = "$VERSION" ] || { echo "::error::contract version $got != $VERSION"; exit 1; }
-          gh release upload "$TAG" openapi.json --repo "$GITHUB_REPOSITORY" --clobber
+          # A published release keeps the one it has: it is the same, and replacing it deletes it first.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets |
+            jq -e '.isDraft == false and any(.assets[]; .name == "openapi.json")' > /dev/null ||
+            gh release upload "$TAG" openapi.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,6 +287,8 @@ jobs:
   tell-client:
     name: Tell the command line client
     needs: github-release
+    # Without this, a release without the Android app would skip it.
+    if: "!cancelled() && needs.github-release.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

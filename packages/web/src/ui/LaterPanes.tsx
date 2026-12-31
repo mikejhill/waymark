@@ -2,66 +2,83 @@
 
 /* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
 
-import type { ReactElement } from "react";
+import type { ComponentType, ReactElement } from "react";
 
-import { Later } from "./Later.tsx";
+import { Later, type StandIn } from "./Later.tsx";
+import type * as lesserPanes from "./lesser-panes.ts";
 
 /** A text as it was typed. */
 function Typed(props: { readonly text: string }): ReactElement {
   return <div className="markdown plain">{props.text}</div>;
 }
 
-export const AuthScreen = Later.lesser((panes) => panes.AuthScreen);
-export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
-export const CodeScreen = Later.lesser((panes) => panes.CodeScreen);
-export const Comments = Later.lesser((panes) => panes.Comments, Later.field);
-export const DisplayItems = Later.lesser(
+/** Makes stand-ins for the parts of that file. */
+class Lesser {
+  /** One of the parts, as `Later.part` has them. */
+  static part<P extends object>(
+    pick: (panes: typeof lesserPanes) => ComponentType<P>,
+    standIn: StandIn<P> = Later.page,
+    isSoon = false,
+  ): ComponentType<P> {
+    return Later.part(
+      async () => pick(await import("./lesser-panes.ts")),
+      standIn,
+      isSoon,
+    );
+  }
+}
+
+export const AuthScreen = Lesser.part((panes) => panes.AuthScreen);
+export const ChangesPane = Lesser.part((panes) => panes.ChangesPane);
+export const CodeScreen = Lesser.part((panes) => panes.CodeScreen);
+export const Comments = Lesser.part((panes) => panes.Comments, Later.field);
+export const DisplayItems = Lesser.part(
   (panes) => panes.DisplayItems,
   Later.layout,
   true,
 );
-export const FeedSettings = Later.lesser(
+export const FeedSettings = Lesser.part(
   (panes) => panes.FeedSettings,
   Later.field,
 );
-export const ForgotScreen = Later.lesser((panes) => panes.ForgotScreen);
-export const FromTemplate = Later.lesser(
+export const ForgotScreen = Lesser.part((panes) => panes.ForgotScreen);
+export const FromTemplate = Lesser.part(
   (panes) => panes.FromTemplate,
   Later.layout,
 );
-export const HelpPane = Later.lesser((panes) => panes.HelpPane);
-export const HistoryPane = Later.lesser((panes) => panes.HistoryPane);
-export const ManagePane = Later.lesser((panes) => panes.ManagePane);
-export const JoinScreen = Later.lesser((panes) => panes.JoinScreen);
-export const ListText = Later.lesser((panes) => panes.ListText, Later.layout);
-export const Markdown = Later.lesser((panes) => panes.Markdown, {
+export const HelpPane = Lesser.part((panes) => panes.HelpPane);
+export const HistoryPane = Lesser.part((panes) => panes.HistoryPane);
+export const ManagePane = Lesser.part((panes) => panes.ManagePane);
+export const JoinScreen = Lesser.part((panes) => panes.JoinScreen);
+export const ListText = Lesser.part((panes) => panes.ListText, Later.layout);
+export const Markdown = Lesser.part((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,
 });
-export const NotificationsPane = Later.lesser(
+export const NotificationsPane = Lesser.part(
   (panes) => panes.NotificationsPane,
 );
 /** Its menu has the focus itself until the items are there. */
-export const MoreItems = Later.lesser(
+export const MoreItems = Lesser.part(
   (panes) => panes.MoreItems,
   Later.layout,
   true,
 );
-export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
-export const RepeatField = Later.lesser(
+export const ProgressPane = Lesser.part((panes) => panes.ProgressPane);
+export const RepeatField = Lesser.part(
   (panes) => panes.RepeatField,
   Later.field,
 );
-export const ResetScreen = Later.lesser((panes) => panes.ResetScreen);
-export const SettingsPane = Later.lesser((panes) => panes.SettingsPane);
-export const Sharing = Later.lesser((panes) => panes.Sharing, Later.layout);
-export const TeamFolders = Later.lesser(
+export const ResetScreen = Lesser.part((panes) => panes.ResetScreen);
+export const SettingsPane = Lesser.part((panes) => panes.SettingsPane);
+export const Sharing = Lesser.part((panes) => panes.Sharing, Later.layout);
+export const TeamFolders = Lesser.part(
   (panes) => panes.TeamFolders,
   Later.layout,
 );
-export const TemplatesPane = Later.lesser((panes) => panes.TemplatesPane);
-export const TaskTable = Later.lesser((panes) => panes.TaskTable, Later.layout);
-export const TrashedThings = Later.lesser(
+export const TemplatesPane = Lesser.part((panes) => panes.TemplatesPane);
+export const TaskTable = Lesser.part((panes) => panes.TaskTable, Later.layout);
+export const TrashedThings = Lesser.part(
   (panes) => panes.TrashedThings,
   Later.layout,
 );

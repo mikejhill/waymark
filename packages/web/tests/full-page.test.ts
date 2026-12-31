@@ -110,6 +110,13 @@ describe("FullPage", () => {
     },
   );
 
+  it("offers no way back in the phone app, which is Waymark alone", () => {
+    tab.show(INGRESS, null);
+    vi.stubGlobal("window", Object.assign(window, { waymarkApp: {} }));
+    expect(FullPage.other).toBeNull();
+    Reflect.deleteProperty(window, "waymarkApp");
+  });
+
   it("goes back into Home Assistant, and stays there", () => {
     tab.show(INGRESS, "/app/1a2b_waymark");
     FullPage.toggle();

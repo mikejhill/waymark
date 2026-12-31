@@ -23,6 +23,8 @@ pnpm check
 | Development          | Both dev servers start together on empty data, from a checkout that was never built, and answer over HTTPS                                                                                                                                           | `pnpm dev:check`                                                                                             |
 | Container            | The image builds, starts, and serves the API and the web app                                                                                                                                                                                         | CI job `Container image builds and serves`, on Intel and ARM                                                 |
 | Home Assistant app   | The app starts from the image as Home Assistant starts it, gives up root, and answers only Home Assistant's proxy                                                                                                                                    | `scripts/check-home-assistant.sh <image>`, in the same CI job; the page inside a frame is part of `pnpm e2e` |
+| Android app          | Its rules, storage, notifications, page, and screens, on the computer, with coverage floors, lint, and an architecture test                                                                                                                          | `./gradlew check` in `android`                                                                               |
+| Android on a phone   | Connecting, sharing to quick add, a reminder on time, Complete, a snooze, the widget, and the tile, on an emulator against the built server                                                                                                          | `pnpm build`, then `pnpm e2e:android`                                                                        |
 | Static               | Prettier, ESLint (strict type-checked, JSDoc, React hooks, accessibility), `tsc`, dependency-cruiser boundaries, knip for unused code                                                                                                                | `pnpm check`                                                                                                 |
 | Security             | CodeQL, dependency review, `pnpm audit`, container image scan, zizmor and actionlint on workflows                                                                                                                                                    | CI                                                                                                           |
 | Mutation             | Small changes to the code of `core` and `sync`, to find what no test notices                                                                                                                                                                         | `pnpm mutation`, and weekly in CI                                                                            |
@@ -59,6 +61,20 @@ pnpm --filter @waymark/web exec playwright test --project=design --no-deps
 
 The speed tests print each timing next to its budget in the HTML report. Budgets leave room
 for slow machines: raise one only for a reason you can write down.
+
+## Android Tests on an Emulator
+
+`pnpm e2e:android` starts a server with a new temporary data folder, and runs the tests in
+`android/waymark-app/src/androidTest` on the emulator that is running. It refuses a real phone. With
+more than one emulator, name one:
+
+```powershell
+$env:ANDROID_SERIAL = 'emulator-5554'; pnpm e2e:android
+```
+
+Pictures of the screens are in
+`android/waymark-app/build/outputs/connected_android_test_additional_output`. A test that failed
+leaves one, too. The [Android README](../android/README.md) says what to install.
 
 ## Writing Tests
 
