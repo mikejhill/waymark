@@ -9,6 +9,12 @@ export const BulkBar = Later.part(
   Later.layout,
 );
 
+export const CommandPalette = Later.part(
+  async () => (await import("./CommandPalette.tsx")).CommandPalette,
+  Later.layout,
+  true,
+);
+
 export const OverdueReview = Later.part(
   async () => (await import("./OverdueReview.tsx")).OverdueReview,
   Later.layout,
