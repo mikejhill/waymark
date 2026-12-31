@@ -17,8 +17,14 @@ export class AgentSetup {
   static readonly #homePort = 29296;
   static readonly #homeName = "homeassistant.local";
   /** Names and addresses on a home network or this computer, rather than on the internet. */
-  static readonly #atHome =
-    /^(?:[^.]+|.+\.(?:local|lan|home|internal|home\.arpa)|[\d.]+|\[.+\])$/;
+  static readonly #atHome = new RegExp(
+    [
+      String.raw`^[^.[\]]+$`,
+      String.raw`\.(?:local|lan|home|internal|home\.arpa)$`,
+      String.raw`^(?:10|127|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+$`,
+      String.raw`^\[(?:::1|f[cd][\da-f]{2}:.*|fe[89ab][\da-f]:.*)\]$`,
+    ].join("|"),
+  );
 
   /** The address programs send requests to. */
   static address({ origin, inHomeAssistant }: ApiPlace): string {
@@ -36,7 +42,8 @@ export class AgentSetup {
   static commands(place: ApiPlace): string {
     const address = AgentSetup.address(place);
     const { protocol, host, hostname, origin } = new URL(address);
-    const client = "uvx codapact-waymark";
+    // The latest, as an older one that uv kept may not know these commands.
+    const client = "uvx codapact-waymark@latest";
     return [
       // The client refuses private addresses until a person allows the server.
       ...(AgentSetup.#atHome.test(hostname)

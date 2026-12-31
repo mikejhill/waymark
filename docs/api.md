@@ -36,10 +36,10 @@ For a terminal or an agent, use the ready-made
 teaches agents how to use it. When you make a token, Waymark shows the commands that set it up:
 
 ```sh
-uvx codapact-waymark trust allow-private https://tasks.home.arpa:8443
-uvx codapact-waymark trust add tasks.home.arpa:8443 FINGERPRINT
-uvx codapact-waymark --base-url https://tasks.home.arpa:8443/api/v1 auth login
-uvx codapact-waymark skill install --dir ~/.agents/skills
+uvx codapact-waymark@latest trust allow-private https://tasks.home.arpa:8443
+uvx codapact-waymark@latest trust add tasks.home.arpa:8443 FINGERPRINT
+uvx codapact-waymark@latest --base-url https://tasks.home.arpa:8443/api/v1 auth login
+uvx codapact-waymark@latest skill install --dir ~/.agents/skills
 ```
 
 The first is only there for a server on your own network, whose address the client refuses until you
