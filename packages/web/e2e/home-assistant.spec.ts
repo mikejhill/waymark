@@ -162,6 +162,8 @@ test("UX-145 nothing of one Home Assistant user is shown to the next, whatever h
   await expect(frame.getByText("Asking Home Assistant who")).toBeVisible();
   await expect(frame.getByText("Order the cake")).toBeHidden();
   await expect(line).toBeHidden();
+  // Nor do keys reach what is hidden: this one would open the window to add a task.
+  await frame.locator("body").press("q");
   // It asks again now and then, not all the time.
   await sync();
   await sync();
@@ -171,6 +173,7 @@ test("UX-145 nothing of one Home Assistant user is shown to the next, whatever h
   await page.unroute("**/api/session");
   await expect(line).toHaveValue("Half a thought", { timeout: 10_000 });
   await expect(line).toBeVisible();
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
 
   // The other one again, and now the server does say so.
   await Home.be(context, "ines");

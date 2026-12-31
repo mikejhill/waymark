@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -123,6 +124,23 @@ export function SignedIn(props: {
         asking.current = false;
       });
   }, [end, onSignedOut]);
+
+  // The screens listen for keys on the window, hidden or not. A layout effect listens before them.
+  const inDoubt = useRef(false);
+  useLayoutEffect(() => {
+    inDoubt.current = isInDoubt;
+  }, [isInDoubt]);
+  useLayoutEffect(() => {
+    const holdBack = (event: KeyboardEvent): void => {
+      if (inDoubt.current) {
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("keydown", holdBack, true);
+    return () => {
+      window.removeEventListener("keydown", holdBack, true);
+    };
+  }, []);
 
   return (
     <EngineContext.Provider value={engine}>
