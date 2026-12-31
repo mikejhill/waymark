@@ -126,7 +126,11 @@ jobs:
 
   publish:
     name: Publish one image for every processor
-    needs: [target, image]
+    # Nobody gets a version whose Android app could not be built and signed.
+    needs: [target, image, android]
+    if: >-
+      !cancelled() && needs.target.result == 'success' && needs.image.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -143,11 +147,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Join the images as the version and latest tags
+      - name: Join the images as the version tag, and latest for the newest version
         id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker buildx imagetools create \
-            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+          tags=(--tag "$IMAGE:$VERSION")
+          # Building an older version again must not put everyone back to it.
+          newest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ "$newest" = "v$VERSION" ]; then tags+=(--tag "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -214,7 +224,20 @@ jobs:
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "waymark-$VERSION.apk" "waymark-$VERSION.apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          apk=waymark-$VERSION.apk
+          release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets)
+          has() { jq -e --arg name "$1" 'any(.assets[]; .name == $name)' <<< "$release" > /dev/null; }
+          # Replacing a file deletes it first, so what people can download already stays as it is.
+          if [ "$(jq .isDraft <<< "$release")" = false ] && has "$apk"; then
+            if ! has "$apk.sha256"; then
+              gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$apk" --clobber
+              sha256sum "$apk" > "$apk.sha256"
+              gh release upload "$TAG" "$apk.sha256" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release upload "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
 
   github-release:
     name: Publish the release, with the API contract
@@ -239,7 +262,10 @@ jobs:
             --header 'Accept: application/vnd.github.raw+json' > openapi.json
           got=$(jq -r .info.version openapi.json)
           [ "$got" = "$VERSION" ] || { echo "::error::contract version $got != $VERSION"; exit 1; }
-          gh release upload "$TAG" openapi.json --repo "$GITHUB_REPOSITORY" --clobber
+          # A published release keeps the one it has: it is the same, and replacing it deletes it first.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets |
+            jq -e '.isDraft == false and any(.assets[]; .name == "openapi.json")' > /dev/null ||
+            gh release upload "$TAG" openapi.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ github.token }}
