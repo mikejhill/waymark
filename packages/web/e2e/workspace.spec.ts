@@ -819,6 +819,7 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   await expect(
     page.locator("li.task", { hasText: "Right here" }),
   ).toBeVisible();
+  await Steps.leftOver(page);
   await page.goto("/#/inbox");
   for (const title of ["From settings", "Half a wish"]) {
     await expect(page.locator("li.task", { hasText: title })).toBeVisible();
@@ -7555,6 +7556,7 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await expect(list).toHaveValue("Buy yeast p1\nWash the jars");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+  await Steps.leftOver(page);
   await page.reload();
   const notice = page.getByRole("region", { name: "Unfinished Task" });
   await expect(notice).toContainText("Buy yeast");
