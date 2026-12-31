@@ -73,12 +73,11 @@ uvx codapact-waymark trust allow-private https://tasks.home.arpa:8443
 uvx codapact-waymark trust add tasks.home.arpa:8443 FINGERPRINT
 ```
 
-After Waymark makes a new certificate, the client refuses it, so scripts stop at that point. Have it
-forget the old one, and it asks about the new one:
+After Waymark makes a new certificate, the client refuses it, so scripts stop at that point. Run
+this yourself: it shows both fingerprints and asks whether to replace the old one.
 
 ```sh
-uvx codapact-waymark trust remove tasks.home.arpa:8443
-uvx codapact-waymark doctor
+uvx codapact-waymark trust add tasks.home.arpa:8443
 ```
 
 ## Your Own Certificate

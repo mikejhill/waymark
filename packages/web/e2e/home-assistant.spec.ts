@@ -416,8 +416,8 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
     "--base-url https://127.0.0.1:29296/api/v1 auth login",
   );
   // The certificate to say yes to is shown, for comparing.
-  await expect(setup.getByRole("group", { name: "Check" })).toContainText(
-    /doctor.*(?:[\dA-F]{2}:){31}[\dA-F]{2}/,
+  await expect(setup.getByRole("group", { name: "Sign In" })).toContainText(
+    /(?:[\dA-F]{2}:){31}[\dA-F]{2}/,
   );
   await expect(setup).not.toContainText(token);
 
