@@ -1,5 +1,6 @@
 /** @file Public surface of the auth feature. */
 
+export { AccountNames } from "./account-names.ts";
 export { AuthService } from "./auth-service.ts";
 export type { NewSession, SessionUser, SignedIn } from "./signed-in.ts";
 export type { HomeAssistantUser } from "./home-assistant-accounts.ts";

@@ -1,11 +1,12 @@
 /** @file What the Share menu holds: who has a project, what each may do, adding someone, and leaving. */
 
 import type { Member, Role } from "@waymark/core";
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.ts";
-import { Routes } from "../workspace/index.ts";
+import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
+import { InlineInput } from "./InlineInput.tsx";
 
 /** What is shared: a project, or a team with everything in it. */
 export interface Shareable {
@@ -25,12 +26,14 @@ const ROLES: readonly (readonly [Role, string])[] = [
 function RoleSelect(props: {
   readonly label: string;
   readonly value: Role;
+  readonly disabled?: boolean;
   readonly onChange: (role: Role) => void;
 }): ReactElement {
   return (
     <select
       aria-label={props.label}
       value={props.value}
+      disabled={props.disabled}
       onChange={(event) => {
         const chosen = ROLES.find(([role]) => role === event.target.value);
         if (chosen !== undefined) {
@@ -95,50 +98,88 @@ function AddMember(props: {
   const [everyone, setEveryone] = useState<readonly Person[]>([]);
   const [chosen, setChosen] = useState("");
   const [role, setRole] = useState<Role>("editor");
-  useEffect(() => {
+  const { confirmed, form } = useConfirmation();
+  const load = useCallback(() => {
     people.list().then(setEveryone, () => {
       notify("Couldn't load the people on this server.");
     });
   }, [people, notify]);
+  useEffect(load, [load]);
   const has = new Set([user.id, ...props.members.map((m) => m.userId)]);
   const others = everyone.filter((person) => !has.has(person.id));
   const person = others.find(({ id }) => id === chosen) ?? others[0];
-  if (person === undefined) {
-    return (
-      <p className="hint">
-        Everyone on this server is already here. Invite more people in{" "}
-        <a href={Routes.hashOf({ kind: "settings", section: "people" })}>
-          Settings
-        </a>
-        .
-      </p>
-    );
-  }
+  const addNew = user.owner
+    ? (form ?? (
+        <InlineInput
+          label="Add Someone New"
+          field="Name"
+          placeholder="Name"
+          tip="Share with someone who has not opened Waymark yet"
+          onSubmit={(name) => {
+            confirmed(async () => people.add(name)).then(
+              (id) => {
+                // Should sharing fail, they can be picked.
+                load();
+                props.onAdd(id, role);
+              },
+              (error: unknown) => {
+                const problem = CanceledError.textOf(error);
+                if (problem !== null) {
+                  notify(problem);
+                }
+              },
+            );
+          }}
+        />
+      ))
+    : null;
+  // The name being typed stays where it is, whoever turns out to be there to pick.
   return (
-    <div className="share-add">
-      <select
-        aria-label="Person"
-        value={person.id}
-        onChange={(event) => {
-          setChosen(event.target.value);
-        }}
-      >
-        {others.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <RoleSelect label="Role" value={role} onChange={setRole} />
-      <button
-        type="button"
-        onClick={() => {
-          props.onAdd(person.id, role);
-        }}
-      >
-        Add
-      </button>
-    </div>
+    <>
+      {person === undefined ? (
+        <p className="hint">
+          Everyone on this server is already here.
+          {user.owner ? null : " Its owner can add more people."}
+        </p>
+      ) : null}
+      {person !== undefined || user.owner ? (
+        <div className="share-add">
+          {person === undefined ? null : (
+            <select
+              aria-label="Person"
+              value={person.id}
+              onChange={(event) => {
+                setChosen(event.target.value);
+              }}
+            >
+              {others.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+          <RoleSelect
+            label="Role"
+            value={role}
+            // Whoever is being added gets the role chosen before the password was asked for.
+            disabled={form !== null}
+            onChange={setRole}
+          />
+          {person === undefined ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                props.onAdd(person.id, role);
+              }}
+            >
+              Add
+            </button>
+          )}
+        </div>
+      ) : null}
+      {addNew}
+    </>
   );
 }
 

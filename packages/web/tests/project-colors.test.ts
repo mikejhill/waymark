@@ -16,9 +16,20 @@ class Paints {
   static projects(count: number): Workspace {
     const ws = new Workspace();
     for (let index = 0; index < count; index += 1) {
-      ws.run(new ProjectActions(ws.context()).add(`P${String(index)}`, null));
+      Paints.add(ws, index);
     }
     return ws;
+  }
+
+  /** Add a project, a minute after the one before it. */
+  static add(ws: Workspace, index: number): void {
+    const now = new Date(ws.now.getTime() + index * 60_000);
+    ws.run(
+      new ProjectActions({ ...ws.context(), now }).add(
+        `P${String(index)}`,
+        null,
+      ),
+    );
   }
 
   /** The hue of each project. */
@@ -59,7 +70,7 @@ describe("project colors", () => {
   it("stay as they are when a project is added or another gets a color", () => {
     const ws = Paints.projects(4);
     const before = Paints.hues(ws, 4);
-    ws.run(new ProjectActions(ws.context()).add("P4", null));
+    Paints.add(ws, 4);
     Paints.choose(ws, 4, "red");
 
     expect(Paints.hues(ws, 4)).toStrictEqual(before);

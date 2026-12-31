@@ -59,6 +59,14 @@ export class SessionRoutes {
       );
     });
 
+    this.#app.post("/api/join/check", async (context) => {
+      const token = Requests.stringField(
+        await Requests.jsonBody(context),
+        "token",
+      );
+      return context.json({ name: this.#auth.accounts.nameFor(token) });
+    });
+
     this.#app.post("/api/join", async (context) => {
       const body = await Requests.jsonBody(context);
       const { name, password } = Requests.credentials(body);

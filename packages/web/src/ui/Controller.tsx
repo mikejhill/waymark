@@ -120,8 +120,12 @@ export interface SecurityActions {
 export interface PeopleActions {
   /** Everyone with an account. */
   readonly list: () => Promise<readonly Person[]>;
-  /** Make an invite; returns its secret. */
-  readonly invite: () => Promise<string>;
+  /** Add someone before they come in; returns their id. */
+  readonly add: (name: string) => Promise<string>;
+  /** Say which Home Assistant user someone who has not come in yet is. */
+  readonly tie: (id: string, homeAssistantId: string) => Promise<void>;
+  /** Make an invite, to the account of someone who was added or to a new one; returns its secret. */
+  readonly invite: (id?: string) => Promise<string>;
   /** Stop asking someone for a code when they sign in, as they lost what makes it. */
   readonly turnOffTwoStep: (id: string) => Promise<void>;
   /** Make a link that sets someone's password; returns its secret. */

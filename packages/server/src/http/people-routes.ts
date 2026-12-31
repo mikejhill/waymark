@@ -24,7 +24,7 @@ export class PeopleRoutes {
     this.#auth = auth;
   }
 
-  /** Add the routes that list, invite, and remove people. */
+  /** Add the routes that list, add, invite, and remove people. */
   add(): void {
     this.#app.get(PEOPLE_PATH, (context) =>
       context.json({ people: this.#people.list(context.get("user").id) }),
@@ -51,9 +51,32 @@ export class PeopleRoutes {
       });
     });
 
-    this.#app.post(`${PEOPLE_PATH}/invite`, (context) =>
-      context.json({ token: this.#people.invite(context.get("user").id) }),
-    );
+    this.#app.post(`${PEOPLE_PATH}/invite`, async (context) => {
+      const id = Requests.optionalField(await Requests.jsonBody(context), "id");
+      return context.json({
+        token: this.#people.invite(context.get("user").id, id),
+      });
+    });
+
+    this.#app.post(`${PEOPLE_PATH}/add`, async (context) => {
+      const name = Requests.stringField(
+        await Requests.jsonBody(context),
+        "name",
+      );
+      return context.json({
+        person: this.#people.add(context.get("user").id, name),
+      });
+    });
+
+    this.#app.post(`${PEOPLE_PATH}/home-assistant`, async (context) => {
+      const body = await Requests.jsonBody(context);
+      this.#people.tie(
+        context.get("user").id,
+        Requests.stringField(body, "id"),
+        Requests.stringField(body, "homeAssistantId").trim(),
+      );
+      return context.json({ tied: true });
+    });
 
     this.#app.post(`${PEOPLE_PATH}/remove`, async (context) => {
       const id = Requests.stringField(await Requests.jsonBody(context), "id");
