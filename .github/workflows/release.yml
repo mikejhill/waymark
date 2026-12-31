@@ -181,7 +181,7 @@ jobs:
     name: Build and sign the Android app
     # The owner switches it on once the key is in the environment; without it a release has no app.
     if: vars.ANDROID_RELEASES == 'true'
-    needs: target
+    needs: [target, require-ci]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: android-release # holds the key; only release tags reach it
