@@ -20,11 +20,10 @@ export interface DayTime {
 /** Names the places new tasks are typed in. */
 export class NewTaskKeys {
   static readonly quickAdd = "quick-add";
-  /** Tasks that were spoken and not added yet, as a list. */
-  static readonly spoken = "spoken";
   static readonly #list = "list/";
   static readonly #calendar = "calendar/";
   static readonly #subTask = "sub-task/";
+  static readonly #spoken = "spoken/";
   /** What stands between a list and a place in it, which no address has. */
   static readonly #between = "|";
 
@@ -62,12 +61,22 @@ export class NewTaskKeys {
     return NewTaskKeys.#subTask + taskId;
   }
 
+  /** Tasks that were spoken at once and not added yet: each time by itself, so that none takes the place of others. */
+  static ofSpoken(id: string): string {
+    return NewTaskKeys.#spoken + id;
+  }
+
+  /** Whether a key is that of spoken tasks. */
+  static isSpoken(key: string): boolean {
+    return key.startsWith(NewTaskKeys.#spoken);
+  }
+
   /** Where a line was typed; null when it is not that of a new task. */
   static placeOf(key: string): LinePlace | null {
     if (key === NewTaskKeys.quickAdd) {
       return { kind: "quickAdd" };
     }
-    if (key === NewTaskKeys.spoken) {
+    if (NewTaskKeys.isSpoken(key)) {
       return { kind: "spoken" };
     }
     if (key.startsWith(NewTaskKeys.#subTask)) {

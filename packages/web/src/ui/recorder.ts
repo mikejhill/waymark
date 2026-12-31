@@ -57,6 +57,11 @@ export class Recorder {
     }
   }
 
+  /** Be told when it stops, also when nobody asked it to, as when the microphone is pulled out. */
+  onStop(listener: () => void): void {
+    this.#recorder.addEventListener("stop", listener, { once: true });
+  }
+
   /** Stop, and give what was recorded. */
   async finish(): Promise<Blob> {
     const recorder = this.#recorder;

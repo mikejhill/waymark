@@ -157,7 +157,7 @@ describe("SpokenLines", () => {
       expect(
         Lines.taskOf(ws, barn.lines(true, said).single(defaults)),
       ).toMatchObject({ title: "Clean /Loft", projectId, sectionId });
-      const text = barn.lines(true, said, {}).list(projectId);
+      const text = barn.lines(true, said, {}).list(defaults);
       const plan = new ListChanges(ws.context()).apply(defaults, [], text);
       const next = new Workspace();
       next.state = ws.state;
@@ -180,10 +180,51 @@ describe("SpokenLines", () => {
       tidied: true,
       tasks: [{ ...TASK, title: "Clean /Loft", project: "Barn" }, TASK],
     });
-    add(inbox, spoken.list(inbox));
+    add(inbox, spoken.list(target));
     expect(ws.task("Clean /Loft")).toMatchObject({
       projectId: barn,
       sectionId: null,
+    });
+  });
+
+  it("keeps words that are a section of the Inbox, for a task elsewhere", () => {
+    const barn = new Barn();
+    const { ws } = barn;
+    const projectId = ws.projectId("Barn");
+    const target = {
+      projectId: ws.projectId("Inbox"),
+      sectionId: null,
+      due: null,
+      labels: [],
+    };
+    ws.run(new ListChanges(ws.context()).apply(target, [], "## Loft").commands);
+    const line = barn
+      .lines(true, { title: "Clean /Loft" })
+      .single({ ...target, projectId });
+    expect(Lines.taskOf(ws, line)).toMatchObject({
+      title: "Clean /Loft",
+      projectId,
+    });
+  });
+
+  it.each([
+    ["at 5pm", "2027-02-03", "17:00"],
+    ["today at 5pm", "2026-12-17", "17:00"],
+    ["jan 27", "2027-01-27", null],
+  ])("puts a time alone on the day of the page: %s", (when, date, time) => {
+    const barn = new Barn();
+    const due = {
+      date: "2027-02-03",
+      time: null,
+      recurrence: null,
+      text: "feb 3 2027",
+    };
+    const line = barn
+      .lines(true, { when })
+      .single({ ...Workspaces.noDefaults, due });
+    expect(Lines.taskOf(barn.ws, line)).toMatchObject({
+      title: "Call the vet",
+      due: { date, time },
     });
   });
 
@@ -219,7 +260,10 @@ describe("SpokenLines", () => {
       ],
     });
     expect(lines.single(Workspaces.noDefaults)).toBeNull();
-    const text = lines.list(ws.projectId("Inbox"));
+    const text = lines.list({
+      ...Workspaces.noDefaults,
+      projectId: ws.projectId("Inbox"),
+    });
     expect(text).toBe(
       "Call the vet\n  > Ask for Ann\n  Find the number\nBuy hay #Barn",
     );

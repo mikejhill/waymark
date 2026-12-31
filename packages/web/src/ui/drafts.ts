@@ -162,6 +162,15 @@ export class Drafts {
     return this.#lines.get(key) ?? Drafts.nothing;
   }
 
+  /** The key of the spoken tasks to go on with: those asked for, or else the last; null when there are none. */
+  spokenKey(): string | null {
+    return (
+      this.takeAsked((key) => NewTaskKeys.isSpoken(key)) ??
+      [...this.#lines.keys()].findLast((key) => NewTaskKeys.isSpoken(key)) ??
+      null
+    );
+  }
+
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
     // A line says how it is when it opens too, which is not typing.

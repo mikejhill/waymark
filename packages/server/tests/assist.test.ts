@@ -155,7 +155,7 @@ describe("speaking", () => {
     desk.h.models.heard = "um buy milk tomorrow and call the vet";
     desk.h.models.written = {
       tasks: [
-        { ...TASK, when: "tomorrow", project: "inbox", labels: ["nobody's"] },
+        { ...TASK, when: "tomorrow\n", project: "inbox", labels: ["nobody's"] },
         { ...TASK, title: " Call\nthe vet ", project: "Moon" },
         { ...TASK, title: " " },
       ],
@@ -415,6 +415,12 @@ describe("HttpModels", () => {
       [
         { index: 0, embedding: [1] },
         { index: 1, embedding: [1, 2] },
+      ],
+    ],
+    [
+      [
+        { index: 0, embedding: [1] },
+        { index: 1, embedding: [1e40] },
       ],
     ],
     [

@@ -74,6 +74,8 @@ export class SpokenTasks {
       .map((task) => ({
         ...task,
         title: SpokenTasks.#onOneLine(task.title),
+        when: SpokenTasks.#phrase(task.when),
+        deadline: SpokenTasks.#phrase(task.deadline),
         subTasks: task.subTasks
           .map((text) => SpokenTasks.#onOneLine(text))
           .filter((text) => text !== ""),
@@ -105,6 +107,12 @@ export class SpokenTasks {
   static #nameIn(names: Names, said: string): string | null {
     const lower = said.replace(/^[#@]/, "").trim().toLowerCase();
     return names.find((name) => name.toLowerCase() === lower) ?? null;
+  }
+
+  /** Words on one line; null when there are none. */
+  static #phrase(text: string | null): string | null {
+    const words = SpokenTasks.#onOneLine(text ?? "");
+    return words === "" ? null : words;
   }
 
   /** Text without line breaks. */

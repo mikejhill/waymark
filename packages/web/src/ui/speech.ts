@@ -59,6 +59,10 @@ export class Speech {
   /** The panel that was open last. */
   #panel: SpeechPanel | null = null;
   #isOpen = false;
+  /** What the tasks get where they do not say: that of the place where they were spoken, wherever it goes on. */
+  #defaults: AddDefaults | null = null;
+  /** Under what the tasks that are being checked are kept, and how to say that they are off the screen. */
+  #checked: { readonly key: string; readonly hide: () => void } | null = null;
 
   /** The one that goes with some unfinished lines. */
   static of(drafts: Drafts): Speech {
@@ -80,21 +84,21 @@ export class Speech {
 
   /** Go on where it was left, or begin; returns how to leave it again. */
   open(panel: SpeechPanel): () => void {
-    const { drafts } = panel.controller;
     this.#panel = panel;
     this.#isOpen = true;
-    const hide = drafts.show(NewTaskKeys.spoken);
     if (this.#step === null) {
-      if (Drafts.isEmpty(drafts.of(NewTaskKeys.spoken))) {
+      const key = panel.controller.drafts.spokenKey();
+      if (key === null) {
         this.begin();
       } else {
-        this.#check(panel);
+        this.#check(panel, key);
       }
     }
     return () => {
       this.#isOpen = false;
       this.#leave();
-      hide();
+      this.#checked?.hide();
+      this.#checked = null;
     };
   }
 
@@ -104,11 +108,22 @@ export class Speech {
     if (panel === null) {
       return;
     }
+    this.#defaults = panel.defaults;
     this.#set({ at: "asking" });
-    Speech.#start(panel).then(
+    this.#start(panel).then(
       (found) => {
-        if (!this.#isOpen && found.at === "recording") {
-          found.recorder.end();
+        if (found.at === "recording") {
+          const { recorder } = found;
+          if (this.#isOpen) {
+            recorder.onStop(() => {
+              // Not asked to: what was recorded until then is not lost.
+              if (this.#step === found) {
+                this.finish();
+              }
+            });
+          } else {
+            recorder.end();
+          }
         }
         this.#began = performance.now();
         this.#set(this.#isOpen ? found : null);
@@ -147,8 +162,11 @@ export class Speech {
 
   /** Keep the tasks that are being checked as they are written now, or forget them for null. */
   keep(text: UnfinishedText | null): void {
+    if (this.#checked === null) {
+      return;
+    }
     this.#panel?.controller.drafts.keep(
-      NewTaskKeys.spoken,
+      this.#checked.key,
       text === null
         ? Drafts.nothing
         : { text: text.text ?? "", disabled: [], target: text.target },
@@ -156,11 +174,15 @@ export class Speech {
   }
 
   /** Start recording, if speaking is turned on. */
-  static async #start({ controller }: SpeechPanel): Promise<SpeechStep> {
+  async #start({ controller }: SpeechPanel): Promise<SpeechStep> {
     const { keyEnd, voice } = await controller.assist.settings();
-    return keyEnd === null || !voice
-      ? { at: "off" }
-      : { at: "recording", recorder: await Recorder.start() };
+    if (keyEnd === null || !voice) {
+      return { at: "off" };
+    }
+    // Nobody is asked for the microphone once they have left.
+    return this.#isOpen
+      ? { at: "recording", recorder: await Recorder.start() }
+      : Speech.#asking;
   }
 
   /** Keep what there is once the panel is closed, and say so. */
@@ -193,6 +215,7 @@ export class Speech {
       (spoken) => {
         if (spoken.tasks.length === 0) {
           this.#fail("Nothing was heard.");
+          this.#tell("Nothing was heard in your recording.");
         } else {
           // It can be another panel by now, but the tasks go where they were spoken.
           this.#take(spoken, panel);
@@ -213,7 +236,8 @@ export class Speech {
 
   /** Hand on what was said: one task to the panel for new tasks, and several to be checked here. */
   #take(spoken: Spoken, panel: SpeechPanel): void {
-    const { controller, defaults } = panel;
+    const { controller } = panel;
+    const defaults = this.#defaults ?? panel.defaults;
     const { drafts } = controller;
     const context = controller.context();
     const lines = new SpokenLines(context, spoken);
@@ -228,29 +252,28 @@ export class Speech {
       this.#panel?.onOne();
       return;
     }
-    // Another tab can have left some there meanwhile.
-    const left = drafts.of(NewTaskKeys.spoken);
-    const target = left.target ?? {
+    const target = {
       projectId:
         defaults.projectId ?? WorkspaceStates.inboxOf(context.state)?.id ?? "",
       sectionId: defaults.sectionId,
       due: defaults.due,
       labels: defaults.labels,
     };
-    const text = [left.text, lines.list(target.projectId)]
-      .filter((each) => each !== "")
-      .join("\n");
-    drafts.keep(NewTaskKeys.spoken, { text, disabled: [], target });
+    const key = NewTaskKeys.ofSpoken(context.newId());
+    drafts.keep(key, { text: lines.list(target), disabled: [], target });
     if (this.#isOpen) {
-      this.#check(panel);
+      this.#check(panel, key);
     } else {
       this.#set(null);
     }
   }
 
   /** Show the tasks that were kept, to be checked and added. */
-  #check({ controller }: SpeechPanel): void {
-    const { text, target } = controller.drafts.of(NewTaskKeys.spoken);
+  #check({ controller }: SpeechPanel, key: string): void {
+    const { drafts } = controller;
+    this.#checked?.hide();
+    this.#checked = { key, hide: drafts.show(key) };
+    const { text, target } = drafts.of(key);
     const { state, now } = controller.context();
     const inbox: ListTarget = {
       projectId: WorkspaceStates.inboxOf(state)?.id ?? "",

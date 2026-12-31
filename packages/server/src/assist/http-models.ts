@@ -167,7 +167,11 @@ export class HttpModels implements Models {
       sorted.length === texts.length &&
       size > 0 &&
       sorted.every(
-        ({ index, embedding }, at) => index === at && embedding.length === size,
+        ({ index, embedding }, at) =>
+          index === at &&
+          embedding.length === size &&
+          // Too large for what they are kept as.
+          embedding.every((each) => Number.isFinite(Math.fround(each))),
       );
     if (!isWhole) {
       throw HttpModels.#problem("The provider's answer could not be read.");

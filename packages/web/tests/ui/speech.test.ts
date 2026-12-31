@@ -10,6 +10,7 @@ import type {
 import { Drafts } from "../../src/ui/drafts.ts";
 import { NewTaskKeys } from "../../src/ui/new-task-keys.ts";
 import { Speech } from "../../src/ui/speech.ts";
+import type { AddDefaults } from "../../src/workspace/index.ts";
 import { Workspace, Workspaces } from "../workspace-fixtures.ts";
 
 const TASK: SpokenTask = {
@@ -38,6 +39,8 @@ class Microphone {
   isOn = false;
   /** How a recording fails to start, if it does. */
   problem: Error | null = null;
+  /** Stop as when it is pulled out. */
+  fail = vi.fn<() => void>();
 
   constructor() {
     const track = {
@@ -54,6 +57,9 @@ class Microphone {
       },
     });
     const problem = (): Error | null => this.problem;
+    const started = (stop: () => void): void => {
+      this.fail.mockImplementation(stop);
+    };
     /** A recorder that has a sound as soon as it is stopped. */
     class FakeRecorder extends EventTarget {
       state = "inactive";
@@ -77,6 +83,9 @@ class Microphone {
           throw wrong;
         }
         this.state = "recording";
+        started(() => {
+          this.stop();
+        });
       }
 
       /**
@@ -103,7 +112,9 @@ class Speaker {
   readonly speech = Speech.of(this.drafts);
 
   /** Open the panel, and wait until it is ready; returns how to leave it. */
-  async open(): Promise<() => void> {
+  async open(
+    defaults: AddDefaults = Workspaces.noDefaults,
+  ): Promise<() => void> {
     const leave = this.speech.open({
       controller: {
         drafts: this.drafts,
@@ -114,7 +125,7 @@ class Speaker {
           hear: this.hear,
         },
       },
-      defaults: Workspaces.noDefaults,
+      defaults,
       onOne: this.onOne,
     });
     await this.reaches("recording", "kept", "checking", "writing", "failed");
@@ -140,9 +151,14 @@ class Speaker {
     vi.spyOn(performance, "now").mockReturnValue(now + seconds * 1000);
   }
 
+  /** Where the last list is kept. */
+  get key(): string {
+    return this.drafts.spokenKey() ?? "";
+  }
+
   /** The list that was kept. */
   get list(): string {
-    return this.drafts.of(NewTaskKeys.spoken).text;
+    return this.drafts.of(this.key).text;
   }
 }
 
@@ -220,34 +236,50 @@ describe("Speech", () => {
       expect(me.list).toBe("Mow");
     });
     expect(me.onOne).not.toHaveBeenCalled();
-    expect(me.drafts.leftBehind()?.key).toBe(NewTaskKeys.spoken);
+    expect(me.drafts.leftBehind()?.key).toBe(me.key);
     const later = new Drafts("me");
-    expect(later.of(NewTaskKeys.spoken)).toStrictEqual(
-      me.drafts.of(NewTaskKeys.spoken),
-    );
-    expect(later.of(NewTaskKeys.spoken).target?.projectId).toBe(
-      me.ws.projectId("Inbox"),
-    );
+    expect(later.of(me.key)).toStrictEqual(me.drafts.of(me.key));
+    expect(later.of(me.key).target?.projectId).toBe(me.ws.projectId("Inbox"));
   });
 
-  it("adds to the tasks another tab left, and forgets them once they are added", async () => {
+  it("keeps the lists of two tabs apart, and forgets one once it is added", async () => {
+    const other = new Drafts("me");
+    const target = { ...Workspaces.noDefaults, projectId: "p" };
     await me.open();
-    const target = {
-      projectId: me.ws.projectId("Inbox"),
-      sectionId: null,
-      due: null,
-      labels: [],
-    };
-    me.drafts.keep(NewTaskKeys.spoken, { text: "Dig", disabled: [], target });
+    const theirs = NewTaskKeys.ofSpoken("other");
+    other.keep(theirs, { text: "Dig", disabled: [], target });
     me.answers("Mow", "Rake");
     me.speech.finish();
     await me.reaches("checking");
-    expect(me.list).toBe("Dig\nMow\nRake");
+    expect(me.list).toBe("Mow\nRake");
     const step = me.speech.step();
     me.speech.keep(step.at === "checking" ? { ...step.text, text: "D" } : null);
     expect(me.list).toBe("D");
     me.speech.keep(null);
     expect(me.drafts.leftBehind()).toBeNull();
+    expect(new Drafts("me").spokenKey()).toBe(theirs);
+  });
+
+  it("goes where it was spoken, wherever it is sent from", async () => {
+    const barn = { ...Workspaces.noDefaults, projectId: "barn" };
+    const leave = await me.open(barn);
+    Speaker.speak(3);
+    leave();
+    await me.reaches("kept");
+    await me.open();
+    me.answers("Mow", "Rake");
+    me.speech.resend();
+    await me.reaches("checking");
+    expect(me.drafts.of(me.key).target?.projectId).toBe("barn");
+  });
+
+  it("goes on with what there is when the microphone stops by itself", async () => {
+    await me.open();
+    me.answers("Mow", "Rake");
+    me.microphone.fail();
+    await me.reaches("checking");
+    expect(me.microphone.isOn).toBe(false);
+    expect(me.list).toBe("Mow\nRake");
   });
 
   it("lets go of the microphone when recording cannot start", async () => {

@@ -1,6 +1,7 @@
 /** @file Writes tasks that were spoken as the lines someone would have typed. */
 
 import {
+  DateText,
   TaskLineParser,
   TaskLineText,
   type DateWording,
@@ -21,6 +22,7 @@ import {
   Views,
   type ActionContext,
   type AddDefaults,
+  type ListTarget,
   type PickedLine,
 } from "../workspace/index.ts";
 import { LineReaders } from "./CaptureLine.tsx";
@@ -51,7 +53,7 @@ export class SpokenLines {
     if (task === undefined || this.#tasks.length > 1) {
       return null;
     }
-    const text = this.#lineOf(task, defaults.projectId);
+    const text = this.#lineOf(task, defaults);
     const wanted = new NewTasks(this.#context).soFar(
       TaskLineParser.parse(text, this.#reading(null, 0)),
       defaults,
@@ -92,7 +94,7 @@ export class SpokenLines {
   }
 
   /** All of them as the text of a list that is added to a project. */
-  list(projectId: string): string {
+  list(target: ListTarget): string {
     return ListMarkup.write(
       this.#tasks.flatMap((task) => {
         const { description, subTasks } = this.#under(task);
@@ -100,7 +102,7 @@ export class SpokenLines {
           {
             kind: "task",
             depth: 0,
-            text: this.#lineOf(task, projectId),
+            text: this.#lineOf(task, target),
             description,
           } as const,
           ...subTasks.map(
@@ -117,6 +119,40 @@ export class SpokenLines {
     return ListEntries.rowContext(this.#context, projectId, depth);
   }
 
+  /**
+   * What a title is written for, so that its words stay words: the sections of its project, and
+   * those of the Inbox, as the panel for a new task reads it there first.
+   */
+  #writing(projectId: string): LineContext {
+    const own = this.#reading(projectId, 0);
+    const names = [own, this.#reading(null, 0)].flatMap(
+      ({ sections }) => sections.get("") ?? [],
+    );
+    return {
+      ...own,
+      sections: new Map([...own.sections, ["", names]]),
+    };
+  }
+
+  /** What was said of the time; a time alone is on the day that a task gets where it is added. */
+  static #onDay(
+    when: string | null,
+    day: AddDefaults["due"],
+    reading: LineContext,
+  ): string | null {
+    if (when === null || day === null || day === "today") {
+      return when;
+    }
+    const phrase = `${DateText.due({ ...day, time: null, recurrence: null })} ${when}`;
+    const { due, unread } = SpokenLines.#read(phrase, "", reading);
+    const isTime =
+      unread === "" &&
+      due?.date === day.date &&
+      due.time !== null &&
+      due.recurrence === null;
+    return isTime ? phrase : when;
+  }
+
   /** What stands under the line. */
   #under({ description, subTasks }: SpokenTask): Under {
     const reading = this.#reading(null, 1);
@@ -127,47 +163,59 @@ export class SpokenLines {
   }
 
   /** A task as its line, to be added to a project unless it says another. */
-  #lineOf(task: SpokenTask, projectId: string | null): string {
+  #lineOf(
+    task: SpokenTask,
+    place: Pick<AddDefaults, "projectId" | "due">,
+  ): string {
     // Words nobody has read yet can still say when, and where to.
     if (!this.#tidied) {
       return task.title;
     }
     // Its title is to stay a title beside the sections of the project it goes to.
-    const reading = this.#reading(
+    const reading = this.#writing(
       new Destinations(this.#context.state).projectIdFor(
         task.project,
-        projectId,
+        place.projectId,
       ),
-      0,
     );
-    const when = SpokenLines.#read(task.when, "", reading);
-    const end = SpokenLines.#read(task.deadline, "by ", reading);
-    // A deadline is a day: a time, or how it repeats, is only words.
-    const isDay = end.due?.time === null && end.due.recurrence === null;
+    const said = SpokenLines.#onDay(task.when, place.due, reading);
+    const when = SpokenLines.#read(said, "", reading);
+    const end = SpokenLines.#readDay(task.deadline, reading);
     const fields = {
       // What cannot be read stays in the words, where it is seen.
-      title: [
-        task.title,
-        when.unread,
-        isDay || end.due === null ? end.unread : `by ${task.deadline ?? ""}`,
-      ]
+      title: [task.title, when.unread, end.unread]
         .filter((words) => words !== "")
         .join(" "),
       priority: SpokenLines.#priorityOf(task.priority),
       projectName: task.project,
       labels: task.labels,
       due: when.due,
-      deadline: end.due?.date ?? null,
+      deadline: end.date,
     };
     // "tomorrow at 5" is easier to check than the date it stands for, if it is read the same.
     const asSaid = SpokenLines.#write(fields, reading, {
-      due: () => task.when ?? "",
+      due: () => said ?? "",
       date: () => task.deadline ?? "",
     });
     const all = { ...fields, durationMinutes: when.minutes };
     return SpokenLines.#says(asSaid, all, reading)
       ? asSaid
       : SpokenLines.#write(all, reading);
+  }
+
+  /** The day a deadline means, and the words that mean more or nothing: a time, or how it repeats, is only words. */
+  static #readDay(
+    phrase: string | null,
+    reading: LineContext,
+  ): { readonly date: string | null; readonly unread: string } {
+    const { due, minutes, unread } = SpokenLines.#read(phrase, "by ", reading);
+    const isDay =
+      due === null ||
+      (due.time === null && due.recurrence === null && minutes === null);
+    return {
+      date: due?.date ?? null,
+      unread: isDay ? unread : `by ${phrase ?? ""}`,
+    };
   }
 
   /** Whether a line is read as what it was written from. */

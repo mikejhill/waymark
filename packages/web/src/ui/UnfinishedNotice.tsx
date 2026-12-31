@@ -29,11 +29,11 @@ export function UnfinishedNotice(props: {
   const { key, line } = left;
   const goOn = (): void => {
     const place = NewTaskKeys.placeOf(key);
+    drafts.askFor(key);
     if (place?.kind === "spoken") {
       props.onSpeak();
       return;
     }
-    drafts.askFor(key);
     if (place?.kind === "quickAdd") {
       drafts.takeAsked(() => true);
       props.onQuickAdd();
@@ -56,7 +56,7 @@ export function UnfinishedNotice(props: {
     <section className="left-behind" aria-label="Unfinished Task">
       <p role="status">
         <span>
-          {key === NewTaskKeys.spoken ? "Spoken tasks" : "Unfinished task"}
+          {NewTaskKeys.isSpoken(key) ? "Spoken tasks" : "Unfinished task"}
         </span>
         <strong>{Drafts.nameOf(line)}</strong>
       </p>
