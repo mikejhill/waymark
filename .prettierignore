@@ -8,3 +8,5 @@ docs/openapi.json
 test-results/
 playwright-report/
 .release-please-manifest.json
+# What Gradle keeps, some of it locked while it runs
+.gradle/
