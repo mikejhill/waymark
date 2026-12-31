@@ -37,9 +37,10 @@ describe("where programs find the API", () => {
 });
 
 describe("the commands for a new token", () => {
-  it("trust the certificate Waymark made, sign in, and install the skill", () => {
+  it("allow the home server, trust its certificate, sign in, and install the skill", () => {
     const place = Places.at("https://tasks.lan:8443", { fingerprint: "AA:BB" });
     expect(AgentSetup.commands(place).split("\n")).toStrictEqual([
+      "uvx codapact-waymark trust allow-private https://tasks.lan:8443",
       "uvx codapact-waymark trust add tasks.lan:8443 AA:BB",
       "uvx codapact-waymark --base-url https://tasks.lan:8443/api/v1 auth login",
       "uvx codapact-waymark skill install --dir ~/.agents/skills",
@@ -51,5 +52,10 @@ describe("the commands for a new token", () => {
     Places.at("http://localhost:8080", { fingerprint: "AA:BB" }),
   ])("leave out a certificate there is no need to accept", (place) => {
     expect(AgentSetup.commands(place)).not.toContain("trust add");
+  });
+
+  it("leave out allowing a server on the internet", () => {
+    const place = Places.at("https://tasks.example.com");
+    expect(AgentSetup.commands(place)).not.toContain("allow-private");
   });
 });

@@ -16,7 +16,7 @@ export class AgentSetup {
   /** What the Home Assistant app calls its API port, and Home Assistant's usual name at home. */
   static readonly #homePort = 29296;
   static readonly #homeName = "homeassistant.local";
-  /** Names that lead to Home Assistant at home, rather than through a way in from outside. */
+  /** Names and addresses on a home network or this computer, rather than on the internet. */
   static readonly #atHome =
     /^(?:[^.]+|.+\.(?:local|lan|home|internal|home\.arpa)|[\d.]+|\[.+\])$/;
 
@@ -35,9 +35,13 @@ export class AgentSetup {
   /** The commands, one on each line. The token is not among them: signing in asks for it. */
   static commands(place: ApiPlace): string {
     const address = AgentSetup.address(place);
-    const { protocol, host } = new URL(address);
+    const { protocol, host, hostname, origin } = new URL(address);
     const client = "uvx codapact-waymark";
     return [
+      // The client refuses private addresses until a person allows the server.
+      ...(AgentSetup.#atHome.test(hostname)
+        ? [`${client} trust allow-private ${origin}`]
+        : []),
       ...(place.fingerprint === null || protocol !== "https:"
         ? []
         : [`${client} trust add ${host} ${place.fingerprint}`]),

@@ -66,9 +66,10 @@ openssl x509 -in tls/waymark.crt -noout -fingerprint -sha256
 ```
 
 Where nobody can answer, as in a scheduled script, the command fails until you accept the
-certificate yourself. Name the port too:
+certificate yourself. Name the port too. A server on your own network has to be allowed first:
 
 ```sh
+uvx codapact-waymark trust allow-private https://tasks.home.arpa:8443
 uvx codapact-waymark trust add tasks.home.arpa:8443 FINGERPRINT
 ```
 
