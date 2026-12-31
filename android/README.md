@@ -6,6 +6,15 @@ the web app from the browser. The [decision](../docs/decisions/0031-android-app.
 
 It needs Android 10 or later, and your own Waymark server.
 
+## Install It
+
+1. On the phone, open the [latest release](https://github.com/mikejhill/waymark/releases/latest) and download
+   the file that ends in `.apk`.
+2. Open it, and allow the browser to install apps when Android asks.
+
+Nothing updates it by itself: install a newer one the same way, over the old one. The page inside the app is the
+server's and is always as new as the server, so most updates need nothing on the phone.
+
 ## Connect It
 
 1. Open the app and enter the address where you open Waymark, or Home Assistant if Waymark runs in it.
