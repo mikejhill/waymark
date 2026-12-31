@@ -44,7 +44,7 @@ export function FocusOffer(props: {
             <button
               type="button"
               className="review-title"
-              title="Open its details"
+              title="Open details"
               onClick={() => {
                 controller.openTask(id);
               }}
@@ -58,24 +58,24 @@ export function FocusOffer(props: {
         <button
           type="button"
           className="small"
-          title="Put these at the top of Today, until the day is over"
+          title="Show these at the top of Today until the day ends"
           onClick={() => {
             controller.run(
               new FocusActions(controller.context()).set(tasks, true),
-              "Set today’s focus",
+              "Added to today’s focus",
             );
           }}
         >
-          Use as Focus
+          Add to Focus
         </button>
         <button
           type="button"
           className="quiet small"
-          title="Suggest nothing more today"
+          title="Hide these suggestions until tomorrow"
           onClick={() => {
             controller.run(
               new FocusActions(controller.context()).set([], true),
-              "Hid the suggestion for today",
+              "Suggestions are hidden until tomorrow",
             );
           }}
         >

@@ -270,7 +270,7 @@ function LiveItems(props: TaskMenuProps): ReactElement {
                 tasks.filter((task) => task.completedAt === null),
               )
                 ? "Remove from today’s focus"
-                : "Focus on it today"
+                : "Add to today’s focus"
             }
             onPress={() => {
               apply((context) => new BulkActions(context).toggleFocus(tasks));

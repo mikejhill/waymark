@@ -82,6 +82,15 @@ export class Steps {
       .click();
   }
 
+  /** Answer yes to what is asked before a place is deleted. */
+  static async confirmDelete(page: Page, name?: string): Promise<void> {
+    const question = page.getByRole("group", {
+      name: name === undefined ? /^Delete .*\?$/ : `Delete ${name}?`,
+    });
+    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(question).toHaveCount(0);
+  }
+
   /** Where something begins and ends across the page. */
   static async across(
     what: Locator,
@@ -160,6 +169,15 @@ export class Finger {
     const box = await target.boundingBox();
     const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
     const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    await Finger.swipeAt(page, [x, y], distance);
+  }
+
+  /** Drag a finger sideways from a place on the screen, whatever is there. */
+  static async swipeAt(
+    page: Page,
+    [x, y]: readonly [number, number],
+    distance: number,
+  ): Promise<void> {
     const session = await page.context().newCDPSession(page);
     const touch = async (
       type: "touchStart" | "touchMove" | "touchEnd",
@@ -198,6 +216,30 @@ export class Finger {
       await session.send("Input.dispatchTouchEvent", {
         type: step === 0 ? "touchStart" : "touchMove",
         touchPoints: [{ x, y: top + ((bottom - top) * step) / 8 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await session.detach();
+  }
+
+  /** Pull a card down by its top edge, on a page that has touch. */
+  static async pullDown(
+    page: Page,
+    card: Locator,
+    distance: number,
+  ): Promise<void> {
+    await card.hover({ trial: true });
+    const box = await card.boundingBox();
+    const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    const y = (box?.y ?? 0) + 8;
+    const session = await page.context().newCDPSession(page);
+    for (let step = 0; step <= 8; step += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: step === 0 ? "touchStart" : "touchMove",
+        touchPoints: [{ x, y: y + (distance * step) / 8 }],
       });
     }
     await session.send("Input.dispatchTouchEvent", {
@@ -274,7 +316,7 @@ export class Accounts {
     name: string,
   ): Promise<{ context: BrowserContext; guest: Page }> {
     const people = await Steps.openSettings(page, "People");
-    await people.getByRole("button", { name: "Make Invite Link" }).click();
+    await people.getByRole("button", { name: "Create Invite Link" }).click();
     const link = await people
       .getByRole("textbox", { name: "Invite Link" })
       .inputValue();

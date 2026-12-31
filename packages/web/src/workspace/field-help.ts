@@ -26,42 +26,46 @@ interface FieldHelp {
 export class FieldTips {
   /** Every field's purpose. */
   static readonly #help: Readonly<Record<TaskField, FieldHelp>> = {
-    title: { hint: "What needs doing.", key: "Enter" },
-    description: { hint: "Notes, links, or anything else worth keeping." },
+    title: { hint: "The name of the task.", key: "Enter" },
+    description: { hint: "Notes, links, and other details." },
     project: {
-      hint: "The list this task belongs to.",
+      hint: "The project the task is in.",
       key: "P",
       typed: "#project",
     },
     section: {
-      hint: "The part of the project it is listed in.",
+      hint: "The section the task is in.",
       key: "S",
       typed: "/section",
     },
-    parent: { hint: "The task this is one step of." },
+    parent: { hint: "The task this is a sub-task of." },
     priority: {
-      hint: "How much it matters. 1 is the highest, 4 the usual.",
+      hint: "1 is the highest and 4 is the default.",
       key: "1 – 4",
       typed: "p1 to p4",
     },
-    assignee: { hint: "Who does it.", key: "A", typed: "+name" },
+    assignee: {
+      hint: "Who the task is assigned to.",
+      key: "A",
+      typed: "+name",
+    },
     labels: {
-      hint: "Words that group tasks across projects, such as errands.",
+      hint: "Group tasks across projects, such as errands.",
       key: "L",
       typed: "@label",
     },
     due: {
-      hint: "When you plan to do it, for how long, and whether it repeats.",
+      hint: "The day you plan to do it, with a time, duration, or repeat if you like.",
       key: "D",
       typed: "fri 9am or every monday",
     },
     deadline: {
-      hint: "The last day it can be done, whenever you plan to do it.",
+      hint: "The day it has to be done by.",
       key: "Shift D",
       typed: "{fri}",
     },
     reminders: {
-      hint: "When Waymark tells you about it.",
+      hint: "When to remind you.",
       key: "R",
       typed: "!30m or !fri 9am",
     },

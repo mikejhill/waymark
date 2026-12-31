@@ -20,6 +20,7 @@ export function ShareMenu(props: {
         members.length === 0 ? "Share" : `Shared by ${String(members.length)}`
       }
       title={`Share ${space.name}`}
+      sign="people"
       wide
     >
       {() => <Sharing space={space} members={members} />}

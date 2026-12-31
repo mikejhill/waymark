@@ -70,7 +70,7 @@ export function NewFilter(props: {
         ref={first}
         className="inline-input"
         aria-label="Filter Name"
-        title="What the sidebar calls it."
+        title="The name in the sidebar."
         placeholder="Filter name"
         value={name}
         onKeyDown={onKeyDown}
@@ -83,7 +83,7 @@ export function NewFilter(props: {
         ref={second}
         className="inline-input query"
         aria-label="Query"
-        title="Which tasks it finds, such as today & @home."
+        title="The tasks to show, such as today & @home."
         aria-describedby={problem === null ? undefined : problemId}
         placeholder="today & @home"
         spellCheck={false}

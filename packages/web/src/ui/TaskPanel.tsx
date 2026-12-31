@@ -88,14 +88,14 @@ function DayItems(props: {
             run((actions) => actions.toggleFocus([task]));
           }}
         >
-          {isFocused ? "Remove from today’s focus" : "Focus on it today"}
+          {isFocused ? "Remove from today’s focus" : "Add to today’s focus"}
         </button>
       ) : null}
       {isOpen && editable && (task.due?.recurrence ?? null) !== null ? (
         <button
           type="button"
           className="menu-item"
-          title="Go on to its next date without completing it"
+          title="Move to the next date without completing it"
           onClick={() => {
             run((actions) => actions.skip([task]));
           }}
@@ -159,10 +159,10 @@ function PanelItems(
             })
           : null}
         {editable && task.parentId !== null
-          ? item("Make a task of its own", () => {
+          ? item("Move out of its parent task", () => {
               controller.run(
                 new MoveActions(controller.context()).outdent(task),
-                "Lifted out a sub-task",
+                "Moved out of the parent task",
               );
             })
           : null}
@@ -318,7 +318,7 @@ function TaskLine(props: {
           return false;
         }}
       />
-      <p className="hint">Enter saves it, and Escape leaves it as it was.</p>
+      <p className="hint">Enter saves. Escape cancels.</p>
     </div>
   );
 }

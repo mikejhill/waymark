@@ -136,7 +136,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="check"
           label="Complete"
-          tip="Complete them all. Key: E"
+          tip="Complete the selected tasks. Key: E"
           onPress={() => {
             apply((context) => new BulkActions(context).complete(marked));
           }}
@@ -159,7 +159,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="target"
           label="Focus"
-          tip="Focus on them today, or no longer. Key: F"
+          tip="Add to today’s focus, or remove. Key: F"
           onPress={() => {
             apply((context) => new BulkActions(context).toggleFocus(marked));
           }}
@@ -168,7 +168,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           <Action
             icon="steps"
             label="Sub-Task"
-            tip="Add a sub-task to it. Key: Shift Q"
+            tip="Add a sub-task. Key: Shift Q"
             onPress={() => {
               props.onClear();
               RowTyping.addSubTask(controller, parent);
@@ -181,7 +181,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           label="Schedule"
           title="Schedule"
           field="due"
-          tip="Give them all a date, or a repeat. Key: D"
+          tip="Set a date or a repeat. Key: D"
           wide
         >
           {() => (
@@ -204,7 +204,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           <Action
             icon="skip"
             label="Skip"
-            tip="Go on to the next date of what repeats, without completing it"
+            tip="Move repeating tasks to their next date without completing them"
             onPress={() => {
               apply((context) => new BulkActions(context).skip(marked));
             }}
@@ -215,7 +215,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           icon="flag"
           label="Priority"
           title="Priority"
-          tip="Give them all a priority. Keys: 1 – 4"
+          tip="Set the priority. Keys: 1 – 4"
         >
           {() => (
             <Choices
@@ -242,7 +242,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           label="Move"
           title="Move To"
           field="project"
-          tip="Move them to a project. Key: P"
+          tip="Move to a project. Key: P"
         >
           {() => (
             <>
@@ -275,7 +275,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
           label="Label"
           title="Add a Label"
           field="labels"
-          tip="Give them all a label. Key: L"
+          tip="Add a label. Key: L"
         >
           {() => (
             <LabelPicker
@@ -292,7 +292,7 @@ export function BulkBar(props: BulkBarProps): ReactElement {
         <Action
           icon="trash"
           label="Delete"
-          tip="Move them to the trash. Key: Delete"
+          tip="Move to the trash. Key: Delete"
           onPress={() => {
             apply((context) => new BulkActions(context).delete(marked));
           }}

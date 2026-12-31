@@ -96,7 +96,7 @@ function Changes({ edits, problems }: Review): ReactElement {
     );
   }
   return edits.length === 0 ? (
-    <p className="hint">Nothing is changed yet.</p>
+    <p className="hint">No changes yet.</p>
   ) : (
     <ul className="text-review" aria-label="Changes">
       {edits

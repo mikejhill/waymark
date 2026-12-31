@@ -68,7 +68,7 @@ export function FeedSettings(): ReactElement | null {
             run(confirmed(feed.create));
           }}
         >
-          {active ? "Replace Link" : "Make Link"}
+          {active ? "Replace Link" : "Create Link"}
         </button>
         {active ? (
           <button

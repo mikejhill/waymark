@@ -12,10 +12,12 @@ import {
 } from "react";
 
 import type { TaskField } from "../workspace/index.ts";
+import { useBackToClose } from "./BackCloses.tsx";
 import { CardArrows } from "./card-arrows.ts";
 import { useDismiss } from "./Dismiss.tsx";
 import { FocusReturns } from "./focus-returns.ts";
 import { Icon, type IconName } from "./Icons.tsx";
+import { Phone } from "./phone.ts";
 
 /** Menu settings. */
 export interface MenuProps {
@@ -33,6 +35,8 @@ export interface MenuProps {
   readonly name?: string;
   /** An icon in front of the text. */
   readonly icon?: IconName;
+  /** An icon that stands for the text where there is little room, as on a phone. */
+  readonly sign?: IconName;
   /** An example of what can be typed for the same, after the text. */
   readonly example?: string;
   /** Whether the button is only its icon. */
@@ -65,6 +69,11 @@ function Face(props: MenuProps): ReactElement {
   return (
     <>
       {props.icon === undefined ? null : <Icon name={props.icon} />}
+      {props.sign === undefined ? null : (
+        <span className="menu-sign">
+          <Icon name={props.sign} />
+        </span>
+      )}
       {props.bare === true ? null : (
         <span className="menu-label">{props.label}</span>
       )}
@@ -137,6 +146,10 @@ export function Menu(props: MenuProps): ReactElement {
     lone?.onShut();
   }, [lone]);
   useDismiss(root, open, shut, lone?.within);
+  // On a phone the card lies over the page, and Back closes that first.
+  useBackToClose(open && lone === null && Phone.isNarrow(), shut);
+  // It belongs to the layout it opened in: only a card on a phone has a place in the history.
+  useEffect(() => (open ? Phone.onTurn(shut) : undefined), [open, shut]);
   useLayoutEffect(() => {
     if (open && root.current !== null) {
       MenuCards.place(root.current);

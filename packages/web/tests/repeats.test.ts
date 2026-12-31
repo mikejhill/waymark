@@ -49,7 +49,7 @@ describe("repeatText", () => {
     ["every 2nd tuesday", "every month on the 2nd Tuesday"],
     ["every last day", "every month on the last day"],
     ["every jan 27", "every year on Jan 27"],
-    ["every! 2 days", "every 2 days, counted from when it is done"],
+    ["every! 2 days", "every 2 days, counted from the day it is completed"],
     ["every day until jun 1 2027", "every day until Jun 1, 2027"],
   ])("reads %s in full", (phrase, expected) => {
     expect(Repeats.text(Repeats.typed(phrase))).toBe(expected);

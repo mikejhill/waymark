@@ -74,6 +74,7 @@ export { type ArrangedKind, Ordering } from "./ordering.ts";
 export { OverdueActions, OverdueLists } from "./overdue.ts";
 export { type PaletteToken, type Palette, Palettes } from "./palettes.ts";
 export { People } from "./people.ts";
+export { Deletions } from "./deletions.ts";
 export { type PlaceChange, PlaceActions } from "./place-actions.ts";
 export { Places } from "./places.ts";
 export {

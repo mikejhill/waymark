@@ -36,7 +36,7 @@ function OverdueTools(
         icon="calendar"
         label="Reschedule All"
         title="Reschedule All"
-        tip="Move all of these to another day. Missed deadlines and today’s focus stay."
+        tip="Move all of these to another day. Deadlines and today’s focus do not change."
         wide
         free
       >
@@ -61,7 +61,7 @@ function OverdueTools(
         className="small"
         aria-expanded={props.reviewing}
         aria-label="Reschedule One by One"
-        title="Choose a day for each of these in turn"
+        title="Choose a day for each task, one after the other"
         onClick={() => {
           props.onReview(!props.reviewing);
         }}
