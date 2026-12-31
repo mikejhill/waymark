@@ -26,7 +26,7 @@ import { EngineContext, useSyncStatus } from "./WorkspaceStore.tsx";
 
 /** How often to ask the server for changes made elsewhere. */
 const REFRESH_MS = 30_000;
-/** How long to wait before asking Home Assistant again who is signed in. */
+/** How long to wait before asking the server again who is signed in. */
 const ASK_AGAIN_MS = 5_000;
 
 /** Keep an engine running, and have it sync when the window or the connection comes back. */
@@ -88,7 +88,7 @@ export function SignedIn(props: {
         storage,
         engine,
         push,
-        askAgainMs: AppAddress.inHomeAssistant ? ASK_AGAIN_MS : null,
+        askAgainMs: ASK_AGAIN_MS,
       }),
     [user.id, transport, storage, engine, push],
   );

@@ -5,6 +5,9 @@ import { AppAddress } from "../shared/app-address.ts";
 import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
 import { Recents } from "./recents.ts";
 
+/** How long the server may take to answer. */
+const PATIENCE_MS = 10_000;
+
 /** What ends with the session. */
 interface SessionEndDependencies {
   readonly userId: string;
@@ -12,11 +15,8 @@ interface SessionEndDependencies {
   readonly storage: SnapshotStorage;
   readonly engine: SyncEngine;
   readonly push: PushDevice;
-  /**
-   * How long to wait before asking again whose session it is, where nobody can go on until that is
-   * known; null where the last one goes on meanwhile.
-   */
-  readonly askAgainMs: number | null;
+  /** How long to wait before asking again whose session it is. */
+  readonly askAgainMs: number;
 }
 
 /** Ends a session, and leaves nothing of it on the device. */
@@ -25,24 +25,6 @@ export class SessionEnd {
 
   constructor(dependencies: SessionEndDependencies) {
     this.#dependencies = dependencies;
-  }
-
-  /** Whether the server still knows the session. */
-  async #isSignedIn(): Promise<boolean> {
-    const { transport, askAgainMs } = this.#dependencies;
-    for (;;) {
-      try {
-        return await transport.signIn.isSignedIn();
-      } catch {
-        if (askAgainMs === null) {
-          // Out of reach; the next sync finds out.
-          return true;
-        }
-      }
-      await new Promise((resolve) => {
-        setTimeout(resolve, askAgainMs);
-      });
-    }
   }
 
   /** Sign out; resolves to why not, or null when signed out. */
@@ -70,20 +52,55 @@ export class SessionEnd {
   }
 
   /**
-   * After the server refused this device, find out whether it is signed out, and then keep nothing.
+   * After the server refused this device, ask until it is known whether it is signed out, and then
+   * keep nothing.
    * @returns Whether it is.
    */
   async isOver(): Promise<boolean> {
-    const { engine } = this.#dependencies;
-    if (await this.#isSignedIn()) {
-      // Another tab got a new session while a request with the old one was on its way.
-      await engine.sync();
-      return false;
+    const { engine, askAgainMs } = this.#dependencies;
+    for (;;) {
+      const isSignedIn = await this.#isSignedIn();
+      if (engine.stopped) {
+        return false;
+      }
+      if (isSignedIn === false) {
+        engine.stop();
+        // Changes that never reached the server stay for when the account signs in again.
+        await this.#forget();
+        return true;
+      }
+      if (isSignedIn === true && (await this.#syncs())) {
+        return false;
+      }
+      await SessionEnd.#wait(askAgainMs);
     }
-    engine.stop();
-    // Changes that never reached the server stay for when the account signs in again.
-    await this.#forget();
-    return true;
+  }
+
+  /** Whether the server still knows the session, or null when it does not say. */
+  async #isSignedIn(): Promise<boolean | null> {
+    try {
+      return await this.#dependencies.transport.signIn.isSignedIn(PATIENCE_MS);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Whether the server takes this account's requests again: another tab may have got a new session
+   * while a request with the old one was on its way, or someone else may have come just now.
+   */
+  async #syncs(): Promise<boolean> {
+    const { engine } = this.#dependencies;
+    // A sync that hangs was not refused, and is noticed if it is later.
+    await Promise.race([engine.sync(), SessionEnd.#wait(PATIENCE_MS)]);
+    return engine.status.state !== "signedOut";
+  }
+
+  /** Let some time pass. */
+  static async #wait(ms: number): Promise<void> {
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    });
   }
 
   /** Clear what the device keeps for the user. */

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PushDevice } from "../../src/push/index.ts";
 import {
   HttpTransport,
+  ServerError,
   SyncEngine,
   type EngineOptions,
   type Transport,
@@ -43,7 +44,7 @@ class SignedIn {
       storage: this.storage,
       engine: this.engine,
       push: this.push,
-      askAgainMs: null,
+      askAgainMs: 1,
     });
     Recents.note("ann", "a");
     window.history.replaceState(null, "", "/#/search/secret");
@@ -91,7 +92,6 @@ describe("SessionEnd", () => {
 
   it.each([
     ["still knows the session", async () => Promise.resolve(true), false],
-    ["is out of reach", async () => Promise.reject(new Error("x")), false],
     ["ended the session", async () => Promise.resolve(false), true],
   ])("when the server %s", async (_what, isSignedIn, isOver) => {
     const { transport, end, clear } = signedIn;
@@ -101,28 +101,50 @@ describe("SessionEnd", () => {
   });
 });
 
-describe("SessionEnd where someone else may be there", () => {
+describe("SessionEnd in doubt", () => {
+  let signedIn: SignedIn;
+
+  beforeEach(async () => {
+    signedIn = new SignedIn();
+    await signedIn.engine.start();
+  });
+
   it.each([true, false])(
     "asks until the server says whether it is the same person: %s",
     async (isSame) => {
-      const { transport, storage, engine, push } = new SignedIn();
-      const end = new SessionEnd({
-        userId: "ann",
-        transport,
-        storage,
-        engine,
-        push,
-        askAgainMs: 1,
-      });
       const ask = vi
-        .spyOn(transport.signIn, "isSignedIn")
+        .spyOn(signedIn.transport.signIn, "isSignedIn")
         .mockRejectedValueOnce(new Error("x"))
         .mockRejectedValueOnce(new Error("x"))
         .mockResolvedValue(isSame);
-      expect(await end.isOver()).toBe(!isSame);
+      expect(await signedIn.end.isOver()).toBe(!isSame);
       expect(ask).toHaveBeenCalledTimes(3);
     },
   );
+
+  it("asks again when the server says yes, and then refuses all the same", async () => {
+    const { transport, server, end, clear } = signedIn;
+    const ask = vi
+      .spyOn(transport.signIn, "isSignedIn")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+    vi.spyOn(server, "changes").mockRejectedValue(
+      new ServerError(401, "unauthorized", "Sign in"),
+    );
+    expect(await end.isOver()).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("stops asking once the screen is gone, and clears nothing", async () => {
+    const { transport, engine, end, clear } = signedIn;
+    vi.spyOn(transport.signIn, "isSignedIn").mockImplementation(async () => {
+      engine.stop();
+      return Promise.resolve(false);
+    });
+    expect(await end.isOver()).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+  });
 });
 
 describe("AccountServices", () => {

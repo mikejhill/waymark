@@ -97,6 +97,11 @@ export class SyncEngine {
     return this.#status;
   }
 
+  /** Whether it was stopped, and not started since. */
+  get stopped(): boolean {
+    return this.#stopped;
+  }
+
   /** True once the first local or server state is available. */
   get loaded(): boolean {
     return this.#loaded;

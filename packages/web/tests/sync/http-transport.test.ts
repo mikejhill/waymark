@@ -462,7 +462,7 @@ describe("HttpTransport", () => {
     network.answer = () => Response.json({ user: ANN });
     expect(await call(transport)).toStrictEqual({ user: ANN });
     expect(network.sent[0]).toMatchObject({ path: `/api/${path}`, body });
-    expect(await transport.signIn.isSignedIn()).toBe(true);
+    expect(await transport.signIn.isSignedIn(1_000)).toBe(true);
   });
 
   it("belongs to nobody while a code is still needed", async () => {
@@ -471,14 +471,14 @@ describe("HttpTransport", () => {
       challenge: "c",
     });
     network.answer = () => Response.json({ user: ANN });
-    expect(await transport.signIn.isSignedIn()).toBe(false);
+    expect(await transport.signIn.isSignedIn(1_000)).toBe(false);
   });
 
   it("tells when someone else signed in since, and stays with its own account", async () => {
     transport.signIn.resume(ANN);
     network.answer = () => Response.json({ user: { ...ANN, id: "ben" } });
-    expect(await transport.signIn.isSignedIn()).toBe(false);
-    expect(await transport.signIn.isSignedIn()).toBe(false);
+    expect(await transport.signIn.isSignedIn(1_000)).toBe(false);
+    expect(await transport.signIn.isSignedIn(1_000)).toBe(false);
     expect(network.sent[1]?.headers).toMatchObject({ "x-waymark-user": "ann" });
   });
 
