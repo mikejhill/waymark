@@ -7500,7 +7500,7 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   const provider = await FakeProvider.start();
   await page.context().grantPermissions(["microphone"]);
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Cider Press");
+  await Steps.newProject(page, "Lantern Loft");
   // Without a key, it says what is missing and leads there.
   await Steps.blur(page);
   await page.keyboard.press("Shift+S");
@@ -7519,9 +7519,9 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await details.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved the provider and models")).toBeVisible();
 
-  await page.getByRole("link", { name: "Cider Press" }).click();
+  await page.getByRole("link", { name: "Lantern Loft" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Cider Press" }),
+    page.getByRole("heading", { level: 1, name: "Lantern Loft" }),
   ).toBeVisible();
 
   // One task goes to the panel for a new task, with what the page gives.
@@ -7533,7 +7533,7 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByRole("textbox", { name: "New Task" })).toHaveValue(
-    "Rinse the press tomorrow #Cider Press",
+    "Rinse the press tomorrow #Lantern Loft",
   );
   await page.keyboard.press("Enter");
   await expect(
