@@ -61,7 +61,7 @@ internal class QuickAddActivity :
             PageNews.Added -> Toast.makeText(applicationContext, R.string.added, Toast.LENGTH_SHORT).show()
             PageNews.Closed -> close()
             is PageNews.File -> outings.save(news)
-            PageNews.Settings, PageNews.Sent, is PageNews.Painted -> Unit
+            PageNews.Away, PageNews.Settings, PageNews.Sent, is PageNews.Painted -> Unit
         }
     }
 

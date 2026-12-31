@@ -115,7 +115,8 @@ public class ReminderDesk(
         change { book -> book.afterHearing(heard) }
         board.sayIsSignedOut(false)
         val book = shelf.read()
-        board.showing().filterNot(book::has).forEach { board.remove(it) }
+        // Read, done, or put off elsewhere.
+        (board.showing() - book.open(clock.instant())).forEach { board.remove(it) }
         ring()
         return if (book.answers.isEmpty()) Outcome.DONE else Outcome.AGAIN
     }

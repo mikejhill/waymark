@@ -60,6 +60,12 @@ internal class Reminders(
     /** Put one off for the usual while. */
     fun later(notice: Notice): Answer = Answer.snooze(notice, clock.instant() + WHILE)
 
+    /** Put one off until words say. */
+    fun later(
+        notice: Notice,
+        words: String,
+    ): Answer = Answer.snooze(notice, words, clock.instant())
+
     private companion object {
         val WHILE: Duration = Duration.ofMinutes(10)
     }

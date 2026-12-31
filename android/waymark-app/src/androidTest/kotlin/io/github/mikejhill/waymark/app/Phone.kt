@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.widget.Button
 import android.widget.EditText
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -38,7 +40,11 @@ internal class Phone(
     }
 
     /** Run a command of the phone's shell. */
-    fun run(command: String): String = device.executeShellCommand(command)
+    fun run(command: String): String =
+        ParcelFileDescriptor
+            .AutoCloseInputStream(test.uiAutomation.executeShellCommand(command))
+            .bufferedReader()
+            .use { it.readText() }
 
     /** Go to the home screen. */
     fun goHome() {
@@ -129,7 +135,7 @@ internal class Phone(
         val PATIENCE: Duration = Duration.ofSeconds(20)
 
         /** Waymark's page, once it can be used. */
-        val WAYMARK: BySelector = By.text("Add a task")
+        val WAYMARK: BySelector = By.clazz(Button::class.java).textContains("Add a task")
         private const val TRIES = 5
         private const val PAUSE = 250L
         private const val SETTLED = 1_000L

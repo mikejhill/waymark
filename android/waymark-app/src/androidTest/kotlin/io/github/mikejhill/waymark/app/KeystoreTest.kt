@@ -1,6 +1,7 @@
 package io.github.mikejhill.waymark.app
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.mikejhill.waymark.core.HomeAssistantSignIn
@@ -23,7 +24,7 @@ internal class KeystoreTest {
 
     @After
     fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit { clear() }
     }
 
     @Test

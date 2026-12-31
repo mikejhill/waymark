@@ -269,11 +269,30 @@ internal class MainActivityTest {
         app.connectTo(TestApp.HOME)
         val jobs = app.getSystemService(JobScheduler::class.java)
         val screen = open()
+        // Until the page is there and someone is signed in, nothing on it would remind.
+        assertFalse(app.container.watch.isOn)
+        screen.get().hear(PageNews.Ready)
         assertTrue(app.container.watch.isOn)
         assertTrue(jobs.allPendingJobs.none { !it.isPeriodic })
         screen.pause().stop()
         assertFalse(app.container.watch.isOn)
         assertTrue(jobs.allPendingJobs.any { !it.isPeriodic })
+        screen.get().hear(PageNews.Ready)
+        assertFalse(app.container.watch.isOn)
+        screen.start()
+        assertTrue(app.container.watch.isOn)
+    }
+
+    @Test
+    fun remindsItselfWhileThePageCannot() {
+        app.connectTo(TestApp.HOME)
+        val activity = open().get()
+        activity.hear(PageNews.Ready)
+        activity.hear(PageNews.Away)
+        assertFalse(app.container.watch.isOn)
+        activity.hear(PageNews.Ready)
+        activity.failed(PageProblem.Offline)
+        assertFalse(app.container.watch.isOn)
     }
 
     @Test

@@ -98,12 +98,12 @@ internal class WaymarkClientTest {
         answers["/api/notifications/a/answer"] = { json("""{"answered":true}""") }
         val notice = Notice("a", "2026-12-17T10:00:00Z", "T", "B", completions = 3)
         client().answer(Answer.complete(notice))
-        client().answer(Answer.snooze(notice, "2h"))
+        client().answer(Answer.snooze(notice, "2h", notice.instant))
         client().answer(Answer.snooze(notice, notice.instant))
         assertEquals(
             listOf(
                 """{"action":"complete","completions":3}""",
-                """{"action":"snooze","phrase":"2h"}""",
+                """{"action":"snooze","phrase":"2h","at":"2026-12-17T10:00:00Z"}""",
                 """{"action":"snooze","until":"2026-12-17T10:00:00Z"}""",
             ),
             asked.map { it.body?.utf8() },

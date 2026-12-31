@@ -63,6 +63,19 @@ internal class ReminderDeskTest {
     }
 
     @Test
+    fun `one that was put off elsewhere goes away until then`() {
+        phone.heard = Notices(waiting = listOf(notice("old", "08:00")))
+        phone.sync()
+        phone.heard = Notices(waiting = listOf(notice("a", "09:00")))
+        phone.sync()
+        phone.heard = Notices(coming = listOf(notice("a", "11:00")))
+        phone.sync()
+        assertEquals(emptySet(), phone.showing())
+        phone.wait(Duration.ofHours(2))
+        assertEquals(setOf("a"), phone.showing())
+    }
+
+    @Test
     fun `whoever looks at Waymark is told there`() {
         phone.heard = Notices(coming = listOf(notice("a", "10:00")))
         phone.sync()
@@ -117,7 +130,7 @@ internal class ReminderDeskTest {
     fun `words that are no time put the notification back, with the reason`() {
         phone.heard = Notices(waiting = listOf(notice("a", "08:00")))
         phone.sync()
-        phone.desk.answer("a") { Answer.snooze(it, "later") }
+        phone.desk.answer("a") { Answer.snooze(it, "later", phone.now) }
         phone.refusal = RefusedException(400, "Write a time to come")
         assertEquals(Outcome.DONE, phone.sync())
         assertEquals(mapOf<String, String?>("a" to "Write a time to come"), phone.up)
@@ -159,7 +172,7 @@ internal class ReminderDeskTest {
         phone.heard = Notices(waiting = listOf(notice("a", "08:00"), notice("b", "08:00")))
         phone.sync()
         phone.desk.answer("a", Answer::complete)
-        phone.desk.answer("b") { Answer.snooze(it, "2h") }
+        phone.desk.answer("b") { Answer.snooze(it, "2h", phone.now) }
         assertEquals(listOf("b"), phone.typedInto)
     }
 

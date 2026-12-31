@@ -10,6 +10,7 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.lifecycle.Lifecycle
 import io.github.mikejhill.waymark.core.Connection
 import io.github.mikejhill.waymark.core.PageNews
 import io.github.mikejhill.waymark.page.PageHost
@@ -28,6 +29,13 @@ internal class MainActivity :
 
     /** Whether the way leads through Home Assistant still. */
     private var isOnTheWay = false
+
+    /** Whether the signed-in page is there, which reminds by itself while someone looks at it. */
+    private var isThere = false
+        set(value) {
+            field = value
+            container.watch.isOn = value && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
 
     private var files: ValueCallback<Array<Uri>>? = null
     private val chooser =
@@ -48,7 +56,7 @@ internal class MainActivity :
         connection = kept
         page = WaymarkPage(this, kept.server, this)
         frame = PageFrame(this, page.view, window)
-        frame.onRetry = { page.open(target()) }
+        frame.onRetry = { open(target()) }
         frame.onChange = { startActivity(AppLinks.setup(this, isToChange = true)) }
         frame.paint(getColor(R.color.paper))
         setContentView(frame.view)
@@ -70,7 +78,7 @@ internal class MainActivity :
 
     override fun onStart() {
         super.onStart()
-        container.watch.isOn = true
+        container.watch.isOn = isThere
         container.reminders.sync()
     }
 
@@ -100,7 +108,9 @@ internal class MainActivity :
             is PageNews.Painted -> frame.paint(news.rgb)
             is PageNews.File -> outings.save(news)
             PageNews.Settings -> startActivity(AppLinks.setup(this))
-            PageNews.Ready, PageNews.Added, PageNews.Closed, PageNews.Sent -> Unit
+            PageNews.Ready -> isThere = true
+            PageNews.Away -> isThere = false
+            PageNews.Added, PageNews.Closed, PageNews.Sent -> Unit
         }
     }
 
@@ -122,7 +132,7 @@ internal class MainActivity :
             page.forgetBefore()
             back.isEnabled = false
             if (target() != connection.opening) {
-                page.open(target())
+                open(target())
             }
         }
         if (connection.server.isInHomeAssistant) {
@@ -139,6 +149,7 @@ internal class MainActivity :
             keep(again)
             begin()
         } else {
+            isThere = false
             frame.showProblem(problem, connection.server.origin)
         }
     }
@@ -174,7 +185,12 @@ internal class MainActivity :
 
     private fun begin() {
         isOnTheWay = !connection.isReached
-        page.open(target())
+        open(target())
+    }
+
+    private fun open(address: String) {
+        isThere = false
+        page.open(address)
     }
 
     /** The address that the app was opened for. */

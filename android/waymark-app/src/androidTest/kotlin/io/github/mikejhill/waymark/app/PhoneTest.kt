@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
+import android.widget.Button
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,7 +18,7 @@ import org.junit.runner.Description
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.Duration
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.regex.Pattern
@@ -122,7 +123,7 @@ internal class PhoneTest {
         phone.find(By.text("Add Task"))
         phone.keepPicture("widget")
         phone.press(By.text("Add Task"))
-        phone.find(LINE)
+        add("Sweep the porch")
     }
 
     @Test
@@ -131,21 +132,32 @@ internal class PhoneTest {
         phone.goHome()
         phone.run("cmd statusbar add-tile $tile")
         phone.run("cmd statusbar click-tile $tile")
-        phone.find(LINE)
+        add("Oil the hinges")
+    }
+
+    /** Add a task in the small window that is about to open. */
+    private fun add(title: String) {
+        phone.find(LINE).text = title
+        phone.press(By.text("Add Task").clazz(Button::class.java))
+        phone.until("the task on the server") { server.has(title, "open") }
+        phone.until("the small window gone") { !phone.shows(LINE, Duration.ZERO) }
     }
 
     /** Have a reminder come within the next minute or so, and open it. */
     private fun remind(title: String) {
-        val now = LocalTime.now()
+        val now = LocalDateTime.now()
         val at = now.plusSeconds(ENOUGH).truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
-        server.add("$title today at ${at.format(DateTimeFormatter.ofPattern("HH:mm"))} !0m")
+        val day = if (at.toLocalDate() == now.toLocalDate()) "today" else "tomorrow"
+        server.add("$title $day at ${at.format(DateTimeFormatter.ofPattern("HH:mm"))} !0m")
         // Opening the app has the phone hear of it.
         openApp()
         phone.goHome()
         phone.openNotifications()
-        val wait = Duration.between(now, at)
-        assertTrue(!phone.shows(By.text(title), wait.minusSeconds(EARLY)), "The reminder came early")
-        assertTrue(phone.shows(By.text(title), Duration.ofSeconds(EARLY + LATE)), "The reminder is late")
+        val until = { moment: LocalDateTime ->
+            maxOf(Duration.between(LocalDateTime.now(), moment), Duration.ZERO)
+        }
+        assertTrue(!phone.shows(By.text(title), until(at.minusSeconds(EARLY))), "The reminder came early")
+        assertTrue(phone.shows(By.text(title), until(at.plusSeconds(LATE))), "The reminder is late")
         if (!phone.shows(By.desc("Complete"), Duration.ofSeconds(1))) {
             phone.press(By.desc("Expand"))
         }

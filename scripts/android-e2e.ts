@@ -246,10 +246,13 @@ class AndroidRun {
     const emulator = Emulator.find();
     const server = await FreshServer.start();
     try {
-      emulator.reach(server.port);
       const token = await server.open();
-      process.exitCode = await DeviceTests.run(emulator, server, token);
-      emulator.leave(server.port);
+      emulator.reach(server.port);
+      try {
+        process.exitCode = await DeviceTests.run(emulator, server, token);
+      } finally {
+        emulator.leave(server.port);
+      }
     } finally {
       await server.stop();
     }

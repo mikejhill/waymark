@@ -42,6 +42,8 @@ public data class Answer(
     val completions: Int? = null,
     val until: String? = null,
     val phrase: String? = null,
+    /** When the phrase was written, which it counts from however late it arrives. */
+    val at: String? = null,
 ) {
     /** What there is to choose. */
     @Serializable
@@ -63,6 +65,7 @@ public data class Answer(
         public fun snooze(
             notice: Notice,
             phrase: String,
-        ): Answer = Answer(notice.id, Action.SNOOZE, phrase = phrase)
+            now: Instant,
+        ): Answer = Answer(notice.id, Action.SNOOZE, phrase = phrase, at = now.toString())
     }
 }

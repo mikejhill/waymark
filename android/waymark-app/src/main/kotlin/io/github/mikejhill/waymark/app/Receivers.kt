@@ -63,7 +63,7 @@ internal class AnswerReceiver : BroadcastReceiver() {
         when (intent.action) {
             COMPLETE -> Answer::complete
             SNOOZE -> reminders::later
-            SNOOZE_UNTIL -> wordsOf(intent)?.let { words -> { Answer.snooze(it, words) } }
+            SNOOZE_UNTIL -> wordsOf(intent)?.let { words -> { reminders.later(it, words) } }
             else -> null
         }
 

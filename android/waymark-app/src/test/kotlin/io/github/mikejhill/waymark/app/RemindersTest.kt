@@ -106,7 +106,10 @@ internal class RemindersTest {
         showOne()
         press("Snooze…", " tomorrow 9am ")
         startJob()
-        assertEquals("""{"action":"snooze","phrase":"tomorrow 9am"}""", waymark.answers.single())
+        assertEquals(
+            """{"action":"snooze","phrase":"tomorrow 9am","at":"2026-12-17T14:00:00Z"}""",
+            waymark.answers.single(),
+        )
     }
 
     @Test

@@ -36,8 +36,9 @@ public data class NoticeBook(
             .filter { it > now }
             .minOrNull()
 
-    /** Whether one still has something to say. */
-    internal fun has(id: String): Boolean = all.any { it.id == id }
+    /** The ids of those that went off and still have something to say. */
+    internal fun open(now: Instant): Set<String> =
+        (notices.waiting + notices.coming.filter { it.instant <= now }).map { it.id }.toSet()
 
     /** One that is known, by its id. */
     internal fun find(id: String): Notice? = all.find { it.id == id }

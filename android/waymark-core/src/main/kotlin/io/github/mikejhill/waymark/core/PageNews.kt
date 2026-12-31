@@ -8,6 +8,9 @@ public sealed interface PageNews {
     /** The page listens from now on; in the small window, the line can be typed in. */
     public data object Ready : PageNews
 
+    /** The page listens no more: nobody is signed in on it now. */
+    public data object Away : PageNews
+
     /** A task was added in the small window. */
     public data object Added : PageNews
 
@@ -37,6 +40,7 @@ public sealed interface PageNews {
         private val WORDS =
             mapOf(
                 "ready" to Ready,
+                "away" to Away,
                 "added" to Added,
                 "closed" to Closed,
                 "sent" to Sent,
