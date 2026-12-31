@@ -56,6 +56,8 @@ For a terminal or an agent, there is a ready-made
   write yourself.
 - `due` takes words, such as `tomorrow 9am` or `every monday`; `null` clears the date. Words
   mean what they mean in the account's time zone.
+- Completing takes an optional body, `{"on": "2027-03-01"}`, for a task that was done on an
+  earlier day. A repeating one goes on from that day.
 - `status` is `open` unless you ask for `completed` or `all`. Open tasks leave out archived
   projects, as the app does.
 - To move a task, send `parentId`, `sectionId`, or `projectId`. The first of these that is

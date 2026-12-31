@@ -21,6 +21,7 @@ import {
   DayNames,
   FieldActions,
   FieldChoices,
+  PastDays,
   type DateChange,
   type DateText,
 } from "../workspace/index.ts";
@@ -53,6 +54,8 @@ export interface DatePickerProps {
     readonly minutes: number | null;
     readonly onChange: (minutes: number | null) => void;
   };
+  /** For a day that has been, up to today; `due` is when it was planned, if anything was. */
+  readonly past?: { readonly due: string | null };
   readonly onPick: (change: DateChange) => void;
   /** Shuts the picker, where picking a day leaves it open for the rest. */
   readonly onDone?: () => void;
@@ -111,16 +114,73 @@ function Phrase(props: DatePickerProps): ReactElement {
   );
 }
 
+/** Days that have been that are picked most. */
+class NearPast {
+  /** Yesterday and the day before it, then the day it was planned for, or one more when that is no other day. */
+  static days(
+    today: PlainDate,
+    due: string | null,
+  ): readonly (readonly [string, PlainDate])[] {
+    const earlier = Dates.addDays(today, -3);
+    const planned = due === null ? null : Dates.parse(due);
+    return [
+      ["Yesterday", Dates.addDays(today, -1)],
+      ["2 Days Ago", Dates.addDays(today, -2)],
+      planned !== null && Dates.compare(planned, earlier) <= 0
+        ? ["When Due", planned]
+        : ["3 Days Ago", earlier],
+    ];
+  }
+}
+
+/** The field that reads a day that has been. */
+function PastPhrase(props: DatePickerProps): ReactElement {
+  const controller = useController();
+  const dates = useDates();
+  const input = useFocusForKeys<HTMLInputElement>();
+  const [text, setText] = useState("");
+  const day = new PastDays(controller.context()).read(text);
+  return (
+    <div className="phrase">
+      <input
+        ref={input}
+        aria-label={`Type a ${props.label}`}
+        placeholder="yesterday, 3 days ago, last friday"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && day !== null) {
+            event.preventDefault();
+            props.onPick({ kind: "day", date: Dates.format(day) });
+          }
+        }}
+      />
+      {text.trim() === "" ? null : (
+        <p className="hint" role="status">
+          {day === null
+            ? "Not a day up to today yet."
+            : `${dates.weekday(day)}. Press Enter to complete.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Days that are picked most, one press away. */
 function NearDays(
   props: DatePickerProps & { readonly today: PlainDate },
 ): ReactElement {
-  const { today, none, onPick } = props;
-  const near = [
-    ["Today", today],
-    ["Tomorrow", Dates.addDays(today, 1)],
-    ["Next Week", Dates.addDays(Dates.startOfWeek(today, 1), 7)],
-  ] as const;
+  const { today, none, past, onPick } = props;
+  const near =
+    past === undefined
+      ? ([
+          ["Today", today],
+          ["Tomorrow", Dates.addDays(today, 1)],
+          ["Next Week", Dates.addDays(Dates.startOfWeek(today, 1), 7)],
+        ] as const)
+      : NearPast.days(today, past.due);
   return (
     <div className="near-days">
       {near.map(([name, date]) => (
@@ -163,7 +223,9 @@ function MonthGrid(
   props: DatePickerProps & { readonly today: PlainDate },
 ): ReactElement {
   const dates = useDates();
-  const { today, value, onPick } = props;
+  const { today, value, past, onPick } = props;
+  const isToCome = (date: PlainDate): boolean =>
+    past !== undefined && Dates.compare(date, today) > 0;
   const picked = value === null ? null : Dates.parse(value.date);
   const [at, setAt] = useState(picked ?? today);
   const grid = useRef<HTMLDivElement>(null);
@@ -174,16 +236,22 @@ function MonthGrid(
       grid.current?.querySelector<HTMLElement>("button[tabindex='0']")?.focus();
     }
   }, [at]);
+  const go = (date: PlainDate): void => {
+    setAt(isToCome(date) ? today : date);
+  };
   const walk = (event: KeyboardEvent): void => {
     const step = STEPS.get(event.key);
     if (step !== undefined) {
       event.preventDefault();
-      walked.current = true;
-      setAt(Dates.addDays(at, step));
+      const next = Dates.addDays(at, step);
+      if (!isToCome(next)) {
+        walked.current = true;
+        setAt(next);
+      }
     }
   };
   const turn = (step: -1 | 1): void => {
-    setAt(CalendarPages.turn("month", at, step));
+    go(CalendarPages.turn("month", at, step));
   };
   return (
     <div className="month">
@@ -222,6 +290,7 @@ function MonthGrid(
           <button
             key={Dates.format(date)}
             type="button"
+            disabled={isToCome(date)}
             className={`day${date.month === at.month ? "" : " outside"}${Dates.isSame(date, today) ? " today" : ""}`}
             tabIndex={Dates.isSame(date, at) ? 0 : -1}
             aria-label={`${String(date.day)}, ${dates.full(date)}`}
@@ -351,7 +420,11 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const today = new ReadingContexts(state).localDate(now);
   return (
     <div className="date-picker">
-      <Phrase {...props} />
+      {props.past === undefined ? (
+        <Phrase {...props} />
+      ) : (
+        <PastPhrase {...props} />
+      )}
       <NearDays {...props} today={today} />
       <MonthGrid {...props} today={today} />
       {props.timed || props.repeats ? <Rest {...props} today={today} /> : null}

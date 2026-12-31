@@ -17,6 +17,7 @@ import {
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.ts";
+import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
 import { useController } from "./Controller.tsx";
 import { PickList } from "./PickList.tsx";
 import { PutOffDays } from "./put-off-days.ts";
@@ -146,10 +147,11 @@ function OneTask(
   props: Omit<TaskMenuProps, "tasks"> & {
     readonly task: Task;
     readonly editable: boolean;
+    readonly onCompleteOn: () => void;
   },
 ): ReactElement {
   const controller = useController();
-  const { task, state, close, editable } = props;
+  const { task, state, close, editable, onCompleteOn } = props;
   return (
     <div className="menu-part">
       <Item
@@ -171,6 +173,11 @@ function OneTask(
           }}
         />
       ) : null}
+      <DoneEarlierItem
+        tasks={[task]}
+        editable={editable}
+        onPress={onCompleteOn}
+      />
       {new ViewContents(state).areTakenBy(task.projectId) ? (
         <>
           <Item
@@ -208,6 +215,10 @@ function LiveItems(props: TaskMenuProps): ReactElement {
   const controller = useController();
   const { tasks, state, close } = props;
   const [only, another] = tasks;
+  const [completing, setCompleting] = useState(false);
+  const onCompleteOn = (): void => {
+    setCompleting(true);
+  };
   const editable = tasks.every((task) =>
     new People(state).mayEdit(task.projectId),
   );
@@ -220,10 +231,19 @@ function LiveItems(props: TaskMenuProps): ReactElement {
       controller.notify(result.error);
     }
   };
+  if (completing) {
+    return <CompleteOn tasks={tasks} close={close} />;
+  }
   return (
     <>
       {only !== undefined && another === undefined ? (
-        <OneTask task={only} state={state} close={close} editable={editable} />
+        <OneTask
+          task={only}
+          state={state}
+          close={close}
+          editable={editable}
+          onCompleteOn={onCompleteOn}
+        />
       ) : (
         <div className="menu-part">
           <p className="menu-heading">{String(tasks.length)} Selected</p>
@@ -235,6 +255,11 @@ function LiveItems(props: TaskMenuProps): ReactElement {
               }}
             />
           ) : null}
+          <DoneEarlierItem
+            tasks={tasks}
+            editable={editable}
+            onPress={onCompleteOn}
+          />
         </div>
       )}
       {tasks.some((task) => task.completedAt === null) ? (

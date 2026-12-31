@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 
-import type { Task } from "@waymark/core";
+import { Dates, type Task } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -60,6 +60,34 @@ describe("bulk actions", () => {
   it("counts tasks in words", () => {
     expect(BulkActions.countOf(1)).toBe("1 task");
     expect(BulkActions.countOf(3)).toBe("3 tasks");
+  });
+
+  it("completes a repeating task as of an earlier day, and says where it goes", () => {
+    const ws = new Workspace();
+    ws.run(
+      new TaskLineActions(ws.context()).add(
+        ws.draft("Descale every! 7 days"),
+        Workspaces.noDefaults,
+      ),
+    );
+    const result = new BulkActions(ws.context()).completeOn(
+      [ws.task("Descale")],
+      Dates.of(2026, 12, 14),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      label: "Completed 1 task on Mon, Dec 14; next on Mon, Dec 21",
+    });
+  });
+
+  it("completes nothing on a day to come", () => {
+    const ws = Packing.seeded();
+    expect(
+      new BulkActions(ws.context()).completeOn(
+        [ws.task("Book hotel")],
+        Dates.of(2026, 12, 18),
+      ),
+    ).toMatchObject({ ok: false });
   });
 
   it("completes only the open tasks", () => {
