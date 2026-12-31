@@ -1,4 +1,4 @@
-/** @file Stand-ins for the bar for selected tasks, the review of late ones, and menus: their files hold pickers that need the other later file themselves. */
+/** @file Stand-ins for the bar for selected tasks, the review of late ones, and menus, whose files hold pickers that need the other later file themselves, and for the phone app's small window. */
 
 /* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
 
@@ -24,6 +24,11 @@ export const OpenMenu = Later.part(
   async () => (await import("./OpenMenu.tsx")).OpenMenu,
   Later.layout,
   true,
+);
+
+export const QuickAddScreen = Later.part(
+  async () => (await import("./QuickAddScreen.tsx")).QuickAddScreen,
+  Later.layout,
 );
 
 export const ShortcutsList = Later.part(

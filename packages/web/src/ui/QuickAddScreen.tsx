@@ -54,9 +54,6 @@ export function QuickAddScreen(props: {
     marked: NoScreen.marked,
   });
   useAccountLook(state, controller, status.state === "synced");
-  useEffect(() => {
-    document.documentElement.dataset["alone"] = "";
-  }, []);
   const isSent = isClosed && status.queued === 0;
   useEffect(() => {
     if (isSent) {
