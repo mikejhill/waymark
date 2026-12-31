@@ -38,7 +38,8 @@ internal class Reminders(
     /** The phone was restarted, its clock changed, or the app is another version: alarms are gone, or wrong. */
     fun setAgain(done: () -> Unit) {
         background.execute {
-            desk.ring()
+            // As with an alarm, the server is asked first: the page tells of nothing without a connection.
+            rounds.ring()
             schedule.soon()
             done()
         }

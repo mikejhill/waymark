@@ -136,6 +136,18 @@ internal class RemindersTest {
     }
 
     @Test
+    fun tellsWhoeverLooksAtWaymarkWhenTheClockIsSetWithoutAConnection() {
+        connect()
+        waymark.coming = notice("a", "2026-12-17T15:00:00Z")
+        startJob()
+        app.container.watch.isOn = true
+        web.close()
+        app.now = Instant.parse("2026-12-17T15:30:00Z")
+        receive(Intent(Intent.ACTION_TIME_CHANGED, null, app, RestartReceiver::class.java))
+        assertEquals("Call mom", shown().extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
     fun triesAgainWhenTheServerIsOutOfReach() {
         connect()
         web.close()
