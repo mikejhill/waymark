@@ -79,6 +79,11 @@ public class PhoneNoticeBoard(
         wasTypedInto: Boolean,
     ) {
         val shown = manager.activeNotifications.find { it.id == NUMBER && it.tag == id }
+        if (shown?.notification?.timeoutAfter == TYPED_MILLIS) {
+            // It is on its way out, and taking it down sooner would keep it, see below. Android gives
+            // every other one an end as well, days away.
+            return
+        }
         if (wasTypedInto && shown != null) {
             // Android keeps one that something was just typed into, for good if it is taken down at once.
             val again =

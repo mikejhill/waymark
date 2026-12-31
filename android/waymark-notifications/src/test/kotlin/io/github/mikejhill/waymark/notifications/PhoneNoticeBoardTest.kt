@@ -94,6 +94,8 @@ internal class PhoneNoticeBoardTest {
         board.remove("a", wasTypedInto = true)
         assertEquals(1_000, only().timeoutAfter)
         assertEquals("Call mom", only().text(Notification.EXTRA_TITLE))
+        board.remove("a")
+        assertEquals(setOf("a"), board.showing())
         board.remove("b", wasTypedInto = true)
         assertEquals(setOf("a"), board.showing())
     }
