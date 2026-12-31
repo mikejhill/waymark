@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.24.0](https://github.com/mikejhill/waymark/compare/v1.23.0...v1.24.0) (2026-12-31)
+
+
+### Features
+
+* sign an agent in with one command ([#160](https://github.com/mikejhill/waymark/issues/160)) ([b4c0d51](https://github.com/mikejhill/waymark/commit/b4c0d51aabe9cfa62de18bd81751ff43fdf1a7f8))
+* speak tasks, and search by meaning, with your own API key ([#149](https://github.com/mikejhill/waymark/issues/149)) ([2619aa4](https://github.com/mikejhill/waymark/commit/2619aa4533a7bc2b83e4e143b7a82ff979bfcadd))
+
+
+### Bug Fixes
+
+* keep a lone backslash before punctuation in a task's title ([#158](https://github.com/mikejhill/waymark/issues/158)) ([83af0c1](https://github.com/mikejhill/waymark/commit/83af0c145ff1542f7f8bfb8ad8c2ea07b6746d40))
+
 ## [1.23.0](https://github.com/mikejhill/waymark/compare/v1.22.0...v1.23.0) (2026-12-31)
 
 
