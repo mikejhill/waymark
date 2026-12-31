@@ -21,6 +21,7 @@ import {
 import { useController } from "./Controller.tsx";
 import { FoldMark, Icon, type IconName } from "./Icons.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
+import { ProjectMark } from "./PlaceMarks.tsx";
 import { RowSwipes } from "./row-swipes.ts";
 import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
@@ -224,10 +225,14 @@ class RowFacts {
   }
 
   /** How late a day is, after it: ", 12 days late". */
-  static #late(task: Task, date: string, today: PlainDate): string {
+  static #late(
+    task: Task,
+    date: string,
+    today: PlainDate,
+  ): ReactElement | null {
     const text =
       task.completedAt === null ? OverdueLists.lateness(date, today) : null;
-    return text === null ? "" : `, ${text}`;
+    return text === null ? null : <span className="lateness">, {text}</span>;
   }
 
   /** How many comments a task has, as a meta part, or null for none. */
@@ -294,9 +299,11 @@ class RowFacts {
 function Meta(props: TaskRowProps): ReactElement | null {
   const { task, state, today } = props;
   const subTasks = new Tallies(state).subTaskCount(task.id);
-  const project = props.showProject
-    ? state.project.get(task.projectId)
-    : undefined;
+  // A sub-task is in the project of the task it is under.
+  const project =
+    props.showProject && props.depth === 0
+      ? state.project.get(task.projectId)
+      : undefined;
   const parts = [
     // Its own group says it already.
     props.group === "focus" ? null : RowFacts.focus(state, task, today),
@@ -321,8 +328,14 @@ function Meta(props: TaskRowProps): ReactElement | null {
       </span>
     )),
     project === undefined ? null : (
-      <span key="project" className="project-name">
-        #{project.name}
+      <span
+        key="project"
+        className="fact project-name"
+        title={`In ${project.name}`}
+      >
+        <ProjectMark id={project.id} state={state} />
+        <span className="visually-hidden">Project </span>
+        {project.name}
       </span>
     ),
   ].filter((part) => part !== null);
@@ -350,6 +363,8 @@ export function AddSubTask(props: {
   readonly state: WorkspaceState;
   /** The group whose row it is in. */
   readonly group: string;
+  /** Whether a finger can press it too, as on a task that has sub-tasks. */
+  readonly touch?: boolean;
 }): ReactElement | null {
   const controller = useController();
   const { task, state } = props;
@@ -357,7 +372,7 @@ export function AddSubTask(props: {
     new ViewContents(state).areTakenBy(task.projectId) ? (
     <button
       type="button"
-      className="icon-button row-add"
+      className={`icon-button row-add${props.touch === true ? " touch" : ""}`}
       // A key does it for the task the keys are at.
       tabIndex={-1}
       aria-label={`Add Sub-Task to ${task.title}`}
@@ -369,6 +384,21 @@ export function AddSubTask(props: {
     >
       <Icon name="plus" />
     </button>
+  ) : null;
+}
+
+/** The plus of the highlighted row, and for a finger of every row with sub-tasks. */
+function RowAdd(props: TaskRowProps): ReactElement | null {
+  const isParent = props.isParent === true;
+  return (props.selected || isParent) &&
+    !props.trashed &&
+    props.group !== RowTyping.panel ? (
+    <AddSubTask
+      task={props.task}
+      state={props.state}
+      group={props.group}
+      touch={isParent}
+    />
   ) : null;
 }
 
@@ -593,12 +623,7 @@ export function TaskRow(props: TaskRowProps): ReactElement {
       ) : (
         <Body {...props} touch={touch} />
       )}
-      {props.selected &&
-      !props.trashed &&
-      !isTyped &&
-      props.group !== RowTyping.panel ? (
-        <AddSubTask task={task} state={props.state} group={props.group} />
-      ) : null}
+      {isTyped ? null : <RowAdd {...props} />}
       <TaskFold task={task} isParent={props.isParent} />
       {props.group === RowTyping.panel && !isTyped ? (
         <OpenPart task={task} />
