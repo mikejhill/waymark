@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { ApiService } from "../api/index.ts";
 import { ArchiveService } from "../archive/index.ts";
+import { AssistService, HttpModels, SecretBox } from "../assist/index.ts";
 import { AuthService } from "../auth/index.ts";
 import { BackupService } from "../backups/index.ts";
 import { FeedService } from "../feed/index.ts";
@@ -118,6 +119,12 @@ export class Services {
         files: this.files,
         history,
         clock: this.#clock,
+      }),
+      assist: new AssistService({
+        store: this.store,
+        workspace: this.workspace,
+        models: new HttpModels(),
+        secrets: new SecretBox(this.#config.dataDir),
       }),
       backups: this.backups,
       auth: this.auth,

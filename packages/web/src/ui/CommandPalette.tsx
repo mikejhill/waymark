@@ -19,6 +19,7 @@ import {
   type PaletteActions,
   type PaletteRow,
 } from "./PaletteRows.tsx";
+import { useSimilar } from "./Similar.tsx";
 
 /** Palette settings. */
 export interface CommandPaletteProps extends PaletteActions {
@@ -75,6 +76,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
     () => new Finder({ state, typed, recent, whole }).find(),
     [state, typed, recent, whole],
   );
+  const similar = useSimilar(typed);
   const groups = [
     ...found.map((group) =>
       PaletteRows.groupRows(group, typed, props, (title) => {
@@ -82,6 +84,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
       }),
     ),
     ...PaletteRows.searches(typed, props.navigate),
+    ...PaletteRows.similar(similar, found, state, props),
   ];
   const rows = groups.flatMap((group) => group.rows);
   const places = new Map(rows.map((row, index) => [row, index]));

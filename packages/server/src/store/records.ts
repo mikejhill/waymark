@@ -174,3 +174,21 @@ export interface CommandRecord {
   readonly rev: number;
   readonly error: string | null;
 }
+
+/** The language model provider of an account. */
+export interface AssistRecord {
+  /** The API key, encrypted. */
+  readonly sealedKey: string;
+  /** Its last characters, to know it by. */
+  readonly keyEnd: string;
+  /** What it is used for and how, as JSON. */
+  readonly choices: string;
+}
+
+/** What a task means, as numbers. */
+export interface MeaningRecord {
+  readonly taskId: string;
+  /** Of what the numbers were made from. */
+  readonly hash: string;
+  readonly vector: Float32Array;
+}

@@ -142,6 +142,21 @@ export class Steps {
       .click();
   }
 
+  /**
+   * Wait until the browser is back from what was open over the page, which takes a moment after it
+   * is gone from sight; loading a page before then is called off by the browser.
+   */
+  static async leftOver(page: Page): Promise<void> {
+    await page.waitForFunction(() => {
+      const entry: unknown = window.history.state;
+      return !(
+        typeof entry === "object" &&
+        entry !== null &&
+        "waymarkOver" in entry
+      );
+    });
+  }
+
   /** Leave any text field so the keyboard map receives keys. */
   static async blur(page: Page): Promise<void> {
     await page.evaluate(() => {

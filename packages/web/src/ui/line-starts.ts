@@ -8,7 +8,7 @@ import type { UnfinishedLine } from "./unfinished-line.ts";
 export type BegunLine = PickedLine;
 
 /** An unfinished line with a value for everything. */
-export type WholeLine = Required<Omit<UnfinishedLine, "opened">>;
+export type WholeLine = Required<Omit<UnfinishedLine, "opened" | "target">>;
 
 /** What a line is given to start with. */
 export interface GivenLine {

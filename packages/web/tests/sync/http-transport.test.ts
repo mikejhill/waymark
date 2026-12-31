@@ -331,6 +331,33 @@ const CASES: readonly Case[] = [
     body: {},
   },
   {
+    name: "assist settings",
+    call: async ({ assist }) => assist.settings(),
+    sends: "GET /api/assist",
+    answer: { keyEnd: null },
+    gives: { keyEnd: null },
+  },
+  {
+    name: "assist change",
+    call: async ({ assist }) => assist.change({ voice: false }),
+    sends: "POST /api/assist",
+    body: { voice: false },
+  },
+  {
+    name: "assist remove",
+    call: async ({ assist }) => assist.remove(),
+    sends: "POST /api/assist/remove",
+    body: {},
+  },
+  {
+    name: "assist find",
+    call: async ({ assist }) => assist.find("food"),
+    sends: "POST /api/assist/find",
+    body: { text: "food" },
+    answer: { ids: ["t1"] },
+    gives: ["t1"],
+  },
+  {
     name: "tokens",
     call: async ({ integrations }) => integrations.tokens(),
     sends: "GET /api/tokens",

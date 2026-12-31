@@ -1,0 +1,62 @@
+/* It is the panel for a new task, spoken: on a phone it stands at the bottom too. */
+@media (width >= 760px) {
+  .quick-add.speaking {
+    width: min(460px, 92vw);
+  }
+
+  .quick-add.speaking.checking {
+    width: min(900px, 94vw);
+  }
+}
+
+.quick-add.speaking.checking {
+  max-height: 90dvh;
+  overflow: auto;
+}
+
+.speaking .inline-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.speaking > p {
+  margin-block: 0 var(--space-3);
+}
+
+.speaking-now {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.speaking-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--overdue);
+  animation: speaking 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes speaking {
+  to {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speaking-dot {
+    animation: none;
+  }
+}
+
+/* Room for a third button at the end of the line of a new task. */
+.capture:has(> .capture-end .speak-tasks) {
+  --end: calc(3 * var(--control-small) + 2 * var(--space-3));
+}
+
+@media (width < 760px) {
+  .capture:has(> .capture-end .speak-tasks) {
+    --end: 116px;
+  }
+}

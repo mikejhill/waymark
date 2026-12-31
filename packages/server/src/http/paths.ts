@@ -14,5 +14,7 @@ export const BACKUPS_PATH = "/api/backups";
 export const TOKENS_PATH = "/api/tokens";
 export const WEBHOOKS_PATH = "/api/webhooks";
 export const INBOUND_PATH = "/api/inbound";
+export const ASSIST_PATH = "/api/assist";
+export const SPOKEN_PATH = `${ASSIST_PATH}/spoken`;
 export const SYNC_PATH = "/api/sync";
 export const NOTIFICATIONS_PATH = "/api/notifications";

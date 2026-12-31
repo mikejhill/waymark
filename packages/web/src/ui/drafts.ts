@@ -183,6 +183,15 @@ export class Drafts {
     return this.#lines.get(key) ?? Drafts.nothing;
   }
 
+  /** The key of the spoken tasks to go on with: those asked for, or else the last; null when there are none. */
+  spokenKey(): string | null {
+    return (
+      this.takeAsked((key) => NewTaskKeys.isSpoken(key)) ??
+      [...this.#lines.keys()].findLast((key) => NewTaskKeys.isSpoken(key)) ??
+      null
+    );
+  }
+
   /** Remember a line as it is left. */
   keep(key: string, line: UnfinishedLine): void {
     // A line says how it is when it opens too, which is not typing.
@@ -222,7 +231,9 @@ export class Drafts {
 
   /** What to call an unfinished new task: its line after the places that begin it, or else what is there of it. */
   static nameOf({ text, description, subTasks }: UnfinishedLine): string {
-    const said = text.replace(/^(?:[#/@]\S+\s+)+/, "");
+    // Of several, the first.
+    const [first = ""] = text.split("\n");
+    const said = first.replace(/^(?:[#/@]\S+\s+)+/, "");
     return (
       [said, text, description, ...(subTasks ?? [])]
         .map((each) => each?.trim() ?? "")

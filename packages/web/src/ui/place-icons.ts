@@ -46,6 +46,7 @@ export class PlaceIcons {
   /** The icon of each command of the search. */
   static readonly commands: Readonly<Record<FindCommand, IconName>> = {
     add: "plus",
+    speak: "microphone",
     undo: "undo",
     shortcuts: "keyboard",
     team: "people",

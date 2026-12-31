@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 
-import { Findables, Routes, type ViewRef } from "../workspace/index.ts";
+import { FindKeys, Routes, type ViewRef } from "../workspace/index.ts";
 import { Recents } from "./recents.ts";
 
 /** Remember what is opened, and give what was opened before it while the search is open. */
@@ -13,7 +13,7 @@ export function useRecent(
   searching: boolean,
 ): readonly string[] {
   const place = Routes.hashOf(viewRef);
-  const task = openId === null ? null : Findables.taskKey(openId);
+  const task = openId === null ? null : FindKeys.ofTask(openId);
   useEffect(() => {
     // What was searched for is not a place to go back to.
     if (viewRef.kind !== "query") {

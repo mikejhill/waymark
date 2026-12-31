@@ -64,7 +64,7 @@ export class TextStarts {
       projectId:
         view.defaults.projectId ?? WorkspaceStates.inboxOf(state)?.id ?? "",
       sectionId: view.defaults.sectionId,
-      dueToday: view.defaults.due === "today",
+      due: view.defaults.due,
       labels: view.defaults.labels,
     };
   }

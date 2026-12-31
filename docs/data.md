@@ -28,6 +28,8 @@ there, and the server log has the details. Other files you keep in the folder ar
 5. Start Waymark. Devices catch up with the restored server by themselves.
 
 A backup holds password hashes and everyone's tasks, so keep it as private as the server.
+It does not hold `secrets.key`, which opens the API keys in it. If you restore on another computer without that
+file, everyone gives their API key again.
 
 ## Exports
 

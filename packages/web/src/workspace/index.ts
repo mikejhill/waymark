@@ -42,6 +42,7 @@ export {
 } from "./filters.ts";
 export { FindText } from "./find-text.ts";
 export { type FoundGroup, type FindRequest, Finder } from "./find.ts";
+export { FindKeys } from "./find-keys.ts";
 export { type FindCommand, type Findable, Findables } from "./findables.ts";
 export { FocusActions, FocusLists } from "./focus.ts";
 export { Folds, FoldActions } from "./folding.ts";
@@ -93,6 +94,7 @@ export {
   Preferences,
   SettingActions,
 } from "./settings.ts";
+export { ShortcutList } from "./shortcut-list.ts";
 export {
   type KeyedField,
   type ShortcutAction,

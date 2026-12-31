@@ -129,9 +129,9 @@ and apply them the same way.
 
 ## Out of Scope
 
-- AI-assisted features in the first release. Voice capture, capturing tasks from
-  documents and images, an MCP server, and email-to-task assistance are planned for
-  a later phase. Natural language to query translation and AI assistants or
+- AI that acts by itself. Speaking tasks and searching by meaning use a person's own API
+  key, and only once they turn them on. Capturing tasks from documents and images, an MCP
+  server, and email-to-task assistance are planned for a later phase. Natural language to query translation and AI assistants or
   automations are not planned.
 - Billing, plans, and feature tiers: every feature is available to every user of an
   instance.

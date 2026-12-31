@@ -19,6 +19,8 @@ and keep it all on your own server.
   recurring, prioritized, labeled task in the right project.
 - **Help while you type.** `#` and `@` offer your projects and labels, and the signs you can
   use are listed under the line.
+- **Speak your tasks.** With your own API key, say several at once, check them, and add them. The
+  search can find tasks by what they mean, too.
 - **Every view is a query.** Today, Upcoming, labels, and your own filters all run on one
   documented query language you can read and edit.
 - **Instant and offline.** Changes apply locally first and sync in the background.

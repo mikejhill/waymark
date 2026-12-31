@@ -14,6 +14,7 @@ import { createContext, useContext } from "react";
 import type { PushDevice } from "../push/index.ts";
 import type {
   ApiToken,
+  AssistApi,
   MailAddresses,
   NewToken,
   Person,
@@ -174,6 +175,8 @@ export interface Services {
   readonly mailIn: MailInActions;
   /** Addresses that are told what happens. */
   readonly webhooks: WebhookActions;
+  /** Speaking tasks, and finding them by meaning. */
+  readonly assist: AssistApi;
   /** What happened, from the server. */
   readonly history: ReadHistory;
   /** What the user completed, from the server. */

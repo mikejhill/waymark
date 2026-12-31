@@ -32,6 +32,7 @@ export class KeptLines {
         )),
     subTasks: (value) =>
       value === undefined || KeptLines.#isList(value, "string"),
+    target: (value) => value === undefined || KeptLines.#isTarget(value),
   };
 
   /** How often lines were forgotten: whoever began before that keeps none anymore. */
@@ -168,6 +169,17 @@ export class KeptLines {
     return (
       Object.hasOwn(fields, field) &&
       fields[field]?.safeParse(value).success === true
+    );
+  }
+
+  /** Whether something is where a list of tasks goes. */
+  static #isTarget(value: unknown): boolean {
+    return (
+      KeptLines.#isRecord(value) &&
+      ["projectId", "sectionId", "labels"].every((field) =>
+        KeptLines.#isPick(field, value[field]),
+      ) &&
+      (value["due"] === "today" || KeptLines.#isPick("due", value["due"]))
     );
   }
 

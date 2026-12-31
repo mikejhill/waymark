@@ -4,6 +4,7 @@ import { Hono } from "hono";
 
 import { API_PATH, PublicApi, type ApiService } from "../api/index.ts";
 import type { ArchiveService } from "../archive/index.ts";
+import type { AssistService } from "../assist/index.ts";
 import type { AuthService } from "../auth/index.ts";
 import type { BackupService } from "../backups/index.ts";
 import type { FeedService } from "../feed/index.ts";
@@ -28,6 +29,7 @@ import {
   TWO_STEP_PATH,
 } from "./account-routes.ts";
 import { ArchiveRoutes } from "./archive-routes.ts";
+import { AssistRoutes } from "./assist-routes.ts";
 import { BackupRoutes } from "./backup-routes.ts";
 import { Defenses } from "./defenses.ts";
 import { FeedRoutes } from "./feed-routes.ts";
@@ -44,6 +46,7 @@ import { InboundRoutes } from "./inbound-routes.ts";
 import { MailRoutes } from "./mail-routes.ts";
 import { NotificationRoutes } from "./notification-routes.ts";
 import {
+  ASSIST_PATH,
   BACKUPS_PATH,
   EXPORT_PATH,
   FEED_PATH,
@@ -84,6 +87,7 @@ export interface AppDependencies {
   readonly webhooks: WebhookService;
   readonly inbound: InboundService;
   readonly archive: ArchiveService;
+  readonly assist: AssistService;
   readonly backups: BackupService;
   readonly auth: AuthService;
   readonly workspace: WorkspaceService;
@@ -230,6 +234,7 @@ export class WaymarkApp {
       TOKENS_PATH,
       WEBHOOKS_PATH,
       INBOUND_PATH,
+      ASSIST_PATH,
       SYNC_PATH,
     ]) {
       // This also covers everything below the path.
@@ -242,6 +247,7 @@ export class WaymarkApp {
       `${PEOPLE_PATH}/*`,
       TOKENS_PATH,
       WEBHOOKS_PATH,
+      ASSIST_PATH,
     ]) {
       this.#app.use(route, confirmed);
     }
@@ -298,5 +304,6 @@ export class WaymarkApp {
       auth: this.#deps.auth,
     }).add();
     new InboundRoutes(this.#app, this.#deps.inbound).add();
+    new AssistRoutes(this.#app, this.#deps.assist).add();
   }
 }

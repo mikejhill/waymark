@@ -2,7 +2,7 @@
 
 import type { ReactElement } from "react";
 
-import { Shortcuts } from "../workspace/index.ts";
+import { ShortcutList } from "../workspace/index.ts";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
 import { Overlay } from "./Overlays.tsx";
@@ -11,7 +11,7 @@ import { Overlay } from "./Overlays.tsx";
 export function ShortcutTables(): ReactElement {
   return (
     <div className="shortcuts">
-      {Shortcuts.groups.map(({ title, shortcuts }) => (
+      {ShortcutList.groups.map(({ title, shortcuts }) => (
         <section key={title} aria-label={title}>
           <h3>{title}</h3>
           <dl>

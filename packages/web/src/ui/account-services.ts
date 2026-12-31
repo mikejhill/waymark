@@ -33,6 +33,7 @@ export class AccountServices implements Services {
   readonly tokens: TokenActions;
   readonly mailIn: MailInActions;
   readonly webhooks: WebhookActions;
+  readonly assist: Services["assist"];
   readonly security: SecurityActions;
   readonly people: PeopleActions;
   readonly sharing: SharingActions;
@@ -70,6 +71,7 @@ export class AccountServices implements Services {
       act: async (id, action) =>
         transport.integrations.webhookAction(id, action),
     };
+    this.assist = transport.assist;
     this.people = {
       list: async () => transport.people.people(),
       add: async (name) => transport.people.addPerson(name),

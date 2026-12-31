@@ -7,6 +7,7 @@ import { Routes, type AddPlace, type ViewRef } from "../workspace/index.ts";
 /** Where a new task is typed. */
 type LinePlace =
   | { readonly kind: "quickAdd" }
+  | { readonly kind: "spoken" }
   | { readonly kind: "view"; readonly ref: ViewRef }
   | { readonly kind: "subTask"; readonly taskId: string };
 
@@ -22,6 +23,7 @@ export class NewTaskKeys {
   static readonly #list = "list/";
   static readonly #calendar = "calendar/";
   static readonly #subTask = "sub-task/";
+  static readonly #spoken = "spoken/";
   /** What stands between a list and a place in it, which no address has. */
   static readonly #between = "|";
 
@@ -59,6 +61,16 @@ export class NewTaskKeys {
     return NewTaskKeys.#subTask + taskId;
   }
 
+  /** Tasks that were spoken at once and not added yet: each time by itself, so that none takes the place of others. */
+  static ofSpoken(id: string): string {
+    return NewTaskKeys.#spoken + id;
+  }
+
+  /** Whether a key is that of spoken tasks. */
+  static isSpoken(key: string): boolean {
+    return key.startsWith(NewTaskKeys.#spoken);
+  }
+
   /** A line that had to make room: like that of a task that is gone, it goes on in quick add. */
   static setAside(at: number): string {
     return NewTaskKeys.ofSubTask(`set-aside-${String(at)}`);
@@ -68,6 +80,9 @@ export class NewTaskKeys {
   static placeOf(key: string): LinePlace | null {
     if (key === NewTaskKeys.quickAdd) {
       return { kind: "quickAdd" };
+    }
+    if (NewTaskKeys.isSpoken(key)) {
+      return { kind: "spoken" };
     }
     if (key.startsWith(NewTaskKeys.#subTask)) {
       return {

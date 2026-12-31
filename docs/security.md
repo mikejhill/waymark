@@ -120,6 +120,20 @@ Some steps give access that outlasts the session: making an API token, a webhook
 an invite, or a password link, changing the recovery email, and removing a person. They ask for your password again unless you gave it in the last
 15 minutes, so a device left unlocked is not enough.
 
+## API Keys for Speaking and Search
+
+An API key given in Settings, under Integrations, is stored encrypted, and is never sent back to a browser.
+What opens it is in the file `secrets.key` in the data directory. Waymark's own backups leave that file out.
+Giving a key, and changing what it is used for, asks for your password again.
+
+- **Speak Tasks** sends the recording and the names of your projects and labels to the provider. Waymark
+  keeps no recording on the server. One you have not sent stays in the open page until you send it,
+  discard it, or close the page.
+- **Search by Meaning** sends the text of your open tasks, including those others share with you, and what
+  you search for. Tasks in archived projects are left out. Once you turn it off, nothing more is sent.
+
+Only the owner of the server can use a provider at another address.
+
 ## Recent Activity and Alerts
 
 Recent Activity lists sign-ins, runs of wrong passwords, password changes, and new tokens and links

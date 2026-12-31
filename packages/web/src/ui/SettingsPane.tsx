@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 
 import { Routes, Views, type SettingsSection } from "../workspace/index.ts";
 import { AppearanceSettings } from "./AppearanceSettings.tsx";
+import { AssistSettings } from "./AssistSettings.tsx";
 import { DataSettings, type DataActions } from "./DataSettings.tsx";
 import { GeneralSettings } from "./GeneralSettings.tsx";
 import { MailInSettings } from "./MailInSettings.tsx";
@@ -42,6 +43,7 @@ function Content(props: SettingsPaneProps): ReactElement {
     case "integrations":
       return (
         <>
+          <AssistSettings />
           <MailInSettings state={state} />
           <TokenSettings />
           <WebhookSettings />

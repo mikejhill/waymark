@@ -55,6 +55,7 @@ Up and Down stop at headings, tasks, and every "Add a task" line, in the order t
 | Complete it                                | E               |              |                  |              |
 | Complete it as of an earlier day           | Shift E         |              |                  |              |
 | Add a sub-task                             | Shift Q         |              |                  |              |
+| Speak tasks                                | Shift S         |              |                  |              |
 | Select it                                  | X               |              |                  |              |
 | Delete it                                  | Delete          | Delete       |                  |              |
 | Open its menu                              | `.`             | `.`          | `.`              |              |

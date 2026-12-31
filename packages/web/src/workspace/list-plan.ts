@@ -1,7 +1,7 @@
 /** @file What the text of a list says, line by line. */
 
 import { TaskLineParser, type Task, type TaskDraft } from "@waymark/core";
-import type { ActionContext, Command } from "@waymark/sync";
+import type { ActionContext, AddDefaults, Command } from "@waymark/sync";
 
 import { ListEntries, type ListEntry, type TaskPlace } from "./list-entries.ts";
 import type { LineProblem, NumberedLine } from "./list-lines.ts";
@@ -10,7 +10,8 @@ import type { LineProblem, NumberedLine } from "./list-lines.ts";
 export interface ListTarget {
   readonly projectId: string;
   readonly sectionId: string | null;
-  readonly dueToday: boolean;
+  /** The day of a new task that says none. */
+  readonly due: AddDefaults["due"];
   readonly labels: readonly string[];
 }
 

@@ -198,6 +198,19 @@ export class Migrations {
     `ALTER TABLE users ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE invites ADD COLUMN user_id TEXT REFERENCES users (id) ON DELETE CASCADE;
    CREATE INDEX invites_by_user ON invites (user_id);`,
+    `CREATE TABLE assists (
+     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+     sealed_key TEXT NOT NULL,
+     key_end TEXT NOT NULL,
+     choices TEXT NOT NULL
+   );
+   CREATE TABLE meanings (
+     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     task_id TEXT NOT NULL,
+     hash TEXT NOT NULL,
+     vector BLOB NOT NULL,
+     PRIMARY KEY (user_id, task_id)
+   ) WITHOUT ROWID;`,
   ];
 
   readonly #db: DatabaseSync;

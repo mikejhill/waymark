@@ -13,6 +13,7 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { FakeProvider } from "./fake-provider.ts";
 import { Accounts, Steps, Finger } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
@@ -818,6 +819,7 @@ test("UX-55 a task can be added from any page without leaving it", async ({
   await expect(
     page.locator("li.task", { hasText: "Right here" }),
   ).toBeVisible();
+  await Steps.leftOver(page);
   await page.goto("/#/inbox");
   for (const title of ["From settings", "Half a wish"]) {
     await expect(page.locator("li.task", { hasText: title })).toBeVisible();
@@ -5163,7 +5165,7 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
   await expect(field).toBeFocused();
   await expect(group("Projects")).toHaveCount(0);
   await field.fill(">");
-  await expect(group("Commands").getByRole("button")).toHaveCount(8);
+  await expect(group("Commands").getByRole("button")).toHaveCount(9);
 
   // A long list opens in place, and the choice stays where it was.
   await field.fill("settings");
@@ -7494,6 +7496,146 @@ test("UX-170 deleting anything but a task asks first, right there, and says what
   await page.keyboard.press("Enter");
   await expect(row("@hoops")).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Deleted @hoops");
+});
+
+test("UX-171 tasks can be spoken, and are checked before they are added", async ({
+  page,
+}) => {
+  const provider = await FakeProvider.start();
+  await page.context().grantPermissions(["microphone"]);
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lantern Loft");
+  // Without a key, it says what is missing and leads there.
+  await Steps.blur(page);
+  await page.keyboard.press("Shift+S");
+  const panel = page.getByRole("dialog", { name: "Speak Tasks" });
+  await panel.getByRole("button", { name: "Set Up" }).click();
+  const section = page.getByRole("region", {
+    name: "Speaking and Search by Meaning",
+  });
+  await section.locator("[name=key]").fill("sk-test-0123456789-wxyz");
+  await section.getByRole("button", { name: "Save Key" }).click();
+  await expect(section).toContainText("Your API key ends in wxyz.");
+  await section.getByText("Provider and Models").click();
+  const details = section.getByRole("form", { name: "Provider and Models" });
+  await details.getByLabel("Address").fill(provider.address);
+  await details.getByLabel("New API Key").fill("sk-test-0123456789-wxyz");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved the provider and models")).toBeVisible();
+
+  await page.getByRole("link", { name: "Lantern Loft" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Lantern Loft" }),
+  ).toBeVisible();
+
+  // One task goes to the panel for a new task, with what the page gives.
+  provider.tasks = [
+    { title: "Rinse the press", when: "tomorrow", subTasks: ["Find a hose"] },
+  ];
+  await page.keyboard.press("Shift+S");
+  await expect(panel.getByRole("status")).toHaveText("Listening");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await expect(dialog.getByRole("textbox", { name: "New Task" })).toHaveValue(
+    "Rinse the press tomorrow #Lantern Loft",
+  );
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator("li.task", { hasText: "Rinse the press" }),
+  ).toBeVisible();
+
+  // Several are a list to check. Leaving it loses nothing.
+  provider.tasks = [
+    { title: "Buy yeast", priority: 1 },
+    { title: "Wash the jars" },
+  ];
+  await page.keyboard.press("q");
+  await dialog.getByRole("button", { name: "Speak Tasks" }).click();
+  await panel.getByRole("button", { name: "Done" }).click();
+  const list = panel.getByRole("textbox", { name: "List as Text" });
+  await expect(list).toHaveValue("Buy yeast p1\nWash the jars");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await Steps.leftOver(page);
+  await page.reload();
+  const notice = page.getByRole("region", { name: "Unfinished Task" });
+  await expect(notice).toContainText("Buy yeast");
+  await notice.getByRole("button", { name: "Continue" }).click();
+  await expect(list).toHaveValue("Buy yeast p1\nWash the jars");
+  await panel.getByRole("button", { name: "Add 2 tasks" }).click();
+  await expect(
+    page.locator("li.task", { hasText: "Wash the jars" }),
+  ).toBeVisible();
+
+  // What was recorded can be sent again when the provider could not be reached.
+  provider.isDown = true;
+  await Steps.blur(page);
+  await page.keyboard.press("Shift+S");
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  provider.isDown = false;
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press("Shift+S");
+  await panel.getByRole("button", { name: "Try Again" }).click();
+  await expect(list).toBeVisible();
+  await panel.getByRole("button", { name: "Cancel" }).click();
+
+  // So can one that was left, and it is not sent before.
+  await Steps.blur(page);
+  await page.keyboard.press("Shift+S");
+  await expect(panel.getByRole("timer")).toHaveText("0:01");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Your recording is kept.")).toBeVisible();
+  await page.keyboard.press("Shift+S");
+  await expect(panel.getByRole("button", { name: "Send" })).toBeVisible();
+  await panel.getByRole("button", { name: "Discard" }).click();
+  await expect(panel).toHaveCount(0);
+  await provider.stop();
+});
+
+test("UX-172 the search finds tasks by what they mean, once that is turned on", async ({
+  page,
+}) => {
+  const provider = await FakeProvider.start();
+  provider.alike = [["tires", "vehicle"]];
+  await Accounts.signIn(page);
+  await Steps.capture(page, "Rotate the tires");
+  await Steps.openSettings(page, "Integrations");
+  const section = page.getByRole("region", {
+    name: "Speaking and Search by Meaning",
+  });
+  const more = section.getByText("Provider and Models");
+  const save = section.getByRole("button", { name: "Save Key" });
+  await expect(more.or(save)).toBeVisible();
+  if (await save.isVisible()) {
+    await section.locator("[name=key]").fill("sk-test-0123456789-wxyz");
+    await save.click();
+  }
+  await more.click();
+  const details = section.getByRole("form", { name: "Provider and Models" });
+  await details.getByLabel("Address").fill(provider.address);
+  await details.getByLabel("New API Key").fill("sk-test-0123456789-wxyz");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved the provider and models")).toBeVisible();
+  expect(provider.read).toHaveLength(0);
+  await section.getByLabel("Search by Meaning").check();
+  await expect(section.getByLabel("Search by Meaning")).toBeChecked();
+
+  await Steps.blur(page);
+  await page.keyboard.press("/");
+  await page.keyboard.type("vehicle");
+  const similar = page.getByRole("region", { name: "Similar Tasks" });
+  await expect(similar.getByRole("button")).toHaveText(/Rotate the tires/);
+  await similar.getByRole("button").click();
+  await expect(page.locator(".panel")).toContainText("Rotate the tires");
+
+  // The key can be removed, and nothing is sent any more.
+  await Steps.openSettings(page, "Integrations");
+  await section.getByRole("button", { name: "Remove API Key" }).click();
+  await section.getByRole("button", { name: "Remove API Key" }).click();
+  await expect(section.getByRole("button", { name: "Save Key" })).toBeVisible();
+  await provider.stop();
 });
 
 test("UX-180 a shortcut and sharing open quick add over the page", async ({
