@@ -47,6 +47,25 @@ export class PhoneApp {
   }
 
   /**
+   * Have the app save text as a file: what a browser does for that is missing in it.
+   * @returns Whether there is an app to do so.
+   */
+  static save(name: string, type: string, text: string): boolean {
+    const line = PhoneApp.#line;
+    line?.postMessage(JSON.stringify({ file: { name, type, text } }));
+    return line !== undefined;
+  }
+
+  /** Have the app show the page's background around it, behind the clock and the keyboard. */
+  static paint(): void {
+    PhoneApp.#line?.postMessage(
+      JSON.stringify({
+        background: getComputedStyle(document.documentElement).backgroundColor,
+      }),
+    );
+  }
+
+  /**
    * Open the tasks whose notifications are pressed while the page is there.
    * @returns What stops it.
    */

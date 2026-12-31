@@ -42,4 +42,15 @@ describe("PhoneApp", () => {
     stop();
     expect(line.onmessage).toBeNull();
   });
+
+  it("has the app save files, where there is one", () => {
+    vi.stubGlobal("window", {});
+    expect(PhoneApp.save("a.csv", "text/csv", "a")).toBe(false);
+    const line = new FakeLine();
+    vi.stubGlobal("window", { waymarkApp: line });
+    expect(PhoneApp.save("a.csv", "text/csv", 'a,"b"\n')).toBe(true);
+    expect(line.heard.map((text) => JSON.parse(text) as unknown)).toStrictEqual(
+      [{ file: { name: "a.csv", type: "text/csv", text: 'a,"b"\n' } }],
+    );
+  });
 });
