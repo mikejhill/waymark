@@ -12,6 +12,7 @@ function Typed(props: { readonly text: string }): ReactElement {
 }
 
 export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
+export const CodeScreen = Later.lesser((panes) => panes.CodeScreen);
 export const Comments = Later.lesser((panes) => panes.Comments, Later.field);
 export const FeedSettings = Later.lesser(
   (panes) => panes.FeedSettings,

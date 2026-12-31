@@ -20,8 +20,7 @@ import {
   type UserMemory,
 } from "../sync/index.ts";
 import { AuthScreen } from "./AuthScreen.tsx";
-import { CodeScreen } from "./CodeScreen.tsx";
-import { ForgotScreen, ResetScreen } from "./LaterPanes.tsx";
+import { CodeScreen, ForgotScreen, ResetScreen } from "./LaterPanes.tsx";
 import { Recents } from "./recents.ts";
 import { SignedIn } from "./SignedIn.tsx";
 
