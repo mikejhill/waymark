@@ -115,9 +115,13 @@ export class AuthService {
     });
   }
 
-  /** Whose session a token is, or null when it is unknown or expired. */
-  authenticate(token: string | undefined, place: Place): SignedIn | null {
-    const session = this.#sessions.find(token, place);
+  /** Whose session a token is, or null when it is unknown, expired, or not that of the user it has to be. */
+  authenticate(
+    token: string | undefined,
+    place: Place,
+    userId?: string,
+  ): SignedIn | null {
+    const session = this.#sessions.find(token, place, userId);
     const user =
       session === null ? null : this.#store.users.find({ id: session.userId });
     return session === null || user === null

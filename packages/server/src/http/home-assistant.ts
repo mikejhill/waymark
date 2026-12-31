@@ -128,15 +128,15 @@ export class HomeAssistantIdentity implements Identity {
   /** Whose session it is, if that is who is signed in to Home Assistant now. */
   find(context: AppContext): SignedIn | null {
     const person = HomeAssistantProxy.userOf(context);
-    const found = this.#auth.authenticate(
-      this.#cookies.read(context),
-      context.get("place"),
-    );
-    return person !== null &&
-      found !== null &&
-      this.#auth.homeAssistant.isOf(person.id, found.user.id)
-      ? found
-      : null;
+    const userId =
+      person === null ? null : this.#auth.homeAssistant.accountOf(person.id);
+    return userId === null
+      ? null
+      : this.#auth.authenticate(
+          this.#cookies.read(context),
+          context.get("place"),
+          userId,
+        );
   }
 
   /** The same, but whoever has no session gets one, and an account with it the first time. */

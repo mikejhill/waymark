@@ -47,9 +47,9 @@ export class HomeAssistantAccounts {
     this.#initialize = initialize;
   }
 
-  /** Whether an account is that of a Home Assistant user. */
-  isOf(homeAssistantId: string, userId: string): boolean {
-    return this.#store.homeAssistant.accountOf(homeAssistantId) === userId;
+  /** The account of a Home Assistant user, or null when they have none yet. */
+  accountOf(homeAssistantId: string): string | null {
+    return this.#store.homeAssistant.accountOf(homeAssistantId);
   }
 
   /** Begin a session for someone Home Assistant signed in. The first one ever owns the server. */

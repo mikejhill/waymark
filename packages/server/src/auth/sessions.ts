@@ -81,14 +81,27 @@ export class Sessions {
     return { token, expiresAt };
   }
 
-  /** The session a token stands for, noting its use; or null when it is unknown or over. */
-  find(token: string | undefined, place: Place): SessionRecord | null {
+  /**
+   * The session a token stands for, noting its use; or null when it is unknown or over.
+   * @param token - What the browser sent.
+   * @param place - Where it is.
+   * @param userId - Whose it has to be, if that is known; anyone else's is left as it is.
+   */
+  find(
+    token: string | undefined,
+    place: Place,
+    userId?: string,
+  ): SessionRecord | null {
     if (token === undefined || token === "") {
       return null;
     }
     const session = this.#store.sessions.find(this.#hash(token));
     const now = this.#clock.now();
-    if (session === null || session.expiresAt < now.toISOString()) {
+    if (
+      session === null ||
+      session.expiresAt < now.toISOString() ||
+      (userId !== undefined && session.userId !== userId)
+    ) {
       return null;
     }
     const since = new Date(now.getTime() - Sessions.#seenStepMs).toISOString();

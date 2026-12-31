@@ -57,13 +57,22 @@ class HomeAssistantStart {
     }
     const id = HomeAssistantStart.#id;
     const dir = HomeAssistantStart.#dataDir;
-    for (const entry of readdirSync(dir, { recursive: true })) {
-      lchownSync(path.join(dir, String(entry)), id, id);
-    }
+    HomeAssistantStart.#takeOver(dir);
     chownSync(dir, id, id);
     initgroups(HomeAssistantStart.#account, id);
     setgid(id);
     setuid(id);
+  }
+
+  /** Give what is in a folder to the server's account. Links are not followed, so nothing outside is. */
+  static #takeOver(dir: string): void {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        HomeAssistantStart.#takeOver(file);
+      }
+      lchownSync(file, HomeAssistantStart.#id, HomeAssistantStart.#id);
+    }
   }
 }
 

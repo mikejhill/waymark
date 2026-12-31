@@ -25,14 +25,10 @@ export class WebRoutes {
    */
   add(pathOf?: (context: Context) => string): void {
     const root = path.relative(process.cwd(), this.#dir);
+    const page = async (context: Context): Promise<Response> =>
+      context.html(await this.#page(pathOf?.(context) ?? ""));
     if (pathOf !== undefined) {
-      const page = async (context: Context): Promise<Response> =>
-        context.html(
-          (await this.#page()).replaceAll(
-            /(?<=\s(?:src|href)=")\//g,
-            `${pathOf(context)}/`,
-          ),
-        );
+      // Before the files, one of which is the page as it was built.
       this.#app.get("/", page);
       this.#app.get("/index.html", page);
     }
@@ -41,11 +37,12 @@ export class WebRoutes {
     this.#app.get("/assets/*", () => {
       throw new HttpError(404, "notFound", "No such file");
     });
-    this.#app.get("*", async (context) => context.html(await this.#page()));
+    this.#app.get("*", page);
   }
 
-  /** The page as it was built. */
-  async #page(): Promise<string> {
-    return readFile(path.join(this.#dir, "index.html"), "utf8");
+  /** The page, which finds its files under a path. */
+  async #page(under: string): Promise<string> {
+    const html = await readFile(path.join(this.#dir, "index.html"), "utf8");
+    return html.replaceAll(/(?<=\s(?:src|href)=")\//g, `${under}/`);
   }
 }

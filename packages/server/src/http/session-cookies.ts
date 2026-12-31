@@ -25,12 +25,12 @@ export class SessionCookies {
 
   /** The token a browser sent, if any. */
   read(context: Context): string | undefined {
-    return getCookie(context, this.#name);
+    return getCookie(context, this.#nameFor(context));
   }
 
   /** Give a browser a session. */
   set(context: Context, session: NewSession): void {
-    setCookie(context, this.#name, session.token, {
+    setCookie(context, this.#nameFor(context), session.token, {
       httpOnly: true,
       sameSite: "Strict",
       secure: this.#secure,
@@ -41,7 +41,7 @@ export class SessionCookies {
 
   /** Take the session away from a browser. */
   clear(context: Context): void {
-    deleteCookie(context, this.#name, {
+    deleteCookie(context, this.#nameFor(context), {
       path: `${this.#pathOf(context)}/`,
       secure: this.#secure,
     });
@@ -51,7 +51,13 @@ export class SessionCookies {
    * The name of the session cookie. Browsers take a `__Host-` cookie only over HTTPS and only from this
    * host, and one from before HTTPS, which they would still send in the open, no longer signs in.
    */
-  get #name(): string {
-    return this.#secure ? "__Host-waymark_session" : "waymark_session";
+  #nameFor(context: Context): string {
+    if (!this.#secure) {
+      return "waymark_session";
+    }
+    // The stricter kind is for a whole host only, not for a path on it.
+    return this.#pathOf(context) === ""
+      ? "__Host-waymark_session"
+      : "__Secure-waymark_session";
   }
 }

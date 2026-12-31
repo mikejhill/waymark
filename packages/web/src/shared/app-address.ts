@@ -7,7 +7,10 @@ export class AppAddress {
 
   /** The path before everything of Waymark's, without a slash at the end; empty at the root. */
   static get base(): string {
-    return AppAddress.#homeAssistant.exec(window.location.pathname)?.[0] ?? "";
+    // Without a page, as in tests of what a page shows, there is no path either.
+    return typeof window === "undefined"
+      ? ""
+      : (AppAddress.#homeAssistant.exec(window.location.pathname)?.[0] ?? "");
   }
 
   /**

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   CommentActions,
@@ -133,7 +133,6 @@ describe("comments", () => {
   });
 
   it("describes files: pictures, links, and sizes", () => {
-    vi.stubGlobal("window", { location: { pathname: "/" } });
     expect(Attachments.isPicture(Discussed.picture)).toBe(true);
     expect(Attachments.isPicture(Discussed.receipt)).toBe(false);
     expect(Attachments.fileUrl(Discussed.receipt)).toBe("/api/files/f%2F2");

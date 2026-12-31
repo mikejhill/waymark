@@ -95,29 +95,34 @@ export class SessionStart {
   /**
    * Find out who is signed in. When the server cannot say, that is whoever was signed in here
    * last: only their data is on the device, and the server checks the session with the first sync.
+   * @param server - What to ask.
+   * @param memory - Who was signed in on this device.
+   * @param canResume - Whether that is safe: not where another program decides who is signed in, and
+   * someone else may be by now.
    * @throws OfflineError or ServerError when it cannot say and nobody is remembered.
    */
   static async find(
     server: Pick<SignInApi, "session" | "resume">,
     memory: UserMemory,
+    canResume = true,
   ): Promise<Pick<SessionInfo, "setupRequired" | "resetsByEmail" | "user">> {
     const before = memory.read();
     try {
       const session = await server.session(
-        before === null
+        before === null || !canResume
           ? SessionStart.#longPatienceMs
           : SessionStart.#patienceMs,
       );
       if (memory.read()?.id !== before?.id) {
         // Someone signed in or out from another tab, so this answer may be from before.
-        return await SessionStart.find(server, memory);
+        return await SessionStart.find(server, memory, canResume);
       }
       memory.keep(session);
       return session;
     } catch (error: unknown) {
       // Read again: someone else may have signed in from another tab meanwhile.
       const last = memory.read();
-      if (last === null) {
+      if (last === null || !canResume) {
         throw error;
       }
       server.resume(last);

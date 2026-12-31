@@ -43,7 +43,7 @@ docker network create --subnet 172.30.32.0/23 "$name" > /dev/null
 # The data folder belongs to root, and holds the options and a file from a restored backup.
 docker volume create "$name" > /dev/null
 docker run --rm --user root --volume "$name:/data" --entrypoint sh "$image" -c '
-  chown root:root /data && mkdir -p /data/files && echo kept > /data/files/old
+  chown root:root /data && mkdir -p /data/files && echo kept > /data/files/old && ln -s /etc /data/files/link
   echo "{\"smtp_url\": \"\", \"mail_in\": null}" > /data/options.json && chmod 600 /data/options.json'
 
 docker run --detach --name "$name" --network "$name" --ip "$app_address" --volume "$name:/data" "$name" > /dev/null
@@ -60,4 +60,6 @@ other=$(ask_from 172.30.33.9)
 
 owner=$(docker exec "$name" stat --format %U /proc/1 /data/waymark.db /data/files/old | sort --unique)
 [[ "$owner" == node ]] || fail "The app runs, or keeps its files, as: $owner"
+outside=$(docker exec "$name" stat --format %U /etc/passwd)
+[[ "$outside" == root ]] || fail "A link in the data gave away a file outside it, to: $outside"
 echo "The Home Assistant app works"

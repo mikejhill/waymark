@@ -114,7 +114,11 @@ export function App(props: AppProps): ReactElement {
     }
     finding.current = true;
     const before = memory.read();
-    const found = SessionStart.find(transport.signIn, memory).finally(() => {
+    const found = SessionStart.find(
+      transport.signIn,
+      memory,
+      !AppAddress.inHomeAssistant,
+    ).finally(() => {
       finding.current = false;
     });
     found.then(
@@ -295,6 +299,8 @@ export function App(props: AppProps): ReactElement {
     case "ready":
       return (
         <SignedIn
+          // Nothing on the screen of one person stays for the next.
+          key={phase.user.id}
           user={phase.user}
           transport={transport}
           storage={storage}
@@ -302,6 +308,7 @@ export function App(props: AppProps): ReactElement {
             memory.forget(phase.user);
             if (AppAddress.inHomeAssistant) {
               // Someone else signed in to Home Assistant, which is all there is to signing in.
+              setPhase({ kind: "loading" });
               load();
             } else {
               setPhase({ kind: "signIn" });

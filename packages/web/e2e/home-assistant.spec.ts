@@ -68,6 +68,12 @@ test("UX-144 Waymark opens inside Home Assistant without a sign-in of its own", 
     frame.getByText("Signed in as Mika through Home Assistant"),
   ).toBeVisible();
   await expect(frame.getByRole("button", { name: "Sign Out" })).toHaveCount(0);
+  await frame.getByRole("button", { name: "Mika", exact: true }).click();
+  await expect(
+    frame.getByRole("button", { name: "Keyboard shortcuts" }),
+  ).toBeVisible();
+  await expect(frame.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await Home.go(page, frame, "#/settings/security");
   await expect(frame.getByText("Account created")).toBeVisible();
   await expect(frame.getByText("Change Password")).toHaveCount(0);
@@ -124,4 +130,47 @@ test("UX-145 each Home Assistant user has tasks of their own, on one browser too
   frame = await Home.open(page);
   await Home.go(page, frame, "#/inbox");
   await expect(frame.getByText("Water the ferns")).toBeVisible();
+});
+
+test("UX-145 nothing of one Home Assistant user is shown to the next, whatever happens in between", async ({
+  page,
+  context,
+}) => {
+  await Home.be(context, "omar");
+  let frame = await Home.open(page);
+  await Home.go(page, frame, "#/inbox");
+  const line = frame.getByRole("textbox", { name: "Add Task" });
+  await line.fill("Order the cake");
+  await line.press("Enter");
+  await expect(
+    frame.getByRole("status").filter({ hasText: "Synced" }),
+  ).toBeVisible();
+  await line.fill("Half a thought");
+
+  // Someone else signs in while the page is open; it notices as it syncs.
+  await Home.be(context, "ines");
+  await frame.locator("body").evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(
+    frame.getByRole("button", { name: "Ines", exact: true }),
+  ).toBeVisible();
+  await expect(frame.getByText("Order the cake")).toHaveCount(0);
+  await expect(line).toHaveValue("");
+
+  // The server cannot say who is there now, so nobody's tasks are shown.
+  await Home.be(context, "omar");
+  await page.route("**/api/session", async (route) =>
+    route.fulfill({ status: 502, body: "" }),
+  );
+  await page.goto(Home.url);
+  frame = page.frameLocator("iframe");
+  await expect(
+    frame.getByRole("heading", { name: "Can't Reach Waymark" }),
+  ).toBeVisible();
+  await page.unroute("**/api/session");
+  await frame.getByRole("button", { name: "Try Again" }).click();
+  await expect(
+    frame.getByRole("button", { name: "Omar", exact: true }),
+  ).toBeVisible();
 });

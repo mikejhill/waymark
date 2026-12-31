@@ -25,9 +25,10 @@ interface Session {
 class Home {
   readonly server: Harness;
 
-  constructor(webDir?: string) {
+  constructor(webDir?: string, secureCookies = false) {
     this.server = Harness.open({
       homeAssistantProxy: PROXY,
+      secureCookies,
       ...(webDir === undefined ? {} : { webDir }),
     });
   }
@@ -116,6 +117,15 @@ describe("people whom Home Assistant signs in", () => {
     expect(again.headers.has("set-cookie")).toBe(false);
   });
 
+  it("get a cookie browsers accept, also when it is for HTTPS only", async () => {
+    const home = new Home(undefined, true);
+    const answer = await home.ask("GET", "/api/session", Home.person("a1"));
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("set-cookie")).toMatch(
+      /^__Secure-waymark_session=.*; Secure/,
+    );
+  });
+
   it("cannot use the session of whoever was signed in on the browser before", async () => {
     const home = new Home();
     const { cookie } = await home.open("a1");
@@ -124,6 +134,19 @@ describe("people whom Home Assistant signs in", () => {
     const own = await home.ask("GET", url, { ...Home.person("a1"), cookie });
     const other = await home.ask("GET", url, { ...Home.person("b2"), cookie });
     const nobody = await home.ask("GET", url, { cookie });
+    // Nor is it noted as used by them.
+    home.server.clock.advance(60 * 60 * 1000);
+    await home.ask("GET", url, {
+      ...Home.person("b2"),
+      cookie,
+      "x-forwarded-for": "192.168.1.66",
+    });
+    const report = await home.ask("GET", "/api/account/security", {
+      ...Home.person("a1"),
+      cookie,
+      "x-forwarded-for": "192.168.1.20",
+    });
+    expect(await report.text()).not.toContain("192.168.1.66");
     expect([own.status, other.status, nobody.status]).toStrictEqual([
       200, 401, 401,
     ]);
@@ -220,7 +243,7 @@ describe("the page inside Home Assistant", () => {
     '<link rel="icon" href="/icon.svg"><script src="/assets/a.js"></script>',
   );
 
-  it.each(["/", "/index.html"])(
+  it.each(["/", "/index.html", "/some/other"])(
     "finds its files under the path Waymark is at, from %s",
     async (url) => {
       const answer = await new Home(webDir).ask("GET", url);
