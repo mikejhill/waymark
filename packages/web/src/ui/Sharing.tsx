@@ -4,8 +4,9 @@ import type { Member, Role } from "@waymark/core";
 import { useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.ts";
-import { Routes } from "../workspace/index.ts";
+import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
+import { InlineInput } from "./InlineInput.tsx";
 
 /** What is shared: a project, or a team with everything in it. */
 export interface Shareable {
@@ -95,6 +96,7 @@ function AddMember(props: {
   const [everyone, setEveryone] = useState<readonly Person[]>([]);
   const [chosen, setChosen] = useState("");
   const [role, setRole] = useState<Role>("editor");
+  const { confirmed, form } = useConfirmation();
   useEffect(() => {
     people.list().then(setEveryone, () => {
       notify("Couldn't load the people on this server.");
@@ -103,42 +105,68 @@ function AddMember(props: {
   const has = new Set([user.id, ...props.members.map((m) => m.userId)]);
   const others = everyone.filter((person) => !has.has(person.id));
   const person = others.find(({ id }) => id === chosen) ?? others[0];
+  const addNew = user.owner
+    ? (form ?? (
+        <InlineInput
+          label="Add Someone New"
+          field="Name"
+          placeholder="Name"
+          tip="Share with someone who has not opened Waymark yet"
+          onSubmit={(name) => {
+            confirmed(async () => people.add(name)).then(
+              (id) => {
+                props.onAdd(id, role);
+              },
+              (error: unknown) => {
+                const problem = CanceledError.textOf(error);
+                if (problem !== null) {
+                  notify(problem);
+                }
+              },
+            );
+          }}
+        />
+      ))
+    : null;
   if (person === undefined) {
     return (
-      <p className="hint">
-        Everyone on this server is already here. Invite more people in{" "}
-        <a href={Routes.hashOf({ kind: "settings", section: "people" })}>
-          Settings
-        </a>
-        .
-      </p>
+      <>
+        <p className="hint">
+          Everyone on this server is already here.
+          {user.owner ? null : " Its owner can add more people."}
+        </p>
+        {addNew}
+      </>
     );
   }
   return (
-    <div className="share-add">
-      <select
-        aria-label="Person"
-        value={person.id}
-        onChange={(event) => {
-          setChosen(event.target.value);
-        }}
-      >
-        {others.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-      <RoleSelect label="Role" value={role} onChange={setRole} />
-      <button
-        type="button"
-        onClick={() => {
-          props.onAdd(person.id, role);
-        }}
-      >
-        Add
-      </button>
-    </div>
+    <>
+      <div className="share-add">
+        <select
+          aria-label="Person"
+          value={person.id}
+          onChange={(event) => {
+            setChosen(event.target.value);
+          }}
+        >
+          {others.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <RoleSelect label="Role" value={role} onChange={setRole} />
+        <button
+          type="button"
+          onClick={() => {
+            props.onAdd(person.id, role);
+          }}
+        >
+          Add
+        </button>
+      </div>
+      {addNew}
+    </>
   );
 }
 

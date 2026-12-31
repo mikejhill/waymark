@@ -1,8 +1,15 @@
 /** @file First-run setup and sign in. */
 
-import { useState, type ReactElement, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type ReactElement,
+  type SyntheticEvent,
+} from "react";
 
+import type { SignInApi } from "../sync/index.ts";
 import { Palettes } from "../workspace/index.ts";
+import { CanceledError } from "./ConfirmPassword.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Logo } from "./Logo.tsx";
 import { PASSWORD_HINT, PasswordField } from "./PasswordField.tsx";
@@ -28,9 +35,18 @@ const WORDS: Readonly<
   signIn: { title: "Sign In to Waymark", hint: null, action: "Sign In" },
 };
 
+/** What to say above the fields. */
+function hintFor(mode: AuthMode, knownName: string | undefined): string | null {
+  return knownName === undefined
+    ? WORDS[mode].hint
+    : `Hello ${knownName}. Your account is ready: choose a password for it. You sign in with this name.`;
+}
+
 /** Auth screen settings. */
 interface AuthScreenProps {
   readonly mode: AuthMode;
+  /** The name of the account an invite opens, which stays as it is. */
+  readonly knownName?: string | undefined;
   /** What went wrong before, to say at the start. */
   readonly problem?: string | undefined;
   /** What was done before, to say at the start. */
@@ -43,13 +59,15 @@ interface AuthScreenProps {
 
 /** The setup or sign-in form. */
 export function AuthScreen(props: AuthScreenProps): ReactElement {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(props.knownName ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(props.problem ?? null);
   const [busy, setBusy] = useState(false);
   const words = WORDS[props.mode];
   const creating = props.mode !== "signIn";
-  const nameInput = useFocusOnMount<HTMLInputElement>();
+  const { knownName } = props;
+  const firstInput = useFocusOnMount<HTMLInputElement>();
+  const hint = hintFor(props.mode, knownName);
 
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -65,14 +83,15 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
       <form className="auth-card" onSubmit={submit}>
         <Logo palette={Palettes.of(DeviceLook.read().palette)} size={48} />
         <h1>{words.title}</h1>
-        {words.hint === null ? null : <p className="hint">{words.hint}</p>}
+        {hint === null ? null : <p className="hint">{hint}</p>}
         {props.notice === undefined ? null : (
           <p role="status">{props.notice}</p>
         )}
         <label className="field">
           <span>Name</span>
           <input
-            ref={nameInput}
+            ref={knownName === undefined ? firstInput : null}
+            readOnly={knownName !== undefined}
             autoComplete="username"
             value={name}
             required
@@ -87,6 +106,7 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
           value={password}
           onChange={setPassword}
           isNew={creating}
+          {...(knownName === undefined ? {} : { inputRef: firstInput })}
         />
         {creating ? <p className="hint">{PASSWORD_HINT}</p> : null}
         {error === null ? null : (
@@ -109,5 +129,39 @@ export function AuthScreen(props: AuthScreenProps): ReactElement {
         )}
       </form>
     </main>
+  );
+}
+
+/** Joins with an invite, once it is known whether an account waits behind it. */
+export function JoinScreen(props: {
+  readonly token: string;
+  readonly server: Pick<SignInApi, "inviteName">;
+  readonly onSubmit: AuthScreenProps["onSubmit"];
+}): ReactElement {
+  const { token, server, onSubmit } = props;
+  /** Null until the server answers. */
+  const [invite, setInvite] = useState<{
+    readonly name?: string;
+    readonly problem?: string;
+  } | null>(null);
+  useEffect(() => {
+    server.inviteName(token).then(
+      (name) => {
+        setInvite(name === null ? {} : { name });
+      },
+      (error: unknown) => {
+        setInvite({ problem: CanceledError.textOf(error) ?? "" });
+      },
+    );
+  }, [server, token]);
+  return invite === null ? (
+    <p className="splash">Loading…</p>
+  ) : (
+    <AuthScreen
+      mode="join"
+      knownName={invite.name}
+      problem={invite.problem}
+      onSubmit={onSubmit}
+    />
   );
 }

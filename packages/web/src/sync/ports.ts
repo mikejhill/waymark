@@ -22,6 +22,8 @@ export interface SessionUser {
 
 /** Someone with an account on the server. */
 export interface Person extends SessionUser {
+  /** Whether they were added ahead of time and have not come in yet. */
+  readonly waiting?: boolean;
   /** Whether they sign in with a code too, which only the owner is told. */
   readonly twoStep?: boolean;
 }
@@ -231,7 +233,9 @@ export interface SignInApi {
   resume(user: SessionUser): void;
   /** Create the owner account. */
   setup(name: string, password: string): Promise<NewSession>;
-  /** Create an account with an invite. */
+  /** The name of the account an invite opens, or null when it makes a new one. */
+  inviteName(token: string): Promise<string | null>;
+  /** Create an account with an invite, or open the one it is for. */
   join(token: string, name: string, password: string): Promise<NewSession>;
   /** Sign in, or find out that a code is needed too. */
   signIn(name: string, password: string): Promise<NewSession | CodeNeeded>;
@@ -287,8 +291,12 @@ export interface AccountApi {
 export interface PeopleApi {
   /** Everyone with an account. */
   people(): Promise<readonly Person[]>;
-  /** Make an invite; returns its secret. */
-  invite(): Promise<string>;
+  /** Add someone before they come in; returns their id. */
+  addPerson(name: string): Promise<string>;
+  /** Say which Home Assistant user someone who has not come in yet is. */
+  tiePerson(id: string, homeAssistantId: string): Promise<void>;
+  /** Make an invite, to the account of someone who was added or to a new one; returns its secret. */
+  invite(id?: string): Promise<string>;
   /** Make a link that sets someone's password; returns its secret. */
   makeReset(id: string): Promise<string>;
   /** Remove a person and everything in their account. */

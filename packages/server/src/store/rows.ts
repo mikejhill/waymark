@@ -41,6 +41,7 @@ export class Rows {
       createdAt: Rows.text(row, "created_at"),
       rev: Rows.integer(row, "rev"),
       owner: Rows.integer(row, "owner") === 1,
+      waiting: Rows.integer(row, "waiting") === 1,
     };
   }
 

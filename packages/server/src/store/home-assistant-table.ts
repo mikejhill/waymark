@@ -22,6 +22,22 @@ export class HomeAssistantTable {
     return row === undefined ? null : Rows.text(row, "user_id");
   }
 
+  /** Whether an account is tied to a Home Assistant user. */
+  isTied(userId: string): boolean {
+    return (
+      this.#db
+        .prepare("SELECT 1 FROM home_assistant_users WHERE user_id = ?")
+        .get(userId) !== undefined
+    );
+  }
+
+  /** Untie an account from its Home Assistant user. */
+  untie(userId: string): void {
+    this.#db
+      .prepare("DELETE FROM home_assistant_users WHERE user_id = ?")
+      .run(userId);
+  }
+
   /** Tie an account to a Home Assistant user. */
   insert(homeAssistantId: string, userId: string): void {
     this.#db

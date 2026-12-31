@@ -20,13 +20,32 @@ export class PeopleCalls implements PeopleApi {
     ).people;
   }
 
-  /** Make an invite; returns its secret. */
-  async invite(): Promise<string> {
+  /** Add someone before they come in; returns their id. */
+  async addPerson(name: string): Promise<string> {
+    return (
+      await this.#client.request<{ person: Person }>(
+        "POST",
+        "/api/people/add",
+        { name },
+      )
+    ).person.id;
+  }
+
+  /** Say which Home Assistant user someone who has not come in yet is. */
+  async tiePerson(id: string, homeAssistantId: string): Promise<void> {
+    await this.#client.request("POST", "/api/people/home-assistant", {
+      id,
+      homeAssistantId,
+    });
+  }
+
+  /** Make an invite, to the account of someone who was added or to a new one; returns its secret. */
+  async invite(id?: string): Promise<string> {
     return (
       await this.#client.request<{ token: string }>(
         "POST",
         "/api/people/invite",
-        {},
+        id === undefined ? {} : { id },
       )
     ).token;
   }

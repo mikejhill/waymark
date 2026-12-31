@@ -23,6 +23,7 @@ import {
   AuthScreen,
   CodeScreen,
   ForgotScreen,
+  JoinScreen,
   ResetScreen,
 } from "./LaterPanes.tsx";
 import { Recents } from "./recents.ts";
@@ -254,8 +255,16 @@ export function App(props: AppProps): ReactElement {
         </main>
       );
     case "setup":
+      return <AuthScreen mode="setup" onSubmit={authenticate} />;
     case "join":
-      return <AuthScreen mode={phase.kind} onSubmit={authenticate} />;
+      return (
+        <JoinScreen
+          key={phase.token}
+          token={phase.token}
+          server={transport.signIn}
+          onSubmit={authenticate}
+        />
+      );
     case "signIn":
       return (
         <AuthScreen

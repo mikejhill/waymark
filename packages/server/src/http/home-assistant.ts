@@ -64,6 +64,7 @@ export class HomeAssistantDoor {
   static readonly #closed = [
     "/api/setup",
     "/api/join",
+    "/api/join/*",
     "/api/sign-in",
     "/api/sign-in/*",
     "/api/sign-out",

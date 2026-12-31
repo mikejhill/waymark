@@ -73,7 +73,7 @@ export class HelpTopics {
       id: "sharing",
       title: "Sharing and Teams",
       points: [
-        "The owner of this server invites people in Settings, under People.",
+        "The owner of this server adds and invites people in Settings, under People. Someone who was added can be given tasks before they first open Waymark.",
         "Share, at the top of a project, lets someone edit, comment, or only look.",
         "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
       ],

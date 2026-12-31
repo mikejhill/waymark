@@ -94,6 +94,13 @@ is then turned off when the link is used.
 A changed password or recovery email ends every link made before, and so does a link from the owner or
 the server itself. A link by email ends those that were emailed before it.
 
+## Someone Who Has Not Joined Yet
+
+The owner can add someone before they come, to share projects with them and give them tasks. No
+password opens that account until its person has chosen one, with the invite link that **Make Invite Link**
+next to their name gives. The link works once, for a week, and a new one ends the one before. Whoever opens it
+gets the account, so send it to that person alone.
+
 ## Devices
 
 Devices lists where you are signed in, when each was last used, and from which address. Sign one
