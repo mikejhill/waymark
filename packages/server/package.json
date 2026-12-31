@@ -18,11 +18,11 @@
     "test:load": "node --conditions=@waymark/source scripts/load-test.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "@waymark/core": "workspace:*",
     "@waymark/sync": "workspace:*",
-    "hono": "5.0.3",
-    "imapflow": "2.15.1",
+    "hono": "5.0.5",
+    "imapflow": "2.15.2",
     "mailparser": "3.15.16",
     "nodemailer": "11.4.1",
     "web-push": "4.0.0",
