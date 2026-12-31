@@ -167,6 +167,11 @@ class Browser {
     return this.#handle("fetch", { request }).answer !== undefined;
   }
 
+  /** Have the page ask for the newest version. */
+  async refresh(): Promise<void> {
+    await this.#handle("message", { data: "refresh" }).done;
+  }
+
   /** Install the worker. */
   async install(): Promise<void> {
     await this.#handle("install", {}).done;
@@ -355,6 +360,18 @@ describe("the app on the device, under a path of Home Assistant's", () => {
     browser.network = async () =>
       Promise.resolve(new Response("401: Unauthorized", { status: 401 }));
     expect(await browser.open(root)).toBe(page);
+  });
+
+  it("has the newest version for the next time, once the session is back", async () => {
+    const newer = page.replace("a.js", "b.js");
+    browser.files.set("/api/hassio_ingress/other/", new Response("other"));
+    browser.network = async (file) =>
+      Promise.resolve(new Response(file === `${root}/` ? newer : "script"));
+    await browser.refresh();
+    browser.network = async () => Promise.reject(new TypeError("offline"));
+    expect(await browser.open(root)).toBe(newer);
+    // Another Waymark at the same address keeps its own.
+    expect(browser.files.has("/api/hassio_ingress/other/")).toBe(true);
   });
 
   it("leaves Home Assistant's own pages alone", () => {

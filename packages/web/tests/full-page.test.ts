@@ -3,24 +3,64 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FullPage } from "../src/shared/full-page.ts";
+import { HomeAssistantSignIn } from "../src/shared/home-assistant-sign-in.ts";
 
 /** A browser tab with Waymark in it. */
 class Tab {
   readonly kept = new Map<string, string>();
   readonly went: string[] = [];
+  reloads = 0;
+  cookie = "ingress_session=before";
+  readonly #listeners = new Map<string, () => void>();
+
+  /** Someone signs in to Home Assistant, or out of it. */
+  signIn(refresh: string | null): void {
+    this.kept.set(
+      "hassTokens",
+      JSON.stringify({
+        ["refresh_token"]: refresh,
+        clientId: "c",
+        hassUrl: "https://ha.test",
+      }),
+    );
+  }
+
+  /** Have the page hear of something. */
+  hear(type: string): void {
+    this.#listeners.get(type)?.();
+  }
 
   /** Have Waymark be at a path, inside another page or not. */
   show(pathname: string, around: string | null, userAgent = "Firefox"): void {
+    const setCookie = (value: string): void => {
+      this.cookie = value;
+    };
     const location = (path: string): object => ({
       pathname: path,
       href: `https://ha.test${path}`,
+      origin: "https://ha.test",
+      reload: () => {
+        this.reloads++;
+      },
       replace: (to: string) => {
         this.went.push(to);
       },
     });
-    const page: Record<string, unknown> = { location: location(pathname) };
+    const addEventListener = (type: string, heard: () => void): void => {
+      this.#listeners.set(type, heard);
+    };
+    const page: Record<string, unknown> = {
+      location: location(pathname),
+      addEventListener,
+    };
     page["parent"] = around === null ? page : { location: location(around) };
     vi.stubGlobal("window", page);
+    vi.stubGlobal("document", {
+      addEventListener,
+      set cookie(value: string) {
+        setCookie(value);
+      },
+    });
     vi.stubGlobal("navigator", { userAgent });
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => this.kept.get(key) ?? null,
@@ -36,6 +76,7 @@ describe("FullPage", () => {
 
   beforeEach(() => {
     tab = new Tab();
+    tab.signIn("first-sign-in");
   });
 
   afterEach(() => {
@@ -66,6 +107,59 @@ describe("FullPage", () => {
     expect(tab.went.at(-1)).toBe("/app/1a2b_waymark");
     tab.show(INGRESS, "/app/1a2b_waymark");
     expect(FullPage.resume()).toBe(false);
+  });
+
+  it("is not offered where Home Assistant keeps no sign-in, nor in a browser that keeps nothing", () => {
+    tab.show(INGRESS, "/app/1a2b_waymark");
+    tab.signIn(null);
+    expect(FullPage.other).toBeNull();
+    vi.stubGlobal("localStorage", undefined);
+    expect(FullPage.other).toBeNull();
+    expect(FullPage.resume()).toBe(false);
+  });
+
+  it("goes to Home Assistant when nobody is signed in to it", () => {
+    tab.show(INGRESS, null);
+    tab.kept.set("waymark.fullPage", "1a2b_waymark");
+    tab.signIn(null);
+    expect(FullPage.begin()).toBe(false);
+    expect(tab.went).toStrictEqual(["/app/1a2b_waymark"]);
+  });
+
+  it("goes on with the session of whoever is signed in, and with nobody else's", () => {
+    tab.show(INGRESS, "/app/1a2b_waymark");
+    FullPage.toggle();
+    tab.show(INGRESS, null);
+    expect(FullPage.begin()).toBe(true);
+    expect(tab.cookie).toBe("ingress_session=before");
+    tab.signIn("second-sign-in");
+    expect(FullPage.begin()).toBe(true);
+    expect(tab.cookie).toMatch(/^ingress_session=;.*max-age=0$/);
+  });
+
+  it.each(["storage", "focus", "visibilitychange"])(
+    "starts anew once it hears, by %s, that someone signed out of Home Assistant",
+    (type) => {
+      tab.show(INGRESS, null);
+      expect(FullPage.begin()).toBe(true);
+      tab.hear(type);
+      expect(tab.reloads).toBe(0);
+      tab.signIn(null);
+      tab.hear(type);
+      expect(tab.reloads).toBe(1);
+    },
+  );
+
+  it("takes a sign-in that Home Assistant ended for none", () => {
+    tab.show(INGRESS, null);
+    const signIn = HomeAssistantSignIn.read();
+    expect(signIn).not.toBeNull();
+    HomeAssistantSignIn.noteRefused(
+      signIn ?? { refreshToken: "", clientId: "", mark: "" },
+    );
+    expect(HomeAssistantSignIn.read()).toBeNull();
+    tab.signIn("second-sign-in");
+    expect(HomeAssistantSignIn.read()?.refreshToken).toBe("second-sign-in");
   });
 
   it("finds Home Assistant from an address that was typed in", () => {

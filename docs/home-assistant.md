@@ -37,8 +37,11 @@ Waymark can also have the whole browser tab, with nothing of Home Assistant arou
 - The page has an address of its own, which starts with `/api/hassio_ingress/` and can be
   bookmarked. Do so after the first visit, as each browser has to come from Home Assistant once.
   Home Assistant chooses the address; it changes only when the app is installed again.
-- Stay signed in when Home Assistant asks. Waymark uses that sign-in to go on after a pause of more
-  than 15 minutes. Without it, the page offers a button to Home Assistant instead.
+- Stay signed in when Home Assistant asks; the full page is offered only then. Waymark uses that
+  sign-in to go on after a pause of more than 15 minutes. Signing out of Home Assistant in this
+  browser closes the full page too.
+- A bookmark needs HTTPS, as Nabu Casa has. At a plain `http://` address, the bookmark stops working
+  after 15 minutes without use; open Waymark from Home Assistant's sidebar there.
 - Home Assistant's phone app shows Waymark in its own page only. For the full page on a phone, use
   the browser.
 

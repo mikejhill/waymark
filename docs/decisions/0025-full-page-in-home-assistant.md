@@ -21,6 +21,9 @@ alive. It ends 15 minutes after its last use, and then even the page itself is r
   so when a request is turned away, and then sends that request again.
 - **The sign-in goes to Home Assistant only**, never to Waymark's server, and nothing of it is kept.
   What Home Assistant refused once is not sent again, because it can ban an address for that.
+- **The page is only for whoever is signed in to Home Assistant.** Home Assistant's session outlives a
+  sign-out, so the page notes which sign-in the session was made for, and starts anew when another
+  one, or none, is kept. Where Home Assistant keeps none, the full page is not offered.
 - **A service worker for that path keeps the page on the device**, so that it opens after the
   session has ended. Home Assistant's own worker is for the rest of the address and stays as it is.
 
@@ -41,4 +44,5 @@ both share an address, and that risk is unchanged; but it now does, in one small
 
 Renewing relies on what Home Assistant's own page uses, which is not a public interface. If that
 changes, the page offers the way through Home Assistant, which needs none of it. Home Assistant's
-phone app signs in another way, so the full page is not offered there.
+phone app signs in another way, so the full page is not offered there. Browsers have service workers
+on HTTPS only, so at a plain HTTP address a bookmark fails once the session has ended.

@@ -603,6 +603,16 @@ describe("HttpTransport behind Home Assistant", () => {
     expect(network.sent).toHaveLength(2);
   });
 
+  it("does not send again for one person what another asked for", async () => {
+    const shared = new HttpTransport("/ha", async () => {
+      shared.signIn.resume({ ...ANN, id: "ben" });
+      return Promise.resolve(true);
+    });
+    shared.signIn.resume(ANN);
+    await expect(shared.data.completions()).rejects.toThrow("401");
+    expect(network.sent).toHaveLength(1);
+  });
+
   it("renews nothing when Waymark itself refuses", async () => {
     network.answer = () =>
       Response.json({ error: { code: "x", message: "No" } }, { status: 401 });

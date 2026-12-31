@@ -70,6 +70,11 @@ export class AppShell {
     }
   }
 
+  /** Get the newest page for the next time, when the network had none to give this time. */
+  async refresh(): Promise<void> {
+    await this.#renew(this.#page, { cache: "reload" });
+  }
+
   /** Remove what earlier kinds of this cache kept. */
   async removeEarlier(): Promise<void> {
     const { caches } = this.#browser;
@@ -155,9 +160,11 @@ export class AppShell {
       );
       await cache.put(this.#page, page);
       const needed = new Set([this.#page, ...files, ...(earlier ?? [])]);
-      const old = (await cache.keys()).filter(
-        ({ url }) => !needed.has(new URL(url).pathname),
-      );
+      const old = (await cache.keys()).filter(({ url }) => {
+        const { pathname } = new URL(url);
+        // Another Waymark at this address keeps its own.
+        return pathname.startsWith(this.#page) && !needed.has(pathname);
+      });
       await Promise.all(old.map(async (request) => cache.delete(request)));
     });
   }

@@ -21,7 +21,6 @@ import {
   TeamActions,
   type AddSpot,
 } from "../workspace/index.ts";
-import { BulkBar } from "./BulkBar.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { ControllerContext, type Services } from "./Controller.tsx";
@@ -29,6 +28,7 @@ import type { DataActions } from "./DataSettings.tsx";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
+import { BulkBar } from "./LaterBulkBar.tsx";
 import { LeavingContext, useLeaving } from "./Leaving.tsx";
 import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";

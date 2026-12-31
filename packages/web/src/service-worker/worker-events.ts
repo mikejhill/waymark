@@ -38,6 +38,11 @@ export class WorkerEvents {
     scope.addEventListener("fetch", (event) => {
       this.#answer(event);
     });
+    scope.addEventListener("message", (event) => {
+      if (event.data === "refresh") {
+        event.waitUntil(this.#shell.refresh().catch(() => undefined));
+      }
+    });
     scope.addEventListener("push", (event) => {
       event.waitUntil(this.#messages.show(event.data?.text() ?? ""));
     });

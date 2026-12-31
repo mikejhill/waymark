@@ -83,8 +83,14 @@ export class HttpClient {
 
   /** Fetch with the session cookie and client header, and decode the JSON answer. */
   async fetch<T>(path: string, init: RequestSettings): Promise<T> {
+    const { userId } = this;
     let response = await this.#send(path, init);
-    if (HttpClient.#isTurnedAway(response) && (await this.#letThrough())) {
+    if (
+      HttpClient.#isTurnedAway(response) &&
+      (await this.#letThrough()) &&
+      // What one person asked for is not done for the next.
+      this.userId === userId
+    ) {
       response = await this.#send(path, init);
     }
     if (!response.ok) {

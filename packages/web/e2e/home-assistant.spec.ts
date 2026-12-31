@@ -41,7 +41,9 @@ class Home {
   }
 
   /** Open Waymark's page in Home Assistant, and leave Home Assistant for the full page. */
-  static async openFull(page: Page, person: string): Promise<void> {
+  static async openFull(page: Page, person: string): Promise<string[]> {
+    await page.goto(Home.url);
+    const asked = await Home.signIn(page);
     await page.goto(`${Home.url}app/${FakeHomeAssistant.app}`);
     const frame = page.frameLocator("iframe");
     await frame.getByRole("button", { name: person, exact: true }).click();
@@ -50,6 +52,7 @@ class Home {
     await expect(page.getByRole("textbox", { name: "Add Task" })).toBeVisible();
     // From here on the browser has the page on the device.
     await page.evaluate(async () => navigator.serviceWorker.ready);
+    return asked;
   }
 
   /** End Home Assistant's session, as 15 minutes without a request do. */
@@ -58,18 +61,18 @@ class Home {
   }
 
   /** Be signed in to Home Assistant in this browser, which gives new sessions then. */
-  static async signIn(page: Page): Promise<string[]> {
+  static async signIn(page: Page, refresh = "e2e-refresh"): Promise<string[]> {
     const asked: string[] = [];
-    await page.evaluate(() => {
+    await page.evaluate((token) => {
       localStorage.setItem(
         "hassTokens",
         JSON.stringify({
-          ["refresh_token"]: "e2e-refresh",
+          ["refresh_token"]: token,
           clientId: `${location.origin}/`,
           hassUrl: location.origin,
         }),
       );
-    });
+    }, refresh);
     await page.routeWebSocket("**/api/websocket", (socket) => {
       socket.onMessage((message) => {
         const text = String(message);
@@ -257,9 +260,7 @@ test("UX-146 Waymark fills the whole page at Home Assistant's address, and goes 
   context,
 }) => {
   await Home.be(context, "tove");
-  await Home.openFull(page, "Tove");
-  const asked = await Home.signIn(page);
-  await page.reload();
+  const asked = await Home.openFull(page, "Tove");
   const line = page.getByRole("textbox", { name: "Add Task" });
   await expect(line).toBeVisible();
 
@@ -288,20 +289,33 @@ test("UX-146 Waymark fills the whole page at Home Assistant's address, and goes 
   ).toBeVisible();
 });
 
-test("UX-146 a full page that nobody is signed in for leads to Home Assistant", async ({
+test("UX-146 a full page closes when someone signs out of Home Assistant", async ({
   page,
   context,
 }) => {
   await Home.be(context, "uma");
   await Home.openFull(page, "Uma");
-  await Home.sleep(context);
-  await page.reload();
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.fill("Hide the present");
+  await line.press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Can't Reach Waymark" }),
+    page.getByRole("status").filter({ hasText: "Synced" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Open in Home Assistant" }).click();
+
+  // In another tab; Home Assistant's session goes on without the sign-in.
+  const other = await context.newPage();
+  await other.goto(Home.url);
+  await other.evaluate(() => {
+    localStorage.removeItem("hassTokens");
+  });
   await expect(page).toHaveURL(`${Home.url}app/${FakeHomeAssistant.app}`);
+
+  // Whoever signs in next gets a session of their own, not what was left.
+  await Home.be(context, "vik");
+  await Home.signIn(page, "another-refresh");
+  await page.goto(`${Home.url}${FakeHomeAssistant.path.slice(1)}/#/inbox`);
   await expect(
-    page.frameLocator("iframe").getByRole("textbox", { name: "Add Task" }),
+    page.getByRole("button", { name: "Vik", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Hide the present")).toHaveCount(0);
 });

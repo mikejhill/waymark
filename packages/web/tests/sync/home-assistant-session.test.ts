@@ -1,6 +1,6 @@
 /** @file Tests for renewing Home Assistant's session from a page of Waymark's own. */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HomeAssistantSession } from "../../src/sync/home-assistant-session.ts";
 
@@ -45,7 +45,7 @@ class Browser {
     { type: "result", result: { session: "new" } },
   ];
 
-  kept: string | null = Browser.signIn("r1");
+  readonly storage = new Map([["hassTokens", Browser.signIn("r1")]]);
   answers: readonly object[] = Browser.#granted;
   readonly cookies: string[] = [];
   readonly sockets: FakeSocket[] = [];
@@ -62,11 +62,19 @@ class Browser {
     });
   }
 
+  /** Have the page run in it. */
+  open(): void {
+    vi.stubGlobal("window", { location: { origin: "https://ha.test" } });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => this.storage.get(key) ?? null,
+      setItem: (key: string, value: string) => this.storage.set(key, value),
+    });
+  }
+
   /** What Waymark uses in it. */
   session(): HomeAssistantSession {
     return new HomeAssistantSession({
       origin: "https://ha.test",
-      storage: { getItem: () => this.kept },
       fetch: this.fetch,
       connect: (url) => {
         const socket = new FakeSocket(url, this.answers);
@@ -86,6 +94,11 @@ describe("HomeAssistantSession", () => {
 
   beforeEach(() => {
     browser = new Browser();
+    browser.open();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("asks for a session of this app's, and has the browser send it", async () => {
@@ -110,11 +123,11 @@ describe("HomeAssistantSession", () => {
   });
 
   it.each([
-    ["nobody is signed in", null],
+    ["nobody is signed in", ""],
     ["what is kept cannot be read", "{"],
     ["it is for another address", Browser.signIn("r1", "https://other.test")],
   ])("asks for nothing when %s", async (_why, kept) => {
-    browser.kept = kept;
+    browser.storage.set("hassTokens", kept);
     expect(await browser.session().renew("x_waymark")).toBe(false);
     expect(browser.fetch).not.toHaveBeenCalled();
   });
@@ -124,9 +137,11 @@ describe("HomeAssistantSession", () => {
     const session = browser.session();
     expect(await session.renew("x_waymark")).toBe(false);
     expect(await session.renew("x_waymark")).toBe(false);
+    // Nor does another tab.
+    expect(await browser.session().renew("x_waymark")).toBe(false);
     expect(browser.fetch).toHaveBeenCalledOnce();
     // Signed in again, in another tab.
-    browser.kept = Browser.signIn("r2");
+    browser.storage.set("hassTokens", Browser.signIn("r2"));
     expect(await session.renew("x_waymark")).toBe(true);
   });
 
@@ -173,5 +188,20 @@ describe("HomeAssistantSession", () => {
     expect(await session.renew("x_waymark")).toBe(false);
     expect(await session.renew("x_waymark")).toBe(false);
     expect(browser.sockets).toHaveLength(1);
+  });
+
+  it("leaves the session alone when someone else signed in meanwhile", async () => {
+    browser.fetch.mockImplementationOnce(async () => {
+      browser.storage.set("hassTokens", Browser.signIn("r2"));
+      return Promise.resolve(Response.json({ ["access_token"]: "a1" }));
+    });
+    expect(await browser.session().renew("x_waymark")).toBe(false);
+    expect(browser.cookies).toStrictEqual([]);
+  });
+
+  it("tries again on the next visit after a refusal that can be about the place", async () => {
+    browser.fetch.mockResolvedValueOnce(new Response("{}", { status: 403 }));
+    expect(await browser.session().renew("x_waymark")).toBe(false);
+    expect(await browser.session().renew("x_waymark")).toBe(true);
   });
 });

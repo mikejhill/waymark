@@ -10,7 +10,7 @@ import { DeviceLook } from "./ui/Theme.tsx";
 class Main {
   /** Show the app the way this device has it, and keep it for when there is no connection. */
   static run(): void {
-    if (FullPage.resume()) {
+    if (FullPage.resume() || (FullPage.isOn && !FullPage.begin())) {
       return;
     }
     DeviceLook.show(DeviceLook.read());
@@ -38,9 +38,25 @@ class Main {
     session.catch(() => undefined);
     return async () =>
       session.then(
-        async (each) => each.renew(app),
+        async (each) => {
+          const isRenewed = await each.renew(app);
+          if (isRenewed) {
+            Main.#refresh();
+          }
+          return isRenewed;
+        },
         () => false,
       );
+  }
+
+  /** Have the newest version for the next time: this page may have opened without the network's. */
+  static #refresh(): void {
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.ready.then(async (registration) => {
+        registration.active?.postMessage("refresh");
+        await registration.update().catch(() => undefined);
+      });
+    }
   }
 
   /** Have the service worker keep the app's files; only a built app has one. */
