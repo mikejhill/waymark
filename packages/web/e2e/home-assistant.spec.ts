@@ -413,7 +413,7 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
   // What to run names the port and the certificate, and leaves the token out.
   const commands = frame.getByRole("textbox", { name: "Set Up an Agent" });
   await expect(commands).toHaveValue(
-    /trust add 127\.0\.0\.1:29296 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:29296\/api\/v1 auth login\n/,
+    /trust allow-private https:\/\/127\.0\.0\.1:29296\n.*trust add 127\.0\.0\.1:29296 (?:[\dA-F]{2}:){31}[\dA-F]{2}\n.*--base-url https:\/\/127\.0\.0\.1:29296\/api\/v1 auth login\n/,
   );
   expect(await commands.inputValue()).not.toContain(token);
 

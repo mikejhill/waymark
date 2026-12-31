@@ -126,9 +126,7 @@ function MadeToken(props: { readonly made: NewToken }): ReactElement {
         <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">
           uv
         </a>{" "}
-        installed. Signing in asks for the token. If the address is on your own
-        network, set the environment variable{" "}
-        <code>WAYMARK_ALLOW_PRIVATE=1</code> there, too.
+        installed. Signing in asks for the token.
       </p>
     </>
   );
