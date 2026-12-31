@@ -158,9 +158,71 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  android:
+    name: Build and sign the Android app
+    # The owner switches it on once the key is in the environment; without it a release has no app.
+    if: vars.ANDROID_RELEASES == 'true'
+    needs: target
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: android-release # holds the key; only release tags reach it
+    permissions:
+      contents: write # attach the app to the draft release
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    env:
+      TAG: ${{ needs.target.outputs.tag }}
+      VERSION: ${{ needs.target.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Build and sign it (no cache from other runs)
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.WAYMARK_KEYSTORE_BASE64 }}
+          WAYMARK_KEYSTORE: ${{ runner.temp }}/waymark.keystore
+          WAYMARK_KEYSTORE_PASSWORD: ${{ secrets.WAYMARK_KEYSTORE_PASSWORD }}
+          WAYMARK_KEY_ALIAS: ${{ secrets.WAYMARK_KEY_ALIAS }}
+          WAYMARK_KEY_PASSWORD: ${{ secrets.WAYMARK_KEY_PASSWORD }}
+        run: |
+          trap 'rm -f "$WAYMARK_KEYSTORE"' EXIT
+          base64 --decode <<< "$KEYSTORE" > "$WAYMARK_KEYSTORE"
+          ./gradlew --no-build-cache --no-daemon :waymark-app:assembleRelease
+      - name: Check its version and its signature
+        env:
+          CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE_SHA256 }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          apk=waymark-$VERSION.apk
+          cp android/waymark-app/build/outputs/apk/release/waymark-app-release.apk "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -q "versionName='$VERSION'" || {
+            echo "::error::the app's version is not $VERSION"; exit 1; }
+          # An app signed with another key could not be installed over the one before.
+          got=$("$tools/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | head -1)
+          [ -n "$CERTIFICATE" ] && [ "$got" = "$CERTIFICATE" ] || {
+            echo "::error::signed with $got, not the key in ANDROID_CERTIFICATE_SHA256"; exit 1; }
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: waymark-${{ needs.target.outputs.version }}.apk
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "waymark-$VERSION.apk" "waymark-$VERSION.apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+
   github-release:
     name: Publish the release, with the API contract
-    needs: [target, publish]
+    needs: [target, publish, android]
+    # A release may have no Android app, but never one that failed to build.
+    if: >-
+      !cancelled() && needs.publish.result == 'success' &&
+      (needs.android.result == 'success' || needs.android.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -190,6 +252,8 @@ jobs:
   tell-client:
     name: Tell the command line client
     needs: github-release
+    # Without this, a release without the Android app would skip it.
+    if: "!cancelled() && needs.github-release.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

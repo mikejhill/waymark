@@ -1,6 +1,6 @@
 # 0031. An Android App Around the Page
 
-Status: Proposed, 2026-12-31.
+Status: Accepted, 2026-12-31.
 
 ## Context
 
@@ -52,4 +52,5 @@ change, means no reminders, and the app says so with a quiet notification.
 The app reads what Home Assistant's page keeps in the browser, as the
 [full page](0025-full-page-in-home-assistant.md) does, and depends on the same things staying as they are.
 
-Installing it needs a signed file from somewhere. How releases are signed and handed out is not decided here.
+Each release has a signed file to install, [with one key](../releasing.md#the-android-apps-key) that must not be
+lost. There is no app store in between, so nothing updates the app by itself.
