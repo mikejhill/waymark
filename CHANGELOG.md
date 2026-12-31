@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.22.0](https://github.com/mikejhill/waymark/compare/v1.21.0...v1.22.0) (2026-12-31)
+
+
+### Features
+
+* **web:** details that stand out, and sub-tasks in every list ([#145](https://github.com/mikejhill/waymark/issues/145)) ([d0528fc](https://github.com/mikejhill/waymark/commit/d0528fcbd9e9e07ef35dce868ca9282bcbb53979))
+* **web:** one-hand phone layout, plainer words, and asking before a delete ([#146](https://github.com/mikejhill/waymark/issues/146)) ([75819b9](https://github.com/mikejhill/waymark/commit/75819b9b7886974f858b8c62d8d653894ad464d0))
+
 ## [1.21.0](https://github.com/mikejhill/waymark/compare/v1.20.0...v1.21.0) (2026-12-31)
 
 
