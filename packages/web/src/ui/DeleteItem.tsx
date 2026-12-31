@@ -1,7 +1,8 @@
 /** @file Deleting a place, which asks first, right where it was chosen. */
 
 import type { Command } from "@waymark/sync";
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 
 import { Deletions } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
@@ -79,6 +80,7 @@ export function DeleteItem(props: {
 }): ReactElement {
   const controller = useController();
   const [asking, setAsking] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const { className } = props;
   if (asking) {
     return (
@@ -93,7 +95,10 @@ export function DeleteItem(props: {
         }
         isAlone={className !== undefined}
         onCancel={() => {
-          setAsking(false);
+          flushSync(() => {
+            setAsking(false);
+          });
+          button.current?.focus();
         }}
         onDelete={props.onDelete}
       />
@@ -104,6 +109,7 @@ export function DeleteItem(props: {
       type="button"
       className={className ?? "menu-item danger"}
       data-item="delete"
+      ref={button}
       onClick={() => {
         setAsking(true);
       }}

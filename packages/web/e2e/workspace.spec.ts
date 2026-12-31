@@ -742,7 +742,7 @@ test("UX-54 tasks are added at the end of the list or section", async ({
   await expect(section.getByText("Not yet")).toBeVisible();
   // A line left for Help is still there, in its section.
   await inSection.fill("Half a plan");
-  await section.getByRole("link", { name: "More ways to type" }).click();
+  await section.getByRole("link", { name: "Typing Shortcuts" }).click();
   await page.goBack();
   await expect(inSection).toHaveValue("Half a plan");
   await inSection.clear();
@@ -855,7 +855,7 @@ test("UX-57 an archived project shows its tasks, says where they are, and takes 
   const task = page.locator("li.task", { hasText: "Graft the last tree" });
   await expect(task).toBeVisible();
   await expect(
-    page.getByText("Its tasks show only here, and none can be added"),
+    page.getByText("This project is archived. Its tasks show only here."),
   ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Add Task" })).toHaveCount(0);
   await expect(
@@ -3196,8 +3196,8 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await page.keyboard.press("Escape");
 
   for (const [name, says] of [
-    ["Date", /When you plan to do it/],
-    ["Deadline", /The last day it can be done/],
+    ["Date", /The day you plan to do it/],
+    ["Deadline", /The day it has to be done by/],
   ] as const) {
     await expect(
       panel.getByTitle(says).filter({ hasText: name }).first(),
@@ -7128,6 +7128,9 @@ test("UX-150 Back and Forward go from page to page, whatever was opened on the w
 
   // So does a page that was loaded again while something was open.
   await page.goto("/#/inbox");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Inbox" }),
+  ).toBeVisible();
   await page.keyboard.press("q");
   await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
   await page.reload();
