@@ -35,6 +35,9 @@ Without it, everyone seems to come from the proxy and shares its waits.
 
 Refused sign-ins are in the server's log with the address they came from, as `Sign-in refused`.
 
+Wrong API tokens do not have to wait, and are not in the log. A token is 256 random bits, so nobody
+can find one by guessing. What protects it is to keep it secret, and to revoke it when it may have leaked.
+
 ## Two-Step Sign-In
 
 With two-step sign-in, signing in also takes a code from an authenticator app, so a stolen password
@@ -93,6 +96,13 @@ is then turned off when the link is used.
 
 A changed password or recovery email ends every link made before, and so does a link from the owner or
 the server itself. A link by email ends those that were emailed before it.
+
+## Someone Who Has Not Joined Yet
+
+The owner can add someone before they come, to share projects with them and give them tasks. No
+password opens that account until its person has chosen one, with the invite link that **Make Invite Link**
+next to their name gives. The link works once, for a week, and a new one ends the one before. Whoever opens it
+gets the account, so send it to that person alone.
 
 ## Devices
 

@@ -2,7 +2,7 @@
 
 import "./lesser-panes.css";
 
-export { AuthScreen } from "./AuthScreen.tsx";
+export { AuthScreen, JoinScreen } from "./AuthScreen.tsx";
 export { ChangesPane } from "./ChangesPane.tsx";
 export { CodeScreen } from "./CodeScreen.tsx";
 export { Comments } from "./Comments.tsx";
@@ -13,8 +13,8 @@ export { HistoryPane } from "./HistoryPane.tsx";
 export { FromTemplate } from "./ListMenu.tsx";
 export { ListText } from "./ListText.tsx";
 export { ManagePane } from "./ManagePane.tsx";
+export { NotificationsPane } from "./Notifications.tsx";
 export { MoreItems } from "./MoreItems.tsx";
-export { NotificationsPane } from "./NotificationsPane.tsx";
 export { ProgressPane } from "./ProgressPane.tsx";
 export { RepeatField } from "./RepeatField.tsx";
 export { SettingsPane } from "./SettingsPane.tsx";

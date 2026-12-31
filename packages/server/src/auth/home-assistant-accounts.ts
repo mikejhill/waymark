@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Clock } from "../shared/clock.ts";
 import type { SqliteStore, UserRecord } from "../store/index.ts";
+import { AccountNames } from "./account-names.ts";
 import type { Place } from "./place.ts";
 import type { SessionStarts } from "./session-starts.ts";
 import type { NewSession } from "./signed-in.ts";
@@ -14,6 +15,8 @@ export interface HomeAssistantUser {
   readonly id: string;
   /** What to call them; can be empty. */
   readonly name: string;
+  /** Whether that is the name people see there, rather than the one they sign in with. */
+  readonly isShown: boolean;
 }
 
 /** What these accounts work with. */
@@ -26,7 +29,6 @@ export interface HomeAssistantAccountsDependencies {
 
 /** Finds and makes the accounts of Home Assistant users. */
 export class HomeAssistantAccounts {
-  static readonly #maxName = 60;
   /** No password fits this, so the account cannot be entered any other way until it gets one. */
   static readonly #noPassword = "";
 
@@ -52,12 +54,25 @@ export class HomeAssistantAccounts {
     return this.#store.homeAssistant.accountOf(homeAssistantId);
   }
 
-  /** Begin a session for someone Home Assistant signed in. The first one ever owns the server. */
+  /**
+   * Begin a session for someone Home Assistant signed in. The first one ever owns the server, and
+   * someone who was added ahead of time gets the account that waits for them.
+   */
   begin(person: HomeAssistantUser, place: Place): NewSession {
     const id = this.#store.homeAssistant.accountOf(person.id);
     const known = id === null ? null : this.#store.users.find({ id });
-    if (known !== null) {
+    if (known !== null && known.waiting !== true) {
       return this.#starts.begin(known, place, "signedIn");
+    }
+    const waiting = known ?? this.#waitingFor(person);
+    if (waiting !== null) {
+      return this.#starts.begin(waiting, place, "accountMade", {
+        before: () => {
+          this.#store.homeAssistant.untie(waiting.id);
+          this.#store.homeAssistant.insert(person.id, waiting.id);
+          this.#store.users.arrive(waiting.id);
+        },
+      });
     }
     const user: UserRecord = {
       id: randomUUID(),
@@ -76,9 +91,23 @@ export class HomeAssistantAccounts {
     });
   }
 
+  /** The account that waits for someone with this name, unless it is meant for another user. */
+  #waitingFor({ name, isShown }: HomeAssistantUser): UserRecord | null {
+    return isShown
+      ? (this.#store.users
+          .all()
+          .find(
+            (user) =>
+              user.waiting === true &&
+              AccountNames.areSame(user.name, name) &&
+              !this.#store.homeAssistant.isTied(user.id),
+          ) ?? null)
+      : null;
+  }
+
   /** A name nobody here has, as close as can be to the wanted one. */
   #freeName(wanted: string): string {
-    const given = wanted.trim().slice(0, HomeAssistantAccounts.#maxName).trim();
+    const given = wanted.trim().slice(0, AccountNames.max).trim();
     const name = given === "" ? "Home Assistant user" : given;
     let free = name;
     for (
@@ -87,7 +116,7 @@ export class HomeAssistantAccounts {
       count++
     ) {
       const suffix = ` ${String(count)}`;
-      free = `${name.slice(0, HomeAssistantAccounts.#maxName - suffix.length)}${suffix}`;
+      free = `${name.slice(0, AccountNames.max - suffix.length)}${suffix}`;
     }
     return free;
   }
