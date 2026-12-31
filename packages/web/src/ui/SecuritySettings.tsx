@@ -8,6 +8,7 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import type { Device, SecurityEvent, SecurityReport } from "../sync/index.ts";
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
@@ -189,8 +190,50 @@ function Activity(props: {
   );
 }
 
-/** What keeps the account safe: the password, the second step, and the devices signed in. */
+/** What there is to say where Home Assistant signs people in: how, and what happened. */
+function HomeAssistantSecurity(): ReactElement {
+  const { security } = useController();
+  const [events, setEvents] = useState<readonly SecurityEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    security.report().then(
+      (report) => {
+        setEvents(report.events);
+      },
+      (error_: unknown) => {
+        setError(CanceledError.textOf(error_));
+      },
+    );
+  }, [security]);
+  return (
+    <>
+      <p className="hint">
+        You sign in through Home Assistant. Change your password, turn on
+        multi-factor authentication, and sign devices out in your Home Assistant
+        profile, under Security.
+      </p>
+      <IntegrationSection
+        title="Recent Activity"
+        error={error}
+        list={events === null ? null : <Activity events={events} />}
+      >
+        <p className="hint">The last 90 days.</p>
+      </IntegrationSection>
+    </>
+  );
+}
+
+/** What keeps the account safe. */
 export function SecuritySettings(): ReactElement {
+  return AppAddress.inHomeAssistant ? (
+    <HomeAssistantSecurity />
+  ) : (
+    <PasswordSecurity />
+  );
+}
+
+/** What keeps the account safe: the password, the second step, and the devices signed in. */
+function PasswordSecurity(): ReactElement {
   const { security, notify } = useController();
   const [report, setReport] = useState<SecurityReport | null>(null);
   const [error, setError] = useState<string | null>(null);

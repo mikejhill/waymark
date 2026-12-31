@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 
@@ -32,7 +33,8 @@ export function FeedSettings(): ReactElement | null {
       },
     );
   };
-  if (active === null) {
+  // Calendar apps cannot sign in to Home Assistant, so a link would lead nowhere.
+  if (active === null || AppAddress.inHomeAssistant) {
     return null;
   }
   return (

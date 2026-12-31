@@ -14,6 +14,8 @@ class Runs {
     const port = Number(env["WAYMARK_E2E_PORT"] ?? "8787");
     // A second server, for what has to work where plain HTTP was asked for.
     const plainPort = port + 3;
+    // A third, inside what stands in for Home Assistant, which is two ports further.
+    const homeAssistantPort = port + 6;
     // "chromium" is the full browser; the default headless shell always refuses notifications.
     const { WAYMARK_E2E_CHANNEL: channel = "chromium", CI: ci } = env;
 
@@ -38,6 +40,7 @@ class Runs {
           testMatch: "performance.spec.ts",
           dependencies: ["design"],
         },
+        { name: "home-assistant", testMatch: "home-assistant.spec.ts" },
       ],
       use: {
         baseURL: `https://127.0.0.1:${String(port)}`,
@@ -64,6 +67,17 @@ class Runs {
           env: {
             WAYMARK_E2E_PORT: String(plainPort),
             WAYMARK_PLAIN_HTTP: "true",
+          },
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
+        {
+          command: "node --conditions=@waymark/source e2e/serve.ts",
+          url: `http://127.0.0.1:${String(homeAssistantPort)}/api/health`,
+          env: {
+            WAYMARK_E2E_PORT: String(homeAssistantPort),
+            WAYMARK_PLAIN_HTTP: "true",
+            WAYMARK_HOME_ASSISTANT: "127.0.0.1",
           },
           reuseExistingServer: false,
           timeout: 60_000,

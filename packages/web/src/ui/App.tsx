@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import {
   ServerError,
   SessionStart,
@@ -86,7 +87,7 @@ class Entrance {
     }
     if (phase.kind === "join") {
       const session = await transport.signIn.join(phase.token, name, password);
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", AppAddress.of("/"));
       return session;
     }
     return transport.signIn.signIn(name, password);
@@ -112,6 +113,7 @@ export function App(props: AppProps): ReactElement {
       return;
     }
     finding.current = true;
+    const before = memory.read();
     const found = SessionStart.find(transport.signIn, memory).finally(() => {
       finding.current = false;
     });
@@ -123,6 +125,18 @@ export function App(props: AppProps): ReactElement {
             // There is nothing to clear where the browser keeps nothing.
           });
           Recents.forget(null);
+        }
+        if (
+          AppAddress.inHomeAssistant &&
+          session.user !== null &&
+          before !== null &&
+          before.id !== session.user.id
+        ) {
+          // Nobody signs out of Waymark there, so what the last one left goes now.
+          storage.clear(before.id).catch(() => {
+            // There is nothing to clear where the browser keeps nothing.
+          });
+          Recents.forget(before.id);
         }
         setResetsByEmail(session.resetsByEmail);
         const token = Entrance.resetToken();
@@ -262,7 +276,7 @@ export function App(props: AppProps): ReactElement {
           token={phase.token}
           server={transport.signIn}
           onLeave={(notice) => {
-            window.history.replaceState(null, "", "/");
+            window.history.replaceState(null, "", AppAddress.of("/"));
             // Someone else may be signed in here, who goes on.
             done.current = notice;
             load();
@@ -286,7 +300,12 @@ export function App(props: AppProps): ReactElement {
           storage={storage}
           onSignedOut={() => {
             memory.forget(phase.user);
-            setPhase({ kind: "signIn" });
+            if (AppAddress.inHomeAssistant) {
+              // Someone else signed in to Home Assistant, which is all there is to signing in.
+              load();
+            } else {
+              setPhase({ kind: "signIn" });
+            }
           }}
         />
       );

@@ -4,8 +4,8 @@ import type { Context } from "hono";
 
 import type { AuthService, SessionUser } from "../auth/index.ts";
 import { HttpError } from "../shared/errors.ts";
+import type { Identity } from "./identity.ts";
 import type { AppContext } from "./request.ts";
-import type { SessionCookies } from "./session-cookies.ts";
 
 /** A step before a route. */
 export type Guard = (
@@ -16,11 +16,11 @@ export type Guard = (
 /** Lets requests through to the routes, or refuses them. */
 export class Guards {
   readonly #auth: AuthService;
-  readonly #cookies: SessionCookies;
+  readonly #identity: Identity;
 
-  constructor(auth: AuthService, cookies: SessionCookies) {
+  constructor(auth: AuthService, identity: Identity) {
     this.#auth = auth;
-    this.#cookies = cookies;
+    this.#identity = identity;
   }
 
   /**
@@ -37,10 +37,7 @@ export class Guards {
   /** For whoever is signed in. */
   signedIn(): Guard {
     return async (context, next) => {
-      const found = this.#auth.authenticate(
-        this.#cookies.read(context),
-        context.get("place"),
-      );
+      const found = this.#identity.find(context);
       if (found === null) {
         throw new HttpError(401, "unauthorized", "Sign in to continue");
       }
@@ -56,7 +53,7 @@ export class Guards {
   /** For steps that give lasting access: the password must have been given lately. */
   confirmed(): Guard {
     return async (context, next) => {
-      if (context.req.method === "POST") {
+      if (this.#identity.hasPasswords && context.req.method === "POST") {
         this.#auth.password.requireConfirmed(context.get("signedIn"));
       }
       await next();

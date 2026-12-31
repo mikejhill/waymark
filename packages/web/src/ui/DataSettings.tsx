@@ -3,6 +3,7 @@
 import type { WorkspaceState } from "@waymark/sync";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
+import { AppAddress } from "../shared/app-address.ts";
 import type { BackupReport, ImportSummary } from "../sync/index.ts";
 import { DateFormats } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
@@ -64,7 +65,9 @@ function Transfer(props: {
       )}
       <a
         className="button"
-        href={`/api/export?account=${encodeURIComponent(userId)}`}
+        href={AppAddress.of(
+          `/api/export?account=${encodeURIComponent(userId)}`,
+        )}
         download="waymark-export.zip"
       >
         Export Everything

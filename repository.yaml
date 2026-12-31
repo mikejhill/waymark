@@ -1,0 +1,4 @@
+# Lets Home Assistant take this repository as a source of apps; the app is in home-assistant/.
+name: Waymark
+url: https://github.com/mikejhill/waymark
+maintainer: mikejhill

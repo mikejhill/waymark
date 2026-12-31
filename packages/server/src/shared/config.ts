@@ -49,6 +49,8 @@ export interface ServerConfig {
   readonly secureCookies: boolean;
   /** Believe the proxy in front of the server about where requests come from. */
   readonly behindProxy: boolean;
+  /** Set when Home Assistant signs people in: the only address requests may come from. */
+  readonly homeAssistantProxy: string | null;
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
@@ -107,6 +109,10 @@ export class ConfigReader {
         env["WAYMARK_BEHIND_PROXY"],
         false,
       ),
+      homeAssistantProxy: ConfigReader.#readHomeAssistant(
+        env["WAYMARK_HOME_ASSISTANT"],
+        tls,
+      ),
       publicUrl: ConfigReader.#readUrl(
         "WAYMARK_PUBLIC_URL",
         env["WAYMARK_PUBLIC_URL"],
@@ -129,6 +135,27 @@ export class ConfigReader {
         keep: ConfigReader.#readKeep(env["WAYMARK_BACKUP_KEEP"]),
       },
     };
+  }
+
+  /** Read the address of Home Assistant's proxy, which speaks plain HTTP. */
+  static #readHomeAssistant(
+    value: string | undefined,
+    tls: TlsSettings | null,
+  ): string | null {
+    if (value === undefined || value === "") {
+      return null;
+    }
+    if (isIP(value) === 0) {
+      throw new ConfigError(
+        `WAYMARK_HOME_ASSISTANT must be the IP address of Home Assistant's proxy, not "${value}"`,
+      );
+    }
+    if (tls !== null) {
+      throw new ConfigError(
+        "WAYMARK_HOME_ASSISTANT needs WAYMARK_PLAIN_HTTP to be true",
+      );
+    }
+    return value;
   }
 
   /** Read a boolean variable. */

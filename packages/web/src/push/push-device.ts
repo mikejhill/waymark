@@ -1,5 +1,6 @@
 /** @file Push notifications on this device: ask the browser, and tell the server. */
 
+import { AppAddress } from "../shared/app-address.ts";
 import type { PushApi, PushRegistration } from "../sync/index.ts";
 
 /**
@@ -25,6 +26,8 @@ export class PushDevice {
   /** The service worker, or null where push cannot work. */
   static async #worker(): Promise<ServiceWorkerRegistration | null> {
     if (
+      // The worker found there is Home Assistant's, with its own notifications.
+      AppAddress.inHomeAssistant ||
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
       !("Notification" in window)

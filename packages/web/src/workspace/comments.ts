@@ -8,6 +8,8 @@ import type {
   WorkspaceState,
 } from "@waymark/sync";
 
+import { AppAddress } from "../shared/app-address.ts";
+
 /** Shows the files of a comment. */
 export class Attachments {
   /** Media types shown as a picture beside the comment; the server serves only these inline. */
@@ -26,7 +28,7 @@ export class Attachments {
 
   /** Where a stored file is served. */
   static fileUrl(attachment: Attachment): string {
-    return `/api/files/${encodeURIComponent(attachment.id)}`;
+    return AppAddress.of(`/api/files/${encodeURIComponent(attachment.id)}`);
   }
 
   /** A file size in words, such as 2.4 MB. */

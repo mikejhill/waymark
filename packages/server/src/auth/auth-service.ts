@@ -3,6 +3,7 @@
 import type { Clock } from "../shared/clock.ts";
 import type { SecurityEventRecord, SqliteStore } from "../store/index.ts";
 import { Accounts } from "./accounts.ts";
+import { HomeAssistantAccounts } from "./home-assistant-accounts.ts";
 import { OwnPassword } from "./own-password.ts";
 import { PasswordGuesses } from "./password-guesses.ts";
 import {
@@ -54,6 +55,8 @@ export interface AuthServiceDependencies {
 export class AuthService {
   /** New accounts. */
   readonly accounts: Accounts;
+  /** The accounts of people whom Home Assistant signs in. */
+  readonly homeAssistant: HomeAssistantAccounts;
   /** Signing in. */
   readonly signIns: SignIns;
   /** The password of whoever is signed in. */
@@ -96,6 +99,11 @@ export class AuthService {
     const starts = new SessionStarts(log, sessions);
     this.steps = new ProtectedSteps(log, sessions);
     this.accounts = new Accounts({ ...base, starts, initialize });
+    this.homeAssistant = new HomeAssistantAccounts({
+      ...base,
+      starts,
+      initialize,
+    });
     this.signIns = new SignIns({ ...base, starts, guesses });
     this.password = new OwnPassword({ ...base, guesses, resets });
     this.twoStepSettings = new TwoStepSettings({ ...base, steps: this.steps });

@@ -1,0 +1,25 @@
+# The Home Assistant app: Waymark's own image, reached only through Home Assistant's login.
+name: Waymark
+version: "1.15.0" # x-release-please-version
+slug: waymark
+description: Task manager that captures anything in one line and finds it with one query
+url: https://github.com/mikejhill/waymark/blob/main/docs/home-assistant.md
+arch:
+  - aarch64
+  - amd64
+init: false
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_icon: mdi:sign-direction
+panel_title: Waymark
+# Each person has tasks of their own, so it is not for administrators alone.
+panel_admin: false
+# The app stops for a moment during a backup, so that its database is copied whole.
+backup: cold
+options: {}
+schema:
+  smtp_url: password?
+  mail_from: str?
+  imap_url: password?
+  mail_in: str?

@@ -6,6 +6,7 @@ import type { AuthService, NewSession, Place } from "../auth/index.ts";
 import { HttpError } from "../shared/errors.ts";
 import type { Logger } from "../shared/logger.ts";
 import { Guards } from "./guards.ts";
+import type { Identity } from "./identity.ts";
 import { Requests, type App } from "./request.ts";
 import type { SessionCookies } from "./session-cookies.ts";
 
@@ -13,6 +14,7 @@ import type { SessionCookies } from "./session-cookies.ts";
 export interface SessionRoutesDependencies {
   readonly auth: AuthService;
   readonly cookies: SessionCookies;
+  readonly identity: Identity;
   readonly logger: Logger;
 }
 
@@ -21,22 +23,24 @@ export class SessionRoutes {
   readonly #app: App;
   readonly #auth: AuthService;
   readonly #cookies: SessionCookies;
+  readonly #identity: Identity;
   readonly #logger: Logger;
 
-  constructor(app: App, { auth, cookies, logger }: SessionRoutesDependencies) {
+  constructor(
+    app: App,
+    { auth, cookies, identity, logger }: SessionRoutesDependencies,
+  ) {
     this.#app = app;
     this.#auth = auth;
     this.#cookies = cookies;
+    this.#identity = identity;
     this.#logger = logger;
   }
 
   /** Add the routes that start a session, or say whether there is one. */
   add(): void {
     this.#app.get("/api/session", (context) => {
-      const signedIn = this.#auth.authenticate(
-        this.#cookies.read(context),
-        context.get("place"),
-      );
+      const signedIn = this.#identity.open(context);
       return context.json({
         setupRequired: this.#auth.accounts.setupRequired(),
         resetsByEmail: this.#auth.recovery.byEmail,

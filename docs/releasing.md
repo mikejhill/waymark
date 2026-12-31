@@ -9,8 +9,8 @@ Releases are automatic. Nobody tags, writes the changelog, or creates a release 
    as it did for 1.0.0.
 2. Merging the release pull request tags `vX.Y.Z` as the release App and creates a draft
    GitHub release.
-3. The tag starts `release.yml` on exactly that commit. It builds the container image,
-   starts it and checks it reports the tagged version, pushes it to
+3. The tag starts `release.yml` on exactly that commit. It builds the container image
+   for Intel and ARM processors, starts each and checks it reports the tagged version, and pushes them to
    `ghcr.io/mikejhill/waymark` as `X.Y.Z` and `latest` with a provenance attestation,
    and publishes the release.
 

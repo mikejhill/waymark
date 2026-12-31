@@ -8,9 +8,19 @@ import type { NewSession } from "../auth/index.ts";
 /** Sets, reads, and clears the session cookie. */
 export class SessionCookies {
   readonly #secure: boolean;
+  readonly #pathOf: (context: Context) => string;
 
-  constructor(secure: boolean) {
+  /**
+   * Cookies for one server.
+   * @param secure - Whether browsers reach this server over HTTPS only.
+   * @param pathOf - The path Waymark is under, without a slash at the end; none, if left out.
+   */
+  constructor(
+    secure: boolean,
+    pathOf: (context: Context) => string = () => "",
+  ) {
     this.#secure = secure;
+    this.#pathOf = pathOf;
   }
 
   /** The token a browser sent, if any. */
@@ -24,14 +34,17 @@ export class SessionCookies {
       httpOnly: true,
       sameSite: "Strict",
       secure: this.#secure,
-      path: "/",
+      path: `${this.#pathOf(context)}/`,
       expires: session.expiresAt,
     });
   }
 
   /** Take the session away from a browser. */
   clear(context: Context): void {
-    deleteCookie(context, this.#name, { path: "/", secure: this.#secure });
+    deleteCookie(context, this.#name, {
+      path: `${this.#pathOf(context)}/`,
+      secure: this.#secure,
+    });
   }
 
   /**

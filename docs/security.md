@@ -1,7 +1,7 @@
 # Account Security
 
 What protects an account, and what to do when something looks wrong. All of it is in Settings under
-Security.
+Security. Inside [Home Assistant](home-assistant.md), it is Home Assistant that signs people in.
 
 ## Passwords
 

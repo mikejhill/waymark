@@ -11,7 +11,7 @@
     },
     "packages/server": {
       "entry": [
-        "src/{main,health,reset-password}.ts",
+        "src/{main,health,home-assistant,reset-password}.ts",
         "tests/**/*.test.{ts,tsx}"
       ],
       "project": ["{src,tests,scripts}/**/*.ts"]

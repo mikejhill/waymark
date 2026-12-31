@@ -69,6 +69,11 @@ export default defineConfig(({ command }) => ({
   define: { "import.meta.env.APP_VERSION": JSON.stringify(metadata.version) },
   resolve: { conditions: ["@waymark/source"] },
   ...(command === "serve" ? { server: WebBuild.devServer(process.env) } : {}),
+  experimental: {
+    // Scripts and styles find each other from where they are, so the app also works under a path.
+    renderBuiltUrl: (_file, { hostType }) =>
+      hostType === "html" ? undefined : { relative: true },
+  },
   build: {
     sourcemap: true,
     target: "es2022",

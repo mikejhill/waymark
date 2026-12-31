@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 
 import { PushDevice, type PushState } from "../push/index.ts";
+import { AppAddress } from "../shared/app-address.ts";
 import { useController } from "./Controller.tsx";
 
 const EXPLANATIONS: Readonly<Record<PushState, string>> = {
@@ -13,6 +14,10 @@ const EXPLANATIONS: Readonly<Record<PushState, string>> = {
   unsupported:
     "Notifications need HTTPS and a browser that supports them. On an iPhone or iPad, add Waymark to the Home Screen first.",
 };
+
+/** What to do instead inside Home Assistant, whose app shows the notifications there. */
+const IN_HOME_ASSISTANT =
+  "Home Assistant can send reminders to your phone. Add a webhook for Reminders in Settings under Integrations, and an automation that passes them on.";
 
 /** Turn push notifications on or off here, and try them. */
 export function PushSettings(): ReactElement | null {
@@ -58,7 +63,9 @@ export function PushSettings(): ReactElement | null {
   return (
     <div className="field" role="group" aria-label="This Device">
       <span>This Device</span>
-      <p className="hint">{EXPLANATIONS[state]}</p>
+      <p className="hint">
+        {AppAddress.inHomeAssistant ? IN_HOME_ASSISTANT : EXPLANATIONS[state]}
+      </p>
       <div className="notification-actions">
         {state === "off"
           ? action("Turn On Notifications", "small", async () => push.turnOn())

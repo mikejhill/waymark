@@ -36,6 +36,8 @@ Open <https://localhost:8443> and create the owner account. Waymark makes its ow
 so the browser warns at first. [HTTPS](docs/https.md) tells how to trust it, use your own, or run
 Waymark behind a reverse proxy. Every setting is listed in [`.env.example`](.env.example).
 
+Waymark can also run inside [Home Assistant](docs/home-assistant.md), and use its sign-in.
+
 Reminders show in the app, and each device can also get them while Waymark is closed: open
 Notifications, then Reminder Settings. Browsers allow that only with
 a certificate the device trusts. Such a reminder goes through the browser maker's push service, encrypted so
@@ -83,6 +85,7 @@ such as `today & @home | overdue`.
 - [UX contract](docs/design/ux-contract.md)
 - [Testing](docs/testing.md)
 - [Moving to Waymark](docs/moving.md)
+- [Waymark in Home Assistant](docs/home-assistant.md)
 - [API](docs/api.md)
 - [Webhooks](docs/webhooks.md)
 - [Email to tasks](docs/email.md)

@@ -10,6 +10,7 @@ import { CommandTable } from "./command-table.ts";
 import { EntityTable } from "./entity-table.ts";
 import { FeedTable } from "./feed-table.ts";
 import { FileTable } from "./file-table.ts";
+import { HomeAssistantTable } from "./home-assistant-table.ts";
 import { InstanceTable } from "./instance-table.ts";
 import { InviteTable } from "./invite-table.ts";
 import { MailAddressTable } from "./mail-address-table.ts";
@@ -30,6 +31,7 @@ export class SqliteStore {
   static readonly #epoch = "sync.epoch";
 
   readonly users: UserTable;
+  readonly homeAssistant: HomeAssistantTable;
   readonly invites: InviteTable;
   readonly sessions: SessionTable;
   readonly resets: PasswordResetTable;
@@ -65,6 +67,7 @@ export class SqliteStore {
       this.transaction(work);
     });
     this.users = new UserTable(this.#db);
+    this.homeAssistant = new HomeAssistantTable(this.#db);
     this.invites = new InviteTable(this.#db);
     this.sessions = new SessionTable(this.#db);
     this.resets = new PasswordResetTable(this.#db);

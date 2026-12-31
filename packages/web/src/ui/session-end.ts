@@ -1,6 +1,7 @@
 /** @file The end of a session: signing out, or finding that the server signed this device out. */
 
 import type { PushDevice } from "../push/index.ts";
+import { AppAddress } from "../shared/app-address.ts";
 import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
 import { Recents } from "./recents.ts";
 
@@ -77,6 +78,6 @@ export class SessionEnd {
     await Promise.allSettled([storage.clear(userId)]);
     Recents.forget(userId);
     // The address can say what was searched for.
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", AppAddress.of("/"));
   }
 }
