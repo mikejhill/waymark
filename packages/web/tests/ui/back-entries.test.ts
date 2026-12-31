@@ -136,10 +136,14 @@ describe("BackEntries", () => {
     expect(then).toStrictEqual(["first", "second"]);
   });
 
-  it("makes no second entry for the page it is over", () => {
+  it("makes no second entry for the page it is over", async () => {
     const closed = BackEntries.add(vi.fn<() => void>());
     expect(BackEntries.leaveFor("#/today")).toBe(false);
+    // On its way back, it would take the next test along.
+    const back = Travel.gone();
     closed();
+    await back;
+    expect(BackEntries.pop()).toBe(true);
   });
 
   it("gives its entry to the page that is gone to from it", () => {
