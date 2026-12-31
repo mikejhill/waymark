@@ -256,9 +256,13 @@ describe("the app on the device", () => {
     expect(await browser.open()).toBe(Pages.pageOf("b"));
     // A tab may still be opening the version before.
     expect(await browser.script("a")).toBe("script /assets/a.js");
+    // The same version once more removes nothing that tab needs.
+    await browser.open();
+    expect(browser.files.has("/assets/a.js")).toBe(true);
+    browser.network = Pages.serving("c");
     await browser.open();
     expect(new Set(browser.files.keys())).toStrictEqual(
-      new Set(["/", "/assets/b.js"]),
+      new Set(["/", "/assets/b.js", "/assets/c.js"]),
     );
   });
 

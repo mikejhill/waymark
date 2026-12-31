@@ -159,6 +159,10 @@ export class AppShell {
         }),
       );
       await cache.put(this.#page, page);
+      if (files.every((path) => earlier?.includes(path) === true)) {
+        // The same version once more, which says nothing of what tabs have open.
+        return;
+      }
       const needed = new Set([this.#page, ...files, ...(earlier ?? [])]);
       const old = (await cache.keys()).filter(({ url }) => {
         const { pathname } = new URL(url);

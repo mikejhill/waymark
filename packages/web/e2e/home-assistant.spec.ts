@@ -306,7 +306,8 @@ test("UX-146 a full page closes when someone signs out of Home Assistant", async
   const other = await context.newPage();
   await other.goto(Home.url);
   await other.evaluate(() => {
-    localStorage.removeItem("hassTokens");
+    // As Home Assistant does.
+    localStorage.clear();
   });
   await expect(page).toHaveURL(`${Home.url}app/${FakeHomeAssistant.app}`);
 

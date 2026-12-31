@@ -5,8 +5,15 @@ import { HomeAssistantSignIn } from "./home-assistant-sign-in.ts";
 
 /** Goes between Home Assistant's page around Waymark and a page of its own, as this browser was told last. */
 export class FullPage {
-  /** What Home Assistant calls the app, kept while this browser shows Waymark as a page of its own. */
-  static readonly #key = "waymark.fullPage";
+  /**
+   * Holds what Home Assistant calls the app, while this browser shows Waymark as a page of its own.
+   * A cookie, as signing out of Home Assistant empties the storage, and a bookmark is to go on working.
+   */
+  static readonly #cookie = "waymark_full_page";
+  static readonly #yearSeconds = 31_536_000;
+
+  /** Who was signed in as this page opened, whom Home Assistant's session was made for. */
+  static #opener: string | null = null;
 
   /** Whether this is Home Assistant's address, with nothing around Waymark. */
   static get isOn(): boolean {
@@ -29,11 +36,11 @@ export class FullPage {
 
   /** What Home Assistant calls the app, or null when this browser was not told to show the full page. */
   static get app(): string | null {
-    try {
-      return localStorage.getItem(FullPage.#key);
-    } catch {
-      return null;
-    }
+    return (
+      new RegExp(`(?:^|; )${FullPage.#cookie}=(\\w+)`).exec(
+        document.cookie,
+      )?.[1] ?? null
+    );
   }
 
   /** The other way to show Waymark, or null where there is one way only. */
@@ -46,6 +53,7 @@ export class FullPage {
 
   /** Leave the page around Waymark if this browser was told to; whether it does. */
   static resume(): boolean {
+    FullPage.#opener = HomeAssistantSignIn.read()?.mark ?? null;
     const isLeaving = FullPage.canOpen && FullPage.app !== null;
     if (isLeaving) {
       FullPage.#open();
@@ -60,7 +68,7 @@ export class FullPage {
       return;
     }
     const { app } = FullPage;
-    localStorage.removeItem(FullPage.#key);
+    FullPage.#keep("", 0);
     FullPage.#leave(app);
   }
 
@@ -90,6 +98,11 @@ export class FullPage {
     return true;
   }
 
+  /** Have the browser keep what the app is called, for this Waymark's own address. */
+  static #keep(app: string, seconds: number): void {
+    document.cookie = `${FullPage.#cookie}=${app};path=${AppAddress.base};max-age=${String(seconds)};SameSite=Strict`;
+  }
+
   /** Open Waymark in Home Assistant's page. */
   static #leave(app: string | null): void {
     window.location.replace(app === null ? "/" : `/app/${app}`);
@@ -98,10 +111,12 @@ export class FullPage {
   /** Go on in place of the page around this one, so that going back does not lead through it. */
   static #open(): void {
     const signIn = HomeAssistantSignIn.read();
-    if (signIn !== null) {
+    // Someone else may have signed in since; the full page then gets a session of theirs.
+    const isOpener = signIn?.mark === FullPage.#opener;
+    if (signIn !== null && isOpener) {
       HomeAssistantSignIn.noteSession(signIn);
     }
-    localStorage.setItem(FullPage.#key, FullPage.#around() ?? "");
+    FullPage.#keep(FullPage.#around() ?? "", FullPage.#yearSeconds);
     window.parent.location.replace(window.location.href);
   }
 

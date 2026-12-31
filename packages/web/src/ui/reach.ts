@@ -13,6 +13,9 @@ export class Reach {
     return Reach.#pressMenu(`.view-actions [data-menu="${name}"]`);
   }
 
+  /** How long keys wait for the bar for selected tasks. */
+  static readonly #patienceMs = 3000;
+
   /** Go to the first or last row of a page of places, for the keys to go on from; false when there is none. */
   static row(step: 1 | -1): boolean {
     const links = [
@@ -69,6 +72,40 @@ export class Reach {
       Reach.#openMenu(found, button);
     }
     return true;
+  }
+
+  /**
+   * Go to a field of the bar for selected tasks. The bar's file can still be on its way; what is typed
+   * until then was meant for the field, and must not act on the tasks as shortcuts.
+   */
+  static barField(field: KeyedField): void {
+    if (document.querySelector(".bulk-bar") !== null) {
+      Reach.field(".bulk-bar", field);
+      return;
+    }
+    const waiting = new AbortController();
+    const { signal } = waiting;
+    const hold = (event: KeyboardEvent): void => {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      if (event.key === "Escape") {
+        waiting.abort();
+      }
+    };
+    window.addEventListener("keydown", hold, { capture: true, signal });
+    const arrival = new MutationObserver(() => {
+      if (document.querySelector(".bulk-bar") !== null) {
+        waiting.abort();
+        Reach.field(".bulk-bar", field);
+      }
+    });
+    signal.addEventListener("abort", () => {
+      arrival.disconnect();
+    });
+    arrival.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => {
+      waiting.abort();
+    }, Reach.#patienceMs);
   }
 
   /** Why an open task does not have a field. */

@@ -15,6 +15,8 @@ export interface HomeAssistantBrowser {
   readonly fetch: typeof fetch;
   readonly connect: (url: string) => WebSocket;
   readonly setCookie: (cookie: string) => void;
+  /** Do something while no other tab does. */
+  readonly alone: (work: () => Promise<boolean>) => Promise<boolean>;
 }
 
 /** Asks Home Assistant for a new session, with the sign-in it keeps in this browser. */
@@ -39,6 +41,11 @@ export class HomeAssistantSession {
       setCookie: (cookie) => {
         document.cookie = cookie;
       },
+      // Browsers have locks on a secure address only.
+      alone: async (work) =>
+        "locks" in navigator
+          ? navigator.locks.request("waymark.homeAssistant", work)
+          : work(),
     });
   }
 
@@ -48,8 +55,24 @@ export class HomeAssistantSession {
    * @returns Whether there is one; not when nobody is signed in to Home Assistant here.
    */
   async renew(app: string): Promise<boolean> {
+    // One tab at a time, for the others to learn of a refusal before they ask too.
+    return this.#browser.alone(async () => this.#renew(app));
+  }
+
+  /** Who is signed in, unless Home Assistant refused that lately. */
+  #usable(): KeptSignIn | null {
     const kept = HomeAssistantSignIn.read();
-    if (kept === null || kept.mark === this.#refused) {
+    return kept === null ||
+      kept.mark === this.#refused ||
+      HomeAssistantSignIn.isPaused(kept)
+      ? null
+      : kept;
+  }
+
+  /** The same, with no other tab at it. */
+  async #renew(app: string): Promise<boolean> {
+    const kept = this.#usable();
+    if (kept === null) {
       return false;
     }
     try {
@@ -89,7 +112,7 @@ export class HomeAssistantSession {
       signal: AbortSignal.timeout(HomeAssistantSession.#patienceMs),
     });
     if (response.status >= 400 && response.status < 500) {
-      this.#refused = kept.mark;
+      this.#leaveAlone(kept);
     }
     if (response.status === 400) {
       // It has ended for good. Other refusals can be about where the person is.
@@ -100,10 +123,16 @@ export class HomeAssistantSession {
       : null;
   }
 
+  /** Do not send a sign-in again that was refused: not from this page, nor soon from another. */
+  #leaveAlone(kept: KeptSignIn): void {
+    this.#refused = kept.mark;
+    HomeAssistantSignIn.pause(kept);
+  }
+
   /** Ask for the session over a connection of its own; null when there is none to be had. */
   async #ask(
     access: string,
-    { mark }: KeptSignIn,
+    kept: KeptSignIn,
     app: string,
   ): Promise<string | null> {
     const socket = this.#browser.connect(
@@ -133,7 +162,7 @@ export class HomeAssistantSession {
             );
           } else {
             if (type === "auth_invalid") {
-              this.#refused = mark;
+              this.#leaveAlone(kept);
             }
             resolve(JsonText.at(text, "result", "session"));
           }

@@ -16,6 +16,9 @@ export class HomeAssistantSignIn {
   static readonly #session = "waymark.homeAssistantSession";
   /** The sign-in that Home Assistant does not take any more. */
   static readonly #refused = "waymark.homeAssistantRefused";
+  /** The sign-in that got nothing lately, and until when to leave it alone. */
+  static readonly #paused = "waymark.homeAssistantPaused";
+  static readonly #pauseMs = 600_000;
   static readonly #markLength = 8;
 
   /** Who is signed in at this address, or null when that is nobody Waymark can go on as. */
@@ -49,6 +52,23 @@ export class HomeAssistantSignIn {
   /** Note that Home Assistant ended a sign-in, for every tab: it can ban an address that goes on using it. */
   static noteRefused({ mark }: KeptSignIn): void {
     HomeAssistantSignIn.#set(HomeAssistantSignIn.#refused, mark);
+  }
+
+  /** Note that Home Assistant refused a sign-in, which can be about where the person is. */
+  static pause({ mark }: KeptSignIn): void {
+    const until = Date.now() + HomeAssistantSignIn.#pauseMs;
+    HomeAssistantSignIn.#set(
+      HomeAssistantSignIn.#paused,
+      `${mark} ${String(until)}`,
+    );
+  }
+
+  /** Whether it did so lately, in any tab. */
+  static isPaused({ mark }: KeptSignIn): boolean {
+    const [paused, until] = (
+      HomeAssistantSignIn.#get(HomeAssistantSignIn.#paused) ?? ""
+    ).split(" ");
+    return paused === mark && Date.now() < Number(until);
   }
 
   /** Something in the browser's storage. */

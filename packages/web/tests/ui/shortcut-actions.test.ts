@@ -410,6 +410,44 @@ describe("shortcuts on a task", () => {
     expect(screen.openId).toBeNull();
   });
 
+  it("wait for that bar, and let nothing typed meanwhile act on the tasks", async () => {
+    const screen = Screen.inbox(["One", "Two"]).mark("One", "Two");
+    const pressed = vi.fn();
+    document.addEventListener("keydown", pressed);
+    const type = (key: string): void => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+    };
+    Keys.on(screen, "labels");
+    type("e");
+    expect(pressed).not.toHaveBeenCalled();
+    const bar = document.createElement("div");
+    bar.className = "bulk-bar";
+    bar.innerHTML = '<input data-field="labels" data-name="bar labels">';
+    document.body.append(bar);
+    await vi.waitFor(() => {
+      expect(screen.focused).toBe("bar labels");
+    });
+    type("e");
+    expect(pressed).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", pressed);
+  });
+
+  it("stop waiting for it at an Escape", () => {
+    const screen = Screen.inbox(["One", "Two"]).mark("One", "Two");
+    const pressed = vi.fn();
+    document.addEventListener("keydown", pressed);
+    Keys.on(screen, "labels");
+    for (const key of ["Escape", "e"]) {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+    }
+    expect(pressed).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", pressed);
+  });
+
   it("open its menu", () => {
     const screen = Screen.inbox(["One", "Two"]).select("Two");
     const asked = vi.fn();

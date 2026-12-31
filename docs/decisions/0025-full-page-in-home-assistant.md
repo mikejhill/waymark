@@ -46,3 +46,7 @@ Renewing relies on what Home Assistant's own page uses, which is not a public in
 changes, the page offers the way through Home Assistant, which needs none of it. Home Assistant's
 phone app signs in another way, so the full page is not offered there. Browsers have service workers
 on HTTPS only, so at a plain HTTP address a bookmark fails once the session has ended.
+
+Starting anew drops words that were typed and not yet saved. That is accepted: whoever signs out of
+Home Assistant expects nothing of theirs to stay on the screen. After the app is removed from Home
+Assistant, a bookmark still opens what the browser kept, until its site data is cleared.

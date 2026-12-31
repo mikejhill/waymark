@@ -10,7 +10,7 @@ class Tab {
   readonly kept = new Map<string, string>();
   readonly went: string[] = [];
   reloads = 0;
-  cookie = "ingress_session=before";
+  readonly cookies = new Map([["ingress_session", "before"]]);
   readonly #listeners = new Map<string, () => void>();
 
   /** Someone signs in to Home Assistant, or out of it. */
@@ -32,9 +32,7 @@ class Tab {
 
   /** Have Waymark be at a path, inside another page or not. */
   show(pathname: string, around: string | null, userAgent = "Firefox"): void {
-    const setCookie = (value: string): void => {
-      this.cookie = value;
-    };
+    const { cookies } = this;
     const location = (path: string): object => ({
       pathname: path,
       href: `https://ha.test${path}`,
@@ -57,15 +55,22 @@ class Tab {
     vi.stubGlobal("window", page);
     vi.stubGlobal("document", {
       addEventListener,
-      set cookie(value: string) {
-        setCookie(value);
+      get cookie() {
+        return [...cookies].map((each) => each.join("=")).join("; ");
+      },
+      set cookie(text: string) {
+        const [, name = "", value = ""] = /^(\w+)=(\w*)/.exec(text) ?? [];
+        if (text.includes("max-age=0")) {
+          cookies.delete(name);
+        } else {
+          cookies.set(name, value);
+        }
       },
     });
     vi.stubGlobal("navigator", { userAgent });
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => this.kept.get(key) ?? null,
       setItem: (key: string, value: string) => this.kept.set(key, value),
-      removeItem: (key: string) => this.kept.delete(key),
     });
   }
 }
@@ -120,7 +125,7 @@ describe("FullPage", () => {
 
   it("goes to Home Assistant when nobody is signed in to it", () => {
     tab.show(INGRESS, null);
-    tab.kept.set("waymark.fullPage", "1a2b_waymark");
+    tab.cookies.set("waymark_full_page", "1a2b_waymark");
     tab.signIn(null);
     expect(FullPage.begin()).toBe(false);
     expect(tab.went).toStrictEqual(["/app/1a2b_waymark"]);
@@ -128,13 +133,31 @@ describe("FullPage", () => {
 
   it("goes on with the session of whoever is signed in, and with nobody else's", () => {
     tab.show(INGRESS, "/app/1a2b_waymark");
+    FullPage.resume();
     FullPage.toggle();
     tab.show(INGRESS, null);
     expect(FullPage.begin()).toBe(true);
-    expect(tab.cookie).toBe("ingress_session=before");
+    expect(tab.cookies.get("ingress_session")).toBe("before");
     tab.signIn("second-sign-in");
     expect(FullPage.begin()).toBe(true);
-    expect(tab.cookie).toMatch(/^ingress_session=;.*max-age=0$/);
+    expect(tab.cookies.has("ingress_session")).toBe(false);
+  });
+
+  it("does not take the session of a frame left open for that of who signed in since", () => {
+    tab.show(INGRESS, "/app/1a2b_waymark");
+    FullPage.resume();
+    tab.signIn("second-sign-in");
+    FullPage.toggle();
+    tab.show(INGRESS, null);
+    expect(FullPage.begin()).toBe(true);
+    expect(tab.cookies.has("ingress_session")).toBe(false);
+  });
+
+  it("still knows the app after a sign-out, which empties the storage", () => {
+    tab.show(INGRESS, "/app/1a2b_waymark");
+    FullPage.toggle();
+    tab.kept.clear();
+    expect(FullPage.app).toBe("1a2b_waymark");
   });
 
   it.each(["storage", "focus", "visibilitychange"])(
@@ -179,7 +202,7 @@ describe("FullPage", () => {
     ],
   ])("is not offered %s", (_where, path, around, userAgent) => {
     tab.show(path, around, userAgent);
-    tab.kept.set("waymark.fullPage", "1a2b_waymark");
+    tab.cookies.set("waymark_full_page", "1a2b_waymark");
     expect(FullPage.other).toBeNull();
     expect(FullPage.resume()).toBe(false);
   });

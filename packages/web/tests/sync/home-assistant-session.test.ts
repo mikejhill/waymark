@@ -49,6 +49,7 @@ class Browser {
   answers: readonly object[] = Browser.#granted;
   readonly cookies: string[] = [];
   readonly sockets: FakeSocket[] = [];
+  #queue: Promise<unknown> = Promise.resolve();
   readonly fetch = vi.fn<typeof fetch>(async () =>
     Promise.resolve(Response.json({ ["access_token"]: "a1" })),
   );
@@ -85,6 +86,11 @@ class Browser {
       setCookie: (cookie) => {
         this.cookies.push(cookie);
       },
+      alone: async (work) => {
+        const mine = this.#queue.then(work);
+        this.#queue = mine;
+        return mine;
+      },
     });
   }
 }
@@ -98,6 +104,7 @@ describe("HomeAssistantSession", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -199,9 +206,15 @@ describe("HomeAssistantSession", () => {
     expect(browser.cookies).toStrictEqual([]);
   });
 
-  it("tries again on the next visit after a refusal that can be about the place", async () => {
+  it("tries again later after a refusal that can be about the place, from one tab only", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     browser.fetch.mockResolvedValueOnce(new Response("{}", { status: 403 }));
-    expect(await browser.session().renew("x_waymark")).toBe(false);
+    const tabs = [browser.session(), browser.session(), browser.session()];
+    expect(
+      await Promise.all(tabs.map(async (tab) => tab.renew("x_waymark"))),
+    ).toStrictEqual([false, false, false]);
+    expect(browser.fetch).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(600_000);
     expect(await browser.session().renew("x_waymark")).toBe(true);
   });
 });
