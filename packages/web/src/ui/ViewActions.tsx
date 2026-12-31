@@ -9,8 +9,8 @@ import {
   type DisplayOptions,
   type ViewRef,
 } from "../workspace/index.ts";
-import { DisplayMenu } from "./DisplayMenu.tsx";
-import { MoreItems } from "./LaterPanes.tsx";
+import type { DisplayItemsProps } from "./DisplayItems.tsx";
+import { DisplayItems, MoreItems } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { MoreChoices } from "./more-choices.ts";
 import { ShareMenu } from "./ShareMenu.tsx";
@@ -56,6 +56,15 @@ function Sharing(props: ViewActionsProps): ReactElement | null {
       space={{ kind: "project", id: project.id, name: project.name }}
       state={state}
     />
+  );
+}
+
+/** The Display button. */
+function DisplayMenu(props: DisplayItemsProps): ReactElement {
+  return (
+    <Menu label="Display" title="Display Options" name="display" sign="gear">
+      {() => <DisplayItems {...props} />}
+    </Menu>
   );
 }
 

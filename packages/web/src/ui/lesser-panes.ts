@@ -6,6 +6,7 @@ export { AuthScreen, JoinScreen } from "./AuthScreen.tsx";
 export { ChangesPane } from "./ChangesPane.tsx";
 export { CodeScreen } from "./CodeScreen.tsx";
 export { Comments } from "./Comments.tsx";
+export { DisplayItems } from "./DisplayItems.tsx";
 export { FeedSettings } from "./FeedSettings.tsx";
 export { ForgotScreen, ResetScreen } from "./ResetScreens.tsx";
 export { HelpPane } from "./HelpPane.tsx";

@@ -15,6 +15,10 @@ export const AuthScreen = Later.lesser((panes) => panes.AuthScreen);
 export const ChangesPane = Later.lesser((panes) => panes.ChangesPane);
 export const CodeScreen = Later.lesser((panes) => panes.CodeScreen);
 export const Comments = Later.lesser((panes) => panes.Comments, Later.field);
+export const DisplayItems = Later.lesser(
+  (panes) => panes.DisplayItems,
+  Later.layout,
+);
 export const FeedSettings = Later.lesser(
   (panes) => panes.FeedSettings,
   Later.field,
