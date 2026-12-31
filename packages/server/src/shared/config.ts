@@ -123,7 +123,7 @@ export class ConfigReader {
         env["WAYMARK_HOME_ASSISTANT"],
         tls,
       ),
-      api: ConfigReader.#readApi(env, dataDir, port),
+      api: ConfigReader.#readApi(env, cwd, dataDir, port),
       publicUrl: ConfigReader.#readUrl(
         "WAYMARK_PUBLIC_URL",
         env["WAYMARK_PUBLIC_URL"],
@@ -169,9 +169,10 @@ export class ConfigReader {
     return value;
   }
 
-  /** Read the API's own port, which has a certificate that Waymark makes. */
+  /** Read the API's own port, which has a certificate that Waymark makes, unless files are named. */
   static #readApi(
     env: Readonly<Record<string, string | undefined>>,
+    cwd: string,
     dataDir: string,
     mainPort: number,
   ): ApiPortSettings | null {
@@ -190,7 +191,8 @@ export class ConfigReader {
         "WAYMARK_API_PORT must be another port than WAYMARK_PORT",
       );
     }
-    return { port, tls: ConfigReader.#madeTls(env, dataDir) };
+    const files = ConfigReader.#readFiles(env, "WAYMARK_API_TLS", cwd);
+    return { port, tls: files ?? ConfigReader.#madeTls(env, dataDir) };
   }
 
   /** A certificate that Waymark makes, for the names that were asked for. */
@@ -291,28 +293,35 @@ export class ConfigReader {
     cwd: string,
     dataDir: string,
   ): TlsSettings | null {
-    const cert = env["WAYMARK_TLS_CERT"] ?? "";
-    const key = env["WAYMARK_TLS_KEY"] ?? "";
+    const files = ConfigReader.#readFiles(env, "WAYMARK_TLS", cwd);
     const plain = ConfigReader.#readBoolean(
       "WAYMARK_PLAIN_HTTP",
       env["WAYMARK_PLAIN_HTTP"],
       false,
     );
-    if ((cert === "") !== (key === "")) {
-      throw new ConfigError(
-        "WAYMARK_TLS_CERT and WAYMARK_TLS_KEY must be set together",
-      );
-    }
-    if (plain && cert !== "") {
+    if (plain && files !== null) {
       throw new ConfigError(
         "WAYMARK_PLAIN_HTTP cannot be true when WAYMARK_TLS_CERT is set",
       );
     }
-    if (plain) {
-      return null;
+    return plain ? null : (files ?? ConfigReader.#madeTls(env, dataDir));
+  }
+
+  /** Read which files hold the owner's own certificate and key, or null when none are named. */
+  static #readFiles(
+    env: Readonly<Record<string, string | undefined>>,
+    prefix: "WAYMARK_TLS" | "WAYMARK_API_TLS",
+    cwd: string,
+  ): TlsSettings | null {
+    const cert = env[`${prefix}_CERT`] ?? "";
+    const key = env[`${prefix}_KEY`] ?? "";
+    if ((cert === "") !== (key === "")) {
+      throw new ConfigError(
+        `${prefix}_CERT and ${prefix}_KEY must be set together`,
+      );
     }
     return cert === ""
-      ? ConfigReader.#madeTls(env, dataDir)
+      ? null
       : {
           kind: "files",
           cert: path.resolve(cwd, cert),

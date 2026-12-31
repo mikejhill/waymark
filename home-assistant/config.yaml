@@ -14,6 +14,9 @@ ingress_stream: true
 # The API, for programs with a token. Closed until a person gives it a port.
 ports:
   29296/tcp: null
+# For a certificate that Home Assistant already has, so that the API can use it too.
+map:
+  - ssl
 panel_icon: mdi:sign-direction
 panel_title: Waymark
 # Each person has tasks of their own, so it is not for administrators alone.
@@ -26,3 +29,5 @@ schema:
   mail_from: str?
   imap_url: password?
   mail_in: str?
+  certfile: str?
+  keyfile: str?

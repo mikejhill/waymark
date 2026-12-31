@@ -36,15 +36,17 @@ For a terminal or an agent, use the ready-made
 teaches agents how to use it. When you make a token, Waymark shows the commands that set it up:
 
 ```sh
-uvx codapact-waymark@latest trust allow-private https://tasks.home.arpa:8443
-uvx codapact-waymark@latest trust add tasks.home.arpa:8443 FINGERPRINT
 uvx codapact-waymark@latest --base-url https://tasks.home.arpa:8443/api/v1 auth login
+uvx codapact-waymark@latest doctor
 uvx codapact-waymark@latest skill install --dir ~/.agents/skills
 ```
 
-The first is only there for a server on your own network, whose address the client refuses until you
-allow that server. The second is only there for a
-[certificate Waymark makes](https.md#trust-it-in-the-command-line-client). The client remembers both.
+The first asks for the token. Before that, it asks whether to connect to a server on your own network.
+The second checks that everything works, and asks whether to trust a
+[certificate Waymark makes](https.md#trust-it-in-the-command-line-client). The client remembers each
+yes. Run both yourself, as an agent cannot answer. The last is for agents; leave it out where a skill
+manager gets the skill from the
+[client's repository](https://github.com/mikejhill/codapact-waymark/tree/main/gen/python/src/codapact_waymark/skill).
 
 Make a token for each agent, so that you can revoke one without the others, and give it the least it
 needs: Read Only, and an end date.

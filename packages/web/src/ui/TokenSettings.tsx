@@ -9,6 +9,7 @@ import { useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
 import {
+  CommandField,
   EndButton,
   IntegrationSection,
   SecretField,
@@ -96,12 +97,14 @@ function NewTokenForm(props: {
 
 /** The secret of a token just made, and what to run where it is to be used. */
 function MadeToken(props: { readonly made: NewToken }): ReactElement {
-  const { secret, fingerprint } = props.made;
+  const { secret, fingerprint, names } = props.made;
   const place: ApiPlace = {
     origin: window.location.origin,
     inHomeAssistant: AppAddress.inHomeAssistant,
     fingerprint,
+    names,
   };
+  const api = AgentSetup.address(place);
   const commands = AgentSetup.commands(place);
   return (
     <>
@@ -110,24 +113,35 @@ function MadeToken(props: { readonly made: NewToken }): ReactElement {
         value={secret}
         hint="Copy it now. It is not shown again, and whoever has it can use your account this way."
       />
-      <label className="field commands">
-        <span>Set Up an Agent or a Script</span>
-        <textarea
-          readOnly
-          rows={commands.split("\n").length}
-          value={commands}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
+      <section className="setup" aria-label="Set Up an Agent or a Script">
+        <h3>Set Up an Agent or a Script</h3>
+        <p className="hint">
+          Run these in a terminal where it works, with{" "}
+          <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">
+            uv
+          </a>{" "}
+          installed.
+        </p>
+        <CommandField
+          label="Sign In"
+          command={commands.signIn}
+          hint="It asks for the token."
         />
-      </label>
-      <p className="hint">
-        Run these where it works, with{" "}
-        <a href="https://docs.astral.sh/uv/" target="_blank" rel="noreferrer">
-          uv
-        </a>{" "}
-        installed. Signing in asks for the token.
-      </p>
+        <CommandField
+          label="Check"
+          command={commands.check}
+          hint={
+            fingerprint === null || !api.startsWith("https:")
+              ? "It says whether everything works."
+              : `It asks once whether to trust this server's certificate. Say yes if it shows ${fingerprint}`
+          }
+        />
+        <CommandField
+          label="Install the Skill"
+          command={commands.skill}
+          hint="For agents only. Leave it out if something else keeps their skills up to date."
+        />
+      </section>
     </>
   );
 }

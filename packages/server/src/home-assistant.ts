@@ -1,7 +1,25 @@
 /** @file Starts the server as a Home Assistant app: takes the app's options, and gives up root. */
 
-import { chownSync, lchownSync, readdirSync, readFileSync } from "node:fs";
+import {
+  chownSync,
+  lchownSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
+
+import { SystemClock } from "./shared/clock.ts";
+import { Logger } from "./shared/logger.ts";
+import { TlsFiles } from "./tls/index.ts";
+
+/** Where a certificate and its key are. */
+interface CertificateFiles {
+  readonly cert: string;
+  readonly key: string;
+}
 
 /** The app's own program, which hands over to the server's. */
 class HomeAssistantStart {
@@ -25,8 +43,78 @@ class HomeAssistantStart {
         env[variable] = value;
       }
     }
+    const files = HomeAssistantStart.#copyCertificate(options);
     HomeAssistantStart.#giveUpRoot();
+    if (files !== null) {
+      HomeAssistantStart.#useCertificate(files, env);
+    }
     await import("./main.ts");
+  }
+
+  /**
+   * Copy the certificate that was chosen for the API to where the server may read it: Home Assistant
+   * keeps its key for root. The copy ends with the container, so no backup holds the key.
+   */
+  static #copyCertificate(
+    options: ReadonlyMap<string, unknown>,
+  ): CertificateFiles | null {
+    const cert = HomeAssistantStart.#fileName(options, "certfile");
+    const key = HomeAssistantStart.#fileName(options, "keyfile");
+    if (cert === "" && key === "") {
+      return null;
+    }
+    try {
+      const dir = mkdtempSync(path.join(tmpdir(), "api-tls-"));
+      const files = {
+        cert: path.join(dir, "cert"),
+        key: path.join(dir, "key"),
+      };
+      for (const [name, file] of [
+        [cert, files.cert],
+        [key, files.key],
+      ] as const) {
+        const from = path.join("/ssl", name);
+        writeFileSync(file, readFileSync(from), { mode: 0o600 });
+        chownSync(file, HomeAssistantStart.#id, HomeAssistantStart.#id);
+      }
+      chownSync(dir, HomeAssistantStart.#id, HomeAssistantStart.#id);
+      return files;
+    } catch (error) {
+      HomeAssistantStart.#refuse(error);
+      return null;
+    }
+  }
+
+  /** The file an option names in Home Assistant's folder: only the name counts, whatever the path. */
+  static #fileName(
+    options: ReadonlyMap<string, unknown>,
+    option: string,
+  ): string {
+    const value = options.get(option);
+    return typeof value === "string" ? path.basename(value) : "";
+  }
+
+  /** Serve the API with it, if it can serve: a certificate that ended must not keep people from their tasks. */
+  static #useCertificate(
+    { cert, key }: CertificateFiles,
+    env: NodeJS.ProcessEnv,
+  ): void {
+    try {
+      new TlsFiles({ kind: "files", cert, key }, new SystemClock()).load();
+      env["WAYMARK_API_TLS_CERT"] = cert;
+      env["WAYMARK_API_TLS_KEY"] = key;
+    } catch (error) {
+      HomeAssistantStart.#refuse(error);
+    }
+  }
+
+  /** Say why the chosen certificate is not used. */
+  static #refuse(error: unknown): void {
+    new Logger(process.stderr).log(
+      "error",
+      "Cannot use the certificate chosen for the API, so Waymark uses its own",
+      { error: error instanceof Error ? error.message : String(error) },
+    );
   }
 
   /** What was filled in on the app's Configuration page. */

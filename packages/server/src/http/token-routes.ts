@@ -7,13 +7,20 @@ import { Noting } from "./noting.ts";
 import { TOKENS_PATH } from "./paths.ts";
 import { Requests, type App } from "./request.ts";
 
+/** What a program needs to know about the certificate it meets at the API. */
+export interface ApiCertificate {
+  /** What to compare it with, or null when Waymark did not make it. */
+  readonly fingerprint: string | null;
+  /** The names that the owner's own certificate is for; none for one Waymark made. */
+  readonly names: readonly string[];
+}
+
 /** What `TokenRoutes` works with. */
 export interface TokenRoutesDependencies {
   readonly app: App;
   readonly tokens: TokenService;
   readonly auth: AuthService;
-  /** What a program compares the certificate with, or null when the device already trusts it. */
-  readonly fingerprint: () => string | null;
+  readonly certificate: () => ApiCertificate;
 }
 
 /** The routes for the tokens of the API. */
@@ -21,13 +28,13 @@ export class TokenRoutes {
   readonly #app: App;
   readonly #tokens: TokenService;
   readonly #auth: AuthService;
-  readonly #fingerprint: () => string | null;
+  readonly #certificate: () => ApiCertificate;
 
-  constructor({ app, tokens, auth, fingerprint }: TokenRoutesDependencies) {
+  constructor({ app, tokens, auth, certificate }: TokenRoutesDependencies) {
     this.#app = app;
     this.#tokens = tokens;
     this.#auth = auth;
-    this.#fingerprint = fingerprint;
+    this.#certificate = certificate;
   }
 
   /** Add the routes that manage the tokens other programs use. */
@@ -39,7 +46,7 @@ export class TokenRoutes {
     this.#app.post(TOKENS_PATH, async (context) => {
       const body = await Requests.jsonBody(context);
       // Before the token is made, which nobody would see if this failed after it.
-      const fingerprint = this.#fingerprint();
+      const { fingerprint, names } = this.#certificate();
       const secret = new Noting(this.#auth).noted(context, "tokenMade", () =>
         this.#tokens.create(
           context.get("user").id,
@@ -48,7 +55,7 @@ export class TokenRoutes {
           TokenRoutes.#daysField(body),
         ),
       );
-      return context.json({ secret, fingerprint });
+      return context.json({ secret, fingerprint, names });
     });
 
     this.#app.post(`${TOKENS_PATH}/revoke`, async (context) => {
