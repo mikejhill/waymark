@@ -1,0 +1,18 @@
+comments:
+  # Every class and function says what it is for.
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+complexity:
+  NestedBlockDepth:
+    allowedDepth: 3
+  CyclomaticComplexMethod:
+    allowedComplexity: 10
+style:
+  # ktlint owns layout.
+  MaxLineLength:
+    active: false
+  # Guard clauses come first, and may be several.
+  ReturnCount:
+    excludeGuardClauses: true
