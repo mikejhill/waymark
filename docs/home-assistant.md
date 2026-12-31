@@ -3,7 +3,7 @@
 Waymark can run as an app (formerly add-on) of [Home Assistant](https://www.home-assistant.io/).
 It then opens from Home Assistant's sidebar and goes by who is signed in there, with no password
 of its own. Wherever you can reach Home Assistant, such as through Nabu Casa, you can reach
-Waymark, and no port is opened for it.
+Waymark, and no port is opened for it unless [scripts and agents](#scripts-and-agents) need one.
 
 ## Before You Start
 
@@ -100,6 +100,28 @@ name on its certificate instead.
 
 Email works, too: fill in a mail server on the app's **Configuration** page.
 
+## Scripts and Agents
+
+Programs cannot sign in to Home Assistant, so the API has a port of its own, which is closed until
+you open it. It serves nothing but the [API](api.md), over HTTPS. Whoever has no token gets only its
+description there, which is public anyway:
+
+1. In Home Assistant, open **Settings**, then **Apps**, then **Waymark**, then **Configuration**.
+   Under **Network**, enter `8443` (or another free port), save, and let the app restart.
+2. In Waymark, open **Settings**, then **Integrations**, and make a token under **API Tokens**.
+   Choose **Read Only** unless the program changes things.
+3. Run the commands shown beside the token where the script or agent works. If you chose another
+   port, put it in them.
+
+A token opens Waymark as the person who made it, and nothing of Home Assistant. Do not give a
+program one of Home Assistant's own long-lived tokens: those open the whole house.
+
+- **Keep the port at home.** Do not forward it on your router. Nabu Casa does not lead to it.
+- **Tokens outlive a Home Assistant user.** Home Assistant does not tell Waymark that you removed
+  someone, so remove them in Waymark as well, under People. That ends their tokens.
+- **The certificate is one Waymark makes**, about every two years. The app's log shows the new
+  fingerprint, and each client has to [accept it](https.md#trust-it-in-the-command-line-client).
+
 ## Backups
 
 Home Assistant's backups hold Waymark when the app is chosen in them. The app stops for a moment
@@ -114,12 +136,15 @@ Waymark's own [daily backups](data.md) are inside the app's data, and so in thos
 | Invites                                           | Not needed: every user of Home Assistant can open Waymark            |
 | Opens without a connection                        | Needs a connection to open; once open, changes wait until it is back |
 | An app of its own on a phone                      | Installed from the full page, in the browser                         |
-| API tokens and calendar links                     | Left out: other programs cannot sign in to Home Assistant            |
+| API                                               | At a port of its own, closed until you open it                       |
+| Calendar links                                    | Left out: calendar apps cannot sign in to Home Assistant             |
 
 ## How It Is Protected
 
-The server takes requests from Home Assistant's proxy at `172.30.32.2` only, so another app cannot
-pretend to be you. It learns who is asking from headers that the proxy sets itself and removes from
+The app takes requests from Home Assistant's proxy at `172.30.32.2` only, so another app cannot
+pretend to be you. The API's port is the exception: it takes tokens from anyone who can reach it, which
+until you open it is the other apps in Home Assistant, and pays no heed to who a request says it is
+from. It learns who is asking from headers that the proxy sets itself and removes from
 what a browser sends. It has no access to Home Assistant's API, runs without root, and its page can
 be framed only by Home Assistant's own.
 
@@ -130,3 +155,4 @@ Assistant's proxy another way:
 | ------------------------ | -------------------------------------------------------------------------------------- |
 | `WAYMARK_HOME_ASSISTANT` | The IP address of the proxy. Every other address is turned away, and passwords are off |
 | `WAYMARK_PLAIN_HTTP`     | Must be `true`: the proxy speaks plain HTTP, inside the device                         |
+| `WAYMARK_API_PORT`       | A second port that has the API alone, over HTTPS                                       |

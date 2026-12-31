@@ -324,6 +324,7 @@ export class Harness {
       strictTransport: false,
       behindProxy: true,
       homeAssistantProxy: homeAssistantProxy ?? null,
+      apiFingerprint: () => null,
       version: "test",
     });
   }

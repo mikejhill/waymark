@@ -15,6 +15,7 @@ import type { PushDevice } from "../push/index.ts";
 import type {
   ApiToken,
   MailAddresses,
+  NewToken,
   Person,
   SecurityReport,
   SessionUser,
@@ -55,12 +56,12 @@ export interface FeedActions {
 export interface TokenActions {
   /** The account's tokens, oldest first. */
   readonly list: () => Promise<readonly ApiToken[]>;
-  /** Make a token; returns its secret. */
+  /** Make a token. */
   readonly create: (
     name: string,
     access: TokenAccess,
     days: number | null,
-  ) => Promise<string>;
+  ) => Promise<NewToken>;
   /** Stop a token from working. */
   readonly revoke: (id: string) => Promise<void>;
 }

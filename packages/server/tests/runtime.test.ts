@@ -37,6 +37,7 @@ class Running {
     write: (text: string) => this.#lines.push(Harness.parse<Line>(text)),
   });
   #listener: Listener | null = null;
+  #api: Listener | null = null;
 
   constructor(env: Readonly<Record<string, string>> = {}) {
     const read = ConfigReader.read(
@@ -91,6 +92,29 @@ class Running {
     return new URL("/api/health", line.url);
   }
 
+  /** Listen for the API alone, as well; returns the address the log gives. */
+  async listenForApi(): Promise<URL> {
+    const { api } = this.config;
+    if (api === null) {
+      throw new Error("The API has no port of its own");
+    }
+    this.#api = new Listener({
+      config: { ...this.config, port: 0 },
+      name: "The API",
+      tls: new TlsFiles(api.tls, this.clock),
+      logger: this.#logger,
+      version: "1.2.3",
+    });
+    this.#api.start(this.services.apiApp("1.2.3"));
+    return vi.waitFor(() => {
+      const [line] = this.logged("The API is listening");
+      if (line === undefined) {
+        throw new Error("Not listening yet");
+      }
+      return new URL(line.url ?? "");
+    });
+  }
+
   /** Stop listening. */
   async close(): Promise<void> {
     const listener = this.#listener;
@@ -108,6 +132,7 @@ class Running {
   async #end(): Promise<void> {
     this.jobs.stop();
     await this.close();
+    this.#api?.stop(() => undefined);
     this.services.store.close();
     rmSync(this.#dir, { recursive: true, force: true });
   }
@@ -116,12 +141,16 @@ class Running {
 /** Asks a server over a real connection. */
 class Caller {
   /** Get an address, trusting one certificate over HTTPS; returns the body. */
-  static async get(url: URL, ca?: string): Promise<string> {
+  static async get(
+    url: URL,
+    ca?: string,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
       const ask = url.protocol === "https:" ? httpsRequest : httpRequest;
       ask(
         url,
-        { agent: false, ...(ca === undefined ? {} : { ca }) },
+        { agent: false, headers, ...(ca === undefined ? {} : { ca }) },
         (answer) => {
           const chunks: Buffer[] = [];
           answer.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -177,6 +206,60 @@ describe("the running server", () => {
       vi.advanceTimersByTime(60_000);
       expect(running.logged("Took up a new certificate")).toHaveLength(1);
       expect(running.logged("Could not renew the certificate")).toHaveLength(0);
+    });
+
+    it("serves the API alone on a port of its own, with the certificate it tells of", async () => {
+      const running = new Running({
+        WAYMARK_PLAIN_HTTP: "true",
+        WAYMARK_HOME_ASSISTANT: "172.30.32.2",
+        WAYMARK_API_PORT: "8443",
+      });
+      const url = await running.listenForApi();
+      const [line] = running.logged("The API is listening");
+      const person = { "x-remote-user-id": "a1" };
+      const fromProxy = {
+        incoming: { socket: { remoteAddress: "172.30.32.2" } },
+      };
+      const app = running.services.app("1.2.3");
+      const opened = await app.request(
+        "/api/session",
+        { headers: person },
+        fromProxy,
+      );
+      const made = await app.request(
+        "/api/tokens",
+        {
+          method: "POST",
+          headers: {
+            ...person,
+            cookie: Harness.cookieOf(opened),
+            "x-waymark-client": "test",
+          },
+          body: JSON.stringify({ name: "Agent", access: "read" }),
+        },
+        fromProxy,
+      );
+      const { secret, fingerprint } = await Harness.json<{
+        secret: string;
+        fingerprint: string;
+      }>(made);
+      expect(url.protocol).toBe("https:");
+      expect(fingerprint).toBe(line?.fingerprint);
+      const { api } = running.config;
+      const cert =
+        api === null ? "" : new TlsFiles(api.tls, running.clock).load().cert;
+      const ask = async (at: string, token?: string): Promise<string> =>
+        Caller.get(new URL(at, url), cert, {
+          ...person,
+          ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+        });
+      expect(await ask("/api/v1/user", secret)).toContain('"inboxId"');
+      expect(await ask("/api/v1/openapi.json")).toContain('"openapi"');
+      expect(await ask("/api/v1/user")).toContain('"unauthorized"');
+      // Nothing of the app is there, whoever the request claims to be from.
+      for (const at of ["/", "/api/session", "/api/health", "/api/tokens"]) {
+        expect(await ask(at, secret)).toContain("Only the API is here");
+      }
     });
 
     it("serves plain HTTP only when told to, with a warning", async () => {

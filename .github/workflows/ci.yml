@@ -226,6 +226,27 @@ jobs:
       - name: Known vulnerabilities in production dependencies
         run: pnpm audit --prod --audit-level high
 
+  contract:
+    name: API contract keeps its promises
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the released contract is read from its tag
+      - name: Take the contract of the last release
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          echo "Comparing with $tag"
+          mkdir -p .contract
+          git show "$tag:docs/openapi.json" > .contract/released.json
+          cp docs/openapi.json .contract/proposed.json
+      - name: Nothing that programs rely on is removed or changed
+        uses: docker://tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf
+        with:
+          args: breaking --fail-on ERR .contract/released.json .contract/proposed.json
+
   workflows:
     name: Workflow lint
     runs-on: ubuntu-latest
@@ -242,7 +263,18 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, lint, test, e2e, performance, container, audit, workflows]
+    needs:
+      [
+        changes,
+        lint,
+        test,
+        e2e,
+        performance,
+        container,
+        audit,
+        contract,
+        workflows,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
