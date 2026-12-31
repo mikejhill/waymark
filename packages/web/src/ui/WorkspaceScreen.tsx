@@ -44,6 +44,7 @@ import { ReminderAlert } from "./ReminderAlert.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
 import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
+import { SheetDrags } from "./sheet-drags.ts";
 import type { ShellActions } from "./shortcut-actions.ts";
 import { useShownTasks } from "./ShownTasks.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -247,6 +248,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   useKeyboard(shortcuts, pointing, Keys.areElsewhere(overlay, work));
   useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
+  useEffect(
+    () =>
+      SheetDrags.follow(() => {
+        window.history.back();
+      }),
+    [],
+  );
   useAccountLook(state, controller, status.state === "synced");
   const recent = useRecent(user.id, viewRef, openId, overlay === "search");
 
@@ -261,7 +269,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     shortcuts: shell.listKeys,
     team: () => {
       const added = new TeamActions(controller.context()).addTeam("New Team");
-      if (controller.run(added, "Added a team; rename it above")) {
+      if (controller.run(added, "Added a team. Press its name to rename it.")) {
         AddedTeam.open(controller, added);
       }
     },

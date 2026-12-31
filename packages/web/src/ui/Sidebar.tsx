@@ -32,6 +32,7 @@ import {
   NavLink,
   Projects,
 } from "./PlaceLists.tsx";
+import { TabBar } from "./TabBar.tsx";
 import { TeamSection } from "./TeamPlaces.tsx";
 
 /** Sidebar settings. */
@@ -257,7 +258,7 @@ function useUnfolded(): [boolean, (open: boolean) => void] {
   return [open, setOpen];
 }
 
-/** The sidebar; on a narrow screen a bar with a Menu button that unfolds it. */
+/** The sidebar; on a phone a bar at the bottom, with a Menu button that opens the rest over the page. */
 export function Sidebar(props: SidebarProps): ReactElement {
   const [open, setOpen] = useUnfolded();
   useBackToClose(open, () => {
@@ -309,16 +310,6 @@ export function Sidebar(props: SidebarProps): ReactElement {
         >
           <Icon name="plus" />
         </button>
-        <button
-          type="button"
-          className="quiet small menu-toggle"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          Menu
-        </button>
       </div>
       <Connection status={props.status} />
       <MainPlaces {...props} />
@@ -331,6 +322,16 @@ export function Sidebar(props: SidebarProps): ReactElement {
       {shown.has("filters") ? <Filters {...props} /> : null}
       {shown.has("library") ? <Library {...props} /> : null}
       <Footer {...props} onOther={folding(props.onOther)} />
+      <TabBar
+        current={props.current}
+        isOpen={open}
+        unread={new NotificationLists(props.state).unread().length > 0}
+        onAdd={folding(props.onAdd)}
+        onSearch={folding(props.onSearch)}
+        onMenu={() => {
+          setOpen(!open);
+        }}
+      />
     </aside>
   );
 }

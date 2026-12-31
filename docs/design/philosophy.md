@@ -44,10 +44,11 @@ showing its result.
 
 ### P4. Undo Over Confirm
 
-Completing, moving, rescheduling, and deleting are immediate and undoable. Deleted
-items go to a trash that keeps them for 30 days. Confirmation is reserved for the
-few actions that cannot be undone, and it names exactly what will be lost. This
-rules out "Are you sure?" dialogs for routine work.
+Completing, moving, rescheduling, and deleting tasks are immediate and undoable. Deleted
+items go to a trash that keeps them for 30 days. Confirmation is for what cannot be undone, and
+for deleting what holds or marks many tasks: a project, section, label, filter, folder, team, or
+template. It names what else goes, stands where the action was chosen, and takes one more key.
+This rules out "Are you sure?" dialogs for routine work.
 
 ### P5. Keyboard Complete, Pointer Friendly
 

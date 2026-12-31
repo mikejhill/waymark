@@ -250,10 +250,10 @@ describe("rescheduling late tasks", () => {
         ws,
         actions.reschedule(one === undefined ? [] : [one], TOMORROW),
       ),
-    ).toBe("Its deadline or repeat ends first. Use Review.");
+    ).toBe("Its deadline or repeat ends first. Use One by One.");
     expect(
       Behind.apply(ws, actions.reschedule(Behind.tasks(ws), TOMORROW)),
-    ).toBe("Their deadlines or repeats end first. Use Review.");
+    ).toBe("Their deadlines or repeats end first. Use One by One.");
     expect(
       Behind.apply(ws, actions.reschedule(Behind.tasks(ws), { kind: "none" })),
     ).toBe("Pick a day.");

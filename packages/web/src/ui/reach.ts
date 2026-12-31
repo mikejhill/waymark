@@ -33,6 +33,18 @@ export class Reach {
     );
   }
 
+  /** Ask whether to delete a place or section, in its menu. */
+  static askToDelete(element: Element | null): void {
+    flushSync(() => {
+      Reach.askForMenu(element);
+    });
+    flushSync(() => {
+      document
+        .querySelector<HTMLElement>('.menu-card [data-item="delete"]')
+        ?.click();
+    });
+  }
+
   /** Open the menu of the open task, where its details are. */
   static panelMenu(): void {
     Reach.#pressMenu('.panel [data-menu="task"]');
@@ -135,20 +147,20 @@ export class Reach {
     field: KeyedField,
   ): string {
     if (!new People(state).mayEdit(task.projectId)) {
-      return "You can read this task, but not change it.";
+      return "You can view this task but not edit it.";
     }
     if (
       task.parentId !== null &&
       (field === "project" || field === "section")
     ) {
-      return "A sub-task stays with its task.";
+      return "A sub-task is always in the same place as its parent task.";
     }
     if (field === "section") {
       return "This project has no sections yet.";
     }
     return field === "assignee"
       ? "This project is not shared with anyone."
-      : "Finish the line you are editing first.";
+      : "Save or cancel what you are editing first.";
   }
 
   /** Open a menu and go into it, so that the next key is for its choices and not for the task. */

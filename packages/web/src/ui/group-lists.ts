@@ -30,8 +30,8 @@ export class GroupLists {
   static readonly #empty: Readonly<Record<ViewRef["kind"], string>> = {
     builtin: "Nothing here yet.",
     trash: "The trash is empty. Deleted items stay here for 30 days.",
-    completed: "Nothing completed yet. Finished tasks gather here.",
-    history: "Nothing has happened here yet.",
+    completed: "Nothing completed yet. Completed tasks show up here.",
+    history: "No activity yet.",
     progress: "Nothing completed yet.",
     notifications: "",
     settings: "",

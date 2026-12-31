@@ -191,7 +191,7 @@ function WhenOn(props: {
       </p>
       <div className="form-actions">
         <button type="button" className="small" onClick={props.onRenew}>
-          Make New Recovery Codes
+          Create New Recovery Codes
         </button>
         <EndButton
           verb="Turn Off"

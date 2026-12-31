@@ -172,7 +172,7 @@ export class PaletteRows {
             "search",
             {
               text: `Search everything for "${text}"`,
-              hint: "Titles, Notes, and Comments",
+              hint: "Titles, Descriptions, and Comments",
             },
             {
               run: () => {

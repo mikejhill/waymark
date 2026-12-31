@@ -273,5 +273,6 @@ test("UX-47 thousands of tasks do not slow it down", async ({ page }) => {
   await expect(tasks).toHaveCount(TASKS - 4);
   await Steps.synced(page);
   await Steps.pressMore(page, "Delete project");
+  await Steps.confirmDelete(page);
   await Steps.synced(page);
 });

@@ -190,7 +190,7 @@ describe("NotificationWork", () => {
     work.snooze(news, "nonsense");
     work.snooze(news, "10m");
     expect(screen.said).toStrictEqual([
-      '"nonsense" is not a time to come. Try 10m or 9am.',
+      '"nonsense" is not a time in the future. Try 10m or 9am.',
       expect.stringMatching(/^Snoozed until /u),
     ]);
     expect(screen.ws.state.notification.get("n")?.snoozedUntil).not.toBeNull();

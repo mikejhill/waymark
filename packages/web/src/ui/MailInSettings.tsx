@@ -66,7 +66,7 @@ function NewAddress(props: {
         </select>
       </label>
       <button type="submit" className="primary">
-        Make Address
+        Create Address
       </button>
     </form>
   );
@@ -90,7 +90,7 @@ export function MailInSettings(props: {
       projectId === null
         ? WorkspaceStates.inboxOf(state)
         : state.project.get(projectId);
-    return project?.name ?? "the Inbox, as the project is gone";
+    return project?.name ?? "the Inbox, because the project was deleted";
   };
   const report = async (
     work: () => Promise<void>,
@@ -131,7 +131,7 @@ export function MailInSettings(props: {
     <IntegrationSection title="Email to Tasks" error={error} list={list}>
       <p className="hint">
         {configured
-          ? "Email sent to one of these addresses becomes a task. The subject is read like a task line, the text becomes the description, and files are attached. Anyone who knows an address can add tasks with it."
+          ? "Email sent to one of these addresses becomes a task. The subject becomes the title and can include dates, labels, and other details. The text becomes the description, and files are attached. Anyone who knows an address can add tasks with it."
           : "Waymark can turn email into tasks once the server's owner gives it a mailbox to read."}
       </p>
       {configured ? (

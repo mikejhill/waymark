@@ -35,6 +35,16 @@ export class Headings {
     heading?.scrollIntoView({ block: "nearest" });
   }
 
+  /** Go to the heading after a group's, or the one before when it is the last, as its group is about to go. */
+  static landBeside(key: string): void {
+    const all = [...document.querySelectorAll<HTMLElement>(Headings.#selector)];
+    const at = all.findIndex((each) => each.dataset["headingStop"] === key);
+    const beside = (all[at + 1] ?? all[at - 1])?.dataset["headingStop"];
+    if (beside !== undefined) {
+      Headings.land(beside);
+    }
+  }
+
   /** Take the focus from whatever part of a list has it, so that nothing is highlighted. */
   static leaveList(): void {
     const focused = document.activeElement;

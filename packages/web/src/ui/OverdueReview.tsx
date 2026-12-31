@@ -138,7 +138,7 @@ function Answers(props: {
         className="small"
         label="Pick a Date"
         title="Pick a Date"
-        tip="Give it another day. Key: D"
+        tip="Choose another day. Key: D"
         field="due"
         wide
         free
@@ -161,9 +161,9 @@ function Answers(props: {
       {(task.due?.recurrence ?? null) === null
         ? null
         : button(
-            "Skip to Next",
+            "Skip to Next Date",
             (actions) => actions.skip(tasks),
-            "Go on to its next date without completing it",
+            "Move to the next date without completing it",
           )}
       {task.due === null
         ? null
@@ -180,10 +180,10 @@ function Answers(props: {
       <button
         type="button"
         className="quiet small"
-        title="Leave it as it is and go on"
+        title="Keep it as it is and go to the next task"
         onClick={onNext}
       >
-        Leave
+        Keep as Is
       </button>
     </div>
   );
@@ -252,13 +252,13 @@ export function OverdueReview(
     >
       <div className="review-head">
         {task === undefined ? (
-          <p role="status">You have been through all of them.</p>
+          <p role="status">That was the last one.</p>
         ) : (
           <p role="status">
             <button
               type="button"
               className="review-title"
-              title="Open its details"
+              title="Open details"
               onClick={() => {
                 controller.openTask(task.id);
               }}

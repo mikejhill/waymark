@@ -50,18 +50,6 @@ export class ListTravel {
     this.#go(stops[Math.min(Math.max(index + step, 0), stops.length - 1)]);
   }
 
-  /** Once a section is gone, go on from the next one, or from what was before it. */
-  goOnAfterSection(id: string): void {
-    const { stops } = this.#scope;
-    const at = stops.findIndex(
-      (stop) => stop.kind === "heading" && stop.group.key === id,
-    );
-    this.#go(
-      stops.slice(at + 1).find(({ kind }) => kind === "heading") ??
-        stops[at - 1],
-    );
-  }
-
   /**
    * Do something with the section whose heading has the focus. Another heading has nothing to rename,
    * move, or delete.

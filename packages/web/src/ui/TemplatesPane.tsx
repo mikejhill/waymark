@@ -15,6 +15,7 @@ import {
   TemplateText,
 } from "../workspace/index.ts";
 import { useController, type Controller } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { OfferSelect } from "./TeamActions.tsx";
 import { TextEditor } from "./TextEditor.tsx";
@@ -168,10 +169,13 @@ function Changes(props: {
         }}
       />
       <OfferSelect kind="template" id={template.id} state={state} />
-      <button
-        type="button"
+      <DeleteItem
+        label="Delete"
+        name={template.name}
+        id={template.id}
         className="quiet small"
-        onClick={() => {
+        commands={() => []}
+        onDelete={() => {
           controller.run(
             new EntityActions(controller.context()).trash(
               "template",
@@ -180,14 +184,12 @@ function Changes(props: {
             `Deleted ${template.name}`,
           );
         }}
-      >
-        Delete
-      </button>
+      />
       {editing ? (
         <TextEditor
           title={`Edit ${template.name}`}
           initial={TemplateText.write(template.rows)}
-          hint="Dates count from the first day: today is the day you start, and in 3 days is three days later."
+          hint="Dates count from the start: today is the day you start, and in 3 days is three days after that."
           saveLabel={() => "Save"}
           onSave={(text) =>
             TemplateRuns.runIfValid(
@@ -290,8 +292,8 @@ export function TemplatesPane(props: {
         </h2>
         {templates.length === 0 ? (
           <p className="hint template-hint">
-            Open a project and choose More, then Save as template. Its dates are
-            kept as days from the first one.
+            Open a project and choose More, then Save as template. Its dates
+            become days after the start.
           </p>
         ) : (
           <ul className="templates">

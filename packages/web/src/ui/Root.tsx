@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 
 import { App, type AppProps } from "./App.tsx";
 import "./styles.css";
+import "./phone.css";
 
 /** Draws the app on the page. */
 export class Root {

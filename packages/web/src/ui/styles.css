@@ -451,10 +451,6 @@ kbd {
   flex: none;
 }
 
-.sidebar button.menu-toggle {
-  display: none;
-}
-
 .nav-heading {
   display: flex;
   flex-wrap: wrap;
@@ -810,6 +806,27 @@ button.nav-link {
 .manage input[type="checkbox"] {
   flex: none;
   margin: 0;
+}
+
+.delete-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.menu-part > .delete-question {
+  max-width: 260px;
+  padding: var(--space-2);
+}
+
+.delete-question p {
+  margin: 0;
+}
+
+.delete-question .answers {
+  display: flex;
+  gap: var(--space-2);
 }
 
 .manage-changes {
@@ -2280,6 +2297,11 @@ button.review-title:hover {
 }
 
 /* Clear of the mark that hides sub-tasks. */
+.panel .icon-button.open-part {
+  align-self: center;
+  margin-block: -6px;
+}
+
 .selected > .row-add + .task-fold {
   margin-inline-start: 6px;
 }
@@ -3724,64 +3746,6 @@ button.icon-button.quick-close {
 
 /* Narrow screens: the sidebar folds into a bar above the view; the panel covers it. */
 
-@media (width < 760px) {
-  .shell,
-  .shell.with-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .shell {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .brand {
-    padding-bottom: 0;
-  }
-
-  .sidebar:not(.folded) {
-    position: fixed;
-    inset: 0;
-    z-index: 21;
-  }
-
-  /* Open or folded, the bar at the top stays where it is. */
-  .sidebar,
-  .sidebar.folded {
-    padding-block: var(--space-2);
-  }
-
-  .sidebar.folded > :not(.brand, .connection, .visually-hidden) {
-    display: none;
-  }
-
-  .sidebar button.menu-toggle {
-    display: inline-flex;
-    font-family: var(--font-body);
-    font-weight: 500;
-    color: var(--ink);
-  }
-
-  .view {
-    padding-top: var(--space-4);
-  }
-
-  .panel-frame {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-  }
-
-  .toast {
-    inset-inline-start: var(--space-4);
-    max-width: calc(100vw - 2 * var(--space-4));
-  }
-
-  .bulk-bar ~ .toast {
-    bottom: calc(var(--space-6) + 160px);
-    max-width: calc(100vw - 2 * var(--space-4));
-  }
-}
-
 /* Selected rows join into one block (G4). */
 .task.marked {
   background: var(--selected);
@@ -3903,24 +3867,6 @@ button.bulk-action:hover,
   button.bulk-action {
     inline-size: 100%;
     min-width: 0;
-  }
-}
-
-/* On a phone, a header's cards are as wide as the page, wherever their button is. */
-@media (width < 760px) {
-  .view-header {
-    position: relative;
-  }
-
-  .view-actions .menu {
-    position: static;
-  }
-
-  .view-actions .menu-card {
-    inset-inline: 0;
-    width: auto;
-    max-width: 380px;
-    margin-inline-start: auto;
   }
 }
 
@@ -4397,7 +4343,7 @@ ul.left-out li {
       animation: rise calc(0.18s * var(--pace)) var(--settle);
     }
 
-    .sidebar:not(.folded) > :not(.brand) {
+    .sidebar:not(.folded) > :not(.brand, .tab-bar) {
       animation: drop calc(0.14s * var(--pace)) var(--settle);
     }
   }

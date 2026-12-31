@@ -1,0 +1,444 @@
+/*
+ * A phone: one page at a time, with what is used most at the bottom, in reach of a thumb. What
+ * opens comes up from there too, and goes away when it is pulled down.
+ */
+
+.tab-bar,
+.menu-sign,
+.icon-button.palette-close {
+  display: none;
+}
+
+@media (width < 760px) {
+  :root {
+    --tabs: calc(58px + env(safe-area-inset-bottom));
+  }
+
+  /* The page has the whole screen but for the bar. */
+  .shell,
+  .shell.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - var(--tabs));
+  }
+
+  .sidebar.folded {
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar.folded > :not(.connection, .visually-hidden, .tab-bar) {
+    display: none;
+  }
+
+  .sidebar.folded > .connection {
+    margin: var(--space-2) var(--space-4) 0;
+  }
+
+  .sidebar:not(.folded) {
+    position: fixed;
+    inset: 0 0 var(--tabs);
+    z-index: 21;
+    padding-inline: var(--space-3);
+  }
+
+  .brand .add,
+  .brand .search {
+    display: none;
+  }
+
+  /* The bar */
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    height: var(--tabs);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rule);
+    background: var(--tint);
+  }
+
+  .sidebar .tab-bar .tab {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    height: 58px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: var(--font-body);
+    font-size: var(--type-small);
+    font-weight: 500;
+    line-height: 1.1;
+    text-decoration: none;
+  }
+
+  .tab-bar .tab .icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .sidebar .tab-bar .tab:is([aria-current], [aria-expanded="true"]) {
+    color: var(--accent);
+    font-weight: 650;
+  }
+
+  .sidebar .tab-bar .tab-add {
+    justify-self: center;
+    width: 52px;
+    height: 44px;
+    border-radius: var(--radius-card);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .tab-bar .unread-dot {
+    top: 9px;
+    inset-inline-end: calc(50% - 16px);
+    border-color: var(--tint);
+  }
+
+  /* The keyboard takes half the screen: what is typed needs the rest. */
+  :root:has(
+    main :is(input:not([type="checkbox"], [type="radio"]), textarea):focus
+  ) {
+    --tabs: 0px;
+  }
+
+  :root:has(
+      main :is(input:not([type="checkbox"], [type="radio"]), textarea):focus
+    )
+    .tab-bar,
+  .shell:has(~ .bulk-bar) .tab-bar {
+    display: none;
+  }
+
+  /* The name of the page and its buttons stay in reach while the list scrolls. */
+  .view {
+    padding: 0 var(--space-4) var(--space-8);
+    scrollbar-gutter: auto;
+  }
+
+  /* What the arrow keys go to stays clear of what sticks to the top. */
+  .view,
+  .panel {
+    scroll-padding-top: 64px;
+  }
+
+  .manage-top {
+    top: 56px;
+  }
+
+  main.view > .view-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    flex-wrap: nowrap;
+    min-height: 56px;
+    margin: 0 calc(var(--space-4) * -1) var(--space-1);
+    padding-inline: var(--space-4) var(--space-2);
+    background: var(--paper);
+  }
+
+  main.view > .view-header:has([aria-expanded="true"]) {
+    z-index: 30;
+  }
+
+  .view-header h1 {
+    align-self: center;
+    overflow: hidden;
+    font-size: 1.4rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .view-header > .count {
+    align-self: center;
+  }
+
+  .view-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  /* An icon has the room its word would take. */
+  .view-actions .menu-sign {
+    display: inline-flex;
+  }
+
+  .view-actions .menu > button {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+  }
+
+  .view-actions .menu > button .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .view-actions .menu > button .chevron {
+    display: none;
+  }
+
+  .view-actions .menu > button .menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Search finds a query as well; the list's name says what this one is. */
+  .query-bar.given {
+    display: none;
+  }
+
+  /* Late tasks: the heading and both buttons on one line. */
+  .group-heading:has(.overdue-tools) {
+    padding-inline-end: 0;
+  }
+
+  .overdue-tools {
+    flex-wrap: nowrap;
+  }
+
+  .overdue-tools button.small {
+    padding-inline: var(--space-2);
+    font-size: var(--type-detail);
+    white-space: nowrap;
+  }
+
+  .overdue-tools .menu > button .icon {
+    display: none;
+  }
+
+  .view.manage > .view-header {
+    padding-top: 0;
+  }
+
+  /* More pages than fit on the line are found by moving it. */
+  main.view > .tabs {
+    flex-wrap: nowrap;
+    gap: 0 var(--space-6);
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs a {
+    flex: none;
+    padding-block: var(--space-3);
+  }
+
+  /* Cards come up from the bottom, over a page that is dimmed. */
+  .menu-card,
+  .menu-card.free,
+  .menu-card.up,
+  .menu-card.wide,
+  .context-menu .menu-card,
+  .view-actions .menu-card,
+  .row-field {
+    position: fixed;
+    inset: auto 0 0 !important;
+    z-index: 30;
+    width: auto;
+    max-width: none;
+    max-height: 82dvh;
+    margin: 0;
+    padding: 0 var(--space-2) calc(var(--space-4) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+    overscroll-behavior: contain;
+  }
+
+  .row-field .menu-card {
+    position: static;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .menu-card::before,
+  .row-field::before,
+  .quick-add::before {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: var(--space-2) auto;
+    border-radius: 2px;
+    background: var(--edge);
+  }
+
+  .row-field .menu-card::before {
+    display: none;
+  }
+
+  /* What holds a card has no layer of its own that would keep it under the bar. */
+  .sidebar-footer:has([aria-expanded="true"]) {
+    z-index: 30;
+  }
+
+  /* A new task is typed right over the keyboard. */
+  .overlay {
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .overlay:has(> .quick-add) {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .quick-add {
+    width: 100%;
+    max-height: 100dvh;
+    padding-top: 0;
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  button.icon-button.quick-close {
+    top: var(--space-6);
+  }
+
+  .quick-add .suggestions {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+
+  /* Search has the whole screen, as the keyboard takes half of it. */
+  .overlay:has(> .palette) {
+    padding: 0;
+  }
+
+  .palette {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: none;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper);
+  }
+
+  .palette input {
+    flex: none;
+    min-height: 56px;
+    padding-inline-end: 56px;
+  }
+
+  .palette .found {
+    flex: 1;
+    max-height: none;
+  }
+
+  .icon-button.palette-close {
+    position: absolute;
+    top: 6px;
+    inset-inline-end: var(--space-2);
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+  }
+
+  /* The details of a task: its name and the way out stay in sight. */
+  .panel-frame {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+  }
+
+  .panel {
+    height: 100%;
+    padding: 0 var(--space-4) var(--space-8);
+    border: 0;
+  }
+
+  .panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    min-height: 56px;
+    margin: 0 calc(var(--space-2) * -1) 0 0;
+    background: var(--paper);
+  }
+
+  .panel-head:has([aria-expanded="true"]) {
+    z-index: 30;
+  }
+
+  .panel .task {
+    padding-inline-end: 0;
+  }
+
+  /* Messages stand clear of the bar. */
+  .toast {
+    bottom: calc(var(--tabs) + var(--space-2));
+    inset-inline: var(--space-3);
+    max-width: none;
+  }
+
+  .toast > span {
+    flex: 1;
+  }
+
+  .left-behind {
+    bottom: calc(var(--tabs) + var(--space-2));
+    inset-inline: var(--space-3);
+  }
+
+  .left-behind ~ .toast {
+    bottom: calc(var(--tabs) + 76px);
+  }
+
+  .bulk-bar {
+    inset-block-end: 0;
+    inline-size: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .bulk-bar ~ .toast {
+    max-width: none;
+  }
+}
+
+@media (width < 760px) and (prefers-reduced-motion: no-preference) {
+  .menu-card,
+  .context-menu .menu-card,
+  .row-field,
+  .quick-add {
+    animation: sheet calc(0.18s * var(--pace)) var(--settle);
+  }
+
+  .row-field .menu-card {
+    animation: none;
+  }
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(60%);
+  }
+}
