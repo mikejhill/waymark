@@ -5161,7 +5161,7 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
   await expect(field).toBeFocused();
   await expect(group("Projects")).toHaveCount(0);
   await field.fill(">");
-  await expect(group("Commands").getByRole("button")).toHaveCount(8);
+  await expect(group("Commands").getByRole("button")).toHaveCount(9);
 
   // A long list opens in place, and the choice stays where it was.
   await field.fill("settings");
