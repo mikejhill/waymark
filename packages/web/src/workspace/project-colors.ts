@@ -86,8 +86,9 @@ export class ProjectColors {
   }
 
   /**
-   * Give every project a hue: the one chosen, or else one of its own, by its id. When that is taken,
-   * it gets a free one some steps on, the older project first, so that a new project changes no other.
+   * Give every project a hue: the one chosen, or else a pick by its id. When that is taken, it gets a
+   * free one some steps on, the older project first, so that a new project changes no other. One with a
+   * chosen color keeps its pick taken too, so that choosing changes no other either.
    */
   static #spread(
     projects: WorkspaceState["project"],
@@ -95,14 +96,7 @@ export class ProjectColors {
     const hues = new Map<string, number>();
     const waiting: Project[] = [];
     for (const project of projects.values()) {
-      const hue = ProjectColors.#named(project.color);
-      if (hue !== undefined) {
-        hues.set(project.id, hue);
-      } else if (
-        !project.isInbox &&
-        project.deletedAt === null &&
-        project.color !== ProjectColors.none
-      ) {
+      if (!project.isInbox && project.deletedAt === null) {
         waiting.push(project);
       }
     }
@@ -114,7 +108,7 @@ export class ProjectColors {
         OrderKeys.compare(a.id, b.id),
       ),
     );
-    for (const { id } of waiting) {
+    for (const { id, color } of waiting) {
       if (taken.size === picks.length) {
         taken.clear();
       }
@@ -127,7 +121,9 @@ export class ProjectColors {
         .filter((pick) => !taken.has(pick));
       for (const hue of free.slice(0, 1)) {
         taken.add(hue);
-        hues.set(id, hue);
+        if (color !== ProjectColors.none) {
+          hues.set(id, ProjectColors.#named(color) ?? hue);
+        }
       }
     }
     return hues;

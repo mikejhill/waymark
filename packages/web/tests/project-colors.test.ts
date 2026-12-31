@@ -64,6 +64,12 @@ describe("project colors", () => {
 
     expect(Paints.hues(ws, 4)).toStrictEqual(before);
     expect(Paints.hue(ws, 4)).toBe(ProjectColors.hues.red);
+
+    // Whichever it is, also the oldest, whose first pick others had to give way to.
+    for (const [index, color] of ["red", ProjectColors.none].entries()) {
+      Paints.choose(ws, index, color);
+    }
+    expect(Paints.hues(ws, 4).slice(2)).toStrictEqual(before.slice(2));
   });
 
   it("can be none, and go back to automatic, also from a name that is unknown", () => {

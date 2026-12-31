@@ -124,6 +124,29 @@ describe("sub-tasks in a list that finds tasks", () => {
     expect(Grove.rows(ws)).toStrictEqual([["Build", "-Walls", "Call"]]);
   });
 
+  it("have the order of the list, also a chosen one", () => {
+    const ws = Grove.of(
+      ["Build today"],
+      ["Zebra today p3", "Build"],
+      ["Apple today p2", "Build"],
+      ["Mango", "Build"],
+    );
+    const view = new ViewResolver(ws.state).resolve(Grove.today, ws.now);
+    const under = (changes: Partial<ResolvedView>): string[] =>
+      Branches.shown({ ...view, ...changes }, Grove.today, ws.state)
+        .groups.flatMap(({ nodes }) => nodes)
+        .filter(({ depth }) => depth > 0)
+        .map(({ task }) => task.title);
+
+    expect(under({})).toStrictEqual(["Apple", "Zebra", "Mango"]);
+    expect(under({ order: "name" })).toStrictEqual(["Apple", "Mango", "Zebra"]);
+    expect(under({ order: "name", reversed: true })).toStrictEqual([
+      "Zebra",
+      "Mango",
+      "Apple",
+    ]);
+  });
+
   it("show in labels and searches, and change nothing in a project", () => {
     const ws = Grove.of(["Build @yard"], ["Walls", "Build"]);
 

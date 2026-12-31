@@ -15,8 +15,9 @@ to see them there.
 - **Each detail is found by its place, shape, or paint.** The project is at the end of the line, with
   its folder in its color. A label has a soft ground. A date is painted by how near it is: late,
   today, or within a week. How many days late it is stays gray.
-- **Every project has a color.** Waymark picks one that no other project has, up to ten, and never
-  red. Another can be chosen in the project's menu. "slate", which every project had until now,
+- **Every project has a color.** Waymark picks one, never red, and a different one for each of the
+  first ten projects. The picks do not change when a color is chosen, so a chosen one can equal another
+  project's pick. Another can be chosen in the project's menu. "slate", which every project had until now,
   means that Waymark picks; "gray" means none.
 - **Surfaces move in from both ends**: the dark page is lighter, its text a little darker, and the
   light page is slightly off white. Text keeps a contrast of at least 4.5:1.

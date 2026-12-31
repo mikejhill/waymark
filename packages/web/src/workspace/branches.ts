@@ -3,15 +3,18 @@
 import { TaskSorter, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
+import { Urgency } from "./urgency.ts";
 import type { ResolvedView, TaskGroup, TaskNode, ViewRef } from "./views.ts";
 
 /** Puts sub-tasks under the tasks that a list finds by a query, which finds only some of them by itself. */
 export class Branches {
+  readonly #view: ResolvedView;
   readonly #tasks: WorkspaceState["task"];
   /** The open sub-tasks of each task. */
   readonly #children: ReadonlyMap<string | null, readonly Task[]>;
 
-  constructor(state: WorkspaceState) {
+  constructor(view: ResolvedView, state: WorkspaceState) {
+    this.#view = view;
     this.#tasks = state.task;
     this.#children = Map.groupBy(
       [...state.task.values()].filter(Branches.#isOpen),
@@ -43,7 +46,7 @@ export class Branches {
     if (!Branches.#isFound(ref)) {
       return view;
     }
-    const branches = new Branches(state);
+    const branches = new Branches(view, state);
     const found = new Set(
       view.groups.flatMap(({ nodes }) => nodes.map(({ task }) => task.id)),
     );
@@ -68,8 +71,7 @@ export class Branches {
     );
     const nodes: TaskNode[] = [];
     const visit = (parent: Task, depth: number, hidden: boolean): void => {
-      const children = this.#children.get(parent.id) ?? [];
-      for (const task of TaskSorter.sort(children, "manual")) {
+      for (const task of this.#under(parent)) {
         const isOwn = own.has(task.id);
         if (isOwn || (!hidden && !found.has(task.id))) {
           add(task, depth, !isOwn);
@@ -94,6 +96,26 @@ export class Branches {
       add(top, 0, false);
     }
     return nodes;
+  }
+
+  /** The sub-tasks of a task, in the order the view has, each as urgent as the most urgent under it. */
+  #under({ id }: Task): readonly Task[] {
+    const children = this.#children.get(id) ?? [];
+    const own = new Map(children.map((task) => [task.id, task]));
+    const sorted = TaskSorter.sort(
+      children.map((task) => this.#urgent(task)),
+      this.#view.order ?? "smart",
+    ).flatMap((task) => own.get(task.id) ?? []);
+    return this.#view.reversed === true ? sorted.reverse() : sorted;
+  }
+
+  /** A task as urgent as the most urgent of all that is under it. */
+  #urgent(task: Task): Task {
+    const children = this.#children.get(task.id) ?? [];
+    return Urgency.of(
+      task,
+      children.map((child) => this.#urgent(child)),
+    );
   }
 
   /** The highest task over another, or itself, that a group has. */
