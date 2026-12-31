@@ -9,6 +9,13 @@ import type { Notification } from "@waymark/core";
 
 import { ApiService } from "../src/api/index.ts";
 import { ArchiveService } from "../src/archive/index.ts";
+import {
+  AssistService,
+  SecretBox,
+  type Models,
+  type Provider,
+  type Recording,
+} from "../src/assist/index.ts";
 import { AuthService } from "../src/auth/index.ts";
 import { BackupService } from "../src/backups/index.ts";
 import { FeedService } from "../src/feed/index.ts";
@@ -136,6 +143,58 @@ class FakeMailSender implements MailSender {
   }
 }
 
+/** Models that answer from what a test gives them, and note what they were asked. */
+class FakeModels implements Models {
+  readonly asked: { model: string; key: string; text: string }[] = [];
+  /** What was said, as written down. */
+  heard = "";
+  /** What the model writes, or how it fails. */
+  written: unknown = { tasks: [] };
+  /** The words that say what a text is about, each a direction of its own. */
+  topics: readonly (readonly string[])[] = [];
+
+  /** Write down what was said. */
+  transcribe(
+    { key }: Provider,
+    model: string,
+    { type }: Recording,
+    hint: string,
+  ): Promise<string> {
+    this.asked.push({ model, key, text: `${type} ${hint}` });
+    return Promise.resolve(this.heard);
+  }
+
+  /** Write what the test says. */
+  write(
+    { key }: Provider,
+    { model, text }: Parameters<Models["write"]>[1],
+  ): Promise<string> {
+    this.asked.push({ model, key, text });
+    return this.written instanceof Error
+      ? Promise.reject(this.written)
+      : Promise.resolve(JSON.stringify(this.written));
+  }
+
+  /** Point each text the way of the topics it has words of. */
+  embed(
+    { key }: Provider,
+    model: string,
+    texts: readonly string[],
+  ): Promise<readonly Float32Array[]> {
+    this.asked.push({ model, key, text: texts.join("|") });
+    return Promise.resolve(
+      texts.map((text) =>
+        Float32Array.from([
+          0.1,
+          ...this.topics.map((words) =>
+            words.some((word) => text.toLowerCase().includes(word)) ? 1 : 0,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /** What a test's server is set up with. */
 interface HarnessOptions {
   readonly webDir?: string;
@@ -174,6 +233,7 @@ export class Harness {
   }[];
   readonly pushSender: FakePushSender;
   readonly mailSender: FakeMailSender;
+  readonly models: FakeModels;
   readonly webhooks: WebhookService;
   readonly webhookSender: FakeWebhookSender;
   readonly inbound: InboundService;
@@ -286,7 +346,14 @@ export class Harness {
             },
       onError: (message) => this.logs.push(message),
     });
+    this.models = new FakeModels();
     this.app = WaymarkApp.create({
+      assist: new AssistService({
+        store: this.store,
+        workspace: this.workspace,
+        models: this.models,
+        secrets: new SecretBox(dir),
+      }),
       history,
       api: this.api,
       inbound: this.inbound,

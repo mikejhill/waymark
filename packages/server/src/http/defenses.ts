@@ -6,10 +6,11 @@ import { secureHeaders } from "hono/secure-headers";
 
 import { API_PATH } from "../api/index.ts";
 import { MAX_ARCHIVE_BYTES } from "../archive/index.ts";
+import { MAX_SPOKEN_BYTES } from "../assist/index.ts";
 import { MAX_FILE_BYTES } from "../files/index.ts";
 import { HttpError } from "../shared/errors.ts";
 import type { Logger } from "../shared/logger.ts";
-import { FILES_PATH, IMPORT_PATH } from "./paths.ts";
+import { FILES_PATH, IMPORT_PATH, SPOKEN_PATH } from "./paths.ts";
 import type { App, Variables } from "./request.ts";
 
 /** What protection depends on where Waymark runs. */
@@ -76,7 +77,8 @@ export class Defenses {
         permissionsPolicy: {
           camera: [],
           geolocation: [],
-          microphone: [],
+          // Only for this page itself, to speak a task.
+          microphone: ["self"],
           payment: [],
           usb: [],
         },
@@ -96,6 +98,7 @@ export class Defenses {
     const small = bodyLimit({ maxSize: Defenses.#smallBytes });
     const limits = new Map([
       [FILES_PATH, bodyLimit({ maxSize: MAX_FILE_BYTES })],
+      [SPOKEN_PATH, bodyLimit({ maxSize: MAX_SPOKEN_BYTES })],
       [IMPORT_PATH, bodyLimit({ maxSize: MAX_ARCHIVE_BYTES })],
     ]);
     this.#app.use(

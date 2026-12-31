@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { ActivityTable } from "./activity-table.ts";
+import { AssistTable } from "./assist-table.ts";
 import { CommandTable } from "./command-table.ts";
 import { EntityTable } from "./entity-table.ts";
 import { FeedTable } from "./feed-table.ts";
@@ -14,6 +15,7 @@ import { HomeAssistantTable } from "./home-assistant-table.ts";
 import { InstanceTable } from "./instance-table.ts";
 import { InviteTable } from "./invite-table.ts";
 import { MailAddressTable } from "./mail-address-table.ts";
+import { MeaningTable } from "./meaning-table.ts";
 import { Migrations } from "./migrations.ts";
 import { PasswordResetTable } from "./password-reset-table.ts";
 import { PushTable } from "./push-table.ts";
@@ -46,6 +48,8 @@ export class SqliteStore {
   readonly tokens: TokenTable;
   readonly webhooks: WebhookTable;
   readonly mailAddresses: MailAddressTable;
+  readonly assists: AssistTable;
+  readonly meanings: MeaningTable;
   readonly commands: CommandTable;
 
   readonly #db: DatabaseSync;
@@ -82,6 +86,8 @@ export class SqliteStore {
     this.tokens = new TokenTable(this.#db);
     this.webhooks = new WebhookTable(this.#db);
     this.mailAddresses = new MailAddressTable(this.#db);
+    this.assists = new AssistTable(this.#db);
+    this.meanings = new MeaningTable(this.#db);
     this.commands = new CommandTable(this.#db);
   }
 

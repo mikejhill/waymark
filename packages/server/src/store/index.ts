@@ -2,9 +2,11 @@
 
 export type {
   ActivityRow,
+  AssistRecord,
   EntityRow,
   FileRecord,
   MailAddressRecord,
+  MeaningRecord,
   PasswordResetRecord,
   SecurityEventRecord,
   SessionRecord,
