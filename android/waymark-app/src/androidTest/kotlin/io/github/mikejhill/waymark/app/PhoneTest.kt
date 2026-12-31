@@ -69,7 +69,7 @@ internal class PhoneTest {
             phone.type(server.name, server.password)
             phone.press(By.text("Sign In"))
         }
-        phone.find(Phone.WAYMARK)
+        awaitPage()
     }
 
     @Test
@@ -78,7 +78,6 @@ internal class PhoneTest {
         assertTrue(luminanceUnderTheClock() > MIDDLE)
         phone.run("cmd uimode night yes")
         phone.until("a dark page, clock and all") { luminanceUnderTheClock() < MIDDLE }
-        phone.find(Phone.WAYMARK)
         phone.keepPicture("app-dark")
     }
 
@@ -132,7 +131,8 @@ internal class PhoneTest {
         val tile = ComponentName(phone.context, QuickAddTile::class.java).flattenToString()
         phone.goHome()
         phone.run("cmd statusbar add-tile $tile")
-        phone.run("cmd statusbar click-tile $tile")
+        phone.openQuickSettings()
+        phone.press(By.descContains("Add Task"))
         add("Oil the hinges")
     }
 
@@ -162,6 +162,15 @@ internal class PhoneTest {
         if (!phone.shows(By.desc("Complete"), Duration.ofSeconds(1))) {
             phone.press(By.desc("Expand"))
         }
+    }
+
+    /**
+     * Wait until the signed-in page says that it is there. Looking for something on it would not do: when
+     * the screen was closed and is opened again in the same process, Android's WebView (133 at least) often
+     * keeps the page from whoever reads the screen. See "Known Limits" in android/README.md.
+     */
+    private fun awaitPage() {
+        phone.until("Waymark's page") { phone.context.container.watch.isOn }
     }
 
     private fun openApp() {

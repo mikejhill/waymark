@@ -65,6 +65,11 @@ internal class Phone(
         device.openNotification()
     }
 
+    /** Open the quick settings. */
+    fun openQuickSettings() {
+        device.openQuickSettings()
+    }
+
     /** Something on the screen, as soon as it is there. */
     fun find(
         what: BySelector,
@@ -139,8 +144,6 @@ internal class Phone(
         /** An emulator can be slow. */
         val PATIENCE: Duration = Duration.ofSeconds(20)
 
-        /** Waymark's page, once it can be used. */
-        val WAYMARK: BySelector = By.hint("Add Task")
         private const val TRIES = 5
         private const val PAUSE = 250L
         private const val SETTLED = 1_000L
