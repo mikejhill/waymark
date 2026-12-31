@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
   Arranger,
   Branches,
+  DEFAULT_DISPLAY,
   EntityActions,
   FoldActions,
+  ReadingContexts,
   TaskActions,
   TaskLineActions,
   ViewResolver,
@@ -145,6 +147,34 @@ describe("sub-tasks in a list that finds tasks", () => {
       "Mango",
       "Apple",
     ]);
+  });
+
+  it("go by their time under a day, as the tasks of the list do", () => {
+    const ws = Grove.of(
+      ["Build today @site"],
+      ["Paint today 3pm p1 @site", "Build"],
+      ["Sweep today 9am @site", "Build"],
+    );
+    const ref: ViewRef = { kind: "label", name: "site" };
+    const titles = (grouping: "none" | "date"): string[] =>
+      Branches.shown(
+        new Arranger({
+          state: ws.state,
+          today: new ReadingContexts(ws.state).localDate(ws.now),
+        }).arrange(
+          new ViewResolver(ws.state).resolve(ref, ws.now),
+          { ...DEFAULT_DISPLAY, grouping },
+          [],
+        ),
+        ref,
+        ws.state,
+      )
+        .groups.flatMap(({ nodes }) => nodes)
+        .filter(({ depth }) => depth > 0)
+        .map(({ task }) => task.title);
+
+    expect(titles("none")).toStrictEqual(["Paint", "Sweep"]);
+    expect(titles("date")).toStrictEqual(["Sweep", "Paint"]);
   });
 
   it("show in labels and searches, and change nothing in a project", () => {

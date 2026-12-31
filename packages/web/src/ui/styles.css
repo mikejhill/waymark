@@ -2296,12 +2296,12 @@ button.review-title:hover {
   color: var(--ink-2);
 }
 
-/* Clear of the mark that hides sub-tasks. */
 .panel .icon-button.open-part {
   align-self: center;
   margin-block: -6px;
 }
 
+/* Clear of the mark that hides sub-tasks. */
 .selected > .row-add + .task-fold {
   margin-inline-start: 6px;
 }
