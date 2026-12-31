@@ -155,6 +155,15 @@ internal class ReminderDeskTest {
     }
 
     @Test
+    fun `tells the board which notification was typed into`() {
+        phone.heard = Notices(waiting = listOf(notice("a", "08:00"), notice("b", "08:00")))
+        phone.sync()
+        phone.desk.answer("a", Answer::complete)
+        phone.desk.answer("b") { Answer.snooze(it, "2h") }
+        assertEquals(listOf("b"), phone.typedInto)
+    }
+
+    @Test
     fun `an answer to something unknown is nothing`() {
         phone.desk.answer("a", Answer::complete)
         assertEquals(Outcome.DONE, phone.sync())

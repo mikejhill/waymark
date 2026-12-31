@@ -75,8 +75,17 @@ internal class FakePhone :
 
     override fun showing(): Set<String> = up.keys.toSet()
 
-    override fun remove(id: String) {
+    /** The ones that went after something was typed into them. */
+    val typedInto = mutableListOf<String>()
+
+    override fun remove(
+        id: String,
+        wasTypedInto: Boolean,
+    ) {
         up.remove(id)
+        if (wasTypedInto) {
+            typedInto += id
+        }
     }
 
     override fun sayIsSignedOut(isSignedOut: Boolean) {

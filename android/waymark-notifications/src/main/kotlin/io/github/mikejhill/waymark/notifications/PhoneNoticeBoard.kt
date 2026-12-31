@@ -74,8 +74,22 @@ public class PhoneNoticeBoard(
             .mapNotNull { it.tag }
             .toSet()
 
-    override fun remove(id: String) {
-        manager.cancel(id, NUMBER)
+    override fun remove(
+        id: String,
+        wasTypedInto: Boolean,
+    ) {
+        val shown = manager.activeNotifications.find { it.id == NUMBER && it.tag == id }
+        if (wasTypedInto && shown != null) {
+            // Android keeps one that something was just typed into, for good if it is taken down at once.
+            val again =
+                Notification.Builder
+                    .recoverBuilder(context, shown.notification)
+                    .setOnlyAlertOnce(true)
+                    .setTimeoutAfter(TYPED_MILLIS)
+            manager.notify(id, NUMBER, again.build())
+        } else {
+            manager.cancel(id, NUMBER)
+        }
     }
 
     override fun sayIsSignedOut(isSignedOut: Boolean) {
@@ -151,6 +165,9 @@ public class PhoneNoticeBoard(
         /** The channel of reminders, for the phone's settings. */
         public const val REMINDERS: String = "reminders"
         private const val SIGN_IN = "sign-in"
+
+        /** Longer than Android holds on to it. */
+        private const val TYPED_MILLIS = 1_000L
 
         // Reminders are told apart by their tags.
         private const val NUMBER = 1

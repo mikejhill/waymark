@@ -26,8 +26,11 @@ public interface NoticeBoard {
     /** The ids of those that are up. */
     public fun showing(): Set<String>
 
-    /** Take one down. */
-    public fun remove(id: String)
+    /** Take one down; phones treat one that was typed into differently. */
+    public fun remove(
+        id: String,
+        wasTypedInto: Boolean = false,
+    )
 
     /** Say, or stop saying, that nothing comes until Waymark is opened. */
     public fun sayIsSignedOut(isSignedOut: Boolean)
@@ -77,8 +80,13 @@ public class ReminderDesk(
         id: String,
         choose: (Notice) -> Answer,
     ) {
-        change { book -> book.find(id)?.let { book.afterAnswer(choose(it)) } ?: book }
-        board.remove(id)
+        var wasTypedInto = false
+        change { book ->
+            val answer = book.find(id)?.let(choose)
+            wasTypedInto = answer?.phrase != null
+            answer?.let(book::afterAnswer) ?: book
+        }
+        board.remove(id, wasTypedInto)
     }
 
     /** Send the answers, hear what is new, and show it. */
@@ -107,7 +115,7 @@ public class ReminderDesk(
         change { book -> book.afterHearing(heard) }
         board.sayIsSignedOut(false)
         val book = shelf.read()
-        board.showing().filterNot(book::has).forEach(board::remove)
+        board.showing().filterNot(book::has).forEach { board.remove(it) }
         ring()
         return if (book.answers.isEmpty()) Outcome.DONE else Outcome.AGAIN
     }
