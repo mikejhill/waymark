@@ -126,9 +126,7 @@ export function RecoveryEmail(props: {
     return (
       <IntegrationSection title="Recovery Email" error={null} list={null}>
         <p className="hint">
-          This server cannot email you a link when you forget your password. It
-          needs a mail server and its own web address for that. Until then, its
-          owner can make a link.
+          This server cannot email password links yet. It needs a mail server and a web address first. Until then, the server's owner can create a link for you.
         </p>
       </IntegrationSection>
     );
@@ -172,7 +170,7 @@ export function RecoveryEmail(props: {
         <StepForm
           key="address"
           label="Email Address"
-          hint="Whoever reads this mailbox can set a new password for you. A code goes there first, to be sure that it is yours."
+          hint="Anyone who can read this mailbox can reset your password. A code is sent there first to confirm that it is yours."
           action="Send Code"
           isCode={false}
           onCancel={stop}

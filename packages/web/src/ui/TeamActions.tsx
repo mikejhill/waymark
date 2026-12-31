@@ -174,7 +174,7 @@ export function OfferSelect(props: {
             team?.id ?? null,
           ),
           team === undefined
-            ? "Only you have this now"
+            ? "Only you can use this now"
             : `Shared with ${team.name}`,
         );
       }}

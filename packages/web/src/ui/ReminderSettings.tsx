@@ -105,8 +105,7 @@ function NewsChoices(props: {
         </label>
       ))}
       <p className="hint">
-        You follow tasks that are yours, that you gave out, or that you
-        commented on.
+        You follow tasks that you created, assigned, or commented on, and those assigned to you.
       </p>
     </fieldset>
   );
@@ -143,7 +142,7 @@ export function ReminderSettings(props: {
         </select>
       </label>
       <p className="hint">
-        Reminders written in a task replace this one for that task.
+        A task with its own reminders does not get this one.
       </p>
       <DailyPlanChoice state={props.state} />
       <NewsChoices state={props.state} />

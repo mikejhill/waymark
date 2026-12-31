@@ -637,8 +637,8 @@ export function NewTaskFields(props: NewTaskFieldsProps): ReactElement {
       <a
         className="icon-button picks-end"
         href={Routes.hashOf({ kind: "help" })}
-        aria-label="More Ways to Type"
-        title="More Ways to Type"
+        aria-label="Typing Shortcuts"
+        title="Typing Shortcuts"
         onClick={onFollow}
       >
         <Icon name="help" />

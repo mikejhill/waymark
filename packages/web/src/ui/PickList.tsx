@@ -136,7 +136,7 @@ export function PickList(props: PickListProps): ReactElement {
         <p className="hint">{String(more)} more. Type to find them.</p>
       ) : null}
       {found.length === 0 && onEnter === undefined ? (
-        <p className="hint">Nothing has that name.</p>
+        <p className="hint">No matches.</p>
       ) : null}
     </div>
   );

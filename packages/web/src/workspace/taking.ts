@@ -75,7 +75,7 @@ export class Taking {
     const filter =
       ref.kind === "saved" ? this.#context.state.view.get(ref.id) : undefined;
     return filter === undefined
-      ? { ok: false, error: "Tasks cannot be put there." }
+      ? { ok: false, error: "Tasks cannot be moved there." }
       : this.#inFilter(tasks, filter);
   }
 
@@ -260,7 +260,7 @@ export class Taking {
   #inFilter(tasks: readonly Task[], filter: SavedView): BulkResult {
     const sought = this.#soughtBy(filter);
     if (sought === null) {
-      return { ok: false, error: `${filter.name} has a query to mend first.` };
+      return { ok: false, error: `${filter.name} has an error in its query. Fix that first.` };
     }
     let { state } = this.#context;
     const commands: Command[] = [];

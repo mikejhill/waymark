@@ -419,7 +419,7 @@ describe("shortcuts on a task", () => {
     expect(screen.said).toStrictEqual([
       "This project has no sections yet.",
       "This project is not shared with anyone.",
-      "Finish the line you are editing first.",
+      "Save or cancel what you are editing first.",
     ]);
   });
 

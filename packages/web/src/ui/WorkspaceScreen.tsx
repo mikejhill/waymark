@@ -269,7 +269,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     shortcuts: shell.listKeys,
     team: () => {
       const added = new TeamActions(controller.context()).addTeam("New Team");
-      if (controller.run(added, "Added a team; rename it above")) {
+      if (controller.run(added, "Added a team. Press its name to rename it.")) {
         AddedTeam.open(controller, added);
       }
     },

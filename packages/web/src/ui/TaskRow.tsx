@@ -472,7 +472,7 @@ function OpenPart(props: { readonly task: Task }): ReactElement {
       type="button"
       className="icon-button open-part"
       aria-label={`Open ${title}`}
-      title="Open its details. Key: O"
+      title="Open details. Key: O"
       onClick={() => {
         controller.openTask(id);
       }}

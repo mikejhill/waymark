@@ -112,7 +112,7 @@ export class ManagedRows {
     return to !== undefined;
   }
 
-  /** Delete what is selected, or the row itself when nothing is. */
+  /** Delete the selected items, or the row itself when nothing is. */
   static #removeAll({ place, chosen, actions }: RowKey): void {
     actions.change(chosen.length === 0 ? [place] : chosen, "delete");
   }

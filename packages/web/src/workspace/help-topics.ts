@@ -30,10 +30,10 @@ export class HelpTopics {
       id: "organizing",
       title: "Projects, Sections, and Labels",
       points: [
-        "A project holds tasks and can have sections. It can also hold other projects: choose Add a project inside under More, or Inside to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
+        "A project holds tasks and can have sections. It can also hold other projects: choose Add a sub-project under More, or set Parent to move one that is there already. A task that names no project goes to the project you are in, or to your Inbox.",
         "Labels cut across projects. Press one in Manage to see every task that has it.",
         "Manage has every project, filter, and label, one list at a time. Add, rename, and arrange them there, mark favorites with the star, or select several to favorite, archive, or delete them together. A box over each list puts it in the sidebar.",
-        "The library, in Manage, has finished and deleted tasks, history, and templates.",
+        "The library, in Manage, has completed tasks, the trash, history, and templates.",
         "The headings in the sidebar fold away what is under them.",
         "More, at the top of a project, is where to rename, favorite, archive, or delete it, add sections, and use templates and CSV files. An archived project keeps its tasks out of every other view, and takes no new ones.",
         "The arrow before a heading hides its tasks, and the one at the end of a task its sub-tasks, for you alone. The up and down arrow keys stop at headings as well as tasks. Left and Right hide and show what is under the one you are at, and the . key opens its menu.",
@@ -74,7 +74,7 @@ export class HelpTopics {
       title: "Sharing and Teams",
       points: [
         "The owner of this server invites people in Settings, under People.",
-        "Share, at the top of a project, lets someone edit, comment, or only look.",
+        "Share, at the top of a project, lets you invite people to edit, comment, or view.",
         "A team shares its projects, folders, labels, and views with everyone in it. To make one, press Search and choose New Team.",
       ],
     },
@@ -84,7 +84,7 @@ export class HelpTopics {
       points: [
         "Templates start a project from a list you use often. Their dates count from the first day you choose.",
         "History shows who did what and when, for everything or for one project or task.",
-        "Progress counts what you finish against goals, if you want it. It stays hidden until you turn it on: press Search and choose Progress.",
+        "Progress compares what you complete with daily and weekly goals. It is off until you turn it on: open Search and choose Progress.",
       ],
     },
     {

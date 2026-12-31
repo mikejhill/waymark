@@ -252,7 +252,7 @@ function ProjectItems(
       ) : null}
       {new Ordering(state).holdsProjects(project) ? (
         <InlineInput
-          label="Add a project inside"
+          label="Add a sub-project"
           className="menu-item"
           placeholder="Project name"
           onSubmit={(text) => {
@@ -283,10 +283,10 @@ function InsideSelect(props: {
   }
   return (
     <label className="menu-field">
-      <span>Inside</span>
+      <span>Parent</span>
       <select
         className="place"
-        title="The project this one is listed under"
+        title="The project this one is inside of"
         value={project.parentId ?? ""}
         onChange={(event) => {
           const parent = state.project.get(event.target.value);
@@ -296,12 +296,12 @@ function InsideSelect(props: {
               parent?.id ?? null,
             ),
             parent === undefined
-              ? `Moved ${project.name} out`
+              ? `Moved ${project.name} to the top level`
               : `Moved ${project.name} into ${parent.name}`,
           );
         }}
       >
-        <option value="">No project</option>
+        <option value="">None</option>
         {around.map(({ project: other, depth }) => (
           <option key={other.id} value={other.id}>
             {`${"\u2003".repeat(depth)}${other.name}`}

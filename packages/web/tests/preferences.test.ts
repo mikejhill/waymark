@@ -52,10 +52,10 @@ describe("Tallies", () => {
 describe("FieldTips", () => {
   it("say what a field is for, then its key or what to type", () => {
     expect(FieldTips.of("reminders")).toBe(
-      "When Waymark tells you about it. Key: R",
+      "When to remind you. Key: R",
     );
     expect(FieldTips.typingTip("reminders")).toBe(
-      "When Waymark tells you about it. Type: !30m or !fri 9am",
+      "When to remind you. Type: !30m or !fri 9am",
     );
     expect(FieldTips.typingExample("reminders")).toBe("!30m");
   });

@@ -122,7 +122,7 @@ export class OverdueActions {
     if (moving.length === 0) {
       return {
         ok: false,
-        error: `${left === 1 ? "Its deadline or repeat ends" : "Their deadlines or repeats end"} first. Use Review.`,
+        error: `${left === 1 ? "Its deadline or repeat ends" : "Their deadlines or repeats end"} first. Use One by One.`,
       };
     }
     const time = change.kind === "due" ? change.due.time : null;

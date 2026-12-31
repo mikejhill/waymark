@@ -59,8 +59,8 @@ export function LostNotice(props: {
     return null;
   }
   return (
-    <section className="lost" role="alert" aria-label="Changes Not Kept">
-      <h2>Changes Not Kept</h2>
+    <section className="lost" role="alert" aria-label="Changes Not Saved">
+      <h2>Changes Not Saved</h2>
       <ul>
         {lost.map((change) => (
           <li key={change.id}>

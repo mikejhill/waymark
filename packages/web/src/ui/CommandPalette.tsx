@@ -161,10 +161,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
         />
         <div className="found" role="group" aria-label="Results" ref={list}>
           {rows.length === 0 ? (
-            <p className="empty">Nothing here has that name.</p>
+            <p className="empty">No matches.</p>
           ) : null}
           {groups.map(({ title, rows: own }) => (
-            <section key={title ?? ""} aria-label={title ?? "Go On"}>
+            <section key={title ?? ""} aria-label={title ?? "More"}>
               {title === null ? null : <h2>{title}</h2>}
               <ul>
                 {own.map((row) => {

@@ -120,7 +120,7 @@ function QueryBar(props: {
           }
           initial={view.query}
           placeholder="today & @home"
-          tip="What this view finds. Press to change it."
+          tip="The filter behind this view. Press to edit it."
           onSubmit={change}
         />
       ) : (
@@ -315,8 +315,7 @@ function ProjectNotices(props: {
     <>
       {project === undefined || project.archivedAt === null ? null : (
         <p className="notice">
-          This project is archived. Its tasks show only here, and none can be
-          added until you unarchive it.
+          This project is archived. Its tasks show only here. Unarchive it to add more.
           {new People(state).mayEnd(project) ? (
             <button
               type="button"
@@ -339,8 +338,8 @@ function ProjectNotices(props: {
       {new People(state).mayEdit(projectId) ? null : (
         <p className="notice">
           {new People(state).mayComment(projectId)
-            ? "You can read and comment in this project, but not change its tasks."
-            : "You can read this project, but not change it."}
+            ? "You can comment in this project but not edit its tasks."
+            : "You can view this project but not edit it."}
         </p>
       )}
     </>
@@ -384,7 +383,7 @@ class ShownProject {
 }
 
 /** Said when text is begun while other text is waiting. */
-const UNFINISHED = "Finish or cancel the text below first.";
+const UNFINISHED = "Save or cancel the text below first.";
 
 /** How much a view lists. */
 function ViewCount(props: {

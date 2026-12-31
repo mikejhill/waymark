@@ -157,15 +157,15 @@ function Bounds({ rule, date, onChange }: CustomProps): ReactElement {
       <div className="picker-row">
         <span className="picker-name">Count</span>
         <select
-          aria-label="Count From"
+          aria-label="Repeat From"
           value={rule.basis}
           onChange={(event) => {
             const done = event.target.value === "completion";
             onChange({ ...rule, basis: done ? "completion" : "schedule" });
           }}
         >
-          <option value="schedule">From Its Date</option>
-          <option value="completion">From the Day It Is Done</option>
+          <option value="schedule">The Scheduled Date</option>
+          <option value="completion">The Day It Is Completed</option>
         </select>
       </div>
       <div className="picker-row">
@@ -288,7 +288,7 @@ export function RepeatField(props: RepeatFieldProps): ReactElement {
             if (RepeatRules.everFalls(next, date)) {
               save(next);
             } else {
-              controller.notify("It would end before it begins.");
+              controller.notify("The end date is before the first date.");
             }
           }}
         />

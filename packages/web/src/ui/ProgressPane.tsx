@@ -250,8 +250,7 @@ function Plan(props: { readonly setting: ProgressSetting }): ReactElement {
         />
       </div>
       <p className="hint">
-        Zero means no goal. A new goal counts from today; earlier days keep
-        theirs.
+        Enter 0 for no goal. A new goal applies from today.
       </p>
       <fieldset className="news-choices">
         <legend>Days Off</legend>
@@ -275,7 +274,7 @@ function Plan(props: { readonly setting: ProgressSetting }): ReactElement {
             </label>
           ))}
         </div>
-        <p className="hint">Missing the goal on a day off keeps the streak.</p>
+        <p className="hint">Missing the goal on a day off does not end your streak.</p>
       </fieldset>
       <div className="notification-actions">
         <button

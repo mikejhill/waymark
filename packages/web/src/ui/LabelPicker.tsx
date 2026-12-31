@@ -40,7 +40,7 @@ export function LabelPicker(props: {
   };
   return (
     <PickList
-      label="Find or Make a Label"
+      label="Find or Create a Label"
       items={names.map((name) => [name, `@${name}`])}
       chosen={props.chosen}
       searchable

@@ -77,7 +77,7 @@ The server has to be able to send [email](email.md), and to know its own address
 WAYMARK_PUBLIC_URL=https://waymark.example:8443
 ```
 
-**From the owner.** The owner of the server selects **Make Password Link** next to your name in
+**From the owner.** The owner of the server selects **Create Password Link** next to your name in
 Settings under People, and sends you the link. It works for a day, and you are told that it was made.
 
 **On the server itself.** This is for an owner who is locked out. Run the command where Waymark runs,

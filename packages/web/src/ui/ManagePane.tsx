@@ -395,7 +395,7 @@ function PartPane(props: {
     },
     rename: (place) => {
       if (place?.editable === false) {
-        controller.notify("You can read this, but not change it.");
+        controller.notify("You can view this but not edit it.");
         return;
       }
       if (place === null && renamed !== null) {
@@ -412,7 +412,7 @@ function PartPane(props: {
             place.id,
             step,
           ),
-          "Moved it",
+          "Moved",
           { silent: true },
         );
       }
@@ -491,7 +491,7 @@ function PartPane(props: {
       </div>
       {places.length === 0 ? (
         <p className="hint">
-          {text.trim() === "" ? "Nothing here yet." : "Nothing has that name."}
+          {text.trim() === "" ? "Nothing here yet." : "No matches."}
         </p>
       ) : null}
       {groups.map((group) => (

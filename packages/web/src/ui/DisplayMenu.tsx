@@ -131,7 +131,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Group By"
-            tip="What the headings between tasks stand for."
+            tip="Split the list under headings."
             value={options.grouping}
             // Without shared projects every task is the user's own.
             choices={GROUPINGS.filter(
@@ -146,7 +146,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Sort By"
-            tip="The order of the tasks under each heading."
+            tip="How tasks are ordered."
             value={options.sorting}
             choices={SORTINGS}
             onChange={(sorting) => {
@@ -155,7 +155,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
           />
           <Choice
             label="Direction"
-            tip="Which end of that order comes first."
+            tip="Ascending or descending."
             value={options.descending ? "descending" : "ascending"}
             choices={[
               ["ascending", "Ascending"],
@@ -166,7 +166,7 @@ export function DisplayMenu(props: DisplayMenuProps): ReactElement {
               save({ descending: direction === "descending" });
             }}
           />
-          <label className="toggle" title="Lists finished tasks, too.">
+          <label className="toggle" title="Show completed tasks in the list too.">
             <input
               type="checkbox"
               checked={options.showCompleted}

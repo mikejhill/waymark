@@ -37,7 +37,7 @@ function PersonRow(props: {
         (asking ? (
           <span className="person-confirm">
             <span className="hint">
-              This deletes their account and tasks for good.
+              This permanently deletes their account and tasks.
             </span>
             <button
               type="button"
@@ -64,7 +64,7 @@ function PersonRow(props: {
               <button
                 type="button"
                 className="quiet small"
-                aria-label={`Make Password Link for ${person.name}`}
+                aria-label={`Create Password Link for ${person.name}`}
                 disabled={busy}
                 onClick={() => {
                   // Each link ends the one before, so two at once could show the wrong one.
@@ -76,7 +76,7 @@ function PersonRow(props: {
                     });
                 }}
               >
-                Make Password Link
+                Create Password Link
               </button>
             )}
             {person.twoStep === true ? (
@@ -144,7 +144,7 @@ function Invite(props: {
           }, props.onError);
         }}
       >
-        Make Invite Link
+        Create Invite Link
       </button>
     </>
   );
@@ -216,7 +216,7 @@ export function PeopleSettings(): ReactElement {
           key={reset.token}
           label={`Password Link for ${reset.name}`}
           value={`${window.location.origin}/#/reset/${reset.token}`}
-          hint={`Send this link to ${reset.name} alone: whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`}
+          hint={`Send this link to ${reset.name} only. Whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`}
         />
       )}
       {AppAddress.inHomeAssistant ? (

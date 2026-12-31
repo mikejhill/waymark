@@ -20,7 +20,7 @@ export class MarkdownLists {
     );
   }
 
-  /** Go on with a list or quote on a new line, or end it from an item with nothing in it; null where Enter is only Enter. */
+  /** Continue a list or quote on a new line, or end it from an item with nothing in it; null where Enter is only Enter. */
   static next(selection: Selection): TextChange | null {
     const { text, start, end } = selection;
     const top = TextLines.startOf(text, start);

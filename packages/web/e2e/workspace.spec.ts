@@ -691,7 +691,7 @@ test("UX-49 what can be typed is shown by the line, and Help explains the rest",
   for (const sign of ["p1", "fri 9am", "{fri}", "!30m", "@label"]) {
     await expect(fields).toContainText(sign);
   }
-  await fields.getByRole("link", { name: "More Ways to Type" }).click();
+  await fields.getByRole("link", { name: "Typing Shortcuts" }).click();
   const help = page.getByRole("main", { name: "Help" });
   for (const part of ["Typing a Task", "Finding Tasks", "Keyboard Shortcuts"]) {
     await expect(help.getByRole("region", { name: part })).toBeVisible();
@@ -1548,13 +1548,13 @@ test("UX-28 another calendar app can read dated tasks through a secret link", as
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await Steps.synced(page);
   await page.getByText("Calendar Feed").click();
-  await page.getByRole("button", { name: "Make Link" }).click();
+  await page.getByRole("button", { name: "Create Link" }).click();
   const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
   expect(await (await request.get(link)).text()).toContain(
     "SUMMARY:Feed the cat",
   );
   await page.getByRole("button", { name: "Turn Off" }).click();
-  await expect(page.getByRole("button", { name: "Make Link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create Link" })).toBeVisible();
   expect((await request.get(link)).status()).toBe(404);
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await layout.selectOption("List");
@@ -1566,7 +1566,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
 }) => {
   await Accounts.signIn(page);
   const people = await Steps.openSettings(page, "People");
-  await people.getByRole("button", { name: "Make Invite Link" }).click();
+  await people.getByRole("button", { name: "Create Invite Link" }).click();
   const link = await people
     .getByRole("textbox", { name: "Invite Link" })
     .inputValue();
@@ -1638,7 +1638,7 @@ test("UX-30 a project can be shared with a role, and left again", async ({
   const ferry = guest.locator("li.task", { hasText: "Book the ferry" });
   await expect(ferry).toBeVisible();
   await expect(
-    guest.getByText("You can read this project, but not change it."),
+    guest.getByText("You can view this project but not edit it."),
   ).toBeVisible();
   await expect(guest.getByRole("textbox", { name: "Add Task" })).toHaveCount(0);
   await ferry.getByRole("checkbox").click();
@@ -2100,7 +2100,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   const form = page.getByRole("form", { name: "New Token" });
   await form.getByLabel("Name").fill("Rain gauge");
   await form.getByLabel("Access").selectOption("Read and Change");
-  await form.getByRole("button", { name: "Make Token" }).click();
+  await form.getByRole("button", { name: "Create Token" }).click();
   const secret = page.getByRole("textbox", { name: "New Token" });
   await expect(secret).toHaveValue(/^waymark_/);
   const headers = { authorization: `Bearer ${await secret.inputValue()}` };
@@ -2166,7 +2166,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   await Steps.openSettings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Webhook" });
   await form.getByLabel("Address").fill(address);
-  await form.getByRole("button", { name: "Make Webhook" }).click();
+  await form.getByRole("button", { name: "Create Webhook" }).click();
   await expect(page.getByLabel("Signing Secret")).toHaveValue(/^whsec_/);
 
   const list = page.getByRole("list", { name: "Webhooks" });
@@ -2203,7 +2203,7 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   await Steps.openSettings(page, "Integrations");
   const form = page.getByRole("form", { name: "New Address" });
   await form.getByLabel("Add Tasks To").selectOption("Quince Grove");
-  await form.getByRole("button", { name: "Make Address" }).click();
+  await form.getByRole("button", { name: "Create Address" }).click();
   const list = page.getByRole("list", { name: "Addresses" });
   await expect(list).toContainText("Adds to Quince Grove");
   const address = await list.getByRole("link").innerText();
@@ -2296,7 +2296,7 @@ test("UX-50 a refused change is shown until it is dismissed", async ({
     await route.continue({ postData: body });
   });
   await Steps.capture(page, "Paint the porch");
-  const notice = page.getByRole("alert", { name: "Changes Not Kept" });
+  const notice = page.getByRole("alert", { name: "Changes Not Saved" });
   await expect(notice).toContainText("Paint the porch");
   await expect(notice).toContainText("Not a real calendar date");
   await expect(
@@ -2396,7 +2396,7 @@ test("UX-59 every detail of a task has a control of its own", async ({
 
   await panel.getByRole("button", { name: "Add Label" }).click();
   await panel
-    .getByRole("textbox", { name: "Find or Make a Label" })
+    .getByRole("textbox", { name: "Find or Create a Label" })
     .fill("boats");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
@@ -2843,7 +2843,7 @@ test("UX-63 a list being written as text stays with its list", async ({
   await expect(area).toHaveValue("Pasted one\nPasted two");
   await Steps.pressMore(page, "Edit as text");
   await expect(
-    page.getByText("Finish or cancel the text below first."),
+    page.getByText("Save or cancel the text below first."),
   ).toBeVisible();
   await area.fill("Pasted one\nPasted two\nPasted three");
   await page.getByRole("button", { name: "Add 3 tasks" }).click();
@@ -4143,7 +4143,7 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
 }) => {
   await Accounts.signIn(page);
   await Steps.newProject(page, "Cellar");
-  await Steps.pressMore(page, "Add a project inside");
+  await Steps.pressMore(page, "Add a sub-project");
   await page.keyboard.type("Wine Rack");
   await page.keyboard.press("Enter");
   const projects = page.getByRole("navigation", { name: "Projects" });
@@ -4167,7 +4167,7 @@ test("UX-99 a project can be made inside another, moved into it, and out again",
 
   await projects.getByRole("link", { name: "Wine Rack" }).click();
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("combobox", { name: "Inside" }).selectOption("");
+  await page.getByRole("combobox", { name: "Parent" }).selectOption("");
   await expect.poll(async () => left("Wine Rack")).toBe(await left("Cellar"));
 });
 
@@ -4301,7 +4301,7 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await page.keyboard.press(".");
   await page
     .getByRole("group", { name: "Place" })
-    .getByText("Add a project inside")
+    .getByText("Add a sub-project")
     .click();
   await page.keyboard.type("Winch");
   await page.keyboard.press("Enter");
@@ -4593,7 +4593,7 @@ test("UX-107 a step that gives lasting access asks for the password in its place
   await expect(tokens.getByRole("alert")).toHaveCount(0);
   await expect(tokens.getByLabel("Name")).toHaveValue("Kitchen display");
 
-  await tokens.getByRole("button", { name: "Make Token" }).click();
+  await tokens.getByRole("button", { name: "Create Token" }).click();
   await ask.getByLabel("Password").fill("not the password");
   await page.keyboard.press("Enter");
   await expect(ask.getByRole("alert")).toContainText(
@@ -4689,7 +4689,7 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await guest.reload();
   await expect(twoStep).toContainText("9 recovery codes are left.");
   await twoStep
-    .getByRole("button", { name: "Make New Recovery Codes" })
+    .getByRole("button", { name: "Create New Recovery Codes" })
     .click();
   await expect(codes).toBeVisible();
   expect(await codes.inputValue()).not.toContain(second);
@@ -4748,7 +4748,7 @@ test("UX-111 someone who forgot their password sets a new one with a link from t
   const { context, guest } = await Accounts.invite(page, browser, "Dunnock");
   // Their mailbox is one that turns email into tasks, so that the test can read it.
   await Steps.openSettings(guest, "Integrations");
-  await guest.getByRole("button", { name: "Make Address" }).click();
+  await guest.getByRole("button", { name: "Create Address" }).click();
   const address = await guest
     .getByText(/^tasks\+\S+@example\.com$/)
     .first()
@@ -4816,7 +4816,7 @@ test("UX-112 the owner makes a link that lets someone set a new password", async
   await page.reload();
   const people = await Steps.openSettings(page, "People");
   await people
-    .getByRole("button", { name: "Make Password Link for Plover" })
+    .getByRole("button", { name: "Create Password Link for Plover" })
     .press("Enter");
   const link = await people
     .getByRole("textbox", { name: "Password Link for Plover" })
@@ -5174,7 +5174,7 @@ test("UX-118 the fields of a new task stay on one row, with examples set apart",
   await expect(example).toHaveCSS("font-style", "italic");
   expect(await rows()).toBe(1);
   // Everything is in the dialog, the way to Help too.
-  const help = fields.getByRole("link", { name: "More Ways to Type" });
+  const help = fields.getByRole("link", { name: "Typing Shortcuts" });
   expect((await Steps.across(help)).end).toBeLessThan(
     (await Steps.across(dialog)).end - 8,
   );
@@ -6630,8 +6630,8 @@ test("UX-140 a review asks about each task once", async ({ page }) => {
   await page.keyboard.press("Shift");
   await remove.hover();
   await page.mouse.up();
-  await review.getByRole("button", { name: "Leave" }).click();
-  await expect(review).toContainText("You have been through all of them.");
+  await review.getByRole("button", { name: "Keep as Is" }).click();
+  await expect(review).toContainText("That was the last one.");
   await expect(row("Stow the gear")).toHaveCount(1);
 
   await Late.open(page, "upcoming");
@@ -6804,7 +6804,7 @@ test("UX-142 what to focus on today stands first, by key, menu, or finger, and i
   const offer = page.getByRole("region", { name: "Suggested Focus" });
   await expect(offer).toContainText("Pay the fees");
   await expect(offer).toContainText("Book the crane");
-  await offer.getByRole("button", { name: "Use as Focus" }).click();
+  await offer.getByRole("button", { name: "Add to Focus" }).click();
   const focus = Late.group(page, "Focus").locator("li.task");
   await expect(focus).toHaveText([/Book the crane/, /Pay the fees/]);
   await expect(offer).toHaveCount(0);

@@ -131,8 +131,7 @@ function DateFormatChoice(props: {
         />
       ) : null}
       <p className="hint">
-        Typed dates follow it too: 3/4 is March 4, or 3 April with the day
-        first.
+        Dates you type are read the same way: 3/4 is March 4, or 3 April with the day first.
       </p>
     </>
   );
@@ -201,7 +200,7 @@ function HomeChoice(props: { readonly state: WorkspaceState }): ReactElement {
   }));
   return (
     <label className="field">
-      <span>Open To</span>
+      <span>Home View</span>
       <select
         value={home}
         onChange={(event) => {

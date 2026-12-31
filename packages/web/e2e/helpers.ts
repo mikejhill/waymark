@@ -298,7 +298,7 @@ export class Accounts {
     name: string,
   ): Promise<{ context: BrowserContext; guest: Page }> {
     const people = await Steps.openSettings(page, "People");
-    await people.getByRole("button", { name: "Make Invite Link" }).click();
+    await people.getByRole("button", { name: "Create Invite Link" }).click();
     const link = await people
       .getByRole("textbox", { name: "Invite Link" })
       .inputValue();
