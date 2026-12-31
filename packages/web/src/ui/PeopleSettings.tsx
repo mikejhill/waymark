@@ -51,7 +51,7 @@ function PersonRow(props: {
   const { confirmed, form } = useConfirmation();
   const { person } = props;
   const isWaiting = person.waiting === true;
-  const link = isWaiting ? "Make Invite Link" : "Make Password Link";
+  const link = isWaiting ? "Create Invite Link" : "Create Password Link";
   return (
     <li>
       <PersonName person={person} self={props.self} />
@@ -59,7 +59,7 @@ function PersonRow(props: {
         (asking ? (
           <span className="person-confirm">
             <span className="hint">
-              This deletes their account and tasks for good.
+              This permanently deletes their account and tasks.
             </span>
             <button
               type="button"
@@ -156,8 +156,8 @@ function LinkFor({ link }: { readonly link: PersonalLink }): ReactElement {
       value={`${window.location.origin}/#/${kind}/${token}`}
       hint={
         kind === "reset"
-          ? `Send this link to ${name} alone: whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`
-          : `Send this link to ${name} alone: whoever opens it gets their account. It works once, within 7 days, and is not shown again.`
+          ? `Send this link to ${name} only. Whoever opens it can set their password. It works once, within 24 hours, and is not shown again.`
+          : `Send this link to ${name} only. Whoever opens it gets their account. It works once, within 7 days, and is not shown again.`
       }
     />
   );
@@ -218,7 +218,7 @@ function Invite(props: {
           }, props.onError);
         }}
       >
-        Make Invite Link
+        Create Invite Link
       </button>
     </>
   );

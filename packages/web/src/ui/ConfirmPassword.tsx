@@ -55,7 +55,8 @@ function ConfirmPassword(props: Waiting): ReactElement {
       onSubmit={submit}
     >
       <p>
-        Enter your password to go on. You are not asked again for 15 minutes.
+        Enter your password to continue. You will not be asked again for 15
+        minutes.
       </p>
       <input hidden readOnly autoComplete="username" value={user.name} />
       <PasswordField

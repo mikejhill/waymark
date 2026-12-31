@@ -30,7 +30,7 @@ const EVENTS: ReadonlyMap<string, string> = new Map([
   ["passwordReset", "Password set with a link"],
   ["recoveryEmailSet", "Recovery email changed"],
   ["recoveryEmailRemoved", "Recovery email removed"],
-  ["codeWrong", "Right password, wrong code"],
+  ["codeWrong", "Correct password, wrong code"],
   ["recoveryUsed", "Signed in with a recovery code"],
   ["twoStepOn", "Two-step sign-in turned on"],
   ["twoStepOff", "Two-step sign-in turned off"],
@@ -320,8 +320,8 @@ function PasswordSecurity(): ReactElement {
         }
       >
         <p className="hint">
-          Where you are signed in. A device that is signed out also drops the
-          tasks it kept, the next time it reaches the server.
+          Where you are signed in. Signing out a device also removes its offline
+          copy of your tasks the next time it connects.
         </p>
         {devices.length < 2 ? null : (
           <EndButton

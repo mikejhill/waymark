@@ -19,6 +19,7 @@ import {
   SettingActions,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { DeleteItem } from "./DeleteItem.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { ListItems } from "./ListMenu.tsx";
 import { MoreChoices, type MoreProps } from "./more-choices.ts";
@@ -111,10 +112,14 @@ function FilterItems(
           close();
         }}
       />
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete filter"
+        name={filter.name}
+        id={id}
+        commands={() =>
+          new EntityActions(controller.context()).trash("view", id)
+        }
+        onDelete={() => {
           if (
             controller.run(
               new EntityActions(controller.context()).trash("view", id),
@@ -125,9 +130,7 @@ function FilterItems(
           }
           close();
         }}
-      >
-        Delete filter
-      </button>
+      />
     </div>
   );
 }
@@ -173,10 +176,12 @@ function LabelItems(
           close();
         }}
       />
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete label"
+        name={`@${label.name}`}
+        id={label.id}
+        commands={() => new LabelActions(controller.context()).delete(label)}
+        onDelete={() => {
           if (
             controller.run(
               new LabelActions(controller.context()).delete(label),
@@ -187,9 +192,7 @@ function LabelItems(
           }
           close();
         }}
-      >
-        Delete label
-      </button>
+      />
     </div>
   );
 }
@@ -252,7 +255,7 @@ function ProjectItems(
       ) : null}
       {new Ordering(state).holdsProjects(project) ? (
         <InlineInput
-          label="Add a project inside"
+          label="Add a sub-project"
           className="menu-item"
           placeholder="Project name"
           onSubmit={(text) => {
@@ -283,10 +286,10 @@ function InsideSelect(props: {
   }
   return (
     <label className="menu-field">
-      <span>Inside</span>
+      <span>Parent</span>
       <select
         className="place"
-        title="The project this one is listed under"
+        title="The project this one is inside of"
         value={project.parentId ?? ""}
         onChange={(event) => {
           const parent = state.project.get(event.target.value);
@@ -296,12 +299,12 @@ function InsideSelect(props: {
               parent?.id ?? null,
             ),
             parent === undefined
-              ? `Moved ${project.name} out`
+              ? `Moved ${project.name} to the top level`
               : `Moved ${project.name} into ${parent.name}`,
           );
         }}
       >
-        <option value="">No project</option>
+        <option value="">None</option>
         {around.map(({ project: other, depth }) => (
           <option key={other.id} value={other.id}>
             {`${"\u2003".repeat(depth)}${other.name}`}
@@ -340,10 +343,14 @@ function EndingItems(props: {
       >
         {project.archivedAt === null ? "Archive" : "Unarchive"}
       </button>
-      <button
-        type="button"
-        className="menu-item danger"
-        onClick={() => {
+      <DeleteItem
+        label="Delete project"
+        name={project.name}
+        id={project.id}
+        commands={() =>
+          new EntityActions(controller.context()).trash("project", project.id)
+        }
+        onDelete={() => {
           if (
             controller.run(
               new EntityActions(controller.context()).trash(
@@ -357,9 +364,7 @@ function EndingItems(props: {
           }
           close();
         }}
-      >
-        Delete project
-      </button>
+      />
     </div>
   );
 }

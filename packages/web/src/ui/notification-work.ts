@@ -32,7 +32,7 @@ export class NotificationWork {
     );
     if (until === null) {
       this.#controller.notify(
-        `"${phrase}" is not a time to come. Try 10m or 9am.`,
+        `"${phrase}" is not a time in the future. Try 10m or 9am.`,
       );
       return;
     }

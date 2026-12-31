@@ -142,7 +142,7 @@ test("UX-144 Waymark opens inside Home Assistant without a sign-in of its own", 
   await frame
     .getByRole("textbox", { name: "Address" })
     .fill("http://127.0.0.1:9/hook");
-  await frame.getByRole("button", { name: "Make Webhook" }).click();
+  await frame.getByRole("button", { name: "Create Webhook" }).click();
   await expect(
     frame.getByRole("list", { name: "Webhooks" }).getByRole("listitem"),
   ).toHaveCount(1);
@@ -406,7 +406,7 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
   await expect(frame.getByText("A token opens Waymark only")).toBeVisible();
   const form = frame.getByRole("form", { name: "New Token" });
   await form.getByLabel("Name").fill("Agent");
-  await form.getByRole("button", { name: "Make Token" }).click();
+  await form.getByRole("button", { name: "Create Token" }).click();
   const secret = frame.getByRole("textbox", { name: "New Token" });
   await expect(secret).toHaveValue(/^waymark_/);
   const token = await secret.inputValue();

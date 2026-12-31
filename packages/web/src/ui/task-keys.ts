@@ -213,7 +213,7 @@ export class TaskKeys {
     if (task !== undefined) {
       controller.run(
         new MoveActions(controller.context()).outdent(task),
-        "Lifted out a sub-task",
+        "Moved out of the parent task",
       );
     }
   }

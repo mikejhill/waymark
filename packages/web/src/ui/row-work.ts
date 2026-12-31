@@ -24,7 +24,7 @@ export class RowTyping {
     near: string | null,
   ): void {
     if (!new People(controller.context().state).mayEdit(task.projectId)) {
-      controller.notify("You can read this task, but not change it.");
+      controller.notify("You can view this task but not edit it.");
       return;
     }
     const group = RowTyping.#groupOf(task.id, near);

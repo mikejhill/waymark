@@ -115,7 +115,7 @@ export function AppearanceSettings(props: {
         ))}
       </fieldset>
       <p className="hint">
-        They always stay off on a device that is set to reduce motion.
+        Always off on devices that are set to reduce motion.
       </p>
     </>
   );

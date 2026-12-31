@@ -9,7 +9,7 @@ import { useController } from "./Controller.tsx";
 
 const EXPLANATIONS: Readonly<Record<PushState, string>> = {
   on: "Reminders reach this device even when Waymark is closed.",
-  off: "Get reminders on this device even when Waymark is closed. They travel encrypted through your browser maker's push service.",
+  off: "Get reminders on this device even when Waymark is closed. They are sent encrypted through your browser's push service.",
   blocked:
     "This browser blocks notifications from Waymark. Allow them in the browser's site settings first.",
   unsupported:

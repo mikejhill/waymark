@@ -56,7 +56,7 @@ function NewTokenForm(props: {
         <input
           value={name}
           maxLength={60}
-          placeholder="What will use it"
+          placeholder="What it is for"
           onChange={(event) => {
             setName(event.currentTarget.value);
           }}
@@ -88,7 +88,7 @@ function NewTokenForm(props: {
         </select>
       </label>
       <button type="submit" className="primary" disabled={busy}>
-        Make Token
+        Create Token
       </button>
     </form>
   );

@@ -226,10 +226,10 @@ describe("Reach", () => {
     const task = ws.task("Pack");
     expect(
       Reach.whyAbsent(ws.state, { ...task, parentId: "t" }, "project"),
-    ).toBe("A sub-task stays with its task.");
+    ).toBe("A sub-task is always in the same place as its parent task.");
     vi.spyOn(People.prototype, "mayEdit").mockReturnValue(false);
     expect(Reach.whyAbsent(new Workspace().state, task, "due")).toBe(
-      "You can read this task, but not change it.",
+      "You can view this task but not edit it.",
     );
   });
 });

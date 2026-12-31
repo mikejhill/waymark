@@ -2,11 +2,7 @@
 
 import { flushSync } from "react-dom";
 
-import {
-  EntityActions,
-  SectionActions,
-  ViewContents,
-} from "../workspace/index.ts";
+import { SectionActions, ViewContents } from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
 import { Headings } from "./headings.ts";
 import { Reach } from "./reach.ts";
@@ -14,16 +10,9 @@ import { Reach } from "./reach.ts";
 /** Renames, moves, and deletes a section with the keys; nothing where the reader may not change it. */
 export class SectionKeys {
   readonly #controller: Controller;
-  readonly #goOn: (id: string) => void;
 
-  /**
-   * Work on the sections of the workspace.
-   * @param controller - Runs the changes.
-   * @param goOn - Told before a section is gone, to give what comes after it the keys.
-   */
-  constructor(controller: Controller, goOn: (id: string) => void) {
+  constructor(controller: Controller) {
     this.#controller = controller;
-    this.#goOn = goOn;
   }
 
   /** Begin to rename a section. */
@@ -61,18 +50,12 @@ export class SectionKeys {
     Headings.land(id);
   }
 
-  /** Delete a section. */
+  /** Ask whether to delete a section, in its menu. */
   remove(id: string): void {
-    const name = this.#changeable(id);
-    if (name === null) {
+    if (this.#changeable(id) === null) {
       return;
     }
-    const commands = new EntityActions(this.#controller.context()).trash(
-      "section",
-      id,
-    );
-    this.#goOn(id);
-    this.#controller.run(commands, `Deleted ${name}`);
+    Reach.askToDelete(Headings.find(id));
   }
 
   /** The section's name, or null for one the reader may not change. */

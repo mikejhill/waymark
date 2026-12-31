@@ -31,7 +31,7 @@ export interface ViewActionsProps {
 /** The More button, absent when there is nothing under it. */
 function MoreMenu(props: ViewActionsProps): ReactElement | null {
   return MoreChoices.hasAny(props) ? (
-    <Menu label="More" title="More" name="more">
+    <Menu label="More" title="More" name="more" sign="dots">
       {(close) => <MoreItems {...props} close={close} />}
     </Menu>
   ) : null;

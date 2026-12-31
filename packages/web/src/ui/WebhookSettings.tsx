@@ -115,7 +115,7 @@ function NewWebhook(props: {
         ))}
       </fieldset>
       <button type="submit" className="primary" disabled={busy}>
-        Make Webhook
+        Create Webhook
       </button>
     </form>
   );
@@ -194,8 +194,7 @@ export function WebhookSettings(): ReactElement {
   return (
     <IntegrationSection title="Webhooks" error={error} list={list}>
       <p className="hint">
-        A webhook tells another program what happens, as it happens, by posting
-        a message to its address.
+        A webhook sends a message to another program whenever something changes.
       </p>
       <NewWebhook onCreate={create} />
       {form}

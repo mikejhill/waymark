@@ -60,7 +60,7 @@ export function usePlaceDrops(): PlaceDrops {
         other.id,
         after,
       ),
-      "Moved it",
+      "Moved",
       { silent: true },
     );
   };
@@ -180,7 +180,7 @@ export function usePlaceDrops(): PlaceDrops {
           item.id,
           step,
         ),
-        "Moved it",
+        "Moved",
         { silent: true },
       );
     },

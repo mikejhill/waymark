@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.21.0](https://github.com/mikejhill/waymark/compare/v1.20.0...v1.21.0) (2026-12-31)
+
+
+### Features
+
+* add people and give them tasks before they join ([#138](https://github.com/mikejhill/waymark/issues/138)) ([9d27cc9](https://github.com/mikejhill/waymark/commit/9d27cc9766d370b960a0edbdc2d1519cb78546c1))
+* **web:** calmer keys, wrapping lines, and unfinished tasks that wait ([#136](https://github.com/mikejhill/waymark/issues/136)) ([d132580](https://github.com/mikejhill/waymark/commit/d1325806b6f2d75beca25fba21ae75f7b57f6040))
+
+
+### Bug Fixes
+
+* give the API in Home Assistant port 29296 ([#141](https://github.com/mikejhill/waymark/issues/141)) ([e19c3f1](https://github.com/mikejhill/waymark/commit/e19c3f1ca9c81fd12ee14f8914666eb041dc3ed0))
+
+
+### Documentation
+
+* say that wrong API tokens do not have to wait ([#143](https://github.com/mikejhill/waymark/issues/143)) ([b4b4601](https://github.com/mikejhill/waymark/commit/b4b46015bdf2e864b95b6a3c2ef65151d015d099))
+
 ## [1.20.0](https://github.com/mikejhill/waymark/compare/v1.19.0...v1.20.0) (2026-12-31)
 
 
