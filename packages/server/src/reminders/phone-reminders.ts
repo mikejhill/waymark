@@ -70,6 +70,11 @@ export class PhoneReminders {
   /** What nobody read for longer than this is left to the list in Waymark. */
   static readonly #waitingMs = 24 * PhoneReminders.#msPerHour;
 
+  /** How many snoozes to remember; far more than wait on phones for a connection. */
+  static readonly #remembered = 1_000;
+
+  /** The snoozes that were done, oldest first. One whose reply got lost is sent again. */
+  readonly #done = new Set<string>();
   readonly #workspace: WorkspaceService;
   readonly #reminders: ReminderService;
   readonly #clock: Clock;
@@ -112,6 +117,11 @@ export class PhoneReminders {
    */
   answer(userId: string, id: string, answer: Answer): void {
     this.#reminders.checkFor(userId, this.#clock.now().getTime());
+    const mark = PhoneReminders.#markOf(answer);
+    const key = mark === null ? null : JSON.stringify([userId, id, mark]);
+    if (key !== null && this.#done.has(key)) {
+      return;
+    }
     try {
       this.#workspace.act(userId, (state) => {
         const notification = state.notification.get(id);
@@ -126,6 +136,31 @@ export class PhoneReminders {
         ? new HttpError(400, "badRequest", error.message)
         : error;
     }
+    if (key !== null) {
+      this.#remember(key);
+    }
+  }
+
+  /** Remember a snooze, and forget the oldest when there are many. */
+  #remember(key: string): void {
+    this.#done.add(key);
+    const [oldest] = this.#done;
+    if (this.#done.size > PhoneReminders.#remembered && oldest !== undefined) {
+      this.#done.delete(oldest);
+    }
+  }
+
+  /** What tells a snooze from every other of the same notification; null when nothing does. */
+  static #markOf(answer: Answer): string | null {
+    if (answer.action !== "snooze") {
+      return null;
+    }
+    if ("until" in answer) {
+      return answer.until.toISOString();
+    }
+    return answer.at === null
+      ? null
+      : `${answer.at.toISOString()} ${answer.phrase}`;
   }
 
   /** The changes an answer asks for. */

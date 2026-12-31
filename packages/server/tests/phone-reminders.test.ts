@@ -317,16 +317,41 @@ describe("what a phone sets alarms for", () => {
     expect((await phone.list()).waiting).toStrictEqual([]);
   });
 
+  it.each([
+    ["words", { phrase: "2h", at: "2026-12-17T14:00:00.000Z" }],
+    ["a time", { until: "2026-12-17T16:00:00.000Z" }],
+  ])(
+    "does not let a snooze in %s that is sent again undo a newer one",
+    async (_, first) => {
+      const phone = await Phone.open();
+      phone.add("Call mom today at 9am");
+      phone.wait(5 * HOUR);
+      const { id } = await phone.waiting();
+      const answer = { action: "snooze", ...first };
+      await phone.answer(id, answer);
+      await phone.answer(id, { action: "snooze", phrase: "5h" });
+      phone.wait(10 * MINUTE);
+      expect(await phone.answer(id, answer)).toBe(200);
+      expect((await phone.list()).coming).toMatchObject([
+        { id, at: "2026-12-17T19:00:00.000Z" },
+      ]);
+    },
+  );
+
   it("does not let a phone's clock that is fast put a snooze off further", async () => {
     const phone = await Phone.open();
     phone.add("Call mom today at 9am");
     phone.wait(5 * HOUR);
     const { id } = await phone.waiting();
     const at = new Date(phone.h.clock.now().getTime() + HOUR).toISOString();
-    await phone.answer(id, { action: "snooze", phrase: "2h", at });
-    expect((await phone.list()).coming).toMatchObject([
-      { at: "2026-12-17T16:00:00.000Z" },
-    ]);
+    const answer = { action: "snooze", phrase: "2h", at };
+    await phone.answer(id, answer);
+    const coming = [{ at: "2026-12-17T16:00:00.000Z" }];
+    expect((await phone.list()).coming).toMatchObject(coming);
+    // Nor when it is sent again.
+    phone.wait(30 * MINUTE);
+    await phone.answer(id, answer);
+    expect((await phone.list()).coming).toMatchObject(coming);
   });
 
   it("leaves out what is a day old, and reminders of what is done", async () => {
