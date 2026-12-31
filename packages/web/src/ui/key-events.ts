@@ -71,13 +71,16 @@ export class KeyEvents {
     );
   }
 
-  /** Whether what has the focus takes a character, unlike a checkbox or a button. */
+  /** Whether what has the focus takes a character, unlike a checkbox, a button, or a list of choices. */
   static #isWriting(target: EventTarget | null): boolean {
     return (
       KeyEvents.#isTyping(target) &&
       !(
-        target instanceof HTMLInputElement &&
-        /^(?:button|checkbox|color|file|radio|range|submit)$/.test(target.type)
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLInputElement &&
+          /^(?:button|checkbox|color|file|radio|range|submit)$/.test(
+            target.type,
+          ))
       )
     );
   }

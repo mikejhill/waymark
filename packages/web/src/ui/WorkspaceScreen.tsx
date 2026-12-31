@@ -28,7 +28,7 @@ import type { DataActions } from "./DataSettings.tsx";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
-import { BulkBar } from "./LaterBulkBar.tsx";
+import { BulkBar, ShortcutsList } from "./LaterParts.tsx";
 import { LeavingContext, useLeaving } from "./Leaving.tsx";
 import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";
@@ -46,7 +46,6 @@ import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
 import { SheetDrags } from "./sheet-drags.ts";
 import type { ShellActions } from "./shortcut-actions.ts";
-import { ShortcutsList } from "./ShortcutsList.tsx";
 import { useShownTasks } from "./ShownTasks.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
@@ -83,6 +82,16 @@ class Keys {
   static areElsewhere(overlay: Overlay, work: RowWork | null): boolean {
     return overlay !== null || work?.kind === "field";
   }
+}
+
+/** Every key, over the page while they are asked for. */
+function KeysOver(props: {
+  readonly overlay: Overlay;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  return props.overlay === "keys" ? (
+    <ShortcutsList onClose={props.onClose} />
+  ) : null;
 }
 
 /** Open the chosen home view when the app starts without a view in the address. */
@@ -382,7 +391,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           onClose={closeOverlay}
         />
       ) : null}
-      <ShortcutsList open={overlay === "keys"} onClose={closeOverlay} />
+      <KeysOver overlay={overlay} onClose={closeOverlay} />
       {viewRef.kind === "notifications" ? null : (
         <ReminderAlert state={state} />
       )}

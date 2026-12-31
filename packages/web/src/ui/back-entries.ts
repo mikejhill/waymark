@@ -11,6 +11,8 @@ export class BackEntries {
   static readonly #open = new Map<number, () => void>();
   /** Whether the browser is still on its way back over an entry that is done with. */
   static #isReturning = false;
+  /** Whether that began with Back or Forward, so that the page still has to look where it is then. */
+  static #isTraveling = false;
   /** What waits until it is there. */
   static readonly #waiting: (() => void)[] = [];
 
@@ -34,7 +36,7 @@ export class BackEntries {
       // What closed it may go to another page or open a task, which has an entry of its own by then.
       setTimeout(() => {
         if (!BackEntries.#isReturning && BackEntries.#current() === opening) {
-          BackEntries.#return();
+          BackEntries.back();
         }
       });
     };
@@ -45,7 +47,7 @@ export class BackEntries {
    * would be the one that is left, and one made over it would leave a stop where nothing happens.
    */
   static whenBack(work: () => void): void {
-    if (BackEntries.#isReturning || BackEntries.#passOver()) {
+    if (BackEntries.#isAway()) {
       BackEntries.#waiting.push(work);
     } else {
       work();
@@ -59,6 +61,12 @@ export class BackEntries {
     }
   }
 
+  /** Go back over the current entry, as what it was made for was closed; nothing else is closed by it. */
+  static back(): void {
+    BackEntries.#isReturning = true;
+    window.history.back();
+  }
+
   /**
    * After Back or Forward: close what was open over the entry that is left, and pass over an entry
    * whose opening is long closed.
@@ -68,10 +76,14 @@ export class BackEntries {
     const at = BackEntries.#current();
     if (BackEntries.#isReturning) {
       BackEntries.#isReturning = false;
+      const isTraveling = BackEntries.#isTraveling;
+      // One of them can start another way back, which the rest then waits for.
       for (const work of BackEntries.#waiting.splice(0)) {
-        work();
+        BackEntries.whenBack(work);
       }
-      return BackEntries.#passOver();
+      const isOver = BackEntries.#isAway();
+      BackEntries.#isTraveling = isOver && isTraveling;
+      return isOver || !isTraveling;
     }
     const later = [...BackEntries.#open].filter(
       ([opening]) => at === null || opening > at,
@@ -80,7 +92,8 @@ export class BackEntries {
       BackEntries.#open.delete(opening);
       close();
     }
-    return BackEntries.#passOver() || later.length > 0;
+    BackEntries.#isTraveling = BackEntries.#passOver();
+    return BackEntries.#isTraveling || later.length > 0;
   }
 
   /**
@@ -89,7 +102,12 @@ export class BackEntries {
    * @returns Whether it was made for something that opened; if not, the page needs an entry of its own.
    */
   static leaveFor(hash: string): boolean {
-    if (BackEntries.#isReturning || BackEntries.#current() === null) {
+    if (
+      BackEntries.#isReturning ||
+      BackEntries.#current() === null ||
+      // To the page that is there already: closing what is over it is all there is to do.
+      hash === window.location.hash
+    ) {
       return false;
     }
     window.history.replaceState(null, "", hash);
@@ -110,20 +128,19 @@ export class BackEntries {
     );
   }
 
+  /** Whether the browser is on its way back, or has to go now. */
+  static #isAway(): boolean {
+    return BackEntries.#isReturning || BackEntries.#passOver();
+  }
+
   /** Go on back if the current entry is that of something closed; returns whether it is. */
   static #passOver(): boolean {
     const at = BackEntries.#current();
     const isDone = at !== null && !BackEntries.#open.has(at);
     if (isDone) {
-      BackEntries.#return();
+      BackEntries.back();
     }
     return isDone;
-  }
-
-  /** Go back over an entry that is done with; the browser says once it is there. */
-  static #return(): void {
-    BackEntries.#isReturning = true;
-    window.history.back();
   }
 
   /** The opening the current entry was made for; null for none. */

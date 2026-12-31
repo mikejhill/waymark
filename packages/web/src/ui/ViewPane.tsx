@@ -35,12 +35,12 @@ import {
   ListText,
   TaskTable,
   TrashedThings,
+  TeamFolders,
 } from "./LaterPanes.tsx";
 import { ListStops } from "./list-stops.ts";
 import { MarkedQuery } from "./MarkedQuery.tsx";
 import { OverdueBar, useOverdue, type Overdue } from "./OverdueTools.tsx";
 import { SubTaskInRow } from "./SubTaskLine.tsx";
-import { TeamFolders } from "./TeamActions.tsx";
 import { TextStarts } from "./text-starts.ts";
 import { ViewActions } from "./ViewActions.tsx";
 

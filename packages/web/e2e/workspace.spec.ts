@@ -2108,6 +2108,15 @@ test("UX-38 a token lets another program use the account until it is revoked", a
     page.getByText(/Read and Change · Made .*never used · Expires/),
   ).toBeVisible();
 
+  // Beside it is what to run where it is used: this address, and the certificate made here.
+  await expect(
+    page.getByRole("textbox", { name: "Set Up an Agent" }),
+  ).toHaveValue(
+    new RegExp(
+      `trust add 127.0.0.1:${String(Steps.port(0))} [\\dA-F:]{95}\\n.*/api/v1 auth login`,
+    ),
+  );
+
   // What a program adds shows up in the app, here as soon as the window is used again.
   const added = await request.post("/api/v1/tasks", {
     headers,
@@ -6739,7 +6748,7 @@ test("UX-143 Today says how much time its tasks take together", async ({
   await expect(page.locator(".planned-time")).toHaveText("2h 15m planned");
 });
 
-test("UX-149 a key changes one field beside its row, and one Escape is back in the list", async ({
+test("UX-155 a key changes one field beside its row, and one Escape is back in the list", async ({
   page,
 }) => {
   await Accounts.signIn(page);
@@ -6772,6 +6781,7 @@ test("UX-149 a key changes one field beside its row, and one Escape is back in t
   await expect(row).not.toContainText("@ebb");
   await page.keyboard.press("e");
   await expect(row).toHaveCount(1);
+  await expect(card.locator(".menu-card input").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 
@@ -6828,6 +6838,41 @@ test("UX-150 Back closes what is open first, and an unfinished task is pointed o
   await expect(notice).toHaveCount(0);
   await page.goBack();
   await expect(inList).toHaveValue("");
+});
+
+test("UX-150 an unfinished sub-task goes on in a new task when its own is gone, and so in every tab", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Paint Locker");
+  await Steps.capture(page, "Paint the hull");
+  const row = page.locator(".view li.task", { hasText: "Paint the hull" });
+  const panel = page.locator(".panel");
+  await row.locator(".task-body").click();
+  await panel.getByRole("button", { name: "Add a sub-task" }).click();
+  await page.keyboard.type("Buy red lead");
+  await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: "Close" }).first().click();
+  const notice = page.getByRole("region", { name: "Unfinished Task" });
+  await expect(notice).toContainText("Buy red lead");
+  await row.hover();
+  await page.keyboard.press("Delete");
+  await expect(row).toHaveCount(0);
+  await notice.getByRole("button", { name: "Continue" }).click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  const line = dialog.getByRole("textbox", { name: "New Task" });
+  await expect(line).toHaveValue("Buy red lead");
+
+  // Discarded in another tab, it is not left behind in this one when its line closes.
+  const other = await page.context().newPage();
+  await other.goto("/#/today");
+  const there = other.getByRole("region", { name: "Unfinished Task" });
+  await there.getByRole("button", { name: "Discard" }).click();
+  await expect(there).toHaveCount(0);
+  await other.close();
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
 });
 
 test("UX-151 a long line wraps while it is typed", async ({
@@ -6940,6 +6985,27 @@ test("UX-150 Back and Forward go from page to page, whatever was opened on the w
   await page.goBack();
   await expect(panel).toHaveCount(0);
   await expect(page).toHaveURL(/#\/today$/);
+
+  // One that stays open while a link is followed is still open after something else was over it.
+  await page.keyboard.press("/");
+  await page.keyboard.type("sluice");
+  await page.keyboard.press("Enter");
+  await expect(panel).toContainText("Oil the sluice gate");
+  await page
+    .getByRole("link", { name: "Upcoming", exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/#\/upcoming$/);
+  await page.keyboard.press("q");
+  const quickAdd = page.getByRole("dialog", { name: "New Task" });
+  await expect(quickAdd).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(quickAdd).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/upcoming$/);
+  await expect(panel).toContainText("Oil the sluice gate");
+  await panel.getByRole("button", { name: "Close" }).first().click();
+  await expect(panel).toHaveCount(0);
+  await page.goto("/#/today");
 
   // So does a page that was loaded again while something was open.
   await page.goto("/#/inbox");

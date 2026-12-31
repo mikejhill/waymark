@@ -27,12 +27,16 @@ export const FromTemplate = Later.lesser(
 export const HelpPane = Later.lesser((panes) => panes.HelpPane);
 export const HistoryPane = Later.lesser((panes) => panes.HistoryPane);
 export const ManagePane = Later.lesser((panes) => panes.ManagePane);
-export const ListItems = Later.lesser((panes) => panes.ListItems, Later.layout);
 export const ListText = Later.lesser((panes) => panes.ListText, Later.layout);
 export const Markdown = Later.lesser((panes) => panes.Markdown, {
   waiting: Typed,
   missing: Typed,
 });
+/** Its menu has the focus itself until the items are there. */
+export const MoreItems = Later.lesser((panes) => panes.MoreItems, Later.layout);
+export const NotificationsPane = Later.lesser(
+  (panes) => panes.NotificationsPane,
+);
 export const ProgressPane = Later.lesser((panes) => panes.ProgressPane);
 export const RepeatField = Later.lesser(
   (panes) => panes.RepeatField,
@@ -41,6 +45,10 @@ export const RepeatField = Later.lesser(
 export const ResetScreen = Later.lesser((panes) => panes.ResetScreen);
 export const SettingsPane = Later.lesser((panes) => panes.SettingsPane);
 export const Sharing = Later.lesser((panes) => panes.Sharing, Later.layout);
+export const TeamFolders = Later.lesser(
+  (panes) => panes.TeamFolders,
+  Later.layout,
+);
 export const TemplatesPane = Later.lesser((panes) => panes.TemplatesPane);
 export const TaskTable = Later.lesser((panes) => panes.TaskTable, Later.layout);
 export const TrashedThings = Later.lesser(

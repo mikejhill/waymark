@@ -101,12 +101,14 @@ export function useBackCloses(
         }
       });
     } else if (live.current !== null) {
-      const isCurrent = TaskEntries.current()?.opening === live.current;
+      const closed = live.current;
       live.current = null;
       // Closed some other way: the entry goes too, so that Back is not pressed twice.
-      if (isCurrent) {
-        window.history.back();
-      }
+      BackEntries.whenBack(() => {
+        if (TaskEntries.current()?.opening === closed) {
+          BackEntries.back();
+        }
+      });
     }
   }, [openId]);
   useEffect(() => {

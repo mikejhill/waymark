@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Icon } from "./Icons.tsx";
 import { LineText } from "./line-text.ts";
@@ -123,7 +124,13 @@ function Row(
               return;
             }
             const { value, caret } = LineText.of(event.target);
-            props.onText(value);
+            const isAsTyped = value === event.target.value;
+            flushSync(() => {
+              props.onText(value);
+            });
+            if (!isAsTyped) {
+              event.target.setSelectionRange(caret, caret);
+            }
             suggesting.offerAt(caret);
           }}
           onBlur={() => {

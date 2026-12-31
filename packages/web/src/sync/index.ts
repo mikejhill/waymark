@@ -30,6 +30,7 @@ export {
   type SyncApi,
   type UserMemory,
   type ApiToken,
+  type NewToken,
   type BackupReport,
   type ImportSummary,
   type TokenAccess,
