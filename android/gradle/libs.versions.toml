@@ -12,7 +12,7 @@ minSdk = "29"
 # Libraries
 activity = "1.13.1"
 # Comes with the activity library; named where a module uses it alone.
-core = "1.18.0"
+core = "1.20.0"
 okhttp = "5.5.1"
 serialization = "1.13.0"
 webkit = "1.18.0"
