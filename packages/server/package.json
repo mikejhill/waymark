@@ -1,6 +1,6 @@
 {
   "name": "@waymark/server",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "private": true,
   "description": "Waymark server: HTTP API, sign-in, SQLite storage, and the sync change log.",
   "type": "module",
@@ -18,11 +18,11 @@
     "test:load": "node --conditions=@waymark/source scripts/load-test.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "@waymark/core": "workspace:*",
     "@waymark/sync": "workspace:*",
-    "hono": "5.0.3",
-    "imapflow": "2.15.1",
+    "hono": "5.0.5",
+    "imapflow": "2.15.2",
     "mailparser": "3.15.16",
     "nodemailer": "11.4.1",
     "web-push": "4.0.0",

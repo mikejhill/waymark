@@ -1,6 +1,6 @@
 {
   "name": "@waymark/web",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "private": true,
   "description": "Waymark web app: local-first task views, the capture line, and the command bar.",
   "type": "module",
@@ -22,7 +22,7 @@
   "dependencies": {
     "@waymark/core": "workspace:*",
     "@waymark/sync": "workspace:*",
-    "marked": "18.4.2",
+    "marked": "18.4.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "uqr": "0.1.3"
