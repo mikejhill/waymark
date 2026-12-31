@@ -17,6 +17,7 @@ import { useController } from "./Controller.tsx";
 import { GroupLists } from "./group-lists.ts";
 import { useIsLeaving } from "./Leaving.tsx";
 import { ListStops } from "./list-stops.ts";
+import { GroupMark } from "./PlaceMarks.tsx";
 import { RowTitle } from "./RowTitle.tsx";
 import { useIsTitleTyped, useSubTaskIn } from "./RowWork.tsx";
 import { GroupFold, GroupName, useHeadingStop } from "./SectionHeading.tsx";
@@ -173,6 +174,7 @@ function GroupRow(props: {
       <tr className={`table-group${place}`} data-leg={group.key} {...stop}>
         <th scope="colgroup" colSpan={span}>
           <GroupFold group={group} title={title} />
+          <GroupMark group={group} state={state} />
           {group.projectId === undefined ? (
             title
           ) : (

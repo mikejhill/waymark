@@ -126,11 +126,13 @@ export class Arranger {
     this.#context = context;
   }
 
-  /** Every task a view shows, once each. */
+  /** Every task a view is about, once each. */
   static tasksOf(view: ResolvedView): Task[] {
     const seen = new Map<string, Task>();
-    for (const node of view.groups.flatMap((group) => group.nodes)) {
-      seen.set(node.task.id, node.task);
+    for (const { task, isExtra } of view.groups.flatMap(({ nodes }) => nodes)) {
+      if (isExtra !== true) {
+        seen.set(task.id, task);
+      }
     }
     return [...seen.values()];
   }
@@ -220,13 +222,20 @@ export class Arranger {
       });
     }
     return options.sorting === "default"
-      ? { ...view, groups }
+      ? { ...view, groups, order: Arranger.#orderIn(view, options.grouping) }
       : {
           ...view,
           groups,
           order: options.sorting,
           reversed: options.descending,
         };
+  }
+
+  /** The order a view has in a grouping: within a day the time comes first, except where what is urgent does. */
+  static #orderIn(view: ResolvedView, grouping: Grouping): SortMode {
+    return grouping === "date" && !["urgent", "day"].includes(view.order ?? "")
+      ? "smart"
+      : (view.order ?? "smart");
   }
 
   /** Whether nodes are a tree with sub-tasks under their task, and not a flat list of matches. */
@@ -271,11 +280,7 @@ export class Arranger {
   ): TaskGroup[] {
     const focus = view.groups.filter(({ drop }) => drop?.kind === "focus");
     const rest = view.groups.filter((group) => !focus.includes(group));
-    // Within a day the time comes first, except where the view puts what is urgent first.
-    const order =
-      grouping === "date" && !["urgent", "day"].includes(view.order ?? "")
-        ? "smart"
-        : (view.order ?? "smart");
+    const order = Arranger.#orderIn(view, grouping);
     const isFolded = view.groups.some(
       ({ key, foldedAtFirst }) => key === "overdue" && foldedAtFirst === true,
     );

@@ -21,7 +21,11 @@ interface Branch {
 /** What the groups of a view show. */
 export class GroupLists {
   /** What a group that is not of late tasks has for them; one object, so that it stays the same. */
-  static readonly nothingLate = { tools: null, review: null } as const;
+  static readonly nothingLate = {
+    tools: null,
+    review: null,
+    count: 0,
+  } as const;
   /** What each kind of view says when it is empty. */
   static readonly #empty: Readonly<Record<ViewRef["kind"], string>> = {
     builtin: "Nothing here yet.",

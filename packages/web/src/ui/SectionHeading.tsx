@@ -25,6 +25,7 @@ import { Headings } from "./headings.ts";
 import { FoldMark } from "./Icons.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { Menu } from "./Menu.tsx";
+import { GroupMark } from "./PlaceMarks.tsx";
 import { SectionDrags } from "./section-drags.ts";
 import { SectionItems } from "./SectionItems.tsx";
 
@@ -167,6 +168,7 @@ export function GroupHeading(props: {
   return (
     <Heading className="group-heading" {...stop}>
       <GroupFold group={group} title={title} />
+      <GroupMark group={group} state={state} />
       <GroupName group={group} title={title} state={state} />
       <span className="count">
         {String(group.count ?? Views.topCount(group))}

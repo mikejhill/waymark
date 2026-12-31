@@ -411,7 +411,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           marked={marked}
           state={state}
           onMarkAll={() => {
-            marks.set(visible.map((task) => task.id));
+            marks.set(shown.found().map((task) => task.id));
           }}
           onClear={clearMarks}
         />
