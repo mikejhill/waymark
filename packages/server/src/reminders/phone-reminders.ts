@@ -24,6 +24,7 @@ import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
 import { DueNotices } from "./due-notices.ts";
+import type { ReminderService } from "./reminder-service.ts";
 
 /** One notification, as a phone shows it. */
 export interface PhoneNotice {
@@ -65,15 +66,24 @@ export class PhoneReminders {
   static readonly #waitingMs = 24 * PhoneReminders.#msPerHour;
 
   readonly #workspace: WorkspaceService;
+  readonly #reminders: ReminderService;
   readonly #clock: Clock;
 
-  constructor(workspace: WorkspaceService, clock: Clock) {
+  constructor(
+    workspace: WorkspaceService,
+    reminders: ReminderService,
+    clock: Clock,
+  ) {
     this.#workspace = workspace;
+    this.#reminders = reminders;
     this.#clock = clock;
   }
 
   /** What a user's phone should notify of, now and in the hours to come. */
   list(userId: string, hours: number): PhoneNotices {
+    // A phone asks the moment its alarm goes off. What came due since the last check is no longer to
+    // come, and would be missing from the answer.
+    this.#reminders.checkFor(userId);
     const state = this.#workspace.state(userId);
     const now = this.#clock.now().getTime();
     const until = now + hours * PhoneReminders.#msPerHour;
@@ -96,6 +106,7 @@ export class PhoneReminders {
    * @throws HttpError when there is no such notification, or yet, or the time is not one to come.
    */
   answer(userId: string, id: string, answer: Answer): void {
+    this.#reminders.checkFor(userId);
     try {
       this.#workspace.act(userId, (state) => {
         const notification = state.notification.get(id);

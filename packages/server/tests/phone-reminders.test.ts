@@ -197,6 +197,16 @@ describe("what a phone sets alarms for", () => {
     );
   });
 
+  it("does not lose what came due since the last check", async () => {
+    const phone = await Phone.open();
+    phone.add("Call mom 9am !0m");
+    const { coming } = await phone.list();
+    phone.h.clock.advance(5 * HOUR);
+    const { waiting } = await phone.list();
+    expect(waiting).toHaveLength(1);
+    expect(waiting.map(({ id }) => id)).toStrictEqual(coming.map(({ id }) => id));
+  });
+
   it("has the daily plan of each day, with what is due then", async () => {
     const phone = await Phone.open();
     phone.set("dailyPlan", "08:00");
@@ -278,6 +288,16 @@ describe("answers from a phone", () => {
       due: { date: "2026-12-18" },
     });
     expect(phone.notes()[0]?.readAt).not.toBeNull();
+  });
+
+  it("can come before the server's next check", async () => {
+    const phone = await Phone.open();
+    const id = phone.add("Call mom 9am !0m");
+    const { coming } = await phone.list();
+    phone.h.clock.advance(5 * HOUR);
+    const answer = { action: "complete", completions: 0 };
+    expect(await phone.answer(coming[0]?.id ?? "", answer)).toBe(200);
+    expect(phone.task(id)?.completedAt).not.toBeNull();
   });
 
   it("does not reopen what was completed elsewhere", async () => {

@@ -125,7 +125,11 @@ export class Services {
       files: this.files,
       push: this.#push,
       mail: this.#mail,
-      phoneReminders: new PhoneReminders(this.workspace, this.#clock),
+      phoneReminders: new PhoneReminders(
+        this.workspace,
+        this.reminders,
+        this.#clock,
+      ),
       feed: new FeedService({
         store: this.store,
         workspace: this.workspace,

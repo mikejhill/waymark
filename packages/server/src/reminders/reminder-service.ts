@@ -73,6 +73,11 @@ export class ReminderService {
     return total;
   }
 
+  /** Notify one user of what came due since the last check, without waiting for the next one. */
+  checkFor(userId: string): void {
+    this.#checkUser(userId, this.#clock.now().getTime());
+  }
+
   /** Notify one user, and remember the time so a reminder is never looked at twice. */
   #checkUser(userId: string, now: number): number {
     const saved = this.#store.users.remindersCheckedAt(userId);

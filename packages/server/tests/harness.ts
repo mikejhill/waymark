@@ -310,7 +310,11 @@ export class Harness {
       files: this.files,
       push,
       mail,
-      phoneReminders: new PhoneReminders(this.workspace, this.clock),
+      phoneReminders: new PhoneReminders(
+        this.workspace,
+        this.reminders,
+        this.clock,
+      ),
       feed: new FeedService({
         store: this.store,
         workspace: this.workspace,
