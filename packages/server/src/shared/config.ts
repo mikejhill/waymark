@@ -36,6 +36,12 @@ export interface InboundSettings {
   readonly allowPlain: boolean;
 }
 
+/** A port of its own for the API, where the main one is not for other programs. */
+export interface ApiPortSettings {
+  readonly port: number;
+  readonly tls: TlsSettings;
+}
+
 /** Decoded server settings. */
 export interface ServerConfig {
   readonly dataDir: string;
@@ -51,6 +57,8 @@ export interface ServerConfig {
   readonly behindProxy: boolean;
   /** Set when Home Assistant signs people in: the only address requests may come from. */
   readonly homeAssistantProxy: string | null;
+  /** Where to serve the API alone, over HTTPS, or null when it is only where the rest is. */
+  readonly api: ApiPortSettings | null;
   /** Where people reach this server, or null: used in links and as the contact for push services. */
   readonly publicUrl: string | null;
   /** The mail server for reminders, or null to send no email. */
@@ -85,13 +93,15 @@ export class ConfigReader {
     const dataDir = path.resolve(cwd, env["WAYMARK_DATA_DIR"] ?? "data");
     const backupDir = env["WAYMARK_BACKUP_DIR"] ?? "";
     const tls = ConfigReader.#readTls(env, cwd, dataDir);
+    const port = ConfigReader.#readPort(
+      "WAYMARK_PORT",
+      env["WAYMARK_PORT"],
+      tls === null ? ConfigReader.#plainPort : ConfigReader.#httpsPort,
+    );
     return {
       dataDir,
       host: env["WAYMARK_HOST"] ?? "0.0.0.0",
-      port: ConfigReader.#readPort(
-        env["WAYMARK_PORT"],
-        tls === null ? ConfigReader.#plainPort : ConfigReader.#httpsPort,
-      ),
+      port,
       webDir:
         webDir === undefined || webDir === ""
           ? null
@@ -113,6 +123,7 @@ export class ConfigReader {
         env["WAYMARK_HOME_ASSISTANT"],
         tls,
       ),
+      api: ConfigReader.#readApi(env, dataDir, { port, tls }),
       publicUrl: ConfigReader.#readUrl(
         "WAYMARK_PUBLIC_URL",
         env["WAYMARK_PUBLIC_URL"],
@@ -158,6 +169,42 @@ export class ConfigReader {
     return value;
   }
 
+  /** Read the API's own port, which has a certificate that Waymark makes. */
+  static #readApi(
+    env: Readonly<Record<string, string | undefined>>,
+    dataDir: string,
+    main: Pick<ServerConfig, "port" | "tls">,
+  ): ApiPortSettings | null {
+    const value = env["WAYMARK_API_PORT"];
+    if (value === undefined || value === "") {
+      return null;
+    }
+    if (main.tls !== null) {
+      throw new ConfigError(
+        "WAYMARK_API_PORT is for a server with WAYMARK_PLAIN_HTTP; otherwise the API is at WAYMARK_PORT",
+      );
+    }
+    const port = ConfigReader.#readPort("WAYMARK_API_PORT", value, 0);
+    if (port === main.port) {
+      throw new ConfigError(
+        "WAYMARK_API_PORT must be another port than WAYMARK_PORT",
+      );
+    }
+    return { port, tls: ConfigReader.#madeTls(env, dataDir) };
+  }
+
+  /** A certificate that Waymark makes, for the names that were asked for. */
+  static #madeTls(
+    env: Readonly<Record<string, string | undefined>>,
+    dataDir: string,
+  ): TlsSettings {
+    return {
+      kind: "made",
+      dir: path.join(dataDir, "tls"),
+      names: ConfigReader.#readNames(env["WAYMARK_TLS_NAMES"]),
+    };
+  }
+
   /** Read a boolean variable. */
   static #readBoolean(
     name: string,
@@ -176,12 +223,16 @@ export class ConfigReader {
     throw new ConfigError(`${name} must be true or false, not "${value}"`);
   }
 
-  /** Read the TCP port, or take the usual one for the way Waymark is served. */
-  static #readPort(value: string | undefined, usual: number): number {
+  /** Read a TCP port, or take the usual one. */
+  static #readPort(
+    name: string,
+    value: string | undefined,
+    usual: number,
+  ): number {
     const port = value === undefined || value === "" ? usual : Number(value);
     if (!Number.isInteger(port) || port < 1 || port > 65_535) {
       throw new ConfigError(
-        `WAYMARK_PORT must be a port number, not "${value ?? ""}"`,
+        `${name} must be a port number, not "${value ?? ""}"`,
       );
     }
     return port;
@@ -261,11 +312,7 @@ export class ConfigReader {
       return null;
     }
     return cert === ""
-      ? {
-          kind: "made",
-          dir: path.join(dataDir, "tls"),
-          names: ConfigReader.#readNames(env["WAYMARK_TLS_NAMES"]),
-        }
+      ? ConfigReader.#madeTls(env, dataDir)
       : {
           kind: "files",
           cert: path.resolve(cwd, cert),

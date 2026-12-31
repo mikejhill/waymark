@@ -12,6 +12,8 @@ export interface TokenRoutesDependencies {
   readonly app: App;
   readonly tokens: TokenService;
   readonly auth: AuthService;
+  /** What a program compares the certificate with, or null when the device already trusts it. */
+  readonly fingerprint: () => string | null;
 }
 
 /** The routes for the tokens of the API. */
@@ -19,11 +21,13 @@ export class TokenRoutes {
   readonly #app: App;
   readonly #tokens: TokenService;
   readonly #auth: AuthService;
+  readonly #fingerprint: () => string | null;
 
-  constructor({ app, tokens, auth }: TokenRoutesDependencies) {
+  constructor({ app, tokens, auth, fingerprint }: TokenRoutesDependencies) {
     this.#app = app;
     this.#tokens = tokens;
     this.#auth = auth;
+    this.#fingerprint = fingerprint;
   }
 
   /** Add the routes that manage the tokens other programs use. */
@@ -42,7 +46,7 @@ export class TokenRoutes {
           TokenRoutes.#daysField(body),
         ),
       );
-      return context.json({ secret });
+      return context.json({ secret, fingerprint: this.#fingerprint() });
     });
 
     this.#app.post(`${TOKENS_PATH}/revoke`, async (context) => {

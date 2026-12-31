@@ -20,6 +20,7 @@ import type { ServerConfig } from "../shared/config.ts";
 import type { Logger } from "../shared/logger.ts";
 import { SharingService } from "../sharing/index.ts";
 import { SqliteStore } from "../store/index.ts";
+import { TlsFiles } from "../tls/index.ts";
 import { TokenService } from "../tokens/index.ts";
 import { HttpWebhookSender, WebhookService } from "../webhooks/index.ts";
 import { WorkspaceService } from "../workspace/index.ts";
@@ -51,6 +52,7 @@ export class Services {
   readonly #push: PushService;
   readonly #mail: MailService;
   readonly #api: ApiService;
+  readonly #tokens: TokenService;
 
   constructor({ config, clock, logger }: ServicesDependencies) {
     this.#config = config;
@@ -86,6 +88,7 @@ export class Services {
       workspace: this.workspace,
       clock,
     });
+    this.#tokens = new TokenService(this.store, clock);
     this.inbound = this.#makeInbound();
     this.workspace.transactions.onActivity((actorId, entries) => {
       this.webhooks.happened(actorId, entries);
@@ -107,7 +110,7 @@ export class Services {
       history,
       api: this.#api,
       inbound: this.inbound,
-      tokens: new TokenService(this.store, this.#clock),
+      tokens: this.#tokens,
       webhooks: this.webhooks,
       archive: new ArchiveService({
         store: this.store,
@@ -144,8 +147,27 @@ export class Services {
       // Not with a certificate of its own making, which would bind every other site on the same host
       // to HTTPS; and behind a proxy, that is for the proxy to say.
       strictTransport: this.#config.tls?.kind === "files",
+      apiFingerprint: () => this.#apiFingerprint(),
       version,
     });
+  }
+
+  /** The public API alone, for a port of its own. */
+  apiApp(version: string): App {
+    return WaymarkApp.createApi({
+      api: this.#api,
+      tokens: this.#tokens,
+      logger: this.#logger,
+      version,
+    });
+  }
+
+  /** The fingerprint of the certificate Waymark made for the API, or null when it made none. */
+  #apiFingerprint(): string | null {
+    const tls = this.#config.api?.tls ?? this.#config.tls;
+    return tls?.kind === "made"
+      ? TlsFiles.fingerprint(new TlsFiles(tls, this.#clock).load().cert)
+      : null;
   }
 
   /** Push notifications, with an address that push services can reach someone at. */
