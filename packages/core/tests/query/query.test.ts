@@ -14,6 +14,7 @@ import {
   type Task,
   type Due,
 } from "../../src/index.ts";
+import { TermParser } from "../../src/query/term-parser.ts";
 import { TODAY, Sample } from "../context.ts";
 
 /** Runs queries on the sample tasks. */
@@ -271,11 +272,14 @@ describe("terms with only a space between them", () => {
     ["p1 ! (p2 | p3) today", "p1 & ! (p2 | p3) & today"],
     ["p1 # Home", "p1 & # Home"],
     ["p1 !@ work today", "p1 & !@ work & today"],
-  ])("can have a not before them: %s", (query, same) => {
-    expect(termsIn(query)).toStrictEqual(termsIn(same));
+    ["@work # Home", "@work & # Home"],
+    ["#Home / Yard p1", "#Home & / Yard & p1"],
+  ])("can have a not or a sign by itself before them: %s", (query, same) => {
+    const names = { labels: ["work", "home"], projects: ["Home"] };
+    expect(termsIn(query, names)).toStrictEqual(termsIn(same, names));
   });
 
-  it.each(["p1 ", "@a ", "#Home ", "team: x ", "!p1 "])(
+  it.each(["p1 ", "@a ", "#Home ", "team: x ", "!p1 ", "# Home "])(
     "do not take long to read when a valid one is repeated: %s",
     (term) => {
       const names = {
@@ -289,6 +293,27 @@ describe("terms with only a space between them", () => {
       expect(performance.now() - start).toBeLessThan(300);
     },
   );
+
+  it("do not take long to read with many wildcards", () => {
+    const names = { projects: [`${"a".repeat(60)} x`] };
+    const start = performance.now();
+    expect(termsIn(`#${"*a".repeat(20)}* p1`, names)).toHaveLength(2);
+    expect(termsIn(`#${"*a".repeat(4_000)}`, names)).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
+  it.each([
+    ["#*a*b", "xaxb", true],
+    ["#*a*b", "xbxa", false],
+    ["#a*a", "a", false],
+    ["#a**a", "aa", true],
+    ["#*(x)*", "1 (X) 2", true],
+    ["#*ab*b*", "aab", false],
+    ["#*", "anything", true],
+  ])("match a name with wildcards: %s and %s", (written, name, isMatch) => {
+    const pattern = TermParser.namePattern(written.slice(1));
+    expect(pattern.test(name)).toBe(isMatch);
+  });
 
   it("do not take long to read, however many there are", () => {
     const words = "today milk ".repeat(90);

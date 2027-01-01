@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useState, type ReactElement } from "react";
 
 import { Places, Routes, Teams, type ViewRef } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { Icon, type IconName } from "./Icons.tsx";
+import { Icon } from "./Icons.tsx";
 import { Menu } from "./Menu.tsx";
 import {
   Favorites,
@@ -31,15 +31,10 @@ interface TabBarProps {
   readonly onMenu: () => void;
 }
 
-/** A page in the bar; pressed again on that page, it goes to the top of it. */
-function Tab(props: {
-  readonly id: "inbox" | "today";
-  readonly label: string;
-  readonly icon: IconName;
-  readonly bar: TabBarProps;
-}): ReactElement {
+/** Today; pressed again on that page, it goes to the top of it. */
+function TodayTab(props: { readonly bar: TabBarProps }): ReactElement {
   const { current, isOpen } = props.bar;
-  const to: ViewRef = { kind: "builtin", id: props.id };
+  const to: ViewRef = { kind: "builtin", id: "today" };
   const isHere = Routes.hashOf(current) === Routes.hashOf(to);
   return (
     <a
@@ -57,8 +52,8 @@ function Tab(props: {
         }
       }}
     >
-      <Icon name={props.icon} />
-      {props.label}
+      <Icon name="sun" />
+      Today
     </a>
   );
 }
@@ -92,10 +87,17 @@ function Recent(props: PlacesProps): ReactElement | null {
   );
 }
 
-/** Every project, filter, and label, one press away, also those that the menu leaves out. */
+/** The Inbox and every project, filter, and label, one press away, also those that the menu leaves out. */
 function Lists(props: PlacesProps): ReactElement {
   return (
     <>
+      <ul>
+        <NavLink
+          to={{ kind: "builtin", id: "inbox" }}
+          current={props.current}
+          label="Inbox"
+        />
+      </ul>
       <Recent {...props} />
       <Favorites {...props} />
       <Projects {...props} />
@@ -128,8 +130,7 @@ function Sheet(
 export function TabBar(props: TabBarProps): ReactElement {
   return (
     <nav className="tab-bar" aria-label="Quick Access">
-      <Tab id="inbox" label="Inbox" icon="inbox" bar={props} />
-      <Tab id="today" label="Today" icon="sun" bar={props} />
+      <TodayTab bar={props} />
       <Menu
         label="Projects"
         title="Projects and Filters"

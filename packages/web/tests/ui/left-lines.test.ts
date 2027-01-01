@@ -140,6 +140,39 @@ describe("Drafts of new tasks", () => {
     expect(here.leftBehind()).toBeNull();
   });
 
+  it.each([["told", "done"] as const, ["done", "told"] as const])(
+    "keep what another tab typed since when the line here is done with: %s, then %s",
+    (...order) => {
+      const key = NewTaskKeys.ofSubTask("t");
+      const here = new Drafts("me");
+      here.keep(key, LINE);
+      const hide = here.show(key);
+      const stop = here.follow();
+      new Drafts("me").keep(key, { ...LINE, text: "Dust the shelves" });
+      const steps = {
+        // The browser tells this tab sooner or later.
+        told: (): void => {
+          window.dispatchEvent(
+            new StorageEvent("storage", {
+              key: `waymark.unfinished/me/${key}`,
+            }),
+          );
+        },
+        done: (): void => {
+          here.keep(key, Drafts.nothing);
+        },
+      };
+      for (const step of order) {
+        steps[step]();
+      }
+      expect(here.of(key)).toBe(Drafts.nothing);
+      expect(KeptLines.at("me", key)?.text).toBe("Dust the shelves");
+      hide();
+      expect(here.of(key).text).toBe("Dust the shelves");
+      stop();
+    },
+  );
+
   it("go on where they were typed, or else in another line", () => {
     const drafts = new Drafts();
     const key = NewTaskKeys.ofSubTask("t");

@@ -186,9 +186,16 @@
   border-inline-start-color: var(--p3);
 }
 
+/* As in a list: gray where the keys are, and the accent for what is selected */
 .cal-task.selected {
-  outline: 2px solid var(--accent);
+  background: var(--here);
+  outline: 2px solid var(--ink-2);
   outline-offset: -2px;
+}
+
+.cal-task.marked {
+  background: var(--selected);
+  box-shadow: inset 4px 0 0 var(--accent);
 }
 
 .cal-task.done .cal-task-body {

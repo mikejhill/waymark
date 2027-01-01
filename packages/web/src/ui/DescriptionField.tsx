@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { MarkdownLists, PlainMarkdown } from "../workspace/index.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
+import { Icon } from "./Icons.tsx";
 import { Markdown } from "./LaterPanes.tsx";
 import { MarkdownBox } from "./MarkdownBox.tsx";
 import { SaveKey } from "./save-key.ts";
@@ -157,8 +158,14 @@ export function DescriptionField(props: DescriptionFieldProps): ReactElement {
         />
       </div>
       {editable ? (
-        <button type="button" className="quiet small edit" onClick={edit}>
-          Edit
+        <button
+          type="button"
+          className="icon-button edit"
+          aria-label="Edit"
+          title="Edit"
+          onClick={edit}
+        >
+          <Icon name="pencil" />
         </button>
       ) : null}
     </div>

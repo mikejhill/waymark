@@ -8,10 +8,9 @@ import { CardArrows } from "./card-arrows.ts";
 import { useController } from "./Controller.tsx";
 import { useDismiss } from "./Dismiss.tsx";
 import { FocusReturns } from "./focus-returns.ts";
-import { MoreItems } from "./LaterPanes.tsx";
+import { MoreItems, SectionItems } from "./LaterPanes.tsx";
 import { MenuTargets, type Opened, type Target } from "./menu-targets.ts";
 import { Phone } from "./phone.ts";
-import { SectionItems } from "./SectionItems.tsx";
 import { TaskMenu } from "./TaskMenu.tsx";
 
 /** What the menu is called. */

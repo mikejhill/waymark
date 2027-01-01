@@ -11,6 +11,7 @@ page's own line of buttons and its query took a third of the screen before the f
 ## Decision
 
 - **A bar at the bottom** holds what is used most: Inbox, Today, New Task in the middle, Search, and Menu.
+  ([Decision 0038](0038-lighter-text-and-clearer-lines.md) has the places it holds now.)
   The rest is in the menu, one press away. The bar makes room for the keyboard.
 - **Everything that opens comes up from the bottom**, over a dimmed page. Pulling it down, Back, and a
   press beside it all close it. That press does nothing else, as the page under it is covered.

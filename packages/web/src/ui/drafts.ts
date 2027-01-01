@@ -227,7 +227,13 @@ export class Drafts {
     if (JSON.stringify(line) === JSON.stringify(this.#lines.get(key))) {
       return;
     }
-    this.#elsewhere.delete(key);
+    // What was typed elsewhere since is not done with when this is.
+    const isNewer = Drafts.isEmpty(line) && this.#isNewerKept(key);
+    if (isNewer) {
+      this.#elsewhere.add(key);
+    } else {
+      this.#elsewhere.delete(key);
+    }
     // Out and in again: the one typed in last is the last.
     const wasThere = this.#lines.delete(key);
     if (!Drafts.isEmpty(line)) {
@@ -236,11 +242,28 @@ export class Drafts {
       return;
     }
     if (NewTaskKeys.placeOf(key) !== null) {
-      // After signing out, nothing of it stays on the device.
-      if (this.#userId !== null && KeptLines.times === this.#since) {
-        KeptLines.keep(this.#userId, key, Drafts.isEmpty(line) ? null : line);
+      if (!isNewer) {
+        this.#store(key, line);
       }
       this.#tell();
+    }
+  }
+
+  /** Whether another tab kept something else for a line, which this one may not have been told yet. */
+  #isNewerKept(key: string): boolean {
+    const kept = this.#userId === null ? null : KeptLines.at(this.#userId, key);
+    return (
+      kept !== null &&
+      JSON.stringify(kept) !==
+        JSON.stringify({ ...this.of(key), files: undefined })
+    );
+  }
+
+  /** Keep a line on this device, or forget it there when it is empty. */
+  #store(key: string, line: UnfinishedLine): void {
+    // After signing out, nothing of it stays on the device.
+    if (this.#userId !== null && KeptLines.times === this.#since) {
+      KeptLines.keep(this.#userId, key, Drafts.isEmpty(line) ? null : line);
     }
   }
 

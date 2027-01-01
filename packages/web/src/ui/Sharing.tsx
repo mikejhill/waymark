@@ -4,6 +4,7 @@ import type { Member, Role } from "@waymark/core";
 import { useCallback, useEffect, useState, type ReactElement } from "react";
 
 import type { Person } from "../sync/index.ts";
+import { ActionIcon } from "./ActionIcon.tsx";
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
@@ -76,14 +77,12 @@ function MemberRow(props: {
           value={member.role}
           onChange={props.onRole}
         />
-        <button
-          type="button"
-          className="quiet small"
-          aria-label={`Remove ${member.name}`}
-          onClick={props.onRemove}
-        >
-          Remove
-        </button>
+        <ActionIcon
+          icon="close"
+          label="Remove"
+          of={`Remove ${member.name}`}
+          onPress={props.onRemove}
+        />
       </span>
     </li>
   );

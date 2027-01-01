@@ -580,7 +580,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
     "#76b6f7",
   );
   await expect(icon).toHaveAttribute("href", /76b6f7/i);
-  await expect(page.locator("body")).toHaveCSS("color", "rgb(226, 228, 231)");
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(239, 241, 242)");
   await Steps.synced(page);
 
   await other.reload();
@@ -2715,6 +2715,8 @@ test("UX-61 keys on a calendar act on the task pressed last, or on none", async 
   page,
 }) => {
   await Accounts.signIn(page);
+  // Tall enough for both ends of a drag, as a page that scrolls under it ends the drag.
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await Steps.newProject(page, "Tide Table");
   await Steps.capture(page, "High water today 10am");
   await Steps.capture(page, "Low water");
@@ -3292,9 +3294,9 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
       .locator("main .task", { hasText: title })
       .last()
       .evaluate((row) => {
-        const { borderTopWidth, boxShadow, backgroundColor } =
-          getComputedStyle(row);
-        return [borderTopWidth, boxShadow, backgroundColor] as const;
+        const { borderTopWidth, backgroundColor } = getComputedStyle(row);
+        const { clipPath } = getComputedStyle(row, "::after");
+        return [borderTopWidth, clipPath, backgroundColor] as const;
       });
   expect((await look("Post two"))[0]).toBe("1px");
 
@@ -3306,9 +3308,10 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
       .locator(".task-body")
       .click({ modifiers: ["Control"] });
   }
-  const [, ring, tint] = await look("Post two");
-  const [, otherRing, otherTint] = await look("Post one");
-  expect(ring).not.toBe(otherRing);
+  const [, pointer, tint] = await look("Post two");
+  const [, otherPointer, otherTint] = await look("Post one");
+  expect(pointer).toContain("polygon");
+  expect(otherPointer).toBe("none");
   expect(tint).not.toBe(otherTint);
 
   // A menu opened with a key takes the keys after it, and the list of keys covers the bar.
@@ -7238,8 +7241,173 @@ test("UX-194 selecting with Shift draws no box around a task or its title", asyn
   await expect(last).toHaveClass(/selected/);
   await expect(last.locator(".task-body")).toHaveCSS("outline-style", "none");
   // A stripe at its start, and nothing at its other sides.
-  await expect(last).toHaveCSS("box-shadow", /4px 0px 0px 0px inset$/);
+  await expect(last).toHaveCSS("box-shadow", /3px 0px 0px 0px inset$/);
   await page.keyboard.press("Escape");
+});
+
+test("UX-195 the name of a page, its buttons, and the name of a section stay while the list scrolls", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Rigging Loft");
+  await Steps.pressMore(page, "Add section");
+  await page.keyboard.type("Shrouds");
+  await page.keyboard.press("Enter");
+  for (let at = 1; at <= 9; at++) {
+    await Steps.capture(page, `Turnbuckle ${String(at)} /Shrouds`);
+  }
+  // A name too long for its line is cut, so that it covers no more than is known.
+  await page.getByRole("button", { name: "Shrouds", exact: true }).click();
+  await page.keyboard.type("Shrouds, stays, and all that holds the mast up");
+  await page.keyboard.press("Enter");
+  const rows = page.locator(".view li.task");
+  await expect(rows).toHaveCount(9);
+  for (const size of [
+    { width: 1280, height: 300 },
+    { width: 390, height: 420 },
+  ]) {
+    await page.setViewportSize(size);
+    await Steps.light(rows.last());
+    await expect(rows.last()).toBeInViewport();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await expect(
+      page.getByRole("button", { name: "More", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    const heading = page.locator(".view .group-heading", {
+      hasText: "Shrouds",
+    });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    // What the keys go to on the way up is under them, not behind them.
+    for (let at = 7; at >= 0; at--) {
+      await page.keyboard.press("ArrowUp");
+      const row = rows.nth(at);
+      await expect(row).toHaveClass(/selected/);
+      await expect
+        .poll(async () => {
+          const [top, edge] = await Promise.all([
+            row.evaluate((one) => one.getBoundingClientRect().top),
+            heading.evaluate((one) => one.getBoundingClientRect().bottom),
+          ]);
+          return top - edge;
+        })
+        .toBeGreaterThanOrEqual(-1);
+    }
+  }
+  // The card of a menu is over the name of a section.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await Steps.light(rows.last());
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  const card = page.getByRole("group", { name: "More" });
+  await expect(card).toBeVisible();
+  const isOver = await card.evaluate((one) => {
+    const { left, top, width } = one.getBoundingClientRect();
+    return [20, 50, 80].every((down) =>
+      one.contains(document.elementFromPoint(left + width / 2, top + down)),
+    );
+  });
+  expect(isOver).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("UX-196 a task that is open leaves the list room in a narrow window", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Dinghy Park");
+  await Steps.capture(page, "Inflate the fenders");
+  const row = page.locator(".view li.task");
+  const sidebar = page.getByRole("link", { name: "Upcoming" });
+  await Steps.open(row);
+  for (const width of [1279, 1080, 1079, 900, 760]) {
+    await page.setViewportSize({ width, height: 720 });
+    const box = await row.boundingBox();
+    expect(box?.width, String(width)).toBeGreaterThan(330);
+  }
+  // The sidebar made room for it, and is back once the task is closed.
+  await expect(sidebar).toBeHidden();
+  // Only what is wrong with the connection is still said.
+  await page.context().setOffline(true);
+  await Steps.capture(page, "Coil the painter");
+  await expect(page.locator(".connection")).toBeInViewport({ ratio: 1 });
+  expect((await row.first().boundingBox())?.width).toBeGreaterThan(330);
+  await page.context().setOffline(false);
+  await expect(page.locator(".connection")).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sidebar).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test("UX-197 the task the keys are at does not look like one that is selected", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Nav Station");
+  for (const title of ["Fold the chart", "Sharpen the pencil"]) {
+    await Steps.capture(page, title);
+  }
+  const rows = page.locator(".view li.task");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await rows
+      .first()
+      .locator(".task-body")
+      .click({ modifiers: ["Control"] });
+    await Steps.light(rows.last());
+    await page.mouse.move(0, 0);
+    const looks = async (row: Locator): Promise<readonly string[]> =>
+      row.evaluate((one) => {
+        const { backgroundColor, boxShadow } = getComputedStyle(one);
+        return [
+          backgroundColor,
+          boxShadow === "none" ? "no stripe" : "stripe",
+          getComputedStyle(one, "::after").content === "none"
+            ? "no pointer"
+            : "pointer",
+        ];
+      });
+    const [marked, at] = [await looks(rows.first()), await looks(rows.last())];
+    expect(marked.slice(1)).toStrictEqual(["stripe", "no pointer"]);
+    expect(at.slice(1)).toStrictEqual(["no stripe", "pointer"]);
+    expect(marked[0]).not.toBe(at[0]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("UX-198 a comment says who and when on a line that stays whole, with icons to change it", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Log Room");
+  await Steps.capture(page, "Write up the crossing");
+  await Steps.open(page.locator(".view li.task"));
+  const box = page.getByRole("textbox", { name: "Add Comment" });
+  await box.fill("Left at dawn");
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  const comment = page.locator(".comment");
+  const edit = comment.getByRole("button", { name: "Edit" });
+  await expect(edit).toHaveAttribute("title", "Edit");
+  await edit.click();
+  await page
+    .getByRole("textbox", { name: "Edit Comment" })
+    .fill("Left before dawn");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(comment).toContainText("Edited");
+  for (const width of [1280, 800, 360]) {
+    await page.setViewportSize({ width, height: 720 });
+    const [who, time, pencil] = await Promise.all([
+      Sheets.boxOf(comment.locator(".comment-author")),
+      Sheets.boxOf(comment.locator("time")),
+      Sheets.boxOf(edit),
+    ]);
+    expect(time.height).toBeLessThan(24);
+    expect(Math.abs(who.y - time.y)).toBeLessThan(4);
+    expect(time.x + time.width).toBeLessThan(pencil.x);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await comment.getByRole("button", { name: "Delete" }).click();
+  await expect(comment).toHaveCount(0);
 });
 
 test("UX-151 a long line wraps while it is typed", async ({
@@ -7581,13 +7749,23 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   await Steps.blur(phone);
   const { height } = phone.viewportSize() ?? { height: 0 };
   const bar = phone.getByRole("navigation", { name: "Quick Access" });
-  await expect(bar.getByRole("link")).toHaveText(["Inbox", "Today"]);
-  await expect(bar.getByRole("button")).toHaveCount(4);
-  for (const each of await bar.locator("a, button").all()) {
+  const names = ["Today", "Projects", "", "Search", "Menu"];
+  await expect(bar.locator("a, button")).toHaveText(names);
+  const { width } = phone.viewportSize() ?? { width: 0 };
+  for (const [at, each] of (await bar.locator("a, button").all()).entries()) {
     const box = await Sheets.boxOf(each);
+    // Five even places, so that the one that adds is in the middle.
+    const middle = ((at + 0.5) * width) / names.length;
+    expect(Math.abs(box.x + box.width / 2 - middle)).toBeLessThan(1);
     expect(box.y).toBeGreaterThan(height - 64);
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
+
+  // The Inbox is first under Projects, one more press away.
+  await phone.goto("/#/today");
+  await bar.getByRole("button", { name: "Projects" }).tap();
+  await bar.getByRole("link", { name: "Inbox" }).tap();
+  await expect(phone).toHaveURL(/#\/inbox$/);
 
   // A card comes up from the bottom, as wide as the screen.
   const card = phone.getByRole("group", { name: "Display Options" });

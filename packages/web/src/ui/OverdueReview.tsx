@@ -11,6 +11,8 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import "./lesser-panes.css";
+
 import {
   BulkActions,
   OverdueActions,

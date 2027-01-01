@@ -59,6 +59,9 @@ export class TermParser {
     /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*\S/;
   static readonly #within = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
 
+  /** How many parts with a `*` between them a name is looked for by. */
+  static readonly #mostParts = 100;
+
   readonly #context: DateContext;
 
   constructor(context: DateContext) {
@@ -111,13 +114,25 @@ export class TermParser {
     }
   }
 
-  /** Turn a name with `*` wildcards (and optional quotes) into an anchored, case-insensitive pattern. */
+  /**
+   * Turn a name with `*` wildcards (and optional quotes) into an anchored, case-insensitive pattern.
+   * Each part is taken where it is found first and never looked for again, `(?=(…))\1`, so that
+   * many wildcards stay quick.
+   */
   static namePattern(raw: string): RegExp {
     const name = raw.trim().replace(/^"(.*)"$/, "$1");
-    const escaped = name
-      .split("*")
+    const parts = name.split(/\*+/);
+    if (parts.length > TermParser.#mostParts) {
+      // No name has as many; a pattern this long is more than can be made.
+      return /(?!)/;
+    }
+    const escaped = parts
       .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-      .join(".*");
+      .reduce((before, part, index, { length }) =>
+        index === length - 1
+          ? `${before}.*${part}`
+          : `${before}(?=(.*?${part}))\\${String(index)}`,
+      );
     return new RegExp(`^${escaped}$`, "i");
   }
 

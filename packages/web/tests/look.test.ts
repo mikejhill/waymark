@@ -13,27 +13,74 @@ import { Workspace } from "./workspace-fixtures.ts";
 
 /** Compares colors the way the accessibility guidelines do. */
 class Colors {
-  /** The priority paints, which no palette changes. */
+  /** The paints of priorities and dates, which no palette changes. */
   static readonly #priorities = [
-    ["#b63c23", "#f07a5a"],
-    ["#8a5c0c", "#e3b04b"],
-    ["#526b7b", "#8fa9b8"],
+    ["#ab361e", "#f07a5a"],
+    ["#785006", "#e3b04b"],
+    ["#465d6b", "#8fa9b8"],
+    ["#0b5a61", "#7ccbd2"],
   ] as const;
+  /** How strong the fill is behind a selected task, and behind the one of them that the keys are at. */
+  static readonly #selected = { cobalt: [12, 16, 28, 32], other: [12, 13] };
 
   /** Text and the surface it sits on, where contrast is below WCAG AA. */
-  static tooFaint({ colors }: Palette, side: 0 | 1): string[] {
+  static tooFaint(palette: Palette, side: 0 | 1): string[] {
+    const { colors } = palette;
     const of = (token: PaletteToken): string => colors[token][side];
     const inks = (["--ink", "--ink-2", "--ink-3", "--accent"] as const).map(of);
     const paints = [...inks, ...Colors.#priorities.map((paint) => paint[side])];
     const pairs = [
-      ...(["--paper", "--card", "--hover"] as const).flatMap((surface) =>
-        paints.map((ink) => [ink, of(surface)] as const),
-      ),
+      ...[
+        ...(["--paper", "--card", "--hover"] as const).map(of),
+        ...Colors.#rows(palette, side),
+      ].flatMap((surface) => paints.map((ink) => [ink, surface] as const)),
       [of("--accent-ink"), of("--accent")] as const,
     ];
     return pairs
       .filter(([ink, surface]) => Colors.#contrast(ink, surface) < 4.5)
       .map(([ink, surface]) => `${ink} on ${surface}`);
+  }
+
+  /** What a row stands on: where the keys are, where it is selected, and both. */
+  static #rows({ id, colors }: Palette, side: 0 | 1): readonly string[] {
+    const paper = colors["--paper"][side];
+    const isFirst = id === "cobalt";
+    const fill = isFirst
+      ? (["#2c46d8", "#3e5af0"] as const)[side]
+      : colors["--accent"][side];
+    const strong = isFirst
+      ? Colors.#selected.cobalt.slice(side * 2, side * 2 + 2)
+      : Colors.#selected.other;
+    return [
+      Colors.#mix(colors["--ink"][side], paper, 10),
+      ...strong.map((percent) => Colors.#mix(fill, paper, percent)),
+    ];
+  }
+
+  /** So many percent of a color in another. */
+  static #mix(color: string, ground: string, percent: number): string {
+    const parts = [1, 3, 5].map((at) => {
+      const [over = 0, under = 0] = [color, ground].map((hex) =>
+        Number.parseInt(hex.slice(at, at + 2), 16),
+      );
+      return Math.round(under + ((over - under) * percent) / 100)
+        .toString(16)
+        .padStart(2, "0");
+    });
+    return `#${parts.join("")}`;
+  }
+
+  /** How well lines are seen: those between tasks, and those around fields, on each surface. */
+  static lines({ colors }: Palette, side: 0 | 1): readonly [number, number] {
+    const of = (token: PaletteToken): string => colors[token][side];
+    return [
+      Colors.#contrast(of("--rule"), of("--paper")),
+      Math.min(
+        ...(["--paper", "--card", "--hover"] as const).map((surface) =>
+          Colors.#contrast(of("--edge"), of(surface)),
+        ),
+      ),
+    ];
   }
 
   /** Text of the sidebar that is below WCAG AA on it, where it is lightest. */
@@ -79,6 +126,24 @@ describe("palettes", () => {
   it.each(Palettes.all)("can be read in both themes: $name", (palette) => {
     expect(Colors.tooFaint(palette, 0)).toStrictEqual([]);
     expect(Colors.tooFaint(palette, 1)).toStrictEqual([]);
+  });
+
+  it.each(Palettes.all)("has lines that are seen: $name", (palette) => {
+    for (const side of [0, 1] as const) {
+      const [between, around] = Colors.lines(palette, side);
+      // Much more than the 1.2 of a line that is only guessed at, and less than a grid.
+      expect(between).toBeGreaterThanOrEqual(1.5);
+      expect(around).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("tints selected tasks as strongly as the tests of their text assume", () => {
+    expect(css.match(/var\(--fill\) \d+%, transparent/g)).toStrictEqual(
+      [12, 28, 16, 32, 12, 13].map(
+        (percent) => `var(--fill) ${String(percent)}%, transparent`,
+      ),
+    );
+    expect(css).toContain("--here: color-mix(in srgb, var(--ink) 10%");
   });
 
   it.each(Palettes.all)("can be read in the sidebar: $name", (palette) => {
