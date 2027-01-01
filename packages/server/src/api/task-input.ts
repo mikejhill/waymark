@@ -72,25 +72,34 @@ export class TaskInput {
     };
   }
 
-  /** Every label a task should have after a change, or undefined when its labels stay as they are. */
+  /**
+   * Every label a task should have after a change, or undefined when its labels stay as they are.
+   * Those it keeps stay as they are written, which in a shared project may be someone else's way.
+   * @param task the task before the change.
+   * @param input what was sent.
+   * @param named the labels that were sent to set or add, as they are written in the account.
+   */
   static labelsAfter(
     task: Task,
-    {
-      labels,
-      addLabels,
-      removeLabels,
-    }: Pick<
+    input: Pick<
       z.output<typeof ApiSchemas.taskChanges>,
       "labels" | "addLabels" | "removeLabels"
     >,
+    named: readonly string[],
   ): readonly string[] | undefined {
-    if (addLabels === undefined && removeLabels === undefined) {
-      return labels;
+    const { labels, addLabels, removeLabels } = input;
+    if (labels !== undefined) {
+      return named;
     }
+    if (addLabels === undefined && removeLabels === undefined) {
+      return undefined;
+    }
+    const has = new Set(task.labels.map((name) => name.toLowerCase()));
     const removed = new Set(removeLabels?.map((name) => name.toLowerCase()));
-    return [...task.labels, ...(addLabels ?? [])].filter(
-      (name) => !removed.has(name.toLowerCase()),
-    );
+    return [
+      ...task.labels,
+      ...named.filter((name) => !has.has(name.toLowerCase())),
+    ].filter((name) => !removed.has(name.toLowerCase()));
   }
 
   /** The command with its new task given to someone. */

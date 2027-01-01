@@ -8,14 +8,29 @@ import type { ApiSchemas } from "./schemas.ts";
 
 /** Shows things the way the API answers with them, with the names a program would otherwise look up. */
 export class ApiViews {
-  readonly #state: WorkspaceState;
-  /** How many comments each task has, counted when first asked for. */
-  #comments: ReadonlyMap<string, number> | undefined;
-  /** How many open tasks each project has, counted when first asked for. */
-  #openTasks: ReadonlyMap<string, number> | undefined;
+  /** How many comments each task has. A change makes a new map, so each map is counted once. */
+  static readonly #commentTallies = new WeakMap<
+    WorkspaceState["comment"],
+    ReadonlyMap<string, number>
+  >();
 
-  constructor(state: WorkspaceState) {
+  /** How many open tasks each project has, counted once for each map too. */
+  static readonly #openTallies = new WeakMap<
+    WorkspaceState["task"],
+    ReadonlyMap<string, number>
+  >();
+
+  readonly #state: WorkspaceState;
+  readonly #ownName: string | null;
+
+  /**
+   * Views of what one user can see.
+   * @param state what the user can see.
+   * @param ownName what the user is called, where the state does not say it because nothing is shared.
+   */
+  constructor(state: WorkspaceState, ownName: string | null = null) {
     this.#state = state;
+    this.#ownName = ownName;
   }
 
   /** A task as the API sends it. */
@@ -35,7 +50,7 @@ export class ApiViews {
       priority: task.priority,
       labels: [...task.labels],
       assigneeId: task.assigneeId ?? null,
-      assigneeName: this.#personNamed(task.assigneeId),
+      assigneeName: this.#personNamed(task.assigneeId, task.projectId),
       commentCount: this.#commentCount(task.id),
       due:
         task.due === null
@@ -94,7 +109,11 @@ export class ApiViews {
       taskId: comment.taskId,
       projectId: comment.projectId,
       authorId: comment.authorId ?? null,
-      authorName: this.#personNamed(comment.authorId),
+      authorName: this.#personNamed(
+        comment.authorId,
+        comment.projectId ??
+          this.#state.task.get(comment.taskId ?? "")?.projectId,
+      ),
       body: comment.body,
       attachments: comment.attachments.map(({ name, type, size }) => ({
         name,
@@ -106,35 +125,51 @@ export class ApiViews {
     };
   }
 
-  /** What a person is called, when they share something with the user. */
-  #personNamed(userId: string | null | undefined): string | null {
+  /** What a person in a project is called; null for someone who is not in it, as the app does not name them either. */
+  #personNamed(
+    userId: string | null | undefined,
+    projectId: string | undefined,
+  ): string | null {
+    if (userId === null || userId === undefined || projectId === undefined) {
+      return null;
+    }
     return (
-      [...this.#state.member.values()].find(
-        (member) => member.userId === userId,
-      )?.name ?? null
+      new Access(this.#state)
+        .membersOf(projectId)
+        .find((member) => member.userId === userId)?.name ??
+      (userId === this.#state.userId ? this.#ownName : null)
     );
   }
 
   /** How many comments a task has. */
   #commentCount(taskId: string): number {
-    this.#comments ??= ApiViews.#tally(
-      Lookup.live(this.#state.comment).flatMap((comment) =>
-        comment.taskId === null ? [] : [comment.taskId],
-      ),
-    );
-    return this.#comments.get(taskId) ?? 0;
+    const comments = this.#state.comment;
+    const counts =
+      ApiViews.#commentTallies.get(comments) ??
+      ApiViews.#tally(
+        Lookup.live(comments).flatMap((comment) =>
+          comment.taskId === null ? [] : [comment.taskId],
+        ),
+      );
+    ApiViews.#commentTallies.set(comments, counts);
+    return counts.get(taskId) ?? 0;
   }
 
-  /** How many open tasks a project has, without sub-tasks, whether it is archived or not. */
+  /** How many open tasks a project has, without sub-tasks; an archived one has none, as in a list of open tasks. */
   #openTaskCount(projectId: string): number {
-    this.#openTasks ??= ApiViews.#tally(
-      Lookup.live(this.#state.task).flatMap((task) =>
-        task.completedAt === null && task.parentId === null
-          ? [task.projectId]
-          : [],
-      ),
-    );
-    return this.#openTasks.get(projectId) ?? 0;
+    const { task, project } = this.#state;
+    let counts = ApiViews.#openTallies.get(task);
+    if (counts === undefined) {
+      counts = ApiViews.#tally(
+        Lookup.live(task).flatMap(({ completedAt, parentId, projectId: id }) =>
+          completedAt === null && parentId === null ? [id] : [],
+        ),
+      );
+      ApiViews.#openTallies.set(task, counts);
+    }
+    return project.get(projectId)?.archivedAt === null
+      ? (counts.get(projectId) ?? 0)
+      : 0;
   }
 
   /** How often each id occurs. */

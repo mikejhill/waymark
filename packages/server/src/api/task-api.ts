@@ -185,8 +185,10 @@ export class TaskApi {
       const { projectId, sectionId, parentId } = input;
       const { title, description, priority } = input;
       const { deadline, durationMinutes, assigneeId } = input;
-      const labels = TaskInput.labelsAfter(task, input);
-      const named = new LabelNames(context).ensure(labels ?? []);
+      const named = new LabelNames(context).ensure(
+        input.labels ?? input.addLabels ?? [],
+      );
+      const labels = TaskInput.labelsAfter(task, input, named.names);
       const changes = {
         ...TaskApi.#when(context, input.due),
         ...TaskInput.sent({
@@ -197,7 +199,7 @@ export class TaskApi {
           durationMinutes,
           assigneeId,
         }),
-        ...(labels === undefined ? {} : { labels: named.names }),
+        ...(labels === undefined ? {} : { labels }),
       };
       const spot = new TaskInput(context.state).spotFor(task, {
         projectId,

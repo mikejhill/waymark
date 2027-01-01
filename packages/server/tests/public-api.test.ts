@@ -8,9 +8,10 @@ import server from "../package.json" with { type: "json" };
 import { OpenApiWriter } from "../src/api/openapi.ts";
 import { API_PATH } from "../src/api/routes.ts";
 import { ApiSchemas } from "../src/api/schemas.ts";
+import { TaskInput } from "../src/api/task-input.ts";
 import { ApiViews } from "../src/api/views.ts";
 import { Harness } from "./harness.ts";
-import { Group } from "./sharing-fixtures.ts";
+import { Group, Made } from "./sharing-fixtures.ts";
 
 /** A value decoded from a response. */
 type Json = Record<string, unknown>;
@@ -323,6 +324,19 @@ describe("tasks", () => {
     ).toStrictEqual([400, "Send either labels, or addLabels and removeLabels"]);
   });
 
+  it("keep the labels of others as they wrote them when one is added", () => {
+    const task = Made.task("t1", "team", { labels: ["TRAVEL", "Urgent"] });
+    expect(
+      TaskInput.labelsAfter(task, { addLabels: ["travel", "bag"] }, [
+        "Travel",
+        "bag",
+      ]),
+    ).toStrictEqual(["TRAVEL", "Urgent", "bag"]);
+    expect(
+      TaskInput.labelsAfter(task, { removeLabels: ["other"] }, []),
+    ).toStrictEqual(["TRAVEL", "Urgent"]);
+  });
+
   it("say where they are and how many comments they have", async () => {
     const { api } = await Programs.connected();
     const project = Programs.idOf(
@@ -515,7 +529,10 @@ describe("projects, sections, labels, and comments", () => {
     const comment = Programs.idOf(
       await api.ok("POST", "/comments", { projectId: id, body: "Hello" }),
     );
-    await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" });
+    const { name } = await api.ok("GET", "/user");
+    expect(
+      await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" }),
+    ).toMatchObject({ authorName: name });
     expect(await api.names(`/comments?projectId=${id}`)).toStrictEqual([
       "Goodbye",
     ]);
@@ -552,6 +569,9 @@ describe("projects, sections, labels, and comments", () => {
     expect(await api.ok("GET", `/projects/${id}`)).toMatchObject({
       openTasks: 1,
     });
+    expect(
+      await api.ok("PATCH", `/projects/${id}`, { archived: true }),
+    ).toMatchObject({ openTasks: 0 });
   });
 
   it("name the people who share them", () => {
@@ -568,6 +588,26 @@ describe("projects, sections, labels, and comments", () => {
       id: "bo",
       name: "bo",
     });
+  });
+
+  it("do not name someone who left the project, whatever else is shared", () => {
+    const team = new Group();
+    team.share("bo");
+    team.put("bo", {
+      kind: "comment",
+      value: { ...Made.comment("c2", "t1"), authorId: "bo" },
+    });
+    const nameOfAuthor = (): string | null | undefined => {
+      const state = team.state("ana");
+      const comment = state.comment.get("c2");
+      assert.ok(comment !== undefined);
+      return new ApiViews(state).comment(comment).authorName;
+    };
+    expect(nameOfAuthor()).toBe("bo");
+    team.put("ana", { kind: "project", value: Made.project("other") });
+    team.h.sharing.add("ana", "other", "bo", "editor");
+    team.h.sharing.remove("ana", "team", "bo");
+    expect(nameOfAuthor()).toBeNull();
   });
 
   it("keep the Inbox", async () => {

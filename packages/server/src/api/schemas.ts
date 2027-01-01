@@ -22,7 +22,7 @@ export class ApiSchemas {
   static readonly #minutes = z.number().int().min(1).max(1440);
   static readonly #phrase = z.string().min(1).max(200).meta({
     description:
-      "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one without a start begins at the next day that fits, which may be today. Null clears it",
+      "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one begins at the next day that fits, which may be today, unless it says when. Null clears it",
   });
   static readonly taskOutput = z.object({
     id: ApiSchemas.#id,
@@ -59,7 +59,7 @@ export class ApiSchemas {
     durationMinutes: ApiSchemas.#minutes.nullable(),
     completedAt: ApiSchemas.#instant.nullable().meta({
       description:
-        "Null while it is open. Completing a repeating task moves `due` to its next date instead",
+        "Null while it is open. Completing a repeating task moves `due` to its next date instead, until it has no more",
     }),
     createdAt: ApiSchemas.#instant,
     updatedAt: ApiSchemas.#instant,
@@ -75,7 +75,8 @@ export class ApiSchemas {
     favorite: z.boolean(),
     archived: z.boolean(),
     openTasks: z.number().int().meta({
-      description: "How many open tasks it has, without their sub-tasks",
+      description:
+        "How many open tasks it has, without their sub-tasks; none once it is archived",
     }),
     members: z.array(z.object({ id: ApiSchemas.#id, name: z.string() })).meta({
       description:
@@ -104,7 +105,7 @@ export class ApiSchemas {
     projectId: ApiSchemas.#id.nullable(),
     authorId: ApiSchemas.#id.nullable(),
     authorName: z.string().nullable().meta({
-      description: "Null in a project that is not shared, where it is you",
+      description: "Null when that person no longer shares the project",
     }),
     body: z.string(),
     attachments: z.array(
@@ -182,10 +183,11 @@ export class ApiSchemas {
       ...ApiSchemas.#taskFields,
       addLabels: ApiSchemas.#labels.optional().meta({
         description:
-          "Labels to add to those it has, without @. A new name makes a new label",
+          "Labels to add to those it has, without @. A new name makes a new label. Not together with `labels`",
       }),
       removeLabels: ApiSchemas.#labels.optional().meta({
-        description: "Labels to take off, without @; the rest stay",
+        description:
+          "Labels to take off, without @; the rest stay. Not together with `labels`",
       }),
     })
     .refine(

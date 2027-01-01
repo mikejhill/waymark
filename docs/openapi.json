@@ -144,7 +144,7 @@
           },
           "completedAt": {
             "nullable": true,
-            "description": "Null while it is open. Completing a repeating task moves `due` to its next date instead",
+            "description": "Null while it is open. Completing a repeating task moves `due` to its next date instead, until it has no more",
             "type": "string",
             "format": "date-time"
           },
@@ -224,7 +224,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "How many open tasks it has, without their sub-tasks"
+            "description": "How many open tasks it has, without their sub-tasks; none once it is archived"
           },
           "members": {
             "type": "array",
@@ -367,7 +367,7 @@
           },
           "authorName": {
             "nullable": true,
-            "description": "Null in a project that is not shared, where it is you",
+            "description": "Null when that person no longer shares the project",
             "type": "string"
           },
           "body": {
@@ -675,7 +675,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one without a start begins at the next day that fits, which may be today. Null clears it"
+                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one begins at the next day that fits, which may be today, unless it says when. Null clears it"
                   },
                   "deadline": {
                     "description": "The last day it can be done, as `2027-03-01`",
@@ -845,7 +845,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one without a start begins at the next day that fits, which may be today. Null clears it"
+                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one begins at the next day that fits, which may be today, unless it says when. Null clears it"
                   },
                   "deadline": {
                     "description": "The last day it can be done, as `2027-03-01`",
@@ -888,7 +888,7 @@
                     "maxLength": 64
                   },
                   "addLabels": {
-                    "description": "Labels to add to those it has, without @. A new name makes a new label",
+                    "description": "Labels to add to those it has, without @. A new name makes a new label. Not together with `labels`",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -898,7 +898,7 @@
                     }
                   },
                   "removeLabels": {
-                    "description": "Labels to take off, without @; the rest stay",
+                    "description": "Labels to take off, without @; the rest stay. Not together with `labels`",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
