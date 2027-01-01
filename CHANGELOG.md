@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/mikejhill/waymark/compare/v1.27.0...v1.28.0) (2027-01-01)
+
+
+### Features
+
+* let API tokens open files attached to comments ([#167](https://github.com/mikejhill/waymark/issues/167)) ([0bf61e4](https://github.com/mikejhill/waymark/commit/0bf61e48d1a6b6fbcc9b3e91dd1b256f41c75617))
+
 ## [1.27.0](https://github.com/mikejhill/waymark/compare/v1.26.0...v1.27.0) (2027-01-01)
 
 
