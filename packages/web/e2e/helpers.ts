@@ -84,10 +84,18 @@ export class Steps {
 
   /** Answer yes to what is asked before a place is deleted. */
   static async confirmDelete(page: Page, name?: string): Promise<void> {
-    const question = page.getByRole("group", {
-      name: name === undefined ? /^Delete .*\?$/ : `Delete ${name}?`,
+    await Steps.confirm(page, "Delete", name);
+  }
+
+  /** Answer yes to the question before something that is hard to undo. */
+  static async confirm(page: Page, verb: string, name?: string): Promise<void> {
+    const question = page.getByRole("dialog", {
+      name:
+        name === undefined
+          ? new RegExp(String.raw`^${verb} .*\?$`)
+          : `${verb} ${name}?`,
     });
-    await question.getByRole("button", { name: "Delete", exact: true }).click();
+    await question.getByRole("button", { name: verb, exact: true }).click();
     await expect(question).toHaveCount(0);
   }
 

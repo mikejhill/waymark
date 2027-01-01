@@ -55,6 +55,7 @@ export class Rows {
       expiresAt: Rows.text(row, "expires_at"),
       lastSeenAt: Rows.text(row, "last_seen_at"),
       confirmedAt: Rows.text(row, "confirmed_at"),
+      firstAddress: Rows.text(row, "first_address"),
       address: Rows.text(row, "address"),
       device: Rows.text(row, "device"),
     };
@@ -65,7 +66,7 @@ export class Rows {
     return {
       id: Rows.text(row, "id"),
       name: Rows.text(row, "name"),
-      access: Rows.text(row, "access") === "write" ? "write" : "read",
+      scopes: Rows.text(row, "scopes").split(" "),
       createdAt: Rows.text(row, "created_at"),
       lastUsedAt: Rows.nullableText(row, "last_used_at"),
       expiresAt: Rows.nullableText(row, "expires_at"),

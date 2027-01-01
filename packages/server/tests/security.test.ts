@@ -378,11 +378,11 @@ describe("the Security page", () => {
     expect(JSON.stringify(devices)).not.toMatch(/hash|confirmed/i);
   });
 
-  it("follows a device that moves, every few minutes", async () => {
+  it.each([1, 10])("follows a device that moves after %d min", async (time) => {
     const h = Harness.open();
     const laptop = await h.signIn();
     const phone = Harness.cookieOf(await OwnDevices.signIn(h));
-    h.clock.advance(10 * OwnDevices.minute);
+    h.clock.advance(time * OwnDevices.minute);
     await h.send("GET", "/api/mail", undefined, {
       cookie: phone,
       headers: {
@@ -393,6 +393,8 @@ describe("the Security page", () => {
     const { devices } = await OwnDevices.report(h, laptop);
     expect(devices.find(({ current }) => !current)).toMatchObject({
       address: "192.0.2.44",
+      // Where it signed in is still known.
+      firstAddress: "198.51.100.7",
       lastSeenAt: h.clock.now().toISOString(),
     });
   });
@@ -556,7 +558,7 @@ describe("changing the password", () => {
     vi.spyOn(h.store.securityEvents, "insert").mockImplementation(() => {
       throw new Error("disk full");
     });
-    const body = { name: "Kitchen", access: "read" };
+    const body = { name: "Kitchen", scopes: ["tasks:read", "projects:read"] };
     expect((await h.send("POST", "/api/tokens", body, cookie)).status).toBe(
       500,
     );
@@ -613,7 +615,11 @@ describe("changing the password", () => {
 
 describe("steps that give lasting access", () => {
   it.each([
-    ["/api/tokens", { name: "Script", access: "read" }, "tokenMade"],
+    [
+      "/api/tokens",
+      { name: "Script", scopes: ["tasks:read", "projects:read"] },
+      "tokenMade",
+    ],
     ["/api/feed", {}, "feedMade"],
     [
       "/api/webhooks",
@@ -740,14 +746,28 @@ describe("notifications of a session that is over", () => {
 });
 
 describe("cleaning up", () => {
-  it("forgets sessions that are over and events after 90 days", async () => {
+  it("forgets sessions that are over, and no events but the oldest of very many", async () => {
     const h = Harness.open();
     await h.signIn();
     h.clock.advance(91 * 24 * 60 * OwnDevices.minute);
+    const userId = h.store.users.all()[0]?.id ?? "";
+    for (let count = 0; count < 1005; count++) {
+      h.store.securityEvents.insert(userId, {
+        at: h.clock.now().toISOString(),
+        event: "guessed",
+        address: String(count),
+        device: "",
+      });
+    }
     h.auth.cleanUp();
     const cookie = Harness.cookieOf(await OwnDevices.signIn(h));
-    const { devices, events } = await OwnDevices.report(h, cookie);
+    const { devices } = await OwnDevices.report(h, cookie);
     expect(devices).toHaveLength(1);
-    expect(events.map(({ event }) => event)).toStrictEqual(["signedIn"]);
+    const kept = h.store.securityEvents.of(userId, 5000);
+    expect(kept.filter(({ event }) => event === "guessed")).toHaveLength(1000);
+    expect(kept.at(-1)).toMatchObject({ event: "accountMade" });
+    // Nor do many of one kind hide the others from the account.
+    const { events } = await OwnDevices.report(h, cookie);
+    expect(events.at(-1)).toMatchObject({ event: "accountMade" });
   });
 });

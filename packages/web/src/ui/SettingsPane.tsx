@@ -35,7 +35,7 @@ function Content(props: SettingsPaneProps): ReactElement {
     case "notifications":
       return <ReminderSettings state={state} />;
     case "security":
-      return <SecuritySettings />;
+      return <SecuritySettings onSignOut={props.onSignOut} />;
     case "people":
       return <PeopleSettings />;
     case "data":

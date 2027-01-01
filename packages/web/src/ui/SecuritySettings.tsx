@@ -3,20 +3,22 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type SyntheticEvent,
 } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
-import type { Device, SecurityEvent, SecurityReport } from "../sync/index.ts";
+import type { SecurityEvent, SecurityReport } from "../sync/index.ts";
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
-import { EndButton, IntegrationSection } from "./IntegrationParts.tsx";
+import { IntegrationSection } from "./IntegrationParts.tsx";
 import { PASSWORD_HINT, PasswordField } from "./PasswordField.tsx";
 import { RecoveryEmail } from "./RecoveryEmail.tsx";
+import { DeviceText, Sessions } from "./Sessions.tsx";
 import { TwoStepSettings } from "./TwoStepSettings.tsx";
 
 /** What each event is called. */
@@ -44,21 +46,6 @@ const EVENTS: ReadonlyMap<string, string> = new Map([
 
 /** How many events are listed before the rest are asked for. */
 const SHOWN = 5;
-
-/** Says which devices are signed in. */
-class DeviceText {
-  /** What to call a device. */
-  static nameOf(device: string): string {
-    return device === "" ? "Unknown device" : device;
-  }
-
-  /** How many other devices were signed out, in words. */
-  static ended(ended: number): string {
-    return ended === 1
-      ? "signed out 1 other device"
-      : `signed out ${String(ended)} other devices`;
-  }
-}
 
 /** The form that changes the password. */
 function ChangePassword(props: {
@@ -119,38 +106,7 @@ function ChangePassword(props: {
   );
 }
 
-/** One device that is signed in. */
-function DeviceRow(props: {
-  readonly device: Device;
-  readonly onEnd: () => void;
-}): ReactElement {
-  const { device, address, lastSeenAt, current } = props.device;
-  const dates = useDates();
-  return (
-    <li className="template">
-      <div className="integration">
-        <span className="template-name">{DeviceText.nameOf(device)}</span>
-        <p className="hint">
-          {current
-            ? "This device"
-            : `Last used ${dates.moment(new Date(lastSeenAt))}`}
-          {address === "" ? "" : ` · ${address}`}
-        </p>
-      </div>
-      {current ? null : (
-        <div className="template-actions">
-          <EndButton
-            verb="Sign Out"
-            name={DeviceText.nameOf(device)}
-            onEnd={props.onEnd}
-          />
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** What happened lately, newest first. */
+/** What happened, newest first. */
 function Activity(props: {
   readonly events: readonly SecurityEvent[];
 }): ReactElement {
@@ -159,7 +115,10 @@ function Activity(props: {
   const [all, setAll] = useState(false);
   const shown = all ? events : events.slice(0, SHOWN);
   return (
-    <>
+    <IntegrationSection title="Recent Activity" error={null} list={null}>
+      <p className="hint">
+        If something here was not you, change your password.
+      </p>
       <ul className="templates" aria-label="Recent Activity">
         {shown.map(({ at, event, device, address }, index) => (
           <li key={events.length - index} className="template">
@@ -186,69 +145,87 @@ function Activity(props: {
           Show All
         </button>
       )}
-    </>
+    </IntegrationSection>
   );
 }
 
-/** What there is to say where Home Assistant signs people in: how, and what happened. */
+/** What there is to say where Home Assistant signs people in: how, where, and what happened. */
 function HomeAssistantSecurity(): ReactElement {
-  const { security } = useController();
-  const [events, setEvents] = useState<readonly SecurityEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    security.report().then(
-      (report) => {
-        setEvents(report.events);
-      },
-      (error_: unknown) => {
-        setError(CanceledError.textOf(error_));
-      },
-    );
-  }, [security]);
+  const { report, error, load, fail } = useSecurityReport();
   return (
     <>
       <p className="hint">
         You sign in through Home Assistant. Change your password, turn on
-        multi-factor authentication, and sign devices out in your Home Assistant
-        profile, under Security.
+        multi-factor authentication, and sign devices out for good in your Home
+        Assistant profile, under Security.
       </p>
-      <IntegrationSection
-        title="Recent Activity"
+      <Sessions
+        devices={report?.devices ?? null}
         error={error}
-        list={events === null ? null : <Activity events={events} />}
-      >
-        <p className="hint">The last 90 days.</p>
-      </IntegrationSection>
+        onChange={load}
+        onError={fail}
+      />
+      {report === null ? null : <Activity events={report.events} />}
     </>
   );
 }
 
+/** How the account is protected, read from the server. */
+function useSecurityReport(): {
+  readonly report: SecurityReport | null;
+  readonly setReport: (report: SecurityReport) => void;
+  readonly error: string | null;
+  /** Read it again. */
+  readonly load: () => void;
+  /** Say what went wrong. */
+  readonly fail: (problem: unknown) => void;
+} {
+  const { security } = useController();
+  const [report, setReport] = useState<SecurityReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fail = useCallback((problem: unknown) => {
+    setError(CanceledError.textOf(problem));
+  }, []);
+  // An answer that was overtaken by a later one is out of date.
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const turn = ++asked.current;
+    security.report().then(
+      (next) => {
+        if (turn === asked.current) {
+          setReport(next);
+          setError(null);
+        }
+      },
+      (error_: unknown) => {
+        if (turn === asked.current) {
+          fail(error_);
+        }
+      },
+    );
+  }, [security, fail]);
+  useEffect(load, [load]);
+  return { report, setReport, error, load, fail };
+}
+
 /** What keeps the account safe. */
-export function SecuritySettings(): ReactElement {
+export function SecuritySettings(props: {
+  readonly onSignOut: () => void;
+}): ReactElement {
   return AppAddress.inHomeAssistant ? (
     <HomeAssistantSecurity />
   ) : (
-    <PasswordSecurity />
+    <PasswordSecurity onSignOut={props.onSignOut} />
   );
 }
 
 /** What keeps the account safe: the password, the second step, and the devices signed in. */
-function PasswordSecurity(): ReactElement {
-  const { security, notify } = useController();
-  const [report, setReport] = useState<SecurityReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function PasswordSecurity(props: {
+  readonly onSignOut: () => void;
+}): ReactElement {
+  const { notify } = useController();
+  const { report, setReport, error, load, fail } = useSecurityReport();
   const [changing, setChanging] = useState(false);
-  const fail = useCallback((problem: unknown) => {
-    setError(CanceledError.textOf(problem));
-  }, []);
-  const load = useCallback(() => {
-    security.report().then((next) => {
-      setReport(next);
-      setError(null);
-    }, fail);
-  }, [security, fail]);
-  useEffect(load, [load]);
-  const devices = report?.devices ?? [];
   return (
     <>
       <IntegrationSection title="Password" error={null} list={null}>
@@ -297,62 +274,14 @@ function PasswordSecurity(): ReactElement {
           />
         </>
       )}
-      <IntegrationSection
-        title="Devices"
+      <Sessions
+        devices={report?.devices ?? null}
         error={error}
-        list={
-          report === null ? null : (
-            <ul className="templates" aria-label="Devices">
-              {devices.map((device) => (
-                <DeviceRow
-                  key={device.id}
-                  device={device}
-                  onEnd={() => {
-                    security.endSession(device.id).then(() => {
-                      notify(`Signed out ${DeviceText.nameOf(device.device)}`);
-                      load();
-                    }, fail);
-                  }}
-                />
-              ))}
-            </ul>
-          )
-        }
-      >
-        <p className="hint">
-          Where you are signed in. Signing out a device also removes its offline
-          copy of your tasks the next time it connects.
-        </p>
-        {devices.length < 2 ? null : (
-          <EndButton
-            verb="Sign Out"
-            name="Everywhere Else"
-            shown="Sign Out Everywhere Else"
-            onEnd={() => {
-              security.endOthers().then((ended) => {
-                notify(
-                  ended === 1
-                    ? "Signed out 1 other device"
-                    : `Signed out ${String(ended)} other devices`,
-                );
-                load();
-              }, fail);
-            }}
-          />
-        )}
-      </IntegrationSection>
-      {report === null ? null : (
-        <IntegrationSection
-          title="Recent Activity"
-          error={null}
-          list={<Activity events={report.events} />}
-        >
-          <p className="hint">
-            The last 90 days. If something here was not you, change your
-            password.
-          </p>
-        </IntegrationSection>
-      )}
+        onChange={load}
+        onError={fail}
+        onSignOut={props.onSignOut}
+      />
+      {report === null ? null : <Activity events={report.events} />}
     </>
   );
 }

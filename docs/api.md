@@ -5,8 +5,8 @@ server, and does what the app does, with the same task lines and queries.
 
 ## Quick Start
 
-1. In Settings, open Integrations and make a token. Choose Read Only unless the program
-   changes things, and how long it works. Copy the token; it is shown once.
+1. In Settings, open Integrations and make a token. Choose what the program may do
+   with [scopes](#scopes), and how long it works. Copy the token; it is shown once.
 2. Send it with every request:
 
 ```sh
@@ -47,7 +47,26 @@ where a skill manager gets the skill from the
 [client's repository](https://github.com/mikejhill/codapact-waymark/tree/main/gen/python/src/codapact_waymark/skill).
 
 Make a token for each agent, so that you can revoke one without the others, and give it the least it
-needs: Read Only, and an end date.
+needs: few scopes, and an end date.
+
+## Scopes
+
+A token does only what its scopes allow. Without the right one, the answer is 403 and names the scope
+that is missing. Each operation in the OpenAPI document names the one it needs.
+
+| Scope            | What it allows                                |
+| ---------------- | --------------------------------------------- |
+| `tasks:read`     | Read tasks, comments, and files               |
+| `tasks:write`    | Add and change tasks, comments, and files     |
+| `projects:read`  | Read projects, sections, and labels           |
+| `projects:write` | Add and change projects, sections, and labels |
+| `delete`         | Move any of these to the trash                |
+
+- The answer to adding or changing something shows it, if the token may read it. Otherwise it is only
+  `{"id": "…"}`, with status 202.
+- A new label on a task is added with the task, without `projects:write`.
+- Tokens from before there were scopes keep what they had: the first and third for those that could only
+  read, and all five for the others. A scope that comes later is never given to a token that is there.
 
 ## Operations
 
@@ -124,7 +143,7 @@ An error has a status and a body that says what to do:
 | ------ | ---------------------------------------------------------------------- |
 | 400    | Something in the request is wrong. Nothing was changed.                |
 | 401    | The token is missing, mistyped, expired, or revoked.                   |
-| 403    | The token can only read.                                               |
+| 403    | The token lacks the scope that the message names.                      |
 | 404    | There is nothing with that id that you can see, or it is in the trash. |
 
 ## Notifications on a Phone

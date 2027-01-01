@@ -10,9 +10,10 @@ import {
   type ReactNode,
 } from "react";
 
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
-import { Icon } from "./Icons.tsx";
+import { Icon, type IconName } from "./Icons.tsx";
 import { useLookedAt } from "./LookedAt.tsx";
 
 /** A list kept on the server. */
@@ -219,52 +220,50 @@ export function CommandField(props: {
   );
 }
 
-/** A button that asks again, naming what it is about to end. */
+/** A button that asks first, naming what it is about to end. */
 export function EndButton(props: {
   readonly verb: string;
   readonly name: string;
+  /** What that does, for the question. */
+  readonly effect?: string;
   /** What it says before it asks, where the verb is not enough. */
   readonly shown?: string;
+  /** Drawn in place of the word, which is a tooltip then. */
+  readonly icon?: IconName;
   /** Whether something else has to be over first. */
   readonly disabled?: boolean;
   readonly onEnd: () => void;
 }): ReactElement {
-  const { verb, name, shown = verb, disabled, onEnd } = props;
+  const { verb, name, effect, shown = verb, icon, disabled, onEnd } = props;
   const [asking, setAsking] = useState(false);
-  return asking ? (
+  return (
     <>
       <button
         type="button"
-        className="danger small"
+        className={icon === undefined ? "small" : "icon-button"}
+        aria-label={`${verb} ${name}`}
+        title={icon === undefined ? undefined : verb}
         disabled={disabled}
         onClick={() => {
-          setAsking(false);
-          onEnd();
+          setAsking(true);
         }}
       >
-        {verb} {name}
+        {icon === undefined ? shown : <Icon name={icon} />}
       </button>
-      <button
-        type="button"
-        className="quiet small"
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        Cancel
-      </button>
+      {asking ? (
+        <ConfirmDialog
+          question={`${verb} ${name}?`}
+          effect={effect ?? null}
+          verb={verb}
+          onCancel={() => {
+            setAsking(false);
+          }}
+          onConfirm={() => {
+            setAsking(false);
+            onEnd();
+          }}
+        />
+      ) : null}
     </>
-  ) : (
-    <button
-      type="button"
-      className="small"
-      aria-label={`${verb} ${name}`}
-      disabled={disabled}
-      onClick={() => {
-        setAsking(true);
-      }}
-    >
-      {shown}
-    </button>
   );
 }

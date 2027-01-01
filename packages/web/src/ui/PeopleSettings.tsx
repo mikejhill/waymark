@@ -31,7 +31,7 @@ function PersonName({
   );
 }
 
-/** One person, whom the owner can remove after a second press. */
+/** One person, whom the owner can remove. */
 function PersonRow(props: {
   readonly person: Person;
   readonly self: boolean;
@@ -45,7 +45,6 @@ function PersonRow(props: {
   readonly onTie: (homeAssistantId: string) => Promise<void>;
   readonly onError: (error: unknown) => void;
 }): ReactElement {
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   // Its own, so that the password that is asked for can only be for this person.
   const { confirmed, form } = useConfirmation();
@@ -56,31 +55,7 @@ function PersonRow(props: {
     <li>
       <PersonName person={person} self={props.self} />
       {form ??
-        (asking ? (
-          <span className="person-confirm">
-            <span className="hint">
-              This permanently deletes their account and tasks.
-            </span>
-            <button
-              type="button"
-              className="quiet small"
-              onClick={() => {
-                setAsking(false);
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="small danger"
-              onClick={() => {
-                confirmed(props.onRemove).catch(props.onError);
-              }}
-            >
-              Remove {person.name}
-            </button>
-          </span>
-        ) : props.removable ? (
+        (props.removable ? (
           <span className="person-confirm">
             {!AppAddress.inHomeAssistant ? (
               <button
@@ -118,21 +93,21 @@ function PersonRow(props: {
                 verb="Turn Off"
                 name={`Two-Step Sign-In for ${person.name}`}
                 shown="Turn Off Two-Step Sign-In"
+                effect="They can sign in with their password alone until they set it up again."
                 onEnd={() => {
                   confirmed(props.onEndTwoStep).catch(props.onError);
                 }}
               />
             ) : null}
-            <button
-              type="button"
-              className="quiet small"
-              aria-label={`Remove ${person.name}…`}
-              onClick={() => {
-                setAsking(true);
+            <EndButton
+              verb="Remove"
+              name={person.name}
+              effect="This permanently deletes their account and tasks."
+              icon="trash"
+              onEnd={() => {
+                confirmed(props.onRemove).catch(props.onError);
               }}
-            >
-              Remove…
-            </button>
+            />
           </span>
         ) : null)}
     </li>

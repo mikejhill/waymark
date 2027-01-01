@@ -196,6 +196,7 @@ function WhenOn(props: {
         <EndButton
           verb="Turn Off"
           name="Two-Step Sign-In"
+          effect="Your password alone is enough to sign in then. Your recovery codes stop working."
           onEnd={props.onEnd}
         />
       </div>

@@ -47,7 +47,7 @@ showing its result.
 Completing, moving, rescheduling, and deleting tasks are immediate and undoable. Deleted
 items go to a trash that keeps them for 30 days. Confirmation is for what cannot be undone, and
 for deleting what holds or marks many tasks: a project, section, label, filter, folder, team, or
-template. It names what else goes, stands where the action was chosen, and takes one more key.
+template. It is one dialog, which names what else goes and takes one more key.
 This rules out "Are you sure?" dialogs for routine work.
 
 ### P5. Keyboard Complete, Pointer Friendly
@@ -92,7 +92,8 @@ show them at work.
 - **E3. Show it and say it.** Every field has a control that can be found by looking,
   as well as a way to type it. This rules out features that need the manual.
 - **E4. Never take the page away.** Adding, finding, and changing happen beside the
-  work, not on top of it. This rules out modal dialogs.
+  work, not on top of it. This rules out dialogs, but for the question before something that is
+  hard to undo.
 - **E5. Act on what the person is looking at.** Pointing selects, a drag moves
   everything that is selected, and a change shows where it happened. This rules out
   actions whose target has to be guessed.

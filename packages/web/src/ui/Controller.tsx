@@ -20,7 +20,7 @@ import type {
   Person,
   SecurityReport,
   SessionUser,
-  TokenAccess,
+  TokenScope,
   TwoStepSetup,
   Webhook,
   WebhookAction,
@@ -60,7 +60,7 @@ export interface TokenActions {
   /** Make a token. */
   readonly create: (
     name: string,
-    access: TokenAccess,
+    scopes: readonly TokenScope[],
     days: number | null,
   ) => Promise<NewToken>;
   /** Give a token another secret, which stops the earlier one. */

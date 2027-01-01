@@ -6,11 +6,12 @@ import type { Clock } from "../shared/clock.ts";
 import { HttpError } from "../shared/errors.ts";
 import { Secrets } from "../shared/secret.ts";
 import type { SqliteStore, TokenRecord } from "../store/index.ts";
+import { TokenScopes } from "./token-scopes.ts";
 
 /** Who a request is from, and what it may do. */
 export interface Bearer {
   readonly userId: string;
-  readonly canWrite: boolean;
+  readonly scopes: ReadonlySet<string>;
 }
 
 /** Makes, lists, checks, and revokes tokens. */
@@ -43,14 +44,14 @@ export class TokenService {
    * Make a token; returns its secret, which cannot be read back later.
    * @param userId - Whose it is.
    * @param name - What it is for; one is made up when it is empty.
-   * @param access - `read` or `write`.
+   * @param scopes - What it may do.
    * @param days - How long it works, or null to go on.
    * @throws HttpError when one of these is not usable, or there are too many tokens.
    */
   create(
     userId: string,
     name: string,
-    access: string,
+    scopes: unknown,
     days: number | null = TokenService.#usualDays,
   ): { readonly id: string; readonly secret: string } {
     const cleanName = name.trim();
@@ -61,9 +62,7 @@ export class TokenService {
         `Name the token in up to ${String(TokenService.#maxName)} characters`,
       );
     }
-    if (access !== "read" && access !== "write") {
-      throw new HttpError(400, "badRequest", "Access is read or write");
-    }
+    const chosen = TokenScopes.chosen(scopes);
     const others = this.list(userId);
     if (others.length >= TokenService.#maxTokens) {
       throw new HttpError(
@@ -87,7 +86,7 @@ export class TokenService {
     this.#store.tokens.insert(userId, Secrets.hash(secret), {
       id,
       name: cleanName === "" ? TokenService.#freeName(others) : cleanName,
-      access,
+      scopes: chosen,
       createdAt: now.toISOString(),
       lastUsedAt: null,
       expiresAt,
@@ -161,7 +160,7 @@ export class TokenService {
     ) {
       this.#store.tokens.setUsed(token.id, now.toISOString());
     }
-    return { userId, canWrite: token.access === "write" };
+    return { userId, scopes: new Set(token.scopes) };
   }
 
   /** A secret nobody has yet. */

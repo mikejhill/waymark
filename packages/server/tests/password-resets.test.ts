@@ -496,8 +496,12 @@ describe("a token that ends", () => {
     const make = async (body: object): Promise<void> => {
       await h.send("POST", "/api/tokens", body, cookie);
     };
-    await make({ name: "Usual", access: "read" });
-    await make({ name: "Lasting", access: "read", days: null });
+    await make({ name: "Usual", scopes: ["tasks:read", "projects:read"] });
+    await make({
+      name: "Lasting",
+      scopes: ["tasks:read", "projects:read"],
+      days: null,
+    });
     const response = await h.send("GET", "/api/tokens", undefined, cookie);
     expect(await response.json()).toMatchObject({
       tokens: [
@@ -514,7 +518,11 @@ describe("a token that ends", () => {
   it("stops working on its day", async () => {
     const h = Harness.open();
     const cookie = await h.signIn();
-    const body = { name: "Gauge", access: "read", days: 30 };
+    const body = {
+      name: "Gauge",
+      scopes: ["tasks:read", "projects:read"],
+      days: 30,
+    };
     const made = await h.send("POST", "/api/tokens", body, cookie);
     const { secret } = await Harness.json<{ secret: string }>(made);
     const use = async (): Promise<Response> =>

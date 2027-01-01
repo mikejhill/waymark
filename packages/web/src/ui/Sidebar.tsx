@@ -22,7 +22,6 @@ import { Connection } from "./Connection.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
 import { Logo } from "./Logo.tsx";
 import { Menu } from "./Menu.tsx";
-import { PlaceIcons } from "./place-icons.ts";
 import { usePlaceDrops } from "./PlaceDrops.tsx";
 import {
   Favorites,
@@ -141,25 +140,14 @@ function AccountItems(
   props: SidebarProps & { readonly close: () => void },
 ): ReactElement {
   const { close } = props;
-  const places: readonly (readonly [string, ViewRef])[] = [
-    ["Account settings", { kind: "settings", section: "general" }],
-    ["Password and security", { kind: "settings", section: "security" }],
-    ["Your data", { kind: "settings", section: "data" }],
-  ];
+  const settings: ViewRef = { kind: "settings", section: "general" };
   return (
     <>
       <div className="menu-part">
-        {places.map(([text, ref]) => (
-          <a
-            key={text}
-            className="menu-item"
-            href={Routes.hashOf(ref)}
-            onClick={close}
-          >
-            <Icon name={PlaceIcons.of(ref)} />
-            {text}
-          </a>
-        ))}
+        <a className="menu-item" href={Routes.hashOf(settings)} onClick={close}>
+          <Icon name="gear" />
+          Settings
+        </a>
         <button
           type="button"
           className="menu-item"
@@ -206,7 +194,7 @@ function AccountItems(
   );
 }
 
-/** Who is signed in, the version, Help, and Settings. */
+/** Who is signed in, with their settings; the version, and Help. */
 function Footer(props: SidebarProps): ReactElement {
   const { current } = props;
   return (
@@ -232,12 +220,6 @@ function Footer(props: SidebarProps): ReactElement {
         current={current}
         icon="help"
         label="Help"
-      />
-      <IconLink
-        to={{ kind: "settings", section: "general" }}
-        current={current}
-        icon="gear"
-        label="Settings"
       />
     </div>
   );

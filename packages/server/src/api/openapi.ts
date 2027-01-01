@@ -16,6 +16,11 @@ export class OpenApiWriter {
     required: true,
     schema: { type: "string" },
   };
+  static readonly #idOnly: Json = {
+    type: "object",
+    properties: { id: { type: "string" } },
+    required: ["id"],
+  };
   static readonly #errorSchema = z.object({
     error: z.object({ code: z.string(), message: z.string() }),
   });
@@ -131,7 +136,7 @@ export class OpenApiWriter {
   }
 
   /** What an operation answers with. */
-  static #answerOf(output: Operation["output"]): Json {
+  static #answerOf({ output }: Operation): Json {
     if (output === null) {
       return { description: "Done" };
     }
@@ -178,7 +183,7 @@ export class OpenApiWriter {
 
   /** One operation. */
   static #describe(operation: Operation): Json {
-    const { method, path, name, summary, input, output, status } = operation;
+    const { method, path, name, summary, scope, input, status } = operation;
     const parameters = [
       ...(path.includes(":id") ? [OpenApiWriter.#idParameter] : []),
       ...(method === "get" && input !== null
@@ -188,6 +193,12 @@ export class OpenApiWriter {
     return {
       operationId: name,
       summary,
+      ...(scope === null
+        ? {}
+        : {
+            description: `Needs a token with the scope \`${scope}\`.`,
+            "x-scope": scope,
+          }),
       tags: [OpenApiWriter.#groupOf(path)],
       ...(parameters.length === 0 ? {} : { parameters }),
       ...(method === "get" || input === null
@@ -202,7 +213,16 @@ export class OpenApiWriter {
             },
           }),
       responses: {
-        [String(status)]: OpenApiWriter.#answerOf(output),
+        [String(status)]: OpenApiWriter.#answerOf(operation),
+        ...(Operations.answersIdOnly(operation)
+          ? {
+              "202": {
+                description:
+                  "Done, by a token that may not read the result: only its id",
+                ...OpenApiWriter.#content(OpenApiWriter.#idOnly),
+              },
+            }
+          : {}),
         default: {
           description: "What went wrong, and what to do",
           ...OpenApiWriter.#content(

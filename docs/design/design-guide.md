@@ -48,7 +48,11 @@ chevron mean only what they do elsewhere: something opens or folds.
 Nothing covers the work unless it is brief and starts from the keyboard: search, quick add, and
 the list of shortcuts. Closing it leaves the page and the focus as they were.
 Choices open in a small menu beside what they change. Everything larger is a page with an address
-or a panel beside the list. There are no modal dialogs.
+or a panel beside the list.
+
+One dialog exists, for what is hard to undo: revoking, rotating, removing, signing out, and deleting
+what holds or marks many tasks. It names the thing and what else happens, and its second button
+repeats the verb. Nothing else is a dialog, and everyday work on tasks never asks.
 
 ### G7. Movement Explains
 

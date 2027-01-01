@@ -41,7 +41,10 @@ class Desk {
   static async open(topics: readonly string[] = ALL): Promise<Desk> {
     const h = Harness.open();
     const cookie = await h.signIn();
-    const body = { name: "Script", access: "write" };
+    const body = {
+      name: "Script",
+      scopes: ["tasks:write", "projects:write", "delete"],
+    };
     const made = await h.send("POST", "/api/tokens", body, cookie);
     const { secret } = await Harness.json<{ secret: string }>(made);
     const desk = new Desk(h, cookie, secret);

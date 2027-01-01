@@ -95,6 +95,7 @@ export function SectionItems(props: {
           commands={() =>
             new EntityActions(controller.context()).trash("section", id)
           }
+          onKeep={close}
           onDelete={(byKeys) => {
             if (byKeys) {
               Headings.landBeside(id);

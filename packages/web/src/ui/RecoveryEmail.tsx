@@ -155,7 +155,8 @@ export function RecoveryEmail(props: {
               <EndButton
                 verb="Remove"
                 name="Recovery Email"
-                shown="Remove"
+                effect="You can no longer set a new password by email."
+                icon="trash"
                 onEnd={() => {
                   void run(async () => {
                     await security.removeRecoveryEmail();

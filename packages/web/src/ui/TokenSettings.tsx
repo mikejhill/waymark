@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
-import type { ApiToken, NewToken, TokenAccess } from "../sync/index.ts";
+import type { ApiToken, NewToken, TokenScope } from "../sync/index.ts";
 import { AgentSetup, type ApiPlace } from "../workspace/index.ts";
 import { useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
@@ -29,6 +29,15 @@ const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
   ["Until Revoked", null],
 ];
 
+/** What a token can be allowed to do, and what each is called. */
+const SCOPES: readonly (readonly [scope: TokenScope, name: string])[] = [
+  ["tasks:read", "Read tasks, comments, and files"],
+  ["tasks:write", "Add and change tasks, comments, and files"],
+  ["projects:read", "Read projects, sections, and labels"],
+  ["projects:write", "Add and change projects, sections, and labels"],
+  ["delete", "Move things to the trash"],
+];
+
 /** What the list says of each token. */
 const COLUMNS = [
   "Name",
@@ -43,21 +52,24 @@ const COLUMNS = [
 function NewTokenForm(props: {
   readonly onCreate: (
     name: string,
-    access: TokenAccess,
+    scopes: readonly TokenScope[],
     days: number | null,
   ) => Promise<boolean>;
   /** Whether another token is being changed. */
   readonly isWaiting: boolean;
 }): ReactElement {
   const [name, setName] = useState("");
-  const [access, setAccess] = useState<TokenAccess>("read");
+  const [scopes, setScopes] = useState<readonly TokenScope[]>([
+    "tasks:read",
+    "projects:read",
+  ]);
   const [length, setLength] = useState("90 Days");
   const [busy, setBusy] = useState(false);
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     setBusy(true);
     const days = LENGTHS.find(([label]) => label === length)?.[1] ?? null;
-    void props.onCreate(name, access, days).then((made) => {
+    void props.onCreate(name, scopes, days).then((made) => {
       setBusy(false);
       if (made) {
         setName("");
@@ -78,18 +90,6 @@ function NewTokenForm(props: {
         />
       </label>
       <label className="field">
-        <span>Scopes</span>
-        <select
-          value={access}
-          onChange={(event) => {
-            setAccess(event.currentTarget.value === "write" ? "write" : "read");
-          }}
-        >
-          <option value="read">Read Only</option>
-          <option value="write">Read and Change</option>
-        </select>
-      </label>
-      <label className="field">
         <span>Works For</span>
         <select
           value={length}
@@ -102,10 +102,32 @@ function NewTokenForm(props: {
           ))}
         </select>
       </label>
+      <fieldset className="topics scopes">
+        <legend>Scopes</legend>
+        <div>
+          {SCOPES.map(([scope, label]) => (
+            <label key={scope}>
+              <input
+                type="checkbox"
+                checked={scopes.includes(scope)}
+                onChange={(event) => {
+                  const { checked } = event.currentTarget;
+                  setScopes((chosen) =>
+                    checked
+                      ? [...chosen, scope]
+                      : chosen.filter((one) => one !== scope),
+                  );
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <button
         type="submit"
         className="primary"
-        disabled={busy || props.isWaiting}
+        disabled={busy || props.isWaiting || scopes.length === 0}
       >
         Create Token
       </button>
@@ -173,6 +195,24 @@ function Ending(props: { readonly expiresAt: string | null }): ReactElement {
   );
 }
 
+/** What a token may do, in the names that programs and the API use. */
+function ScopeList(props: {
+  readonly scopes: readonly string[];
+}): ReactElement {
+  return (
+    <span className="scope-list">
+      {props.scopes.map((scope) => (
+        <code
+          key={scope}
+          title={SCOPES.find(([known]) => known === scope)?.[1]}
+        >
+          {scope}
+        </code>
+      ))}
+    </span>
+  );
+}
+
 /** Every token, with what can be done to it. */
 function TokenTable(props: {
   readonly tokens: readonly ApiToken[];
@@ -183,7 +223,7 @@ function TokenTable(props: {
 }): ReactElement {
   const dates = useDates();
   return (
-    <table className="token-table" aria-label="Tokens">
+    <table className="fact-table" aria-label="Tokens">
       <thead>
         <tr>
           {COLUMNS.map((column) => (
@@ -195,9 +235,9 @@ function TokenTable(props: {
       </thead>
       <tbody>
         {props.tokens.map((token) => {
-          const { id, name, access, createdAt, lastUsedAt, expiresAt } = token;
+          const { id, name, scopes, createdAt, lastUsedAt, expiresAt } = token;
           const facts: readonly ReactNode[] = [
-            access === "write" ? "Read and Change" : "Read Only",
+            <ScopeList key="scopes" scopes={scopes} />,
             dates.day(new Date(createdAt)),
             lastUsedAt === null ? "Never" : dates.day(new Date(lastUsedAt)),
             <Ending key="end" expiresAt={expiresAt} />,
@@ -216,6 +256,8 @@ function TokenTable(props: {
                   <EndButton
                     verb="Rotate"
                     name={name}
+                    effect="Its secret stops working at once. Whatever uses it needs the new one, which is shown once."
+                    icon="rotate"
                     disabled={props.isWaiting}
                     onEnd={() => {
                       props.onRotate(token);
@@ -224,6 +266,8 @@ function TokenTable(props: {
                   <EndButton
                     verb="Revoke"
                     name={name}
+                    effect="Whatever uses it can no longer reach your account."
+                    icon="trash"
                     disabled={props.isWaiting}
                     onEnd={() => {
                       props.onRevoke(token);
@@ -257,11 +301,11 @@ export function TokenSettings(): ReactElement {
   const [made, setMade] = useState<NewToken | null>(null);
   const create = async (
     name: string,
-    access: TokenAccess,
+    scopes: readonly TokenScope[],
     days: number | null,
   ): Promise<boolean> =>
     run(async () => {
-      setMade(await confirmed(async () => tokens.create(name, access, days)));
+      setMade(await confirmed(async () => tokens.create(name, scopes, days)));
     });
   const rotate = async ({ id, name }: ApiToken): Promise<void> => {
     const worked = await run(async () => {

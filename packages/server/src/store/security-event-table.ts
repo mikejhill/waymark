@@ -22,13 +22,17 @@ export class SecurityEventTable {
       .run(userId, event.at, event.event, event.address, event.device);
   }
 
-  /** What happened to an account's security, newest first. */
-  of(userId: string, limit: number): SecurityEventRecord[] {
+  /** The newest of each kind of event in an account's security, newest first. */
+  of(userId: string, newest: number): SecurityEventRecord[] {
     return this.#db
       .prepare(
-        "SELECT * FROM security_events WHERE user_id = ? ORDER BY seq DESC LIMIT ?",
+        `SELECT * FROM (
+           SELECT *, row_number() OVER (
+             PARTITION BY event ORDER BY seq DESC
+           ) AS place FROM security_events WHERE user_id = ?
+         ) WHERE place <= ? ORDER BY seq DESC`,
       )
-      .all(userId, limit)
+      .all(userId, newest)
       .map((row) => ({
         at: Rows.text(row, "at"),
         event: Rows.text(row, "event"),
@@ -54,8 +58,18 @@ export class SecurityEventTable {
     return row === undefined ? null : Rows.text(row, "at");
   }
 
-  /** Remove what happened before a time. */
-  deleteBefore(before: string): void {
-    this.#db.prepare("DELETE FROM security_events WHERE at < ?").run(before);
+  /** Keep the newest of each kind of event for each account, and remove the rest. */
+  deleteAllBut(newest: number): void {
+    this.#db
+      .prepare(
+        `DELETE FROM security_events WHERE seq IN (
+           SELECT seq FROM (
+             SELECT seq, row_number() OVER (
+               PARTITION BY user_id, event ORDER BY seq DESC
+             ) AS place FROM security_events
+           ) WHERE place > ?
+         )`,
+      )
+      .run(newest);
   }
 }

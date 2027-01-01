@@ -235,7 +235,10 @@ describe("the running server", () => {
             cookie: Harness.cookieOf(opened),
             "x-waymark-client": "test",
           },
-          body: JSON.stringify({ name: "Agent", access: "read" }),
+          body: JSON.stringify({
+            name: "Agent",
+            scopes: ["tasks:read", "projects:read"],
+          }),
         },
         fromProxy,
       );

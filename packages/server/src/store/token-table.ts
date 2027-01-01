@@ -27,7 +27,7 @@ export class TokenTable {
   insert(userId: string, tokenHash: string, token: TokenRecord): void {
     this.#db
       .prepare(
-        `INSERT INTO tokens (id, user_id, token_hash, name, access, created_at, expires_at)
+        `INSERT INTO tokens (id, user_id, token_hash, name, scopes, created_at, expires_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
@@ -35,7 +35,7 @@ export class TokenTable {
         userId,
         tokenHash,
         token.name,
-        token.access,
+        token.scopes.join(" "),
         token.createdAt,
         token.expiresAt,
       );

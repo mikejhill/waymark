@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { HttpError } from "../shared/errors.ts";
+import type { TokenScope } from "../tokens/index.ts";
 import type { ApiService } from "./api-service.ts";
 import { FileAnswer } from "./file-api.ts";
 import { ApiSchemas } from "./schemas.ts";
@@ -22,6 +23,8 @@ export interface Operation {
   readonly path: string;
   readonly name: string;
   readonly summary: string;
+  /** What a token has to be allowed for it, or null when any will do. */
+  readonly scope: TokenScope | null;
   /** What the query string of a `get`, or the body of the rest, holds. */
   readonly input: z.ZodType | null;
   /** Whether the body is a form, as it is for a file, rather than JSON. */
@@ -67,6 +70,7 @@ class Taking {
       path: `/${kind}s/:id`,
       name: `delete${kind.charAt(0).toUpperCase()}${kind.slice(1)}`,
       summary: `Move a ${kind} to the trash, where it stays for 30 days`,
+      scope: "delete",
       input: null,
       output: null,
       status: 204,
@@ -98,6 +102,22 @@ class Taking {
 
 /** What other programs can do. */
 export class Operations {
+  /**
+   * Whether an operation that changes something says only what it changed, with status 202:
+   * it does to a token that may not read the same.
+   * @param scopes - What the token may do; left out, whether that can be for any token.
+   */
+  static answersIdOnly(
+    { scope, output }: Pick<Operation, "scope" | "output">,
+    scopes: ReadonlySet<string> = new Set(),
+  ): boolean {
+    return (
+      output !== null &&
+      scope?.endsWith(":write") === true &&
+      !scopes.has(scope.replace(":write", ":read"))
+    );
+  }
+
   /** Every operation. */
   static readonly all: readonly Operation[] = [
     {
@@ -105,6 +125,7 @@ export class Operations {
       path: "/user",
       name: "getUser",
       summary: "Show whose token this is",
+      scope: null,
       input: null,
       output: ApiSchemas.userOutput,
       status: 200,
@@ -115,6 +136,7 @@ export class Operations {
       path: "/tasks",
       name: "listTasks",
       summary: "List tasks, oldest first",
+      scope: "tasks:read",
       ...Taking.with(ApiSchemas.taskFilter, ({ api, userId }, filter) =>
         api.tasks.list(userId, filter),
       ),
@@ -126,6 +148,7 @@ export class Operations {
       path: "/tasks",
       name: "addTask",
       summary: "Add a task from a task line, or from fields",
+      scope: "tasks:write",
       ...Taking.with(ApiSchemas.newTask, ({ api, userId }, task) =>
         api.tasks.add(userId, task),
       ),
@@ -137,6 +160,7 @@ export class Operations {
       path: "/tasks/:id",
       name: "getTask",
       summary: "Show a task",
+      scope: "tasks:read",
       input: null,
       output: ApiSchemas.taskOutput,
       status: 200,
@@ -147,6 +171,7 @@ export class Operations {
       path: "/tasks/:id",
       name: "editTask",
       summary: "Change or move a task; fields left out stay as they are",
+      scope: "tasks:write",
       ...Taking.with(ApiSchemas.taskChanges, ({ api, userId, id }, changes) =>
         api.tasks.edit(userId, id, changes),
       ),
@@ -158,6 +183,7 @@ export class Operations {
       path: "/tasks/:id/complete",
       name: "completeTask",
       summary: "Complete a task; a repeating one moves to its next date",
+      scope: "tasks:write",
       ...Taking.with(ApiSchemas.completion, ({ api, userId, id }, completion) =>
         api.tasks.complete(userId, id, completion?.on),
       ),
@@ -169,6 +195,7 @@ export class Operations {
       path: "/tasks/:id/reopen",
       name: "reopenTask",
       summary: "Reopen a completed task",
+      scope: "tasks:write",
       input: null,
       output: ApiSchemas.taskOutput,
       status: 200,
@@ -181,6 +208,7 @@ export class Operations {
       name: "listProjects",
       summary:
         "List projects, oldest first, each with its number of open tasks (sub-tasks not counted)",
+      scope: "projects:read",
       ...Taking.with(ApiSchemas.pageFilter, ({ api, userId }, filter) =>
         api.projects.list(userId, filter),
       ),
@@ -192,6 +220,7 @@ export class Operations {
       path: "/projects",
       name: "addProject",
       summary: "Add a project",
+      scope: "projects:write",
       ...Taking.with(ApiSchemas.newProject, ({ api, userId }, project) =>
         api.projects.add(userId, project),
       ),
@@ -203,6 +232,7 @@ export class Operations {
       path: "/projects/:id",
       name: "getProject",
       summary: "Show a project",
+      scope: "projects:read",
       input: null,
       output: ApiSchemas.projectOutput,
       status: 200,
@@ -213,6 +243,7 @@ export class Operations {
       path: "/projects/:id",
       name: "editProject",
       summary: "Change, archive, or bring back a project",
+      scope: "projects:write",
       ...Taking.with(
         ApiSchemas.projectChanges,
         ({ api, userId, id }, changes) =>
@@ -227,6 +258,7 @@ export class Operations {
       path: "/sections",
       name: "listSections",
       summary: "List sections, oldest first",
+      scope: "projects:read",
       ...Taking.with(ApiSchemas.sectionFilter, ({ api, userId }, filter) =>
         api.sections.list(userId, filter),
       ),
@@ -238,6 +270,7 @@ export class Operations {
       path: "/sections",
       name: "addSection",
       summary: "Add a section to a project",
+      scope: "projects:write",
       ...Taking.with(
         ApiSchemas.newSection,
         ({ api, userId }, { projectId, name }) =>
@@ -251,6 +284,7 @@ export class Operations {
       path: "/sections/:id",
       name: "editSection",
       summary: "Rename a section",
+      scope: "projects:write",
       ...Taking.with(
         ApiSchemas.sectionChanges,
         ({ api, userId, id }, { name }) =>
@@ -265,6 +299,7 @@ export class Operations {
       path: "/labels",
       name: "listLabels",
       summary: "List labels, oldest first",
+      scope: "projects:read",
       ...Taking.with(ApiSchemas.pageFilter, ({ api, userId }, filter) =>
         api.labels.list(userId, filter),
       ),
@@ -276,6 +311,7 @@ export class Operations {
       path: "/labels",
       name: "addLabel",
       summary: "Add a label, or get the one that already has the name",
+      scope: "projects:write",
       ...Taking.with(ApiSchemas.newLabel, ({ api, userId }, { name }) =>
         api.labels.add(userId, name),
       ),
@@ -289,6 +325,7 @@ export class Operations {
       name: "listComments",
       summary:
         "List comments, oldest first: every one you can see, or those of one task or project",
+      scope: "tasks:read",
       ...Taking.with(ApiSchemas.commentFilter, ({ api, userId }, filter) =>
         api.comments.list(userId, filter),
       ),
@@ -300,6 +337,7 @@ export class Operations {
       path: "/comments",
       name: "addComment",
       summary: "Add a comment, with or without files, to a task or a project",
+      scope: "tasks:write",
       ...Taking.with(ApiSchemas.newComment, ({ api, userId }, comment) =>
         api.comments.add(userId, comment),
       ),
@@ -311,6 +349,7 @@ export class Operations {
       path: "/comments/:id",
       name: "editComment",
       summary: "Change a comment you wrote",
+      scope: "tasks:write",
       ...Taking.with(
         ApiSchemas.commentChanges,
         ({ api, userId, id }, { body }) => api.comments.edit(userId, id, body),
@@ -325,6 +364,7 @@ export class Operations {
       name: "addFile",
       summary:
         "Add a file; then attach it with its id to a new comment, or it is removed after a day",
+      scope: "tasks:write",
       ...Taking.with(ApiSchemas.newFile, async ({ api, userId }, { file }) =>
         api.files.add(userId, file),
       ),
@@ -337,6 +377,7 @@ export class Operations {
       path: "/files/:id",
       name: "getFile",
       summary: "Get a file attached to a comment, such as an image",
+      scope: "tasks:read",
       input: null,
       output: FileAnswer,
       status: 200,

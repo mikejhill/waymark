@@ -516,6 +516,8 @@
       "get": {
         "operationId": "listTasks",
         "summary": "List tasks, oldest first",
+        "description": "Needs a token with the scope `tasks:read`.",
+        "x-scope": "tasks:read",
         "tags": [
           "tasks"
         ],
@@ -633,6 +635,8 @@
       "post": {
         "operationId": "addTask",
         "summary": "Add a task from a task line, or from fields",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "tasks"
         ],
@@ -744,6 +748,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -761,6 +783,8 @@
       "get": {
         "operationId": "getTask",
         "summary": "Show a task",
+        "description": "Needs a token with the scope `tasks:read`.",
+        "x-scope": "tasks:read",
         "tags": [
           "tasks"
         ],
@@ -800,6 +824,8 @@
       "patch": {
         "operationId": "editTask",
         "summary": "Change or move a task; fields left out stay as they are",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "tasks"
         ],
@@ -934,6 +960,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -949,6 +993,8 @@
       "delete": {
         "operationId": "deleteTask",
         "summary": "Move a task to the trash, where it stays for 30 days",
+        "description": "Needs a token with the scope `delete`.",
+        "x-scope": "delete",
         "tags": [
           "tasks"
         ],
@@ -983,6 +1029,8 @@
       "post": {
         "operationId": "completeTask",
         "summary": "Complete a task; a repeating one moves to its next date",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "tasks"
         ],
@@ -1025,6 +1073,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1042,6 +1108,8 @@
       "post": {
         "operationId": "reopenTask",
         "summary": "Reopen a completed task",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "tasks"
         ],
@@ -1066,6 +1134,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1083,6 +1169,8 @@
       "get": {
         "operationId": "listProjects",
         "summary": "List projects, oldest first, each with its number of open tasks (sub-tasks not counted)",
+        "description": "Needs a token with the scope `projects:read`.",
+        "x-scope": "projects:read",
         "tags": [
           "projects"
         ],
@@ -1152,6 +1240,8 @@
       "post": {
         "operationId": "addProject",
         "summary": "Add a project",
+        "description": "Needs a token with the scope `projects:write`.",
+        "x-scope": "projects:write",
         "tags": [
           "projects"
         ],
@@ -1206,6 +1296,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1223,6 +1331,8 @@
       "get": {
         "operationId": "getProject",
         "summary": "Show a project",
+        "description": "Needs a token with the scope `projects:read`.",
+        "x-scope": "projects:read",
         "tags": [
           "projects"
         ],
@@ -1262,6 +1372,8 @@
       "patch": {
         "operationId": "editProject",
         "summary": "Change, archive, or bring back a project",
+        "description": "Needs a token with the scope `projects:write`.",
+        "x-scope": "projects:write",
         "tags": [
           "projects"
         ],
@@ -1319,6 +1431,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1334,6 +1464,8 @@
       "delete": {
         "operationId": "deleteProject",
         "summary": "Move a project to the trash, where it stays for 30 days",
+        "description": "Needs a token with the scope `delete`.",
+        "x-scope": "delete",
         "tags": [
           "projects"
         ],
@@ -1368,6 +1500,8 @@
       "get": {
         "operationId": "listSections",
         "summary": "List sections, oldest first",
+        "description": "Needs a token with the scope `projects:read`.",
+        "x-scope": "projects:read",
         "tags": [
           "sections"
         ],
@@ -1448,6 +1582,8 @@
       "post": {
         "operationId": "addSection",
         "summary": "Add a section to a project",
+        "description": "Needs a token with the scope `projects:write`.",
+        "x-scope": "projects:write",
         "tags": [
           "sections"
         ],
@@ -1489,6 +1625,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1506,6 +1660,8 @@
       "patch": {
         "operationId": "editSection",
         "summary": "Rename a section",
+        "description": "Needs a token with the scope `projects:write`.",
+        "x-scope": "projects:write",
         "tags": [
           "sections"
         ],
@@ -1551,6 +1707,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1566,6 +1740,8 @@
       "delete": {
         "operationId": "deleteSection",
         "summary": "Move a section to the trash, where it stays for 30 days",
+        "description": "Needs a token with the scope `delete`.",
+        "x-scope": "delete",
         "tags": [
           "sections"
         ],
@@ -1600,6 +1776,8 @@
       "get": {
         "operationId": "listLabels",
         "summary": "List labels, oldest first",
+        "description": "Needs a token with the scope `projects:read`.",
+        "x-scope": "projects:read",
         "tags": [
           "labels"
         ],
@@ -1669,6 +1847,8 @@
       "post": {
         "operationId": "addLabel",
         "summary": "Add a label, or get the one that already has the name",
+        "description": "Needs a token with the scope `projects:write`.",
+        "x-scope": "projects:write",
         "tags": [
           "labels"
         ],
@@ -1703,6 +1883,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1720,6 +1918,8 @@
       "delete": {
         "operationId": "deleteLabel",
         "summary": "Move a label to the trash, where it stays for 30 days",
+        "description": "Needs a token with the scope `delete`.",
+        "x-scope": "delete",
         "tags": [
           "labels"
         ],
@@ -1754,6 +1954,8 @@
       "get": {
         "operationId": "listComments",
         "summary": "List comments, oldest first: every one you can see, or those of one task or project",
+        "description": "Needs a token with the scope `tasks:read`.",
+        "x-scope": "tasks:read",
         "tags": [
           "comments"
         ],
@@ -1845,6 +2047,8 @@
       "post": {
         "operationId": "addComment",
         "summary": "Add a comment, with or without files, to a task or a project",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "comments"
         ],
@@ -1900,6 +2104,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1917,6 +2139,8 @@
       "patch": {
         "operationId": "editComment",
         "summary": "Change a comment you wrote",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "comments"
         ],
@@ -1962,6 +2186,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -1977,6 +2219,8 @@
       "delete": {
         "operationId": "deleteComment",
         "summary": "Move a comment to the trash, where it stays for 30 days",
+        "description": "Needs a token with the scope `delete`.",
+        "x-scope": "delete",
         "tags": [
           "comments"
         ],
@@ -2011,6 +2255,8 @@
       "post": {
         "operationId": "addFile",
         "summary": "Add a file; then attach it with its id to a new comment, or it is removed after a day",
+        "description": "Needs a token with the scope `tasks:write`.",
+        "x-scope": "tasks:write",
         "tags": [
           "files"
         ],
@@ -2046,6 +2292,24 @@
               }
             }
           },
+          "202": {
+            "description": "Done, by a token that may not read the result: only its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "default": {
             "description": "What went wrong, and what to do",
             "content": {
@@ -2063,6 +2327,8 @@
       "get": {
         "operationId": "getFile",
         "summary": "Get a file attached to a comment, such as an image",
+        "description": "Needs a token with the scope `tasks:read`.",
+        "x-scope": "tasks:read",
         "tags": [
           "files"
         ],
