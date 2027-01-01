@@ -31,12 +31,14 @@ export class GoingOn {
       return undefined;
     }
     const leaving = GoingOn.#withThoseUnder(places, gone);
-    const stays = ({ task }: Place): boolean => !leaving.has(task.id);
+    const stays = ({ task }: Place): boolean =>
+      !leaving.has(task.id) && task.completedAt === null;
     const after = places.slice(at + 1).filter(stays);
     const before = places.slice(0, at).filter(stays).reverse();
+    const hasHeadings = stops.some(({ kind }) => kind === "heading");
     const near = (isNear: (place: Place) => boolean): Place | undefined =>
       after.find(isNear) ?? before.find(isNear);
-    const { parentId, projectId } = from.task;
+    const { parentId, projectId, sectionId } = from.task;
     const isOnTop = ({ task }: Place): boolean =>
       !places.some((other) => other.task.id === task.parentId);
     return (
@@ -44,7 +46,20 @@ export class GoingOn {
         ? undefined
         : (near(({ task }) => task.parentId === parentId) ??
           near(({ task }) => task.id === parentId))) ??
-      near((place) => place.part === from.part && isOnTop(place)) ??
+      near(
+        (place) =>
+          place.part === from.part &&
+          place.task.projectId === projectId &&
+          place.task.sectionId === sectionId &&
+          isOnTop(place),
+      ) ??
+      near(
+        (place) =>
+          place.part === from.part &&
+          // Without headings all tasks are in one part, which says nothing.
+          (hasHeadings || place.task.projectId === projectId) &&
+          isOnTop(place),
+      ) ??
       near((place) => place.task.projectId === projectId && isOnTop(place)) ??
       after[0] ??
       before[0]

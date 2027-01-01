@@ -48,7 +48,9 @@ export class ListTravel {
    */
   turn(step: 1 | -1): boolean {
     const { stops } = this.#scope;
-    const at = this.#at();
+    const here = this.#at();
+    // With nothing highlighted, Page Up starts at the end, as Up does.
+    const at = here === -1 && step === -1 ? stops.length : here;
     const tasks = stops.flatMap((stop, index) =>
       stop.kind === "task" ? [index] : [],
     );
@@ -238,7 +240,7 @@ export class ListTravel {
     if (here !== -1) {
       return here;
     }
-    const taken = this.#targets.take();
+    const taken = this.#targets.focused() ?? this.#targets.take();
     const task =
       taken !== undefined && visible.includes(taken) ? taken : selected;
     return stops.findIndex(

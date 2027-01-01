@@ -10,16 +10,19 @@ keys had been. Pressing a task opened its details, though most often only its wo
 
 ## Decision
 
-- **Only a press or a key highlights.** The pointer passing over a task changes nothing.
+- **Only a press or a key highlights.** The pointer passing over a task changes nothing, and nothing among the
+  results of the search or the late tasks that are gone through one by one.
 - **A press on a title edits it**, with the cursor at the place that was pressed. A button at the end of each
-  row opens the task, and `O` does too.
+  row opens the task, and `O` does too. A task on a calendar is too small to type in, so a press opens its
+  details with the title ready to edit.
 - **A tap on a phone still opens the task.** The keyboard of a phone covers half the list, and the details have
   the title to edit.
 - **What shows on the highlighted row has its room in every row**, so a title wraps the same with and
   without the highlight.
 - **The highlight stays close** when its task is done: the sub-tasks of the same task come before the rest of the list.
 - **What is pasted goes to the highlighted task.** With a file there is no other meaning, and a task is where files
-  belong. It becomes a comment, as every file on a task is in one.
+  belong. It becomes a comment, as every file on a task is in one. Where text is typed, text that is copied
+  together with a picture of itself, as from a table, is what was meant.
 - **A file opens in the page.** Pictures, text, and PDF files are shown there. Others can be
   downloaded from there.
 

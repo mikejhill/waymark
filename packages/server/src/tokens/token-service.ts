@@ -52,7 +52,7 @@ export class TokenService {
     name: string,
     access: string,
     days: number | null = TokenService.#usualDays,
-  ): string {
+  ): { readonly id: string; readonly secret: string } {
     const cleanName = name.trim();
     if (cleanName.length > TokenService.#maxName) {
       throw new HttpError(
@@ -72,18 +72,27 @@ export class TokenService {
         "Revoke a token you no longer use first",
       );
     }
+    if (others.some((other) => other.name === cleanName)) {
+      // Two of one name could not be told apart when one is to be revoked.
+      throw new HttpError(
+        409,
+        "conflict",
+        "Another token has this name. Choose a different one",
+      );
+    }
     const now = this.#clock.now();
     const expiresAt = TokenService.#endAfter(now, days);
     const secret = TokenService.#newSecret();
+    const id = randomUUID();
     this.#store.tokens.insert(userId, Secrets.hash(secret), {
-      id: randomUUID(),
+      id,
       name: cleanName === "" ? TokenService.#freeName(others) : cleanName,
       access,
       createdAt: now.toISOString(),
       lastUsedAt: null,
       expiresAt,
     });
-    return secret;
+    return { id, secret };
   }
 
   /**

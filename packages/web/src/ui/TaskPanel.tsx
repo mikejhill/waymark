@@ -28,14 +28,15 @@ import {
   type BulkResult,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
-import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
 import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
+import { DoneEarlierItem } from "./DoneEarlierItem.tsx";
 import { Drafts } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
 import { Icon } from "./Icons.tsx";
 import { Comments } from "./LaterPanes.tsx";
+import { CompleteOn } from "./LaterParts.tsx";
 import { Menu } from "./Menu.tsx";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import { PanelKeys } from "./panel-keys.ts";

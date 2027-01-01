@@ -163,6 +163,46 @@ describe("SyncEngine", () => {
     expect(patient.status.state).toBe("synced");
   });
 
+  it("starts to count misses afresh once someone is back", async () => {
+    const { engine, server } = Engines.setup({ patience: () => 2 });
+    await engine.start();
+    server.offline = true;
+    await engine.sync();
+    await engine.sync();
+    await engine.resume();
+    await engine.resume();
+    expect(engine.status.state).toBe("syncing");
+  });
+
+  it("says nothing of a first miss that nobody looks at", async () => {
+    const { engine, server } = Engines.setup({
+      patience: () => Number.POSITIVE_INFINITY,
+    });
+    server.offline = true;
+    await engine.start();
+    expect(engine.status.state).toBe("syncing");
+  });
+
+  it("says at once when a change is kept neither here nor there", async () => {
+    const { engine, server, storage } = Engines.setup({ patience: () => 9 });
+    await engine.start();
+    server.offline = true;
+    storage.full = true;
+    engine.dispatch(Engines.add(engine, "Call mom"), null);
+    await engine.sync();
+    expect(engine.status).toMatchObject({ state: "offline", kept: "no" });
+    // Also while it tries again, and with more to keep.
+    engine.dispatch(Engines.add(engine, "Call dad"), null);
+    expect(engine.status).toMatchObject({ state: "offline", queued: 2 });
+    const again = engine.sync();
+    expect(engine.status.state).toBe("offline");
+    await again;
+    server.signedOut = true;
+    server.offline = false;
+    await engine.sync();
+    expect(engine.status.state).toBe("signedOut");
+  });
+
   it("reports other failures as errors with their message", async () => {
     const { engine, server } = Engines.setup();
     server.failure = new Error("Disk full");

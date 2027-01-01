@@ -245,7 +245,7 @@ function Composer(props: {
           setDraft(event.target.value);
         }}
         onPaste={(event) => {
-          const pasted = FilePastes.filesIn(event.clipboardData);
+          const pasted = FilePastes.filesIn(event.clipboardData, event.target);
           if (pasted.length > 0) {
             event.preventDefault();
             attach(pasted);

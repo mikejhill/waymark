@@ -1,7 +1,7 @@
 /** @file The bar at the bottom of a phone's screen: what is used most, in reach of a thumb. */
 
 import type { WorkspaceState } from "@waymark/sync";
-import type { ReactElement } from "react";
+import { useEffect, useEffectEvent, useState, type ReactElement } from "react";
 
 import { Places, Routes, Teams, type ViewRef } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
@@ -108,6 +108,22 @@ function Lists(props: PlacesProps): ReactElement {
   );
 }
 
+/** What the sheet holds, which closes once another page is shown, however that came about. */
+function Sheet(
+  props: PlacesProps & { readonly onClose: () => void },
+): ReactElement {
+  const { onClose, ...places } = props;
+  const here = Routes.hashOf(places.current);
+  const [opened] = useState(here);
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    if (here !== opened) {
+      close();
+    }
+  }, [here, opened]);
+  return <Lists {...places} isWhole />;
+}
+
 /** The bar. It is there on a phone only; elsewhere the sidebar has all of it. */
 export function TabBar(props: TabBarProps): ReactElement {
   return (
@@ -130,7 +146,11 @@ export function TabBar(props: TabBarProps): ReactElement {
               }
             }}
           >
-            <Lists state={props.state} current={props.current} isWhole />
+            <Sheet
+              state={props.state}
+              current={props.current}
+              onClose={close}
+            />
           </div>
         )}
       </Menu>

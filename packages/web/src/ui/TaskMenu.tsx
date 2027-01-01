@@ -17,8 +17,9 @@ import {
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.ts";
-import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
+import { CompleteOn } from "./CompleteOn.tsx";
 import { useController } from "./Controller.tsx";
+import { DoneEarlierItem } from "./DoneEarlierItem.tsx";
 import { PickList } from "./PickList.tsx";
 import { PutOffDays } from "./put-off-days.ts";
 import { RowTyping } from "./row-work.ts";

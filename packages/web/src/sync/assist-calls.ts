@@ -23,10 +23,10 @@ export class AssistCalls implements AssistApi {
     this.#client = client;
   }
 
-  /** What the account has set, read once until it changes here. */
-  settings(): Promise<AssistSettings> {
+  /** What the account has set, read once until it changes here or is asked for anew. */
+  settings(fresh?: "fresh"): Promise<AssistSettings> {
     const { userId } = this.#client;
-    if (this.#read?.userId !== userId) {
+    if (fresh === "fresh" || this.#read?.userId !== userId) {
       const settings = this.#client.request<AssistSettings>(
         "GET",
         AssistCalls.#path,
@@ -49,6 +49,11 @@ export class AssistCalls implements AssistApi {
   async remove(): Promise<void> {
     await this.#client.request("POST", `${AssistCalls.#path}/remove`, {});
     this.#read = null;
+  }
+
+  /** Try the provider that is saved, without sending it a task. */
+  async test(): Promise<void> {
+    await this.#client.request("POST", `${AssistCalls.#path}/test`, {});
   }
 
   /** Turn a recording into tasks. */

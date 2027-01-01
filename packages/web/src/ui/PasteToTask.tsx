@@ -35,6 +35,17 @@ class PastedFiles {
 
 /** Finds the task that a paste is for. */
 class PasteTargets {
+  /** The task whose row has the focus, as after Tab, or whose title or description is being edited. */
+  static around(target: EventTarget | null): string | null {
+    const at = target instanceof Element ? target : null;
+    const row = at?.closest<HTMLElement>("[data-task-id]");
+    const panel =
+      at?.closest("textarea, input") === null
+        ? null
+        : at?.closest<HTMLElement>("[data-open-task]");
+    return row?.dataset["taskId"] ?? panel?.dataset["openTask"] ?? null;
+  }
+
   /** The first of some tasks that is on the screen. */
   static of(
     controller: Controller,
@@ -83,13 +94,16 @@ export function usePasteToTask(
   });
   useEffect(() => {
     const onPaste = (event: ClipboardEvent): void => {
-      const files = FilePastes.filesIn(event.clipboardData);
+      const files = FilePastes.filesIn(event.clipboardData, event.target);
       const { ids: meant, isPaused: isOver } = latest.current;
       const isForPage = !isOver && !ViewerCover.isOn();
       if (event.defaultPrevented || !isForPage || files.length === 0) {
         return;
       }
-      const to = PasteTargets.of(controller, meant);
+      const to = PasteTargets.of(controller, [
+        PasteTargets.around(event.target),
+        ...meant,
+      ]);
       if (PasteTargets.isElsewhere(event.target, to)) {
         return;
       }

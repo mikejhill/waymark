@@ -45,6 +45,7 @@ import { FeedSettings } from "./LaterPanes.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
 import { NewTaskKeys, type DayTime } from "./new-task-keys.ts";
 import type { Overdue } from "./OverdueTools.tsx";
+import { RowTyping } from "./row-work.ts";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
 
@@ -191,7 +192,13 @@ function CalendarTask(props: {
           if (event.shiftKey || event.ctrlKey || event.metaKey) {
             controller.toggleMark(task.id);
           } else {
-            controller.openTask(task.id);
+            // Too small to type in, so its title is edited in its details; a tap only opens them.
+            RowTyping.press(controller, task, null, {
+              event: event.nativeEvent,
+              isTap:
+                event.nativeEvent instanceof PointerEvent &&
+                event.nativeEvent.pointerType === "touch",
+            });
           }
         }}
       >

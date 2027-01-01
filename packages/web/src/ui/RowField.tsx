@@ -28,9 +28,21 @@ class BesideRow {
   /** The room a card keeps from the edges of the screen, and from its row. */
   static readonly #edge = 8;
 
+  /** Where a card starts that leaves the title in sight: at the end of a wide row, or beside a card of a board. */
+  static #apartFrom(left: number, right: number, size: number): number {
+    const edge = BesideRow.#edge;
+    if (right - left >= 2 * size) {
+      return right - size - edge;
+    }
+    const after = right + edge;
+    return after + size + edge <= window.innerWidth
+      ? after
+      : left - size - edge;
+  }
+
   /**
    * Put a card under a row, or over one in the lower half of the screen, so that it can grow away from the row.
-   * A card too tall for that side covers the row instead of being cut off.
+   * A card too tall for that side goes over the end of the row, so that its title can still be read.
    */
   static place(card: HTMLElement, { taskId, group }: RowWork): void {
     const row = document.querySelector<HTMLElement>(
@@ -39,21 +51,20 @@ class BesideRow {
     if (row === null) {
       return;
     }
-    const { left, top, bottom } = row.getBoundingClientRect();
+    const { left, right, top, bottom } = row.getBoundingClientRect();
     const { innerHeight: height, innerWidth: width } = window;
     const edge = BesideRow.#edge;
     const isLow = top + bottom > height;
-    const x = Math.max(
-      edge,
-      Math.min(left + 4 * edge, width - card.offsetWidth - edge),
-    );
+    const beside = isLow ? height - top : bottom;
     const away = Math.max(
       edge,
-      Math.min(
-        isLow ? height - top : bottom,
-        height - BesideRow.#heightOf(card) - edge,
-      ),
+      Math.min(beside, height - BesideRow.#heightOf(card) - edge),
     );
+    const start =
+      away < beside
+        ? BesideRow.#apartFrom(left, right, card.offsetWidth)
+        : left + 4 * edge;
+    const x = Math.max(edge, Math.min(start, width - card.offsetWidth - edge));
     card.dataset["side"] = isLow ? "over" : "under";
     card.style.setProperty("--x", `${String(x)}px`);
     card.style.setProperty("--away", `${String(away)}px`);
@@ -94,6 +105,18 @@ function FieldCard(props: {
     if (root.current !== null) {
       BesideRow.place(root.current, work);
     }
+  }, [work]);
+  useEffect(() => {
+    // As when the window is made smaller or a phone's keyboard comes up.
+    const placeAgain = (): void => {
+      if (root.current !== null) {
+        BesideRow.place(root.current, work);
+      }
+    };
+    window.addEventListener("resize", placeAgain);
+    return () => {
+      window.removeEventListener("resize", placeAgain);
+    };
   }, [work]);
   useBackToClose(true, lone.onShut);
   useEffect(() => {

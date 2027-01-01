@@ -172,13 +172,14 @@ function PastPhrase(props: DatePickerProps): ReactElement {
 function NearDays(
   props: DatePickerProps & { readonly today: PlainDate },
 ): ReactElement {
+  const { weekStart } = useDates();
   const { today, none, past, onPick } = props;
   const near =
     past === undefined
       ? ([
           ["Today", today],
           ["Tomorrow", Dates.addDays(today, 1)],
-          ["Next Week", Dates.addDays(Dates.startOfWeek(today, 1), 7)],
+          ["Next Week", Dates.addDays(Dates.startOfWeek(today, weekStart), 7)],
         ] as const)
       : NearPast.days(today, past.due);
   return (
@@ -228,6 +229,12 @@ function MonthGrid(
     past !== undefined && Dates.compare(date, today) > 0;
   const picked = value === null ? null : Dates.parse(value.date);
   const [at, setAt] = useState(picked ?? today);
+  // Another day that is picked beside the month, such as Today, is shown in it.
+  const [shown, setShown] = useState(value?.date);
+  if (value?.date !== shown) {
+    setShown(value?.date);
+    setAt(picked ?? today);
+  }
   const grid = useRef<HTMLDivElement>(null);
   const walked = useRef(false);
   useEffect(() => {

@@ -76,6 +76,31 @@ export function LostNotice(props: {
   );
 }
 
+/** The bar at the bottom of a phone, which stays in sight under the panel for a new task. */
+class BarBelow {
+  /** What of the bar a press beside that panel is on, as the page under it takes no presses itself. */
+  static tabAt(
+    overlay: HTMLElement,
+    { clientX, clientY }: { clientX: number; clientY: number },
+  ): HTMLElement | undefined {
+    // An open task covers the bar too.
+    return overlay.querySelector(":scope > .quick-add") === null ||
+      document.querySelector(".panel") !== null
+      ? undefined
+      : [...document.querySelectorAll<HTMLElement>(".tab-bar .tab")].find(
+          (tab) => {
+            const { left, right, top, bottom } = tab.getBoundingClientRect();
+            return (
+              clientX >= left &&
+              clientX < right &&
+              clientY >= top &&
+              clientY < bottom
+            );
+          },
+        );
+  }
+}
+
 /** Holds a panel over the page, which stays in view; pressing outside the panel closes it. */
 export function Overlay(props: {
   readonly onClose: () => void;
@@ -114,8 +139,24 @@ export function Overlay(props: {
       className="overlay"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        if (
+          event.target === event.currentTarget &&
+          BarBelow.tabAt(event.currentTarget, event) === undefined
+        ) {
           onClose();
+        }
+      }}
+      onClick={(event) => {
+        const tab =
+          event.target === event.currentTarget
+            ? BarBelow.tabAt(event.currentTarget, event)
+            : undefined;
+        if (tab !== undefined) {
+          // What is typed is kept, and the bar does what it says.
+          onClose();
+          setTimeout(() => {
+            tab.click();
+          });
         }
       }}
     >

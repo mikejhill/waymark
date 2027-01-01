@@ -15,6 +15,12 @@ export const CommandPalette = Later.part(
   true,
 );
 
+export const CompleteOn = Later.part(
+  async () => (await import("./CompleteOn.tsx")).CompleteOn,
+  Later.layout,
+  true,
+);
+
 export const OverdueReview = Later.part(
   async () => (await import("./OverdueReview.tsx")).OverdueReview,
   Later.layout,

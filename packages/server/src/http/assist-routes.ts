@@ -31,6 +31,11 @@ export class AssistRoutes {
       return context.json({ removed: true });
     });
 
+    this.#app.post(`${ASSIST_PATH}/test`, async (context) => {
+      await this.#assist.test(context.get("user").id);
+      return context.json({ works: true });
+    });
+
     this.#app.post(SPOKEN_PATH, async (context) => {
       const bytes = new Uint8Array(await context.req.arrayBuffer());
       const type = context.req.header("content-type") ?? "";

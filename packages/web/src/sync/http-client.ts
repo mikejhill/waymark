@@ -73,9 +73,15 @@ export class HttpClient {
   }
 
   /** Send a JSON request and decode the JSON answer. */
-  request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  request<T>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
     return this.fetch(path, {
       method,
+      ...(signal === undefined ? {} : { signal }),
       headers: { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -96,8 +102,18 @@ export class HttpClient {
     if (!response.ok) {
       throw await ServerAnswers.failure(response);
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the server is part of Waymark, and its answers are typed by the ports
-    return (await response.json()) as T;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the server is part of Waymark, and its answers are typed by the ports
+      return (await response.json()) as T;
+    } catch (error) {
+      // The connection can end, or the time run out, in the middle of an answer.
+      throw error instanceof SyntaxError ? error : HttpClient.#offline();
+    }
+  }
+
+  /** What to say when there is no answer. */
+  static #offline(): OfflineError {
+    return new OfflineError("Can't reach the server");
   }
 
   /** Send a request, for whoever this tab belongs to. */
@@ -113,7 +129,7 @@ export class HttpClient {
         },
       });
     } catch {
-      throw new OfflineError("Can't reach the server");
+      throw HttpClient.#offline();
     }
   }
 

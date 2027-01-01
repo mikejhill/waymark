@@ -7,25 +7,6 @@ import { BulkActions } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { DatePicker } from "./DatePicker.tsx";
 
-/** The menu item that goes on to ask on which earlier day tasks were done; nothing when none can be completed. */
-export function DoneEarlierItem(props: {
-  readonly tasks: readonly Task[];
-  readonly editable: boolean;
-  readonly onPress: () => void;
-}): ReactElement | null {
-  return props.editable && BulkActions.mayComplete(props.tasks) ? (
-    <button
-      type="button"
-      className="menu-item"
-      data-item="done-earlier"
-      title="Say on which earlier day it was done. What repeats goes on from there. Key: Shift E"
-      onClick={props.onPress}
-    >
-      Completed earlier…
-    </button>
-  ) : null;
-}
-
 /** Asks on which day tasks were done, and completes them as of it. */
 export function CompleteOn(props: {
   readonly tasks: readonly Task[];

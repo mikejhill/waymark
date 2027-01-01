@@ -82,6 +82,8 @@ export class SyncEngine {
   #loaded = false;
   /** How many times in a row the server was out of reach while that mattered. */
   #misses = 0;
+  /** Whether the last try found no server, counted or not. */
+  #hasMissed = false;
 
   constructor(options: EngineOptions) {
     this.#options = options;
@@ -190,6 +192,13 @@ export class SyncEngine {
     return this.#inFlight;
   }
 
+  /** Sync now that someone is back: what was missed before says nothing about the connection there is. */
+  resume(): Promise<void> {
+    this.#misses = 0;
+    this.#retry.succeeded();
+    return this.sync();
+  }
+
   /** Stop until `start`: an answer still on its way changes nothing any more. */
   stop(): void {
     this.#stopped = true;
@@ -247,6 +256,7 @@ export class SyncEngine {
       }
       this.#retry.succeeded();
       this.#misses = 0;
+      this.#hasMissed = false;
       this.#loaded = true;
       const isWaiting = this.#outbox.waiting.length > 0;
       this.#setStatus(isWaiting ? "queued" : "synced", null);
@@ -325,10 +335,12 @@ export class SyncEngine {
       return;
     }
     if (error instanceof ServerError && error.status === 401) {
+      this.#hasMissed = false;
       this.#setStatus("signedOut", "Sign in again to keep syncing");
       return;
     }
-    if (SyncEngine.#isOutOfReach(error)) {
+    this.#hasMissed = SyncEngine.#isOutOfReach(error);
+    if (this.#hasMissed) {
       this.#missed();
     } else {
       this.#setStatus(
@@ -351,16 +363,31 @@ export class SyncEngine {
 
   /** The server was out of reach. It is often back in a moment, as after the computer slept. */
   #missed(): void {
-    const patience = this.#loaded ? (this.#options.patience?.() ?? 0) : 0;
-    this.#misses = patience === Number.POSITIVE_INFINITY ? 0 : this.#misses + 1;
-    if (this.#misses > patience) {
+    const most = this.#options.patience?.() ?? 0;
+    const isUnseen = most === Number.POSITIVE_INFINITY;
+    // With nothing to show yet, whoever looks is told at once.
+    const patience = this.#loaded || isUnseen ? most : 0;
+    this.#misses = isUnseen ? 0 : this.#misses + 1;
+    if (this.#misses > patience || this.#isAtRisk) {
       this.#setStatus("offline", this.#outbox.offlineMessage);
     }
   }
 
+  /** Whether a change is nowhere but on this page, which is no matter for patience. */
+  get #isAtRisk(): boolean {
+    return this.#outbox.kept === "no" && this.#outbox.waiting.length > 0;
+  }
+
   /** Update the status and notify. */
-  #setStatus(state: SyncState, message: string | null): void {
+  #setStatus(asked: SyncState, text: string | null): void {
     const { waiting, kept, lost } = this.#outbox;
+    // Another try does not take back that a change is only on this page.
+    const isStillOut =
+      this.#hasMissed &&
+      this.#isAtRisk &&
+      (asked === "syncing" || asked === "queued");
+    const state = isStillOut ? "offline" : asked;
+    const message = isStillOut ? this.#outbox.offlineMessage : text;
     this.#status = { state, queued: waiting.length, message, kept, lost };
     this.#listeners.forEach((listener) => {
       listener();
@@ -369,11 +396,10 @@ export class SyncEngine {
 
   /** Keep what waits on the device, and say so when being offline means something else since. */
   async #keep(): Promise<void> {
-    if (
-      (await this.#outbox.keep()) &&
-      this.#status.state === "offline" &&
-      this.#status.kept !== this.#outbox.kept
-    ) {
+    const isKnown = await this.#outbox.keep();
+    const isOffline =
+      this.#status.state === "offline" || (this.#hasMissed && this.#isAtRisk);
+    if (isKnown && isOffline && this.#status.kept !== this.#outbox.kept) {
       this.#setStatus("offline", this.#outbox.offlineMessage);
     }
   }

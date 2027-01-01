@@ -790,6 +790,7 @@
 }
 
 .attachments {
+  align-items: flex-start;
   list-style: none;
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -841,6 +842,11 @@
 .comment-author {
   color: var(--ink);
   font-size: var(--type-detail);
+}
+
+/* Nothing of one person's is shown while it is asked who is there. */
+:root[data-in-doubt] > body > .overlay {
+  display: none;
 }
 
 /* An attached file over the page */
@@ -1328,6 +1334,36 @@ ul.left-out li {
 
 .token-table .ended {
   color: var(--overdue);
+}
+
+/* A date and the two buttons are read at a glance only on one line; the name gives way. */
+@media (width >= 760px) {
+  .token-table td {
+    white-space: nowrap;
+  }
+
+  .token-table td:last-child {
+    width: 1%;
+    padding-inline-end: 0;
+  }
+
+  .token-table th:last-child {
+    padding-inline-end: 0;
+    text-align: end;
+  }
+
+  .token-table .template-actions {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+}
+
+/* What is asked again names the token, however long that name is. */
+.token-table button.danger {
+  width: max-content;
+  max-width: 220px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* A phone has no room for columns: each token is a block, and each fact has its name in front. */

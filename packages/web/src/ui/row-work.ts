@@ -46,7 +46,7 @@ export class RowTyping {
   static press(
     controller: Controller,
     task: Task,
-    group: string,
+    group: string | null,
     press: { readonly event: MouseEvent; readonly isTap: boolean },
   ): void {
     const mayEdit =

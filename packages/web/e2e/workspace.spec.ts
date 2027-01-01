@@ -7608,6 +7608,8 @@ test("UX-172 the search finds tasks by what they mean, once that is turned on", 
   await expect(section.getByLabel("Semantic Search")).toBeChecked();
   await section.getByRole("button", { name: "Test" }).click();
   await expect(page.getByText("It works: the provider answered")).toBeVisible();
+  // No task is sent to try it.
+  expect(provider.read).toStrictEqual(["test"]);
 
   await Steps.blur(page);
   await page.keyboard.press("/");
@@ -7697,28 +7699,40 @@ test("UX-181 the phone app's small window is quick add alone, and says when it c
 /** Pastes files, as a screenshot is pasted. */
 class Pasting {
   /** Paste a picture where the focus is, or on the page. */
-  static async picture(page: Page, name: string): Promise<void> {
-    await page.evaluate((fileName) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 300;
-      canvas.height = 100;
-      const bytes = atob(canvas.toDataURL("image/png").split(",")[1] ?? "");
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(
-        new File(
-          [Uint8Array.from(bytes, (letter) => letter.charCodeAt(0))],
-          fileName,
-          { type: "image/png" },
-        ),
-      );
-      (document.activeElement ?? document.body).dispatchEvent(
-        new ClipboardEvent("paste", {
-          clipboardData,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    }, name);
+  static async picture(
+    page: Page,
+    name: string,
+    text = "",
+    inPage = "",
+  ): Promise<void> {
+    await page.evaluate(
+      ([fileName = "", beside = "", html = ""]) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 300;
+        canvas.height = 100;
+        const bytes = atob(canvas.toDataURL("image/png").split(",")[1] ?? "");
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(
+          new File(
+            [Uint8Array.from(bytes, (letter) => letter.charCodeAt(0))],
+            fileName,
+            { type: "image/png" },
+          ),
+        );
+        if (beside !== "") {
+          clipboardData.setData("text/plain", beside);
+          clipboardData.setData("text/html", html);
+        }
+        (document.activeElement ?? document.body).dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      [name, text, inPage],
+    );
   }
 }
 
@@ -7949,8 +7963,8 @@ test("UX-188 a task that repeats has an open checkbox again at its next date", a
   await box.click();
   await expect(page.locator(".view li.task")).toContainText("Tomorrow");
   await expect(box).not.toBeChecked();
-  // The pointer is still on it. The mark only hints at what a press does.
-  await expect(box.locator("svg")).toHaveCSS("opacity", "0.6");
+  // The pointer is still on it, and there is no mark in it that looks like done.
+  await expect(box.locator("svg")).toHaveCSS("opacity", "0");
 });
 
 test("UX-189 on a phone, projects and filters are a tap away, and the bar stays while a task is added", async ({
@@ -8042,4 +8056,229 @@ test("UX-190 a token needs no name, is copied with one press, and can get a new 
   await revoke.click();
   await revoke.click();
   await expect(row).toHaveCount(0);
+});
+
+test("UX-185 the keys go on in a task that was added and opened from a line, and one Escape closes it", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Splicing Bench");
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.fill("Splice the long rope");
+  await line.press("Shift+Enter");
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  await expect(details.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "Splice the long rope",
+  );
+  await expect(details.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(line).toHaveValue("");
+});
+
+test("UX-186 a picture that comes with text is attached, except where the text is typed", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Slide Box");
+  await Steps.capture(page, "Sort the slides");
+  await Steps.blur(page);
+  const row = page.locator(".view li.task", { hasText: "Sort the slides" });
+  await Steps.light(row);
+  await Pasting.picture(page, "cells.png", "1\t2");
+  await expect(row).toContainText("1 Comment");
+
+  // A table that is copied has a picture of itself, and a picture from a page its address.
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await page.keyboard.type("Label the box");
+  await Pasting.picture(page, "table.png", "1\t2");
+  const address = "https://example.com/web.png";
+  await Pasting.picture(page, "other.png", address);
+  await Pasting.picture(page, "web.png", address, `<img src="${address}">`);
+  await expect(dialog).toContainText("web.png");
+  await expect(dialog).not.toContainText("table.png");
+  await expect(dialog).not.toContainText("other.png");
+  // Also while one of the fields has the focus.
+  await dialog.getByRole("button", { name: "Add Sub-Task" }).focus();
+  await Pasting.picture(page, "field.png");
+  await expect(dialog).toContainText("field.png");
+  await page.keyboard.press("Escape");
+  await Steps.leftOver(page);
+  await page
+    .getByRole("region", { name: "Unfinished Task" })
+    .getByRole("button", { name: /Discard/ })
+    .click();
+});
+
+test("UX-189 on a phone, the bar works while a task is typed, and its sheet goes once a filter is saved", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  const bar = phone.getByRole("navigation", { name: "Quick Access" });
+  await bar.getByRole("button", { name: "New Task" }).tap();
+  const dialog = phone.getByRole("dialog", { name: "New Task" });
+  await phone.keyboard.type("Coil the hawser");
+  // Until the panel has slid in, it is over the bar.
+  await dialog.click({ trial: true });
+  // The page under the panel takes no presses itself, so it is the place on the screen that counts.
+  const today = await bar.getByRole("link", { name: "Today" }).boundingBox();
+  assert.ok(today !== null);
+  await phone.touchscreen.tap(today.x + 20, today.y + 20);
+  await expect(dialog).toHaveCount(0);
+  await expect(phone).toHaveURL(/#\/today$/);
+  const left = phone.getByRole("region", { name: "Unfinished Task" });
+  await expect(left).toContainText("Coil the hawser");
+  await left.getByRole("button", { name: /Discard/ }).tap();
+
+  const sheet = phone.getByRole("group", { name: "Projects and Filters" });
+  await bar.getByRole("button", { name: "Projects" }).tap();
+  await sheet.getByRole("button", { name: "New Filter" }).tap();
+  await sheet.getByRole("textbox", { name: "Filter Name" }).fill("Hawsers");
+  await sheet.getByRole("textbox", { name: "Query" }).fill("today");
+  await sheet.getByRole("button", { name: "Save" }).tap();
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Hawsers");
+  await expect(sheet).toHaveCount(0);
+
+  // With the keyboard put away, a button adds the project, and a name left half typed is still there.
+  await phone.goto("/#/manage/projects");
+  const start = phone.getByRole("button", { name: "New Project" }).first();
+  await start.tap();
+  const name = phone.getByRole("textbox", { name: "New Project" });
+  await name.fill("Bollard Row");
+  await name.blur();
+  await start.tap();
+  await expect(name).toHaveValue("Bollard Row");
+  await phone.getByRole("button", { name: "Add", exact: true }).tap();
+  await expect(
+    phone.getByRole("link", { name: "Bollard Row" }).first(),
+  ).toBeVisible();
+  await close();
+});
+
+test("UX-190 a new secret stays until it is copied, whatever is done to other tokens", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
+  const form = page.getByRole("form", { name: "New Token" });
+  const secret = page.getByRole("textbox", { name: "New Token" });
+  const create = async (name: string): Promise<void> => {
+    await form.getByLabel("Name").fill(name);
+    await form.getByRole("button", { name: "Create Token" }).click();
+  };
+  const table = page.getByRole("table", { name: "Tokens" });
+  await create("Lighthouse");
+  await expect(table).toContainText("Lighthouse");
+  await create("Foghorn");
+  await expect(table).toContainText("Foghorn");
+  const shown = await secret.inputValue();
+  // Two of one name could not be told apart.
+  await create("Foghorn");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "has this name" }),
+  ).toBeVisible();
+
+  // Each is one line of the table.
+  const row = table.getByRole("row", { name: /^Lighthouse/ });
+  expect((await row.boundingBox())?.height).toBeLessThan(56);
+  for (const name of ["Lighthouse", "Foghorn"]) {
+    const revoke = table.getByRole("button", { name: `Revoke ${name}` });
+    await revoke.click();
+    await revoke.click();
+    await expect(table.getByText(name, { exact: true })).toHaveCount(0);
+    if (name === "Lighthouse") {
+      await expect(secret).toHaveValue(shown);
+    }
+  }
+  await expect(secret).toHaveCount(0);
+});
+
+test("UX-155 the card of a field leaves the title of its task in sight", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await page.setViewportSize({ width: 1366, height: 560 });
+  await Steps.newProject(page, "Ladder Rack");
+  for (const title of ["Top rung", "Middle rung", "Lower rung", "Foot rung"]) {
+    await Steps.capture(page, title);
+  }
+  await Steps.blur(page);
+  const look = async (title: string): Promise<void> => {
+    const row = page.locator(".view li.task", { hasText: title });
+    await Steps.light(row);
+    await page.keyboard.press("d");
+    const card = page.getByRole("dialog", { name: `Change ${title}` });
+    await expect(card.getByRole("button", { name: "Tomorrow" })).toBeVisible();
+    const words = await row.locator(".task-title").boundingBox();
+    const over = await card.boundingBox();
+    assert.ok(words !== null && over !== null);
+    const isApart =
+      over.x >= words.x + 80 ||
+      over.x + over.width <= words.x ||
+      over.y >= words.y + words.height ||
+      over.y + over.height <= words.y;
+    expect(isApart, title).toBe(true);
+    expect(over.y).toBeGreaterThanOrEqual(0);
+    expect(over.y + over.height).toBeLessThanOrEqual(560);
+    await page.keyboard.press("Escape");
+  };
+  for (const title of ["Top rung", "Middle rung", "Lower rung", "Foot rung"]) {
+    await look(title);
+  }
+  // The column of a board is narrower than the card.
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Board" });
+  await page.keyboard.press("Escape");
+  for (const title of ["Top rung", "Lower rung", "Foot rung"]) {
+    await look(title);
+  }
+});
+
+test("UX-183 a press on a calendar edits the title in the details", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Almanac");
+  await Steps.capture(page, "Chart the eclipse today 11am");
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByLabel("Layout").selectOption({ label: "Calendar Week" });
+  await page.keyboard.press("Escape");
+  await page
+    .locator(".cal-task", { hasText: "Chart the eclipse" })
+    .locator(".cal-task-body")
+    .click();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Task Details" })
+      .getByRole("textbox", { name: "Title" }),
+  ).toBeFocused();
+});
+
+test("UX-61 the pointer chooses nothing in the search or among what is late", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Late Shelf");
+  await Steps.capture(page, "Oldest book yesterday");
+  await Steps.capture(page, "Second book yesterday");
+  await page.keyboard.press("Control+k");
+  const found = page.locator(".palette li button");
+  await expect(found.nth(3)).toBeVisible();
+  await found.nth(2).hover();
+  await found.nth(3).hover();
+  await expect(found.first()).toHaveClass(/active/);
+  await page.keyboard.press("Escape");
+
+  await page.goto("/#/today");
+  await page.getByRole("button", { name: "Reschedule One by One" }).click();
+  const review = page.locator(".review");
+  await expect(review.getByRole("button", { name: "Tomorrow" })).toBeVisible();
+  const row = page.locator(".view li.task", { hasText: "Second book" });
+  await Steps.light(row);
+  await review.hover();
+  await review.getByRole("button", { name: "Tomorrow" }).hover();
+  await expect(row).toHaveClass(/selected/);
 });

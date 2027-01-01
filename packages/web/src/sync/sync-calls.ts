@@ -7,6 +7,9 @@ import type { ChangeSet, Seen, SendResult, SyncApi } from "./ports.ts";
 
 /** Exchanges changes with the server. */
 export class SyncCalls implements SyncApi {
+  /** How long an answer may take. A request from before the device slept can be left without one. */
+  static readonly #patienceMs = 60_000;
+
   readonly #client: HttpClient;
 
   constructor(client: HttpClient) {
@@ -26,6 +29,8 @@ export class SyncCalls implements SyncApi {
     return this.#client.request(
       "GET",
       `/api/sync/changes?${SyncCalls.#query(rev, epoch)}`,
+      undefined,
+      AbortSignal.timeout(SyncCalls.#patienceMs),
     );
   }
 
@@ -40,6 +45,7 @@ export class SyncCalls implements SyncApi {
       {
         commands,
       },
+      AbortSignal.timeout(SyncCalls.#patienceMs),
     );
   }
 }

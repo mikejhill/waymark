@@ -77,13 +77,18 @@ function TeamPlaces(
       {loose.map((project) => link(project, 0))}
       {shelves.map(({ folder, projects }) => (
         <li key={folder.id}>
-          <Fold
-            kind="folder"
-            id={folder.id}
-            name={folder.name}
-            collapsed={folder.collapsed}
-          />
-          {folder.collapsed || projects.length === 0 ? null : (
+          {props.isWhole === true ? (
+            <span className="fold">{folder.name}</span>
+          ) : (
+            <Fold
+              kind="folder"
+              id={folder.id}
+              name={folder.name}
+              collapsed={folder.collapsed}
+            />
+          )}
+          {(folder.collapsed && props.isWhole !== true) ||
+          projects.length === 0 ? null : (
             <ul>{projects.map((project) => link(project, 1))}</ul>
           )}
         </li>
@@ -146,12 +151,14 @@ export function TeamSection(
   return (
     <nav aria-label={team.name}>
       <h2 className="nav-heading team-heading">
-        <Fold
-          kind="team"
-          id={team.id}
-          name={team.name}
-          collapsed={team.collapsed}
-        />
+        {props.isWhole === true ? null : (
+          <Fold
+            kind="team"
+            id={team.id}
+            name={team.name}
+            collapsed={team.collapsed}
+          />
+        )}
         <a
           href={Routes.hashOf(to)}
           className={active ? "active" : undefined}
@@ -161,7 +168,9 @@ export function TeamSection(
         </a>
         <AddToTeam {...props} teamId={team.id} />
       </h2>
-      {team.collapsed ? null : <TeamPlaces {...props} teamId={team.id} />}
+      {team.collapsed && props.isWhole !== true ? null : (
+        <TeamPlaces {...props} teamId={team.id} />
+      )}
     </nav>
   );
 }

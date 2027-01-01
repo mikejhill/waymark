@@ -122,10 +122,14 @@ export class Steps {
 
   /** Open the details of a task by the button in its row, as a press on its title edits that. */
   static async open(row: Locator): Promise<void> {
-    await row.hover();
-    await row
-      .locator(":scope > .open-details, :scope > .table-task > .open-details")
-      .click();
+    const opens = row.locator(
+      ":scope > .open-details, :scope > .table-task > .open-details",
+    );
+    // The button is there while the mouse is on the row, which can still move away from under it.
+    await expect(async () => {
+      await row.hover();
+      await opens.click({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
   }
 
   /** Highlight a task for the keys as a mouse does it: a press starts on its title, and Escape leaves that. */

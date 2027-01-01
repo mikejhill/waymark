@@ -7,6 +7,16 @@ export class ViewerCover {
     return document.querySelector(".viewer") !== null;
   }
 
+  /** Give the page to what is asked in it while an open file is hidden, and afterwards to the file again. */
+  static hide(isHidden: boolean): void {
+    if (ViewerCover.isOn()) {
+      document.getElementById("root")?.toggleAttribute("inert", !isHidden);
+      if (!isHidden) {
+        document.querySelector<HTMLElement>(".viewer")?.focus();
+      }
+    }
+  }
+
   /** Keep the focus out of the page under it; returns how to stop. */
   static start(): () => void {
     const page = document.getElementById("root");

@@ -156,6 +156,20 @@ export function Menu(props: MenuProps): ReactElement {
     }
   }, [open]);
   useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const placeAgain = (): void => {
+      if (root.current !== null) {
+        MenuCards.place(root.current);
+      }
+    };
+    window.addEventListener("resize", placeAgain);
+    return () => {
+      window.removeEventListener("resize", placeAgain);
+    };
+  }, [open]);
+  useEffect(() => {
     if (!open || lone !== null) {
       return;
     }

@@ -64,7 +64,8 @@ export function InlineInput(props: InlineInputProps): ReactElement {
         draggable={props.onDragStart !== undefined}
         onDragStart={props.onDragStart}
         onClick={() => {
-          setValue(props.initial ?? "");
+          // A new name that was left half typed is still there.
+          setValue(props.initial ?? value);
           setEditing(true);
         }}
       >
@@ -113,6 +114,12 @@ export function EditingInput(
       ref.current?.select();
     }
   }, [ref, selects]);
+  const isNew = props.initial === undefined && selects !== true;
+  const forget = (): void => {
+    if (isNew) {
+      props.onChange("");
+    }
+  };
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (value.trim() === "") {
@@ -125,6 +132,7 @@ export function EditingInput(
     const wrong = props.problemOf?.(value) ?? null;
     if (wrong === null) {
       props.onSubmit(value.trim());
+      forget();
       onDone();
     } else {
       setProblem(wrong.message);
@@ -145,9 +153,9 @@ export function EditingInput(
         props.onChange(event.target.value);
         setProblem(null);
       }}
-      onBlur={onDone}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          forget();
           onDone();
         }
       }}
@@ -155,8 +163,33 @@ export function EditingInput(
   );
   return (
     // A form, as that is what a phone's keyboard is sure to send off.
-    <form className="naming" onSubmit={submit}>
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it only notices that the focus left
+    <form
+      className="naming"
+      onSubmit={submit}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        // Not when the keys go on to its button.
+        if (!currentTarget.contains(relatedTarget)) {
+          onDone();
+        }
+      }}
+    >
       {input}
+      {isNew ? (
+        <button
+          type="submit"
+          className="small naming-add"
+          // The field keeps the focus, as it goes away without it.
+          onPointerDown={(event) => {
+            event.preventDefault();
+          }}
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+        >
+          Add
+        </button>
+      ) : null}
       {problem === null ? null : (
         <p id={problemId} className="query-error" role="alert">
           {problem}

@@ -1287,6 +1287,44 @@ code.query-chip {
   display: contents;
 }
 
+/* A finger has no Enter key in sight once the keyboard is put away. */
+.naming > .naming-add {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .naming:has(> .naming-add) {
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .naming:has(> .naming-add) > .inline-input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .naming > .naming-add {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .quiet.plus {
+    position: relative;
+  }
+
+  /* The sign stays small, and the finger has room. */
+  .quiet.plus::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}
+
 .inline-input {
   border: 1px solid var(--accent);
   border-radius: var(--radius);
@@ -2453,8 +2491,8 @@ button.review-title:hover {
 }
 
 /*
- * The checkbox completes; it does not select. Its check is always there, faint until the
- * pointer is on it, and completing fills the square with the accent.
+ * The checkbox completes; it does not select. It is empty while the task is open, also under the
+ * pointer, and completing fills the square with the accent and draws the check.
  */
 .check {
   --paint: var(--ink-3);
@@ -2488,7 +2526,7 @@ button.review-title:hover {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.35;
+  opacity: 0;
 }
 
 .check.p1 {
@@ -2509,10 +2547,6 @@ button.review-title:hover {
     --paint: var(--accent);
 
     background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-
-  .check:hover svg {
-    opacity: 0.6;
   }
 }
 
@@ -3066,6 +3100,7 @@ button.day:disabled {
 /* One row, however many there are. */
 .near-days {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
 }
 
