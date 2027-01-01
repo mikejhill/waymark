@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.30.0](https://github.com/mikejhill/waymark/compare/v1.29.0...v1.30.0) (2027-01-01)
+
+
+### Features
+
+* ask in a dialog, and choose token scopes ([#177](https://github.com/mikejhill/waymark/issues/177)) ([855d387](https://github.com/mikejhill/waymark/commit/855d3870a1732d1eddb21c530a6d9fd2add7b05c))
+* fix daily annoyances and add tasks by key ([#173](https://github.com/mikejhill/waymark/issues/173)) ([99ab17d](https://github.com/mikejhill/waymark/commit/99ab17d63cc2d5f9613faa609df0a3857aed2b3c))
+* make text, lines, and selection clearer ([#176](https://github.com/mikejhill/waymark/issues/176)) ([732a9d5](https://github.com/mikejhill/waymark/commit/732a9d5af98d0152e8bfbe98fcf308ff1f0d9b6b))
+* shorten Help, draw marks in titles ([#178](https://github.com/mikejhill/waymark/issues/178)) ([60b82db](https://github.com/mikejhill/waymark/commit/60b82db53f9f98707e4b9d954472adb17b0458a7))
+
+
+### Bug Fixes
+
+* refuse to sign out the wrong account ([#179](https://github.com/mikejhill/waymark/issues/179)) ([a9daca1](https://github.com/mikejhill/waymark/commit/a9daca1f14e15323d1e4db99e77ddeb003d6089a))
+
 ## [1.29.0](https://github.com/mikejhill/waymark/compare/v1.28.1...v1.29.0) (2027-01-01)
 
 
