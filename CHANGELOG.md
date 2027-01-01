@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/mikejhill/waymark/compare/v1.26.0...v1.27.0) (2027-01-01)
+
+
+### Features
+
+* edit tasks by pressing them, and fix daily annoyances ([#165](https://github.com/mikejhill/waymark/issues/165)) ([8052e4c](https://github.com/mikejhill/waymark/commit/8052e4cc2c03ea43be0d1cf2ad27362d6e360146))
+
 ## [1.26.0](https://github.com/mikejhill/waymark/compare/v1.25.0...v1.26.0) (2027-01-01)
 
 
