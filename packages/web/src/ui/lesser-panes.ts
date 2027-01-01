@@ -21,6 +21,7 @@ export { NotificationsPane } from "./Notifications.tsx";
 export { MoreItems } from "./MoreItems.tsx";
 export { ProgressPane } from "./ProgressPane.tsx";
 export { ReminderPicker } from "./ReminderPicker.tsx";
+export { SectionItems } from "./SectionItems.tsx";
 export { SettingsPane } from "./SettingsPane.tsx";
 export { Sharing } from "./Sharing.tsx";
 export { TeamFolders } from "./TeamFolders.tsx";

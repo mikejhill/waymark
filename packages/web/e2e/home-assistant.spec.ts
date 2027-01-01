@@ -349,6 +349,11 @@ test("UX-146 a full page closes when someone signs out of Home Assistant", async
   });
   await expect(page).toHaveURL(`${Home.url}app/${FakeHomeAssistant.app}`);
 
+  // Once it is up there: a sign-in while it starts has it go to the full page again.
+  await expect(
+    page.frameLocator("iframe").getByRole("textbox", { name: "Add Task" }),
+  ).toBeVisible();
+
   // Whoever signs in next gets a session of their own, not what was left.
   await Home.be(context, "vik");
   await Home.signIn(page, "another-refresh");

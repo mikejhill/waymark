@@ -11,6 +11,7 @@ import {
   People,
   type CommentOwner,
 } from "../workspace/index.ts";
+import { ActionIcon } from "./ActionIcon.tsx";
 import { AttachedFiles } from "./AttachedFiles.tsx";
 import { FilePastes, useAttaching } from "./Attaching.tsx";
 import { useController } from "./Controller.tsx";
@@ -130,38 +131,34 @@ function CommentItem(props: {
     <li className="comment">
       <div className="comment-head">
         <strong className="comment-author">{props.author}</strong>
-        {props.isOwn ? <span className="count">You</span> : null}
-        <time dateTime={comment.createdAt}>
-          {dates.moment(new Date(comment.createdAt))}
-        </time>
-        {comment.updatedAt === comment.createdAt ? null : (
-          <span className="count">Edited</span>
-        )}
+        <span>
+          <time dateTime={comment.createdAt}>
+            {dates.moment(new Date(comment.createdAt))}
+          </time>
+          {comment.updatedAt === comment.createdAt ? null : " · Edited"}
+        </span>
         {props.editable && !editing && (props.isOwn || props.moderates) ? (
           <span className="comment-actions">
             {props.isOwn ? (
-              <button
-                type="button"
-                className="quiet small"
-                onClick={() => {
+              <ActionIcon
+                icon="pencil"
+                label="Edit"
+                onPress={() => {
                   setEditing(true);
                 }}
-              >
-                Edit
-              </button>
+              />
             ) : null}
-            <button
-              type="button"
-              className="quiet small danger"
-              onClick={() => {
+            <ActionIcon
+              icon="trash"
+              label="Delete"
+              danger
+              onPress={() => {
                 controller.run(
                   new CommentActions(controller.context()).remove(comment),
                   "Deleted comment",
                 );
               }}
-            >
-              Delete
-            </button>
+            />
           </span>
         ) : null}
       </div>

@@ -85,6 +85,11 @@ export const ReminderPicker = Lesser.part(
   true,
 );
 export const ResetScreen = Lesser.part((panes) => panes.ResetScreen);
+export const SectionItems = Lesser.part(
+  (panes) => panes.SectionItems,
+  Later.layout,
+  true,
+);
 export const SettingsPane = Lesser.part((panes) => panes.SettingsPane);
 export const Sharing = Lesser.part((panes) => panes.Sharing, Later.layout);
 export const TeamFolders = Lesser.part(

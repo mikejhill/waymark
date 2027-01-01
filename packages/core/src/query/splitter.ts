@@ -79,18 +79,20 @@ class WordRun {
     const known = this.#names.of(sign);
     // The name can come after a space.
     const least = this.#text(from, from + 1) === sign ? 2 : 1;
+    let end = Math.min(from + least + known.mostWords, this.#words.length);
+    for (; end >= from + least; end--) {
+      // After a name in use, a sign by itself begins the next term, as in "@work # Home".
+      const isEnd =
+        end === this.#words.length ||
+        this.#isLoneSign(end) ||
+        this.#beginsTerm(end);
+      if (isEnd && known.has(this.#text(from, end).slice(sign.length))) {
+        return end;
+      }
+    }
     let first = from + least;
     while (first < this.#words.length && !this.#beginsTerm(first)) {
       first++;
-    }
-    let end = Math.min(from + least + known.mostWords, this.#words.length);
-    for (; end > first; end--) {
-      if (
-        known.has(this.#text(from, end).slice(sign.length)) &&
-        (end === this.#words.length || this.#beginsTerm(end))
-      ) {
-        return end;
-      }
     }
     return Math.min(first, this.#words.length);
   }

@@ -15,13 +15,13 @@ import {
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { GroupLists } from "./group-lists.ts";
+import { GroupFold, GroupName, useHeadingStop } from "./HeadingParts.tsx";
 import { useIsLeaving } from "./Leaving.tsx";
 import { ListStops } from "./list-stops.ts";
 import { GroupMark } from "./PlaceMarks.tsx";
 import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
 import { useIsTitleTyped, useLineIn, type LineSpot } from "./RowWork.tsx";
-import { GroupFold, GroupName, useHeadingStop } from "./SectionHeading.tsx";
 import { AddSubTask, Check, OpenDetails, TaskFold } from "./TaskRow.tsx";
 
 /** Table settings. */

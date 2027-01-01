@@ -9,6 +9,8 @@ import {
   type ReactElement,
 } from "react";
 
+import "./lesser-panes.css";
+
 import { FilterActions, Routes } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";

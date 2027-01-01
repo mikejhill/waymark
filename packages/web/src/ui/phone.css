@@ -12,6 +12,7 @@
 @media (width < 760px) {
   :root {
     --tabs: calc(58px + env(safe-area-inset-bottom));
+    --stuck: 56px;
   }
 
   /* A window for one new task has no bar. */
@@ -58,7 +59,7 @@
     inset: auto 0 0;
     z-index: 4;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     height: var(--tabs);
     padding-bottom: env(safe-area-inset-bottom);
@@ -93,7 +94,7 @@
 
   .sidebar .tab-bar .tab:is([aria-current], [aria-expanded="true"]) {
     color: var(--accent);
-    font-weight: 650;
+    font-weight: 600;
   }
 
   .sidebar .tab-bar .tab-add {
@@ -112,6 +113,10 @@
 
   .tab-bar > .menu {
     position: static;
+  }
+
+  .tab-bar > .menu > .tab {
+    flex: 1;
   }
 
   /* One dark part of the screen with the bar, as the menu is. */
@@ -154,46 +159,21 @@
     scrollbar-gutter: auto;
   }
 
-  /* What the arrow keys go to stays clear of what sticks to the top. */
-  .view,
-  .panel {
-    scroll-padding-top: 64px;
-  }
-
-  .manage-top {
-    top: 56px;
-  }
-
-  /* What is typed in has a line of its own. */
-  .manage-tools :is(.inline-input, input[type="search"]) {
-    width: 100%;
-  }
-
-  .manage-tools input[type="search"] {
-    order: 1;
-  }
-
-  main.view > .view-header {
+  main.view:not(.manage) > .view-header,
+  .view.manage > .view-header {
     position: sticky;
     top: 0;
     z-index: 3;
     flex-wrap: nowrap;
     min-height: 56px;
     margin: 0 calc(var(--space-4) * -1) var(--space-1);
-    padding-inline: var(--space-4) var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-4);
     background: var(--paper);
-  }
-
-  main.view > .view-header:has([aria-expanded="true"]) {
-    z-index: 30;
   }
 
   .view-header h1 {
     align-self: center;
-    overflow: hidden;
     font-size: 1.4rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .view-header > .count {
@@ -261,10 +241,6 @@
 
   .overdue-tools .menu > button .icon {
     display: none;
-  }
-
-  .view.manage > .view-header {
-    padding-top: 0;
   }
 
   /* More pages than fit on the line are found by moving it. */
@@ -416,16 +392,8 @@
   }
 
   .panel-head {
-    position: sticky;
-    top: 0;
-    z-index: 3;
     min-height: 56px;
     margin: 0 calc(var(--space-2) * -1) 0 0;
-    background: var(--paper);
-  }
-
-  .panel-head:has([aria-expanded="true"]) {
-    z-index: 30;
   }
 
   .panel .task {
