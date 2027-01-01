@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/mikejhill/waymark/compare/v1.30.0...v1.31.0) (2027-01-01)
+
+
+### Features
+
+* redo what was undone ([#180](https://github.com/mikejhill/waymark/issues/180)) ([2334d0c](https://github.com/mikejhill/waymark/commit/2334d0ca8d10e848e6e25613848576826e615cb1))
+
 ## [1.30.0](https://github.com/mikejhill/waymark/compare/v1.29.0...v1.30.0) (2027-01-01)
 
 
