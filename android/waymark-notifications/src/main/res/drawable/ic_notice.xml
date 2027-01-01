@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The two signs of docs/brand/icon.svg, without the ground. -->
+<!-- The sign of docs/brand/icon.svg, with the check cut out of it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,8 +7,6 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M5.5,9h3a2,2 0 0 1 2,2v9a2,2 0 0 1 -2,2h-3a2,2 0 0 1 -2,-2v-9a2,2 0 0 1 2,-2z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M15.5,2h3a2,2 0 0 1 2,2v6a2,2 0 0 1 -2,2h-3a2,2 0 0 1 -2,-2v-6a2,2 0 0 1 2,-2z" />
+        android:fillType="evenOdd"
+        android:pathData="M2,4.5H14Q15.2,4.5 16,5.4L21.6,11.2Q22.3,12 21.6,12.8L16,18.6Q15.2,19.5 14,19.5H2ZM6.35,11.15L4.65,12.85L9.03,17.23L15.88,9.81L14.12,8.19L8.97,13.77Z" />
 </vector>

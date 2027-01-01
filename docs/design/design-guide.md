@@ -20,8 +20,8 @@ a card is only for what floats above the page. Nothing decorative may look like 
 ### G2. One Accent
 
 The accent marks the main action, the active place, focus, selection, and finished work. Two
-accented buttons never sit side by side. A trace of it tints the sidebar, the rule under a
-heading, and what is chosen. Priorities, dates, and projects have their own paints, which no color
+accented buttons never sit side by side. The sidebar stands on the dark ground of the logo in both themes, and a trace of
+the accent tints the rule under a heading and what is chosen. Priorities, dates, and projects have their own paints, which no color
 scheme changes: a date that is late, today, or within a week, and the folder of each project.
 
 ### G3. Shape Before Hue
@@ -81,7 +81,9 @@ Values live in `packages/web/src/ui/styles.css` and `packages/web/src/workspace/
 | Token                         | Use                                                 |
 | ----------------------------- | --------------------------------------------------- |
 | `--paper`                     | The page                                            |
-| `--tint`, `--tint-strong`     | The sidebar; the active place and selected rows     |
+| `--side`, `--place`           | The sidebar; the active place on it                 |
+| `--fill`, `--fill-ink`        | The ground of a main button, and text on it         |
+| `--tint-strong`               | Selected rows, and the rule under a heading         |
 | `--card`                      | What floats: menus, search, quick add, the bulk bar |
 | `--ink`, `--ink-2`, `--ink-3` | Text; details; placeholders and quiet icons         |
 | `--rule`, `--edge`            | Hairlines; borders of fields                        |
@@ -91,18 +93,18 @@ Values live in `packages/web/src/ui/styles.css` and `packages/web/src/workspace/
 | `--today`, `--soon`           | A date that is today; one within a week             |
 | `--hue`                       | A project's hue; the theme sets how light it is     |
 
-**Color schemes.** Surfaces and ink are grays with a trace of the scheme's hue. Forest is the
-default; Lake, Heather, Dawn, Canyon, and Granite change the accent, the trace, and the logo. Each has a
+**Color schemes.** Surfaces and ink are grays with a trace of the scheme's hue. Cobalt is the
+default; Forest, Lake, Heather, Dawn, Canyon, and Granite change the accent, the trace, the sidebar, and the logo. Each has a
 light and a dark side. Neither is at the end of the scale: the light page is a little off white and the dark
 one well above black, which is easier on the eyes. All text meets WCAG AA (4.5:1) on every surface it appears on, which a test checks.
 
-**Type.** The system's sans-serif throughout. Monospace only for what is typed as code: queries,
+**Type.** Manrope throughout, which comes with the app, and the system's sans-serif until it is there. Monospace only for what is typed as code: queries,
 tokens, and addresses.
 
 | Role          | Size    | Weight |
 | ------------- | ------- | ------ |
-| Page title    | 23 px   | 650    |
-| Section title | 16 px   | 650    |
+| Page title    | 28 px   | 800    |
+| Section title | 17 px   | 750    |
 | Body          | 14.5 px | 400    |
 | Detail        | 13.5 px | 400    |
 | Label         | 12.5 px | 400    |

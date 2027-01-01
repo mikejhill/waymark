@@ -3,34 +3,76 @@
  * Colors use light-dark(): the theme setting or the OS picks the side.
  */
 
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/manrope-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014,
+    U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: Manrope;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-0130, U+0134-0151, U+0154-017E, U+0192, U+01A0-01A1, U+01AF-01B0,
+    U+0218-021B, U+0259, U+02C7, U+02DD, U+1E80-1E85, U+1E9E, U+1EF2-1EF9,
+    U+2020, U+20A3, U+20A9-20AB, U+20AE, U+20B1, U+20B4, U+20B9-20BA, U+20BD,
+    U+20BF;
+}
+
+/* A color and not text, so the sidebar, which is always dark, still has the page's side of it. */
+@property --side {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #131a3a;
+}
+
 :root {
   color-scheme: light dark;
 
   /* Surfaces, ink, and the accent: the first palette */
-  --paper: light-dark(#fafbfa, #1b1e1c);
-  --card: light-dark(#ffffff, #242725);
-  --ink: light-dark(#1a1e1b, #e2e5e3);
-  --ink-2: light-dark(#525753, #b1b5b2);
-  --ink-3: light-dark(#626764, #9a9e9b);
-  --rule: light-dark(#e1e4e2, #323633);
-  --edge: light-dark(#cccfcc, #4a4f4b);
-  --hover: light-dark(#edf0ee, #292d2a);
-  --accent: light-dark(#12773d, #66d98f);
-  --accent-ink: light-dark(#ffffff, #111512);
+  --paper: light-dark(#fcfcfe, #171923);
+  --card: light-dark(#ffffff, #20232f);
+  --ink: light-dark(#14182b, #e4e6ef);
+  --ink-2: light-dark(#4d546f, #b0b5c8);
+  --ink-3: light-dark(#5f6680, #999fb5);
+  --rule: light-dark(#e3e6f0, #2d3140);
+  --edge: light-dark(#cdd1e0, #474c60);
+  --hover: light-dark(#eff1fa, #252937);
+  --accent: light-dark(#2c46d8, #a3b3ff);
+  --accent-ink: light-dark(#ffffff, #10131f);
 
   /* Paint: the same in every palette */
   --p1: light-dark(#b63c23, #f07a5a);
   --p2: light-dark(#8a5c0c, #e3b04b);
   --p3: light-dark(#526b7b, #8fa9b8);
   --overdue: light-dark(#b63c23, #f07a5a);
-  --today: light-dark(#17703c, #7ccf95);
-  --soon: light-dark(#6a4bb0, #bba9ee);
+  --today: light-dark(#2c46d8, #a3b3ff);
+  --soon: light-dark(#0f6a72, #7ccbd2);
   --soft: color-mix(in srgb, var(--ink) 7%, transparent);
   --softer: color-mix(in srgb, var(--ink) 4%, transparent);
   --selected: color-mix(in srgb, var(--accent) 10%, transparent);
 
-  /* A trace of the accent: the ground beside the page, and what is chosen on it */
-  --tint: color-mix(in srgb, var(--accent) 5%, var(--paper));
+  /* The sidebar: the ground of the logo, and the active place on it */
+  --ground: #131a3a;
+  --side: light-dark(
+    var(--ground),
+    color-mix(in srgb, var(--ground) 45%, #0b0c10)
+  );
+  --place: #3450e6;
+  --place-ink: #ffffff;
+
+  /* The accent as the ground of a button, strong in the dark too */
+  --fill: light-dark(#2c46d8, #3e5af0);
+  --fill-ink: #ffffff;
+
+  /* A trace of the accent: what is chosen */
   --tint-strong: color-mix(in srgb, var(--accent) 13%, var(--paper));
 
   /* Scale */
@@ -45,9 +87,9 @@
   --type-small: 0.78125rem;
   --type-detail: 0.84375rem;
   --type-body: 0.90625rem;
-  --type-section: 1rem;
+  --type-section: 1.0625rem;
   --type-lead: 1.09375rem;
-  --type-title: 1.4375rem;
+  --type-title: 1.75rem;
 
   /* One axis for every list: checkboxes center on it, and text starts at the lane. */
   --route: 17px;
@@ -66,7 +108,8 @@
   --settle: cubic-bezier(0.2, 0, 0, 1);
   --shadow: 0 8px 28px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 55%));
   --font-body:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    Manrope, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   accent-color: var(--accent);
@@ -76,6 +119,13 @@
   line-height: 1.5;
   color: var(--ink);
   background: var(--paper);
+}
+
+/* The other palettes fill with their accent, and mark a place with a trace of it. */
+:root[data-palette]:not([data-palette="cobalt"]) {
+  --fill: var(--accent);
+  --fill-ink: var(--accent-ink);
+  --place: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 :root[data-theme="light"] {
@@ -154,14 +204,14 @@ button:disabled {
 }
 
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill);
+  border-color: var(--fill);
+  color: var(--fill-ink);
   font-weight: 600;
 }
 
 button.primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--fill) 88%, var(--ink));
 }
 
 button.quiet {
@@ -389,11 +439,12 @@ kbd {
     clamp(360px, 34vw, 720px);
 }
 
-/* The sidebar stands on a trace of the accent, so the page beside it is the lighter one. */
+/* The sidebar is dark in both themes, so the page beside it is the lighter one. */
 
 .sidebar {
-  border-inline-end: 1px solid var(--rule);
-  background: var(--tint);
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--side);
   padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
@@ -427,9 +478,9 @@ kbd {
   gap: 2px;
   min-height: var(--control);
   padding: 0 2px var(--space-1) var(--space-3);
-  font-weight: 650;
+  font-weight: 800;
   font-size: var(--type-section);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .brand img {
@@ -585,8 +636,8 @@ kbd {
   color: var(--ink-3);
 }
 
-.nav-link.active .icon {
-  color: var(--accent);
+.nav-link.active :is(.icon, .count) {
+  color: inherit;
 }
 
 .nav-name {
@@ -598,8 +649,9 @@ kbd {
 }
 
 .nav-link.active {
-  font-weight: 650;
-  background: var(--tint-strong);
+  font-weight: 700;
+  background: var(--place);
+  color: var(--place-ink);
 }
 
 button.nav-link {
@@ -607,17 +659,6 @@ button.nav-link {
   border: 0;
   background: transparent;
   text-align: start;
-}
-
-/* The active place has an edge in the accent. */
-.nav-link.active::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 6px;
-  width: 3px;
-  height: calc(100% - 12px);
-  background: var(--accent);
 }
 
 /* A team's heading links to the team, so only its mark folds it. */
@@ -924,7 +965,7 @@ button.nav-link {
   margin: auto calc(var(--space-3) * -1) calc(var(--space-4) * -1);
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-6);
   border-top: 1px solid var(--rule);
-  background: var(--tint);
+  background: var(--side);
 }
 
 .sidebar-footer > .menu {
@@ -966,12 +1007,12 @@ button.account {
 }
 
 button.icon-button.add {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill);
+  color: var(--fill-ink);
 }
 
 button.icon-button.add:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--fill) 88%, var(--ink));
 }
 
 .unread-dot {
@@ -980,65 +1021,13 @@ button.icon-button.add:hover {
   inset-inline-end: 6px;
   width: 8px;
   height: 8px;
-  border: 1.5px solid var(--paper);
+  border: 1.5px solid var(--side);
   border-radius: 50%;
   background: var(--accent);
 }
 
-/* Parts of a page, side by side */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-  margin-bottom: var(--space-6);
-  border-bottom: 1px solid var(--rule);
-}
-
-.tabs a {
-  margin-bottom: -1px;
-  padding: var(--space-2) 0;
-  border-bottom: 2px solid transparent;
-  color: var(--ink-2);
-  text-decoration: none;
-}
-
-.tabs a:hover {
-  color: var(--ink);
-}
-
-.tabs a[aria-current] {
-  border-color: var(--accent);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.settings .field {
-  max-width: 420px;
-}
-
-/* Settings have no checkboxes to leave room for. */
-.settings .integration-body {
-  padding-inline-start: 0;
-}
-
-.settings .group-heading {
-  padding-inline: 0;
-}
-
 .menu-card p a {
   color: var(--accent);
-}
-
-.settings .field + .hint {
-  margin-top: calc(var(--space-2) * -1);
-}
-
-.sign-out {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0;
 }
 
 .menu-card.wide {
@@ -1098,8 +1087,9 @@ main.view.wide > * {
   align-self: baseline;
   overflow-wrap: anywhere;
   font-size: var(--type-title);
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   margin: 0;
 }
 
@@ -1915,7 +1905,7 @@ button.capture-add {
   padding-inline: var(--space-2);
   border-bottom: 2px solid var(--tint-strong);
   font-size: var(--type-section);
-  font-weight: 650;
+  font-weight: 750;
 }
 
 /* The section the keys are at looks like the task they are at. */
@@ -2199,8 +2189,8 @@ button.review-title:hover {
 }
 
 .task.swiping.armed::before {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill);
+  color: var(--fill-ink);
 }
 
 /* A hairline between neighbors says where one task ends and the next begins. */
@@ -2519,9 +2509,9 @@ button.review-title:hover {
 }
 
 .check[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--fill-ink);
 }
 
 .task.done .task-title {
@@ -3206,8 +3196,8 @@ button.day:hover {
 }
 
 button.day[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill);
+  color: var(--fill-ink);
 }
 
 .picker-row.waiting {
@@ -3271,9 +3261,9 @@ button.day[aria-pressed="true"] {
 }
 
 .weekday-choices button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+  border-color: var(--fill);
+  background: var(--fill);
+  color: var(--fill-ink);
 }
 
 .menu-card .primary {
@@ -3906,8 +3896,8 @@ button.bulk-action:hover,
   inset-inline-start: 0;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fill);
+  color: var(--fill-ink);
   font-size: var(--type-detail);
   font-weight: 600;
 }
@@ -4242,60 +4232,6 @@ button.reaction[aria-pressed="true"] {
   }
 }
 
-/* What an import left out: names and reasons, which can be long. */
-ul.left-out li {
-  display: block;
-  padding-block: var(--space-2);
-  overflow-wrap: anywhere;
-}
-
-/* The Trash: what is not a task, with the tasks that went with it. */
-.trashed-things,
-.trashed-tasks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.trashed {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: var(--space-2);
-  padding: var(--space-2) var(--space-6) var(--space-2) var(--lane);
-  border-bottom: 1px solid var(--rule);
-}
-
-.trashed details {
-  grid-column: 1 / -1;
-}
-
-.trashed-body,
-.trashed-tasks span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.trashed-body > span {
-  display: block;
-  margin: 0;
-}
-
-.trashed summary {
-  cursor: pointer;
-  font-size: var(--type-detail);
-  line-height: 1.8;
-  color: var(--ink-2);
-}
-
-.trashed-tasks li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-block: var(--space-1);
-}
-
 /*
  * Movement (G7). What opens comes from where it belongs, in the time of a blink; what closes is
  * gone at once, so nothing is waited for.
@@ -4383,68 +4319,11 @@ ul.left-out li {
   }
 }
 
-/* A password: the button that shows it sits in the end of the field. */
-.password-field {
-  position: relative;
-}
-
-.password-field input {
-  width: 100%;
-  padding-inline-end: 64px;
-}
-
-.password-field button {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-end: 0;
-  height: var(--control);
-}
-
-.confirm-password {
-  max-width: 420px;
-  margin-block: var(--space-3);
-  padding-inline-start: var(--space-3);
-  border-inline-start: 2px solid var(--accent);
-}
-
-.confirm-password p {
-  margin: 0;
-}
-
 .form-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-block: var(--space-3);
-}
-
-/* In Settings a list starts where the text above it does. */
-.settings .templates {
-  padding-inline-start: 0;
-}
-
-/* Two-step sign-in. The QR code stays black on white: cameras need it so in the dark too. */
-.qr-code {
-  display: block;
-  width: 200px;
-  margin-block: var(--space-3);
-  border-radius: var(--radius-card);
-}
-
-.code-field input {
-  font-family: var(--font-mono);
-  letter-spacing: 0.12em;
-}
-
-.settings .code-field,
-.recovery-codes .field {
-  max-width: 240px;
-}
-
-.recovery-codes textarea {
-  width: 100%;
-  font-family: var(--font-mono);
-  resize: none;
 }
 
 .comment-count {
