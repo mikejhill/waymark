@@ -22,6 +22,7 @@ import { Screen } from "./screen.ts";
 class Keys {
   readonly shell: ShellActions = {
     undo: vi.fn(),
+    redo: vi.fn(),
     addTask: vi.fn(),
     speak: vi.fn(),
     search: vi.fn(),
@@ -591,6 +592,7 @@ describe("shortcuts for the page", () => {
 
   it.each([
     ["undo", "undo"],
+    ["redo", "redo"],
     ["addTask", "addTask"],
     ["palette", "search"],
     ["help", "listKeys"],

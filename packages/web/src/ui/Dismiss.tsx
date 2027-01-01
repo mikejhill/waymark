@@ -57,7 +57,10 @@ export function useDismiss(
         ? root.current
         : (root.current?.closest<HTMLElement>(within) ?? null);
     const isOutside = (target: EventTarget | null): boolean =>
-      target instanceof Node && element?.contains(target) === false;
+      target instanceof Element &&
+      element?.contains(target) === false &&
+      // A message is over everything, also over the card.
+      target.closest(".toast") === null;
     const onPress = (event: PointerEvent): void => {
       if (isOutside(event.target)) {
         // Over a page that is covered, a press closes the card and does nothing else.

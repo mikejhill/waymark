@@ -1,4 +1,4 @@
-/** @file What can be taken back. */
+/** @file What can be taken back, or done again. */
 
 import {
   CommandError,
@@ -10,17 +10,17 @@ import {
 
 import type { DispatchResult } from "./authoring.ts";
 
-/** What became of an undo. */
+/** What became of an undo or a redo. */
 export type UndoResult =
   | { readonly kind: "nothing" }
-  | { readonly kind: "undone"; readonly label: string }
+  | { readonly kind: "done"; readonly label: string }
   | {
       readonly kind: "failed";
       readonly label: string;
       readonly reason: string;
     };
 
-/** One undoable action. */
+/** One action, or the undoing of one, which redoing takes back. */
 interface UndoEntry {
   readonly label: string;
   readonly done: Done;
@@ -54,7 +54,7 @@ export class UndoStack {
   takeBack(
     view: WorkspaceState,
     made: { readonly now: Date; readonly newId: () => string },
-    dispatch: (commands: readonly Command[]) => DispatchResult,
+    dispatch: (commands: readonly Command[], label: string) => DispatchResult,
   ): UndoResult {
     const entry = this.#entries.at(-1);
     if (entry === undefined) {
@@ -67,9 +67,9 @@ export class UndoStack {
       if (commands.length === 0) {
         return { kind: "failed", label, reason: "it has changed since" };
       }
-      const result = dispatch(commands);
+      const result = dispatch(commands, label);
       return result.ok
-        ? { kind: "undone", label }
+        ? { kind: "done", label }
         : { kind: "failed", label, reason: result.error };
     } catch (error: unknown) {
       if (error instanceof CommandError) {

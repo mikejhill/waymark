@@ -63,8 +63,8 @@ export class HelpTopics {
           "Shift S, or the microphone. It needs an API key, in Settings under Integrations.",
         ],
         [
-          "Undo",
-          "Ctrl Z takes back the last change. Deleted things stay in Trash for 30 days.",
+          "Undo and Redo",
+          "Ctrl Z takes back the last change, and Ctrl Shift Z does it again. Deleted things stay in Trash for 30 days.",
         ],
       ],
     },

@@ -48,6 +48,7 @@ export class PlaceIcons {
     add: "plus",
     speak: "microphone",
     undo: "undo",
+    redo: "redo",
     shortcuts: "keyboard",
     team: "people",
     signout: "out",

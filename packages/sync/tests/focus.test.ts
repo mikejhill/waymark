@@ -238,6 +238,21 @@ describe("undoing a choice of focus", () => {
   it.each([
     ["the first ever", Focused.having(null)],
     ["the first of the day", Focused.having(earlier)],
+    ["a second one", Focused.having(Focused.with(Focused.two))],
+  ])("has the choice again when that is taken back, after %s", (_n, before) => {
+    const command = choose(chosen, at("08"));
+    const made = Sample.applyAll(before, [command]);
+    const [undo] = undoOf(before, command);
+    expect(undo).toBeDefined();
+    const redo = undo === undefined ? [] : undoOf(made, undo);
+    expect(kept(made, [...(undo === undefined ? [] : [undo]), ...redo])).toBe(
+      chosen,
+    );
+  });
+
+  it.each([
+    ["the first ever", Focused.having(null)],
+    ["the first of the day", Focused.having(earlier)],
     ["a second one of the day", Focused.having(Focused.with(Focused.two))],
   ])("leaves a later day as another device set it, after %s", (_n, before) => {
     const command = choose(chosen, at("08"));

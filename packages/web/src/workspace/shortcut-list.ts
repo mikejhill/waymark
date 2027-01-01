@@ -24,6 +24,7 @@ export class ShortcutList {
         { keys: "/", description: "Search or run a command" },
         { keys: "Ctrl K", description: "Search, also while typing" },
         { keys: "Ctrl Z", description: "Undo" },
+        { keys: "Ctrl Shift Z", description: "Redo" },
         { keys: "?", description: "Show these shortcuts" },
         { keys: "M", description: "Open the More menu" },
         { keys: "V", description: "Open the Display menu" },

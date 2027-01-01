@@ -176,16 +176,4 @@ export class TeamActions {
       }),
     ];
   }
-
-  /** Commands folding or unfolding a team or folder in the sidebar, for the user alone. */
-  toggleFold(kind: "team" | "folder", id: string): Command[] {
-    const collapsed = this.#context.state[kind].get(id)?.collapsed !== true;
-    return [
-      new EntityActions(this.#context).update({
-        kind,
-        id,
-        changes: { collapsed },
-      }),
-    ];
-  }
 }

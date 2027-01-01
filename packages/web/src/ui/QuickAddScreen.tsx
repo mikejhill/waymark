@@ -87,8 +87,8 @@ export function QuickAddScreen(props: {
       {toasts.toast === null || isClosed ? null : (
         <Toast
           key={toasts.toast.id}
-          toast={{ ...toasts.toast, undo: false }}
-          onUndo={NoScreen.nothing}
+          toast={{ ...toasts.toast, offer: undefined }}
+          onTake={NoScreen.nothing}
           onDismiss={toasts.dismiss}
         />
       )}

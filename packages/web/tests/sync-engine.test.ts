@@ -239,11 +239,72 @@ describe("SyncEngine", () => {
     engine.dispatch(Engines.add(engine, "Buy milk"), "Added task");
     expect(engine.undoLabel).toBe("Added task");
     expect(engine.undo()).toStrictEqual({
-      kind: "undone",
+      kind: "done",
       label: "Added task",
     });
     expect(Engines.titles(engine)).toStrictEqual([]);
     expect(engine.undo()).toStrictEqual({ kind: "nothing" });
+  });
+
+  it("redoes what was undone, in order, until something else is done", async () => {
+    const { engine, server } = Engines.setup();
+    await engine.start();
+    engine.dispatch(Engines.add(engine, "Buy milk"), "Added milk");
+    const [milk] = engine.state.task.values();
+    assert.ok(milk !== undefined);
+    const rename = (title: string): Command => ({
+      id: `to ${title}`,
+      type: "update",
+      at: AT,
+      target: { kind: "task", id: milk.id, changes: { title } },
+    });
+    engine.dispatch([rename("Buy oat milk")], "Renamed it");
+    const removal = { kind: "task", entityId: milk.id } as const;
+    engine.dispatch(
+      [{ id: "gone", type: "delete", at: AT, ...removal }],
+      "Deleted it",
+    );
+    for (const round of [1, 2]) {
+      engine.undo();
+      expect(Engines.titles(engine), `round ${String(round)}`).toStrictEqual([
+        "Buy oat milk",
+      ]);
+      engine.undo();
+      expect(Engines.titles(engine)).toStrictEqual(["Buy milk"]);
+      engine.undo();
+      expect(Engines.titles(engine)).toStrictEqual([]);
+      expect(engine.redo()).toStrictEqual({
+        kind: "done",
+        label: "Added milk",
+      });
+      // Folding has no undo of its own, and leaves the rest to be redone.
+      engine.dispatch(
+        [
+          {
+            id: `fold${String(round)}`,
+            type: "update",
+            at: AT,
+            target: {
+              kind: "task",
+              id: milk.id,
+              changes: { collapsed: round === 1 },
+            },
+          },
+        ],
+        null,
+      );
+      expect(Engines.titles(engine)).toStrictEqual(["Buy milk"]);
+      expect(engine.redo().kind).toBe("done");
+      expect(Engines.titles(engine)).toStrictEqual(["Buy oat milk"]);
+      expect(engine.redo().kind).toBe("done");
+      expect(Engines.titles(engine)).toStrictEqual([]);
+      expect(engine.redo()).toStrictEqual({ kind: "nothing" });
+    }
+    engine.undo();
+    await engine.sync();
+    expect(server.state.task.get(milk.id)?.deletedAt).toBeNull();
+    engine.dispatch([rename("Buy soy milk")], "Renamed it");
+    expect(engine.redo()).toStrictEqual({ kind: "nothing" });
   });
 
   it("does not record unlabeled actions for undo", async () => {
@@ -335,6 +396,8 @@ describe("SyncEngine", () => {
     const { engine, server } = Engines.setup();
     await engine.start();
     engine.dispatch(Engines.add(engine, "Made after the backup"), "Added task");
+    engine.dispatch(Engines.add(engine, "Undone after it"), "Added task");
+    engine.undo();
     await engine.sync();
     server.offline = true;
     engine.dispatch(Engines.add(engine, "Made offline"), "Added task");
@@ -346,6 +409,7 @@ describe("SyncEngine", () => {
     expect(server.state.task.size).toBe(1);
     expect(engine.status).toMatchObject({ state: "synced", queued: 0 });
     expect(engine.undoLabel).toBeNull();
+    expect(engine.redo()).toStrictEqual({ kind: "nothing" });
   });
 
   it("keeps each account's data and queue apart", async () => {

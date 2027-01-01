@@ -436,6 +436,18 @@
   .bulk-bar ~ .toast {
     max-width: none;
   }
+
+  /* A card that is open comes up from the bottom, so the message is at the top meanwhile. */
+  :has(.menu-card) ~ .toast {
+    top: calc(var(--space-2) + env(safe-area-inset-top));
+    bottom: auto;
+    padding-block: 0;
+  }
+
+  /* The card leaves this much above it. */
+  :has(.menu-card) ~ .toast span {
+    max-height: calc(18dvh - 14px - env(safe-area-inset-top));
+  }
 }
 
 @media (width < 760px) and (prefers-reduced-motion: no-preference) {

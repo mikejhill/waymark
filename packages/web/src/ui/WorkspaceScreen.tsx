@@ -18,12 +18,10 @@ import {
   Preferences,
   ReadingContexts,
   Routes,
-  TeamActions,
   type AddSpot,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.ts";
-import { AddedTeam } from "./added-team.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { ControllerContext, type Services } from "./Controller.tsx";
 import type { DataActions } from "./DataSettings.tsx";
@@ -39,9 +37,9 @@ import { useMadeController } from "./MadeController.tsx";
 import { MarkedTasks } from "./marked-tasks.ts";
 import { useMarked, useMarks } from "./Marks.tsx";
 import { MiddlePane } from "./MiddlePane.tsx";
-import { useOpenTask } from "./OpenTask.tsx";
+import { useOpenTask, type OpenTask } from "./OpenTask.tsx";
 import { LostNotice, Toast } from "./Overlays.tsx";
-import type { Commands } from "./PaletteRows.tsx";
+import type { GivenCommands } from "./PaletteRows.tsx";
 import { usePasteToTask } from "./PasteToTask.tsx";
 import { usePressedRow } from "./PressedRow.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
@@ -201,13 +199,18 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const marks = useMarks();
   const { clear: clearMarks } = marks;
   // What was chosen in one view is not meant in the next.
-  const leaveView = useCallback(() => {
-    pressed.forget();
-    RowTyping.leavePanel();
-    setSelectedId(null);
-    clearMarks();
-    setWork(null);
-  }, [pressed, clearMarks]);
+  const details = useRef<OpenTask | null>(null);
+  const leaveView = useCallback(
+    (to: ViewRef) => {
+      pressed.forget();
+      RowTyping.leavePanel();
+      setSelectedId(null);
+      clearMarks();
+      setWork(null);
+      details.current?.turn(to);
+    },
+    [pressed, clearMarks],
+  );
   const aimAt = useCallback(
     (taskId: string | null) => {
       clearMarks();
@@ -220,6 +223,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const { drafts, overlay, setOverlay } = useOverlay(state, user.id);
   const opened = useOpenTask(drafts, setSelectedId);
   const { openId, open: openDetails, setAsText } = opened;
+  useEffect(() => {
+    details.current = opened;
+  });
   // The list as it was drawn last, for what is completed in it and for what is closed beside it.
   const scope = useRef<KeyScope | null>(null);
   const open = useCallback(
@@ -267,7 +273,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     [marked],
   );
 
-  const { controller, undo } = useMadeController({
+  const { controller, take } = useMadeController({
     user,
     services,
     drafts,
@@ -296,7 +302,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
 
   const shell = useMemo<ShellActions>(
     () => ({
-      undo,
+      undo: () => {
+        take("undo");
+      },
+      redo: () => {
+        take("redo");
+      },
       addTask: (at) => {
         setSpot(at);
         setOverlay("add");
@@ -313,7 +324,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         setOverlay("keys");
       },
     }),
-    [undo, setOverlay],
+    [take, setOverlay],
   );
   const closeOverlay = useCallback(() => {
     setOverlay(null);
@@ -354,21 +365,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   // Another list starts afresh; a query edited in place is still the same one.
   const listKey = viewRef.kind === "query" ? "query" : Routes.hashOf(viewRef);
   const openTask = openId === null ? undefined : state.task.get(openId);
-  const commands: Commands = {
+  const commands: GivenCommands = {
     add: () => {
       shell.addTask(spot);
     },
     speak: () => {
       shell.speak(spot);
     },
-    undo,
+    undo: shell.undo,
+    redo: shell.redo,
     shortcuts: shell.listKeys,
-    team: () => {
-      const added = new TeamActions(controller.context()).addTeam("New Team");
-      if (controller.run(added, "Added a team. Press its name to rename it.")) {
-        AddedTeam.open(controller, added);
-      }
-    },
     signout: signOut,
     page: () => {
       const first = FullPage.toggle();
@@ -407,6 +413,13 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             now={now}
             data={props.data}
             onSignOut={signOut}
+            onClose={
+              opened.isBehind
+                ? () => {
+                    window.history.back();
+                  }
+                : undefined
+            }
           >
             <LeavingContext.Provider value={leaving}>
               <ViewPane
@@ -498,9 +511,9 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
         <Toast
           key={toasts.toast.id}
           toast={toasts.toast}
-          onUndo={() => {
+          onTake={(offer) => {
             toasts.dismiss();
-            undo();
+            take(offer);
           }}
           onDismiss={toasts.dismiss}
         />

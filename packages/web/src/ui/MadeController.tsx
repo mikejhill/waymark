@@ -2,13 +2,14 @@
 
 import type { Task } from "@waymark/core";
 import type { Command, WorkspaceState } from "@waymark/sync";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { Ids, type SessionUser } from "../sync/index.ts";
 import type { ViewRef } from "../workspace/index.ts";
 import { CommandRunner } from "./command-runner.ts";
 import type { Controller, Services } from "./Controller.tsx";
 import type { Drafts } from "./drafts.ts";
+import type { Offer } from "./Overlays.tsx";
 import type { RowWork } from "./RowWork.tsx";
 import type { Toasts } from "./Toasts.tsx";
 import { useEngine } from "./WorkspaceStore.tsx";
@@ -35,25 +36,25 @@ interface ControllerParts {
   readonly marked: () => readonly Task[];
 }
 
-/** The controller, and undoing what it ran; both stay the same while their parts do. */
+/** The controller, and undoing and redoing what it ran; they stay the same while their parts do. */
 export function useMadeController(parts: ControllerParts): {
   readonly controller: Controller;
-  readonly undo: () => void;
+  readonly take: (offer: Offer) => void;
 } {
   const engine = useEngine();
   const { user, services, drafts, leave, stopLeaving } = parts;
-  const { notify, withdrawUndo } = parts.toasts;
+  const { notify, withdrawOffer } = parts.toasts;
   const { navigate, openTask, selectTask, aimAt } = parts;
   const { toggleMark, workOn, marked } = parts;
   const runner = useMemo(
     () =>
       new CommandRunner({
         engine,
-        toasts: { notify, withdrawUndo },
+        toasts: { notify, withdrawOffer },
         leave,
         stopLeaving,
       }),
-    [engine, notify, withdrawUndo, leave, stopLeaving],
+    [engine, notify, withdrawOffer, leave, stopLeaving],
   );
   const controller = useMemo<Controller>(
     () => ({
@@ -99,11 +100,11 @@ export function useMadeController(parts: ControllerParts): {
       marked,
     ],
   );
-  const undo = useMemo(
-    () => (): void => {
-      runner.undo();
+  const take = useCallback(
+    (offer: Offer) => {
+      runner.take(offer);
     },
     [runner],
   );
-  return { controller, undo };
+  return { controller, take };
 }

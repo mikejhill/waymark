@@ -4,12 +4,13 @@ import type { Command, WorkspaceState } from "@waymark/sync";
 
 import type { SyncEngine } from "../sync/index.ts";
 import type { RunOptions } from "./Controller.tsx";
+import type { Offer } from "./Overlays.tsx";
 import type { Toasts } from "./Toasts.tsx";
 
 /** What the runner needs. */
 interface CommandRunnerDependencies {
   readonly engine: SyncEngine;
-  readonly toasts: Pick<Toasts, "notify" | "withdrawUndo">;
+  readonly toasts: Pick<Toasts, "notify" | "withdrawOffer">;
   /** Keep what commands completed for a moment, given the state before and after them. */
   readonly leave: (
     commands: readonly Command[],
@@ -47,28 +48,32 @@ export class CommandRunner {
     }
     leave(commands, before, engine.state);
     if (label !== null && options.silent !== true) {
-      toasts.notify(label, true);
+      toasts.notify(label, "undo");
     } else {
-      // Undo would now take back this instead of what the message says.
-      toasts.withdrawUndo();
+      // Undo would now take back this instead of what the message says, and there is nothing to redo.
+      toasts.withdrawOffer();
     }
     return true;
   }
 
-  /** Take back the last action, and say what that was. */
-  undo(): void {
+  /** Take back the last action, or do again what was undone last; say what that was, and offer the other. */
+  take(offer: Offer): void {
     const { engine, toasts, stopLeaving } = this.#dependencies;
-    const result = engine.undo();
+    const isUndo = offer === "undo";
+    const result = isUndo ? engine.undo() : engine.redo();
     stopLeaving();
     switch (result.kind) {
       case "nothing":
-        toasts.notify("Nothing to undo.");
+        toasts.notify(`Nothing to ${offer}.`);
         return;
-      case "undone":
-        toasts.notify(`Undid: ${result.label}`);
+      case "done":
+        toasts.notify(
+          `${isUndo ? "Undid" : "Redid"}: ${result.label}`,
+          isUndo ? "redo" : "undo",
+        );
         return;
       case "failed":
-        toasts.notify(`Couldn't undo "${result.label}": ${result.reason}`);
+        toasts.notify(`Couldn't ${offer} "${result.label}": ${result.reason}`);
     }
   }
 }
