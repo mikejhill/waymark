@@ -24,11 +24,13 @@ export interface Operation {
   readonly summary: string;
   /** What the query string of a `get`, or the body of the rest, holds. */
   readonly input: z.ZodType | null;
+  /** Whether the body is a form, as it is for a file, rather than JSON. */
+  readonly isForm?: true;
   /** What comes back: JSON of this shape, a file, or null for nothing. */
   readonly output: z.ZodType | typeof FileAnswer | null;
   readonly status: 200 | 201 | 204;
   /** Does it; what it answers is thrown away with status 204. */
-  readonly run: (call: Call) => object | undefined | Promise<FileAnswer>;
+  readonly run: (call: Call) => object | undefined | Promise<object>;
 }
 
 /** Makes operations that check what they are sent. */
@@ -36,11 +38,15 @@ class Taking {
   /** An operation whose input is checked before it runs. */
   static with<T extends z.ZodType>(
     input: T,
-    run: (call: Call, input: z.output<T>) => object | undefined,
+    run: (
+      call: Call,
+      input: z.output<T>,
+    ) => object | undefined | Promise<object>,
   ): Pick<Operation, "input" | "run"> {
     return {
       input,
-      run: (call) => run(call, Taking.#checked(input, call.input)),
+      run: (call): ReturnType<typeof run> =>
+        run(call, Taking.#checked(input, call.input)),
     };
   }
 
@@ -293,7 +299,7 @@ export class Operations {
       method: "post",
       path: "/comments",
       name: "addComment",
-      summary: "Add a comment to a task or a project",
+      summary: "Add a comment, with or without files, to a task or a project",
       ...Taking.with(ApiSchemas.newComment, ({ api, userId }, comment) =>
         api.comments.add(userId, comment),
       ),
@@ -313,6 +319,19 @@ export class Operations {
       status: 200,
     },
     Taking.removal("comment"),
+    {
+      method: "post",
+      path: "/files",
+      name: "addFile",
+      summary:
+        "Add a file; then attach it with its id to a new comment, or it is removed after a day",
+      ...Taking.with(ApiSchemas.newFile, async ({ api, userId }, { file }) =>
+        api.files.add(userId, file),
+      ),
+      isForm: true,
+      output: ApiSchemas.attachmentOutput,
+      status: 201,
+    },
     {
       method: "get",
       path: "/files/:id",

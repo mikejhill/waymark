@@ -25,6 +25,7 @@ interface Protection {
 export class Defenses {
   static readonly #clientHeader = "x-waymark-client";
   static readonly #smallBytes = 2 * 1024 * 1024;
+  static readonly #formBytes = 64 * 1024;
 
   readonly #app: App;
   readonly #logger: Logger;
@@ -97,12 +98,26 @@ export class Defenses {
 
   /** Limit how much a request may send. */
   #addLimits(): void {
-    const small = bodyLimit({ maxSize: Defenses.#smallBytes });
-    const limits = new Map([
-      [FILES_PATH, bodyLimit({ maxSize: MAX_FILE_BYTES })],
-      [SPOKEN_PATH, bodyLimit({ maxSize: MAX_SPOKEN_BYTES })],
-      [IMPORT_PATH, bodyLimit({ maxSize: MAX_ARCHIVE_BYTES })],
-    ]);
+    const onError = (): never => {
+      throw new HttpError(
+        413,
+        "tooLarge",
+        "This is more than the server takes at once",
+      );
+    };
+    const small = bodyLimit({ maxSize: Defenses.#smallBytes, onError });
+    const limits = new Map(
+      [
+        { path: FILES_PATH, maxSize: MAX_FILE_BYTES },
+        // A form around the file takes some room of its own.
+        {
+          path: `${API_PATH}/files`,
+          maxSize: MAX_FILE_BYTES + Defenses.#formBytes,
+        },
+        { path: SPOKEN_PATH, maxSize: MAX_SPOKEN_BYTES },
+        { path: IMPORT_PATH, maxSize: MAX_ARCHIVE_BYTES },
+      ].map(({ path, maxSize }) => [path, bodyLimit({ maxSize, onError })]),
+    );
     this.#app.use(
       "/api/*",
       async (context: Context<{ Variables: Variables }, string>, next) =>

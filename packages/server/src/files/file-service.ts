@@ -103,6 +103,18 @@ export class FileService {
     return { file, bytes };
   }
 
+  /** What a comment says about a file, under the same rule as `open`, or null when the user has no such file. */
+  describe(
+    userId: string,
+    id: string,
+    visible: ReadonlySet<string>,
+  ): Attachment | null {
+    const file = this.#store.files.find(id);
+    return file !== null && (file.userId === userId || visible.has(id))
+      ? { id: file.id, name: file.name, type: file.type, size: file.size }
+      : null;
+  }
+
   /** A file's bytes under the same rule as `open`, or null when the user has no such file. */
   async bytes(
     userId: string,

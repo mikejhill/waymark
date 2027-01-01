@@ -13,12 +13,13 @@ export type HttpErrorCode =
   | "signInAgain"
   | "notFound"
   | "conflict"
+  | "tooLarge"
   | "tooManyRequests"
   | "unavailable";
 
 /** An expected failure with an HTTP status and a stable code. */
 export class HttpError extends AppError {
-  readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 502;
+  readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 502;
   readonly code: HttpErrorCode;
   /** After how many seconds another try is taken, when that is known. */
   readonly retryAfter: number | null;

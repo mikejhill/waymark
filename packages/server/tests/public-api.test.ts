@@ -47,6 +47,17 @@ class Client {
     );
   }
 
+  /** Send a form. */
+  form(path: string, form: FormData): Promise<Response> {
+    return Promise.resolve(
+      this.#h.app.request(`/api/v1${path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${this.#token}` },
+        body: form,
+      }),
+    );
+  }
+
   /** Send a request that must work, and decode the answer. */
   async ok(method: string, path: string, body?: unknown): Promise<Json> {
     const response = await this.send(method, path, body);
@@ -707,6 +718,35 @@ class Files {
     const tokens = new TokenService(team.h.store, team.h.clock);
     return new Client(team.h, tokens.create(userId, "Reader", "read").secret);
   }
+
+  /** A client with a token that may change things. */
+  static writer(team: Group, userId: string): Client {
+    const tokens = new TokenService(team.h.store, team.h.clock);
+    return new Client(team.h, tokens.create(userId, "Writer", "write").secret);
+  }
+
+  /** Add a file as a program does; returns what came back. */
+  static async added(api: Client, file: File): Promise<Json> {
+    const response = await api.form("/files", Files.form(file));
+    assert.equal(response.status, 201);
+    return Harness.json<Json>(response);
+  }
+
+  /** A form with one part named `file`. */
+  static form(file: File | string): FormData {
+    const form = new FormData();
+    form.append("file", file);
+    return form;
+  }
+
+  /** The status and message of a form that must fail. */
+  static async refusal(api: Client, form: FormData): Promise<[number, string]> {
+    const response = await api.form("/files", form);
+    const { error } = await Harness.json<{ error: { message: string } }>(
+      response,
+    );
+    return [response.status, error.message];
+  }
 }
 
 describe("files", () => {
@@ -764,6 +804,109 @@ describe("files", () => {
   });
 });
 
+describe("adding files", () => {
+  it("puts them on a new comment, whole and with their names", async () => {
+    const api = Files.writer(new Group(), "ana");
+    const bytes = new Uint8Array([0, 200, 255]);
+
+    const shot = await Files.added(
+      api,
+      new File([bytes], "shot ü.png", { type: "image/png" }),
+    );
+    const notes = await Files.added(
+      api,
+      new File(["a"], "notes.txt", { type: "text/plain; charset=utf-8" }),
+    );
+    const comment = await api.ok("POST", "/comments", {
+      taskId: "t1",
+      attachmentIds: [shot["id"], notes["id"], shot["id"]],
+    });
+
+    expect(shot).toMatchObject({
+      name: "shot ü.png",
+      type: "image/png",
+      size: 3,
+    });
+    expect(notes).toMatchObject({ type: "text/plain" });
+    expect(comment).toMatchObject({ body: "", attachments: [shot, notes] });
+    const back = await api.send("GET", `/files/${Programs.idOf(shot)}`);
+    expect(new Uint8Array(await back.arrayBuffer())).toStrictEqual(bytes);
+  });
+
+  it("needs a token that may change things", async () => {
+    const api = Files.reader(new Group(), "ana");
+
+    expect(
+      await Files.refusal(api, Files.form(new File(["a"], "a.txt"))),
+    ).toStrictEqual([403, "This token can only read"]);
+  });
+
+  it("says what is wrong with what was sent", async () => {
+    const api = Files.writer(new Group(), "ana");
+    const notFile = [
+      400,
+      "file: send the file itself, with its name, not text",
+    ];
+
+    expect(await Files.refusal(api, Files.form("shot.png"))).toStrictEqual(
+      notFile,
+    );
+    expect(await Files.refusal(api, new FormData())).toStrictEqual(notFile);
+    expect(
+      await Files.refusal(api, Files.form(new File([], "empty.txt"))),
+    ).toStrictEqual([400, "Attach a file between 1 byte and 25 MB"]);
+    const json = await api.fails("POST", "/files", { file: "shot.png" });
+    expect(json[0]).toBe(400);
+  });
+
+  it("takes 25 MB and no more", async () => {
+    const api = Files.writer(new Group(), "ana");
+    const most = 25 * 1024 * 1024;
+
+    await Files.added(api, new File([new Uint8Array(most)], "most.bin"));
+    const [over] = await Files.refusal(
+      api,
+      Files.form(new File([new Uint8Array(most + 1)], "over.bin")),
+    );
+    const far = await Files.refusal(
+      api,
+      Files.form(new File([new Uint8Array(most * 1.1)], "far.bin")),
+    );
+
+    expect(over).toBe(400);
+    expect(far).toStrictEqual([
+      413,
+      "This is more than the server takes at once",
+    ]);
+  });
+
+  it("does not attach the file of someone else, or a file that is not there", async () => {
+    const team = new Group();
+    const mine = await Files.added(
+      Files.writer(team, "ana"),
+      new File(["a"], "secret.txt"),
+    );
+    team.share("bo");
+    const api = Files.writer(team, "bo");
+
+    for (const id of [Programs.idOf(mine), "nope"]) {
+      expect(
+        await api.fails("POST", "/comments", {
+          taskId: "t1",
+          body: "look",
+          attachmentIds: [id],
+        }),
+      ).toStrictEqual([
+        400,
+        `attachmentIds: no file has the id ${id}; add the file first`,
+      ]);
+    }
+    expect(
+      await api.fails("POST", "/comments", { taskId: "t1" }),
+    ).toStrictEqual([400, "Send a body, attachmentIds, or both"]);
+  });
+});
+
 describe("the OpenAPI document", () => {
   it("describes every operation without a token", async () => {
     const h = Harness.open();
@@ -786,7 +929,7 @@ describe("the OpenAPI document", () => {
       Object.values(path).map(({ operationId }) => operationId),
     );
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(25);
+    expect(names).toHaveLength(26);
   });
 
   it("is kept in the repository, where other projects read it", async () => {

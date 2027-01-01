@@ -50,8 +50,10 @@ export class ApiService {
     this.projects = new ProjectApi(workspace, edits);
     this.sections = new SectionApi(workspace, edits);
     this.labels = new LabelApi(workspace, edits);
-    this.comments = new CommentApi(workspace, edits, (id) => this.#nameOf(id));
     this.files = new FileApi(workspace, files);
+    this.comments = new CommentApi(workspace, edits, this.files, (id) =>
+      this.#nameOf(id),
+    );
   }
 
   /** Move something to the trash, where it stays for 30 days. */

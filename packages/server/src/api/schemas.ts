@@ -99,6 +99,14 @@ export class ApiSchemas {
     teamId: ApiSchemas.#id.nullable(),
     favorite: z.boolean(),
   });
+  static readonly attachmentOutput = z.object({
+    id: ApiSchemas.#id.meta({
+      description: "`getFile` returns the file with this id",
+    }),
+    name: z.string(),
+    type: z.string(),
+    size: z.number().int(),
+  });
   static readonly commentOutput = z.object({
     id: ApiSchemas.#id,
     taskId: ApiSchemas.#id.nullable(),
@@ -108,16 +116,7 @@ export class ApiSchemas {
       description: "Null when that person no longer shares the project",
     }),
     body: z.string(),
-    attachments: z.array(
-      z.object({
-        id: ApiSchemas.#id.meta({
-          description: "`getFile` returns the file with this id",
-        }),
-        name: z.string(),
-        type: z.string(),
-        size: z.number().int(),
-      }),
-    ),
+    attachments: z.array(ApiSchemas.attachmentOutput),
     createdAt: ApiSchemas.#instant,
     updatedAt: ApiSchemas.#instant,
   });
@@ -244,13 +243,32 @@ export class ApiSchemas {
       projectId: ApiSchemas.#id.optional().meta({
         description: "The project to comment on. Send this or `taskId`",
       }),
-      body: ApiSchemas.#body,
+      body: ApiSchemas.#body.optional().meta({
+        description:
+          "The text, in Markdown. Only a comment with files can do without",
+      }),
+      attachmentIds: z.array(ApiSchemas.#id).max(10).optional().meta({
+        description: "The `id` of each file to attach, as `addFile` gave it",
+      }),
     })
+    .refine(
+      ({ body, attachmentIds = [] }) =>
+        body !== undefined || attachmentIds.length > 0,
+      { error: "Send a body, attachmentIds, or both" },
+    )
     .refine(
       ({ taskId, projectId }) =>
         (taskId === undefined) !== (projectId === undefined),
       { error: "Send either taskId or projectId" },
     );
+  /** A form with one file in it. */
+  static readonly newFile = z.strictObject({
+    file: z
+      .file({ error: "send the file itself, with its name, not text" })
+      .meta({
+        description: "The file, with its name, up to 25 MB",
+      }),
+  });
   static readonly commentChanges = z.strictObject({ body: ApiSchemas.#body });
   static readonly #page = {
     limit: z.coerce

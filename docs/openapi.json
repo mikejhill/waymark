@@ -339,6 +339,34 @@
           "favorite"
         ]
       },
+      "Attachment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "`getFile` returns the file with this id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "size"
+        ]
+      },
       "Comment": {
         "type": "object",
         "properties": {
@@ -376,32 +404,7 @@
           "attachments": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 64,
-                  "description": "`getFile` returns the file with this id"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "type": {
-                  "type": "string"
-                },
-                "size": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": [
-                "id",
-                "name",
-                "type",
-                "size"
-              ]
+              "$ref": "#/components/schemas/Attachment"
             }
           },
           "createdAt": {
@@ -1841,7 +1844,7 @@
       },
       "post": {
         "operationId": "addComment",
-        "summary": "Add a comment to a task or a project",
+        "summary": "Add a comment, with or without files, to a task or a project",
         "tags": [
           "comments"
         ],
@@ -1865,14 +1868,22 @@
                     "maxLength": 64
                   },
                   "body": {
+                    "description": "The text, in Markdown. Only a comment with files can do without",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 15000
+                  },
+                  "attachmentIds": {
+                    "description": "The `id` of each file to attach, as `addFile` gave it",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
                 },
-                "required": [
-                  "body"
-                ],
                 "additionalProperties": false
               }
             }
@@ -1982,6 +1993,58 @@
         "responses": {
           "204": {
             "description": "Done"
+          },
+          "default": {
+            "description": "What went wrong, and what to do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/files": {
+      "post": {
+        "operationId": "addFile",
+        "summary": "Add a file; then attach it with its id to a new comment, or it is removed after a day",
+        "tags": [
+          "files"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file, with its name, up to 25 MB"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
           },
           "default": {
             "description": "What went wrong, and what to do",
