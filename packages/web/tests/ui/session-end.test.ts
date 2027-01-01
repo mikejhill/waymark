@@ -84,10 +84,15 @@ describe("SessionEnd", () => {
   ])("goes on when the server refuses with %s", async (reason, text) => {
     const { transport, end, clear, engine } = signedIn;
     vi.spyOn(transport.signIn, "signOut").mockRejectedValue(reason);
+    const states: string[] = [];
+    engine.subscribe(() => states.push(engine.status.state));
     expect(await end.signOut("here")).toBe(text);
-    await vi.waitFor(() => {
-      expect(engine.status.state).toBe("synced");
-    });
+    // The screen is still there, and has to hear what comes next.
+    states.length = 0;
+    signedIn.server.offline = true;
+    await engine.sync();
+    await engine.sync();
+    expect(states).toContain("offline");
     expect(clear).not.toHaveBeenCalled();
   });
 

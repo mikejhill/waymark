@@ -55,7 +55,7 @@ export class PastCompletions {
       const known = new Set([
         ...activity
           .completionsOf(task.id)
-          .flatMap((row) => PastCompletions.#keysOf(row, zone)),
+          .map(({ at, actorId }) => `${actorId} ${at}`),
         // The days as they were counted: the account may have been in another time zone.
         ...activity
           .daysOf(task.id)
@@ -133,20 +133,14 @@ export class PastCompletions {
     };
   }
 
-  /** What a completion is known by: its instant, and its day, each with who did it. */
-  static #keysOf({ at, actorId, detail }: Moment, zone: TimeZone): string[] {
-    const day = PastCompletions.#dayOf({ at, detail }, zone);
+  /** What a new completion is known by from then on: its instant, and its day, each with who did it. */
+  static #keysOf({ at, actorId }: Moment, zone: TimeZone): string[] {
+    const day = PastCompletions.#dayOf(at, zone);
     return [`${actorId} ${at}`, `${actorId} ${day}`];
   }
 
-  /** The day of a completion: the one that was given, or that of its instant. */
-  static #dayOf(
-    { at, detail }: Pick<Moment, "at" | "detail">,
-    zone: TimeZone,
-  ): string {
-    if (detail !== "") {
-      return detail;
-    }
+  /** The day that was given, or that of the instant. */
+  static #dayOf(at: string, zone: TimeZone): string {
     return at.includes("T")
       ? Dates.format(zone.local(Date.parse(at)).date)
       : at;
@@ -154,7 +148,7 @@ export class PastCompletions {
 
   /** Keep one, in the history and in the count. */
   #write(task: Task, moment: Moment, zone: TimeZone): void {
-    const { actorId } = moment;
+    const { at, actorId } = moment;
     this.#store.activity.insert({
       ...moment,
       actor: this.#store.users.find({ id: actorId })?.name ?? "",
@@ -166,7 +160,7 @@ export class PastCompletions {
       title: task.title,
     });
     this.#store.activity.insertCompletion(
-      { userId: actorId, day: PastCompletions.#dayOf(moment, zone) },
+      { userId: actorId, day: PastCompletions.#dayOf(at, zone) },
       task.id,
       task.projectId,
       true,

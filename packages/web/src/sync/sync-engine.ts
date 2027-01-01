@@ -200,11 +200,10 @@ export class SyncEngine {
     return this.sync();
   }
 
-  /** Stop until `start`: an answer still on its way changes nothing any more. */
+  /** Stop until `start`: an answer still on its way changes nothing any more, and nobody is told. */
   stop(): void {
     this.#stopped = true;
     this.#retry.clear();
-    this.#listeners.clear();
   }
 
   /** Sync once more right away, unless this has stopped. */
@@ -392,6 +391,9 @@ export class SyncEngine {
         ? this.#outbox.offlineMessage
         : (trouble?.message ?? text);
     this.#status = { state, queued: waiting.length, message, kept, lost };
+    if (this.#stopped) {
+      return;
+    }
     this.#listeners.forEach((listener) => {
       listener();
     });

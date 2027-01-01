@@ -37,19 +37,16 @@ export class ActivityTable {
       );
   }
 
-  /** When a task was completed, by whom, and the day that was given for it. */
-  completionsOf(
-    taskId: string,
-  ): Pick<ActivityRow, "at" | "actorId" | "detail">[] {
+  /** When a task was completed, and by whom. */
+  completionsOf(taskId: string): Pick<ActivityRow, "at" | "actorId">[] {
     return this.#db
       .prepare(
-        "SELECT at, actor_id, detail FROM activity WHERE task_id = ? AND event = 'completed'",
+        "SELECT at, actor_id FROM activity WHERE task_id = ? AND event = 'completed'",
       )
       .all(taskId)
       .map((row) => ({
         at: Rows.text(row, "at"),
         actorId: Rows.text(row, "actor_id"),
-        detail: Rows.text(row, "detail"),
       }));
   }
 

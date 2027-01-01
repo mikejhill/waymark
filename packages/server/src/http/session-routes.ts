@@ -95,14 +95,15 @@ export class SessionRoutes {
       const token = this.#cookies.read(context);
       const place = context.get("place");
       const signedIn = this.#auth.authenticate(token, place);
-      if (Guards.isMeant(context, signedIn?.user ?? null)) {
-        if (from === "everywhere") {
-          if (signedIn === null) {
-            // The others would stay, and nobody would know.
-            throw new HttpError(401, "unauthorized", "Sign in to continue");
-          }
-          this.#auth.endAll(signedIn, place);
+      const isMeant = Guards.isMeant(context, signedIn?.user ?? null);
+      if (from === "everywhere") {
+        if (signedIn === null || !isMeant) {
+          // The other sessions of the account would stay, and nobody would know.
+          throw new HttpError(401, "unauthorized", "Sign in to continue");
         }
+        this.#auth.endAll(signedIn, place);
+      }
+      if (isMeant) {
         this.#auth.signOut(token);
         this.#cookies.clear(context);
       }

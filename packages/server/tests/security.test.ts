@@ -477,6 +477,23 @@ describe("the Security page", () => {
     expect(await OwnDevices.works(h, laptop)).toBe(false);
     expect(await OwnDevices.works(h, phone)).toBe(false);
   });
+
+  it("signs nobody out everywhere for a page that belongs to another account", async () => {
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const answer = await h.app.request("/api/sign-out", {
+      method: "POST",
+      headers: {
+        cookie: laptop,
+        "content-type": "application/json",
+        "x-waymark-client": "web",
+        "x-waymark-user": "someone-else",
+      },
+      body: JSON.stringify({ from: "everywhere" }),
+    });
+    expect(answer.status).toBe(401);
+    expect(await OwnDevices.works(h, laptop)).toBe(true);
+  });
 });
 
 describe("changing the password", () => {

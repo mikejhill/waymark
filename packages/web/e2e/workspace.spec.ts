@@ -9009,11 +9009,11 @@ test("UX-204 everything that changes selected tasks is under Edit, and the keys 
 
   // The narrowest phone still shows all of it.
   await page.setViewportSize({ width: 320, height: 640 });
-  await expect(async () => {
-    const box = await bar.boundingBox();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-  }).toPass();
+  for (const name of ["Complete", "Edit", "Delete", "Clear Selection"]) {
+    await expect(bar.getByRole("button", { name })).toBeInViewport({
+      ratio: 1,
+    });
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await bar.getByRole("button", { name: "Edit" }).click();
@@ -9038,12 +9038,9 @@ test("UX-204 everything that changes selected tasks is under Edit, and the keys 
 test("UX-204 the key for an earlier day waits for a menu that is still loading", async ({
   page,
 }) => {
-  let isAsked = false;
+  const arrival = Promise.withResolvers<null>();
   await page.route("**/PanelItems*.js", async (route) => {
-    isAsked = true;
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1_500);
-    });
+    await arrival.promise;
     await route.continue();
   });
   await Accounts.signIn(page);
@@ -9056,8 +9053,10 @@ test("UX-204 the key for an earlier day waits for a menu that is still loading",
   await page.keyboard.press("Enter");
   await expect(page.locator(".panel")).toContainText("Grease the drum");
   await page.keyboard.press("Shift+E");
+  await expect(page.locator(".menu-card [aria-busy]")).toBeAttached();
+  await expect(page.locator(".done-earlier")).toHaveCount(0);
+  arrival.resolve(null);
   await expect(page.locator(".done-earlier")).toBeVisible();
-  expect(isAsked).toBe(true);
 });
 
 test("UX-205 what a program says was done before is in the history, on its day", async ({
