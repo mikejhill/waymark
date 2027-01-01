@@ -9048,7 +9048,9 @@ test("UX-204 the key for an earlier day waits for a menu that is still loading",
   await Steps.capture(page, "Grease the drum");
   // Opened by a search from another list, so only the panel has the task.
   await page.goto("/#/today");
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Today", level: 1 }),
+  ).toBeVisible();
   await Steps.blur(page);
   await page.keyboard.press("/");
   await page.keyboard.type("Grease the drum");
