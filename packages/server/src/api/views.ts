@@ -115,7 +115,8 @@ export class ApiViews {
           this.#state.task.get(comment.taskId ?? "")?.projectId,
       ),
       body: comment.body,
-      attachments: comment.attachments.map(({ name, type, size }) => ({
+      attachments: comment.attachments.map(({ id, name, type, size }) => ({
+        id,
         name,
         type,
         size,

@@ -87,6 +87,7 @@ export class Services {
     this.#api = new ApiService({
       store: this.store,
       workspace: this.workspace,
+      files: this.files,
       clock,
     });
     this.#tokens = new TokenService(this.store, clock);

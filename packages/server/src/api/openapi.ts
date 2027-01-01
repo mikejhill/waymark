@@ -127,6 +127,26 @@ export class OpenApiWriter {
       : { $ref: `#/components/schemas/${name}` };
   }
 
+  /** What an operation answers with. */
+  static #answerOf(output: Operation["output"]): Json {
+    if (output === null) {
+      return { description: "Done" };
+    }
+    return output instanceof z.ZodType
+      ? {
+          description: "The result",
+          ...OpenApiWriter.#content(OpenApiWriter.#resultOf(output)),
+        }
+      : {
+          description: "The file",
+          content: {
+            [output.mediaType]: {
+              schema: { type: "string", format: "binary" },
+            },
+          },
+        };
+  }
+
   /** A JSON body. */
   static #content(schema: Json): Json {
     return { content: { "application/json": { schema } } };
@@ -178,12 +198,7 @@ export class OpenApiWriter {
             },
           }),
       responses: {
-        [String(status)]: {
-          description: output === null ? "Done" : "The result",
-          ...(output === null
-            ? {}
-            : OpenApiWriter.#content(OpenApiWriter.#resultOf(output))),
-        },
+        [String(status)]: OpenApiWriter.#answerOf(output),
         default: {
           description: "What went wrong, and what to do",
           ...OpenApiWriter.#content(

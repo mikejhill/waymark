@@ -65,6 +65,7 @@ needs: Read Only, and an end date.
 | `/sections`, `/sections/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for sections         |
 | `/labels`, `/labels/{id}`     | `GET` the list, `POST`, and `DELETE` for labels                    |
 | `/comments`, `/comments/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for comments         |
+| `GET /files/{id}`             | The bytes of a file attached to a comment                          |
 
 ## Tasks
 
@@ -86,6 +87,12 @@ needs: Read Only, and an end date.
   it has. `GET /comments?taskId=...` reads them.
 - A project comes with how many open tasks it has, without sub-tasks, and with the people who
   share it. The `id` of one of them is what `assigneeId` takes.
+
+## Files
+
+A comment lists its `attachments`, each with an `id`, a `name`, a media `type`, and a `size` in
+bytes. `GET /files/{id}` answers with the file itself, not JSON. A token opens the files of the
+comments it can list, and no others. The API does not take files in.
 
 ## Queries
 

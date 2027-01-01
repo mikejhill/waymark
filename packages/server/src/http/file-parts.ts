@@ -1,5 +1,6 @@
 /** @file The headers of files that are sent and served. */
 
+import { Disposition } from "../shared/disposition.ts";
 import { HttpError } from "../shared/errors.ts";
 
 /** Reads and writes the headers of files. */
@@ -31,7 +32,10 @@ export class FileParts {
     const inline = FileParts.#inlineTypes.has(type);
     return {
       "content-type": inline ? type : "application/octet-stream",
-      "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "content-disposition": Disposition.of(
+        inline ? "inline" : "attachment",
+        name,
+      ),
       // Asked for again each time, so that leaving a project or signing out counts at once.
       "cache-control": "private, no-cache",
       etag,

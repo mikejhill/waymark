@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { HttpError } from "../shared/errors.ts";
 import type { ApiService } from "./api-service.ts";
+import { FileAnswer } from "./file-api.ts";
 import { ApiSchemas } from "./schemas.ts";
 
 /** One request, with what it sent still to be checked. */
@@ -23,11 +24,11 @@ export interface Operation {
   readonly summary: string;
   /** What the query string of a `get`, or the body of the rest, holds. */
   readonly input: z.ZodType | null;
-  /** What comes back, or null for nothing. */
-  readonly output: z.ZodType | null;
+  /** What comes back: JSON of this shape, a file, or null for nothing. */
+  readonly output: z.ZodType | typeof FileAnswer | null;
   readonly status: 200 | 201 | 204;
   /** Does it; what it answers is thrown away with status 204. */
-  readonly run: (call: Call) => object | undefined;
+  readonly run: (call: Call) => object | undefined | Promise<FileAnswer>;
 }
 
 /** Makes operations that check what they are sent. */
@@ -312,5 +313,15 @@ export class Operations {
       status: 200,
     },
     Taking.removal("comment"),
+    {
+      method: "get",
+      path: "/files/:id",
+      name: "getFile",
+      summary: "Get a file attached to a comment, such as an image",
+      input: null,
+      output: FileAnswer,
+      status: 200,
+      run: async ({ api, userId, id }) => api.files.get(userId, id),
+    },
   ];
 }

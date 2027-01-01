@@ -10,6 +10,7 @@ import { API_PATH } from "../src/api/routes.ts";
 import { ApiSchemas } from "../src/api/schemas.ts";
 import { TaskInput } from "../src/api/task-input.ts";
 import { ApiViews } from "../src/api/views.ts";
+import { TokenService } from "../src/tokens/index.ts";
 import { Harness } from "./harness.ts";
 import { Group, Made } from "./sharing-fixtures.ts";
 
@@ -674,6 +675,86 @@ describe("projects, sections, labels, and comments", () => {
   });
 });
 
+/** Attaches files to comments. */
+class Files {
+  /** Put a file on a new comment of `team`'s task as one of its people; returns the file's id. */
+  static async attached(team: Group, userId: string): Promise<string> {
+    const file = await team.h.files.save(
+      userId,
+      "Ana's plan ü.png",
+      "image/png",
+      new Uint8Array([0, 200, 255]),
+    );
+    const error = team.put(userId, {
+      kind: "comment",
+      value: { ...Made.comment("with-file", "t1"), attachments: [file] },
+    });
+    assert.equal(error, null);
+    return file.id;
+  }
+
+  /** A client with a token that may only read. */
+  static reader(team: Group, userId: string): Client {
+    const tokens = new TokenService(team.h.store, team.h.clock);
+    return new Client(team.h, tokens.create(userId, "Reader", "read"));
+  }
+}
+
+describe("files", () => {
+  it("come back whole, as something a browser saves rather than runs", async () => {
+    const team = new Group();
+    const id = await Files.attached(team, "ana");
+    const api = Files.reader(team, "ana");
+
+    const { items } = await api.page("/comments?taskId=t1");
+    expect(items.at(-1)?.["attachments"]).toStrictEqual([
+      { id, name: "Ana's plan ü.png", type: "image/png", size: 3 },
+    ]);
+    const response = await api.send("GET", `/files/${id}`);
+
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toStrictEqual(
+      new Uint8Array([0, 200, 255]),
+    );
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "content-type": "application/octet-stream",
+      "content-disposition":
+        "attachment; filename*=UTF-8''Ana%27s%20plan%20%C3%BC.png",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  it("open only to people who share the project", async () => {
+    const team = new Group();
+    const id = await Files.attached(team, "ana");
+    const api = Files.reader(team, "bo");
+    const refused = [404, "No comment has this file"];
+
+    expect(await api.fails("GET", `/files/${id}`)).toStrictEqual(refused);
+    team.share("bo");
+    expect((await api.send("GET", `/files/${id}`)).status).toBe(200);
+  });
+
+  it("are gone with their comment, and need one", async () => {
+    const team = new Group();
+    const id = await Files.attached(team, "ana");
+    const loose = await team.h.files.save(
+      "ana",
+      "draft.txt",
+      "text/plain",
+      new Uint8Array([1]),
+    );
+    const api = Files.reader(team, "ana");
+    const refused = [404, "No comment has this file"];
+
+    team.h.api.remove("ana", "comment", "with-file");
+
+    expect(await api.fails("GET", `/files/${id}`)).toStrictEqual(refused);
+    expect(await api.fails("GET", `/files/${loose.id}`)).toStrictEqual(refused);
+  });
+});
+
 describe("the OpenAPI document", () => {
   it("describes every operation without a token", async () => {
     const h = Harness.open();
@@ -696,7 +777,7 @@ describe("the OpenAPI document", () => {
       Object.values(path).map(({ operationId }) => operationId),
     );
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(24);
+    expect(names).toHaveLength(25);
   });
 
   it("is kept in the repository, where other projects read it", async () => {

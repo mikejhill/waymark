@@ -5,6 +5,7 @@ import { Hono, type Context } from "hono";
 import { HttpError } from "../shared/errors.ts";
 import type { Bearer, TokenService } from "../tokens/index.ts";
 import type { ApiService } from "./api-service.ts";
+import { FileAnswer } from "./file-api.ts";
 import { OpenApiWriter } from "./openapi.ts";
 import { Operations, type Operation } from "./operations.ts";
 
@@ -42,12 +43,16 @@ export class PublicApi {
         if (operation.method !== "get" && !canWrite) {
           throw new HttpError(403, "forbidden", "This token can only read");
         }
-        const result = operation.run({
+        const result = await operation.run({
           api,
           userId,
           id: context.req.param("id") ?? "",
           input: await PublicApi.#inputOf(context, operation),
         });
+        if (result instanceof FileAnswer) {
+          const bytes = new Uint8Array(result.bytes);
+          return context.body(bytes, 200, result.headers());
+        }
         return result === undefined || operation.status === 204
           ? context.body(null, 204)
           : context.json(result, operation.status);
