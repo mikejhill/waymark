@@ -139,6 +139,11 @@ export class WebhookService {
     }
   }
 
+  /** What a user is called. */
+  #nameOf(userId: string): string | null {
+    return this.#store.users.find({ id: userId })?.name ?? null;
+  }
+
   /** Queue messages about what someone did. Call inside the transaction that keeps it. */
   happened(actorId: string, entries: readonly ActivityDraft[]): void {
     const webhooks = this.#store.webhooks.all().filter(({ active }) => active);
@@ -147,14 +152,15 @@ export class WebhookService {
     }
     const actor = {
       id: actorId,
-      name: this.#store.users.find({ id: actorId })?.name ?? "",
+      name: this.#nameOf(actorId) ?? "",
     };
     for (const webhook of webhooks) {
       const state = this.#workspace.state(webhook.userId);
+      const ownName = this.#nameOf(webhook.userId);
       for (const entry of entries) {
         const event = WebhookTopics.eventOf(entry);
         const data = WebhookTopics.covers(webhook.topics, event)
-          ? WebhookMessages.dataFor(state, entry, actor)
+          ? WebhookMessages.dataFor(state, entry, actor, ownName)
           : null;
         if (data !== null) {
           this.deliveries.queue(webhook, event, data);
@@ -166,11 +172,12 @@ export class WebhookService {
 
   /** Queue messages about a user's reminders that came due. */
   reminded(userId: string, notifications: readonly Notification[]): void {
-    const { task } = this.#workspace.state(userId);
+    const state = this.#workspace.state(userId);
+    const views = new ApiViews(state);
     const due = notifications.flatMap((notification) => {
-      const about = task.get(notification.taskId ?? "");
+      const about = state.task.get(notification.taskId ?? "");
       return NewsText.of(notification) === null && about !== undefined
-        ? [{ at: notification.at, task: ApiViews.task(about) }]
+        ? [{ at: notification.at, task: views.task(about) }]
         : [];
     });
     const webhooks = this.#of(userId).filter(

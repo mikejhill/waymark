@@ -7,14 +7,21 @@ import type { WorkspaceService } from "../workspace/index.ts";
 import type { Edits } from "./edits.ts";
 import { Finder } from "./finder.ts";
 import { Pages } from "./pages.ts";
-import { ApiViews, type ApiSchemas, type Page } from "./schemas.ts";
+import type { ApiSchemas, Page } from "./schemas.ts";
+import { ApiViews } from "./views.ts";
 
 /** Lists, adds, and changes comments. */
 export class CommentApi {
   readonly #workspace: WorkspaceService;
   readonly #edits: Edits;
+  readonly #nameOf: (userId: string) => string | null;
 
-  constructor(workspace: WorkspaceService, edits: Edits) {
+  constructor(
+    workspace: WorkspaceService,
+    edits: Edits,
+    nameOf: (userId: string) => string | null,
+  ) {
+    this.#nameOf = nameOf;
     this.#workspace = workspace;
     this.#edits = edits;
   }
@@ -25,6 +32,7 @@ export class CommentApi {
     filter: z.output<typeof ApiSchemas.commentFilter>,
   ): Page<object> {
     const state = this.#workspace.state(userId);
+    const views = new ApiViews(state, this.#nameOf(userId));
     return Pages.of(
       Lookup.live(state.comment).filter(
         ({ taskId, projectId }) =>
@@ -32,7 +40,7 @@ export class CommentApi {
           (filter.projectId === undefined || projectId === filter.projectId),
       ),
       filter,
-      (comment) => ApiViews.comment(comment),
+      (comment) => views.comment(comment),
     );
   }
 
@@ -47,7 +55,10 @@ export class CommentApi {
       );
       return new CommentActions(context).add({ kind, id }, body, []);
     });
-    return ApiViews.comment(comment);
+    return new ApiViews(
+      this.#workspace.state(userId),
+      this.#nameOf(userId),
+    ).comment(comment);
   }
 
   /** Change a comment's text. */
@@ -58,6 +69,8 @@ export class CommentApi {
         body,
       ),
     );
-    return ApiViews.comment(new Finder(state).find("comment", id));
+    return new ApiViews(state, this.#nameOf(userId)).comment(
+      new Finder(state).find("comment", id),
+    );
   }
 }

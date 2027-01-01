@@ -7,7 +7,11 @@ import { describe, expect, it } from "vitest";
 import server from "../package.json" with { type: "json" };
 import { OpenApiWriter } from "../src/api/openapi.ts";
 import { API_PATH } from "../src/api/routes.ts";
+import { ApiSchemas } from "../src/api/schemas.ts";
+import { TaskInput } from "../src/api/task-input.ts";
+import { ApiViews } from "../src/api/views.ts";
 import { Harness } from "./harness.ts";
+import { Group, Made } from "./sharing-fixtures.ts";
 
 /** A value decoded from a response. */
 type Json = Record<string, unknown>;
@@ -297,6 +301,94 @@ describe("tasks", () => {
     ).toMatchObject({ parentId: null, projectId: project });
   });
 
+  it("gain and lose single labels while the rest stay", async () => {
+    const { api } = await Programs.connected();
+    const id = Programs.idOf(
+      await api.ok("POST", "/tasks", { line: "Pack @bag @urgent" }),
+    );
+    expect(
+      await api.ok("PATCH", `/tasks/${id}`, {
+        addLabels: ["travel", "BAG"],
+        removeLabels: ["Urgent", "unknown"],
+      }),
+    ).toMatchObject({ labels: ["bag", "travel"] });
+    expect(await api.names("/labels")).not.toContain("unknown");
+    expect(
+      await api.ok("PATCH", `/tasks/${id}`, { priority: 2 }),
+    ).toMatchObject({ labels: ["bag", "travel"] });
+    expect(
+      await api.fails("PATCH", `/tasks/${id}`, {
+        labels: ["a"],
+        addLabels: ["b"],
+      }),
+    ).toStrictEqual([400, "Send either labels, or addLabels and removeLabels"]);
+  });
+
+  it("keep the labels of others as they wrote them when one is added", () => {
+    const task = Made.task("t1", "team", { labels: ["TRAVEL", "Urgent"] });
+    expect(
+      TaskInput.labelsAfter(task, { addLabels: ["travel", "bag"] }, [
+        "Travel",
+        "bag",
+      ]),
+    ).toStrictEqual(["TRAVEL", "Urgent", "bag"]);
+    expect(
+      TaskInput.labelsAfter(task, { removeLabels: ["other"] }, []),
+    ).toStrictEqual(["TRAVEL", "Urgent"]);
+  });
+
+  it("say where they are and how many comments they have", async () => {
+    const { api } = await Programs.connected();
+    const project = Programs.idOf(
+      await api.ok("POST", "/projects", { name: "Trip" }),
+    );
+    await api.ok("POST", "/sections", { projectId: project, name: "Before" });
+    const task = await api.ok("POST", "/tasks", { line: "Pack #Trip /Before" });
+    expect(task).toMatchObject({
+      projectName: "Trip",
+      sectionName: "Before",
+      assigneeName: null,
+      commentCount: 0,
+    });
+    const taskId = Programs.idOf(task);
+    for (const body of ["One", "Two"]) {
+      await api.ok("POST", "/comments", { taskId, body });
+    }
+    const { items } = await api.page("/tasks");
+    expect(items).toMatchObject([{ sectionName: "Before", commentCount: 2 }]);
+  });
+
+  it("are found by each kind of query the API describes", async () => {
+    const { api } = await Programs.connected();
+    const query = ApiSchemas.taskFilter.shape.query.meta()?.description ?? "";
+    const examples = [...query.matchAll(/`([^`]+)`/g)].flatMap(
+      ([, text = ""]) => (text.length > 1 ? [text] : []),
+    );
+    expect(examples.length).toBeGreaterThan(20);
+    for (const example of examples) {
+      await api.page(`/tasks?query=${encodeURIComponent(example)}`);
+    }
+    for (const line of ["A yesterday", "B in 6 days", "C in 7 days"]) {
+      await api.ok("POST", "/tasks", { line });
+    }
+    const soon = await api.names("/tasks?query=next%207%20days");
+    expect(soon.toSorted()).toStrictEqual(["A", "B"]);
+  });
+
+  it("take every date in words the API gives as an example", async () => {
+    const { api } = await Programs.connected();
+    const due =
+      ApiSchemas.taskChanges.shape.due.unwrap().unwrap().meta()?.description ??
+      "";
+    const examples = [...due.matchAll(/`([^`]+)`/g)].map(([, text]) => text);
+    expect(examples.length).toBeGreaterThan(5);
+    for (const example of examples) {
+      expect(
+        await api.ok("POST", "/tasks", { title: "Pack", due: example }),
+      ).toMatchObject({ due: { date: expect.any(String) as unknown } });
+    }
+  });
+
   it("are completed, reopened, and deleted", async () => {
     const { api } = await Programs.connected();
     const id = Programs.idOf(await api.ok("POST", "/tasks", { title: "Milk" }));
@@ -437,7 +529,10 @@ describe("projects, sections, labels, and comments", () => {
     const comment = Programs.idOf(
       await api.ok("POST", "/comments", { projectId: id, body: "Hello" }),
     );
-    await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" });
+    const { name } = await api.ok("GET", "/user");
+    expect(
+      await api.ok("PATCH", `/comments/${comment}`, { body: "Goodbye" }),
+    ).toMatchObject({ authorName: name });
     expect(await api.names(`/comments?projectId=${id}`)).toStrictEqual([
       "Goodbye",
     ]);
@@ -452,6 +547,67 @@ describe("projects, sections, labels, and comments", () => {
       expect((await api.send("DELETE", path)).status).toBe(204);
       expect((await api.send("DELETE", path)).status).toBe(404);
     }
+  });
+
+  it("count a project's open tasks, without sub-tasks", async () => {
+    const { api } = await Programs.connected();
+    const id = Programs.idOf(
+      await api.ok("POST", "/projects", { name: "Trip" }),
+    );
+    const parentId = Programs.idOf(
+      await api.ok("POST", "/tasks", { title: "Pack", projectId: id }),
+    );
+    await api.ok("POST", "/tasks", { title: "Socks", parentId });
+    const done = Programs.idOf(
+      await api.ok("POST", "/tasks", { title: "Book", projectId: id }),
+    );
+    expect(await api.ok("GET", `/projects/${id}`)).toMatchObject({
+      openTasks: 2,
+      members: [],
+    });
+    await api.ok("POST", `/tasks/${done}/complete`);
+    expect(await api.ok("GET", `/projects/${id}`)).toMatchObject({
+      openTasks: 1,
+    });
+    expect(
+      await api.ok("PATCH", `/projects/${id}`, { archived: true }),
+    ).toMatchObject({ openTasks: 0 });
+  });
+
+  it("name the people who share them", () => {
+    const team = new Group();
+    team.share("bo");
+    team.update("ana", "t1", { assigneeId: "bo" });
+    const views = new ApiViews(team.state("ana"));
+    const task = team.state("ana").task.get("t1");
+    assert.ok(task !== undefined);
+    expect(views.task(task).assigneeName).toBe("bo");
+    const project = team.state("ana").project.get(task.projectId);
+    assert.ok(project !== undefined);
+    expect(views.project(project).members).toContainEqual({
+      id: "bo",
+      name: "bo",
+    });
+  });
+
+  it("do not name someone who left the project, whatever else is shared", () => {
+    const team = new Group();
+    team.share("bo");
+    team.put("bo", {
+      kind: "comment",
+      value: { ...Made.comment("c2", "t1"), authorId: "bo" },
+    });
+    const nameOfAuthor = (): string | null | undefined => {
+      const state = team.state("ana");
+      const comment = state.comment.get("c2");
+      assert.ok(comment !== undefined);
+      return new ApiViews(state).comment(comment).authorName;
+    };
+    expect(nameOfAuthor()).toBe("bo");
+    team.put("ana", { kind: "project", value: Made.project("other") });
+    team.h.sharing.add("ana", "other", "bo", "editor");
+    team.h.sharing.remove("ana", "team", "bo");
+    expect(nameOfAuthor()).toBeNull();
   });
 
   it("keep the Inbox", async () => {

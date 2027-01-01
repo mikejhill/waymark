@@ -1,6 +1,5 @@
 /** @file The shapes the public API sends and takes. They are a promise, so they stay apart from what is stored. */
 
-import type { Comment, Label, Project, Section, Task } from "@waymark/core";
 import { z } from "zod";
 
 /** Schemas for everything the API takes and sends. */
@@ -21,23 +20,30 @@ export class ApiSchemas {
   ]);
   static readonly #labels = z.array(z.string().min(1).max(60)).max(50);
   static readonly #minutes = z.number().int().min(1).max(1440);
-  static readonly #phrase = z
-    .string()
-    .min(1)
-    .max(200)
-    .meta({ description: "A date in words, such as `every monday 9am`" });
+  static readonly #phrase = z.string().min(1).max(200).meta({
+    description:
+      "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one begins at the next day that fits, which may be today, unless it says when. Null clears it",
+  });
   static readonly taskOutput = z.object({
     id: ApiSchemas.#id,
     title: ApiSchemas.#title,
     description: ApiSchemas.#description,
     projectId: ApiSchemas.#id,
+    projectName: z.string(),
     sectionId: ApiSchemas.#id.nullable(),
-    parentId: ApiSchemas.#id.nullable(),
+    sectionName: z.string().nullable(),
+    parentId: ApiSchemas.#id
+      .nullable()
+      .meta({ description: "The task it is a sub-task of" }),
     priority: ApiSchemas.#priority.meta({
-      description: "1 is the most urgent",
+      description: "1 is the most urgent, 4 is none",
     }),
     labels: ApiSchemas.#labels,
     assigneeId: ApiSchemas.#id.nullable(),
+    assigneeName: z.string().nullable(),
+    commentCount: z.number().int().meta({
+      description: "How many comments it has; read them with `taskId`",
+    }),
     due: z
       .object({
         date: ApiSchemas.#day,
@@ -45,10 +51,16 @@ export class ApiSchemas {
         repeats: z.boolean(),
         text: z.string(),
       })
-      .nullable(),
-    deadline: ApiSchemas.#day.nullable(),
+      .nullable()
+      .meta({ description: "The day it is planned for" }),
+    deadline: ApiSchemas.#day
+      .nullable()
+      .meta({ description: "The last day it can be done" }),
     durationMinutes: ApiSchemas.#minutes.nullable(),
-    completedAt: ApiSchemas.#instant.nullable(),
+    completedAt: ApiSchemas.#instant.nullable().meta({
+      description:
+        "Null while it is open. Completing a repeating task moves `due` to its next date instead, until it has no more",
+    }),
     createdAt: ApiSchemas.#instant,
     updatedAt: ApiSchemas.#instant,
   });
@@ -62,6 +74,14 @@ export class ApiSchemas {
     isInbox: z.boolean(),
     favorite: z.boolean(),
     archived: z.boolean(),
+    openTasks: z.number().int().meta({
+      description:
+        "How many open tasks it has, without their sub-tasks; none once it is archived",
+    }),
+    members: z.array(z.object({ id: ApiSchemas.#id, name: z.string() })).meta({
+      description:
+        "Who shares it, whose `id` can be a task's `assigneeId`; empty when it is not shared",
+    }),
     createdAt: ApiSchemas.#instant,
     updatedAt: ApiSchemas.#instant,
   });
@@ -84,6 +104,9 @@ export class ApiSchemas {
     taskId: ApiSchemas.#id.nullable(),
     projectId: ApiSchemas.#id.nullable(),
     authorId: ApiSchemas.#id.nullable(),
+    authorName: z.string().nullable().meta({
+      description: "Null when that person no longer shares the project",
+    }),
     body: z.string(),
     attachments: z.array(
       z.object({
@@ -103,14 +126,16 @@ export class ApiSchemas {
   });
   /** The fields a task can be given, by name rather than in its line. */
   static readonly #taskFields = {
-    description: ApiSchemas.#description
-      .optional()
-      .meta({ description: "Notes" }),
+    description: ApiSchemas.#description.optional().meta({
+      description:
+        "The text under the title, in Markdown; replaces what was there. To add a remark, add a comment",
+    }),
     priority: ApiSchemas.#priority
       .optional()
       .meta({ description: "1 is the most urgent, 4 is none" }),
     labels: ApiSchemas.#labels.optional().meta({
-      description: "Every label it has, without @; replaces the rest",
+      description:
+        "Every label it has, without @; replaces the rest. A new name makes a new label",
     }),
     due: ApiSchemas.#phrase.nullable().optional(),
     deadline: ApiSchemas.#day
@@ -121,18 +146,19 @@ export class ApiSchemas {
       .nullable()
       .optional()
       .meta({ description: "How long it takes" }),
-    assigneeId: ApiSchemas.#id
-      .nullable()
-      .optional()
-      .meta({ description: "Who does it, in a shared project" }),
+    assigneeId: ApiSchemas.#id.nullable().optional().meta({
+      description: "Who does it: one of the `members` of its project",
+    }),
     projectId: ApiSchemas.#id.optional().meta({
       description: "The project to put it in",
     }),
-    sectionId: ApiSchemas.#id.nullable().optional(),
-    parentId: ApiSchemas.#id
-      .nullable()
-      .optional()
-      .meta({ description: "The task it is a sub-task of" }),
+    sectionId: ApiSchemas.#id.nullable().optional().meta({
+      description: "The section to put it in, which also sets its project",
+    }),
+    parentId: ApiSchemas.#id.nullable().optional().meta({
+      description:
+        "The task to make it a sub-task of, which also sets its project and section",
+    }),
   };
   static readonly newTask = z
     .strictObject({
@@ -151,10 +177,25 @@ export class ApiSchemas {
         error: "Send either line or title",
       },
     );
-  static readonly taskChanges = z.strictObject({
-    title: ApiSchemas.#title.optional(),
-    ...ApiSchemas.#taskFields,
-  });
+  static readonly taskChanges = z
+    .strictObject({
+      title: ApiSchemas.#title.optional(),
+      ...ApiSchemas.#taskFields,
+      addLabels: ApiSchemas.#labels.optional().meta({
+        description:
+          "Labels to add to those it has, without @. A new name makes a new label. Not together with `labels`",
+      }),
+      removeLabels: ApiSchemas.#labels.optional().meta({
+        description:
+          "Labels to take off, without @; the rest stay. Not together with `labels`",
+      }),
+    })
+    .refine(
+      ({ labels, addLabels, removeLabels }) =>
+        labels === undefined ||
+        (addLabels === undefined && removeLabels === undefined),
+      { error: "Send either labels, or addLabels and removeLabels" },
+    );
   /** What may be said about a completion; sending nothing completes it now. */
   static readonly completion = z
     .strictObject({
@@ -220,11 +261,23 @@ export class ApiSchemas {
       .string()
       .max(200)
       .optional()
-      .meta({ description: "The `nextCursor` of the page before" }),
+      .meta({ description: "Where the page before said the next one starts" }),
   };
+  /** How to write a query, for programs that cannot look at the app's help. */
+  static readonly #queryGuide = [
+    "A query as in the app, such as `(today | overdue) & #Home & !@errand`.",
+    "Combine with `&`, `|`, `!`, and brackets.",
+    "Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday` (both leave out the day itself), `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`;",
+    "`next 7 days` is today and the 6 days after it, and what is overdue.",
+    "Places: `#Project`, `##Project` with the projects inside it, `/Section`.",
+    "Labels: `@label`, `no labels`. Names may hold `*` for any text.",
+    "Priority: `p1` is the most urgent, to `p4` for none. People: `+Name`, `+me`, `unassigned`.",
+    "Text: `search: word` looks in titles, descriptions, and comments, not in the names of projects or sections.",
+    "Others: `subtask`, `focus`",
+  ].join(" ");
   static readonly taskFilter = z.strictObject({
     query: z.string().min(1).max(1024).optional().meta({
-      description: "A query as in the app, such as `(today | overdue) & @home`",
+      description: ApiSchemas.#queryGuide,
     }),
     projectId: ApiSchemas.#id
       .optional()
@@ -261,83 +314,4 @@ export interface Page<T> {
   readonly items: readonly T[];
   /** What to send as `cursor` for the next page, or null at the end. */
   readonly nextCursor: string | null;
-}
-
-/** Shows things the way the API answers with them. */
-export class ApiViews {
-  /** A task as the API sends it. */
-  static task(task: Task): z.input<typeof ApiSchemas.taskOutput> {
-    return {
-      id: task.id,
-      title: task.title,
-      description: task.description,
-      projectId: task.projectId,
-      sectionId: task.sectionId,
-      parentId: task.parentId,
-      priority: task.priority,
-      labels: [...task.labels],
-      assigneeId: task.assigneeId ?? null,
-      due:
-        task.due === null
-          ? null
-          : {
-              date: task.due.date,
-              time: task.due.time,
-              repeats: task.due.recurrence !== null,
-              text: task.due.text,
-            },
-      deadline: task.deadline,
-      durationMinutes: task.durationMinutes,
-      completedAt: task.completedAt,
-      createdAt: task.createdAt,
-      updatedAt: task.updatedAt,
-    };
-  }
-
-  /** A project as the API sends it. */
-  static project(project: Project): z.input<typeof ApiSchemas.projectOutput> {
-    return {
-      id: project.id,
-      name: project.name,
-      description: project.description,
-      color: project.color,
-      parentId: project.parentId,
-      teamId: project.teamId ?? null,
-      isInbox: project.isInbox,
-      favorite: project.favorite,
-      archived: project.archivedAt !== null,
-      createdAt: project.createdAt,
-      updatedAt: project.updatedAt,
-    };
-  }
-
-  /** A section as the API sends it. */
-  static section(section: Section): z.input<typeof ApiSchemas.sectionOutput> {
-    const { id, projectId, name, createdAt, updatedAt } = section;
-    return { id, projectId, name, createdAt, updatedAt };
-  }
-
-  /** A label as the API sends it. */
-  static label(label: Label): z.input<typeof ApiSchemas.labelOutput> {
-    const { id, name, color, favorite } = label;
-    return { id, name, color, teamId: label.teamId ?? null, favorite };
-  }
-
-  /** A comment as the API sends it. */
-  static comment(comment: Comment): z.input<typeof ApiSchemas.commentOutput> {
-    return {
-      id: comment.id,
-      taskId: comment.taskId,
-      projectId: comment.projectId,
-      authorId: comment.authorId ?? null,
-      body: comment.body,
-      attachments: comment.attachments.map(({ name, type, size }) => ({
-        name,
-        type,
-        size,
-      })),
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-    };
-  }
 }

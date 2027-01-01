@@ -46,7 +46,7 @@ export class ApiService {
     this.projects = new ProjectApi(workspace, edits);
     this.sections = new SectionApi(workspace, edits);
     this.labels = new LabelApi(workspace, edits);
-    this.comments = new CommentApi(workspace, edits);
+    this.comments = new CommentApi(workspace, edits, (id) => this.#nameOf(id));
   }
 
   /** Move something to the trash, where it stays for 30 days. */
@@ -60,12 +60,17 @@ export class ApiService {
     });
   }
 
+  /** What a user is called. */
+  #nameOf(userId: string): string | null {
+    return this.#store.users.find({ id: userId })?.name ?? null;
+  }
+
   /** Who the token stands for. */
   user(userId: string): object {
     const state = this.#workspace.state(userId);
     return {
       id: userId,
-      name: this.#store.users.find({ id: userId })?.name ?? "",
+      name: this.#nameOf(userId) ?? "",
       timeZone: new AccountSettings(state).timeZoneName() ?? "UTC",
       inboxId: WorkspaceStates.inboxOf(state)?.id ?? "",
     };

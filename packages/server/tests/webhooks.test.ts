@@ -119,6 +119,7 @@ describe("webhook messages", () => {
       detail: "priority",
       task: { id, title: "Pack", priority: 1 },
     });
+    expect(sent[2]?.data).toMatchObject({ comment: { authorName: "Mika" } });
     expect(await desk.hook()).toMatchObject({
       active: true,
       lastError: null,

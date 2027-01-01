@@ -73,15 +73,18 @@ export interface Actor {
 
 /** Writes and signs what webhooks are sent. */
 export class WebhookMessages {
-  /** What to say about an entry to a user, or null when they cannot see what it is about. */
+  /** What to say about an entry to a user, who is called `ownName`, or null when they cannot see what it is about. */
   static dataFor(
     state: WorkspaceState,
     entry: ActivityDraft,
     actor: Actor,
+    ownName: string | null,
   ): object | null {
     const visible =
       state.project.has(entry.projectId) || state.team.has(entry.projectId);
-    const subject = visible ? WebhookMessages.#subjectOf(state, entry) : null;
+    const subject = visible
+      ? WebhookMessages.#subjectOf(state, entry, ownName)
+      : null;
     return subject === null
       ? null
       : { actor, detail: entry.detail, ...subject };
@@ -126,23 +129,25 @@ export class WebhookMessages {
   static #subjectOf(
     state: WorkspaceState,
     { kind, entityId }: ActivityDraft,
+    ownName: string | null,
   ): object | null {
+    const views = new ApiViews(state, ownName);
     switch (kind) {
       case "task":
         return WebhookMessages.#field(kind, state.task.get(entityId), (task) =>
-          ApiViews.task(task),
+          views.task(task),
         );
       case "comment":
         return WebhookMessages.#field(
           kind,
           state.comment.get(entityId),
-          (comment) => ApiViews.comment(comment),
+          (comment) => views.comment(comment),
         );
       case "project":
         return WebhookMessages.#field(
           kind,
           state.project.get(entityId),
-          (project) => ApiViews.project(project),
+          (project) => views.project(project),
         );
       case "section":
         return WebhookMessages.#field(
