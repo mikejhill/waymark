@@ -1,6 +1,7 @@
 /** @file The part of the Integrations screen for speaking tasks and searching by meaning, with one's own API key. */
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -233,31 +234,39 @@ export function AssistSettings(): ReactElement | null {
     setError(CanceledError.textOf(problem));
   };
   const root = useRef<HTMLDivElement>(null);
-  const changes = useRef(0);
-  useEffect(() => {
-    assist.settings("fresh").then(setSettings, fail);
+  const asked = useRef(0);
+  const shown = useRef(0);
+  /** Ask for the settings. What is typed stays, with the address it is for, and so does what is newer. */
+  const refresh = useCallback(async (): Promise<void> => {
+    asked.current += 1;
+    const turn = asked.current;
+    const now = await assist.settings("fresh");
+    if (turn > shown.current && !Forms.isTyping(root.current)) {
+      shown.current = turn;
+      setSettings(now);
+    }
   }, [assist]);
+  useEffect(() => {
+    refresh().catch((error_: unknown) => {
+      if (shown.current === 0) {
+        fail(error_);
+      }
+    });
+  }, [refresh]);
   useLookedAt(() => {
-    const before = changes.current;
-    assist.settings("fresh").then(
-      (now) => {
-        // What is typed stays, with the address it is for, and what was saved meanwhile is newer.
-        if (before === changes.current && !Forms.isTyping(root.current)) {
-          setSettings(now);
-        }
-      },
-      // What is here already is still shown when the server cannot be asked.
-      () => undefined,
-    );
+    // What is here already is still shown when the server cannot be asked.
+    refresh().catch(() => undefined);
   });
   const run = async (
     work: () => Promise<void>,
     done: string,
     isChange = true,
   ): Promise<boolean> => {
-    changes.current += 1;
+    // What was asked before a change does not know of it.
+    shown.current = asked.current;
     try {
       await confirmed(work);
+      shown.current = asked.current;
       if (isChange) {
         setSettings(await assist.settings());
       }

@@ -82,8 +82,9 @@ export class SyncEngine {
   #loaded = false;
   /** How many times in a row the server was out of reach while that mattered. */
   #misses = 0;
-  /** Whether the last try found no server, counted or not. */
-  #hasMissed = false;
+  /** What went wrong in the last try, told or not; null when it worked or someone has to sign in. */
+  #trouble: { readonly state: SyncState; readonly message: string } | null =
+    null;
 
   constructor(options: EngineOptions) {
     this.#options = options;
@@ -256,7 +257,7 @@ export class SyncEngine {
       }
       this.#retry.succeeded();
       this.#misses = 0;
-      this.#hasMissed = false;
+      this.#trouble = null;
       this.#loaded = true;
       const isWaiting = this.#outbox.waiting.length > 0;
       this.#setStatus(isWaiting ? "queued" : "synced", null);
@@ -335,18 +336,17 @@ export class SyncEngine {
       return;
     }
     if (error instanceof ServerError && error.status === 401) {
-      this.#hasMissed = false;
+      this.#trouble = null;
       this.#setStatus("signedOut", "Sign in again to keep syncing");
       return;
     }
-    this.#hasMissed = SyncEngine.#isOutOfReach(error);
-    if (this.#hasMissed) {
+    const message = error instanceof Error ? error.message : String(error);
+    const isOut = SyncEngine.#isOutOfReach(error);
+    this.#trouble = { state: isOut ? "offline" : "error", message };
+    if (isOut) {
       this.#missed();
     } else {
-      this.#setStatus(
-        "error",
-        error instanceof Error ? error.message : String(error),
-      );
+      this.#setStatus("error", message);
     }
     this.#tryLater();
   }
@@ -369,7 +369,7 @@ export class SyncEngine {
     const patience = this.#loaded || isUnseen ? most : 0;
     this.#misses = isUnseen ? 0 : this.#misses + 1;
     if (this.#misses > patience || this.#isAtRisk) {
-      this.#setStatus("offline", this.#outbox.offlineMessage);
+      this.#setStatus("offline", null);
     }
   }
 
@@ -382,25 +382,27 @@ export class SyncEngine {
   #setStatus(asked: SyncState, text: string | null): void {
     const { waiting, kept, lost } = this.#outbox;
     // Another try does not take back that a change is only on this page.
-    const isStillOut =
-      this.#hasMissed &&
-      this.#isAtRisk &&
-      (asked === "syncing" || asked === "queued");
-    const state = isStillOut ? "offline" : asked;
-    const message = isStillOut ? this.#outbox.offlineMessage : text;
+    const trouble =
+      this.#isAtRisk && (asked === "syncing" || asked === "queued")
+        ? this.#trouble
+        : null;
+    const state = trouble?.state ?? asked;
+    const message =
+      state === "offline"
+        ? this.#outbox.offlineMessage
+        : (trouble?.message ?? text);
     this.#status = { state, queued: waiting.length, message, kept, lost };
     this.#listeners.forEach((listener) => {
       listener();
     });
   }
 
-  /** Keep what waits on the device, and say so when being offline means something else since. */
+  /** Keep what waits on the device, and say so when the trouble there is means something else since. */
   async #keep(): Promise<void> {
     const isKnown = await this.#outbox.keep();
-    const isOffline =
-      this.#status.state === "offline" || (this.#hasMissed && this.#isAtRisk);
-    if (isKnown && isOffline && this.#status.kept !== this.#outbox.kept) {
-      this.#setStatus("offline", this.#outbox.offlineMessage);
+    const { state, message, kept } = this.#status;
+    if (isKnown && this.#trouble !== null && kept !== this.#outbox.kept) {
+      this.#setStatus(state, message);
     }
   }
 

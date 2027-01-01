@@ -196,7 +196,7 @@ function CalendarTask(props: {
             RowTyping.press(controller, task, null, {
               event: event.nativeEvent,
               isTap:
-                event.nativeEvent instanceof PointerEvent &&
+                "pointerType" in event.nativeEvent &&
                 event.nativeEvent.pointerType === "touch",
             });
           }

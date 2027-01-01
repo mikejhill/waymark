@@ -32,18 +32,22 @@ export function useServerList<T>(
   const [items, setItems] = useState<readonly T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const asked = useRef(0);
-  /** Read it, and show it unless it was asked for again since, as an older answer may come later. */
+  const shown = useRef(0);
+  /** Read it, and show it unless a newer answer is there, as an older one may come later. */
   const refresh = useCallback(async (): Promise<void> => {
     asked.current += 1;
     const turn = asked.current;
     const found = await read();
-    if (turn === asked.current) {
+    if (turn > shown.current) {
+      shown.current = turn;
       setItems(found);
     }
   }, [read]);
   useEffect(() => {
     refresh().catch((error_: unknown) => {
-      setError(CanceledError.textOf(error_));
+      if (shown.current === 0) {
+        setError(CanceledError.textOf(error_));
+      }
     });
   }, [refresh]);
   useLookedAt(() => {
@@ -61,6 +65,8 @@ export function useServerList<T>(
         problem = CanceledError.textOf(error_);
       }
       setError(problem);
+      // What was asked before this does not know of it.
+      shown.current = asked.current;
       // Even after a failure: a failed test, say, may have changed something.
       await refresh().catch(() => undefined);
       return worked;

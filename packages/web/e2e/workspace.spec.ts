@@ -8093,9 +8093,16 @@ test("UX-186 a picture that comes with text is attached, except where the text i
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await page.keyboard.type("Label the box");
   await Pasting.picture(page, "table.png", "1\t2");
-  const address = "https://example.com/web.png";
+  const address = "https://example.com/web.png?w=3&h=1";
+  const other = '<img src="https://example.com/b.png">';
   await Pasting.picture(page, "other.png", address);
-  await Pasting.picture(page, "web.png", address, `<img src="${address}">`);
+  await Pasting.picture(page, "other.png", address, other);
+  await Pasting.picture(
+    page,
+    "web.png",
+    address,
+    `<img src="${address.replace("&", "&amp;")}">`,
+  );
   await expect(dialog).toContainText("web.png");
   await expect(dialog).not.toContainText("table.png");
   await expect(dialog).not.toContainText("other.png");
@@ -8194,6 +8201,76 @@ test("UX-190 a new secret stays until it is copied, whatever is done to other to
     }
   }
   await expect(secret).toHaveCount(0);
+});
+
+test("UX-190 a late or failed answer takes nothing new from the lists and fields of Integrations", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  const look = async (): Promise<void> =>
+    page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+  // The settings that were asked for first come last, and differ.
+  const first = Promise.withResolvers<undefined>();
+  let asked = 0;
+  await page.route("**/api/assist", async (route) => {
+    asked += 1;
+    if (route.request().method() !== "GET" || asked > 1) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    await first.promise;
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replace(/"meaningModel":"[^"]*"/, '"meaningModel":"late"'),
+    });
+  });
+  await Steps.openSettings(page, "Integrations");
+  await expect.poll(() => asked).toBe(1);
+  await look();
+  await page.getByText("Use Another Provider or Model").click();
+  const model = page
+    .getByRole("form", { name: "Provider and Models" })
+    .getByLabel("Embeddings Model");
+  await model.fill("typed-model");
+  const late = page.waitForResponse("**/api/assist");
+  first.resolve(undefined);
+  await late;
+  await expect(model).toHaveValue("typed-model");
+
+  // The list after a token is made comes late, and one that was asked for after it fails.
+  const list = Promise.withResolvers<undefined>();
+  const gone = Promise.withResolvers<undefined>();
+  let reads = 0;
+  await page.route("**/api/tokens", async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.continue();
+      return;
+    }
+    reads += 1;
+    if (reads === 1) {
+      await list.promise;
+      await route.continue();
+    } else {
+      await route.abort();
+      gone.resolve(undefined);
+    }
+  });
+  const form = page.getByRole("form", { name: "New Token" });
+  await form.getByLabel("Name").fill("Breakwater");
+  await form.getByRole("button", { name: "Create Token" }).click();
+  await expect.poll(() => reads).toBe(1);
+  await look();
+  await gone.promise;
+  list.resolve(undefined);
+  await expect(page.getByRole("table", { name: "Tokens" })).toContainText(
+    "Breakwater",
+  );
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("UX-155 the card of a field leaves the title of its task in sight", async ({

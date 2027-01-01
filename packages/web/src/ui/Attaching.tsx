@@ -37,19 +37,13 @@ export class FilePastes {
   /** Whether a paste has no text of its own: none at all, or only the address of the picture that was copied. */
   static #isOnlyFiles(data: DataTransfer): boolean {
     const text = data.getData("text/plain").trim();
-    if (text === "") {
-      return true;
-    }
-    // A picture that is copied from a page comes with the HTML of it, and with nothing else in that.
-    const { body } = new DOMParser().parseFromString(
-      data.getData("text/html"),
-      "text/html",
-    );
-    const pictures = [...body.querySelectorAll("img")];
+    // A picture that is copied from a page comes with its tag. Any words beside it would be in the text too.
+    const html = data.getData("text/html").replaceAll("&amp;", "&");
     return (
-      body.textContent.trim() === "" &&
-      pictures.length === 1 &&
-      pictures[0]?.getAttribute("src") === text
+      text === "" ||
+      (/^https?:\/\/\S+$/.test(text) &&
+        html.includes("<img") &&
+        html.includes(`src="${text}"`))
     );
   }
 

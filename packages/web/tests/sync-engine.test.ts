@@ -197,6 +197,18 @@ describe("SyncEngine", () => {
     const again = engine.sync();
     expect(engine.status.state).toBe("offline");
     await again;
+    // And after an answer that was no help.
+    server.offline = false;
+    server.failure = new Error("Disk full");
+    await engine.sync();
+    expect(engine.status).toMatchObject({ state: "error", kept: "no" });
+    const third = engine.sync();
+    expect(engine.status).toMatchObject({
+      state: "error",
+      message: "Disk full",
+    });
+    await third;
+    server.failure = null;
     server.signedOut = true;
     server.offline = false;
     await engine.sync();
