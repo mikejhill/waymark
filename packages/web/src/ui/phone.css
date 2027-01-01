@@ -241,7 +241,7 @@
     scrollbar-width: none;
   }
 
-  .tabs a {
+  main.view > .tabs a {
     flex: none;
     padding-block: var(--space-3);
   }

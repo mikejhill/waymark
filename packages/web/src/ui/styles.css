@@ -211,7 +211,7 @@ button.primary {
 }
 
 button.primary:hover {
-  background: color-mix(in srgb, var(--fill) 88%, var(--ink));
+  background: color-mix(in srgb, var(--fill) 88%, black);
 }
 
 button.quiet {
@@ -1012,7 +1012,7 @@ button.icon-button.add {
 }
 
 button.icon-button.add:hover {
-  background: color-mix(in srgb, var(--fill) 88%, var(--ink));
+  background: color-mix(in srgb, var(--fill) 88%, black);
 }
 
 .unread-dot {

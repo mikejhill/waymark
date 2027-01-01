@@ -144,6 +144,12 @@ test("UX-46 the app stays light to load", async () => {
   ].map(([, name]) => name);
   expect(later.length).toBeGreaterThan(0);
   const names = (await readdir(assets)).filter((name) => !later.includes(name));
+  // What works without a connection is what the page names, and that includes every font.
+  for (const font of (await readdir(assets)).filter((name) =>
+    name.endsWith(".woff2"),
+  )) {
+    expect(page).toContain(font);
+  }
   const kilobytes = async (
     wanted: (name: string) => boolean,
   ): Promise<number> => {

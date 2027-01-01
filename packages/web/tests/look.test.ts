@@ -43,6 +43,19 @@ class Colors {
     );
   }
 
+  /** White on a fill, at rest and darkened by an eighth under the pointer. */
+  static whiteOn(fill: string): readonly [number, number] {
+    const darker = [1, 3, 5].map((at) =>
+      Math.round(Number.parseInt(fill.slice(at, at + 2), 16) * 0.88)
+        .toString(16)
+        .padStart(2, "0"),
+    );
+    return [
+      Colors.#contrast("#ffffff", fill),
+      Colors.#contrast("#ffffff", `#${darker.join("")}`),
+    ];
+  }
+
   /** Relative luminance, as WCAG defines it. */
   static #luminance(hex: string): number {
     const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
@@ -70,6 +83,18 @@ describe("palettes", () => {
 
   it.each(Palettes.all)("can be read in the sidebar: $name", (palette) => {
     expect(Colors.tooFaintAside(palette)).toStrictEqual([]);
+  });
+
+  it.each(["#2c46d8", "#3e5af0", "#3450e6"])(
+    "has white text that can be read on the fill %s",
+    (fill) => {
+      expect(css).toContain(fill);
+      expect(Math.min(...Colors.whiteOn(fill))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it("is darker, never paler, under the pointer", () => {
+    expect(css).toContain("color-mix(in srgb, var(--fill) 88%, black)");
   });
 
   it("starts with the colors in the stylesheet", () => {

@@ -48,7 +48,12 @@ class WebBuild {
         handler: (_html, { bundle }) =>
           Object.values(bundle ?? {})
             // Also those that only other later files are made from.
-            .filter((file) => file.type === "chunk" && !file.isEntry)
+            .filter((file) =>
+              file.type === "chunk"
+                ? !file.isEntry
+                : // A font, which only a style may name.
+                  file.fileName.endsWith(".woff2"),
+            )
             .flatMap((file) => [
               file.fileName,
               ...(file.type === "chunk"
