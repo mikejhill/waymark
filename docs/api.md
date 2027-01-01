@@ -70,22 +70,23 @@ that is missing. Each operation in the OpenAPI document names the one it needs.
 
 ## Operations
 
-| Request                       | What it does                                                       |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `GET /user`                   | Whose token this is, their time zone, and the id of their Inbox    |
-| `GET /tasks`                  | Tasks, filtered by `query`, `projectId`, `sectionId`, and `status` |
-| `POST /tasks`                 | Adds a task from a `line`, or from a `title` and fields            |
-| `GET /tasks/{id}`             | One task                                                           |
-| `PATCH /tasks/{id}`           | Changes or moves a task                                            |
-| `POST /tasks/{id}/complete`   | Completes a task; a repeating one moves to its next date           |
-| `POST /tasks/{id}/reopen`     | Reopens a task                                                     |
-| `DELETE /tasks/{id}`          | Moves a task and its sub-tasks to the trash                        |
-| `/projects`, `/projects/{id}` | `GET`, `POST`, `PATCH`, and `DELETE` for projects                  |
-| `/sections`, `/sections/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for sections         |
-| `/labels`, `/labels/{id}`     | `GET` the list, `POST`, and `DELETE` for labels                    |
-| `/comments`, `/comments/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for comments         |
-| `POST /files`                 | Takes a file in, to attach to a new comment                        |
-| `GET /files/{id}`             | The bytes of a file attached to a comment                          |
+| Request                        | What it does                                                       |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `GET /user`                    | Whose token this is, their time zone, and the id of their Inbox    |
+| `GET /tasks`                   | Tasks, filtered by `query`, `projectId`, `sectionId`, and `status` |
+| `POST /tasks`                  | Adds a task from a `line`, or from a `title` and fields            |
+| `GET /tasks/{id}`              | One task                                                           |
+| `PATCH /tasks/{id}`            | Changes or moves a task                                            |
+| `POST /tasks/{id}/complete`    | Completes a task; a repeating one moves to its next date           |
+| `POST /tasks/{id}/reopen`      | Reopens a task                                                     |
+| `POST /tasks/{id}/completions` | Records when a task was done in the past                           |
+| `DELETE /tasks/{id}`           | Moves a task and its sub-tasks to the trash                        |
+| `/projects`, `/projects/{id}`  | `GET`, `POST`, `PATCH`, and `DELETE` for projects                  |
+| `/sections`, `/sections/{id}`  | `GET` the list, `POST`, `PATCH`, and `DELETE` for sections         |
+| `/labels`, `/labels/{id}`      | `GET` the list, `POST`, and `DELETE` for labels                    |
+| `/comments`, `/comments/{id}`  | `GET` the list, `POST`, `PATCH`, and `DELETE` for comments         |
+| `POST /files`                  | Takes a file in, to attach to a new comment                        |
+| `GET /files/{id}`              | The bytes of a file attached to a comment                          |
 
 ## Tasks
 
@@ -97,6 +98,13 @@ that is missing. Each operation in the OpenAPI document names the one it needs.
   mean what they mean in the account's time zone.
 - Completing takes an optional body, `{"on": "2027-03-01"}`, for a task that was done on an
   earlier day. A repeating one goes on from that day.
+- `completions` takes up to 1,000 past ones, as a list:
+  `{"completions": [{"on": "2026-11-02"}, {"at": "2026-10-05T18:30:00Z", "by": "..."}]}`.
+  `on` is a day whose time is not known, `at` an instant, and `by` someone who shares the project,
+  or you when left out. They show in the history and count in Progress; the task and its dates stay
+  as they are, and nobody is told. Those that are there already are skipped, so the same can be sent
+  again: for `on` any completion by that person on that day, for `at` one at that instant.
+- A `title` can have inline Markdown, such as `**bold**`. You get it back as it was sent.
 - `status` is `open` unless you ask for `completed` or `all`. Open tasks leave out archived
   projects, as the app does.
 - To move a task, send `parentId`, `sectionId`, or `projectId`. The first of these that is

@@ -12,7 +12,7 @@ import {
 
 import { FullPage } from "../shared/full-page.ts";
 import { QuickAddAddress } from "../shared/quick-add-address.ts";
-import type { SessionUser } from "../sync/index.ts";
+import type { SessionUser, SignOutFrom } from "../sync/index.ts";
 import {
   AddPlaces,
   Preferences,
@@ -77,7 +77,7 @@ export interface WorkspaceScreenProps {
   /** Taking everything out, and putting it back. */
   readonly data: DataActions;
   /** Sign out; resolves to why not, or null when signed out. */
-  readonly onSignOut: () => Promise<string | null>;
+  readonly onSignOut: (from: SignOutFrom) => Promise<string | null>;
 }
 
 /** What is open over the page, if anything. */
@@ -283,13 +283,16 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     marked: readMarked,
   });
   const { notify } = toasts;
-  const signOut = useCallback(() => {
-    void onSignOut().then((problem) => {
-      if (problem !== null) {
-        notify(problem);
-      }
-    });
-  }, [onSignOut, notify]);
+  const signOut = useCallback(
+    (from: SignOutFrom = "here") => {
+      void onSignOut(from).then((problem) => {
+        if (problem !== null) {
+          notify(problem);
+        }
+      });
+    },
+    [onSignOut, notify],
+  );
 
   const shell = useMemo<ShellActions>(
     () => ({

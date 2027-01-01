@@ -29,6 +29,12 @@ export const OpenMenu = Later.part(
   true,
 );
 
+export const PanelItems = Later.part(
+  async () => (await import("./PanelItems.tsx")).PanelItems,
+  Later.layout,
+  true,
+);
+
 export const QuickAddScreen = Later.part(
   async () => (await import("./QuickAddScreen.tsx")).QuickAddScreen,
   Later.layout,

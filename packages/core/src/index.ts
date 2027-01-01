@@ -70,6 +70,11 @@ export {
   type Template,
   type TemplateRow,
 } from "./model/index.ts";
+export {
+  InlineText,
+  type InlineMark,
+  type InlinePart,
+} from "./markup/index.ts";
 export { Comparison, OrderKeys } from "./ordering/index.ts";
 export {
   CsvCells,
@@ -118,6 +123,7 @@ export {
   type ActivityEvent,
   type ActivityKind,
   type HistoryFilter,
+  type HistoryMark,
   type HistoryPage,
 } from "./history/index.ts";
 export {

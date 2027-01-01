@@ -166,6 +166,13 @@ export class AuthService {
     }));
   }
 
+  /** Sign out everywhere, here too, all at once. */
+  endAll({ user }: SignedIn, place: Place): void {
+    this.#log.noting(user.id, "othersEnded", place, () => {
+      this.#sessions.endAll(user.id);
+    });
+  }
+
   /** Remove expired sessions, and failures and events too old to count. */
   cleanUp(): void {
     this.signIns.cleanUp();

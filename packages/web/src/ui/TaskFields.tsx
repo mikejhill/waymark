@@ -29,6 +29,7 @@ import { LabelPicker } from "./LabelPicker.tsx";
 import { DatePicker, ReminderPicker } from "./LaterPanes.tsx";
 import { LoneMenuContext, Menu } from "./Menu.tsx";
 import { PickList, type PickItem } from "./PickList.tsx";
+import { TitleText } from "./TitleText.tsx";
 
 /** What every field needs. */
 export interface FieldProps {
@@ -314,7 +315,7 @@ function ParentField(props: { readonly parent: Task }): ReactElement {
           controller.openTask(parent.id);
         }}
       >
-        {parent.title}
+        <TitleText text={parent.title} />
       </button>
     </Row>
   );

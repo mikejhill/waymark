@@ -3,7 +3,7 @@
 import type { ReactElement, ReactNode } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
-import type { Device } from "../sync/index.ts";
+import type { Device, SignOutFrom } from "../sync/index.ts";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
 import { EndButton, IntegrationSection } from "./IntegrationParts.tsx";
@@ -115,7 +115,7 @@ export function Sessions(props: {
   readonly onChange: () => void;
   readonly onError: (problem: unknown) => void;
   /** Signs this device out; left out where Home Assistant signs people in. */
-  readonly onSignOut?: () => void;
+  readonly onSignOut?: (from: SignOutFrom) => void;
 }): ReactElement {
   const { security, notify } = useController();
   const { devices, onChange, onError, onSignOut } = props;
@@ -177,11 +177,7 @@ export function Sessions(props: {
             shown="Sign Out Everywhere"
             effect="This device is signed out too."
             onEnd={() => {
-              security.endOthers().then(() => {
-                // This one goes last, and may have to wait for a connection.
-                onChange();
-                onSignOut();
-              }, onError);
+              onSignOut("everywhere");
             }}
           />
         )}

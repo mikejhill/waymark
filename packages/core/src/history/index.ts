@@ -7,5 +7,6 @@ export {
   type ActivityEvent,
   type ActivityKind,
   type HistoryFilter,
+  type HistoryMark,
   type HistoryPage,
 } from "./activity.ts";

@@ -8,6 +8,11 @@ import {
 } from "@waymark/sync";
 
 import type { FileService } from "../files/index.ts";
+import {
+  PastCompletions,
+  type PastCompletion,
+  type PastResult,
+} from "../history/index.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { SqliteStore } from "../store/index.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
@@ -40,12 +45,14 @@ export class ApiService {
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
   readonly #edits: Edits;
+  readonly #past: PastCompletions;
 
   constructor({ store, workspace, files, clock }: ApiServiceDependencies) {
     this.#store = store;
     this.#workspace = workspace;
     const edits = new Edits(workspace, clock);
     this.#edits = edits;
+    this.#past = new PastCompletions(store, workspace, clock);
     this.tasks = new TaskApi(workspace, edits);
     this.projects = new ProjectApi(workspace, edits);
     this.sections = new SectionApi(workspace, edits);
@@ -65,6 +72,16 @@ export class ApiService {
         ? new EntityActions(context).trash(kind, id)
         : new LabelActions(context).delete(label);
     });
+  }
+
+  /** Write down when a task was done before, which changes only its history. */
+  recordPast(
+    userId: string,
+    taskId: string,
+    completions: readonly PastCompletion[],
+  ): PastResult & { readonly id: string } {
+    const task = new Finder(this.#workspace.state(userId)).find("task", taskId);
+    return { id: taskId, ...this.#past.record(userId, task, completions) };
   }
 
   /** What a user is called. */

@@ -56,10 +56,12 @@ export class HistoryText {
     const days = new Map<string, HistoryLine[]>();
     for (const entry of entries) {
       const at = new Date(entry.at);
-      const key = Dates.format(dates.dayOf(at));
+      // Only a day, when nobody knows the time. It is the same day for everyone.
+      const isDayOnly = !entry.at.includes("T");
+      const key = isDayOnly ? entry.at : Dates.format(dates.dayOf(at));
       const line: HistoryLine = {
         entry,
-        time: dates.time(at),
+        time: isDayOnly ? "" : dates.time(at),
         who: entry.actorId === userId ? "You" : entry.actor,
         ...ActivityText.phrase({
           ...entry,
@@ -68,7 +70,9 @@ export class HistoryText {
       };
       days.set(key, [...(days.get(key) ?? []), line]);
     }
-    return [...days].map(([key, lines]) => ({
+    // A day without a time can come after an instant that was already the day before, here.
+    const newestFirst = [...days].sort(([a], [b]) => (a < b ? 1 : -1));
+    return newestFirst.map(([key, lines]) => ({
       key,
       title: dates.heading(Dates.parse(key), today),
       lines,
@@ -93,7 +97,7 @@ export class HistoryText {
         project === undefined || project === entry.title
           ? ""
           : ` (${HistoryText.#plain(project)})`;
-      return `- ${time}: ${HistoryText.#plain(who)} ${HistoryText.#plain(before)} **${HistoryText.#plain(entry.title)}**${HistoryText.#plain(after)}${where}`;
+      return `- ${time === "" ? "" : `${time}: `}${HistoryText.#plain(who)} ${HistoryText.#plain(before)} **${HistoryText.#plain(entry.title)}**${HistoryText.#plain(after)}${where}`;
     };
     return `${[
       `# ${HistoryText.#plain(title)}`,

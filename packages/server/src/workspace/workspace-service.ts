@@ -207,7 +207,11 @@ export class WorkspaceService {
           command.type === "complete"
             ? (command.on ?? command.today)
             : this.#today(state);
-        this.#store.activity.insertCompletion(userId, day, entityId, projectId);
+        this.#store.activity.insertCompletion(
+          { userId, day },
+          entityId,
+          projectId,
+        );
       } else if (event === "reopened") {
         this.#store.activity.deleteLastCompletion(entityId);
       }

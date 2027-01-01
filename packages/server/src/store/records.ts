@@ -1,5 +1,6 @@
 /** @file What the store keeps: one type for each kind of record. */
 
+import type { HistoryMark } from "@waymark/core";
 /** A stored user. */
 export interface UserRecord {
   readonly id: string;
@@ -168,7 +169,7 @@ export interface ActivityQuery {
   readonly actorId: string | null;
   readonly event: string | null;
   /** Only entries older than this one. */
-  readonly before: number | null;
+  readonly before: HistoryMark | null;
   readonly limit: number;
 }
 

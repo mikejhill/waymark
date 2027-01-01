@@ -94,10 +94,18 @@ export class TaskLineParser {
     };
   }
 
-  /** The words of a line. One the user reverted reads as if it had a backslash, so no phrase goes on over it. */
+  /**
+   * The words of a line. One the user reverted, or that is in `code`, reads as if it had a backslash,
+   * so no phrase goes on over it.
+   */
   static #wordsOf(line: string, { disabled = [] }: LineContext): Word[] {
+    const code = [...line.matchAll(/`[^`]+`/g)].map(({ 0: text, index }) => ({
+      start: index,
+      end: index + text.length,
+    }));
     return Words.split(line).map((word) =>
-      disabled.includes(word.start)
+      disabled.includes(word.start) ||
+      code.some(({ start, end }) => word.start > start && word.start < end)
         ? { ...word, text: `\\${word.text}`, lower: `\\${word.lower}` }
         : word,
     );

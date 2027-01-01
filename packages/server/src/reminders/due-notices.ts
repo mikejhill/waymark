@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  InlineText,
   Dates,
   ReminderTimes,
   TimeOfDay,
@@ -57,7 +58,7 @@ export class DueNotices {
           this.#notify({
             id: DueNotices.#stableId(task.id, instant),
             taskId: task.id,
-            title: task.title,
+            title: InlineText.plain(task.title),
             instant,
           }),
         ),
@@ -114,7 +115,10 @@ export class DueNotices {
             id,
             changes: {
               at: snoozedUntil,
-              title: task?.title ?? notification.title,
+              title:
+                task === null
+                  ? notification.title
+                  : InlineText.plain(task.title),
               readAt: null,
               snoozedUntil: null,
             },

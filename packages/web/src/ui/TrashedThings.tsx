@@ -1,5 +1,6 @@
 /** @file What is in the Trash besides tasks, each with a way back (P4). */
 
+import { InlineText } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useMemo, type ReactElement } from "react";
 
@@ -12,6 +13,7 @@ import {
   type TrashedThing,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
+import { TitleText } from "./TitleText.tsx";
 
 /** The tasks that went with something, each to bring back with its sub-tasks and the project it is in. */
 function HeldTasks(props: {
@@ -26,19 +28,21 @@ function HeldTasks(props: {
     <ul className="trashed-tasks">
       {thing.tasks.map((task) => (
         <li key={task.id}>
-          <span>{task.title}</span>
+          <span>
+            <TitleText text={task.title} />
+          </span>
           {apart ? (
             <button
               type="button"
               className="quiet small"
-              aria-label={`Restore Task ${task.title}`}
+              aria-label={`Restore Task ${InlineText.plain(task.title)}`}
               onClick={() => {
                 controller.run(
                   new EntityActions(controller.context()).restore(
                     "task",
                     task.id,
                   ),
-                  `Restored ${task.title} in ${state.project.get(task.projectId)?.name ?? thing.name}`,
+                  `Restored ${InlineText.plain(task.title)} in ${state.project.get(task.projectId)?.name ?? thing.name}`,
                 );
               }}
             >

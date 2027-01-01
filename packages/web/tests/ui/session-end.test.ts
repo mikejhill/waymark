@@ -65,7 +65,7 @@ describe("SessionEnd", () => {
     const signOut = vi
       .spyOn(transport.signIn, "signOut")
       .mockResolvedValue(undefined);
-    expect(await end.signOut()).toBeNull();
+    expect(await end.signOut("here")).toBeNull();
     expect(signOut).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledWith("ann");
     expect(Recents.keysOf("ann")).toStrictEqual([]);
@@ -74,7 +74,7 @@ describe("SessionEnd", () => {
 
   it("does not while the server is out of reach", async () => {
     signedIn.server.offline = true;
-    expect(await signedIn.end.signOut()).toMatch(/out of reach/u);
+    expect(await signedIn.end.signOut("here")).toMatch(/out of reach/u);
     expect(signedIn.clear).not.toHaveBeenCalled();
   });
 
@@ -84,7 +84,7 @@ describe("SessionEnd", () => {
   ])("goes on when the server refuses with %s", async (reason, text) => {
     const { transport, end, clear, engine } = signedIn;
     vi.spyOn(transport.signIn, "signOut").mockRejectedValue(reason);
-    expect(await end.signOut()).toBe(text);
+    expect(await end.signOut("here")).toBe(text);
     await vi.waitFor(() => {
       expect(engine.status.state).toBe("synced");
     });

@@ -10,7 +10,11 @@ import {
 } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
-import type { SecurityEvent, SecurityReport } from "../sync/index.ts";
+import type {
+  SecurityEvent,
+  SecurityReport,
+  SignOutFrom,
+} from "../sync/index.ts";
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
@@ -210,7 +214,7 @@ function useSecurityReport(): {
 
 /** What keeps the account safe. */
 export function SecuritySettings(props: {
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }): ReactElement {
   return AppAddress.inHomeAssistant ? (
     <HomeAssistantSecurity />
@@ -221,7 +225,7 @@ export function SecuritySettings(props: {
 
 /** What keeps the account safe: the password, the second step, and the devices signed in. */
 function PasswordSecurity(props: {
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }): ReactElement {
   const { notify } = useController();
   const { report, setReport, error, load, fail } = useSecurityReport();

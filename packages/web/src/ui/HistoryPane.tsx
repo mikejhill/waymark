@@ -19,6 +19,7 @@ import {
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { GroupLists } from "./group-lists.ts";
+import { TitleText } from "./TitleText.tsx";
 
 /** The view this screen shows. */
 type HistoryRef = Extract<ViewRef, { kind: "history" }>;
@@ -53,7 +54,8 @@ function useHistory(filter: Omit<HistoryFilter, "before">): Reading {
   const [page, setPage] = useState(0);
   useEffect(() => {
     let current = true;
-    const before = loaded?.entries.at(-1)?.seq ?? null;
+    const last = loaded?.entries.at(-1);
+    const before = last === undefined ? null : { at: last.at, seq: last.seq };
     history({ ...filter, before }).then(
       ({ entries, more }) => {
         if (current) {
@@ -119,6 +121,7 @@ function Subject(props: {
   const controller = useController();
   const { entry, state } = props;
   const { taskId, projectId, title } = entry;
+  const shown = taskId === null ? title : <TitleText text={title} />;
   if (taskId !== null) {
     return state.task.has(taskId) ? (
       <button
@@ -128,10 +131,10 @@ function Subject(props: {
           controller.openTask(taskId);
         }}
       >
-        {title}
+        {shown}
       </button>
     ) : (
-      <strong>{title}</strong>
+      <strong>{shown}</strong>
     );
   }
   const kind = state.team.has(projectId) ? "team" : "project";

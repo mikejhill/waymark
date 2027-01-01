@@ -192,6 +192,21 @@ export class Operations {
     },
     {
       method: "post",
+      path: "/tasks/:id/completions",
+      name: "recordCompletions",
+      summary:
+        "Record when a task was done in the past; only its history and the count in Progress change",
+      scope: "tasks:write",
+      ...Taking.with(
+        ApiSchemas.pastCompletions,
+        ({ api, userId, id }, { completions }) =>
+          api.recordPast(userId, id, completions),
+      ),
+      output: ApiSchemas.pastOutput,
+      status: 200,
+    },
+    {
+      method: "post",
       path: "/tasks/:id/reopen",
       name: "reopenTask",
       summary: "Reopen a completed task",

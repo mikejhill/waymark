@@ -1,6 +1,6 @@
 /** @file Everything the search can find. */
 
-import type { Priority } from "@waymark/core";
+import { InlineText, type Priority } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { AppAddress } from "../shared/app-address.ts";
@@ -88,7 +88,7 @@ export class Findables {
     return {
       key: FindKeys.ofTask(id),
       kind: "task",
-      title: task.title,
+      title: InlineText.plain(task.title),
       ...(project === undefined ? {} : { context: project }),
       priority: task.priority,
       target: { type: "task", id },

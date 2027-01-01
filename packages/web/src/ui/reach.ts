@@ -69,6 +69,26 @@ export class Reach {
     flushSync(() => {
       Reach.menu(taskId);
     });
+    if (Reach.#pressDoneEarlier()) {
+      return true;
+    }
+    const card = document.querySelector(".menu-card:has([aria-busy])");
+    if (card === null) {
+      return false;
+    }
+    // What the menu holds is on its way.
+    const arrival = new MutationObserver(() => {
+      if (!card.isConnected || card.querySelector("[aria-busy]") === null) {
+        arrival.disconnect();
+        Reach.#pressDoneEarlier();
+      }
+    });
+    arrival.observe(document.body, { childList: true, subtree: true });
+    return true;
+  }
+
+  /** Press the item for an earlier day in the open menu; returns whether it is there. */
+  static #pressDoneEarlier(): boolean {
     const item = document.querySelector<HTMLElement>(
       '.menu-card [data-item="done-earlier"]',
     );
@@ -106,7 +126,7 @@ export class Reach {
    */
   static barField(field: KeyedField): void {
     if (document.querySelector(".bulk-bar") !== null) {
-      Reach.field(".bulk-bar", field);
+      Reach.#barEdit(field);
       return;
     }
     const waiting = new AbortController();
@@ -130,7 +150,7 @@ export class Reach {
     const arrival = new MutationObserver(() => {
       if (document.querySelector(".bulk-bar") !== null) {
         stop();
-        Reach.field(".bulk-bar", field);
+        Reach.#barEdit(field);
       }
     });
     signal.addEventListener("abort", () => {
@@ -138,6 +158,31 @@ export class Reach {
     });
     arrival.observe(document.body, { childList: true, subtree: true });
     setTimeout(stop, Reach.#patienceMs);
+  }
+
+  /** Go on into what an open card shows now, as soon as it is there. */
+  static intoCard(inside: HTMLElement | null): void {
+    const menu = inside?.closest<HTMLElement>(".menu");
+    const button = menu?.querySelector<HTMLElement>(":scope > button");
+    if (menu instanceof HTMLElement && button instanceof HTMLElement) {
+      Reach.#enter(menu, button);
+    }
+  }
+
+  /** Go to a field in the Edit menu of the bar, past its list; the others are for one task only. */
+  static #barEdit(field: KeyedField): void {
+    const menu = document.querySelector('.bulk-bar [data-menu="edit"]');
+    const press = (selector: string): void => {
+      flushSync(() => {
+        menu?.querySelector<HTMLElement>(selector)?.click();
+      });
+    };
+    if (["due", "project", "labels"].includes(field)) {
+      press(':scope > button[aria-expanded="false"]');
+      // It can be open at something else.
+      press(".menu-back");
+      press(`[data-item="${field}"]`);
+    }
   }
 
   /** Why an open task does not have a field. */
@@ -171,13 +216,18 @@ export class Reach {
       });
     }
     if (!menu.contains(document.activeElement)) {
-      const first = Reach.#firstChoice(menu);
-      if (first === null && Reach.#cardOf(menu) !== null) {
-        Reach.#awaitChoices(menu, button);
-        button.focus();
-      }
-      first?.focus();
+      Reach.#enter(menu, button);
     }
+  }
+
+  /** Go to the first choice of an open card, or wait for it at the button. */
+  static #enter(menu: HTMLElement, button: HTMLElement): void {
+    const first = Reach.#firstChoice(menu);
+    if (first === null && Reach.#cardOf(menu) !== null) {
+      Reach.#awaitChoices(menu, button);
+      button.focus();
+    }
+    first?.focus();
   }
 
   /** The open card of a menu. */
@@ -187,7 +237,9 @@ export class Reach {
 
   /** What a menu starts with; null while its choices are on their way. */
   static #firstChoice(menu: HTMLElement): HTMLElement | null {
-    return menu.querySelector(".menu-card :is(button, input, select)");
+    return menu.querySelector(
+      ".menu-card :is(button:not(.menu-back), input, select)",
+    );
   }
 
   /** Go on from a menu's button to its first choice once the choices are there, unless the focus has moved on. */

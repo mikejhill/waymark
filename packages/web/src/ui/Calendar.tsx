@@ -6,7 +6,13 @@
 
 import "./calendar.css";
 
-import { Dates, TimeOfDay, type PlainDate, type Task } from "@waymark/core";
+import {
+  Dates,
+  InlineText,
+  TimeOfDay,
+  type PlainDate,
+  type Task,
+} from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   createContext,
@@ -47,6 +53,7 @@ import { NewTaskKeys, type DayTime } from "./new-task-keys.ts";
 import type { Overdue } from "./OverdueTools.tsx";
 import { RowTyping } from "./row-work.ts";
 import { Check, DRAG_TYPE, RowDrags } from "./TaskRow.tsx";
+import { TitleText } from "./TitleText.tsx";
 import { useUnfinished } from "./Unfinished.tsx";
 
 /** The hour a day opens at, so the morning is in view. */
@@ -175,7 +182,7 @@ function CalendarTask(props: {
         type="button"
         className="cal-task-body"
         aria-current={props.selected}
-        title={task.title}
+        title={InlineText.plain(task.title)}
         draggable
         onDragStart={(event) => {
           const held =
@@ -204,7 +211,7 @@ function CalendarTask(props: {
       >
         <span className="cal-task-text">
           {time === null ? null : <span className="cal-time">{time} </span>}
-          {task.title}
+          <TitleText text={task.title} />
         </span>
         {isMarked ? <span className="visually-hidden">, selected</span> : null}
       </button>

@@ -1,6 +1,6 @@
 /** @file The title of a task as a box in its row: Enter or leaving it saves, and Escape puts it back (P1). */
 
-import type { Task } from "@waymark/core";
+import { InlineText, type Task } from "@waymark/core";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { TaskActions } from "../workspace/index.ts";
@@ -47,7 +47,7 @@ export function RowTitle(props: {
   return (
     <textarea
       className="row-title"
-      aria-label={`Title of ${task.title}`}
+      aria-label={`Title of ${InlineText.plain(task.title)}`}
       ref={box}
       rows={1}
       value={draft ?? task.title}

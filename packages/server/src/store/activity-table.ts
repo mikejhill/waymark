@@ -37,7 +37,23 @@ export class ActivityTable {
       );
   }
 
-  /** History entries, newest first. */
+  /** When a task was completed, by whom, and the day that was given for it. */
+  completionsOf(
+    taskId: string,
+  ): Pick<ActivityRow, "at" | "actorId" | "detail">[] {
+    return this.#db
+      .prepare(
+        "SELECT at, actor_id, detail FROM activity WHERE task_id = ? AND event = 'completed'",
+      )
+      .all(taskId)
+      .map((row) => ({
+        at: Rows.text(row, "at"),
+        actorId: Rows.text(row, "actor_id"),
+        detail: Rows.text(row, "detail"),
+      }));
+  }
+
+  /** History entries, newest first, by when they happened: a past completion can be written down later. */
   find(query: ActivityQuery): ActivityRow[] {
     return this.#db
       .prepare(
@@ -46,15 +62,16 @@ export class ActivityTable {
            AND (:task IS NULL OR task_id = :task)
            AND (:actor IS NULL OR actor_id = :actor)
            AND (:event IS NULL OR event = :event)
-           AND (:before IS NULL OR seq < :before)
-         ORDER BY seq DESC LIMIT :limit`,
+           AND (:at IS NULL OR (at, seq) < (:at, :seq))
+         ORDER BY at DESC, seq DESC LIMIT :limit`,
       )
       .all({
         projects: JSON.stringify(query.projectIds),
         task: query.taskId,
         actor: query.actorId,
         event: query.event,
-        before: query.before,
+        at: query.before?.at ?? null,
+        seq: query.before?.seq ?? null,
         limit: query.limit,
       })
       .map((row) => ({
@@ -91,18 +108,32 @@ export class ActivityTable {
     );
   }
 
-  /** Count a task someone completed; null stands for one that is not known. */
+  /** Who was counted as completing a task, and on which days. */
+  daysOf(taskId: string): { readonly userId: string; readonly day: string }[] {
+    return this.#db
+      .prepare("SELECT user_id, day FROM completions WHERE task_id = ?")
+      .all(taskId)
+      .map((row) => ({
+        userId: Rows.text(row, "user_id"),
+        day: Rows.text(row, "day"),
+      }));
+  }
+
+  /**
+   * Count a task someone completed; null stands for one that is not known.
+   * @param isPast - Written down later: it did not complete the task, so reopening that does not take it back.
+   */
   insertCompletion(
-    userId: string,
-    day: string,
+    { userId, day }: { readonly userId: string; readonly day: string },
     taskId: string | null,
     projectId: string | null,
+    isPast = false,
   ): void {
     this.#db
       .prepare(
-        "INSERT INTO completions (user_id, day, task_id, project_id) VALUES (?, ?, ?, ?)",
+        "INSERT INTO completions (user_id, day, task_id, project_id, past) VALUES (?, ?, ?, ?, ?)",
       )
-      .run(userId, day, taskId, projectId);
+      .run(userId, day, taskId, projectId, isPast ? 1 : 0);
   }
 
   /** Take back the last time a task was completed, whoever did it. */
@@ -110,7 +141,7 @@ export class ActivityTable {
     this.#db
       .prepare(
         `DELETE FROM completions WHERE seq =
-           (SELECT MAX(seq) FROM completions WHERE task_id = ?)`,
+           (SELECT MAX(seq) FROM completions WHERE task_id = ? AND past = 0)`,
       )
       .run(taskId);
   }

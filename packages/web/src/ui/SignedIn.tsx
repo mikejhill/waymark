@@ -15,9 +15,10 @@ import { AppAddress } from "../shared/app-address.ts";
 import { QuickAddAddress } from "../shared/quick-add-address.ts";
 import {
   Ids,
-  SyncEngine,
   type SessionUser,
+  type SignOutFrom,
   type SnapshotStorage,
+  SyncEngine,
   type Transport,
 } from "../sync/index.ts";
 import { AccountServices } from "./account-services.ts";
@@ -135,13 +136,16 @@ export function SignedIn(props: {
     [user.id, transport, storage, engine, push],
   );
 
-  const signOut = useCallback(async (): Promise<string | null> => {
-    const problem = await end.signOut();
-    if (problem === null) {
-      onSignedOut();
-    }
-    return problem;
-  }, [end, onSignedOut]);
+  const signOut = useCallback(
+    async (from: SignOutFrom): Promise<string | null> => {
+      const problem = await end.signOut(from);
+      if (problem === null) {
+        onSignedOut();
+      }
+      return problem;
+    },
+    [end, onSignedOut],
+  );
 
   /** Someone else may be in front of the screen, so it shows nothing until that is known. */
   const [isInDoubt, setInDoubt] = useState(false);

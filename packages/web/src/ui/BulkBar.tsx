@@ -6,20 +6,13 @@ import type { ReactElement } from "react";
 
 import {
   BulkActions,
-  FieldChoices,
-  Taking,
-  ViewContents,
   type ActionContext,
   type BulkResult,
 } from "../workspace/index.ts";
-import { CompleteOn } from "./CompleteOn.tsx";
+import { BulkEdit } from "./BulkEdit.tsx";
 import { useController } from "./Controller.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
-import { LabelPicker } from "./LabelPicker.tsx";
-import { DatePicker } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
-import { PickList } from "./PickList.tsx";
-import { RowTyping } from "./row-work.ts";
 
 /** Bulk bar settings. */
 interface BulkBarProps {
@@ -51,47 +44,6 @@ function Action(props: {
   );
 }
 
-/** Choices listed one per line. */
-function Choices(props: {
-  readonly items: readonly (readonly [string, string])[];
-  readonly onChoose: (id: string) => void;
-}): ReactElement {
-  return (
-    <>
-      {props.items.map(([id, name]) => (
-        <button
-          key={id}
-          type="button"
-          className="menu-item"
-          onClick={() => {
-            props.onChoose(id);
-          }}
-        >
-          {name}
-        </button>
-      ))}
-    </>
-  );
-}
-
-/** The filters that the selected tasks can be made to match, when there are any. */
-function FilterChoices(props: {
-  readonly marked: readonly Task[];
-  readonly onChoose: (id: string) => void;
-}): ReactElement | null {
-  const controller = useController();
-  const filters = new Taking(controller.context()).filtersTaking(props.marked);
-  return filters.length === 0 ? null : (
-    <div role="group" aria-label="Filters">
-      <p className="menu-heading">Filters</p>
-      <Choices
-        items={filters.map(({ id, name }) => [id, name])}
-        onChoose={props.onChoose}
-      />
-    </div>
-  );
-}
-
 /** The bar: how many are selected, and under it what can be done with them. */
 export function BulkBar(props: BulkBarProps): ReactElement {
   const controller = useController();
@@ -106,14 +58,6 @@ export function BulkBar(props: BulkBarProps): ReactElement {
       props.onClear();
     }
   };
-  const [only, another] = marked;
-  const parent =
-    only !== undefined &&
-    another === undefined &&
-    new ViewContents(state).areTakenBy(only.projectId)
-      ? only
-      : null;
-  const menu = { className: "bulk-action", up: true } as const;
   return (
     <div
       className="bulk-bar"
@@ -141,151 +85,23 @@ export function BulkBar(props: BulkBarProps): ReactElement {
             apply((context) => new BulkActions(context).complete(marked));
           }}
         />
-        {BulkActions.mayComplete(marked) ? (
-          <Menu
-            {...menu}
-            icon="done"
-            label="Done Earlier"
-            title="Done Earlier"
-            tip="Complete them as of an earlier day, from which those that repeat go on. Key: Shift E"
-            name="done-earlier"
-            wide
-          >
-            {(close) => (
-              <CompleteOn tasks={marked} close={close} onDone={props.onClear} />
-            )}
-          </Menu>
-        ) : null}
-        <Action
-          icon="target"
-          label="Focus"
-          tip="Add to today’s focus, or remove. Key: F"
-          onPress={() => {
-            apply((context) => new BulkActions(context).toggleFocus(marked));
-          }}
-        />
-        {parent === null ? null : (
-          <Action
-            icon="steps"
-            label="Sub-Task"
-            tip="Add a sub-task. Key: Shift Q"
-            onPress={() => {
-              props.onClear();
-              RowTyping.addSubTask(controller, parent);
-            }}
-          />
-        )}
         <Menu
-          {...menu}
-          icon="calendar"
-          label="Schedule"
-          title="Schedule"
-          field="due"
-          tip="Set a date or a repeat. Key: D"
+          className="bulk-action"
+          up
           wide
+          icon="pencil"
+          label="Edit"
+          title="Edit"
+          name="edit"
+          tip="Change the date, priority, project, labels, and more"
         >
-          {() => (
-            <DatePicker
-              label="Date"
-              value={marked.find((task) => task.due !== null)?.due ?? null}
-              timed={false}
-              repeats
-              atOnce
-              none="No Date"
-              onPick={(change) => {
-                apply((context) =>
-                  new BulkActions(context).setDue(marked, change),
-                );
-              }}
-            />
-          )}
-        </Menu>
-        {BulkActions.maySkip(marked) ? (
-          <Action
-            icon="skip"
-            label="Skip"
-            tip="Move repeating tasks to their next date without completing them"
-            onPress={() => {
-              apply((context) => new BulkActions(context).skip(marked));
-            }}
-          />
-        ) : null}
-        <Menu
-          {...menu}
-          icon="flag"
-          label="Priority"
-          title="Priority"
-          tip="Set the priority. Keys: 1 – 4"
-        >
-          {() => (
-            <Choices
-              items={FieldChoices.priorities.map((value) => [
-                String(value),
-                `Priority ${String(value)}`,
-              ])}
-              onChoose={(id) => {
-                const priority = FieldChoices.priorities.find(
-                  (each) => String(each) === id,
-                );
-                if (priority !== undefined) {
-                  apply((context) =>
-                    new BulkActions(context).setPriority(marked, priority),
-                  );
-                }
-              }}
-            />
-          )}
-        </Menu>
-        <Menu
-          {...menu}
-          icon="folder"
-          label="Move"
-          title="Move To"
-          field="project"
-          tip="Move to a project. Key: P"
-        >
-          {() => (
-            <>
-              <PickList
-                label="Find a Project"
-                items={new FieldChoices(state)
-                  .projects()
-                  .map(({ id, name }) => [id, name])}
-                chosen={[]}
-                onChoose={(projectId) => {
-                  apply((context) =>
-                    new BulkActions(context).move(marked, projectId),
-                  );
-                }}
-              />
-              <FilterChoices
-                marked={marked}
-                onChoose={(id) => {
-                  apply((context) =>
-                    new Taking(context).putIn(marked, { kind: "saved", id }),
-                  );
-                }}
-              />
-            </>
-          )}
-        </Menu>
-        <Menu
-          {...menu}
-          icon="tag"
-          label="Label"
-          title="Add a Label"
-          field="labels"
-          tip="Add a label. Key: L"
-        >
-          {() => (
-            <LabelPicker
+          {(close) => (
+            <BulkEdit
+              marked={marked}
               state={state}
-              chosen={[]}
-              onToggle={(name) => {
-                apply((context) =>
-                  new BulkActions(context).label(marked, name),
-                );
-              }}
+              apply={apply}
+              close={close}
+              onDone={props.onClear}
             />
           )}
         </Menu>

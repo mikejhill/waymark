@@ -63,7 +63,8 @@ export class DataCalls implements DataApi {
       task: taskId,
       actor: actorId,
       event,
-      before,
+      before: before?.seq ?? null,
+      at: before?.at ?? null,
     }).flatMap(([name, value]) =>
       value === null ? [] : [[name, String(value)]],
     );

@@ -464,6 +464,19 @@ describe("the Security page", () => {
     await h.send("POST", "/api/push/test", {}, renewed);
     expect(h.pushSender.sent).toStrictEqual([]);
   });
+
+  it("signs out everywhere at once, here too", async () => {
+    const h = Harness.open();
+    const laptop = await h.signIn();
+    const phone = Harness.cookieOf(await OwnDevices.signIn(h));
+    await h.send("POST", "/api/sign-out", { from: "everywhere" }, laptop);
+    // A session that is over cannot end the others, and has to say so.
+    const late = { from: "everywhere" };
+    const answer = await h.send("POST", "/api/sign-out", late, laptop);
+    expect(answer.status).toBe(401);
+    expect(await OwnDevices.works(h, laptop)).toBe(false);
+    expect(await OwnDevices.works(h, phone)).toBe(false);
+  });
 });
 
 describe("changing the password", () => {

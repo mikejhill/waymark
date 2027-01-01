@@ -7,6 +7,7 @@ import type {
   SessionInfo,
   SessionUser,
   SignInApi,
+  SignOutFrom,
 } from "./ports.ts";
 
 /** Starts and ends sessions, and gets people back in. */
@@ -119,9 +120,9 @@ export class SignInCalls implements SignInApi {
     await this.#client.request("POST", "/api/reset", { token, password });
   }
 
-  /** End the session on this device. */
-  async signOut(): Promise<void> {
-    await this.#client.request("POST", "/api/sign-out", {});
+  /** End the session on this device, or every one of the account at once. */
+  async signOut(from: SignOutFrom): Promise<void> {
+    await this.#client.request("POST", "/api/sign-out", { from });
   }
 
   /** Remember who signed in. */

@@ -73,6 +73,21 @@ describe("historyDays", () => {
     expect(older?.lines[0]?.after).toContain("2025");
   });
 
+  it("gives no time for a day whose time nobody knows", () => {
+    const [entry] = Lived.entries;
+    const days = HistoryText.days(
+      entry === undefined ? [] : [{ ...entry, at: "2026-11-02" }],
+      "ana",
+      Lived.today,
+      Lived.dates,
+    );
+    expect(days[0]?.key).toBe("2026-11-02");
+    expect(days[0]?.lines[0]).toMatchObject({ time: "", after: "" });
+    expect(
+      HistoryText.markdown("Past", days, WorkspaceStates.empty()),
+    ).toContain("- You completed");
+  });
+
   it("groups by the day where the account is, newest first, and calls the reader You", () => {
     const days = HistoryText.days(
       Lived.entries,

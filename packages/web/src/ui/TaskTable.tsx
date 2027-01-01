@@ -23,6 +23,7 @@ import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
 import { useIsTitleTyped, useLineIn, type LineSpot } from "./RowWork.tsx";
 import { AddSubTask, Check, OpenDetails, TaskFold } from "./TaskRow.tsx";
+import { TitleText } from "./TitleText.tsx";
 
 /** Table settings. */
 interface TaskTableProps {
@@ -136,7 +137,7 @@ function Row(
                 }
               }}
             >
-              {task.title}
+              <TitleText text={task.title} />
               {marked ? (
                 <span className="visually-hidden">, selected</span>
               ) : null}

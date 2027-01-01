@@ -3,6 +3,7 @@
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
+import type { SignOutFrom } from "../sync/index.ts";
 import { Routes, Views, type SettingsSection } from "../workspace/index.ts";
 import { AppearanceSettings } from "./AppearanceSettings.tsx";
 import { AssistSettings } from "./AssistSettings.tsx";
@@ -21,7 +22,7 @@ interface SettingsPaneProps {
   readonly state: WorkspaceState;
   /** Taking everything out, and putting it back. */
   readonly data: DataActions;
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }
 
 /** What the chosen part holds. */

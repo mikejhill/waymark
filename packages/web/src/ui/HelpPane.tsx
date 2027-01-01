@@ -7,14 +7,24 @@ import { ShortcutTables } from "./ShortcutsList.tsx";
 
 const RELEASES = "https://github.com/mikejhill/waymark/releases";
 
-/** The parts of the page, in order. */
+/** What the parts of the page are called. */
 class HelpParts {
-  static readonly all: readonly (readonly [string, string])[] = [
+  static readonly #titles: ReadonlyMap<string, string> = new Map([
     ["typing", "Typing a Task"],
-    ...HelpTopics.all.map(({ id, title }) => [id, title] as const),
     ["finding", "Finding Tasks"],
     ["keys", "Keyboard Shortcuts"],
-  ];
+    ...HelpTopics.all.map(({ id, title }) => [id, title] as const),
+  ]);
+
+  /** The title of a part. */
+  static titleOf(id: string): string {
+    return HelpParts.#titles.get(id) ?? "";
+  }
+
+  /** Go to a part. */
+  static show(id: string): void {
+    document.getElementById(`help-${id}`)?.scrollIntoView();
+  }
 }
 
 /** One part of the page. */
@@ -22,7 +32,7 @@ function Part(props: {
   readonly id: string;
   readonly children: ReactNode;
 }): ReactElement {
-  const title = HelpParts.all.find(([id]) => id === props.id)?.[1] ?? "";
+  const title = HelpParts.titleOf(props.id);
   return (
     <section id={`help-${props.id}`} aria-label={title}>
       <h2>{title}</h2>
@@ -36,16 +46,10 @@ function Typing(): ReactElement {
   return (
     <Part id="typing">
       <p>
-        Type a task the way you would say it, with its details in the same line:{" "}
+        Type everything in one line:{" "}
         <code>Pay rent tomorrow 9am #Home p1 @bills</code>. What Waymark
-        understands is underlined as you type and shown in the fields below the
-        line. The × there keeps it as plain text instead.
-      </p>
-      <p>
-        After <code>#</code>, <code>@</code>, <code>/</code>, or <code>+</code>,
-        a list shows the names you can pick. Choose with the arrow keys and
-        Enter or Tab, or keep typing. If a project or section does not exist
-        yet, the list offers to create it.
+        understands is underlined. Put <code>\</code> before a word, or press
+        its ×, to keep it as plain text.
       </p>
       <table className="help-table">
         <thead>
@@ -74,19 +78,11 @@ function Typing(): ReactElement {
         </tbody>
       </table>
       <p>
-        To keep a word from being read as a detail, put a backslash before it:{" "}
-        <code>Call about the \friday meeting</code>.
-      </p>
-      <p>
-        Every detail can also be picked in the fields under the line, which show
-        what the task will be. Tab goes on to its description, and then to its
-        sub-tasks, whose lines read the same details.
-      </p>
-      <p>
-        Descriptions show Markdown: <code>**bold**</code>, <code>*italic*</code>
-        , <code>`code`</code>, <code># Heading</code>, <code>- list</code>,{" "}
-        <code>1. list</code>, <code>- [ ] box</code>, <code>&gt; quote</code>,
-        and <code>[name](https://…)</code>. Press one to edit it.
+        In titles: <code>**bold**</code>, <code>*italic*</code>,{" "}
+        <code>++underline++</code>, <code>~~strike~~</code>, and{" "}
+        <code>`code`</code>. In descriptions also <code># Heading</code>,{" "}
+        <code>- list</code>, <code>1. list</code>, <code>- [ ] box</code>,{" "}
+        <code>&gt; quote</code>, and <code>[name](https://…)</code>.
       </p>
     </Part>
   );
@@ -97,11 +93,10 @@ function Finding(): ReactElement {
   return (
     <Part id="finding">
       <p>
-        Search, or <kbd>/</kbd>, finds places, commands, and tasks. Begin with{" "}
-        <code>#</code> for projects only, <code>@</code> for labels, or{" "}
-        <code>&gt;</code> for commands. It also runs filters. This is everything
-        a filter can say. Press one to try it, and keep it with Save as Filter,
-        or write a new one in <a href="#/manage/filters">Manage</a>.
+        <kbd>/</kbd> searches for everything. Begin with <code>#</code> for
+        projects, <code>@</code> for labels, or <code>&gt;</code> for commands.
+        It also runs the filters below: press one to try it, and choose Save as
+        Filter to keep it.
       </p>
       <table className="help-table">
         <thead>
@@ -152,6 +147,65 @@ function Keys(): ReactElement {
   );
 }
 
+/** What there is to say about one feature. */
+function Topic({ id }: { readonly id: string }): ReactElement {
+  const points = HelpTopics.all.find((topic) => topic.id === id)?.points ?? [];
+  return (
+    <Part id={id}>
+      <dl className="help-points">
+        {points.map(([about, text]) => (
+          <div key={about}>
+            <dt>{about}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </Part>
+  );
+}
+
+/** A part by its id. */
+function PartOf({ id }: { readonly id: string }): ReactElement {
+  switch (id) {
+    case "typing":
+      return <Typing />;
+    case "finding":
+      return <Finding />;
+    case "keys":
+      return <Keys />;
+    default:
+      return <Topic id={id} />;
+  }
+}
+
+/** The contents, in groups: beside the page where there is room, and staying there. */
+function Contents(): ReactElement {
+  return (
+    <nav className="help-contents" aria-label="Contents">
+      {HelpTopics.groups.map(({ title, parts }) => (
+        <div key={title} role="group" aria-label={title}>
+          <h3>{title}</h3>
+          <ul>
+            {parts.map((id) => (
+              <li key={id}>
+                <a
+                  href={Routes.hashOf({ kind: "help", part: id })}
+                  onClick={() => {
+                    // Also when it is the part that was asked for last.
+                    HelpParts.show(id);
+                  }}
+                >
+                  {HelpParts.titleOf(id)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 /** The Help screen. */
 export function HelpPane(props: {
   /** The part to show first, if one was asked for. */
@@ -160,7 +214,7 @@ export function HelpPane(props: {
   const { part } = props;
   useEffect(() => {
     if (part !== undefined) {
-      document.getElementById(`help-${part}`)?.scrollIntoView();
+      HelpParts.show(part);
     }
   }, [part]);
   return (
@@ -168,32 +222,16 @@ export function HelpPane(props: {
       <header className="view-header">
         <h1>Help</h1>
       </header>
-      <nav className="help-parts" aria-label="On This Page">
-        {HelpParts.all.map(([id, title]) => (
-          <button
-            key={id}
-            type="button"
-            className="small"
-            onClick={() => {
-              document.getElementById(`help-${id}`)?.scrollIntoView();
-            }}
-          >
-            {title}
-          </button>
-        ))}
-      </nav>
-      <Typing />
-      {HelpTopics.all.map(({ id, points }) => (
-        <Part key={id} id={id}>
-          <ul>
-            {points.map((point) => (
-              <li key={point}>{point}</li>
+      <div className="help-page">
+        <Contents />
+        <div>
+          {HelpTopics.groups
+            .flatMap(({ parts }) => parts)
+            .map((id) => (
+              <PartOf key={id} id={id} />
             ))}
-          </ul>
-        </Part>
-      ))}
-      <Finding />
-      <Keys />
+        </div>
+      </div>
       <p className="hint">
         Waymark {import.meta.env.APP_VERSION}.{" "}
         <a href={RELEASES} target="_blank" rel="noreferrer">
