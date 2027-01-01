@@ -1,6 +1,6 @@
 # The Home Assistant app: Waymark's own image, reached only through Home Assistant's login.
 name: Waymark
-version: "1.28.1" # x-release-please-version
+version: "1.29.0" # x-release-please-version
 slug: waymark
 description: Task manager that captures anything in one line and finds it with one query
 url: https://github.com/mikejhill/waymark/blob/main/docs/home-assistant.md
