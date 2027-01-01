@@ -33,7 +33,7 @@ export {
   type NewToken,
   type BackupReport,
   type ImportSummary,
-  type TokenAccess,
+  type TokenScope,
   type MailAddresses,
   type Webhook,
   type WebhookAction,

@@ -164,14 +164,14 @@ test("UX-42 buttons, fields, and text line up", async ({ page }) => {
   const checks = await Looks.boxesOf(page.locator(".view li.task .check"));
   expect(Looks.spread(checks.map(({ x }) => x))).toBe(0);
 
-  // A form's fields and its button share one baseline and one height.
+  // A form's fields share one baseline, and one height with its button.
   await Looks.open(page, "settings/integrations");
   const form = page.getByRole("region", { name: "API Tokens" });
   const controls = await Looks.boxesOf(
     form.locator("input[type=text], input:not([type]), select, button.primary"),
   );
-  expect(controls.length).toBeGreaterThanOrEqual(3);
-  expect(Looks.spread(controls.map(({ y }) => y))).toBeLessThan(1);
+  expect(controls.length).toBe(3);
+  expect(Looks.spread(controls.slice(0, 2).map(({ y }) => y))).toBeLessThan(1);
   expect(Looks.spread(controls.map(({ height }) => height))).toBeLessThan(1);
 
   await Looks.open(page, "history/all");

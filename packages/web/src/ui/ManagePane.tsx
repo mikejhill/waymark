@@ -28,8 +28,8 @@ import {
   type SidebarPart,
   type ViewRef,
 } from "../workspace/index.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { useController } from "./Controller.tsx";
-import { DeleteQuestion } from "./DeleteItem.tsx";
 import { Icon } from "./Icons.tsx";
 import { EditingInput, InlineInput } from "./InlineInput.tsx";
 import { ManagedRows, type RowActions } from "./managed-rows.ts";
@@ -138,8 +138,6 @@ function ListHead(props: {
   readonly chosen: readonly ManagedPlace[];
   readonly onChoose: (all: boolean) => void;
   readonly onChange: (change: PlaceChange) => void;
-  /** What stands in the place of the changes, while it is asked. */
-  readonly question: ReactElement | null;
 }): ReactElement {
   const { places, chosen } = props;
   const isAll = chosen.length === places.length;
@@ -164,22 +162,20 @@ function ListHead(props: {
             : `${String(chosen.length)} selected`}
         </span>
       </label>
-      {props.question ?? (
-        <div className="manage-changes" role="group" aria-label="Bulk Actions">
-          {PlaceActions.changesFor(chosen).map((change) => (
-            <button
-              key={change}
-              type="button"
-              className={change === "delete" ? "small danger" : "small"}
-              onClick={() => {
-                props.onChange(change);
-              }}
-            >
-              {CHANGES[change]}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="manage-changes" role="group" aria-label="Bulk Actions">
+        {PlaceActions.changesFor(chosen).map((change) => (
+          <button
+            key={change}
+            type="button"
+            className={change === "delete" ? "small danger" : "small"}
+            onClick={() => {
+              props.onChange(change);
+            }}
+          >
+            {CHANGES[change]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -195,8 +191,8 @@ function PlacesQuestion(props: {
   const { places } = props;
   const deletion = new PlaceActions(context).change(places, "delete");
   return (
-    <DeleteQuestion
-      name={PlaceActions.namesOf(places)}
+    <ConfirmDialog
+      question={`Delete ${PlaceActions.namesOf(places)}?`}
       effect={
         deletion.ok
           ? new Deletions(context.state).effectOf(
@@ -205,9 +201,9 @@ function PlacesQuestion(props: {
             )
           : null
       }
-      isAlone
+      verb="Delete"
       onCancel={props.onCancel}
-      onDelete={props.onDelete}
+      onConfirm={props.onDelete}
     />
   );
 }
@@ -536,21 +532,18 @@ function PartPane(props: {
                 actions.change(chosen, change);
               }
             }}
-            question={
-              doomed === null ? null : (
-                <PlacesQuestion
-                  places={doomed}
-                  onCancel={() => {
-                    setDoomed(null);
-                    focusNext(doomed.map(({ key }) => key));
-                  }}
-                  onDelete={() => {
-                    setDoomed(null);
-                    actions.change(doomed, "delete");
-                  }}
-                />
-              )
-            }
+          />
+        )}
+        {doomed === null ? null : (
+          <PlacesQuestion
+            places={doomed}
+            onCancel={() => {
+              setDoomed(null);
+            }}
+            onDelete={() => {
+              setDoomed(null);
+              actions.change(doomed, "delete");
+            }}
           />
         )}
       </div>

@@ -59,8 +59,8 @@ export class TermParser {
     /^(due|date|deadline|created)(?:\s+(before|after))?\s*:\s*\S/;
   static readonly #within = /^(?:next\s+)?(-?)(\d{1,3})\s+days?$/;
 
-  /** How many parts with a `*` between them a name is looked for by. */
-  static readonly #mostParts = 100;
+  /** How many parts with a `*` between them can match: the longest name has 120 characters. */
+  static readonly #mostParts = 122;
 
   readonly #context: DateContext;
 

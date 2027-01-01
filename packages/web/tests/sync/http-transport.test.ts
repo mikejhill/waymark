@@ -373,17 +373,18 @@ const CASES: readonly Case[] = [
   {
     name: "createToken",
     call: async ({ integrations }) =>
-      integrations.createToken("Script", "read", null),
+      integrations.createToken("Script", ["tasks:read"], null),
     sends: "POST /api/tokens",
-    body: { name: "Script", access: "read", days: null },
+    body: { name: "Script", scopes: ["tasks:read"], days: null },
     answer: { secret: "s", fingerprint: "AA:BB", names: [] },
     gives: { secret: "s", fingerprint: "AA:BB", names: [] },
   },
   {
     name: "createToken without a name",
-    call: async ({ integrations }) => integrations.createToken(" ", "read", 30),
+    call: async ({ integrations }) =>
+      integrations.createToken(" ", ["tasks:read"], 30),
     sends: "POST /api/tokens",
-    body: { access: "read", days: 30 },
+    body: { scopes: ["tasks:read"], days: 30 },
     answer: { secret: "s", fingerprint: null, names: [] },
     gives: { secret: "s", fingerprint: null, names: [] },
   },

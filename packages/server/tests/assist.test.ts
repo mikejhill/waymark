@@ -63,7 +63,7 @@ class Desk {
     const token = await this.h.send(
       "POST",
       "/api/tokens",
-      { access: "write" },
+      { scopes: ["tasks:write"] },
       this.cookie,
     );
     const { secret } = await Harness.json<{ secret: string }>(token);

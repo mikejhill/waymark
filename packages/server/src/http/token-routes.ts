@@ -51,7 +51,7 @@ export class TokenRoutes {
         this.#tokens.create(
           context.get("user").id,
           Requests.optionalField(body, "name") ?? "",
-          Requests.stringField(body, "access"),
+          TokenRoutes.#scopesField(body),
           TokenRoutes.#daysField(body),
         ),
       );
@@ -72,6 +72,13 @@ export class TokenRoutes {
       this.#tokens.revoke(context.get("user").id, id);
       return context.json({ revoked: true });
     });
+  }
+
+  /** Read what a token is to be allowed, which is checked where it is made. */
+  static #scopesField(body: unknown): unknown {
+    return typeof body === "object" && body !== null && "scopes" in body
+      ? body.scopes
+      : undefined;
   }
 
   /** Read how many days a token is to work: null when it goes on, undefined when it is not said. */

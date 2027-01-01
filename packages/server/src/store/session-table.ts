@@ -18,8 +18,8 @@ export class SessionTable {
     this.#db
       .prepare(
         `INSERT INTO sessions (token_hash, id, user_id, created_at, expires_at,
-           last_seen_at, confirmed_at, address, device)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           last_seen_at, confirmed_at, first_address, address, device)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         session.tokenHash,
@@ -29,6 +29,7 @@ export class SessionTable {
         session.expiresAt,
         session.lastSeenAt,
         session.confirmedAt,
+        session.firstAddress,
         session.address,
         session.device,
       );

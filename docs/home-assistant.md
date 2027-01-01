@@ -131,7 +131,7 @@ description there, which is public anyway:
 1. In Home Assistant, open **Settings**, then **Apps**, then **Waymark**, then **Configuration**.
    Under **Network**, enter `29296` (or another free port), save, and let the app restart.
 2. In Waymark, open **Settings**, then **Integrations**, and make a token under **API Tokens**.
-   Choose **Read Only** unless the program changes things.
+   Under **Scopes**, check only what the program needs.
 3. Run the commands shown beside the token where the script or agent works. If you chose another
    port, put it in them.
 

@@ -104,10 +104,10 @@ password opens that account until its person has chosen one, with the invite lin
 next to their name gives. The link works once, for a week, and a new one ends the one before. Whoever opens it
 gets the account, so send it to that person alone.
 
-## Devices
+## Sessions
 
-Devices lists where you are signed in, when each was last used, and from which address. Sign one
-out, or all but the one in your hand. Its notifications stop at once, and it drops the tasks it kept
+Sessions lists everywhere you are signed in: the device, when it was signed in and last used, its first
+and latest address, and when it ends. Sign out one, all but the one in your hand, or all. Its notifications stop at once, and it drops the tasks it kept
 the next time it reaches the server. Changes it had not sent yet stay on it until you sign in there
 again.
 
@@ -136,8 +136,8 @@ Only the owner of the server can use a provider at another address.
 
 ## Recent Activity and Alerts
 
-Recent Activity lists sign-ins, runs of wrong passwords, password changes, and new tokens and links
-of the last 90 days.
+Recent Activity lists sign-ins, runs of wrong passwords, password changes, and new tokens and links:
+the newest 1,000 of each kind, however old. Sessions, above it, lists everywhere you are signed in.
 
 You are told at once, on devices with notifications and by [email](email.md) if you set an address,
 about:

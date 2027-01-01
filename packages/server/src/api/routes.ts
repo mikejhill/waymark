@@ -39,9 +39,14 @@ export class PublicApi {
     });
     for (const operation of Operations.all) {
       app.on(operation.method, operation.path, async (context) => {
-        const { userId, canWrite } = context.get("bearer");
-        if (operation.method !== "get" && !canWrite) {
-          throw new HttpError(403, "forbidden", "This token can only read");
+        const { userId, scopes } = context.get("bearer");
+        const { scope } = operation;
+        if (scope !== null && !scopes.has(scope)) {
+          throw new HttpError(
+            403,
+            "forbidden",
+            `This needs a token with the scope ${scope}, which this one does not have`,
+          );
         }
         const result = await operation.run({
           api,
@@ -53,8 +58,11 @@ export class PublicApi {
           const bytes = new Uint8Array(result.bytes);
           return context.body(bytes, 200, result.headers());
         }
-        return result === undefined || operation.status === 204
-          ? context.body(null, 204)
+        if (result === undefined || operation.status === 204) {
+          return context.body(null, 204);
+        }
+        return Operations.answersIdOnly(operation, scopes)
+          ? context.json("id" in result ? { id: result.id } : {}, 202)
           : context.json(result, operation.status);
       });
     }

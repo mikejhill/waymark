@@ -181,6 +181,8 @@ export function WebhookSettings(): ReactElement {
               <EndButton
                 verb="Remove"
                 name={webhook.url}
+                effect="It gets no more messages."
+                icon="trash"
                 onEnd={() => {
                   setSecret(null);
                   void act(webhook, "remove", "Removed");

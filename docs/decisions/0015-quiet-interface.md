@@ -14,7 +14,8 @@ changed by typing syntax.
 
 - **The metaphor stays in the name and the logo.** The interface is neutral and flat, in one
   sans-serif, with color only where it means something.
-- **No modal dialogs.** Search and quick add float; everything else is a menu, a panel, or a page.
+- **No modal dialogs** (but for what is hard to undo, since
+  [decision 0039](0039-a-dialog-before-what-is-hard-to-undo.md)). Search and quick add float; everything else is a menu, a panel, or a page.
 - **Every field has a control.** Typing a line remains the fastest way, and is never the only one.
 - **Five [experience principles](../design/philosophy.md#experience-principles)** join the
   philosophy, so that later changes are judged by the same measure.

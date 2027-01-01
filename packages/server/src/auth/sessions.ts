@@ -17,7 +17,11 @@ export interface SessionToken {
 /** A device that is signed in, as its user sees it. */
 export interface Device extends Place {
   readonly id: string;
+  /** Where it signed in; empty when that was before this was kept. */
+  readonly firstAddress: string;
   readonly createdAt: string;
+  /** When it is signed out by itself. */
+  readonly expiresAt: string;
   readonly lastSeenAt: string;
   /** True for the one that asks. */
   readonly current: boolean;
@@ -76,6 +80,7 @@ export class Sessions {
       expiresAt: expiresAt.toISOString(),
       lastSeenAt: now.toISOString(),
       confirmedAt: (confirmedAt ?? now).toISOString(),
+      firstAddress: place.address,
       ...place,
     });
     return { token, expiresAt };
@@ -105,8 +110,13 @@ export class Sessions {
       return null;
     }
     const since = new Date(now.getTime() - Sessions.#seenStepMs).toISOString();
-    if (session.lastSeenAt <= since || session.address === "") {
-      this.#store.sessions.setSeen(session.id, now.toISOString(), place);
+    if (session.lastSeenAt <= since || session.address !== place.address) {
+      // A request that does not say what sent it is no reason to forget the device.
+      const device = place.device === "" ? session.device : place.device;
+      this.#store.sessions.setSeen(session.id, now.toISOString(), {
+        address: place.address,
+        device,
+      });
     }
     return session;
   }
@@ -128,7 +138,9 @@ export class Sessions {
       .of(userId, this.#clock.now().toISOString())
       .map((session) => ({
         id: session.id,
+        firstAddress: session.firstAddress,
         createdAt: session.createdAt,
+        expiresAt: session.expiresAt,
         lastSeenAt: session.lastSeenAt,
         address: session.address,
         device: session.device,

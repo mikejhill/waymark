@@ -315,6 +315,18 @@ describe("terms with only a space between them", () => {
     expect(pattern.test(name)).toBe(isMatch);
   });
 
+  it.each([120, 121])(
+    "match the longest name with a wildcard at each of %d places",
+    (count) => {
+      const written = Array.from({ length: count }, () => "a").join("*");
+      const pattern = TermParser.namePattern(written);
+      expect(pattern.test("a".repeat(120))).toBe(count <= 120);
+      expect(
+        TermParser.namePattern(`*${"a*".repeat(120)}`).test("a".repeat(120)),
+      ).toBe(true);
+    },
+  );
+
   it("do not take long to read, however many there are", () => {
     const words = "today milk ".repeat(90);
     const start = performance.now();

@@ -211,6 +211,13 @@ export class Migrations {
      vector BLOB NOT NULL,
      PRIMARY KEY (user_id, task_id)
    ) WITHOUT ROWID;`,
+    // Tokens from before keep exactly what they could do.
+    `ALTER TABLE tokens ADD COLUMN scopes TEXT NOT NULL DEFAULT '';
+   UPDATE tokens SET scopes = CASE access
+     WHEN 'write' THEN 'tasks:read tasks:write projects:read projects:write delete'
+     ELSE 'tasks:read projects:read' END;
+   ALTER TABLE tokens DROP COLUMN access;
+   ALTER TABLE sessions ADD COLUMN first_address TEXT NOT NULL DEFAULT '';`,
   ];
 
   readonly #db: DatabaseSync;

@@ -35,8 +35,12 @@ export interface Device {
   readonly device: string;
   /** Where it was last used from; empty when that is not known. */
   readonly address: string;
+  /** Where it signed in; empty when that was before this was kept. */
+  readonly firstAddress: string;
   readonly createdAt: string;
   readonly lastSeenAt: string;
+  /** When it is signed out by itself. */
+  readonly expiresAt: string;
   /** True for this one. */
   readonly current: boolean;
 }
@@ -79,8 +83,9 @@ export interface SecurityReport {
   readonly events: readonly SecurityEvent[];
 }
 
-/** What a token may do. */
-export type TokenAccess = "read" | "write";
+/** One thing a token can be allowed to do. */
+export type TokenScope =
+  "tasks:read" | "tasks:write" | "projects:read" | "projects:write" | "delete";
 
 /** A token just made: the only time its secret is known. */
 export interface NewToken {
@@ -96,7 +101,8 @@ export interface NewToken {
 export interface ApiToken {
   readonly id: string;
   readonly name: string;
-  readonly access: TokenAccess;
+  /** What it may do; a newer server may have more than are known here. */
+  readonly scopes: readonly string[];
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
   /** When it stops working, or null when it goes on. */
@@ -352,7 +358,7 @@ export interface IntegrationApi {
   /** Make an API token that works for some days, or goes on. */
   createToken(
     name: string,
-    access: TokenAccess,
+    scopes: readonly TokenScope[],
     days: number | null,
   ): Promise<NewToken>;
   /** Give an API token another secret, which stops the earlier one. */

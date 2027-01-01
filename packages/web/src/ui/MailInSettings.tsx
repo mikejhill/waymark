@@ -115,6 +115,8 @@ export function MailInSettings(props: {
               <EndButton
                 verb="Remove"
                 name={address}
+                effect="Email sent there is no longer added. The address cannot be had again."
+                icon="trash"
                 onEnd={() => {
                   void report(
                     async () => mailIn.remove(address),

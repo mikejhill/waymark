@@ -122,7 +122,13 @@ class FreshServer {
     const cookie = setup.headers.getSetCookie()[0]?.split(";")[0] ?? "";
     const made = await this.#post("/api/tokens", cookie, {
       name: "Tests",
-      access: "write",
+      scopes: [
+        "tasks:read",
+        "tasks:write",
+        "projects:read",
+        "projects:write",
+        "delete",
+      ],
     });
     const answer: unknown = await made.json();
     if (

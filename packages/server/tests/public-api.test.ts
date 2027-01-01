@@ -10,7 +10,7 @@ import { API_PATH } from "../src/api/routes.ts";
 import { ApiSchemas } from "../src/api/schemas.ts";
 import { TaskInput } from "../src/api/task-input.ts";
 import { ApiViews } from "../src/api/views.ts";
-import { TokenService } from "../src/tokens/index.ts";
+import { TokenScopes, TokenService } from "../src/tokens/index.ts";
 import { Harness } from "./harness.ts";
 import { Group, Made } from "./sharing-fixtures.ts";
 
@@ -101,12 +101,16 @@ class Programs {
   static async token(
     h: Harness,
     cookie: string,
-    access = "write",
+    scopes: readonly string[] = [...TokenScopes.all.keys()],
   ): Promise<string> {
     const response = await h.send(
       "POST",
       "/api/tokens",
-      { name: access === "read" ? "Reader" : "Script", access },
+      {
+        name:
+          scopes.length === TokenScopes.all.size ? "Script" : scopes.join(" "),
+        scopes,
+      },
       cookie,
     );
     return (await Harness.json<{ secret: string }>(response)).secret;
@@ -141,7 +145,7 @@ describe("tokens", () => {
         {
           id: expect.any(String) as unknown,
           name: "Script",
-          access: "write",
+          scopes: [...TokenScopes.all.keys()],
           createdAt: "2026-12-17T09:00:00.000Z",
           lastUsedAt: "2026-12-17T09:00:00.000Z",
           expiresAt: "2027-03-17T09:00:00.000Z",
@@ -160,8 +164,14 @@ describe("tokens", () => {
   it("cannot have the name of another one", async () => {
     const { h, cookie } = await Programs.connected();
     const make = async (name: string): Promise<number> =>
-      (await h.send("POST", "/api/tokens", { name, access: "read" }, cookie))
-        .status;
+      (
+        await h.send(
+          "POST",
+          "/api/tokens",
+          { name, scopes: ["tasks:read", "projects:read"] },
+          cookie,
+        )
+      ).status;
     await expect(make(" Script ")).resolves.toBe(409);
     await expect(make("Other")).resolves.toBe(200);
   });
@@ -169,7 +179,12 @@ describe("tokens", () => {
   it("get a name of their own when none is given", async () => {
     const { h, cookie } = await Programs.connected();
     for (const body of [{}, { name: " " }, {}]) {
-      await h.send("POST", "/api/tokens", { ...body, access: "read" }, cookie);
+      await h.send(
+        "POST",
+        "/api/tokens",
+        { ...body, scopes: ["tasks:read", "projects:read"] },
+        cookie,
+      );
     }
     const userId = h.store.users.all()[0]?.id ?? "";
     expect(h.store.tokens.of(userId).map(({ name }) => name)).toStrictEqual([
@@ -233,18 +248,69 @@ describe("tokens", () => {
 
   it("can be limited to reading", async () => {
     const { h, cookie } = await Programs.connected();
-    const reader = new Client(h, await Programs.token(h, cookie, "read"));
+    const reader = new Client(
+      h,
+      await Programs.token(h, cookie, ["tasks:read", "projects:read"]),
+    );
     expect(await reader.names("/projects")).toStrictEqual(["Inbox"]);
     expect(await reader.fails("POST", "/tasks", { title: "No" })).toStrictEqual(
-      [403, "This token can only read"],
+      [403, expect.stringContaining("the scope tasks:write")],
     );
   });
 
+  it("do what their scopes allow, and nothing else", async () => {
+    const { h, cookie, api } = await Programs.connected();
+    const only = new Client(
+      h,
+      await Programs.token(h, cookie, ["tasks:write"]),
+    );
+    const task = await only.ok("POST", "/tasks", { title: "Oil the gate" });
+    // It may not read, so it learns nothing of the task it names.
+    const id = Programs.idOf(task);
+    expect(task).toStrictEqual({ id });
+    expect(await only.ok("PATCH", `/tasks/${id}`, {})).toStrictEqual({ id });
+    const added = await only.send("POST", "/tasks", { title: "Paint it" });
+    expect(added.status).toBe(202);
+    const builder = new Client(
+      h,
+      await Programs.token(h, cookie, ["projects:write"]),
+    );
+    const made = await builder.ok("POST", "/projects", { name: "Gatehouse" });
+    expect(made).toStrictEqual({ id: Programs.idOf(made) });
+    const refused = async (
+      method: string,
+      path: string,
+      body?: Json,
+    ): Promise<unknown> => (await only.fails(method, path, body))[0];
+    expect(await refused("GET", "/tasks")).toBe(403);
+    expect(await refused("GET", "/projects")).toBe(403);
+    expect(await refused("POST", "/projects", { name: "No" })).toBe(403);
+    expect(await refused("DELETE", `/tasks/${Programs.idOf(task)}`)).toBe(403);
+    await only.ok("GET", "/user");
+    // Both were made at the same moment of the test's clock, so either can be first.
+    expect((await api.names("/projects")).toSorted()).toStrictEqual([
+      "Gatehouse",
+      "Inbox",
+    ]);
+  });
+
   it.each([
-    [{ name: "x".repeat(61), access: "read" }, "Name the token"],
-    [{ name: "Gauge", access: "read", days: 0 }, "from 1 to 3650 days"],
-    [{ name: "Gauge", access: "read", days: "30" }, "days as a number"],
-    [{ name: "x", access: "admin" }, "read or write"],
+    [
+      { name: "x".repeat(61), scopes: ["tasks:read", "projects:read"] },
+      "Name the token",
+    ],
+    [
+      { name: "Gauge", scopes: ["tasks:read", "projects:read"], days: 0 },
+      "from 1 to 3650 days",
+    ],
+    [
+      { name: "Gauge", scopes: ["tasks:read", "projects:read"], days: "30" },
+      "days as a number",
+    ],
+    [{ name: "x", scopes: ["admin"] }, "The scopes are tasks:read"],
+    [{ name: "x", scopes: [] }, "at least one scope"],
+    [{ name: "x", scopes: "tasks:read" }, "at least one scope"],
+    [{ name: "x" }, "at least one scope"],
   ])("are turned down for %j", async (body, message) => {
     const { h, cookie } = await Programs.connected();
     const response = await h.send("POST", "/api/tokens", body, cookie);
@@ -716,13 +782,19 @@ class Files {
   /** A client with a token that may only read. */
   static reader(team: Group, userId: string): Client {
     const tokens = new TokenService(team.h.store, team.h.clock);
-    return new Client(team.h, tokens.create(userId, "Reader", "read").secret);
+    return new Client(
+      team.h,
+      tokens.create(userId, "Reader", ["tasks:read"]).secret,
+    );
   }
 
   /** A client with a token that may change things. */
   static writer(team: Group, userId: string): Client {
     const tokens = new TokenService(team.h.store, team.h.clock);
-    return new Client(team.h, tokens.create(userId, "Writer", "write").secret);
+    return new Client(
+      team.h,
+      tokens.create(userId, "Writer", [...TokenScopes.all.keys()]).secret,
+    );
   }
 
   /** Add a file as a program does; returns what came back. */
@@ -862,7 +934,7 @@ describe("adding files", () => {
 
     expect(
       await Files.refusal(api, Files.form(new File(["a"], "a.txt"))),
-    ).toStrictEqual([403, "This token can only read"]);
+    ).toStrictEqual([403, expect.stringContaining("the scope tasks:write")]);
   });
 
   it("says what is wrong with what was sent", async () => {

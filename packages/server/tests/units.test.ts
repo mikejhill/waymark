@@ -20,6 +20,7 @@ import {
 import { HttpError } from "../src/shared/errors.ts";
 import { Logger } from "../src/shared/logger.ts";
 import { SqliteStore } from "../src/store/index.ts";
+import { TokenScopes } from "../src/tokens/index.ts";
 
 /** Signs in with a limited number of guesses. */
 class Guesses {
@@ -38,6 +39,7 @@ class Guesses {
   ALTER TABLE sessions DROP COLUMN last_seen_at;
   ALTER TABLE sessions DROP COLUMN confirmed_at;
   ALTER TABLE sessions DROP COLUMN address;
+  ALTER TABLE sessions DROP COLUMN first_address;
   ALTER TABLE sessions DROP COLUMN device;
   ALTER TABLE push_subscriptions DROP COLUMN session_id;
   DROP TABLE security_events;
@@ -45,7 +47,9 @@ class Guesses {
   DROP TABLE recovery_codes;
   DROP TABLE password_resets;
   DROP TABLE recovery_addresses;
-  ALTER TABLE tokens DROP COLUMN expires_at;`;
+  ALTER TABLE tokens DROP COLUMN expires_at;
+  ALTER TABLE tokens DROP COLUMN scopes;
+  ALTER TABLE tokens ADD COLUMN access TEXT NOT NULL DEFAULT 'read';`;
 
   /** A service for accounts that sends nothing. */
   static authFor(
@@ -381,7 +385,7 @@ describe("storage", () => {
       "INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES ('e', ?, 'k', 'a', '')",
     ).run(user.id);
     db.prepare(
-      "INSERT INTO tokens (id, token_hash, user_id, name, access, created_at) VALUES ('t', 'h', ?, 'Old', 'read', '')",
+      "INSERT INTO tokens (id, token_hash, user_id, name, access, created_at) VALUES ('t', 'h', ?1, 'Old', 'read', ''), ('u', 'i', ?1, 'Older', 'write', '')",
     ).run(user.id);
     db.prepare("UPDATE users SET password_hash = ?").run(
       `scrypt$32768$8$1$${salt.toString("base64url")}$${key.toString("base64url")}`,
@@ -394,7 +398,12 @@ describe("storage", () => {
     expect(session?.user).toStrictEqual(user);
     // Tokens go on as they did.
     expect(second.tokens.of(user.id)).toMatchObject([
-      { name: "Old", expiresAt: null },
+      {
+        name: "Old",
+        expiresAt: null,
+        scopes: ["tasks:read", "projects:read"],
+      },
+      { name: "Older", scopes: [...TokenScopes.all.keys()] },
     ]);
     // Nothing says when the password was last given in it.
     expect(() => {
@@ -403,7 +412,11 @@ describe("storage", () => {
       }
     }).toThrow("Enter your password to go on");
     expect(second.sessions.of(user.id, "2026-12-17")).toMatchObject([
-      { ...Guesses.here, lastSeenAt: "2026-12-17T09:00:00.000Z" },
+      {
+        ...Guesses.here,
+        lastSeenAt: "2026-12-17T09:00:00.000Z",
+        firstAddress: "",
+      },
     ]);
     await expect(
       auth.signIns.start("Mika", "wrong pass", Guesses.here),

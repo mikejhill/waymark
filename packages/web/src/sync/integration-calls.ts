@@ -6,7 +6,7 @@ import type {
   IntegrationApi,
   MailAddresses,
   NewToken,
-  TokenAccess,
+  TokenScope,
   Webhook,
   WebhookAction,
 } from "./ports.ts";
@@ -47,12 +47,12 @@ export class IntegrationCalls implements IntegrationApi {
   /** Make an API token; without a name the server makes one up. */
   async createToken(
     name: string,
-    access: TokenAccess,
+    scopes: readonly TokenScope[],
     days: number | null,
   ): Promise<NewToken> {
     return this.#client.request<NewToken>("POST", "/api/tokens", {
       ...(name.trim() === "" ? {} : { name }),
-      access,
+      scopes,
       days,
     });
   }

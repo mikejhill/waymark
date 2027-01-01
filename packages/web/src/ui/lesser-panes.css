@@ -77,6 +77,66 @@
   padding-inline-start: var(--lane);
 }
 
+/* What a token is allowed to do, each with room for its name. */
+.scopes {
+  flex: 1 0 100%;
+}
+
+.scopes > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+/* The question before something that is hard to undo. */
+dialog.confirm {
+  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+/* The menu it was chosen in has done its part. */
+.menu-card:has(dialog.confirm) {
+  visibility: hidden;
+}
+
+.menu-card dialog.confirm {
+  visibility: visible;
+}
+
+dialog.confirm::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.confirm-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.confirm-body :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-body h2 {
+  font-size: var(--type-section);
+}
+
+.confirm-body p {
+  color: var(--ink-2);
+}
+
+.confirm-body .answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
 /* Theme: a palette is chosen by seeing it. */
 
 .modes,
@@ -1347,63 +1407,62 @@ ul.left-out li {
   gap: var(--space-2);
 }
 
-.token-table {
+.fact-table {
   width: 100%;
   margin-block: var(--space-4);
   border-collapse: collapse;
   font-size: var(--type-detail);
 }
 
-.token-table :is(th, td) {
+.fact-table :is(th, td) {
   padding: var(--space-2) var(--space-3) var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
   text-align: start;
 }
 
-.token-table thead th {
+.fact-table thead th {
   color: var(--ink-2);
   font-size: var(--type-small);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.token-table tbody th {
+.fact-table tbody th {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.token-table .ended {
+.scope-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  white-space: normal;
+}
+
+.fact-table .ended {
   color: var(--overdue);
 }
 
 /* A date and the two buttons are read at a glance only on one line; the name gives way. */
 @media (width >= 760px) {
-  .token-table td {
+  .fact-table td {
     white-space: nowrap;
   }
 
-  .token-table td:last-child {
+  .fact-table td:last-child {
     width: 1%;
     padding-inline-end: 0;
   }
 
-  .token-table th:last-child {
+  .fact-table th:last-child {
     padding-inline-end: 0;
     text-align: end;
   }
 
-  .token-table .template-actions {
+  .fact-table .template-actions {
     flex-wrap: nowrap;
     justify-content: flex-end;
   }
-}
-
-/* What is asked again names the token, however long that name is. */
-.token-table button.danger {
-  width: max-content;
-  max-width: 220px;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 /* A phone has no room for columns: each token is a block, and each fact has its name in front. */
@@ -1414,37 +1473,37 @@ ul.left-out li {
     max-width: none;
   }
 
-  .token-table thead {
+  .fact-table thead {
     display: none;
   }
 
-  .token-table :is(table, tbody, tr, th, td) {
+  .fact-table :is(table, tbody, tr, th, td) {
     display: block;
   }
 
-  .token-table tr {
+  .fact-table tr {
     padding-block: var(--space-3);
     border-bottom: 1px solid var(--rule);
   }
 
-  .token-table :is(th, td) {
+  .fact-table :is(th, td) {
     padding: 2px 0;
     border: 0;
   }
 
-  .token-table td[data-name] {
+  .fact-table td[data-name] {
     display: flex;
     gap: var(--space-2);
   }
 
-  .token-table td[data-name]::before {
+  .fact-table td[data-name]::before {
     content: attr(data-name);
     flex: none;
     width: 88px;
     color: var(--ink-2);
   }
 
-  .token-table .template-actions {
+  .fact-table .template-actions {
     margin-top: var(--space-2);
   }
 }

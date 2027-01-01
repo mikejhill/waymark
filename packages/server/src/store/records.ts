@@ -30,6 +30,8 @@ export interface SessionRecord {
   readonly lastSeenAt: string;
   /** When the password was last given in it; empty when that was before this was kept. */
   readonly confirmedAt: string;
+  /** Where it began; empty for one from before this was kept. */
+  readonly firstAddress: string;
   /** Where it was last used from; empty until it is used after an update from before 1.7. */
   readonly address: string;
   /** The browser and system, in words. */
@@ -48,7 +50,8 @@ export interface SecurityEventRecord {
 export interface TokenRecord {
   readonly id: string;
   readonly name: string;
-  readonly access: "read" | "write";
+  /** What it may do; the tokens feature has the names. */
+  readonly scopes: readonly string[];
   readonly createdAt: string;
   readonly lastUsedAt: string | null;
   /** When it stops working, or null when it goes on. */

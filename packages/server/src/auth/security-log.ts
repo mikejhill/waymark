@@ -55,14 +55,16 @@ export interface SecurityLogDependencies {
 
 /** Keeps the list and sends alerts. */
 export class SecurityLog {
-  static readonly #keepMs = 90 * 24 * 60 * 60 * 1000;
+  /** How many of each kind of event are kept, and listed in all. Guesses push out nothing else. */
+  static readonly #kept = 1000;
+  /** How long a place someone signed in from stays a usual one. */
+  static readonly #usualMs = 90 * 24 * 60 * 60 * 1000;
   /** Guessing goes on for as long as someone likes, so it is noted once in a while. */
   static readonly #guesses: ReadonlySet<SecurityEvent> = new Set([
     "guessed",
     "codeWrong",
   ]);
   static readonly #guessedEveryMs = 60 * 60 * 1000;
-  static readonly #shown = 100;
   static readonly #changeIt =
     "If this was not you, change your password in Settings, under Security.";
   /** What to say about each event worth an alert, and what to do; the rest wait in the list. */
@@ -200,20 +202,22 @@ export class SecurityLog {
 
   /** Signing in again where one has signed in before is nothing to be told about. */
   #isUsual(userId: string, place: Place): boolean {
+    const since = new Date(
+      this.#clock.now().getTime() - SecurityLog.#usualMs,
+    ).toISOString();
     return ["signedIn", "recoveryUsed", "accountMade"].some(
-      (event) => this.#store.securityEvents.last(userId, event, place) !== null,
+      (event) =>
+        (this.#store.securityEvents.last(userId, event, place) ?? "") >= since,
     );
   }
 
-  /** What happened lately, newest first. */
+  /** What happened, newest first. */
   list(userId: string): SecurityEventRecord[] {
-    return this.#store.securityEvents.of(userId, SecurityLog.#shown);
+    return this.#store.securityEvents.of(userId, SecurityLog.#kept);
   }
 
   /** Forget what is long past. */
   cleanUp(): void {
-    this.#store.securityEvents.deleteBefore(
-      new Date(this.#clock.now().getTime() - SecurityLog.#keepMs).toISOString(),
-    );
+    this.#store.securityEvents.deleteAllBut(SecurityLog.#kept);
   }
 }

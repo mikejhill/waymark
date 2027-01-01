@@ -93,6 +93,7 @@ export function DeleteTeam(props: {
         commands={() =>
           new EntityActions(controller.context()).trash("team", team.id)
         }
+        onKeep={props.close}
         onDelete={() => {
           if (
             controller.run(

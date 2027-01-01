@@ -21,7 +21,8 @@ or anyone who watches a log. What protects an account has to work without them.
   all at once. That also ends its notifications, and the device drops its offline copy.
 - **Changing the password ends every other session** and gives this one a new token.
 - **Lasting access asks for the password again** unless it was given in the last 15 minutes.
-- **What happened is listed for 90 days**, and the few things worth it are sent as alerts.
+- **What happened is listed for 90 days** (by number since
+  [decision 0040](0040-scopes-and-sessions.md)), and the few things worth it are sent as alerts.
 
 ## Alternatives Considered
 

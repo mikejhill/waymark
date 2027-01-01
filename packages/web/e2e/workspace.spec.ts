@@ -895,6 +895,8 @@ test("UX-58 settings are one page, where dates and motion are the account's choi
   page,
 }) => {
   await Accounts.signIn(page);
+  // They are in the menu of the account, under one name.
+  await page.getByRole("button", { name: Accounts.owner.name }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   const parts = page.getByRole("navigation", { name: "Settings" });
   for (const name of [
@@ -1584,7 +1586,7 @@ test("UX-29 the owner invites people by link and can remove them", async ({
   await expect(page.getByText("Robin only")).toHaveCount(0);
   await Steps.openSettings(page, "People");
   await page.reload();
-  await people.getByRole("button", { name: "Remove Robin…" }).click();
+  const remove = people.getByRole("button", { name: "Remove Robin" });
   // As after a quarter of an hour: giving no password removes nobody.
   await page.route(
     "**/api/people/remove",
@@ -1595,17 +1597,15 @@ test("UX-29 the owner invites people by link and can remove them", async ({
       }),
     { times: 1 },
   );
-  await people
-    .getByRole("button", { name: "Remove Robin", exact: true })
-    .click();
+  await remove.click();
+  await Steps.confirm(page, "Remove", "Robin");
   const ask = people.getByRole("form", { name: "Confirm Password" });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   await expect(people.getByRole("alert")).toHaveCount(0);
-  await people
-    .getByRole("button", { name: "Remove Robin", exact: true })
-    .click();
+  await remove.click();
+  await Steps.confirm(page, "Remove", "Robin");
   await expect(people.getByRole("listitem")).toHaveCount(1);
   await guest.reload();
   await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
@@ -2160,7 +2160,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   // The secret is shown once, when the token is made.
   const form = page.getByRole("form", { name: "New Token" });
   await form.getByLabel("Name").fill("Rain gauge");
-  await form.getByLabel("Scopes").selectOption("Read and Change");
+  await form.getByLabel("Add and change tasks").check();
   await form.getByRole("button", { name: "Create Token" }).click();
   const secret = page.getByRole("textbox", { name: "New Token" });
   await expect(secret).toHaveValue(/^waymark_/);
@@ -2168,7 +2168,9 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   const row = page
     .getByRole("table", { name: "Tokens" })
     .getByRole("row", { name: /^Rain gauge/ });
-  await expect(row.getByRole("cell").first()).toHaveText("Read and Change");
+  await expect(row.getByRole("cell").first()).toHaveText(
+    "tasks:readtasks:writeprojects:read",
+  );
   await expect(row.locator("[data-name='Last Used']")).toHaveText("Never");
 
   // Beside it is what to run where it is used, each command whole at any width.
@@ -2199,7 +2201,7 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   await Steps.openSettings(page, "Integrations");
   await expect(secret).toBeHidden();
   await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
-  await page.getByRole("button", { name: "Revoke Rain gauge" }).click();
+  await Steps.confirm(page, "Revoke", "Rain gauge");
   await expect(page.getByText("No tokens yet.")).toBeVisible();
   const refused = await request.get("/api/v1/user", { headers });
   expect(refused.status()).toBe(401);
@@ -2259,7 +2261,7 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   await list.getByRole("button", { name: "Send Test" }).click();
   await expect(page.getByRole("alert")).toContainText("Nothing answered");
   await list.getByRole("button", { name: `Remove ${address}` }).click();
-  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await Steps.confirm(page, "Remove", address);
   await expect(page.getByText("No webhooks yet.")).toBeVisible();
 });
 
@@ -2290,7 +2292,7 @@ test("UX-40 email becomes a task in the project its address is for", async ({
   // A removed address adds nothing more.
   await Steps.openSettings(page, "Integrations");
   await list.getByRole("button", { name: `Remove ${address}` }).click();
-  await list.getByRole("button", { name: `Remove ${address}` }).click();
+  await Steps.confirm(page, "Remove", address);
   await expect(page.getByText("Address removed")).toBeVisible();
   await expect(list).toBeHidden();
 });
@@ -4379,7 +4381,7 @@ test("UX-102 projects, labels, and filters are managed with the keyboard alone",
   await expect(own.last()).toHaveText("Capstan");
   // Escape keeps it, and the keys stay on it.
   await page.keyboard.press("Delete");
-  const question = list.getByRole("group", { name: "Delete Windlass Crew?" });
+  const question = page.getByRole("dialog", { name: "Delete Windlass Crew?" });
   await expect(question).toContainText("also deletes 1 project");
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
@@ -4529,17 +4531,21 @@ test("UX-105 Security shows every device that is signed in, and signs any of the
   await Steps.capture(phone, "Never sent");
 
   const security = await Steps.openSettings(guest, "Security");
-  const devices = security.getByRole("list", { name: "Devices" });
-  await expect(devices.getByRole("listitem")).toHaveCount(2);
-  await expect(devices.getByRole("listitem").first()).toContainText(
-    "This device",
-  );
-  const other = devices.getByRole("listitem").nth(1);
+  const sessions = security.getByRole("table", { name: "Sessions" });
+  const rows = sessions.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("This device");
+  const other = rows.nth(1);
   await expect(other).toContainText("Chrome on Android");
-  await expect(other).toContainText("Last used");
+  for (const fact of ["Signed In From", "Last Used From"]) {
+    await expect(other.locator(`[data-name='${fact}']`)).toHaveText(
+      "127.0.0.1",
+    );
+  }
+  await expect(other.locator("[data-name='Ends']")).not.toBeEmpty();
   await other.getByRole("button", { name: /^Sign Out/ }).click();
-  await other.getByRole("button", { name: /^Sign Out .+ on/ }).click();
-  await expect(devices.getByRole("listitem")).toHaveCount(1);
+  await Steps.confirm(guest, "Sign Out");
+  await expect(rows).toHaveCount(1);
   await expect(
     security.getByRole("list", { name: "Recent Activity" }),
   ).toContainText("Device signed out");
@@ -4683,7 +4689,7 @@ test("UX-107 a step that gives lasting access asks for the password in its place
     /^waymark_/,
   );
   await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
-  await tokens.getByRole("button", { name: "Revoke Kitchen display" }).click();
+  await Steps.confirm(page, "Revoke", "Kitchen display");
   await expect(tokens.getByText("Kitchen display")).toHaveCount(0);
 });
 
@@ -4776,9 +4782,7 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await twoStep
     .getByRole("button", { name: "Turn Off Two-Step Sign-In" })
     .click();
-  await twoStep
-    .getByRole("button", { name: "Turn Off Two-Step Sign-In" })
-    .click();
+  await Steps.confirm(guest, "Turn Off", "Two-Step Sign-In");
   await expect(
     twoStep.getByRole("button", { name: "Turn On Two-Step Sign-In" }),
   ).toBeVisible();
@@ -4809,7 +4813,7 @@ test("UX-110 the owner lets someone in who lost their authenticator app", async 
     name: "Turn Off Two-Step Sign-In for Heron",
   });
   await off.click();
-  await off.click();
+  await Steps.confirm(page, "Turn Off");
   await expect(off).toHaveCount(0);
 
   const { phone, close } = await Doings.openPhone(browser, {
@@ -5397,8 +5401,12 @@ test("UX-121 the account name opens what belongs to the account", async ({
   const name = guest.getByRole("button", { name: "Bittern" });
   await name.click();
   const menu = guest.getByRole("group", { name: "Account" });
-  await menu.getByRole("link", { name: "Password and security" }).click();
-  await expect(guest).toHaveURL(/settings\/security$/);
+  await expect(menu.getByRole("link")).toHaveText(["Settings"]);
+  await expect(
+    guest.getByRole("link", { name: "Settings", exact: true }),
+  ).toHaveCount(1);
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(guest).toHaveURL(/settings\/general$/);
   await expect(menu).toHaveCount(0);
   await name.press("Enter");
   await menu.getByRole("button", { name: "Keyboard shortcuts" }).click();
@@ -7818,7 +7826,7 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   await close();
 });
 
-test("UX-170 deleting anything but a task asks first, right there, and says what else goes", async ({
+test("UX-170 deleting anything but a task asks first, and says what else goes", async ({
   page,
 }) => {
   await Accounts.signIn(page);
@@ -7828,13 +7836,14 @@ test("UX-170 deleting anything but a task asks first, right there, and says what
   const more = page.getByRole("button", { name: "More", exact: true });
   await more.click();
   await page.getByRole("button", { name: "Delete project" }).click();
-  const question = page.getByRole("group", { name: "Delete Cooperage?" });
+  const question = page.getByRole("dialog", { name: "Delete Cooperage?" });
   await expect(question).toContainText("This also deletes 2 tasks.");
   await question.getByRole("button", { name: "Cancel" }).click();
+  // The menu it was chosen in goes with it, and its button has the focus.
   await expect(
     page.getByRole("button", { name: "Delete project" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
+  ).toHaveCount(0);
+  await expect(more).toBeFocused();
 
   // The second press of a double click is no answer.
   await more.click();
@@ -7846,17 +7855,20 @@ test("UX-170 deleting anything but a task asks first, right there, and says what
 
   // A label says which tasks lose it; those stay.
   await page.goto("/#/manage/labels");
-  const { list, row } = Doings.managed(page, "Labels");
+  const { row } = Doings.managed(page, "Labels");
   await row("@hoops").getByRole("link").focus();
   await page.keyboard.press("Delete");
-  // Looking for something else is no answer, and takes the question away.
-  const asked = list.getByRole("group", { name: "Delete @hoops?" });
-  await expect(asked).toBeVisible();
-  await list.getByRole("searchbox").fill("hoop");
-  await expect(asked).toHaveCount(0);
-  await row("@hoops").getByRole("link").focus();
-  await page.keyboard.press("Delete");
+  const asked = page.getByRole("dialog", { name: "Delete @hoops?" });
   await expect(asked).toContainText("This also changes 1 task.");
+  await page.keyboard.press("Escape");
+  await expect(row("@hoops").getByRole("link")).toBeFocused();
+  await row("@hoops").getByRole("checkbox").check();
+  const bulk = page.getByRole("group", { name: "Bulk Actions" });
+  const all = bulk.getByRole("button", { name: "Delete" });
+  await all.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(all).toBeFocused();
+  await all.press("Enter");
   await page.keyboard.press("Enter");
   await expect(row("@hoops")).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Deleted @hoops");
@@ -8029,7 +8041,7 @@ test("UX-172 the search finds tasks by what they mean, once that is turned on", 
   // The key can be removed, and nothing is sent any more.
   await Steps.openSettings(page, "Integrations");
   await section.getByRole("button", { name: "Remove Key" }).click();
-  await section.getByRole("button", { name: "Remove Key" }).click();
+  await Steps.confirm(page, "Remove", "Key");
   await expect(section.getByRole("button", { name: "Save Key" })).toBeVisible();
   await provider.stop();
 });
@@ -8448,7 +8460,7 @@ test("UX-190 a token needs no name, is copied with one press, and can get a new 
     .getByRole("row", { name: /^Token \d+/ });
   const rotate = row.getByRole("button", { name: /^Rotate Token/ });
   await rotate.click();
-  await rotate.click();
+  await Steps.confirm(page, "Rotate");
   await expect(secret).not.toHaveValue(old);
   const answer = async (token: string): Promise<number> =>
     (
@@ -8461,7 +8473,7 @@ test("UX-190 a token needs no name, is copied with one press, and can get a new 
   await expect(row).toHaveCount(1);
   const revoke = row.getByRole("button", { name: /^Revoke Token/ });
   await revoke.click();
-  await revoke.click();
+  await Steps.confirm(page, "Revoke");
   await expect(row).toHaveCount(0);
 });
 
@@ -8603,7 +8615,7 @@ test("UX-190 a new secret stays until it is copied, whatever is done to other to
   for (const name of ["Lighthouse", "Foghorn"]) {
     const revoke = table.getByRole("button", { name: `Revoke ${name}` });
     await revoke.click();
-    await revoke.click();
+    await Steps.confirm(page, "Revoke", name);
     await expect(table.getByText(name, { exact: true })).toHaveCount(0);
     if (name === "Lighthouse") {
       await expect(secret).toHaveValue(shown);
@@ -8767,4 +8779,129 @@ test("UX-61 the pointer chooses nothing in the search or among what is late", as
   await review.hover();
   await review.getByRole("button", { name: "Tomorrow" }).hover();
   await expect(row).toHaveClass(/selected/);
+});
+
+test("UX-199 what is hard to undo is asked in a dialog, which leaves the page and the focus as they were", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
+  const form = page.getByRole("form", { name: "New Token" });
+  await form.getByLabel("Name").fill("Lock keeper");
+  await form.getByRole("button", { name: "Create Token" }).click();
+  const row = page
+    .getByRole("table", { name: "Tokens" })
+    .getByRole("row", { name: /^Lock keeper/ });
+  const revoke = row.getByRole("button", { name: "Revoke Lock keeper" });
+  await expect(revoke).toHaveAttribute("title", "Revoke");
+  await revoke.focus();
+  const before = await row.boundingBox();
+  await page.keyboard.press("Enter");
+  const question = page.getByRole("dialog", { name: "Revoke Lock keeper?" });
+  const yes = question.getByRole("button", { name: "Revoke" });
+  await expect(yes).toBeFocused();
+  await expect(question).toContainText("can no longer reach your account");
+  expect(await row.boundingBox()).toStrictEqual(before);
+  // The focus stays in it, and no key reaches the page.
+  await page.keyboard.press("Shift+Tab");
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(
+    page.getByRole("dialog", { name: "Keyboard Shortcuts" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(revoke).toBeFocused();
+  // So does a press beside it.
+  await revoke.click();
+  await page.mouse.click(5, 5);
+  await expect(question).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  // On a phone it fits, and Back is a no.
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto("/#/settings/integrations");
+  const there = phone.getByRole("button", { name: "Revoke Lock keeper" });
+  await there.tap();
+  const asked = phone.getByRole("dialog", { name: "Revoke Lock keeper?" });
+  await expect(asked).toBeInViewport({ ratio: 1 });
+  await phone.goBack();
+  await expect(asked).toHaveCount(0);
+  await expect(phone).toHaveURL(/settings\/integrations$/);
+  await there.tap();
+  await asked.getByRole("button", { name: "Revoke" }).tap();
+  await expect(there).toHaveCount(0);
+  await close();
+});
+
+test("UX-200 a token is given any of several scopes, and does no more than they allow", async ({
+  page,
+  request,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
+  const form = page.getByRole("form", { name: "New Token" });
+  const scopes = form.getByRole("group", { name: "Scopes" });
+  await expect(scopes.getByRole("checkbox")).toHaveCount(5);
+  // What only reads is chosen already; one is needed at least.
+  await expect(scopes.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  const make = form.getByRole("button", { name: "Create Token" });
+  await scopes.getByLabel("Read tasks").uncheck();
+  await scopes.getByLabel("Read projects").uncheck();
+  await expect(make).toBeDisabled();
+  await scopes.getByLabel("Add and change tasks").check();
+  await form.getByLabel("Name").fill("Mooring bell");
+  await make.click();
+  const secret = page.getByRole("textbox", { name: "New Token" });
+  await expect(secret).toHaveValue(/^waymark_/);
+  const headers = { authorization: `Bearer ${await secret.inputValue()}` };
+  const data = { title: "Grease the mooring bell" };
+  const added = await request.post("/api/v1/tasks", { headers, data });
+  expect(added.status()).toBe(202);
+  const refused = await request.get("/api/v1/tasks", { headers });
+  expect(refused.status()).toBe(403);
+  expect(await refused.text()).toContain("tasks:read");
+  await page.getByRole("button", { name: "Revoke Mooring bell" }).click();
+  await Steps.confirm(page, "Revoke", "Mooring bell");
+});
+
+test("UX-201 every session can be seen, and ended together with all the others", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  const { context, guest } = await Accounts.invite(page, browser, "Sandpiper");
+  const { phone } = await Doings.openPhone(browser, {
+    name: "Sandpiper",
+    password: Accounts.guestPassword,
+  });
+  await expect(phone.getByRole("main")).toBeVisible();
+  const security = await Steps.openSettings(guest, "Security");
+  const rows = security
+    .getByRole("table", { name: "Sessions" })
+    .locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await security
+    .getByRole("button", { name: "Sign Out Everywhere Else" })
+    .click();
+  await Steps.confirm(guest, "Sign Out", "Everywhere Else");
+  await expect(rows).toHaveCount(1);
+  const again = await Doings.openPhone(browser, {
+    name: "Sandpiper",
+    password: Accounts.guestPassword,
+  });
+  await expect(again.phone.getByRole("main")).toBeVisible();
+  await security
+    .getByRole("button", { name: "Sign Out Everywhere", exact: true })
+    .click();
+  await Steps.confirm(guest, "Sign Out", "Everywhere");
+  await expect(guest.getByRole("button", { name: "Sign In" })).toBeVisible();
+  await again.phone.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    again.phone.getByRole("button", { name: "Sign In" }),
+  ).toBeVisible();
+  await again.phone.context().close();
+  await phone.context().close();
+  await context.close();
 });

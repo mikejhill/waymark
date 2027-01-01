@@ -83,8 +83,12 @@ function KeySteps(): ReactElement {
         and press Create new secret key.
       </li>
       <li>
-        Under Permissions, choose Restricted, and set only Model capabilities to
-        Request.
+        Under Permissions, choose Restricted and open Model capabilities. Change
+        Embeddings from None to the choice that allows it.
+      </li>
+      <li>
+        To speak tasks with the same key, do that for audio and chat completions
+        too. Leave everything else at None.
       </li>
       <li>
         Paste the key here. OpenAI needs{" "}
@@ -338,6 +342,7 @@ export function AssistSettings(): ReactElement | null {
                 <EndButton
                   verb="Remove"
                   name="Key"
+                  effect="Semantic search and speaking tasks stop until you give another key."
                   onEnd={() => {
                     void run(async () => assist.remove(), "Removed the key");
                   }}
