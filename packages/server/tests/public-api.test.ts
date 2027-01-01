@@ -287,7 +287,11 @@ describe("tokens", () => {
     expect(await refused("POST", "/projects", { name: "No" })).toBe(403);
     expect(await refused("DELETE", `/tasks/${Programs.idOf(task)}`)).toBe(403);
     await only.ok("GET", "/user");
-    expect(await api.names("/projects")).toStrictEqual(["Gatehouse", "Inbox"]);
+    // Both were made at the same moment of the test's clock, so either can be first.
+    expect((await api.names("/projects")).toSorted()).toStrictEqual([
+      "Gatehouse",
+      "Inbox",
+    ]);
   });
 
   it.each([
