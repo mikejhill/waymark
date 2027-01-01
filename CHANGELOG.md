@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.1](https://github.com/mikejhill/waymark/compare/v1.28.0...v1.28.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* finish the daily-use changes after live tests ([#169](https://github.com/mikejhill/waymark/issues/169)) ([5d8883b](https://github.com/mikejhill/waymark/commit/5d8883b66499f4ca73a70934ddd306553bb1b84c))
+
 ## [1.28.0](https://github.com/mikejhill/waymark/compare/v1.27.0...v1.28.0) (2027-01-01)
 
 
