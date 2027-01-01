@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/mikejhill/waymark/compare/v1.24.0...v1.25.0) (2027-01-01)
+
+
+### Features
+
+* give agents names, counts, and label changes in the API ([#161](https://github.com/mikejhill/waymark/issues/161)) ([4e6af30](https://github.com/mikejhill/waymark/commit/4e6af30cb5c454ac941ade6bb6a41c73ee360eb8))
+
 ## [1.24.0](https://github.com/mikejhill/waymark/compare/v1.23.0...v1.24.0) (2026-12-31)
 
 
