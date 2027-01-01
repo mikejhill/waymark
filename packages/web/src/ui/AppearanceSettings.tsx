@@ -26,14 +26,14 @@ function Sample(props: {
   readonly palette: Palette;
   readonly side: 0 | 1;
 }): ReactElement {
-  const { colors } = props.palette;
+  const { colors, mark } = props.palette;
   return (
     <span
       className="sample"
       aria-hidden="true"
       style={{ background: colors["--paper"][props.side] }}
     >
-      <span style={{ background: colors["--hover"][props.side] }} />
+      <span style={{ background: mark[0] }} />
       <span style={{ background: colors["--accent"][props.side] }} />
       <span style={{ background: colors["--ink-3"][props.side] }} />
     </span>

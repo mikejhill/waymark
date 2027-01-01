@@ -379,6 +379,17 @@ test("UX-45 a phone shows the list first, with every place one press away", asyn
   }
 });
 
+test("the parts of Settings are big enough for a finger", async ({ page }) => {
+  await Accounts.signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await Looks.open(page, "settings/appearance");
+  const tabs = await Looks.boxesOf(page.locator(".tabs a"));
+  expect(tabs.length).toBeGreaterThan(1);
+  expect(Math.min(...tabs.map(({ height }) => height))).toBeGreaterThanOrEqual(
+    40,
+  );
+});
+
 test("a panel over the page closes on a short window, and gives the focus back", async ({
   page,
 }) => {

@@ -573,7 +573,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   const root = page.locator("html");
   const icon = page.locator("link[rel='icon']");
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
-  await expect(icon).toHaveAttribute("href", /5fdc7a/i);
+  await expect(icon).toHaveAttribute("href", /4a64f2/i);
 
   const other = await (await browser.newContext()).newPage();
   await Accounts.signIn(other);
@@ -584,7 +584,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   await expect(root).toHaveAttribute("data-theme", "dark");
   await expect(root).toHaveAttribute("data-palette", "lake");
   // The page, the logo, and the icon in the browser tab change together.
-  await expect(page.locator(".brand rect").last()).toHaveAttribute(
+  await expect(page.locator(".brand path").first()).toHaveAttribute(
     "fill",
     "#76b6f7",
   );
@@ -601,7 +601,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   // The sign-in screen keeps it too, until someone else signs in.
   await page.reload();
   await expect(root).toHaveAttribute("data-palette", "lake");
-  await look.getByText("Pine green").click();
+  await look.getByText("Deep blue").click();
   await look.getByRole("radio", { name: "System" }).check();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
   await Steps.synced(page);
@@ -7272,8 +7272,14 @@ test("UX-156 a project has a color of its own, the same wherever its name stands
   const link = page
     .getByRole("navigation", { name: "Projects" })
     .getByRole("link", { name: "Dyeworks" });
-  const paintOf = async (mark: Locator): Promise<string> =>
-    mark.evaluate((element) => getComputedStyle(element).color);
+  // The hue alone: the sidebar is dark in both themes, so a paint is lighter there.
+  const paintOf = async (mark: Locator): Promise<string | undefined> =>
+    mark.evaluate(
+      (element) =>
+        /(?<hue>[\d.]+)\)$/.exec(getComputedStyle(element).color)?.groups?.[
+          "hue"
+        ],
+    );
   const picked = await paintOf(link.locator(".hue .icon"));
 
   await page.getByRole("button", { name: "More", exact: true }).click();
