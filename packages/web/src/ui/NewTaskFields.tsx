@@ -30,13 +30,12 @@ import {
   type TaskField,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { DatePicker } from "./DatePicker.tsx";
 import { useDates } from "./Dates.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
+import { DatePicker, ReminderPicker } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { PickList } from "./PickList.tsx";
-import { ReminderPicker } from "./ReminderPicker.tsx";
 
 /** Settings of the fields. */
 export interface NewTaskFieldsProps {

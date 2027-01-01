@@ -223,7 +223,8 @@ function Entries(
       ))}
       {failed ? (
         <p className="notice" role="alert">
-          History comes from the server, which can&rsquo;t be reached right now.{" "}
+          The audit trail comes from the server, which can&rsquo;t be reached
+          right now.{" "}
           <button type="button" className="small" onClick={next}>
             Try Again
           </button>
@@ -267,73 +268,109 @@ class HistoryPlaces {
   /** The name of what the history is of, or null for everything. */
   nameOf({ of, id }: HistoryRef): string | null {
     if (of === "task") {
-      return this.#state.task.get(id)?.title ?? "a Deleted Task";
+      return this.#state.task.get(id)?.title ?? "a deleted task";
     }
     return of === "all"
       ? null
       : ((this.#state.project.get(id) ?? this.#state.team.get(id))?.name ??
-          "a Deleted Project");
+          "a deleted project");
   }
 }
 
-/** The screen. */
-export function HistoryPane(props: HistoryPaneProps): ReactElement {
+/** What a list of many things is narrowed to. */
+interface Narrowed {
+  readonly actorId: string | null;
+  readonly event: ActivityEvent | null;
+}
+
+/** The choices that narrow the entries of everything, or of a project. */
+function Narrowing(props: {
+  readonly viewRef: HistoryRef;
+  readonly state: WorkspaceState;
+  readonly chosen: Narrowed;
+  readonly onChoose: (chosen: Narrowed) => void;
+}): ReactElement {
   const { navigate, user } = useController();
-  const { viewRef, state } = props;
-  const [actor, setActor] = useState("");
-  const [event, setEvent] = useState<ActivityEvent | null>(null);
+  const { viewRef, state, chosen, onChoose } = props;
   const people = useMemo(
     () => HistoryText.peopleIn(state, user),
     [state, user],
   );
+  return (
+    <div className="view-actions">
+      <Narrow
+        label="Project"
+        all="Everything"
+        value={viewRef.of === "project" ? viewRef.id : ""}
+        options={new HistoryPlaces(state).all()}
+        onChange={(id) => {
+          navigate({
+            kind: "history",
+            of: id === "" ? "all" : "project",
+            id,
+          });
+        }}
+      />
+      {people.length < 2 ? null : (
+        <Narrow
+          label="Person"
+          all="Everyone"
+          value={chosen.actorId ?? ""}
+          options={people.map((person) => [person.userId, person.name])}
+          onChange={(id) => {
+            onChoose({ ...chosen, actorId: id === "" ? null : id });
+          }}
+        />
+      )}
+      <Narrow
+        label="Kind"
+        all="Every Kind"
+        value={chosen.event ?? ""}
+        options={HistoryText.eventNames}
+        onChange={(value) => {
+          onChoose({
+            ...chosen,
+            event: ActivityText.isEvent(value) ? value : null,
+          });
+        }}
+      />
+    </div>
+  );
+}
+
+/** The screen. */
+export function HistoryPane(props: HistoryPaneProps): ReactElement {
+  const { viewRef, state } = props;
+  const [chosen, setChosen] = useState<Narrowed>({
+    actorId: null,
+    event: null,
+  });
+  // One task has few entries, all of its own: there is nothing to narrow.
+  const isOfTask = viewRef.of === "task";
+  const { actorId, event } = isOfTask ? { actorId: null, event: null } : chosen;
   const name = new HistoryPlaces(state).nameOf(viewRef);
-  const title = name === null ? "History" : `History of ${name}`;
+  const title = name === null ? "Audit trail" : `Audit trail of ${name}`;
   return (
     <main className="view" aria-label={title}>
       <header className="view-header">
         <h1>{title}</h1>
-        <div className="view-actions">
-          <Narrow
-            label="Project"
-            all="Everything"
-            value={viewRef.of === "project" ? viewRef.id : ""}
-            options={new HistoryPlaces(state).all()}
-            onChange={(id) => {
-              navigate({
-                kind: "history",
-                of: id === "" ? "all" : "project",
-                id,
-              });
-            }}
+        {isOfTask ? null : (
+          <Narrowing
+            viewRef={viewRef}
+            state={state}
+            chosen={chosen}
+            onChoose={setChosen}
           />
-          {people.length < 2 ? null : (
-            <Narrow
-              label="Person"
-              all="Everyone"
-              value={actor}
-              options={people.map((person) => [person.userId, person.name])}
-              onChange={setActor}
-            />
-          )}
-          <Narrow
-            label="Kind"
-            all="Every Kind"
-            value={event ?? ""}
-            options={HistoryText.eventNames}
-            onChange={(value) => {
-              setEvent(ActivityText.isEvent(value) ? value : null);
-            }}
-          />
-        </div>
+        )}
       </header>
       <Entries
-        key={[Routes.hashOf(viewRef), actor, event ?? ""].join(" ")}
+        key={[Routes.hashOf(viewRef), actorId ?? "", event ?? ""].join(" ")}
         {...props}
         title={title}
         filter={{
           projectId: viewRef.of === "project" ? viewRef.id : null,
-          taskId: viewRef.of === "task" ? viewRef.id : null,
-          actorId: actor === "" ? null : actor,
+          taskId: isOfTask ? viewRef.id : null,
+          actorId,
           event,
         }}
       />

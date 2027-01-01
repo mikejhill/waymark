@@ -136,7 +136,7 @@ export class Findables {
     return [
       Findables.#place("page", "Completed", { kind: "completed" }),
       Findables.#place("page", "Progress", { kind: "progress" }),
-      Findables.#place("page", "History", {
+      Findables.#place("page", "Audit trail", {
         kind: "history",
         of: "all",
         id: "",

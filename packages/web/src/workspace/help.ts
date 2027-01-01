@@ -214,7 +214,7 @@ export class SyntaxGuide {
     {
       title: "Combining Them",
       rows: [
-        { query: "#Home & p1", meaning: "& needs both" },
+        { query: "#Home p1", meaning: "A space, or &, needs both" },
         { query: "today | overdue", meaning: "| takes either" },
         { query: "@bills & !recurring", meaning: "! leaves out" },
         {

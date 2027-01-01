@@ -9,7 +9,7 @@ type LinePlace =
   | { readonly kind: "quickAdd" }
   | { readonly kind: "spoken" }
   | { readonly kind: "view"; readonly ref: ViewRef }
-  | { readonly kind: "subTask"; readonly taskId: string };
+  | { readonly kind: "subTask" | "below"; readonly taskId: string };
 
 /** A day, and the minutes into it; null for the day as a whole. */
 export interface DayTime {
@@ -23,6 +23,7 @@ export class NewTaskKeys {
   static readonly #list = "list/";
   static readonly #calendar = "calendar/";
   static readonly #subTask = "sub-task/";
+  static readonly #below = "below/";
   static readonly #spoken = "spoken/";
   /** What stands between a list and a place in it, which no address has. */
   static readonly #between = "|";
@@ -61,6 +62,11 @@ export class NewTaskKeys {
     return NewTaskKeys.#subTask + taskId;
   }
 
+  /** The next task below another in a list. */
+  static below(taskId: string): string {
+    return NewTaskKeys.#below + taskId;
+  }
+
   /** Tasks that were spoken at once and not added yet: each time by itself, so that none takes the place of others. */
   static ofSpoken(id: string): string {
     return NewTaskKeys.#spoken + id;
@@ -89,6 +95,9 @@ export class NewTaskKeys {
         kind: "subTask",
         taskId: key.slice(NewTaskKeys.#subTask.length),
       };
+    }
+    if (key.startsWith(NewTaskKeys.#below)) {
+      return { kind: "below", taskId: key.slice(NewTaskKeys.#below.length) };
     }
     const prefix = [NewTaskKeys.#list, NewTaskKeys.#calendar].find((each) =>
       key.startsWith(each),

@@ -19,8 +19,8 @@ import {
   type DateChange,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { DatePicker } from "./DatePicker.tsx";
 import { useDates } from "./Dates.tsx";
+import { DatePicker } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { useApply, useLate, type OverdueToolsProps } from "./OverdueWork.tsx";
 import { PutOffDays } from "./put-off-days.ts";

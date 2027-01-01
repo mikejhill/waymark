@@ -1,4 +1,4 @@
-/** @file What helps to choose for the day on Today: what to focus on, and how much is planned (P6). */
+/** @file What helps to choose for the day on Today: how much is planned, and what to focus on where that is wanted (P6). */
 
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
@@ -6,12 +6,11 @@ import type { ReactElement } from "react";
 import {
   Arranger,
   FieldChoices,
-  FocusActions,
-  FocusLists,
+  Preferences,
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.ts";
-import { useController } from "./Controller.tsx";
+import { FocusOffer } from "./LaterPanes.tsx";
 
 /** The page these are for. */
 class TodayPage {
@@ -21,69 +20,16 @@ class TodayPage {
   }
 }
 
-/** Offers a few tasks to focus on, until some are chosen or the offer is turned down for the day. */
-export function FocusOffer(props: {
+/** The offer of tasks to focus on, for those who turned it on. */
+export function DayFocus(props: {
   readonly viewRef: ViewRef;
   readonly state: WorkspaceState;
   readonly now: Date;
 }): ReactElement | null {
-  const controller = useController();
-  const tasks = TodayPage.is(props.viewRef)
-    ? new FocusLists(props.state, props.now).suggested()
-    : [];
-  if (tasks.length === 0) {
-    return null;
-  }
-  return (
-    <section className="focus-offer" aria-label="Suggested Focus">
-      <p>
-        <span className="review-facts">Focus on</span>{" "}
-        {tasks.map(({ id, title }, index) => (
-          <span key={id}>
-            {index === 0 ? "" : " · "}
-            <button
-              type="button"
-              className="review-title"
-              title="Open details"
-              onClick={() => {
-                controller.openTask(id);
-              }}
-            >
-              {title}
-            </button>
-          </span>
-        ))}
-      </p>
-      <span className="focus-answers">
-        <button
-          type="button"
-          className="small"
-          title="Show these at the top of Today until the day ends"
-          onClick={() => {
-            controller.run(
-              new FocusActions(controller.context()).set(tasks, true),
-              "Added to today’s focus",
-            );
-          }}
-        >
-          Add to Focus
-        </button>
-        <button
-          type="button"
-          className="quiet small"
-          title="Hide these suggestions until tomorrow"
-          onClick={() => {
-            controller.run(
-              new FocusActions(controller.context()).set([], true),
-              "Suggestions are hidden until tomorrow",
-            );
-          }}
-        >
-          Not Today
-        </button>
-      </span>
-    </section>
-  );
+  const { viewRef, state, now } = props;
+  return TodayPage.is(viewRef) && new Preferences(state).suggestsFocus() ? (
+    <FocusOffer state={state} now={now} />
+  ) : null;
 }
 
 /** How long the tasks of Today take together, once several of them say how long they take. */

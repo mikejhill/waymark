@@ -326,7 +326,7 @@ export function Filters(props: PlacesProps): ReactElement {
 export function LibraryLinks(props: PlacesProps): ReactElement {
   const places: readonly (readonly [ViewRef, string])[] = [
     [{ kind: "completed" }, "Completed"],
-    [{ kind: "history", of: "all", id: "" }, "History"],
+    [{ kind: "history", of: "all", id: "" }, "Audit trail"],
     ...(new AccountSettings(props.state).progress()?.on === true
       ? ([[{ kind: "progress" }, "Progress"]] as const)
       : []),

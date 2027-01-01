@@ -187,6 +187,17 @@ function OneTask(
               RowTyping.addSubTask(controller, task);
             }}
           />
+          {task.completedAt === null ? (
+            <Item
+              text="Add task below"
+              onPress={() => {
+                close();
+                if (!RowTyping.addBelow(controller, task)) {
+                  controller.notify("A task cannot be added below this one.");
+                }
+              }}
+            />
+          ) : null}
           <Item
             text="Duplicate"
             onPress={() => {
@@ -204,7 +215,7 @@ function OneTask(
         href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
         onClick={close}
       >
-        History
+        Audit trail
       </a>
     </div>
   );

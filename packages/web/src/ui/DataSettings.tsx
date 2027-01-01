@@ -55,7 +55,7 @@ function Transfer(props: {
       <h3>Export</h3>
       <p className="hint">
         One ZIP file in an open format with everything you can see, including
-        trash, history, and attached files.
+        trash, audit trail, and attached files.
       </p>
       {waiting === 0 ? null : (
         <p className="hint">

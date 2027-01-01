@@ -36,6 +36,12 @@ export const AuthScreen = Lesser.part((panes) => panes.AuthScreen);
 export const ChangesPane = Lesser.part((panes) => panes.ChangesPane);
 export const CodeScreen = Lesser.part((panes) => panes.CodeScreen);
 export const Comments = Lesser.part((panes) => panes.Comments, Later.field);
+/** It takes the focus when its card opens, and so do the reminders. */
+export const DatePicker = Lesser.part(
+  (panes) => panes.DatePicker,
+  Later.field,
+  true,
+);
 export const DisplayItems = Lesser.part(
   (panes) => panes.DisplayItems,
   Later.layout,
@@ -45,6 +51,10 @@ export const FeedSettings = Lesser.part(
   (panes) => panes.FeedSettings,
   Later.field,
 );
+export const FocusOffer = Lesser.part((panes) => panes.FocusOffer, {
+  waiting: () => <></>,
+  missing: () => <></>,
+});
 export const ForgotScreen = Lesser.part((panes) => panes.ForgotScreen);
 export const FromTemplate = Lesser.part(
   (panes) => panes.FromTemplate,
@@ -69,9 +79,10 @@ export const MoreItems = Lesser.part(
   true,
 );
 export const ProgressPane = Lesser.part((panes) => panes.ProgressPane);
-export const RepeatField = Lesser.part(
-  (panes) => panes.RepeatField,
+export const ReminderPicker = Lesser.part(
+  (panes) => panes.ReminderPicker,
   Later.field,
+  true,
 );
 export const ResetScreen = Lesser.part((panes) => panes.ResetScreen);
 export const SettingsPane = Lesser.part((panes) => panes.SettingsPane);

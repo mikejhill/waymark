@@ -8,7 +8,9 @@ import {
   QueryParser,
   QueryError,
   TimeZone,
+  type LineContext,
   type QueryContext,
+  type QueryNode,
   type Task,
   type Due,
 } from "../../src/index.ts";
@@ -182,6 +184,121 @@ describe("evaluation", () => {
   });
 });
 
+describe("terms with only a space between them", () => {
+  /** What each name in a query is, and whether the term is turned around. */
+  const termsIn = (
+    query: string,
+    names: Partial<LineContext> = {},
+  ): readonly string[] => {
+    const read = (node: QueryNode): string[] => {
+      switch (node.kind) {
+        case "and":
+        case "or":
+          return [...read(node.left), ...read(node.right)];
+        case "not":
+          return read(node.operand).map((each) => `not ${each}`);
+        case "term":
+          return [query.slice(node.start, node.end)];
+      }
+    };
+    return QueryParser.parse(query, Sample.lineContext(names)).flatMap(read);
+  };
+
+  it.each([
+    ["#Home today", ["today"]],
+    ["today #home", ["today"]],
+    ["@outside ##Home", ["tomorrow"]],
+    ["##Home !@outside", ["today"]],
+    ["##Home !today", ["tomorrow"]],
+    ["#Home /Errands", ["today"]],
+    ["(today | overdue) p1", ["overdue"]],
+    ["p1 (today | overdue)", ["overdue"]],
+    ["overdue | ##Home tomorrow", ["overdue", "tomorrow"]],
+    ["7 days p1", ["overdue"]],
+    ["@bills search: bills", []],
+  ])("all have to match: %s", (query, expected) => {
+    expect(Queries.ids(query)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ["#Home Improvement @a", ["#Home Improvement", "@a"]],
+    ["#Home Sale @a", ["#Home Sale", "@a"]],
+    ["# Home @a", ["# Home", "@a"]],
+    ["#Meeting notes today", ["#Meeting", "notes", "today"]],
+    ["no date no labels #Home", ["no date", "no labels", "#Home"]],
+    ["due: next week overdue", ["due: next week", "overdue"]],
+    ["due before: 5 january p1", ["due before: 5 january", "p1"]],
+    ["@a due before : friday", ["@a", "due before : friday"]],
+    ["+sam lee -7 days", ["+sam lee", "-7 days"]],
+    ['#"Home today" p1', ['#"Home today"', "p1"]],
+    ["#Home \\@work p1", ["#Home \\@work", "p1"]],
+    ["#Home \\today", ["#Home \\today"]],
+    ["#AC / DC @a", ["#AC / DC", "@a"]],
+    ["#Hurry ! now", ["#Hurry ! now"]],
+    ["search: milk @store today", ["search: milk @store today"]],
+    ["team: Crew @a", ["team: Crew", "@a"]],
+    ["@a !#Home !p1", ["@a", "not #Home", "not p1"]],
+  ])("are told apart in %s", (query, expected) => {
+    expect(termsIn(query)).toStrictEqual(expected);
+  });
+
+  it.each([
+    ["#Meeting notes", { projects: ["Meeting notes"] }],
+    ["##Plan p1", { projects: ["Plan", "plan P1"] }],
+    ["#Lists @home", { projects: ["Lists @home"] }],
+    ["#Meet* notes", { projects: ["Meeting notes"] }],
+    ["/Due today", { sections: new Map([["home", ["Due today"]]]) }],
+    ["@to all", { labels: ["to all"] }],
+    ["+Sam Today", { people: new Map([["", ["Sam Today"]]]) }],
+    ["team: Crew today", { teams: ["Crew today"] }],
+    ["#Ready ! p1", { projects: ["Ready ! p1"] }],
+  ])("are one term where that is a name: %s", (query, names) => {
+    expect(termsIn(query, names)).toStrictEqual([query]);
+    expect(termsIn(`${query} overdue`, names)).toStrictEqual([
+      query,
+      "overdue",
+    ]);
+  });
+
+  it.each([
+    ["today !p1", "today & !p1"],
+    ["p1 !today", "p1 & !today"],
+    ["today !p1 !no date overdue", "today & !p1 & !no date & overdue"],
+    ["@work !p1 today", "@work & !p1 & today"],
+    ["p1 ! p2 today", "p1 & ! p2 & today"],
+    ["@work ! @home", "@work & ! @home"],
+    ["p1 !(p2 | p3)", "p1 & !(p2 | p3)"],
+    ["p1 ! (p2 | p3) today", "p1 & ! (p2 | p3) & today"],
+    ["p1 # Home", "p1 & # Home"],
+    ["p1 !@ work today", "p1 & !@ work & today"],
+  ])("can have a not before them: %s", (query, same) => {
+    expect(termsIn(query)).toStrictEqual(termsIn(same));
+  });
+
+  it.each(["p1 ", "@a ", "#Home ", "team: x ", "!p1 "])(
+    "do not take long to read when a valid one is repeated: %s",
+    (term) => {
+      const names = {
+        labels: Array.from({ length: 300 }, (_, at) => `label ${String(at)}`),
+        projects: ["Home"],
+        teams: ["x"],
+      };
+      const query = `today ${term.repeat(Math.floor(1_000 / term.length))}`;
+      const start = performance.now();
+      QueryParser.parse(query, Sample.lineContext(names));
+      expect(performance.now() - start).toBeLessThan(300);
+    },
+  );
+
+  it("do not take long to read, however many there are", () => {
+    const words = "today milk ".repeat(90);
+    const start = performance.now();
+    expect(Queries.errorSpan(words)).not.toBeNull();
+    expect(Queries.errorSpan(`#${words}`)).not.toBeNull();
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+});
+
 describe("the order a query asks for", () => {
   it.each([
     ["today", "smart"],
@@ -285,7 +402,8 @@ describe("errors", () => {
     ["today milk", 0, 10],
     ["p1 & date: someday", 5, 18],
     ['#"Unclosed', 1, 2],
-    ["(today) p1", 8, 10],
+    ["(today) milk", 8, 12],
+    ["#Home milk: p1 due: someday", 15, 27],
   ])("rejects %j from %i to %i", (query, start, end) => {
     expect(Queries.errorSpan(query)).toStrictEqual([start, end]);
   });

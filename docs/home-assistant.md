@@ -65,7 +65,7 @@ opens that one. Open the `https://` address in the browser yourself to install W
 ## Bring Your Tasks Along
 
 On the server you used before, open Settings, then Your Data, and choose Export Everything. In
-Home Assistant, open the same page and import that file. History and the trash stay behind, as
+Home Assistant, open the same page and import that file. The audit trail and the trash stay behind, as
 [backups and exports](data.md#import-an-export) says.
 
 ## Accounts

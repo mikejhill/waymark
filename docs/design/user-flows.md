@@ -38,6 +38,7 @@ flowchart LR
   highlight, and then it starts from the page.
 - Inside a list, the line at the end of each project and section adds in place, and stays open
   for the next one. The arrows stop at these lines as they do at tasks.
+- A task is added right below another with N, or from that one's menu.
 - A sub-task is added from its parent's row, with Shift Q, the + on the row, or a hold.
 - An unfinished line is kept when the panel is closed.
 

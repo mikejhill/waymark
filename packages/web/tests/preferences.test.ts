@@ -66,9 +66,10 @@ describe("Preferences", () => {
     expect(preferences.homeView()).toBe("#/today");
     expect(preferences.motion()).toBe("on");
     expect(preferences.swipes()).toStrictEqual({
-      right: "complete",
-      left: "schedule",
+      right: "schedule",
+      left: "focus",
     });
+    expect(preferences.suggestsFocus()).toBe(false);
   });
 
   it("reads what was chosen, unless it means nothing here", () => {
@@ -78,6 +79,7 @@ describe("Preferences", () => {
       ["motion", "fast"],
       ["swipeRight", "select"],
       ["swipeLeft", "sing"],
+      ["focusOffer", "on"],
     ] as const) {
       ws.run(new SettingActions(ws.context()).set(key, value));
     }
@@ -86,8 +88,9 @@ describe("Preferences", () => {
     expect(preferences.motion()).toBe("fast");
     expect(preferences.swipes()).toStrictEqual({
       right: "select",
-      left: "schedule",
+      left: "focus",
     });
+    expect(preferences.suggestsFocus()).toBe(true);
   });
 });
 

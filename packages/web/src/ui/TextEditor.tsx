@@ -50,8 +50,8 @@ function Legend(props: {
             </dt>
             <dd>
               Already in the list. Keep the number and edit or move the line as
-              you like. Its comments, files, and history stay with it. Without
-              the line, it goes to the Trash.
+              you like. Its comments, files, and audit trail stay with it.
+              Without the line, it goes to the Trash.
             </dd>
           </div>
         ) : null}

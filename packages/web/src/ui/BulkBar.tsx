@@ -14,9 +14,9 @@ import {
 } from "../workspace/index.ts";
 import { CompleteOn } from "./CompleteOn.tsx";
 import { useController } from "./Controller.tsx";
-import { DatePicker } from "./DatePicker.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
 import { LabelPicker } from "./LabelPicker.tsx";
+import { DatePicker } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { PickList } from "./PickList.tsx";
 import { RowTyping } from "./row-work.ts";

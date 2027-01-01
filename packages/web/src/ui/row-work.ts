@@ -1,4 +1,4 @@
-/** @file What is typed in a list without opening a task: its title, or a sub-task under it (P1). */
+/** @file What is typed in a list without opening a task: its title, a sub-task under it, or a task below it (P1). */
 
 import type { Task } from "@waymark/core";
 import { flushSync } from "react-dom";
@@ -11,6 +11,7 @@ import {
 } from "../workspace/index.ts";
 import type { Controller } from "./Controller.tsx";
 import { Reach } from "./reach.ts";
+import type { RowWork } from "./RowWork.tsx";
 
 /** Begins to type in rows. */
 export class RowTyping {
@@ -110,9 +111,48 @@ export class RowTyping {
       controller.run(unfold, null);
     }
     controller.selectTask(task.id);
+    RowTyping.#typeIn(controller, { kind: "subTask", taskId: task.id, group });
+  }
+
+  /**
+   * Add a task right below another in a list, in the same place.
+   * @returns Whether that can be done here: not where the task has no row, or takes no tasks beside it.
+   */
+  static addBelow(
+    controller: Controller,
+    task: Task,
+    near: string | null = null,
+  ): boolean {
+    const { state } = controller.context();
+    const group =
+      RowTyping.#groupOf(task.id, near) ??
+      RowTyping.#inOf(
+        document.querySelector(
+          `.view [data-in][data-task-id="${CSS.escape(task.id)}"]`,
+        ),
+      );
+    if (
+      group === null ||
+      task.deletedAt !== null ||
+      task.completedAt !== null ||
+      !new ViewContents(state).areTakenBy(task.projectId)
+    ) {
+      return false;
+    }
+    if (group === RowTyping.panel) {
+      RowTyping.#pressAdd();
+      return true;
+    }
+    controller.selectTask(task.id);
+    RowTyping.#typeIn(controller, { kind: "below", taskId: task.id, group });
+    return true;
+  }
+
+  /** Draw a line in a list and go to it. */
+  static #typeIn(controller: Controller, work: RowWork): void {
     // Drawn at once: a phone only shows its keyboard for a field that a tap goes to itself.
     flushSync(() => {
-      controller.workOn({ kind: "subTask", taskId: task.id, group });
+      controller.workOn(work);
     });
     // A line left unfinished is there already, and does not take the focus by itself.
     document

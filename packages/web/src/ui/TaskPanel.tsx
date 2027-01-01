@@ -188,7 +188,7 @@ function PanelItems(
           className="menu-item"
           href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
         >
-          History
+          Audit trail
         </a>
       </div>
       {editable ? (

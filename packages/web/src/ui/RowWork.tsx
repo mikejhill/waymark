@@ -14,6 +14,8 @@ export type RowWork = {
   (
     | { readonly kind: "title"; readonly caret?: number | undefined }
     | { readonly kind: "subTask" }
+    /** A task below it, and then below the one that was added last. */
+    | { readonly kind: "below"; readonly after?: string | undefined }
     /** One field of the task, picked beside its row. */
     | { readonly kind: "field"; readonly field: KeyedField }
   );
@@ -36,21 +38,54 @@ export function useTitleCaret(): number | undefined {
   return work?.kind === "title" ? work.caret : undefined;
 }
 
+/** Where a line for new tasks is in a list. */
+export interface LineSpot {
+  /** The task it was opened for. */
+  readonly taskId: string;
+  /** The row it comes after, with what is under that one. */
+  readonly rowId: string;
+  /** The task that was added last, also when its row is elsewhere; the one it was opened for before that. */
+  readonly lastId: string;
+  /** Whether it adds beside the row, and not under it. */
+  readonly below: boolean;
+}
+
+/** Finds tasks in a group. */
+class Listed {
+  /** Whether it lists a task. */
+  static has({ nodes }: TaskGroup, id: string): boolean {
+    return nodes.some(({ task }) => task.id === id);
+  }
+
+  /** Where the line for some work is in the group of its task. */
+  static spotIn(
+    home: TaskGroup,
+    work: Extract<RowWork, { readonly kind: "subTask" | "below" }>,
+  ): LineSpot {
+    const { taskId } = work;
+    if (work.kind === "subTask") {
+      return { taskId, rowId: taskId, lastId: taskId, below: false };
+    }
+    const { after: lastId = taskId } = work;
+    const rowId = Listed.has(home, lastId) ? lastId : taskId;
+    return { taskId, rowId, lastId, below: true };
+  }
+}
+
 /**
- * The task in a group that a sub-task is being typed for; null for none. The line follows its task:
- * an urgent sub-task can take it to another group while the next one is typed.
+ * Where a task is being typed in a group; null for nowhere. The line follows its task: an urgent
+ * sub-task can take it to another group while the next one is typed.
  */
-export function useSubTaskIn(
+export function useLineIn(
   { key }: TaskGroup,
   groups: readonly TaskGroup[],
-): string | null {
+): LineSpot | null {
   const work = useContext(RowWorkContext);
-  if (work?.kind !== "subTask") {
+  if (work?.kind !== "subTask" && work?.kind !== "below") {
     return null;
   }
-  const holding = groups.filter(({ nodes }) =>
-    nodes.some(({ task }) => task.id === work.taskId),
-  );
-  const home = holding.find((group) => group.key === work.group) ?? holding[0];
-  return home?.key === key ? work.taskId : null;
+  const { taskId, group } = work;
+  const holding = groups.filter((each) => Listed.has(each, taskId));
+  const home = holding.find((each) => each.key === group) ?? holding[0];
+  return home?.key === key ? Listed.spotIn(home, work) : null;
 }

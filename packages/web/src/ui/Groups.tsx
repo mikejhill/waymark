@@ -28,10 +28,10 @@ import { GroupDrops } from "./group-drops.ts";
 import { GroupLists } from "./group-lists.ts";
 import { ListStops } from "./list-stops.ts";
 import type { Overdue } from "./OverdueTools.tsx";
-import { useSubTaskIn } from "./RowWork.tsx";
+import { useLineIn } from "./RowWork.tsx";
 import { GroupHeading, useSectionDrops } from "./SectionHeading.tsx";
 import { Shuffle } from "./Shuffle.tsx";
-import { SubTaskInRow } from "./SubTaskLine.tsx";
+import { LineInRow } from "./SubTaskLine.tsx";
 import { DRAG_TYPE, RowLook, TaskRow } from "./TaskRow.tsx";
 
 /** Group list settings. */
@@ -59,7 +59,7 @@ interface DropHint {
   readonly beforeId: string | null;
 }
 
-/** The tasks of a group, and under one of them the line for a sub-task while it is typed. */
+/** The tasks of a group, and among them the line for a task while it is typed. */
 function Rows(
   props: GroupsProps & {
     readonly group: TaskGroup;
@@ -71,7 +71,7 @@ function Rows(
   const nodes = GroupLists.nodesShown(props.layout, group);
   const branch = GroupLists.branchOf(
     nodes,
-    useSubTaskIn(group, props.view.groups),
+    useLineIn(group, props.view.groups),
   );
   const showProject =
     !GroupLists.isOneProject(props.viewRef) &&
@@ -104,7 +104,7 @@ function Rows(
         />,
         branch?.end === index ? (
           <li key="sub-task" style={RowLook.indent(board ? 0 : branch.depth)}>
-            <SubTaskInRow taskId={branch.taskId} state={props.state} />
+            <LineInRow {...props} spot={branch.spot} />
           </li>
         ) : null,
       ])}

@@ -113,6 +113,7 @@ export class ShortcutActions {
     ShortcutHandlers,
     | "open"
     | "addSubTask"
+    | "addBelow"
     | "complete"
     | "completeOn"
     | "focus"
@@ -133,6 +134,9 @@ export class ShortcutActions {
       },
       addSubTask: () => {
         tasks.addSubTask();
+      },
+      addBelow: () => {
+        tasks.addBelow();
       },
       complete: () => {
         tasks.complete();

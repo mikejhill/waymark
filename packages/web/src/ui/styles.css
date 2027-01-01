@@ -2253,6 +2253,11 @@ button.review-title:hover {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* The row says it already; Shift held for a press would also have the browser draw a box. */
+.task.selected > .task-body:focus-visible {
+  outline: 0;
+}
+
 /* Priority bar (G3): paint and length both show priority. */
 .bar {
   position: absolute;
@@ -3719,7 +3724,7 @@ button.icon-button.quick-close {
 /* The one the keys act on, among those selected */
 .task.selected.marked {
   background: color-mix(in srgb, var(--accent) 20%, var(--paper));
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 4px 0 0 var(--accent);
 }
 
 .cal-task.marked {

@@ -20,7 +20,7 @@ import { ListStops } from "./list-stops.ts";
 import { GroupMark } from "./PlaceMarks.tsx";
 import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
-import { useIsTitleTyped, useSubTaskIn } from "./RowWork.tsx";
+import { useIsTitleTyped, useLineIn, type LineSpot } from "./RowWork.tsx";
 import { GroupFold, GroupName, useHeadingStop } from "./SectionHeading.tsx";
 import { AddSubTask, Check, OpenDetails, TaskFold } from "./TaskRow.tsx";
 
@@ -34,8 +34,8 @@ interface TaskTableProps {
   readonly today: PlainDate;
   readonly selectedId: string | null;
   readonly marked: ReadonlySet<string>;
-  /** The line in which a sub-task of a task is typed. */
-  readonly subTaskLine: (taskId: string) => ReactElement;
+  /** The line in which a task is typed among those of a group. */
+  readonly lineAt: (spot: LineSpot, group: TaskGroup) => ReactElement;
   /** What stands in the heading of what is late, and under it. */
   readonly overdue: {
     readonly tools: ReactElement | null;
@@ -211,7 +211,7 @@ function Group(
   const nodes = GroupLists.nodesShown("table", group);
   const branch = GroupLists.branchOf(
     nodes,
-    useSubTaskIn(group, props.view.groups),
+    useLineIn(group, props.view.groups),
   );
   const span = props.display.columns.length + 1;
   return (
@@ -230,7 +230,7 @@ function Group(
         branch?.end === index ? (
           <tr key="sub-task">
             <td colSpan={span} style={TableIndents.of(branch.depth, group)}>
-              {props.subTaskLine(branch.taskId)}
+              {props.lineAt(branch.spot, group)}
             </td>
           </tr>
         ) : null,

@@ -419,7 +419,7 @@ function HistoryItem(props: { readonly id: string }): ReactElement {
       className="menu-item"
       href={Routes.hashOf({ kind: "history", of: "project", id: props.id })}
     >
-      History
+      Audit trail
     </a>
   );
 }

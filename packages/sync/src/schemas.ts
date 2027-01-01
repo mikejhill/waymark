@@ -287,6 +287,7 @@ export class Schemas {
       "motion",
       "folded",
       "focus",
+      "focusOffer",
       "sidebar",
       "swipeRight",
       "swipeLeft",

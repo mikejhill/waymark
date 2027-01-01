@@ -15,7 +15,7 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { DatePicker } from "./DatePicker.tsx";
+import { DatePicker } from "./LaterPanes.tsx";
 import { OverdueReview } from "./LaterParts.tsx";
 import { Menu } from "./Menu.tsx";
 import { useApply, useLate, type OverdueToolsProps } from "./OverdueWork.tsx";

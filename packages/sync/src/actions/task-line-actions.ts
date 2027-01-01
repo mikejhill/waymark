@@ -12,6 +12,7 @@ import { Lookup } from "./entities.ts";
 import { EntityActions } from "./entity-actions.ts";
 import { LabelNames } from "./label-names.ts";
 import { Assignees } from "./people.ts";
+import { Placing, type Spot } from "./placing.ts";
 
 /** Defaults for tasks added from a view. */
 export interface AddDefaults {
@@ -26,6 +27,8 @@ export interface Placement {
   readonly parentId?: string | null;
   readonly sectionId?: string | null;
   readonly description?: string;
+  /** The task it comes right after, where that is in the same place; else it comes last. */
+  readonly afterId?: string;
 }
 
 /** Fields of a task to change. */
@@ -65,12 +68,7 @@ export class TaskLineActions {
         ? this.#destination(draft, defaults, placement)
         : { projectId: parent.projectId, sectionId: parent.sectionId };
     const parentId = parent?.id ?? null;
-    const siblings = Lookup.live(this.#context.state.task).filter(
-      (task) =>
-        task.projectId === where.projectId &&
-        task.parentId === parentId &&
-        task.sectionId === where.sectionId,
-    );
+    const { order, room } = this.#orderAt({ ...where, parentId }, placement);
     const task: Task = {
       ...new EntityActions(this.#context).base(),
       title: draft.title,
@@ -78,7 +76,7 @@ export class TaskLineActions {
       projectId: where.projectId,
       sectionId: where.sectionId,
       parentId,
-      order: Lookup.keyAfterLast(siblings),
+      order,
       priority: draft.priority ?? 4,
       labels: labels.names,
       assigneeId: new Assignees(this.#context.state).find(
@@ -99,6 +97,7 @@ export class TaskLineActions {
     };
     return [
       ...labels.commands,
+      ...room,
       {
         id: this.#context.newId(),
         type: "put",
@@ -142,6 +141,30 @@ export class TaskLineActions {
             changes,
           }),
         ];
+  }
+
+  /** The order key of a new task at a spot, and what makes room for it. */
+  #orderAt(
+    spot: Spot,
+    { afterId }: Placement,
+  ): { readonly order: string; readonly room: readonly Command[] } {
+    const placing = new Placing(this.#context);
+    const open = placing.siblingsAt(spot, "");
+    const at = open.findIndex(({ id }) => id === afterId);
+    if (at !== -1) {
+      const { order, moved } = Placing.keyBefore(
+        open,
+        open[at + 1]?.id ?? null,
+      );
+      return { order, room: placing.makeRoom(moved) };
+    }
+    const siblings = Lookup.live(this.#context.state.task).filter(
+      (task) =>
+        task.projectId === spot.projectId &&
+        task.parentId === spot.parentId &&
+        task.sectionId === spot.sectionId,
+    );
+    return { order: Lookup.keyAfterLast(siblings), room: [] };
   }
 
   /** The project and section a draft names, falling back to the defaults and then the Inbox. */

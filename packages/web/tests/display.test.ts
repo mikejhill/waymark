@@ -94,6 +94,7 @@ describe("actionFor", () => {
   it("maps single keys, Ctrl shortcuts, and g sequences", () => {
     expect(Shortcuts.actionFor(press("q"), false)).toBe("addTask");
     expect(Shortcuts.actionFor(press("Q"), false)).toBe("addSubTask");
+    expect(Shortcuts.actionFor(press("n"), false)).toBe("addBelow");
     expect(Shortcuts.actionFor(press("ArrowDown"), false)).toBe("next");
     expect(Shortcuts.actionFor(press("K", true), false)).toBe("palette");
     expect(Shortcuts.actionFor(press("t"), true)).toBe("goToday");

@@ -62,6 +62,7 @@ export class ShortcutList {
         { keys: "E", description: "Complete" },
         { keys: "Shift E", description: "Complete, as done earlier" },
         { keys: "F", description: "Add to today’s focus, or remove" },
+        { keys: "N", description: "Add a task below it" },
         { keys: "Shift Q", description: "Add a sub-task" },
         { keys: "X", description: "Select it, to change several at once" },
         {
