@@ -8871,9 +8871,9 @@ test("UX-201 every session can be seen, and ended together with all the others",
   browser,
 }) => {
   await Accounts.signIn(page);
-  const { context, guest } = await Accounts.invite(page, browser, "Plover");
+  const { context, guest } = await Accounts.invite(page, browser, "Sandpiper");
   const { phone } = await Doings.openPhone(browser, {
-    name: "Plover",
+    name: "Sandpiper",
     password: Accounts.guestPassword,
   });
   await expect(phone.getByRole("main")).toBeVisible();
@@ -8888,7 +8888,7 @@ test("UX-201 every session can be seen, and ended together with all the others",
   await Steps.confirm(guest, "Sign Out", "Everywhere Else");
   await expect(rows).toHaveCount(1);
   const again = await Doings.openPhone(browser, {
-    name: "Plover",
+    name: "Sandpiper",
     password: Accounts.guestPassword,
   });
   await expect(again.phone.getByRole("main")).toBeVisible();
