@@ -7611,6 +7611,36 @@ test("UX-172 the search finds tasks by what they mean, once that is turned on", 
   // No task is sent to try it.
   expect(provider.read).toStrictEqual(["test"]);
 
+  // What another device changed shows, also when it arrives after a test that began before it.
+  const tested = Promise.withResolvers<undefined>();
+  await page.route("**/api/assist/test", async (route) => {
+    await tested.promise;
+    await route.continue();
+  });
+  const changed = Promise.withResolvers<undefined>();
+  await page.route("**/api/assist", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await changed.promise;
+    await route.fulfill({
+      response,
+      body: body.replace(/"meaningModel":"[^"]*"/, '"meaningModel":"newer"'),
+    });
+  });
+  const answered = page.waitForResponse("**/api/assist/test");
+  await section.getByRole("button", { name: "Test" }).click();
+  const read = page.waitForRequest("**/api/assist");
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await read;
+  tested.resolve(undefined);
+  await answered;
+  await expect(section.getByRole("button", { name: "Test" })).toBeFocused();
+  changed.resolve(undefined);
+  await expect(section.getByLabel("Embeddings Model")).toHaveValue("newer");
+  await page.unrouteAll({ behavior: "wait" });
+
   await Steps.blur(page);
   await page.keyboard.press("/");
   await page.keyboard.type("vehicle");
@@ -8097,6 +8127,8 @@ test("UX-186 a picture that comes with text is attached, except where the text i
   const other = '<img src="https://example.com/b.png">';
   await Pasting.picture(page, "other.png", address);
   await Pasting.picture(page, "other.png", address, other);
+  const lazy = `<img data-src="${address}" src="https://example.com/b.png">`;
+  await Pasting.picture(page, "other.png", address, lazy);
   await Pasting.picture(
     page,
     "web.png",

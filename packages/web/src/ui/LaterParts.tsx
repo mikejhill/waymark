@@ -2,6 +2,9 @@
 
 /* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
 
+import type { Notification } from "@waymark/core";
+import type { ReactElement } from "react";
+
 import { Later } from "./Later.tsx";
 
 export const BulkBar = Later.part(
@@ -31,9 +34,18 @@ export const QuickAddScreen = Later.part(
   Later.layout,
 );
 
+/** A reminder without its buttons, so that it is told even if their file cannot be had. */
+function PlainReminder(props: { readonly latest: Notification }): ReactElement {
+  return (
+    <div className="reminder-alert" role="alert">
+      <a href="#/notifications">{props.latest.title}</a>
+    </div>
+  );
+}
+
 export const ReminderCard = Later.part(
   async () => (await import("./ReminderCard.tsx")).ReminderCard,
-  Later.layout,
+  { waiting: PlainReminder, missing: PlainReminder },
   true,
 );
 

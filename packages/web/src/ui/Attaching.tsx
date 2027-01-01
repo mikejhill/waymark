@@ -38,12 +38,16 @@ export class FilePastes {
   static #isOnlyFiles(data: DataTransfer): boolean {
     const text = data.getData("text/plain").trim();
     // A picture that is copied from a page comes with its tag. Any words beside it would be in the text too.
-    const html = data.getData("text/html").replaceAll("&amp;", "&");
+    const [, tag = "", another] = data
+      .getData("text/html")
+      .replaceAll("&amp;", "&")
+      .split("<img");
     return (
       text === "" ||
       (/^https?:\/\/\S+$/.test(text) &&
-        html.includes("<img") &&
-        html.includes(`src="${text}"`))
+        another === undefined &&
+        // With the space, as a page can have the address of another picture in "data-src".
+        tag.slice(0, tag.indexOf(">")).includes(` src="${text}"`))
     );
   }
 

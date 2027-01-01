@@ -262,12 +262,14 @@ export function AssistSettings(): ReactElement | null {
     done: string,
     isChange = true,
   ): Promise<boolean> => {
-    // What was asked before a change does not know of it.
-    shown.current = asked.current;
+    if (isChange) {
+      // What was asked before a change does not know of it.
+      shown.current = asked.current;
+    }
     try {
       await confirmed(work);
-      shown.current = asked.current;
       if (isChange) {
+        shown.current = asked.current;
         setSettings(await assist.settings());
       }
       setError(null);
