@@ -110,6 +110,9 @@ export class ApiSchemas {
     body: z.string(),
     attachments: z.array(
       z.object({
+        id: ApiSchemas.#id.meta({
+          description: "`getFile` returns the file with this id",
+        }),
         name: z.string(),
         type: z.string(),
         size: z.number().int(),

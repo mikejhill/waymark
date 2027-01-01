@@ -330,6 +330,7 @@ export class Harness {
     this.api = new ApiService({
       store: this.store,
       workspace: this.workspace,
+      files: this.files,
       clock: this.clock,
     });
     this.inbound = new InboundService({

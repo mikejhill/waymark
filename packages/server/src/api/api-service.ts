@@ -7,11 +7,13 @@ import {
   WorkspaceStates,
 } from "@waymark/sync";
 
+import type { FileService } from "../files/index.ts";
 import type { Clock } from "../shared/clock.ts";
 import type { SqliteStore } from "../store/index.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
 import { CommentApi } from "./comment-api.ts";
 import { Edits } from "./edits.ts";
+import { FileApi } from "./file-api.ts";
 import { Finder, type Kind } from "./finder.ts";
 import { LabelApi } from "./label-api.ts";
 import { ProjectApi } from "./project-api.ts";
@@ -22,6 +24,7 @@ import { TaskApi } from "./task-api.ts";
 export interface ApiServiceDependencies {
   readonly store: SqliteStore;
   readonly workspace: WorkspaceService;
+  readonly files: FileService;
   readonly clock: Clock;
 }
 
@@ -32,12 +35,13 @@ export class ApiService {
   readonly sections: SectionApi;
   readonly labels: LabelApi;
   readonly comments: CommentApi;
+  readonly files: FileApi;
 
   readonly #store: SqliteStore;
   readonly #workspace: WorkspaceService;
   readonly #edits: Edits;
 
-  constructor({ store, workspace, clock }: ApiServiceDependencies) {
+  constructor({ store, workspace, files, clock }: ApiServiceDependencies) {
     this.#store = store;
     this.#workspace = workspace;
     const edits = new Edits(workspace, clock);
@@ -47,6 +51,7 @@ export class ApiService {
     this.sections = new SectionApi(workspace, edits);
     this.labels = new LabelApi(workspace, edits);
     this.comments = new CommentApi(workspace, edits, (id) => this.#nameOf(id));
+    this.files = new FileApi(workspace, files);
   }
 
   /** Move something to the trash, where it stays for 30 days. */
