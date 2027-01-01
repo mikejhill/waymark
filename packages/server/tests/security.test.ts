@@ -326,28 +326,32 @@ describe("sign-in", () => {
     expect(line).not.toContain("mistake");
   });
 
-  it("tells the account's owner about a new place once, and about guessing once an hour", async () => {
-    const h = Harness.open();
-    await h.signIn();
-    await OwnDevices.signIn(h, OwnDevices.password, {});
-    expect(h.alerts).toStrictEqual([]);
-    await OwnDevices.signIn(h);
-    await OwnDevices.signIn(h);
-    expect(h.alerts.map(({ title }) => title)).toStrictEqual([
-      "New sign-in to Waymark",
-    ]);
-    expect(h.alerts[0]?.body).toContain(
-      "Safari on iPhone, from 198.51.100.7. If this was not you",
-    );
-    for (let i = 0; i < 8; i++) {
-      await OwnDevices.signIn(h, "nope nope nope");
-      h.clock.advance(4 * OwnDevices.minute);
-    }
-    expect(h.alerts.map(({ title }) => title)).toStrictEqual([
-      "New sign-in to Waymark",
-      "Wrong passwords for your Waymark account",
-    ]);
-  });
+  it(
+    "tells the account's owner about a new place once, and about guessing once an hour",
+    OwnDevices.slow,
+    async () => {
+      const h = Harness.open();
+      await h.signIn();
+      await OwnDevices.signIn(h, OwnDevices.password, {});
+      expect(h.alerts).toStrictEqual([]);
+      await OwnDevices.signIn(h);
+      await OwnDevices.signIn(h);
+      expect(h.alerts.map(({ title }) => title)).toStrictEqual([
+        "New sign-in to Waymark",
+      ]);
+      expect(h.alerts[0]?.body).toContain(
+        "Safari on iPhone, from 198.51.100.7. If this was not you",
+      );
+      for (let i = 0; i < 8; i++) {
+        await OwnDevices.signIn(h, "nope nope nope");
+        h.clock.advance(4 * OwnDevices.minute);
+      }
+      expect(h.alerts.map(({ title }) => title)).toStrictEqual([
+        "New sign-in to Waymark",
+        "Wrong passwords for your Waymark account",
+      ]);
+    },
+  );
 });
 
 describe("the Security page", () => {
