@@ -383,6 +383,25 @@ describe("shortcuts on a task", () => {
     expect(screen.said.at(-1)).toMatch(/Select one task/);
   });
 
+  it("add a task below it, whatever is marked", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two").mark("One");
+    Keys.on(screen, "addBelow");
+    expect(screen.work).toStrictEqual({
+      kind: "below",
+      taskId: screen.ws.task("Two").id,
+      group: "list",
+    });
+    expect(screen.marks.size).toBe(1);
+  });
+
+  it("add no task below one that is completed", () => {
+    const { ws } = Keys.on(Screen.inbox(["One"]).select("One"), "complete");
+    const screen = new Screen(ws, { kind: "completed" }).select("One");
+    Keys.on(screen, "addBelow");
+    expect(screen.work).toBeNull();
+    expect(screen.said.at(-1)).toMatch(/cannot be added below/);
+  });
+
   it("are for the row that was pressed, where a task has several", () => {
     const screen = Screen.inbox(["One"]).press("One");
     const first = screen.row("One").cloneNode(true);

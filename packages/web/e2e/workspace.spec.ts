@@ -870,7 +870,9 @@ test("UX-57 an archived project shows its tasks, says where they are, and takes 
     details.getByRole("button", { name: "Add a sub-task" }),
   ).toHaveCount(0);
   await details.getByRole("button", { name: "More for This Task" }).click();
-  await expect(details.getByRole("link", { name: "History" })).toBeVisible();
+  await expect(
+    details.getByRole("link", { name: "Audit trail" }),
+  ).toBeVisible();
   await expect(details.getByRole("button", { name: "Duplicate" })).toHaveCount(
     0,
   );
@@ -1897,7 +1899,7 @@ test("UX-33 a team shares its projects, folders, and labels with everyone in it"
   await context.close();
 });
 
-test("UX-34 history shows who did what, where, and when", async ({
+test("UX-34 the audit trail shows who did what, where, and when", async ({
   page,
   context,
 }) => {
@@ -1910,9 +1912,9 @@ test("UX-34 history shows who did what, where, and when", async ({
     .getByRole("checkbox")
     .click();
   await Steps.synced(page);
-  await Steps.pressMore(page, "History");
+  await Steps.pressMore(page, "Audit trail");
   await expect(
-    page.getByRole("heading", { level: 1, name: "History of Logbook" }),
+    page.getByRole("heading", { level: 1, name: "Audit trail of Logbook" }),
   ).toBeVisible();
   const lines = page.locator(".history li");
   await expect(lines).toHaveText([
@@ -1931,22 +1933,31 @@ test("UX-34 history shows who did what, where, and when", async ({
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page
     .getByRole("group", { name: "More", exact: true })
-    .getByRole("link", { name: "History" })
+    .getByRole("link", { name: "Audit trail" })
     .click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "History of Sharpen the axe" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Audit trail of Sharpen the axe",
+    }),
   ).toBeVisible();
+  await expect(lines).toHaveCount(2);
+  // Everything there is of this one task, so there is nothing to choose.
+  await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
 
+  await page.goto("/#/history");
+  await expect(page.getByLabel("Kind", { exact: true })).toBeVisible();
   await context.setOffline(true);
   await page
     .getByRole("main")
     .getByLabel("Project", { exact: true })
     .selectOption("Logbook");
   await expect(page.getByRole("alert")).toContainText(
-    "History comes from the server",
+    "The audit trail comes from the server",
   );
   await context.setOffline(false);
   await page.getByRole("button", { name: "Try Again" }).click();
+  // The kind chosen before still holds for a list of many.
   await expect(lines).toHaveText([/You completed Sharpen the axe/]);
 });
 
@@ -1959,13 +1970,13 @@ test("UX-35 progress stays hidden until it is turned on, then counts what was fi
     .getByRole("region", { name: "Library" })
     .getByRole("checkbox", { name: "Show in Sidebar" });
   await kept.check();
-  await Steps.library(page, "History");
+  await Steps.library(page, "Audit trail");
   const nav = page.getByRole("link", { name: "Progress", exact: true });
   // The page left behind lists it too, until the next one is there.
   await expect(
     page
       .getByRole("navigation", { name: "Library" })
-      .getByRole("link", { name: "History" }),
+      .getByRole("link", { name: "Audit trail" }),
   ).toBeVisible();
   await expect(nav).toHaveCount(0);
 
@@ -3326,14 +3337,14 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   expect((box?.x ?? 0) - 272).toBeLessThanOrEqual(24);
 });
 
-test("UX-74 a finger swipes a task to complete or schedule it, and holds it to select", async ({
+test("UX-74 a finger swipes a task to schedule or focus on it, and holds it to select", async ({
   page,
   browser,
 }) => {
   await Accounts.signIn(page);
   const { phone, close } = await Doings.openPhone(browser);
   for (const title of [
-    "Swipe it done",
+    "Swipe it first",
     "Swipe it later",
     "Hold it",
     "Tap it",
@@ -3343,15 +3354,19 @@ test("UX-74 a finger swipes a task to complete or schedule it, and holds it to s
   const row = (title: string): Locator =>
     phone.locator("main li.task", { hasText: title });
 
-  // A short slip is not a swipe; a long one to the right completes the task.
-  await Finger.swipe(phone, row("Swipe it done"), 30);
-  await expect(row("Swipe it done")).toHaveCount(1);
-  await Finger.swipe(phone, row("Swipe it done"), 160);
-  await expect(row("Swipe it done")).toHaveCount(0);
-  await expect(phone.locator(".toast")).toContainText("Completed task");
+  // A short slip is not a swipe; a long one to the left puts the task in the focus of today.
+  const inFocus = row("Swipe it first").locator(".fact.focus");
+  await Finger.swipe(phone, row("Swipe it first"), -30);
+  await expect(inFocus).toHaveCount(0);
+  await Finger.swipe(phone, row("Swipe it first"), -160);
+  await expect(inFocus).toBeVisible();
+  // Undo leaves the day as it was, so that a focus is still suggested for it in another test.
+  // The browser takes a tap right after a swipe as the end of it, so this is a click.
+  await phone.getByRole("button", { name: "Undo" }).click();
+  await expect(inFocus).toHaveCount(0);
 
-  // To the left, its date is ready to be chosen, without opening the task.
-  await Finger.swipe(phone, row("Swipe it later"), -160);
+  // To the right, its date is ready to be chosen, without opening the task.
+  await Finger.swipe(phone, row("Swipe it later"), 160);
   const panel = phone.locator(".panel");
   const date = phone.getByRole("dialog", { name: "Change Swipe it later" });
   await expect(date.getByRole("button", { name: "Tomorrow" })).toBeVisible();
@@ -3382,6 +3397,8 @@ test("UX-74 a finger swipes a task to complete or schedule it, and holds it to s
   await phone.goto("/#/inbox");
   await Finger.swipe(phone, row("Hold it"), 160);
   await expect(bar).toContainText("1 Selected");
+  await phone.goto("/#/settings/general");
+  await general.getByLabel("Swipe Right").selectOption("schedule");
   await close();
 });
 
@@ -6855,7 +6872,7 @@ test("UX-148 an earlier day is given by touch, for one open task or several", as
   await close();
 });
 
-test("UX-142 what to focus on today stands first, by key, menu, or finger, and is offered", async ({
+test("UX-142 what to focus on today stands first, by key, menu, or finger, and is offered when wanted", async ({
   page,
   browser,
 }) => {
@@ -6866,6 +6883,15 @@ test("UX-142 what to focus on today stands first, by key, menu, or finger, and i
     "Pay the fees {today}",
   );
   const offer = page.getByRole("region", { name: "Suggested Focus" });
+  await expect(rows).toHaveCount(3);
+  await expect(offer).toHaveCount(0);
+  const wanted = (await Steps.openSettings(page, "General")).getByRole(
+    "checkbox",
+    { name: "Suggest Tasks to Focus On" },
+  );
+  await expect(wanted).toHaveAccessibleDescription(/top of Today/);
+  await wanted.check();
+  await page.goto("/#/today");
   await expect(offer).toContainText("Pay the fees");
   await expect(offer).toContainText("Book the crane");
   await offer.getByRole("button", { name: "Add to Focus" }).click();
@@ -6894,9 +6920,13 @@ test("UX-142 what to focus on today stands first, by key, menu, or finger, and i
   await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(2);
   await Finger.swipe(phone, small.filter({ hasText: "Pay the fees" }), 160);
   await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(3);
+  // The same swipe takes it out again.
+  await Finger.swipe(phone, small.filter({ hasText: "Pay the fees" }), 160);
+  await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(2);
   await Steps.synced(phone);
   await close();
-  await swipe.selectOption({ label: "Complete" });
+  await swipe.selectOption({ label: "Schedule" });
+  await wanted.uncheck();
 });
 
 test("UX-143 Today says how much time its tasks take together", async ({
@@ -7035,12 +7065,181 @@ test("UX-150 an unfinished sub-task goes on in a new task when its own is gone, 
   const other = await page.context().newPage();
   await other.goto("/#/today");
   const there = other.getByRole("region", { name: "Unfinished Task" });
+  // It is being typed in the first tab, so it is not left behind.
+  await expect(
+    other.getByRole("heading", { level: 1, name: "Today" }),
+  ).toBeVisible();
+  await other.waitForTimeout(500);
+  await expect(there).toHaveCount(0);
+  await page.goBack();
+  await expect(notice).toContainText("Buy red lead");
+  await expect(there).toContainText("Buy red lead");
   await there.getByRole("button", { name: "Discard" }).click();
   await expect(there).toHaveCount(0);
-  await other.close();
-  await page.goBack();
-  await expect(dialog).toHaveCount(0);
   await expect(notice).toHaveCount(0);
+
+  // Another new task that is being typed is not disturbed by one left behind.
+  await page.keyboard.press("q");
+  await line.pressSequentially("Scrape the barnacles");
+  await page.keyboard.press("Escape");
+  await expect(notice).toContainText("Scrape the barnacles");
+  const inList = page.getByRole("textbox", { name: "Add Task" });
+  await inList.pressSequentially("Grease the winch");
+  await expect(notice).toHaveCount(0);
+  await expect(there).toContainText("Scrape the barnacles");
+  await inList.fill("");
+  await Steps.blur(page);
+  await notice.getByRole("button", { name: "Discard" }).click();
+  await expect(there).toHaveCount(0);
+  await other.close();
+});
+
+test("UX-192 a key adds a task right below the highlighted one, and the next below that", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Ropewalk");
+  await Steps.capture(page, "Comb the hemp");
+  await Steps.capture(page, "Tar the yarn");
+  const titles = page.locator(".view .task-title");
+  const row = page.locator(".view li.task", { hasText: "Comb the hemp" });
+  await Steps.light(row);
+  await page.keyboard.press("n");
+  const line = page.getByRole("textbox", { name: /^New Task Below/ });
+  await expect(line).toBeFocused();
+  await page.keyboard.type("Spin the yarn p2");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Lay the strands");
+  await page.keyboard.press("Enter");
+  await expect(titles).toHaveText([
+    "Comb the hemp",
+    "Spin the yarn",
+    "Lay the strands",
+    "Tar the yarn",
+  ]);
+  // Left empty it goes, and the keys are back in the list.
+  await page.keyboard.press("Escape");
+  await expect(line).toHaveCount(0);
+
+  // What is under a task stays with it, and beside a sub-task comes another.
+  await Steps.light(row);
+  await page.keyboard.press("Shift+Q");
+  await page.keyboard.type("Oil the comb");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await Steps.light(row);
+  await page.keyboard.press("n");
+  await page.keyboard.type("Sweep the floor");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  const under = page.locator(".view li.task.branch");
+  await Steps.light(under.first());
+  await page.keyboard.press("n");
+  await page.keyboard.type("Clean the comb");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(under).toHaveText([/Oil the comb/, /Clean the comb/]);
+  await expect(titles).toHaveText([
+    "Comb the hemp",
+    "Oil the comb",
+    "Clean the comb",
+    "Sweep the floor",
+    "Spin the yarn",
+    "Lay the strands",
+    "Tar the yarn",
+  ]);
+
+  // Left unfinished, it goes on where it was.
+  await Steps.light(page.locator(".view li.task", { hasText: "Lay the" }));
+  await page.keyboard.press("n");
+  await page.keyboard.type("Wax the rope");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Coil the rope");
+  await page.goto("/#/today");
+  await page
+    .getByRole("region", { name: "Unfinished Task" })
+    .getByRole("button", { name: "Continue" })
+    .click();
+  await expect(line).toHaveValue("Coil the rope");
+  await expect(line).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(titles.nth(6)).toHaveText("Wax the rope");
+  await expect(titles.nth(7)).toHaveText("Coil the rope");
+  const at = new URL(page.url()).hash;
+  await Steps.synced(page);
+
+  // The next ones are in order where they are, also when they are not in the list at hand.
+  await page.goto("/#/today");
+  await Steps.capture(page, "Oil the capstan #Ropewalk");
+  await Steps.light(page.locator(".view li.task", { hasText: "the capstan" }));
+  await page.keyboard.press("n");
+  await page.keyboard.type("Order the tar tomorrow");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Order the hemp tomorrow");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.goto(`/${at}`);
+  await expect(titles.nth(10)).toHaveText("Order the tar");
+  await expect(titles.nth(11)).toHaveText("Order the hemp");
+
+  // A finger has it in the menu of the task's row.
+  await row.click({ button: "right" });
+  await page.getByText("Add task below", { exact: true }).click();
+  await expect(line).toBeFocused();
+  await page.keyboard.press("Escape");
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto(`/${at}`);
+  await expect(phone.locator(".view .task-title")).toHaveCount(12);
+  await close();
+});
+
+test("UX-193 terms of a filter with a space between them all have to match", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Sail Loft today");
+  await Steps.capture(page, "Patch the jib @to-mend today");
+  await Steps.capture(page, "Fold the genoa");
+  const titles = page.locator(".view .task-title");
+  const find = async (query: string): Promise<void> => {
+    await page.goto(`/#/query/${encodeURIComponent(query)}`);
+  };
+  await find("#Sail Loft today @to-mend");
+  await expect(titles).toHaveText(["Patch the jib"]);
+  await find("@to-mend #Sail Loft today !p1 today");
+  await expect(titles).toHaveText(["Patch the jib"]);
+  // The name of the project has a word in it that is a filter, too.
+  await find("#Sail Loft today");
+  await expect(titles).toHaveCount(2);
+  await find('#"Sail Loft today" !@to-mend');
+  await expect(titles).toHaveText(["Fold the genoa"]);
+});
+
+test("UX-194 selecting with Shift draws no box around a task or its title", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Net Store");
+  for (const title of ["Mend the seine", "Dry the trawl", "Count the floats"]) {
+    await Steps.capture(page, title);
+  }
+  await Steps.blur(page);
+  const rows = page.locator(".view li.task");
+  await page.keyboard.down("Shift");
+  for (const at of [0, 2, 1]) {
+    await rows.nth(at).locator(".task-body").click();
+  }
+  await page.keyboard.up("Shift");
+  await expect(page.locator(".bulk-bar")).toContainText("3 Selected");
+  // A key pressed meanwhile has the browser show where the focus is.
+  await page.keyboard.press("Shift");
+  const last = rows.nth(1);
+  await expect(last).toHaveClass(/selected/);
+  await expect(last.locator(".task-body")).toHaveCSS("outline-style", "none");
+  // A stripe at its start, and nothing at its other sides.
+  await expect(last).toHaveCSS("box-shadow", /4px 0px 0px 0px inset$/);
+  await page.keyboard.press("Escape");
 });
 
 test("UX-151 a long line wraps while it is typed", async ({

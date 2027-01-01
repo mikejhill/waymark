@@ -22,7 +22,7 @@ import {
 import { AddStops } from "./add-stops.ts";
 import { AddLine, AddStop, AddToGroup, type AddLineProps } from "./AddLine.tsx";
 import { useController } from "./Controller.tsx";
-import { FocusOffer, PlannedTime } from "./DayFocus.tsx";
+import { DayFocus, PlannedTime } from "./DayFocus.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
 import type { UnfinishedText } from "./drafts.ts";
 import { GroupLists } from "./group-lists.ts";
@@ -40,7 +40,7 @@ import {
 import { ListStops } from "./list-stops.ts";
 import { MarkedQuery } from "./MarkedQuery.tsx";
 import { OverdueBar, useOverdue, type Overdue } from "./OverdueTools.tsx";
-import { SubTaskInRow } from "./SubTaskLine.tsx";
+import { LineInRow } from "./SubTaskLine.tsx";
 import { TextStarts } from "./text-starts.ts";
 import { ViewActions } from "./ViewActions.tsx";
 
@@ -279,6 +279,7 @@ function WideLayout(
       />
     );
   }
+  const today = new ReadingContexts(state).localDate(now);
   return !view.groups.some((group) =>
     ListStops.isGroupShown(group, "table"),
   ) ? (
@@ -294,11 +295,13 @@ function WideLayout(
       viewKey={props.viewKey}
       display={props.display}
       state={state}
-      today={new ReadingContexts(state).localDate(now)}
+      today={today}
       selectedId={selectedId}
       marked={props.marked}
       overdue={overdue}
-      subTaskLine={(taskId) => <SubTaskInRow taskId={taskId} state={state} />}
+      lineAt={(spot, group) => (
+        <LineInRow {...props} today={today} spot={spot} group={group} />
+      )}
     />
   );
 }
@@ -455,7 +458,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       <QueryBar view={view} viewRef={viewRef} />
       <AboveTasks viewRef={viewRef} state={state} />
       <PlannedTime view={view} viewRef={viewRef} />
-      <FocusOffer viewRef={viewRef} state={state} now={props.now} />
+      <DayFocus viewRef={viewRef} state={state} now={props.now} />
       {choosing && project !== null ? (
         <FromTemplate
           project={project}

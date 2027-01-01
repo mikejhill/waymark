@@ -1,10 +1,11 @@
 /** @file Tests for new tasks that were left unfinished: where each was typed, and that nothing loses them. */
 
 import { Dates } from "@waymark/core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Drafts } from "../../src/ui/drafts.ts";
 import { KeptLines } from "../../src/ui/kept-lines.ts";
+import { TabHolds } from "../../src/ui/line-holds.ts";
 import { LineText } from "../../src/ui/line-text.ts";
 import { NewTaskKeys } from "../../src/ui/new-task-keys.ts";
 
@@ -16,6 +17,7 @@ describe("NewTaskKeys", () => {
   it.each([
     [NewTaskKeys.quickAdd, { kind: "quickAdd" }],
     [NewTaskKeys.ofSubTask("t"), { kind: "subTask", taskId: "t" }],
+    [NewTaskKeys.below("t"), { kind: "below", taskId: "t" }],
     [NewTaskKeys.inList(INBOX, undefined), { kind: "view", ref: INBOX }],
     [
       NewTaskKeys.inList(INBOX, { projectId: "p", sectionId: "s" }),
@@ -210,6 +212,102 @@ describe("Drafts of new tasks", () => {
     [{ text: "" }, "Without a title"],
   ])("a line with %o is called %s", (rest, name) => {
     expect(Drafts.nameOf({ disabled: [], ...rest })).toBe(name);
+  });
+});
+
+/** The locks of a browser, for one name at a time. */
+class Locks {
+  readonly #waiting: (() => void)[] = [];
+  #held = 0;
+
+  /** Hold it with others, or wait to have it alone. */
+  async request<T>(
+    _name: string,
+    ...rest:
+      readonly [{ readonly mode: "shared" }, () => T] | readonly [() => T]
+  ): Promise<Awaited<T>> {
+    const isShared = rest.length === 2;
+    const work = rest.length === 2 ? rest[1] : rest[0];
+    if (!isShared && this.#held > 0) {
+      await new Promise<void>((resolve) => {
+        this.#waiting.push(resolve);
+      });
+    }
+    this.#held += 1;
+    try {
+      return await work();
+    } finally {
+      this.#held -= 1;
+      if (this.#held === 0) {
+        for (const resolve of this.#waiting.splice(0)) {
+          resolve();
+        }
+      }
+    }
+  }
+}
+
+describe("lines on the screen of another tab", () => {
+  const key = NewTaskKeys.quickAdd;
+  /** Let what waits for a lock go on. */
+  const settle = async (): Promise<void> => {
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal("navigator", { locks: new Locks() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("are not left behind until they are gone from there", async () => {
+    const [here, there] = [
+      new Drafts("me", TabHolds.of("me")),
+      new Drafts("me", TabHolds.of("me")),
+    ];
+    const stop = here.follow();
+    const hide = there.show(key);
+    there.keep(key, LINE);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: `waymark.unfinished/me/${key}` }),
+    );
+    await settle();
+    expect(here.leftBehind()).toBeNull();
+    // Nor in a tab that is opened meanwhile.
+    const late = new Drafts("me", TabHolds.of("me"));
+    await settle();
+    expect(late.leftBehind()).toBeNull();
+    // Nor while one of two tabs that showed it still does.
+    here.show(key)();
+    await settle();
+    expect(here.leftBehind()).toBeNull();
+    hide();
+    await settle();
+    expect(here.leftBehind()?.line).toStrictEqual(LINE);
+    expect(late.leftBehind()?.line).toStrictEqual(LINE);
+    // Opened again there, without a change to it, it is not left behind any more.
+    const hideAgain = there.show(key);
+    await vi.waitFor(() => {
+      expect(here.leftBehind()).toBeNull();
+    });
+    hideAgain();
+    await vi.waitFor(() => {
+      expect(here.leftBehind()?.line).toStrictEqual(LINE);
+    });
+    stop();
+  });
+
+  it("are left behind at once where the browser has no locks", () => {
+    vi.stubGlobal("navigator", {});
+    new Drafts("me").keep(key, LINE);
+    const drafts = new Drafts("me", TabHolds.of("me"));
+    drafts.show(key)();
+    expect(drafts.leftBehind()?.line).toStrictEqual(LINE);
   });
 });
 

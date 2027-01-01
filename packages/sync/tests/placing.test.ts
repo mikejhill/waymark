@@ -41,6 +41,45 @@ class Placed {
   }
 }
 
+describe("a new task below another", () => {
+  /** Add a line right after a task. */
+  const addAfter = (ws: Workspace, title: string, line: string): void => {
+    ws.run(
+      new TaskLineActions(ws.context()).add(ws.draft(line), NO_DEFAULTS, {
+        afterId: ws.task(title).id,
+      }),
+    );
+  };
+
+  it("comes right after it, and after the last of them", () => {
+    const ws = Placed.withTasks("A", "B");
+    addAfter(ws, "A", "A1");
+    addAfter(ws, "A1", "A2");
+    addAfter(ws, "B", "C");
+    expect(Placed.titles(ws)).toStrictEqual(["A", "A1", "A2", "B", "C"]);
+  });
+
+  it("finds room between two that have the same key", () => {
+    const ws = Placed.withTasks("A", "B");
+    ws.run(
+      new TaskActions(ws.context()).update(ws.task("B"), {
+        order: ws.task("A").order,
+      }),
+    );
+    const [first = "", second = ""] = Placed.titles(ws);
+    addAfter(ws, first, "New");
+    expect(Placed.titles(ws)).toStrictEqual([first, "New", second]);
+  });
+
+  it("is last where its line says another place", () => {
+    const ws = Placed.withTasks("A", "B");
+    ws.run(new ProjectActions(ws.context()).add("Work", null));
+    addAfter(ws, "A", "Elsewhere #Work");
+    expect(Placed.titles(ws)).toStrictEqual(["A", "B"]);
+    expect(ws.task("Elsewhere").projectId).toBe(ws.projectId("Work"));
+  });
+});
+
 describe("placeAt", () => {
   it("puts a task before a sibling, or last when the sibling is unknown", () => {
     const ws = Placed.withTasks("A", "B", "C");

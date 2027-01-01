@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 
 import { BulkActions } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
-import { DatePicker } from "./DatePicker.tsx";
+import { DatePicker } from "./LaterPanes.tsx";
 
 /** The menu item that goes on to ask on which earlier day tasks were done; nothing when none can be completed. */
 export function DoneEarlierItem(props: {

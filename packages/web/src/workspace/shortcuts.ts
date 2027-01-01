@@ -12,6 +12,7 @@ export type KeyedField = Exclude<
 export type ShortcutAction =
   | "addTask"
   | "addSubTask"
+  | "addBelow"
   | "speak"
   | "palette"
   | "next"
@@ -62,6 +63,7 @@ export class Shortcuts {
   static readonly #single: ReadonlyMap<string, ShortcutAction> = new Map([
     ["q", "addTask"],
     ["Q", "addSubTask"],
+    ["n", "addBelow"],
     ["S", "speak"],
     ["/", "palette"],
     ["ArrowDown", "next"],

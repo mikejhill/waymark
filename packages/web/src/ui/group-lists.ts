@@ -8,14 +8,14 @@ import type {
   TaskNode,
   ViewRef,
 } from "../workspace/index.ts";
+import type { LineSpot } from "./RowWork.tsx";
 
-/** Where a sub-task is typed in a list. */
+/** Where a task is typed in a list. */
 interface Branch {
   /** The row it goes under. */
   readonly end: number;
   readonly depth: number;
-  /** The task it is for. */
-  readonly taskId: string;
+  readonly spot: LineSpot;
 }
 
 /** What the groups of a view show. */
@@ -80,14 +80,14 @@ export class GroupLists {
       : group.nodes;
   }
 
-  /** Where the tasks under one end, for another to be typed there, and how deep that one is; null when it is not shown. */
+  /** Where the tasks under a row end, for another to be typed there, and how deep that one is; null when it is not shown. */
   static branchOf(
     nodes: readonly TaskNode[],
-    taskId: string | null,
+    spot: LineSpot | null,
   ): Branch | null {
-    const at = nodes.findIndex((node) => node.task.id === taskId);
+    const at = nodes.findIndex((node) => node.task.id === spot?.rowId);
     const depth = nodes[at]?.depth;
-    if (depth === undefined) {
+    if (depth === undefined || spot === null) {
       return null;
     }
     const next = nodes.findIndex(
@@ -95,8 +95,8 @@ export class GroupLists {
     );
     return {
       end: (next === -1 ? nodes.length : next) - 1,
-      depth: depth + 1,
-      taskId: nodes[at]?.task.id ?? "",
+      depth: spot.below ? depth : depth + 1,
+      spot,
     };
   }
 

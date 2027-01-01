@@ -60,6 +60,7 @@ Page Up and Page Down go several tasks at a time.
 | Complete it                                | E               |              |                  |              |
 | Complete it as of an earlier day           | Shift E         |              |                  |              |
 | Add a sub-task                             | Shift Q         |              |                  |              |
+| Add a task below it                        | N               |              |                  |              |
 | Speak tasks                                | Shift S         |              |                  |              |
 | Select it                                  | X               |              |                  |              |
 | Delete it                                  | Delete          | Delete       |                  |              |

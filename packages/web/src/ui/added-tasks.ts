@@ -32,7 +32,7 @@ export class AddedTasks {
     { files, open }: Extra,
     options?: RunOptions,
   ): boolean {
-    const id = AddedTasks.#idIn(commands);
+    const id = AddedTasks.idIn(commands);
     const withFiles =
       id === null
         ? []
@@ -57,7 +57,7 @@ export class AddedTasks {
   }
 
   /** The id of the first task that commands add. */
-  static #idIn(commands: readonly Command[]): string | null {
+  static idIn(commands: readonly Command[]): string | null {
     for (const command of commands) {
       if (command.type === "put" && command.target.kind === "task") {
         return command.target.value.id;

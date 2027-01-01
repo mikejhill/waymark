@@ -68,7 +68,13 @@ export class Preferences {
       : "on";
   }
 
-  /** What swiping a task each way does: right completes and left schedules until changed. */
+  /** Whether Today suggests tasks to focus on; not until that is turned on. */
+  suggestsFocus(): boolean {
+    const saved = this.#state.setting.get("focusOffer");
+    return saved?.deletedAt === null && saved.value === "on";
+  }
+
+  /** What swiping a task each way does: right schedules and left puts it in the focus of today until changed. */
   swipes(): {
     readonly right: SwipeAction;
     readonly left: SwipeAction;
@@ -84,8 +90,8 @@ export class Preferences {
       return known?.value ?? fallback;
     };
     return {
-      right: read("swipeRight", "complete"),
-      left: read("swipeLeft", "schedule"),
+      right: read("swipeRight", "schedule"),
+      left: read("swipeLeft", "focus"),
     };
   }
 }
@@ -146,6 +152,7 @@ export class SettingActions {
       | "motion"
       | "folded"
       | "focus"
+      | "focusOffer"
       | "sidebar"
       | "swipeRight"
       | "swipeLeft",

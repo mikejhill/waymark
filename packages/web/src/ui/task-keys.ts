@@ -68,6 +68,18 @@ export class TaskKeys {
     }
   }
 
+  /** Add a task right below the highlighted one. */
+  addBelow(): void {
+    const { controller, pressed } = this.#scope;
+    const task = this.#targets.focused() ?? this.#targets.take();
+    if (
+      task !== undefined &&
+      !RowTyping.addBelow(controller, task, pressed.groupOf(task.id))
+    ) {
+      controller.notify("A task cannot be added below this one.");
+    }
+  }
+
   /** Open the task as one line. */
   editAsText(): void {
     const { controller, setAsText } = this.#scope;

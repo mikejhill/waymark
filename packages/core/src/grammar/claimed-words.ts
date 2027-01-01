@@ -34,6 +34,8 @@ export interface NameContext {
   readonly people?: ReadonlyMap<string, readonly string[]> | undefined;
   /** Labels to suggest after `@`; any other word after it is a new label. */
   readonly labels?: readonly string[] | undefined;
+  /** Names of teams, which filters ask for. */
+  readonly teams?: readonly string[] | undefined;
 }
 
 /** Everything the parser needs besides the line. */

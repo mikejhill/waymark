@@ -269,6 +269,42 @@ function SwipeChoice(props: { readonly state: WorkspaceState }): ReactElement {
   );
 }
 
+/** Whether Today suggests what to focus on, and what the focus is, to judge by. */
+function FocusChoice(props: { readonly state: WorkspaceState }): ReactElement {
+  const controller = useController();
+  const hint = useId();
+  return (
+    <>
+      <div className="field">
+        <span>Today</span>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            aria-describedby={hint}
+            checked={new Preferences(props.state).suggestsFocus()}
+            onChange={(event) => {
+              controller.run(
+                new SettingActions(controller.context()).set(
+                  "focusOffer",
+                  event.target.checked ? "on" : "off",
+                ),
+                "Changed what Today suggests",
+              );
+            }}
+          />
+          Suggest Tasks to Focus On
+        </label>
+      </div>
+      <p id={hint} className="hint">
+        The focus is a short list at the top of Today: what you mean to finish
+        first. You fill it yourself, with F on a task, a swipe, or its menu, and
+        it is empty again tomorrow. With this on, Today also names up to three
+        tasks for it when it is empty, by deadline and priority.
+      </p>
+    </>
+  );
+}
+
 /** The settings of the account and of how dates and pages show. */
 export function GeneralSettings(props: {
   readonly state: WorkspaceState;
@@ -282,6 +318,7 @@ export function GeneralSettings(props: {
       <TimeZoneChoice state={state} />
       <HomeChoice state={state} />
       <SwipeChoice state={state} />
+      <FocusChoice state={state} />
       <div className="field">
         <span>Account</span>
         <p className="sign-out">

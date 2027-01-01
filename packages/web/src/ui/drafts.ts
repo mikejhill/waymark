@@ -6,6 +6,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import type { AskedTask } from "../shared/quick-add-address.ts";
 import type { ListTarget, ViewRef } from "../workspace/index.ts";
 import { KeptLines } from "./kept-lines.ts";
+import { TabHolds, type LineHolds } from "./line-holds.ts";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import type { UnfinishedLine } from "./unfinished-line.ts";
 
@@ -47,6 +48,11 @@ export class Drafts {
   readonly #since = KeptLines.times;
   /** The lines on the screen that were kept or forgotten elsewhere since. */
   readonly #elsewhere = new Set<string>();
+  readonly #holds: LineHolds;
+  /** How to say that a line is gone from the screen here. */
+  readonly #releases = new Map<string, () => void>();
+  /** The lines that may be on the screen of another tab, until that is known. */
+  readonly #awaited = new Set<string>();
   #left: LeftBehind | null = null;
   /** The line to be opened again, until its place is on the screen. */
   #asked: string | null = null;
@@ -55,12 +61,15 @@ export class Drafts {
   /**
    * Start with the new tasks that were left unfinished on this device.
    * @param userId - Whose they are; null keeps them only until the app is closed.
+   * @param holds - Tells which are on the screen of another tab.
    */
-  constructor(userId: string | null = null) {
+  constructor(userId: string | null = null, holds: LineHolds = TabHolds.alone) {
     this.#userId = userId;
+    this.#holds = holds;
     for (const [key, line] of userId === null ? [] : KeptLines.of(userId)) {
       if (NewTaskKeys.placeOf(key) !== null) {
         this.#lines.set(key, line);
+        this.#awaitFree(key);
       }
     }
     this.#left = this.#findLeft();
@@ -68,18 +77,31 @@ export class Drafts {
 
   /** Go on with what other tabs keep and forget, as when someone signs out there; returns how to stop. */
   follow(): () => void {
-    return this.#userId === null
-      ? () => undefined
-      : KeptLines.follow(this.#userId, (key) => {
-          if (NewTaskKeys.placeOf(key) !== null) {
-            // A line on the screen stays as it is; what is typed in it next is newer.
-            this.#elsewhere.add(key);
-            if (!this.#shown.has(key)) {
-              this.#catchUp(key);
-              this.#tell();
-            }
+    if (this.#userId === null) {
+      return () => undefined;
+    }
+    const stops = [
+      KeptLines.follow(this.#userId, (key) => {
+        if (NewTaskKeys.placeOf(key) !== null) {
+          // A line on the screen stays as it is; what is typed in it next is newer.
+          this.#elsewhere.add(key);
+          if (!this.#shown.has(key)) {
+            this.#catchUp(key);
+            this.#awaitFree(key);
+            this.#tell();
           }
-        });
+        }
+      }),
+      this.#holds.follow((key) => {
+        this.#awaitFree(key);
+        this.#tell();
+      }),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   }
 
   /** Ask for a line to be opened again, wherever it was typed. */
@@ -134,6 +156,9 @@ export class Drafts {
 
   /** Say that a line is on the screen; returns how to say that it is gone. */
   show(key: string): () => void {
+    if (!this.#releases.has(key)) {
+      this.#releases.set(key, this.#holds.hold(key));
+    }
     this.#shown.set(key, (this.#shown.get(key) ?? 0) + 1);
     this.#tell();
     return () => {
@@ -142,7 +167,10 @@ export class Drafts {
         this.#shown.set(key, others);
       } else {
         this.#shown.delete(key);
+        this.#releases.get(key)?.();
+        this.#releases.delete(key);
         this.#catchUp(key);
+        this.#awaitFree(key);
       }
       this.#tell();
     };
@@ -154,7 +182,7 @@ export class Drafts {
    * @param asked - What was shared; null when the page was opened as usual.
    */
   static startedWith(userId: string, asked: AskedTask | null): Drafts {
-    const drafts = new Drafts(userId);
+    const drafts = new Drafts(userId, TabHolds.of(userId));
     const line: UnfinishedLine = {
       text: asked?.title ?? "",
       disabled: [],
@@ -290,9 +318,22 @@ export class Drafts {
     );
   }
 
-  /** The latest new task whose line is not on the screen. */
+  /** Take a line for being typed in another tab until no tab has it on its screen. */
+  #awaitFree(key: string): void {
+    if (!this.#awaited.has(key)) {
+      this.#awaited.add(key);
+      this.#holds.whenFree(key, () => {
+        this.#awaited.delete(key);
+        this.#tell();
+      });
+    }
+  }
+
+  /** The latest new task whose line is not on a screen. */
   #findLeft(): LeftBehind | null {
-    const found = this.#newTasks().findLast(([key]) => !this.#shown.has(key));
+    const found = this.#newTasks().findLast(
+      ([key]) => !this.#shown.has(key) && !this.#awaited.has(key),
+    );
     return found === undefined ? null : { key: found[0], line: found[1] };
   }
 

@@ -53,6 +53,7 @@ export class ReadingContexts {
       labels: [...this.#state.label.values()].flatMap(({ name, deletedAt }) =>
         deletedAt === null ? [name] : [],
       ),
+      teams: [...this.#state.team.values()].map(({ name }) => name),
     };
   }
 

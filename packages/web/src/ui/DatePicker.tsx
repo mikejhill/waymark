@@ -29,7 +29,7 @@ import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
 import { useFocusForKeys } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
-import { RepeatField } from "./LaterPanes.tsx";
+import { RepeatField } from "./RepeatField.tsx";
 
 /** Date picker settings. */
 export interface DatePickerProps {

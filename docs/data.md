@@ -42,15 +42,15 @@ Open Settings, choose Your Data, then Export Everything. The result is a ZIP fil
 
 ### The Document
 
-| Field         | Contents                                                          |
-| ------------- | ----------------------------------------------------------------- |
-| `format`      | Always `waymark`                                                  |
-| `version`     | The version of this format, now `1`                               |
-| `exportedAt`  | When it was made, as an ISO 8601 time in UTC                      |
-| `user`        | The `id` and `name` of the person it belongs to                   |
-| `entities`    | Lists by kind, described below                                    |
-| `completions` | How many tasks were completed, by `day` and `projectId`           |
-| `history`     | What happened, newest first. For reading; importing leaves it out |
+| Field         | Contents                                                                           |
+| ------------- | ---------------------------------------------------------------------------------- |
+| `format`      | Always `waymark`                                                                   |
+| `version`     | The version of this format, now `1`                                                |
+| `exportedAt`  | When it was made, as an ISO 8601 time in UTC                                       |
+| `user`        | The `id` and `name` of the person it belongs to                                    |
+| `entities`    | Lists by kind, described below                                                     |
+| `completions` | How many tasks were completed, by `day` and `projectId`                            |
+| `history`     | The audit trail: what happened, newest first. For reading; importing leaves it out |
 
 `entities` has a list for each of `team`, `folder`, `project`, `member`, `section`, `label`,
 `view`, `template`, `task`, `display`, `setting`, `comment`, and `notification`. The fields
@@ -69,7 +69,7 @@ changes it, so importing a file twice makes two copies.
 
 - Labels with the same name become one, and settings you already chose stay.
 - The Inbox's tasks go to your Inbox.
-- Trash, history, notifications, and who shares what stay behind. You own what you import.
+- Trash, the audit trail, notifications, and who shares what stay behind. You own what you import.
 - Comments by other people start with their name.
 - A task whose project is not in the file goes to your Inbox. Sections, folders, and comments
   that belong to nothing in the file are left out, and Settings says how many.

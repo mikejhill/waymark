@@ -101,8 +101,8 @@ may do without a `body`. The `id` of a file on another comment you can list work
 
 ## Queries
 
-`query` takes what a filter in the app takes, such as `(today | overdue) & #Home & !@errand`. The
-app's help lists every term, and the OpenAPI document the main ones. `next 7 days` is today and the
+`query` takes what a filter in the app takes, such as `(today | overdue) & #Home & !@errand`. Terms with
+only a space between them all have to match, as with `&`. The app's help lists every term, and the OpenAPI document the main ones. `next 7 days` is today and the
 six days after it, and what is overdue. `search:` looks in titles, descriptions, and comments, so
 find the tasks of a project or section with `#Project` or `/Section`.
 
@@ -153,7 +153,7 @@ Changing requests need the header `X-Waymark-Client: web`, as the web app sends 
 
 - A token acts as the person who made it, and reaches only what they can see and change. It
   cannot make tokens, manage people, or change the password.
-- What a program does shows in History like anything else, and in an open app within half a
+- What a program does shows in the audit trail like anything else, and in an open app within half a
   minute or when you return to it.
 - Within `v1`, fields and operations may be added, but not removed or changed. Ignore fields
   you do not know.
