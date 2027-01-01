@@ -8133,7 +8133,7 @@ test("UX-186 a picture that comes with text is attached, except where the text i
     page,
     "web.png",
     address,
-    `<img src="${address.replace("&", "&amp;")}">`,
+    `<img src="${address.replaceAll("&", "&amp;")}">`,
   );
   await expect(dialog).toContainText("web.png");
   await expect(dialog).not.toContainText("table.png");
