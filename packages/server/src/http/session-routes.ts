@@ -87,10 +87,22 @@ export class SessionRoutes {
 
   /** Add the route that ends the session. */
   addSignOut(): void {
-    this.#app.post("/api/sign-out", (context) => {
+    this.#app.post("/api/sign-out", async (context) => {
+      const from = Requests.optionalField(
+        await Requests.jsonBody(context),
+        "from",
+      );
       const token = this.#cookies.read(context);
-      const signedIn = this.#auth.authenticate(token, context.get("place"));
+      const place = context.get("place");
+      const signedIn = this.#auth.authenticate(token, place);
       if (Guards.isMeant(context, signedIn?.user ?? null)) {
+        if (from === "everywhere") {
+          if (signedIn === null) {
+            // The others would stay, and nobody would know.
+            throw new HttpError(401, "unauthorized", "Sign in to continue");
+          }
+          this.#auth.endAll(signedIn, place);
+        }
         this.#auth.signOut(token);
         this.#cookies.clear(context);
       }

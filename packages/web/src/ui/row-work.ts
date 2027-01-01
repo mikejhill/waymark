@@ -75,9 +75,15 @@ export class RowTyping {
       "caretPositionFromPoint" in document
         ? document.caretPositionFromPoint(clientX, clientY)
         : null;
-    return at?.offsetNode instanceof Text && at.offsetNode.data === title
-      ? at.offset
-      : undefined;
+    if (!(at?.offsetNode instanceof Text)) {
+      return undefined;
+    }
+    // A title with marks is drawn in parts, without the signs.
+    const part = at.offsetNode.parentElement?.dataset["at"];
+    if (part !== undefined) {
+      return Number(part) + at.offset;
+    }
+    return at.offsetNode.data === title ? at.offset : undefined;
   }
 
   /** Add a sub-task under the row of a task; where it has none, or from its details, there. */

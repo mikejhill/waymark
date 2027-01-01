@@ -47,6 +47,22 @@ class Keys {
   }
 }
 
+/** Stands in for the bar for selected tasks. */
+class Bars {
+  /** A bar whose Edit menu is open, where pressing a field puts the focus into it. */
+  static withEdit(field: string): HTMLElement {
+    const bar = document.createElement("div");
+    bar.className = "bulk-bar";
+    bar.innerHTML = `<div data-menu="edit"><button aria-expanded="true"></button><button data-item="${field}"></button><input data-name="bar ${field}"></div>`;
+    bar
+      .querySelector(`[data-item="${field}"]`)
+      ?.addEventListener("click", () => {
+        bar.querySelector("input")?.focus();
+      });
+    return bar;
+  }
+}
+
 describe("shortcuts that go through the list", () => {
   it("begin at the top going down, and at the line for new tasks going up", () => {
     expect(Keys.on(Screen.inbox(["One", "Two"]), "next").selected).toBe("One");
@@ -480,9 +496,7 @@ describe("shortcuts on a task", () => {
 
   it("go to the field of the bar for several tasks", () => {
     const screen = Screen.inbox(["One", "Two"]).mark("One", "Two");
-    const bar = document.createElement("div");
-    bar.className = "bulk-bar";
-    bar.innerHTML = '<input data-field="due" data-name="bar due">';
+    const bar = Bars.withEdit("due");
     document.body.append(bar);
     expect(Keys.on(screen, "due").focused).toBe("bar due");
     expect(screen.openId).toBeNull();
@@ -500,9 +514,7 @@ describe("shortcuts on a task", () => {
     Keys.on(screen, "labels");
     type("e");
     expect(pressed).not.toHaveBeenCalled();
-    const bar = document.createElement("div");
-    bar.className = "bulk-bar";
-    bar.innerHTML = '<input data-field="labels" data-name="bar labels">';
+    const bar = Bars.withEdit("labels");
     document.body.append(bar);
     await vi.waitFor(() => {
       expect(screen.focused).toBe("bar labels");

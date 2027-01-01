@@ -3,7 +3,7 @@
 import { ActivityText, type Activity, type HistoryFilter } from "@waymark/core";
 import { describe, expect, it } from "vitest";
 
-import { HistoryService } from "../src/history/index.ts";
+import { HistoryService, PastCompletions } from "../src/history/index.ts";
 import { Harness, Ids } from "./harness.ts";
 import { Made, Group } from "./sharing-fixtures.ts";
 
@@ -224,11 +224,12 @@ describe("filters and pages", () => {
       group.update("ana", "t1", { title: `Title ${String(i)}` });
     }
     const first = history.read("ana", Told.all);
-    const before = first.entries.at(-1)?.seq ?? 0;
+    const last = first.entries.at(-1);
+    const before = { at: last?.at ?? "", seq: last?.seq ?? 0 };
     const second = history.read("ana", { ...Told.all, before });
     expect([first.entries.length, first.more]).toStrictEqual([50, true]);
     expect([second.entries.length, second.more]).toStrictEqual([14, false]);
-    expect(second.entries[0]?.seq).toBeLessThan(before);
+    expect(second.entries[0]?.seq).toBeLessThan(before.seq);
   });
 });
 
@@ -243,7 +244,7 @@ describe("reading it over the web", () => {
       "?task=none",
       "?actor=none",
       "?event=commented",
-      "?before=1",
+      "?before=1&at=2026-12-16",
     ]) {
       expect(await (await read(query)).json()).toStrictEqual({
         entries: [],
@@ -251,7 +252,7 @@ describe("reading it over the web", () => {
       });
     }
     expect((await read("?event=nonsense")).status).toBe(400);
-    expect((await read("?before=soon")).status).toBe(400);
+    expect((await read("?before=soon&at=2026-12-16")).status).toBe(400);
     const progress = await h.send("GET", "/api/progress", undefined, cookie);
     expect(await progress.json()).toStrictEqual({ days: [] });
   });
@@ -287,9 +288,10 @@ describe("when it goes away", () => {
   });
 });
 
-describe("the tally of completions", () => {
+/** Does tasks. */
+class Doing {
   /** Complete a task as someone, on the day they see. */
-  function complete(
+  static complete(
     group: Group,
     userId: string,
     taskId: string,
@@ -303,15 +305,17 @@ describe("the tally of completions", () => {
       today,
     });
   }
+}
 
+describe("the tally of completions", () => {
   it("counts by person, day, and project", () => {
     const group = new Group();
     group.share("bo");
     group.put("ana", { kind: "task", value: Made.task("t2", "team") });
     group.put("ana", { kind: "task", value: Made.task("t3", "team") });
-    complete(group, "ana", "t1", "2026-12-16");
-    complete(group, "ana", "t2", "2026-12-16");
-    complete(group, "bo", "t3", "2026-12-17");
+    Doing.complete(group, "ana", "t1", "2026-12-16");
+    Doing.complete(group, "ana", "t2", "2026-12-16");
+    Doing.complete(group, "bo", "t3", "2026-12-17");
     expect(group.h.store.activity.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: "team", count: 2 },
     ]);
@@ -338,7 +342,7 @@ describe("the tally of completions", () => {
 
   it("takes back a task that is reopened", () => {
     const group = new Group();
-    complete(group, "ana", "t1", "2026-12-16");
+    Doing.complete(group, "ana", "t1", "2026-12-16");
     group.run("ana", {
       id: Ids.next(),
       type: "uncomplete",
@@ -367,8 +371,8 @@ describe("the tally of completions", () => {
       },
     } as const;
     group.update("ana", "t1", { due });
-    complete(group, "ana", "t1", "2026-12-16");
-    complete(group, "ana", "t1", "2026-12-17");
+    Doing.complete(group, "ana", "t1", "2026-12-16");
+    Doing.complete(group, "ana", "t1", "2026-12-17");
     group.update("ana", "t1", { due, completionCount: 1 });
     expect(group.h.store.activity.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: "team", count: 1 },
@@ -377,10 +381,118 @@ describe("the tally of completions", () => {
 
   it("keeps the day but not the project when that is deleted for good", () => {
     const group = new Group();
-    complete(group, "ana", "t1", "2026-12-16");
+    Doing.complete(group, "ana", "t1", "2026-12-16");
     group.remove("ana", "purge", "project", "team");
     expect(group.h.store.activity.completionTallies("ana")).toStrictEqual([
       { day: "2026-12-16", projectId: null, count: 1 },
+    ]);
+  });
+});
+
+describe("completions from before", () => {
+  /** Write some down for the task of the group. */
+  const record = (
+    group: Group,
+    userId: string,
+    completions: Parameters<PastCompletions["record"]>[2],
+  ): { recorded: number; skipped: number } => {
+    const task = group.h.workspace.state(userId).task.get("t1");
+    if (task === undefined) {
+      throw new Error("The task is gone");
+    }
+    return new PastCompletions(
+      group.h.store,
+      group.h.workspace,
+      group.h.clock,
+    ).record(userId, task, completions);
+  };
+
+  it("are of whoever did them, for those who may change the task", () => {
+    const group = new Group();
+    group.share("bo", "viewer");
+    record(group, "ana", [{ on: "2026-11-02", by: "bo" }]);
+    expect(Told.told(group, "ana", { actorId: "bo" })).toStrictEqual([
+      "bo completed t1",
+    ]);
+    expect(group.h.store.activity.completionTallies("bo")).toStrictEqual([
+      { day: "2026-11-02", projectId: "team", count: 1 },
+    ]);
+    expect(() => record(group, "bo", [{ on: "2026-11-03" }])).toThrow(
+      "not change it",
+    );
+    expect(() =>
+      record(group, "ana", [{ on: "2026-11-03", by: "cy" }]),
+    ).toThrow("nobody in this project");
+  });
+
+  it("stand where they happened, on whichever page that is", () => {
+    const group = new Group();
+    const days = Array.from({ length: 60 }, (_, at) =>
+      new Date(Date.UTC(2026, 8, 1 + at)).toISOString().slice(0, 10),
+    );
+    record(
+      group,
+      "ana",
+      days.toReversed().map((on) => ({ on })),
+    );
+    const history = new HistoryService(group.h.store, group.h.workspace);
+    const done = history
+      .all("ana")
+      .filter(({ event }) => event === "completed")
+      .map(({ at }) => at);
+    expect(done).toStrictEqual(days.toReversed());
+  });
+
+  it("stay when a later completion is taken back", () => {
+    const group = new Group();
+    Doing.complete(group, "ana", "t1", "2026-12-16");
+    group.share("bo");
+    // Of the same day, which reopening must not mix up.
+    record(group, "ana", [{ on: "2026-12-16", by: "bo" }]);
+    group.run("ana", {
+      id: Ids.next(),
+      type: "uncomplete",
+      at: Made.at,
+      taskId: "t1",
+    });
+    expect(group.h.store.activity.completionTallies("ana")).toStrictEqual([]);
+    expect(group.h.store.activity.completionTallies("bo")).toStrictEqual([
+      { day: "2026-12-16", projectId: "team", count: 1 },
+    ]);
+  });
+
+  it("are the same in whatever order they are sent", () => {
+    const day = { on: "2026-11-02" };
+    const instant = { at: "2026-11-02T18:00:00Z" };
+    for (const order of [
+      [day, instant],
+      [instant, day],
+    ]) {
+      expect(record(new Group(), "ana", order)).toStrictEqual({
+        recorded: 1,
+        skipped: 1,
+      });
+    }
+  });
+
+  it("stay what they were when the account moves to another time zone", () => {
+    const group = new Group();
+    const sent = [{ on: "2026-11-02" }, { at: "2026-11-02T01:00:00Z" }];
+    expect(record(group, "ana", sent).recorded).toBe(1);
+    const base = { createdAt: Made.at, updatedAt: Made.at, deletedAt: null };
+    group.put("ana", {
+      kind: "setting",
+      value: { ...base, id: "timeZone", value: "America/New_York" },
+    });
+    expect(record(group, "ana", sent).recorded).toBe(0);
+  });
+
+  it("go on from a page whose last entry is gone since", () => {
+    const group = new Group();
+    record(group, "ana", [{ on: "2026-11-01" }]);
+    const before = { at: "2026-11-02", seq: 1_000 };
+    expect(Told.told(group, "ana", { before })).toStrictEqual([
+      "ana completed t1",
     ]);
   });
 });

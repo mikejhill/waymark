@@ -27,6 +27,8 @@ class Guesses {
   static readonly here = { address: "192.0.2.1", device: "Firefox on Linux" };
   /** Takes back what the update to 1.7 added to the database. */
   static readonly undoSecurity = `
+  DROP INDEX activity_by_time;
+  ALTER TABLE completions DROP COLUMN past;
   DROP TABLE meanings;
   DROP TABLE assists;
   DROP INDEX invites_by_user;

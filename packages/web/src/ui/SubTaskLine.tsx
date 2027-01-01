@@ -1,6 +1,6 @@
 /** @file The lines for new tasks at another one: under it, in its details and its row, and below it in a list (P1). */
 
-import type { PlainDate, Task } from "@waymark/core";
+import { InlineText, type PlainDate, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
 
@@ -123,7 +123,7 @@ function BelowLine(
         fixedPlace={parentId !== null}
         addName="Add Task Below"
         inputRef={input}
-        label={`New Task Below ${task.title}`}
+        label={`New Task Below ${InlineText.plain(task.title)}`}
         placeholder="Add a task below"
         onCancel={props.onCancel}
         adds

@@ -42,6 +42,7 @@ export {
   type AssistSettings,
   type Spoken,
   type SpokenTask,
+  type SignOutFrom,
 } from "./ports.ts";
 export type { LostChange } from "./lost-change.ts";
 export {

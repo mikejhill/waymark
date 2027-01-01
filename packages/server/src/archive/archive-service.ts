@@ -240,7 +240,11 @@ export class ArchiveService {
     if (this.#history.completions(userId).length === 0) {
       for (const { day, projectId, count } of completions) {
         for (let i = 0; i < count; i++) {
-          this.#store.activity.insertCompletion(userId, day, null, projectId);
+          this.#store.activity.insertCompletion(
+            { userId, day },
+            null,
+            projectId,
+          );
         }
       }
     }

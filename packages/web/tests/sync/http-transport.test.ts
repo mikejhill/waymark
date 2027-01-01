@@ -76,9 +76,9 @@ const CASES: readonly Case[] = [
   },
   {
     name: "signOut",
-    call: async ({ signIn }) => signIn.signOut(),
+    call: async ({ signIn }) => signIn.signOut("here"),
     sends: "POST /api/sign-out",
-    body: {},
+    body: { from: "here" },
   },
   {
     name: "changes at first",
@@ -473,9 +473,9 @@ const CASES: readonly Case[] = [
         taskId: null,
         actorId: null,
         event: null,
-        before: 12,
+        before: { seq: 12, at: "2026-12-01" },
       }),
-    sends: "GET /api/history?project=p&before=12",
+    sends: "GET /api/history?project=p&before=12&at=2026-12-01",
     answer: { entries: [] },
     gives: { entries: [] },
   },

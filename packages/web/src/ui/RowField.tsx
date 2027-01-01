@@ -1,5 +1,6 @@
 /** @file One field of a task, picked beside its row in a list: a key opens it, and Escape is back in the list (P5). */
 
+import { InlineText } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   useEffect,
@@ -160,7 +161,7 @@ function FieldCard(props: {
     <div
       className="row-field"
       role="dialog"
-      aria-label={`Change ${task.title}`}
+      aria-label={`Change ${InlineText.plain(task.title)}`}
       ref={root}
     >
       <LoneMenuContext.Provider value={lone}>

@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  InlineText,
   Dates,
   NewsText,
   TimeOfDay,
@@ -345,7 +346,8 @@ export class PhoneReminders {
     return {
       id,
       at,
-      title: task?.title ?? notification.title,
+      title:
+        task === undefined ? notification.title : InlineText.plain(task.title),
       body:
         NewsText.of(notification) ??
         (taskId === null ? "Daily plan" : "Reminder"),

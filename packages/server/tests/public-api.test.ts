@@ -10,6 +10,7 @@ import { API_PATH } from "../src/api/routes.ts";
 import { ApiSchemas } from "../src/api/schemas.ts";
 import { TaskInput } from "../src/api/task-input.ts";
 import { ApiViews } from "../src/api/views.ts";
+import { HistoryService } from "../src/history/index.ts";
 import { TokenScopes, TokenService } from "../src/tokens/index.ts";
 import { Harness } from "./harness.ts";
 import { Group, Made } from "./sharing-fixtures.ts";
@@ -570,6 +571,74 @@ describe("tasks", () => {
     }
   });
 
+  it("take in when they were done before, and change nothing else", async () => {
+    const { h, api } = await Programs.connected();
+    const userId = Programs.idOf(await api.ok("GET", "/user"));
+    const id = Programs.idOf(
+      await api.ok("POST", "/tasks", { line: "Descale every 7 days" }),
+    );
+    const before = await api.ok("GET", `/tasks/${id}`);
+    const past = {
+      completions: [
+        { on: "2026-11-02" },
+        { at: "2026-10-05T18:30:00Z" },
+        { at: "2026-10-05T20:30:00Z" },
+        { on: "2026-11-02", by: userId },
+      ],
+    };
+    expect(
+      await api.ok("POST", `/tasks/${id}/completions`, past),
+    ).toStrictEqual({ id, recorded: 3, skipped: 1 });
+    expect(
+      await api.ok("POST", `/tasks/${id}/completions`, past),
+    ).toStrictEqual({ id, recorded: 0, skipped: 4 });
+    expect(await api.ok("GET", `/tasks/${id}`)).toStrictEqual(before);
+
+    const history = new HistoryService(h.store, h.workspace);
+    expect(
+      history.all(userId).map(({ event, at }) => [event, at.slice(0, 10)]),
+    ).toStrictEqual([
+      ["added", "2026-12-17"],
+      ["completed", "2026-11-02"],
+      ["completed", "2026-10-05"],
+      ["completed", "2026-10-05"],
+    ]);
+    expect(
+      history.completions(userId).map(({ day, count }) => [day, count]),
+    ).toStrictEqual([
+      ["2026-10-05", 2],
+      ["2026-11-02", 1],
+    ]);
+  });
+
+  it("refuse a past that is wrong, and then keep none of it", async () => {
+    const { h, api } = await Programs.connected();
+    const userId = Programs.idOf(await api.ok("GET", "/user"));
+    const id = Programs.idOf(
+      await api.ok("POST", "/tasks", { title: "Descale" }),
+    );
+    for (const wrong of [
+      { on: "2026-12-18" },
+      { at: "2027-01-01T00:00:00Z" },
+      { on: "2026-02-30" },
+      { on: "0000-02-29" },
+      { at: "0000-02-29T08:00:00Z" },
+      { on: "2026-11-02", at: "2026-11-02T08:00:00Z" },
+      { on: "2026-11-02", by: "nobody" },
+      {},
+    ]) {
+      const [status] = await api.fails("POST", `/tasks/${id}/completions`, {
+        completions: [{ on: "2026-11-01" }, wrong],
+      });
+      expect(status).toBe(400);
+    }
+    expect(
+      new HistoryService(h.store, h.workspace)
+        .all(userId)
+        .map(({ event }) => event),
+    ).toStrictEqual(["added"]);
+  });
+
   it("are found by query and place, a page at a time", async () => {
     const { h, api } = await Programs.connected();
     const trip = Programs.idOf(
@@ -1025,7 +1094,7 @@ describe("the OpenAPI document", () => {
       Object.values(path).map(({ operationId }) => operationId),
     );
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(26);
+    expect(names).toHaveLength(27);
   });
 
   it("is kept in the repository, where other projects read it", async () => {

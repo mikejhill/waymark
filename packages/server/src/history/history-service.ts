@@ -6,6 +6,7 @@ import {
   type ActivityKind,
   type DayTally,
   type HistoryFilter,
+  type HistoryMark,
   type HistoryPage,
 } from "@waymark/core";
 
@@ -40,7 +41,7 @@ export class HistoryService {
   /** Everything a user may see, newest first. */
   all(userId: string): Activity[] {
     const entries: Activity[] = [];
-    let before: number | null = null;
+    let before: HistoryMark | null = null;
     for (;;) {
       const page = this.read(userId, {
         projectId: null,
@@ -54,7 +55,7 @@ export class HistoryService {
       if (!page.more || last === undefined) {
         return entries;
       }
-      before = last.seq;
+      before = { at: last.at, seq: last.seq };
     }
   }
 

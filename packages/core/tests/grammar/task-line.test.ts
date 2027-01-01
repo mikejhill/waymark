@@ -378,6 +378,10 @@ describe("reverting and escaping", () => {
     [String.raw`Path \ !`, String.raw`Path \!`],
     [String.raw`\ ? next`, String.raw`\? next`],
     [String.raw`Wait \! then`, "Wait ! then"],
+    [
+      String.raw`Run  ` + "`grep \\d+  a .`" + String.raw` \now`,
+      "Run `grep \\d+  a .` now",
+    ],
     [String.raw`Wait , then \tom .`, "Wait, then tom."],
   ])("keeps a backslash that stands alone: %s", (line, title) => {
     expect(Lines.parse(line).title).toBe(title);

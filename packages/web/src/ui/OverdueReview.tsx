@@ -26,6 +26,7 @@ import { DatePicker } from "./LaterPanes.tsx";
 import { Menu } from "./Menu.tsx";
 import { useApply, useLate, type OverdueToolsProps } from "./OverdueWork.tsx";
 import { PutOffDays } from "./put-off-days.ts";
+import { TitleText } from "./TitleText.tsx";
 
 /** Tells whether a late task had its answer, even when a missed deadline leaves it late. */
 class Handled {
@@ -259,7 +260,7 @@ export function OverdueReview(
                 controller.openTask(task.id);
               }}
             >
-              {task.title}
+              <TitleText text={task.title} />
             </button>{" "}
             <span className="review-facts">
               {[

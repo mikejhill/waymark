@@ -1,6 +1,7 @@
 /** @file Decides whom to tell about what someone did in a shared project. */
 
 import {
+  InlineText,
   Mentions,
   type Comment,
   type NewsEvent,
@@ -63,7 +64,7 @@ export class NewsFinder {
               event,
               taskId: id,
               projectId: null,
-              title: entity.title,
+              title: InlineText.plain(entity.title),
               text: "",
             },
           ];
@@ -154,7 +155,7 @@ export class NewsFinder {
       return {
         taskId: task.id,
         projectId: null,
-        title: task.title,
+        title: InlineText.plain(task.title),
         home: task.projectId,
       };
     }

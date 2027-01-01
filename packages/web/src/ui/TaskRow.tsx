@@ -1,6 +1,6 @@
 /** @file One task in a list: checkbox, title, and the details that matter at a glance (P6). */
 
-import { Dates, type PlainDate, type Task } from "@waymark/core";
+import { Dates, InlineText, type PlainDate, type Task } from "@waymark/core";
 import { FocusMarks, type WorkspaceState } from "@waymark/sync";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
@@ -27,6 +27,7 @@ import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
 import { useIsTitleTyped } from "./RowWork.tsx";
 import { useTaskTouch, type SwipeSide, type TaskTouch } from "./TaskTouch.tsx";
+import { TitleText } from "./TitleText.tsx";
 
 /** The drag payload's type, so drops from other pages or apps are ignored. */
 export const DRAG_TYPE = "application/x-waymark-task";
@@ -74,7 +75,7 @@ export function Check(props: {
       role="checkbox"
       tabIndex={props.tabbable === true ? undefined : -1}
       aria-checked={done}
-      aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
+      aria-label={`${done ? "Reopen" : "Complete"} ${InlineText.plain(task.title)}`}
       className={`check p${String(task.priority)}`}
       onClick={(event) => {
         event.stopPropagation();
@@ -375,7 +376,7 @@ export function AddSubTask(props: {
       className={`icon-button row-add${props.touch === true ? " touch" : ""}`}
       // A key does it for the task the keys are at.
       tabIndex={-1}
-      aria-label={`Add Sub-Task to ${task.title}`}
+      aria-label={`Add Sub-Task to ${InlineText.plain(task.title)}`}
       title="Add Sub-Task. Key: Shift Q"
       onClick={(event) => {
         event.stopPropagation();
@@ -501,7 +502,7 @@ export function OpenDetails(props: { readonly task: Task }): ReactElement {
       className="icon-button open-details"
       // A key does it for the task the keys are at.
       tabIndex={-1}
-      aria-label={`Open ${title}`}
+      aria-label={`Open ${InlineText.plain(title)}`}
       title="Open details. Key: O"
       onClick={(event) => {
         event.stopPropagation();
@@ -548,7 +549,9 @@ function Body(
         }
       }}
     >
-      <span className="task-title">{task.title}</span>
+      <span className="task-title">
+        <TitleText text={task.title} />
+      </span>
       <RowDetails {...props} />
       {props.marked ? (
         <span className="visually-hidden">, selected</span>

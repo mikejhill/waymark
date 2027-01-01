@@ -1,6 +1,7 @@
 /** @file Writes an account's dated tasks as an iCalendar file (RFC 5545) other calendars can read. */
 
 import {
+  InlineText,
   Dates,
   Recurrence,
   TimeOfDay,
@@ -157,7 +158,7 @@ export class CalendarWriter {
     const project = this.#state.project.get(task.projectId);
     const details = [
       `DTSTAMP:${CalendarText.instantValue(Date.parse(task.updatedAt))}`,
-      `SUMMARY:${CalendarText.escape(task.title)}`,
+      `SUMMARY:${CalendarText.escape(InlineText.plain(task.title))}`,
       ...(task.description === ""
         ? []
         : [`DESCRIPTION:${CalendarText.escape(task.description)}`]),

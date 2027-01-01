@@ -4,7 +4,7 @@
 export class PlainMarkdown {
   /** Signs of Markdown: marks around words, a link, or a line that starts as a list, heading, or quote. */
   static readonly #signs =
-    /[*_`]|~~|\]\(|https?:\/\/|www\.|^[ \t]*(?:#{1,6}|>|[-+]|\d+[.)])\s|^[ \t]*\||^-{3,}[ \t]*$/m;
+    /[*_`]|~~|\+\+|\]\(|https?:\/\/|www\.|^[ \t]*(?:#{1,6}|>|[-+]|\d+[.)])\s|^[ \t]*\||^-{3,}[ \t]*$/m;
   /** How much of a line is read: more than a row has room for, and little enough that no line is slow. */
   static readonly #most = 500;
 
@@ -24,7 +24,7 @@ export class PlainMarkdown {
         .replace(/^\s*(?:(?:#{1,6}|>|[-*+]|\d+[.)])\s+)+/, "")
         .replace(/^\[[ xX]\]\s+/, "")
         .replace(/!?\[([^\]]*)\]\([^()\s]*\)/g, "$1")
-        .replace(/(\*\*|__|~~|`)(?=\S)(.*?\S)\1/g, "$2")
+        .replace(/(\*\*|__|~~|\+\+|`)(?=\S)(.*?\S)\1/g, "$2")
         .replace(/(?<![\w*])\*(?=\S)([^*]*[^\s*])\*(?![\w*])/g, "$1")
         .replace(/(?<![\w_])_(?=\S)([^_]*[^\s_])_(?![\w_])/g, "$1")
         .trim();

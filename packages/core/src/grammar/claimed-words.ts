@@ -109,7 +109,7 @@ export class ClaimedWords {
     );
   }
 
-  /** Remove token text from the line and tidy the spacing left behind. */
+  /** Remove token text from the line and tidy the spacing left behind. What is in `code` stays as it is. */
   static titleWithout(line: string, tokens: readonly LineToken[]): string {
     const sorted = [...tokens].sort((a, b) => b.start - a.start);
     let title = line;
@@ -118,10 +118,10 @@ export class ClaimedWords {
     }
     return (
       title
-        .replace(/\s+/g, " ")
+        .replace(/(`[^`]+`)|\s+/g, (_, code?: string) => code ?? " ")
         // Spaces are single after the line above, so one space before punctuation is enough. Both are
         // done in one pass, or a lone backslash would join the punctuation and read as an escape.
-        .replace(/(^|\s)\\(?=\S)| ([,.;:!?])(?=\s|$)/g, "$1$2")
+        .replace(/(`[^`]+`)|(^|\s)\\(?=\S)| ([,.;:!?])(?=\s|$)/g, "$1$2$3")
         .trim()
     );
   }

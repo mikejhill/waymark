@@ -218,6 +218,9 @@ export class Migrations {
      ELSE 'tasks:read projects:read' END;
    ALTER TABLE tokens DROP COLUMN access;
    ALTER TABLE sessions ADD COLUMN first_address TEXT NOT NULL DEFAULT '';`,
+    // The history is read by when things happened, as past completions are written down later.
+    `CREATE INDEX activity_by_time ON activity (at, seq);
+   ALTER TABLE completions ADD COLUMN past INTEGER NOT NULL DEFAULT 0;`,
   ];
 
   readonly #db: DatabaseSync;

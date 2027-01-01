@@ -3,6 +3,7 @@
 import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
+import type { SignOutFrom } from "../sync/index.ts";
 import { Views, type RecordRef, type ViewRef } from "../workspace/index.ts";
 import type { DataActions } from "./DataSettings.tsx";
 import {
@@ -61,7 +62,7 @@ interface PaneProps<Shown extends ViewRef> {
   readonly state: WorkspaceState;
   readonly now: Date;
   readonly data: DataActions;
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }
 
 /** The screens that show no list of tasks. */

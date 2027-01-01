@@ -14,6 +14,7 @@ import {
 import { useController } from "./Controller.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { NotificationWork } from "./notification-work.ts";
+import { TitleText } from "./TitleText.tsx";
 
 /** Snooze buttons, and a box for any other time. */
 function Snooze(props: { readonly notification: Notification }): ReactElement {
@@ -110,7 +111,7 @@ function NotificationItem(props: {
           new NotificationWork(controller).open(notification);
         }}
       >
-        {task?.title ?? notification.title}
+        <TitleText text={task?.title ?? notification.title} />
         {unread ? <span className="visually-hidden">, unread</span> : null}
       </button>
       <time dateTime={notification.at}>

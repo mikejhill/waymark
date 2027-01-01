@@ -1,6 +1,10 @@
 /** @file The routes for what happened, and for progress. */
 
-import { ActivityText, type ActivityEvent } from "@waymark/core";
+import {
+  ActivityText,
+  type ActivityEvent,
+  type HistoryMark,
+} from "@waymark/core";
 
 import type { HistoryService } from "../history/index.ts";
 import { HttpError } from "../shared/errors.ts";
@@ -22,14 +26,13 @@ export class HistoryRoutes {
     this.#app.get(HISTORY_PATH, (context) => {
       const query = (name: string): string | undefined =>
         context.req.query(name);
-      const before = query("before");
       return context.json(
         this.#history.read(context.get("user").id, {
           projectId: query("project") ?? null,
           taskId: query("task") ?? null,
           actorId: query("actor") ?? null,
           event: HistoryRoutes.#eventParam(query("event")),
-          before: before === undefined ? null : Requests.revisionParam(before),
+          before: HistoryRoutes.#markParam(query("before"), query("at")),
         }),
       );
     });
@@ -40,6 +43,20 @@ export class HistoryRoutes {
     this.#app.get(PROGRESS_PATH, (context) =>
       context.json({ days: this.#history.completions(context.get("user").id) }),
     );
+  }
+
+  /** Where the page before ended, or null for the first one. */
+  static #markParam(
+    seq: string | undefined,
+    at: string | undefined,
+  ): HistoryMark | null {
+    if (seq === undefined) {
+      return null;
+    }
+    if (at === undefined || Number.isNaN(Date.parse(at))) {
+      throw new HttpError(400, "badRequest", "Send at with before");
+    }
+    return { seq: Requests.revisionParam(seq), at };
   }
 
   /** Read an event name, or null when none is asked for. */

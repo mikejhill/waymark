@@ -689,7 +689,7 @@ test("UX-49 what can be typed is shown by the line, and Help explains the rest",
   for (const part of ["Typing a Task", "Finding Tasks", "Keyboard Shortcuts"]) {
     await expect(help.getByRole("region", { name: part })).toBeVisible();
   }
-  await help.getByRole("button", { name: "Keyboard Shortcuts" }).click();
+  await help.getByRole("link", { name: "Keyboard Shortcuts" }).click();
   await expect(help.getByText("Add a task", { exact: true })).toBeInViewport();
   await expect(
     page.getByRole("complementary").getByText(/^v\d+\.\d+\.\d+$/),
@@ -970,6 +970,7 @@ test("UX-131 animations go at the speed the account chose, on every device", asy
     await speeds.getByLabel(speed, { exact: true }).check();
     await expect.poll(opening).toBe(time);
   }
+  await Steps.synced(page);
   await page.reload();
   await expect(speeds.getByLabel("Fastest")).toBeChecked();
   await expect.poll(opening).toBe("0.03s");
@@ -999,7 +1000,8 @@ test("UX-19 selected tasks change together and undo together", async ({
     .locator(".task-body")
     .click({ modifiers: ["Shift"] });
   await expect(bar.getByRole("status")).toHaveText("2 Selected");
-  await bar.getByRole("button", { name: "Priority" }).click();
+  await bar.getByRole("button", { name: "Edit" }).click();
+  await bar.getByRole("button", { name: "Priority…" }).click();
   await bar.getByRole("button", { name: "Priority 1" }).click();
   await expect(bar).toHaveCount(0);
   await expect(row("Bulk one")).toHaveClass(/prio-1/);
@@ -3321,9 +3323,11 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
   const bar = page.locator(".bulk-bar");
   // The search field, or the first name when all fit.
   await expect(
-    bar.locator(".menu-card :is(input, button)").first(),
+    bar.locator(".menu-card :is(input, button:not(.menu-back))").first(),
   ).toBeFocused();
   await page.keyboard.press("e");
+  // Back to the list, to the button, and out of it.
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(bar.locator(".menu-card")).toHaveCount(0);
@@ -3716,7 +3720,8 @@ test("UX-88 tasks are put in a project or a filter by dropping them on it", asyn
   await Steps.light(row("Scrub the deck"));
   await page.keyboard.press("x");
   const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
-  await bar.getByRole("button", { name: "Move" }).click();
+  await bar.getByRole("button", { name: "Edit" }).click();
+  await bar.getByRole("button", { name: "Move to…" }).click();
   await expect(bar.getByRole("button", { name: "Harbor Late" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Harbor Errands" }).click();
   await expect(row("Scrub the deck").locator(".label")).toHaveText("@harbor");
@@ -4486,7 +4491,8 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
       .click({ modifiers: ["Shift"] });
     await expect(bar).toBeVisible();
   }
-  await bar.getByRole("button", { name: "Schedule" }).click();
+  await bar.getByRole("button", { name: "Edit" }).click();
+  await bar.getByRole("button", { name: "Schedule…" }).click();
   await bar.getByLabel("Repeat", { exact: true }).selectOption("Custom");
   await bar.getByLabel("Unit").selectOption("month");
   await bar.getByLabel("Repeat Every").fill("3");
@@ -6341,10 +6347,9 @@ test("UX-135 a sub-task is added from the list by key, mouse, and finger", async
     phone.getByRole("toolbar", { name: "Bulk Actions" }).getByRole("status"),
   ).toHaveText("1 Selected");
   await expect(phone.locator(".menu-card")).toHaveCount(0);
-  await phone
-    .getByRole("toolbar", { name: "Bulk Actions" })
-    .getByRole("button", { name: "Sub-Task", exact: true })
-    .tap();
+  const actions = phone.getByRole("toolbar", { name: "Bulk Actions" });
+  await actions.getByRole("button", { name: "Edit" }).tap();
+  await actions.getByRole("button", { name: "Add sub-task" }).tap();
   await expect(
     phone.getByRole("textbox", { name: "New Sub-Task" }),
   ).toBeFocused();
@@ -6775,9 +6780,15 @@ test("UX-141 several repeating tasks skip together by touch", async ({
   const rows = await Late.open(phone, "today");
   const bar = phone.locator(".bulk-bar");
   await Finger.hold(phone, rows.filter({ hasText: "Call the pilot" }));
+  await bar.getByRole("button", { name: "Edit" }).tap();
+  await expect(bar.getByRole("button", { name: "Schedule…" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  // The sheet lies over the bar, and a tap beside it closes it.
+  await phone.touchscreen.tap(20, 20);
+  await expect(bar.locator(".menu-card")).toHaveCount(0);
   await rows.filter({ hasText: "Pump the tank" }).locator(".task-body").tap();
   await rows.filter({ hasText: "Check the lamps" }).locator(".task-body").tap();
+  await bar.getByRole("button", { name: "Edit" }).tap();
   await bar.getByRole("button", { name: "Skip" }).tap();
   await expect(rows).toHaveCount(1);
   await expect(phone.locator(".toast")).toContainText("2 tasks");
@@ -6874,7 +6885,8 @@ test("UX-148 an earlier day is given by touch, for one open task or several", as
   await Finger.hold(phone, rows.filter({ hasText: "Rinse the filter" }));
   await rows.filter({ hasText: "Sweep the deck" }).locator(".task-body").tap();
   const bar = phone.locator(".bulk-bar");
-  await bar.getByRole("button", { name: "Done Earlier" }).tap();
+  await bar.getByRole("button", { name: "Edit" }).tap();
+  await bar.getByRole("button", { name: "Completed earlier…" }).tap();
   await Steps.isOnScreen(phone, phone.locator(".done-earlier"));
   await bar.getByRole("button", { name: "2 Days Ago" }).tap();
   await expect(rows).toHaveCount(0);
@@ -8904,4 +8916,179 @@ test("UX-201 every session can be seen, and ended together with all the others",
   await again.phone.context().close();
   await phone.context().close();
   await context.close();
+});
+
+test("UX-202 Help has its contents beside it, in groups, and on a phone before it", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await page.goto("/#/help");
+  const help = page.getByRole("main", { name: "Help" });
+  const contents = help.getByRole("navigation", { name: "Contents" });
+  for (const group of ["Tasks", "Lists", "Account", "Reference"]) {
+    await expect(contents.getByRole("group", { name: group })).toBeVisible();
+  }
+  await contents.getByRole("link", { name: "Keyboard Shortcuts" }).click();
+  await expect(
+    help
+      .getByRole("region", { name: "Keyboard Shortcuts" })
+      .getByRole("heading")
+      .first(),
+  ).toBeInViewport();
+  await expect(
+    contents.getByRole("link", { name: "Typing a Task" }),
+  ).toBeInViewport();
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto("/#/help");
+  const links = phone.getByRole("navigation", { name: "Contents" });
+  await expect(
+    links.getByRole("link", { name: "Typing a Task" }),
+  ).toBeInViewport();
+  const width = await phone.evaluate(
+    () => document.documentElement.scrollWidth,
+  );
+  expect(width).toBeLessThanOrEqual(375);
+  await close();
+});
+
+test("UX-203 marks in a title are drawn, and show their signs while it is typed", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Chandlery");
+  const typed = "Order **ten** ++new++ `p1 shackles` today";
+  await Steps.capture(page, typed);
+  const row = page.locator(".view li.task", { hasText: "shackles" });
+  const title = row.locator(".task-title");
+  await expect(title).toHaveText("Order ten new p1 shackles");
+  await expect(title.locator("strong")).toHaveText("ten");
+  await expect(title.locator("u")).toHaveText("new");
+  await expect(title.locator("code")).toHaveText("p1 shackles");
+  await expect(row).toHaveClass(/prio-4/);
+  await expect(
+    row.getByRole("checkbox", { name: "Complete Order ten new p1 shackles" }),
+  ).toBeVisible();
+
+  // A press in a word puts the caret there, signs counted.
+  await title.locator("strong").click({ position: { x: 1, y: 6 } });
+  const field = page.getByRole("textbox", { name: /^Title of/ });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("x");
+  await expect(field).toHaveValue(/Order \*\*xten\*\*/);
+  await page.keyboard.press("Escape");
+
+  await Steps.open(row);
+  const panel = page.getByRole("complementary", { name: "Task Details" });
+  await expect(panel.locator(".title-box strong")).toHaveText("ten");
+  const edited = panel.getByRole("textbox", { name: "Title" });
+  await edited.focus();
+  await expect(panel.locator(".title-box strong")).toBeHidden();
+  await expect(edited).toHaveValue("Order **ten** ++new++ `p1 shackles`");
+});
+
+test("UX-204 everything that changes selected tasks is under Edit, and the keys go straight to it", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Keelson");
+  await Steps.capture(page, "Oil the pawls");
+  await Steps.capture(page, "Count the bars");
+  for (const name of ["Oil the pawls", "Count the bars"]) {
+    await page
+      .locator(".view li.task", { hasText: name })
+      .locator(".task-body")
+      .click({ modifiers: ["Shift"] });
+  }
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await expect(bar.locator(".bulk-actions button")).toHaveText([
+    "Complete",
+    "Edit",
+    "Delete",
+  ]);
+
+  // The narrowest phone still shows all of it.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(async () => {
+    const box = await bar.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+  }).toPass();
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await bar.getByRole("button", { name: "Edit" }).click();
+  await bar.getByRole("button", { name: "Priority…" }).click();
+  await bar.getByRole("button", { name: "Priority: Back to Edit" }).click();
+  await expect(bar.getByRole("button", { name: "Priority…" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(bar.locator(".menu-card")).toHaveCount(0);
+
+  await page.keyboard.press("l");
+  await expect(
+    bar.getByRole("button", { name: "Add a Label: Back to Edit" }),
+  ).toBeVisible();
+  await expect(bar.locator(".menu-card input")).toBeFocused();
+  await page.keyboard.type("keelson");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator(".view li.task .label", { hasText: "keelson" }),
+  ).toHaveCount(2);
+});
+
+test("UX-204 the key for an earlier day waits for a menu that is still loading", async ({
+  page,
+}) => {
+  let isAsked = false;
+  await page.route("**/PanelItems*.js", async (route) => {
+    isAsked = true;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1_500);
+    });
+    await route.continue();
+  });
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Garboard");
+  await Steps.capture(page, "Grease the drum");
+  // Opened by a search from another list, so only the panel has the task.
+  await page.goto("/#/today");
+  await page.keyboard.press("/");
+  await page.keyboard.type("Grease the drum");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".panel")).toContainText("Grease the drum");
+  await page.keyboard.press("Shift+E");
+  await expect(page.locator(".done-earlier")).toBeVisible();
+  expect(isAsked).toBe(true);
+});
+
+test("UX-205 what a program says was done before is in the history, on its day", async ({
+  page,
+  request,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
+  const form = page.getByRole("form", { name: "New Token" });
+  await form.getByLabel("Add and change tasks").check();
+  await form.getByLabel("Name").fill("Tidebook");
+  await form.getByRole("button", { name: "Create Token" }).click();
+  const secret = page.getByRole("textbox", { name: "New Token" });
+  await expect(secret).toHaveValue(/^waymark_/);
+  const headers = { authorization: `Bearer ${await secret.inputValue()}` };
+  const added = await request.post("/api/v1/tasks", {
+    headers,
+    data: { line: "Scrape the keel every 30 days" },
+  });
+  const id = /"id":"([^"]+)"/.exec(await added.text())?.[1] ?? "";
+  const told = await request.post(`/api/v1/tasks/${id}/completions`, {
+    headers,
+    data: { completions: [{ on: "2026-08-03" }] },
+  });
+  expect(await told.json()).toMatchObject({ recorded: 1, skipped: 0 });
+  await page.goto(`/#/history/task/${id}`);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Aug 3");
+  await expect(main).toContainText("You completed Scrape the keel");
+  await expect(main).not.toContainText("done on");
+  await page.goto("/#/settings/integrations");
+  await page.getByRole("button", { name: "Revoke Tidebook" }).click();
+  await Steps.confirm(page, "Revoke", "Tidebook");
 });

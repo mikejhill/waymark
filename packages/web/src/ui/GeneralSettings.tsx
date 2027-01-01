@@ -10,6 +10,7 @@ import { AccountSettings, type WorkspaceState } from "@waymark/sync";
 import { useId, useMemo, useState, type ReactElement } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
+import type { SignOutFrom } from "../sync/index.ts";
 import {
   DateFormats,
   NotificationChanges,
@@ -308,7 +309,7 @@ function FocusChoice(props: { readonly state: WorkspaceState }): ReactElement {
 /** The settings of the account and of how dates and pages show. */
 export function GeneralSettings(props: {
   readonly state: WorkspaceState;
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }): ReactElement {
   const { user } = useController();
   const { state } = props;
@@ -326,7 +327,13 @@ export function GeneralSettings(props: {
           {AppAddress.inHomeAssistant ? (
             " through Home Assistant"
           ) : (
-            <button type="button" className="small" onClick={props.onSignOut}>
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                props.onSignOut("here");
+              }}
+            >
               Sign Out
             </button>
           )}

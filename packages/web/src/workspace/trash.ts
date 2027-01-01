@@ -1,6 +1,6 @@
 /** @file What is in the trash: each thing that was deleted, with what went along with it (P4). */
 
-import { OrderKeys, type Comment, type Task } from "@waymark/core";
+import { InlineText, OrderKeys, type Comment, type Task } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import { People } from "./people.ts";
@@ -200,7 +200,7 @@ export class TrashContents {
   /** What something is called. */
   #nameOf({ kind, id }: Ref): string {
     if (kind === "task") {
-      return this.#state.task.get(id)?.title ?? "";
+      return InlineText.plain(this.#state.task.get(id)?.title ?? "");
     }
     return kind === "comment"
       ? TrashContents.#commentName(this.#state.comment.get(id))

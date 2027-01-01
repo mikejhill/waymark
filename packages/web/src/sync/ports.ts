@@ -263,9 +263,12 @@ export interface SignInApi {
   resetName(token: string): Promise<string>;
   /** Set a new password with a link. */
   resetPassword(token: string, password: string): Promise<void>;
-  /** End the session on this device. */
-  signOut(): Promise<void>;
+  /** End the session on this device, or every one of the account at once. */
+  signOut(from: SignOutFrom): Promise<void>;
 }
+
+/** Which sessions signing out ends. */
+export type SignOutFrom = "here" | "everywhere";
 
 /** Exchanges changes with the server. */
 export interface SyncApi {

@@ -1,6 +1,6 @@
 /** @file Markdown drawn as elements: nothing in a text is ever used as HTML, so none of it can run (P5). */
 
-import { Lexer, type MarkedToken, type Token, type Tokens } from "marked";
+import { Marked, type MarkedToken, type Token, type Tokens } from "marked";
 import {
   createContext,
   Fragment,
@@ -159,6 +159,31 @@ class MarkdownDrawing {
     "text",
   ]);
 
+  /** Reads Markdown, and `++words++` for underlining, as a title has it. */
+  static readonly #marked = new Marked({
+    gfm: true,
+    breaks: true,
+    extensions: [
+      {
+        name: "underline",
+        level: "inline",
+        start: (text) => text.search(/(?<![\p{L}\p{N}+])\+\+(?=[^\s+])/u),
+        tokenizer(text) {
+          const found =
+            /^\+\+(?=[^\s+])(.{0,500}?[^\s+])\+\+(?![\p{L}\p{N}+])/u.exec(text);
+          const words = found?.[1];
+          return words === undefined
+            ? undefined
+            : {
+                type: "underline",
+                raw: found?.[0] ?? "",
+                tokens: this.lexer.inlineTokens(words),
+              };
+        },
+      },
+    ],
+  });
+
   /** Where a link may lead: a site, a mail address, a phone number, or a place in the app. */
   static safeHref(href: string): string | null {
     return /^(?:https?:\/\/|mailto:|tel:|#\/)/i.test(href) ? href : null;
@@ -177,7 +202,7 @@ class MarkdownDrawing {
       return null;
     }
     try {
-      return Lexer.lex(text, { gfm: true, breaks: true });
+      return MarkdownDrawing.#marked.lexer(text);
     } catch {
       // Thousands of nested quotes, for one, are more than it can go into.
       return null;
@@ -212,6 +237,9 @@ class MarkdownDrawing {
   /** One token as an element. */
   // eslint-disable-next-line complexity -- One case for each kind of Markdown, none of them with a branch of its own.
   static #draw(token: Token, depth: number): ReactNode {
+    if (token.type === "underline" && "tokens" in token) {
+      return <u>{MarkdownDrawing.drawAll(token.tokens ?? [], depth + 1)}</u>;
+    }
     if (!MarkdownDrawing.#isKnown(token) || depth > MarkdownDrawing.#deepest) {
       return token.raw;
     }

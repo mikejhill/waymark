@@ -2,7 +2,12 @@
 
 import type { PushDevice } from "../push/index.ts";
 import { AppAddress } from "../shared/app-address.ts";
-import type { SnapshotStorage, SyncEngine, Transport } from "../sync/index.ts";
+import type {
+  SignOutFrom,
+  SnapshotStorage,
+  SyncEngine,
+  Transport,
+} from "../sync/index.ts";
 import { KeptLines } from "./kept-lines.ts";
 import { Recents } from "./recents.ts";
 
@@ -28,7 +33,7 @@ export class SessionEnd {
   }
 
   /** Sign out; resolves to why not, or null when signed out. */
-  async signOut(): Promise<string | null> {
+  async signOut(from: SignOutFrom): Promise<string | null> {
     const { engine, push, transport } = this.#dependencies;
     await engine.sync();
     if (engine.status.state === "offline") {
@@ -38,7 +43,7 @@ export class SessionEnd {
     // Turn push off first: the server only accepts that while signed in.
     await Promise.allSettled([push.turnOff()]);
     try {
-      await transport.signIn.signOut();
+      await transport.signIn.signOut(from);
     } catch (error: unknown) {
       void engine.start();
       const reason =

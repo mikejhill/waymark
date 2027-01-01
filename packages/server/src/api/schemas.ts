@@ -9,6 +9,9 @@ export class ApiSchemas {
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Write a date as 2027-03-01");
   static readonly #instant = z.iso.datetime();
+  /** Nothing that is written down was done before it. */
+  static readonly #firstDay = "1970-01-01";
+  static readonly #tooOld = "Send a day from 1970-01-01 on";
   static readonly #title = z.string().min(1).max(500);
   static readonly #description = z.string().max(16_000);
   static readonly #name = z.string().trim().min(1).max(120);
@@ -207,6 +210,40 @@ export class ApiSchemas {
       }),
     })
     .optional();
+  /** When a task was done before it was here. */
+  static readonly pastCompletions = z.strictObject({
+    completions: z
+      .array(
+        z
+          .strictObject({
+            on: z.iso
+              .date()
+              .refine((day) => day >= ApiSchemas.#firstDay, ApiSchemas.#tooOld)
+              .optional()
+              .meta({ description: "The day, when the time is not known" }),
+            at: ApiSchemas.#instant
+              .refine((at) => at >= ApiSchemas.#firstDay, ApiSchemas.#tooOld)
+              .optional()
+              .meta({ description: "The instant, when the time is known" }),
+            by: ApiSchemas.#id.optional().meta({
+              description:
+                "Who did it: you, or someone who shares the project. You when left out.",
+            }),
+          })
+          .refine(({ on, at }) => (on === undefined) !== (at === undefined), {
+            error: "Send either on or at",
+          }),
+      )
+      .min(1)
+      .max(1000),
+  });
+  static readonly pastOutput = z.object({
+    id: z.string().meta({ description: "The task" }),
+    recorded: z.int(),
+    skipped: z
+      .int()
+      .meta({ description: "How many were in the history already" }),
+  });
   static readonly newProject = z.strictObject({
     name: ApiSchemas.#name,
     description: ApiSchemas.#description.optional(),

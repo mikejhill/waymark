@@ -25,8 +25,9 @@ export type ActivityKind =
 
 /** One entry: someone did something. */
 export interface Activity {
-  /** Grows with time, so it orders entries and marks where a page ends. */
+  /** Marks where a page ends. It orders entries of the same instant only, as one can be written down later. */
   readonly seq: number;
+  /** The instant, or only the day of a completion that was written down later without its time. */
   readonly at: string;
   readonly actorId: string;
   /** The actor's name at the time. */
@@ -51,8 +52,11 @@ export interface HistoryFilter {
   readonly actorId: string | null;
   readonly event: ActivityEvent | null;
   /** Only entries older than this one. */
-  readonly before: number | null;
+  readonly before: HistoryMark | null;
 }
+
+/** Where a page ended; it holds also when the entry itself is gone since. */
+export type HistoryMark = Pick<Activity, "at" | "seq">;
 
 /** Some entries, newest first, and whether older ones follow. */
 export interface HistoryPage {

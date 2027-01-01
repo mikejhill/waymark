@@ -1,6 +1,11 @@
 /** @file The task panel: a task's title, fields, notes, sub-tasks, and comments, each edited in place (P4). */
 
-import { OrderKeys, TaskLineParser, type Task } from "@waymark/core";
+import {
+  InlineText,
+  OrderKeys,
+  TaskLineParser,
+  type Task,
+} from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 import {
   useCallback,
@@ -13,22 +18,15 @@ import {
 } from "react";
 
 import {
-  EntityActions,
   FieldTips,
-  MoveActions,
   People,
   ReadingContexts,
-  Routes,
   TaskActions,
   TaskLineActions,
   TaskLines,
   ViewContents,
-  BulkActions,
-  FocusActions,
-  type BulkResult,
 } from "../workspace/index.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
-import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
 import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
 import { DescriptionField } from "./DescriptionField.tsx";
@@ -36,13 +34,16 @@ import { Drafts } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
 import { Icon } from "./Icons.tsx";
 import { Comments } from "./LaterPanes.tsx";
+import { PanelItems } from "./LaterParts.tsx";
 import { Menu } from "./Menu.tsx";
 import { NewTaskKeys } from "./new-task-keys.ts";
 import { PanelKeys } from "./panel-keys.ts";
+import type { PanelMenuProps } from "./PanelItems.tsx";
 import { RowTyping } from "./row-work.ts";
 import { SubTaskLine } from "./SubTaskLine.tsx";
 import { TaskFields } from "./TaskFields.tsx";
 import { Check, TaskRow } from "./TaskRow.tsx";
+import { TitleText } from "./TitleText.tsx";
 import type { UnfinishedLine } from "./unfinished-line.ts";
 
 /** Task panel settings. */
@@ -56,157 +57,6 @@ export interface TaskPanelProps {
   readonly asText: boolean;
   readonly onAsText: (asText: boolean) => void;
   readonly onClose: () => void;
-}
-
-/** What a day has to do with the task: whether to focus on it, and passing over one of its dates. */
-function DayItems(props: {
-  readonly task: Task;
-  readonly editable: boolean;
-  readonly close: () => void;
-}): ReactElement {
-  const controller = useController();
-  const { task, editable, close } = props;
-  const run = (build: (actions: BulkActions) => BulkResult): void => {
-    const result = build(new BulkActions(controller.context()));
-    close();
-    if (result.ok) {
-      controller.run(result.commands, result.label);
-    } else {
-      controller.notify(result.error);
-    }
-  };
-  const isOpen = task.deletedAt === null && task.completedAt === null;
-  const isFocused = new FocusActions(controller.context()).holds([task]);
-  return (
-    <>
-      {isOpen ? (
-        <button
-          type="button"
-          className="menu-item"
-          title="Key: F"
-          onClick={() => {
-            run((actions) => actions.toggleFocus([task]));
-          }}
-        >
-          {isFocused ? "Remove from today’s focus" : "Add to today’s focus"}
-        </button>
-      ) : null}
-      {isOpen && editable && (task.due?.recurrence ?? null) !== null ? (
-        <button
-          type="button"
-          className="menu-item"
-          title="Move to the next date without completing it"
-          onClick={() => {
-            run((actions) => actions.skip([task]));
-          }}
-        >
-          Skip to next date
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-/** What the menu of an open task is about. */
-interface PanelMenuProps extends TaskPanelProps {
-  readonly editable: boolean;
-  /** Whether the task's project takes new tasks, which a copy is. */
-  readonly accepts: boolean;
-  readonly onEditText: () => void;
-}
-
-/** What can be done with the whole task, deleting it last. */
-function PanelItems(
-  props: PanelMenuProps & { readonly close: () => void },
-): ReactElement {
-  const controller = useController();
-  const { task, editable, accepts, close, onClose, onEditText } = props;
-  const [completing, setCompleting] = useState(false);
-  const item = (text: string, work: () => void, tip?: string): ReactElement => (
-    <button
-      type="button"
-      title={tip}
-      className="menu-item"
-      onClick={() => {
-        close();
-        work();
-      }}
-    >
-      {text}
-    </button>
-  );
-  if (completing) {
-    return <CompleteOn tasks={[task]} close={close} />;
-  }
-  return (
-    <>
-      <div className="menu-part">
-        <DayItems task={task} editable={editable} close={close} />
-        <DoneEarlierItem
-          tasks={[task]}
-          editable={editable}
-          onPress={() => {
-            setCompleting(true);
-          }}
-        />
-        {accepts ? item("Edit as text", onEditText) : null}
-        {accepts
-          ? item("Duplicate", () => {
-              controller.run(
-                new TaskActions(controller.context()).duplicate(task),
-                "Duplicated task",
-              );
-            })
-          : null}
-        {editable && task.parentId !== null
-          ? item("Move out of its parent task", () => {
-              controller.run(
-                new MoveActions(controller.context()).outdent(task),
-                "Moved out of the parent task",
-              );
-            })
-          : null}
-        {editable
-          ? item(
-              task.uncompletable ? "Turn into a task" : "Turn into a note",
-              () => {
-                controller.run(
-                  new TaskActions(controller.context()).update(task, {
-                    uncompletable: !task.uncompletable,
-                  }),
-                  task.uncompletable
-                    ? "Turned into a task"
-                    : "Turned into a note",
-                );
-              },
-              task.uncompletable
-                ? "A task has a checkbox and can be completed."
-                : "A note has no checkbox. Use one for a heading, an address, or anything else that is never done.",
-            )
-          : null}
-        <a
-          className="menu-item"
-          href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
-        >
-          Audit trail
-        </a>
-      </div>
-      {editable ? (
-        <div className="menu-part">
-          {item("Delete", () => {
-            if (
-              controller.run(
-                new EntityActions(controller.context()).trash("task", task.id),
-                "Deleted task",
-              )
-            ) {
-              onClose();
-            }
-          })}
-        </div>
-      ) : null}
-    </>
-  );
 }
 
 /** The button for the menu of the open task. */
@@ -333,7 +183,11 @@ function Title(props: {
   const { draft, setDraft, settle } = useFieldDraft(`title/${task.id}`);
   const dropped = useRef(false);
   if (!props.editable) {
-    return <p className="panel-title">{task.title}</p>;
+    return (
+      <p className="panel-title">
+        <TitleText text={task.title} />
+      </p>
+    );
   }
   const save = (): void => {
     const title = draft?.trim() ?? "";
@@ -348,14 +202,15 @@ function Title(props: {
     dropped.current = false;
     settle(saved);
   };
-  return (
+  const shown = draft ?? task.title;
+  const field = (
     <textarea
       className="panel-title"
       aria-label="Title"
       title={FieldTips.of("title")}
       data-field="title"
       rows={1}
-      value={draft ?? task.title}
+      value={shown}
       onChange={(event) => {
         setDraft(Drafts.oneLine(event.target.value));
       }}
@@ -371,6 +226,17 @@ function Title(props: {
         }
       }}
     />
+  );
+  return (
+    <div className="title-box">
+      {field}
+      {InlineText.plain(shown) === shown ? null : (
+        // Over the field until it is typed in, which shows the signs.
+        <p className="panel-title" aria-hidden="true">
+          <TitleText text={shown} />
+        </p>
+      )}
+    </div>
   );
 }
 

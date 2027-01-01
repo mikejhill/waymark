@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactElement } from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
 import { FullPage } from "../shared/full-page.ts";
-import type { SyncStatus } from "../sync/index.ts";
+import type { SignOutFrom, SyncStatus } from "../sync/index.ts";
 import {
   Looks,
   NotificationLists,
@@ -46,7 +46,7 @@ export interface SidebarProps {
   readonly onShortcuts: () => void;
   /** Show Waymark the other way: in Home Assistant, or with nothing around it. */
   readonly onOther: () => void;
-  readonly onSignOut: () => void;
+  readonly onSignOut: (from: SignOutFrom) => void;
 }
 
 /** The views everyone has. */
@@ -182,7 +182,7 @@ function AccountItems(
             className="menu-item"
             onClick={() => {
               close();
-              props.onSignOut();
+              props.onSignOut("here");
             }}
           >
             <Icon name="out" />

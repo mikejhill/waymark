@@ -1,6 +1,7 @@
 /** @file Email: writes reminders and the daily plan as plain text and sends them to the account's address. */
 
 import {
+  InlineText,
   Dates,
   DateText,
   NewsText,
@@ -225,7 +226,7 @@ export class MailService {
     const project = state.project.get(task.projectId);
     return this.#body(
       [
-        task.title,
+        InlineText.plain(task.title),
         due === "" ? null : `Due ${due}`,
         project === undefined ? null : `In ${project.name}`,
         task.description === "" ? null : `\n${task.description}`,
@@ -250,14 +251,16 @@ export class MailService {
         list(
           "Overdue",
           plan.overdue,
-          (task) => `${task.title} (${MailService.#lateWords(task)})`,
+          (task) =>
+            `${InlineText.plain(task.title)} (${MailService.#lateWords(task)})`,
         ),
         list(
           "Today",
           plan.today,
           (task) =>
             // A time on a later day is not for today: the task is here for its deadline.
-            MailService.#timeOn(Planner.dayOf(task), task) + task.title,
+            MailService.#timeOn(Planner.dayOf(task), task) +
+            InlineText.plain(task.title),
         ),
       ],
       "#/today",
