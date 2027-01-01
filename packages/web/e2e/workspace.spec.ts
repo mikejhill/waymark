@@ -3360,7 +3360,9 @@ test("UX-74 a finger swipes a task to schedule or focus on it, and holds it to s
   await expect(inFocus).toHaveCount(0);
   await Finger.swipe(phone, row("Swipe it first"), -160);
   await expect(inFocus).toBeVisible();
-  await Finger.swipe(phone, row("Swipe it first"), -160);
+  // Undo leaves the day as it was, so that a focus is still suggested for it in another test.
+  // The browser takes a tap right after a swipe as the end of it, so this is a click.
+  await phone.getByRole("button", { name: "Undo" }).click();
   await expect(inFocus).toHaveCount(0);
 
   // To the right, its date is ready to be chosen, without opening the task.
@@ -6918,6 +6920,9 @@ test("UX-142 what to focus on today stands first, by key, menu, or finger, and i
   await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(2);
   await Finger.swipe(phone, small.filter({ hasText: "Pay the fees" }), 160);
   await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(3);
+  // The same swipe takes it out again.
+  await Finger.swipe(phone, small.filter({ hasText: "Pay the fees" }), 160);
+  await expect(Late.group(phone, "Focus").locator("li.task")).toHaveCount(2);
   await Steps.synced(phone);
   await close();
   await swipe.selectOption({ label: "Schedule" });
