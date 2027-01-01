@@ -118,10 +118,7 @@ test("UX-06 deleted tasks go to the Trash and can be restored", async ({
 }) => {
   await Accounts.signIn(page);
   await Steps.capture(page, "Old errand");
-  await page
-    .locator("li.task", { hasText: "Old errand" })
-    .getByRole("button", { name: /Old errand/ })
-    .click();
+  await Steps.open(page.locator("li.task", { hasText: "Old errand" }));
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await Steps.library(page, "Trash");
@@ -246,10 +243,7 @@ test("UX-12 a broken query explains itself without breaking the view", async ({
 test("UX-09 a task is edited as one line in its panel", async ({ page }) => {
   await Accounts.signIn(page);
   await Steps.capture(page, "Draft letter");
-  await page
-    .locator("li.task", { hasText: "Draft letter" })
-    .getByRole("button", { name: /Draft letter/ })
-    .click();
+  await Steps.open(page.locator("li.task", { hasText: "Draft letter" }));
   await Doings.editAsText(page);
   const line = page.getByRole("textbox", { name: "Task Line" });
   await expect(line).toHaveValue("Draft letter");
@@ -274,10 +268,7 @@ test("UX-13 projects hold sections, and sub-tasks sit under their parent", async
       .getByRole("region", { name: "Garden" })
       .locator("li.task", { hasText: "Weed beds" }),
   ).toBeVisible();
-  await page
-    .locator("li.task", { hasText: "Weed beds" })
-    .getByRole("button", { name: /Weed beds/ })
-    .click();
+  await Steps.open(page.locator("li.task", { hasText: "Weed beds" }));
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   const subtask = page.getByRole("textbox", { name: "New Sub-Task" });
   await subtask.fill("Buy gloves");
@@ -352,7 +343,7 @@ test("UX-81 Waymark opens without a connection, and sends what was changed later
   await page.goto("/#/help");
   await expect(page.getByRole("main", { name: "Help" })).toBeVisible();
   await page.goto("/#/inbox");
-  await page.locator("li.task", { hasText: "Written on land" }).click();
+  await Steps.open(page.locator("li.task", { hasText: "Written on land" }));
   await page.keyboard.press("d");
   await expect(
     page.getByRole("textbox", { name: "Type a Date" }),
@@ -631,7 +622,7 @@ test("UX-48 names are offered while a task is typed, and a new project can be ma
   await expect(task).toContainText("Tomorrow");
 
   // A sub-task goes with its task, so it is not offered another place.
-  await task.getByText("Mend the gate").click();
+  await Steps.open(task);
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   const sub = page.getByRole("textbox", { name: "New Sub-Task" });
   await sub.pressSequentially("Oil it #in");
@@ -872,7 +863,7 @@ test("UX-57 an archived project shows its tasks, says where they are, and takes 
   await page.keyboard.press("Escape");
 
   // Nor can one be made from a task that is there, or on a calendar.
-  await task.getByText("Graft the last tree").click();
+  await Steps.open(task);
   const details = page.getByRole("complementary", { name: "Task Details" });
   await expect(details.getByText("Sub-Tasks")).toBeVisible();
   await expect(
@@ -997,10 +988,12 @@ test("UX-19 selected tasks change together and undo together", async ({
   await row("Bulk one")
     .locator(".task-body")
     .click({ modifiers: ["Shift"] });
+  // It covers the end of a long list, so the next one is pressed once it is there.
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
+  await expect(bar).toBeVisible();
   await row("Bulk two")
     .locator(".task-body")
     .click({ modifiers: ["Shift"] });
-  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
   await expect(bar.getByRole("status")).toHaveText("2 Selected");
   await bar.getByRole("button", { name: "Priority" }).click();
   await bar.getByRole("button", { name: "Priority 1" }).click();
@@ -1149,10 +1142,7 @@ test("UX-22 comments carry notes and files, and search finds them", async ({
   await Accounts.signIn(page);
   await page.goto("/#/inbox");
   await Steps.capture(page, "Fix the gate");
-  await page
-    .locator("li.task", { hasText: "Fix the gate" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(page.locator("li.task", { hasText: "Fix the gate" }));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const comments = panel.getByRole("region", { name: "Comments" });
   await comments
@@ -1219,7 +1209,7 @@ test("UX-82 a project has a description, and Ctrl Enter saves a box of text", as
   await expect(about).toHaveValue("Nine pear trees");
 
   await Steps.capture(page, "Prune the pears");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
   await notes.fill("Before the buds open");
@@ -1258,14 +1248,14 @@ test("UX-84 Tab goes from a new task to its description", async ({ page }) => {
   await expect(row("Buy stamps")).toContainText("Two sheets");
 
   // So does a sub-task, which is only a line, while other tasks are looked at.
-  await row("Buy stamps").locator(".task-body").click();
+  await Steps.open(row("Buy stamps"));
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   await page.keyboard.type("Find the shop");
   await expect(about).toHaveCount(0);
-  await row("Post the parcel").locator(".task-body").click();
+  await Steps.open(row("Post the parcel"));
   const subTask = page.getByRole("textbox", { name: "New Sub-Task" });
   await expect(subTask).toHaveCount(0);
-  await row("Buy stamps").locator(".task-body").click();
+  await Steps.open(row("Buy stamps"));
   await expect(subTask).toHaveValue("Find the shop");
   await subTask.press("Enter");
   await expect(row("Find the shop")).not.toHaveCount(0);
@@ -1531,7 +1521,7 @@ test("UX-27 a view can be a table with chosen columns that sort it", async ({
   await expect(titles).toHaveText(["Alpha", "Beta"]);
   await table.getByRole("button", { name: "Task", exact: true }).click();
   await expect(titles).toHaveText(["Beta", "Alpha"]);
-  await titles.first().click();
+  await Steps.open(table.getByRole("rowheader").first());
   await expect(
     page.getByRole("complementary").getByRole("textbox").first(),
   ).toHaveValue(/Beta/);
@@ -1701,7 +1691,7 @@ test("UX-31 a task can be given to someone, and shows in their Today", async ({
   await guest.getByRole("link", { name: "Today" }).click();
   const theirs = guest.locator("li.task", { hasText: "Pick the pears" });
   await expect(theirs).toBeVisible();
-  await theirs.locator(".task-body").click();
+  await Steps.open(theirs);
   await Steps.choose(
     guest.getByRole("complementary", { name: "Task Details" }),
     "Assignee",
@@ -1787,10 +1777,9 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   await expect(share.getByRole("listitem")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await Steps.capture(page, "Prune the apple tree +Linden");
-  await page
-    .locator("li.task", { hasText: "Prune the apple tree" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(
+    page.locator("li.task", { hasText: "Prune the apple tree" }),
+  );
   const panel = page.locator(".comments").last();
   await panel.getByRole("button", { name: "+Linden" }).click();
   await panel.getByLabel("Add Comment").pressSequentially("is Friday fine?");
@@ -1816,10 +1805,9 @@ test("UX-32 people hear when they are mentioned or given a task, and can react",
   ).toHaveAttribute("aria-pressed", "true");
   await Steps.synced(guest);
   await page.reload();
-  await page
-    .locator("li.task", { hasText: "Prune the apple tree" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(
+    page.locator("li.task", { hasText: "Prune the apple tree" }),
+  );
   await expect(
     page.getByRole("button", { name: "Thumbs Up: Linden" }),
   ).toHaveText("👍 1");
@@ -2161,14 +2149,16 @@ test("UX-38 a token lets another program use the account until it is revoked", a
   // The secret is shown once, when the token is made.
   const form = page.getByRole("form", { name: "New Token" });
   await form.getByLabel("Name").fill("Rain gauge");
-  await form.getByLabel("Access").selectOption("Read and Change");
+  await form.getByLabel("Scopes").selectOption("Read and Change");
   await form.getByRole("button", { name: "Create Token" }).click();
   const secret = page.getByRole("textbox", { name: "New Token" });
   await expect(secret).toHaveValue(/^waymark_/);
   const headers = { authorization: `Bearer ${await secret.inputValue()}` };
-  await expect(
-    page.getByText(/Read and Change · Made .*never used · Expires/),
-  ).toBeVisible();
+  const row = page
+    .getByRole("table", { name: "Tokens" })
+    .getByRole("row", { name: /^Rain gauge/ });
+  await expect(row.getByRole("cell").first()).toHaveText("Read and Change");
+  await expect(row.locator("[data-name='Last Used']")).toHaveText("Never");
 
   // Beside it is what to run where it is used, each command whole at any width.
   const setup = page.getByRole("region", { name: "Set Up an Agent" });
@@ -2232,7 +2222,9 @@ test("UX-39 a webhook tells another program what happens", async ({ page }) => {
   const form = page.getByRole("form", { name: "New Webhook" });
   await form.getByLabel("Address").fill(address);
   await form.getByRole("button", { name: "Create Webhook" }).click();
-  await expect(page.getByLabel("Signing Secret")).toHaveValue(/^whsec_/);
+  await expect(page.getByLabel("Signing Secret", { exact: true })).toHaveValue(
+    /^whsec_/,
+  );
 
   const list = page.getByRole("list", { name: "Webhooks" });
   await list.getByRole("button", { name: "Send Test" }).click();
@@ -2403,7 +2395,7 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await page.getByRole("textbox", { name: "Add section" }).press("Enter");
   await Steps.capture(page, "Varnish the skiff");
   const row = page.locator(".view li.task", { hasText: "the skiff" });
-  await row.getByText("Varnish the skiff").click();
+  await Steps.open(row);
   const panel = page.getByRole("complementary", { name: "Task Details" });
 
   // A name that reads like a date is still only a name here.
@@ -2417,7 +2409,7 @@ test("UX-59 every detail of a task has a control of its own", async ({
   await expect(page.getByText(/^Not saved/)).toBeVisible();
   await expect(title).toHaveValue("x".repeat(501));
   await panel.getByRole("button", { name: "Close" }).click();
-  await row.getByText("Oil the skiff tomorrow").click();
+  await Steps.open(row);
   await expect(title).toHaveValue("x".repeat(501));
   await title.fill("Not this");
   await title.press("Escape");
@@ -2516,7 +2508,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
 
   // A task that repeats leaves and comes back; what is under it was not done.
   await Steps.capture(page, "Sweep the line every day");
-  await row("Sweep the line").getByText("Sweep the line").click();
+  await Steps.open(row("Sweep the line"));
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   await page
     .getByRole("textbox", { name: "New Sub-Task" })
@@ -2562,7 +2554,7 @@ test("UX-60 a completed task is crossed out, then fades away", async ({
     .check();
 });
 
-test("UX-61 the task the pointer was last on stays selected, and keys act on it", async ({
+test("UX-61 the task pressed last stays selected, and keys act on it", async ({
   page,
 }) => {
   await Accounts.signIn(page);
@@ -2576,54 +2568,27 @@ test("UX-61 the task the pointer was last on stays selected, and keys act on it"
   await page.keyboard.press("ArrowDown");
   await expect(row("Point one")).toHaveClass(/selected/);
 
-  // The last task passed over stays selected, and not the one before it.
+  // Passing over others with the pointer changes nothing.
   await row("Point two").hover();
-  await expect(row("Point two")).toHaveClass(/selected/);
   await row("Point three").hover();
-  await page.getByRole("heading", { level: 1 }).hover();
-  await expect(row("Point three")).toHaveClass(/selected/);
   await expect(page.locator("li.task.selected")).toHaveCount(1);
   await page.keyboard.press("2");
-  await expect(row("Point three")).toHaveClass(/prio-2/);
+  await expect(row("Point one")).toHaveClass(/prio-2/);
+  await expect(row("Point three")).toHaveClass(/prio-4/);
 
-  // The details of an open task are not another task to point at.
-  await row("Point one").locator(".task-body").click();
-  await row("Point three").hover();
-  await page.getByRole("heading", { name: "Task Details" }).hover();
-  await page.getByRole("heading", { name: "Sub-Tasks" }).hover();
-  await expect(row("Point three")).toHaveClass(/selected/);
-  await expect(row("Point one")).not.toHaveClass(/selected/);
-  await page.keyboard.press("Escape");
-  await row("Point three").hover();
-  await page.getByRole("heading", { level: 1 }).hover();
-  await page.keyboard.press("ArrowUp");
-  await expect(row("Point two")).toHaveClass(/selected/);
-
-  // The arrows go on from the task under the pointer.
-  await row("Point three").hover();
+  // A press does, and the arrows go on from it.
+  await Steps.light(row("Point three"));
+  await expect(page.locator("li.task.selected")).toHaveCount(1);
+  await row("Point one").hover();
   await page.keyboard.press("ArrowDown");
   await expect(row("Point four")).toHaveClass(/selected/);
 
-  await row("Point one").hover();
-  await page.keyboard.press("1");
-  await expect(row("Point one")).toHaveClass(/prio-1/);
-  await expect(row("Point four")).toHaveClass(/prio-4/);
-
-  // O is for the task pointed at, not for one pressed before.
+  // O is for the highlighted task, not for one opened before.
   const details = page.getByRole("complementary", { name: "Task Details" });
-  await row("Point one").locator(".task-body").click();
-  await page.keyboard.press("Escape");
-  await row("Point four").hover();
-  await page.getByRole("heading", { level: 1 }).hover();
-  await page.keyboard.press("o");
-  await expect(details.getByRole("textbox").first()).toHaveValue(/Point four/);
+  await Steps.open(row("Point one"));
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
-
-  // Also when another key was used in between.
-  await row("Point one").locator(".task-body").click();
-  await page.keyboard.press("Escape");
-  await row("Point four").hover();
+  await Steps.light(row("Point four"));
   await page.keyboard.press("3");
   await page.keyboard.press("o");
   await expect(details.getByRole("textbox").first()).toHaveValue(/Point four/);
@@ -2631,7 +2596,7 @@ test("UX-61 the task the pointer was last on stays selected, and keys act on it"
   await expect(details).toHaveCount(0);
 
   // With the last task done, the keys go on from the one after it.
-  await row("Point two").hover();
+  await Steps.light(row("Point two"));
   await page.keyboard.press("e");
   await expect(row("Point two")).toHaveCount(0);
   await expect(row("Point three")).toHaveClass(/selected/);
@@ -2647,16 +2612,15 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   const heading = page.getByRole("heading", { level: 1 });
   const sail = page.locator(".view li.task", { hasText: "Main sail" });
   const part = details.locator("li.task", { hasText: "Reef point" });
-  await sail.locator(".task-body").click();
+  await Steps.open(sail);
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   await page.getByRole("textbox", { name: "New Sub-Task" }).fill("Reef point");
   await page.keyboard.press("Enter");
   await expect(part).toBeVisible();
 
-  // Elsewhere, a sub-task pointed at before is not selected, though it is still shown.
+  // Elsewhere, a sub-task highlighted before is not selected, though it is still shown.
   await Steps.blur(page);
-  await part.hover();
-  await expect(part).toHaveClass(/selected/);
+  await Steps.light(part);
   await heading.hover();
   await page.keyboard.press("g");
   await page.keyboard.press("t");
@@ -2666,8 +2630,7 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
 
   // Nor after a link in the sidebar.
   await page.getByRole("link", { name: "Lee Shore" }).click();
-  await part.hover();
-  await expect(part).toHaveClass(/selected/);
+  await Steps.light(part);
   await page.getByRole("link", { name: "Today" }).click();
   await expect(heading).toHaveText("Today");
   await page.keyboard.press("Delete");
@@ -2679,26 +2642,25 @@ test("UX-61 keys leave alone what is out of sight or deleted", async ({
   await page.getByLabel("Layout").selectOption({ label: "Board" });
   await page.keyboard.press("Escape");
   await Steps.blur(page);
-  await part.hover();
-  await heading.hover();
+  await Steps.light(part);
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
-  await page.keyboard.press("Delete");
+  await expect(sail).toHaveClass(/selected/);
   await expect(sail).toContainText("0/1");
 
   // A deleted task takes no changes until it is restored.
-  await sail.hover();
+  await Steps.light(sail);
   await page.keyboard.press("Delete");
   await expect(sail).toHaveCount(0);
   // Nor does the task open elsewhere take the key meant for it.
   await Steps.capture(page, "Jib sheet");
-  await page
-    .locator(".view li.task", { hasText: "Jib sheet" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(page.locator(".view li.task", { hasText: "Jib sheet" }));
   await expect(details).toBeVisible();
   await page.goto("/#/trash");
-  await sail.hover();
+  await expect(sail).toBeVisible();
+  await Steps.blur(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(sail).toHaveClass(/selected/);
   await page.keyboard.press("1");
   await expect(sail).toHaveClass(/prio-4/);
   await expect(
@@ -2717,11 +2679,10 @@ test("UX-61 keys go on from what they changed last", async ({ page }) => {
   const heading = page.getByRole("heading", { level: 1 });
   await Steps.blur(page);
 
-  // Selected ones go; then the keys mean the row that is lit, not the one last pointed at.
-  await row("Ebb one").hover();
+  // Selected ones go; then the keys mean the row that is lit, not the one under the pointer.
+  await Steps.light(row("Ebb one"));
   await page.keyboard.press("x");
   await row("Ebb four").hover();
-  await heading.hover();
   await page.keyboard.press("Delete");
   await expect(row("Ebb one")).toHaveCount(0);
   await expect(row("Ebb two")).toHaveClass(/selected/);
@@ -2730,7 +2691,7 @@ test("UX-61 keys go on from what they changed last", async ({ page }) => {
   await expect(row("Ebb four")).toBeVisible();
 
   // A list written as text has no task to act on.
-  await row("Ebb four").hover();
+  await Steps.light(row("Ebb four"));
   await Steps.pressMore(page, "Edit as text");
   await heading.click();
   await Steps.blur(page);
@@ -2739,7 +2700,7 @@ test("UX-61 keys go on from what they changed last", async ({ page }) => {
   await expect(row("Ebb four")).toBeVisible();
 });
 
-test("UX-61 keys on a calendar act on the task under the pointer, or on none", async ({
+test("UX-61 keys on a calendar act on the task pressed last, or on none", async ({
   page,
 }) => {
   await Accounts.signIn(page);
@@ -2755,12 +2716,17 @@ test("UX-61 keys on a calendar act on the task under the pointer, or on none", a
     page.locator(".cal-task", { hasText: title });
   const body = (title: string): Locator =>
     item(title).locator(".cal-task-body");
+  // A press on a calendar opens the task; its keys go on once that is shut.
+  const press = async (title: string): Promise<void> => {
+    await body(title).click();
+    await page.keyboard.press("Escape");
+  };
 
   // Something not planned yet, beside the calendar, is what Delete means here.
-  await body("High water").hover();
+  await press("High water");
   await page.keyboard.press("1");
   await expect(item("High water")).toHaveClass(/prio-1/);
-  await body("Low water").hover();
+  await press("Low water");
   await page.keyboard.press("Delete");
   await expect(item("Low water")).toHaveCount(0);
   await expect(item("High water")).toBeVisible();
@@ -2768,6 +2734,9 @@ test("UX-61 keys on a calendar act on the task under the pointer, or on none", a
 
   // A selected task that was finished is not dragged along with the rest.
   await body("High water").click({ modifiers: ["Shift"] });
+  await expect(
+    page.getByRole("toolbar", { name: "Bulk Actions" }),
+  ).toBeVisible();
   await body("Slack water").click({ modifiers: ["Shift"] });
   await item("High water").getByRole("checkbox").click();
   await expect(item("High water")).toHaveCount(0);
@@ -2790,8 +2759,8 @@ test("UX-61 keys on a calendar act on the task under the pointer, or on none", a
   await expect(item("Spring tide")).not.toHaveClass(/marked/);
   await bar.getByRole("button", { name: "Clear Selection" }).click();
 
-  // A task pointed at before going elsewhere is not there to be deleted.
-  await body("Low water").hover();
+  // A task pressed before going elsewhere is not there to be deleted.
+  await press("Low water");
   await page.keyboard.press("g");
   await page.keyboard.press("t");
   await expect(
@@ -3188,7 +3157,7 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await Accounts.signIn(page);
   await Steps.newProject(page, "Keyholes");
   await Steps.capture(page, "Cut a spare key");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await expect(panel).toBeVisible();
 
@@ -3238,13 +3207,16 @@ test("UX-70 keys reach every field of the open task, and each field says what it
   await expect(panel.getByRole("button", { name: "Add Label" })).toBeFocused();
   await page.keyboard.press("1");
   await expect(priority).toHaveText("Priority 1");
-  // From the field the keys were at, Escape goes back to the list, where Enter is for the title.
+  // From the field the keys were at, Escape closes the task and goes back to the list, where Enter is for the title.
   await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
   await page.keyboard.press("Enter");
   await expect(
     page.getByRole("textbox", { name: "Title of Cut a spare key" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
+  await page.keyboard.press("o");
+  await expect(panel).toBeVisible();
   await page.keyboard.press("s");
   await expect(
     page.getByText("This project has no sections yet."),
@@ -3252,7 +3224,6 @@ test("UX-70 keys reach every field of the open task, and each field says what it
 
   // The keys stay with the open task on another page, where nothing is selected.
   await page.goto("/#/notifications");
-  await page.mouse.move(700, 5);
   await page.keyboard.press("2");
   await expect(priority).toHaveText("Priority 2");
   await page.keyboard.press("r");
@@ -3275,7 +3246,7 @@ test("UX-71 the shortcuts open over the page and leave it as it was", async ({
   await Accounts.signIn(page);
   await Steps.newProject(page, "Cheat Sheet");
   await Steps.capture(page, "Learn one key");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await expect(panel).toBeVisible();
   const before = page.url();
@@ -3423,7 +3394,7 @@ test("UX-75 Back closes an open task and stays on its list", async ({
   await phone.goto("/#/upcoming");
   await phone.goto("/#/inbox");
   await Steps.capture(phone, "Open and go back");
-  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await phone.locator("main li.task", { hasText: "Open and go back" }).tap();
   const panel = phone.locator(".panel");
   await expect(panel).toContainText("Open and go back");
   await phone.goBack();
@@ -3433,13 +3404,13 @@ test("UX-75 Back closes an open task and stays on its list", async ({
   // Forward does not open it again, and the next task opened still closes with one Back.
   await phone.goForward();
   await expect(panel).toHaveCount(0);
-  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await phone.locator("main li.task", { hasText: "Open and go back" }).tap();
   await expect(panel).toContainText("Open and go back");
   await phone.goBack();
   await expect(panel).toHaveCount(0);
   await expect(phone).toHaveURL(/#\/inbox$/);
   // A link followed with it open leaves it open; closed after that, Back does not open it again.
-  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await phone.locator("main li.task", { hasText: "Open and go back" }).tap();
   await phone.evaluate(() => {
     window.location.hash = "#/today";
   });
@@ -3451,7 +3422,7 @@ test("UX-75 Back closes an open task and stays on its list", async ({
   await expect(panel).toHaveCount(0);
 
   // Closed with its button, it leaves nothing behind for Back to do.
-  await phone.locator("main li.task", { hasText: "Open and go back" }).click();
+  await phone.locator("main li.task", { hasText: "Open and go back" }).tap();
   await panel.getByRole("button", { name: "Close" }).first().click();
   await expect(panel).toHaveCount(0);
   await phone.goBack();
@@ -3502,7 +3473,9 @@ test("UX-76 a new task is added with a button, and the panel can stay open for t
 test("UX-77 a task edited as text is saved with a button", async ({ page }) => {
   await Accounts.signIn(page);
   await Steps.capture(page, "Edit me as text");
-  await page.locator("main li.task", { hasText: "Edit me as text" }).click();
+  await Steps.open(
+    page.locator("main li.task", { hasText: "Edit me as text" }),
+  );
   const panel = page.locator(".panel");
   await panel.getByRole("button", { name: "More for This Task" }).click();
   await panel.getByRole("button", { name: "Edit as text" }).click();
@@ -3718,7 +3691,7 @@ test("UX-88 tasks are put in a project or a filter by dropping them on it", asyn
 
   // Without a mouse, the bar for selected tasks moves them to the same places.
   await page.goto("/#/inbox");
-  await row("Scrub the deck").locator(".task-body").hover();
+  await Steps.light(row("Scrub the deck"));
   await page.keyboard.press("x");
   const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
   await bar.getByRole("button", { name: "Move" }).click();
@@ -4022,10 +3995,7 @@ test("UX-95 tasks outside every section have a heading, and counts leave out sub
   await page.keyboard.press("Enter");
   const loose = page.getByRole("region", { name: "No Section" });
   await expect(loose.getByRole("heading")).toHaveText("No Section1");
-  await page
-    .locator("li.task", { hasText: "Measure the wall" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(page.locator("li.task", { hasText: "Measure the wall" }));
   await page.getByRole("button", { name: "Add a sub-task" }).click();
   await page.keyboard.type("Find the tape");
   await page.keyboard.press("Enter");
@@ -4116,12 +4086,12 @@ test("UX-97 T edits the selected task as text, its description next", async ({
 
   // What is typed is still there after a look at another task.
   await Steps.blur(page);
-  await row.locator(".task-body").click();
+  await Steps.open(row);
   await page.keyboard.press("t");
   await line.press("Tab");
   await about.fill("Cold water");
   const other = page.locator(".view li.task", { hasText: "Oil the hinges" });
-  await other.locator(".task-body").click();
+  await Steps.open(other);
   await expect(line).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.keyboard.type("Wash the panes");
@@ -4158,9 +4128,17 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
     page.evaluate(() => document.querySelector("main.view")?.scrollTop ?? 0);
   await expect(page.getByText("Sow Fennel")).toBeAttached();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // To the last task, and from there on to the end of the page.
+  await page.keyboard.press("PageDown");
+  await expect(
+    page.locator("li.task.selected", { hasText: "Sow Fennel" }),
+  ).toBeVisible();
   await page.keyboard.press("PageDown");
   await expect.poll(scrolled).toBeGreaterThan(0);
   await page.keyboard.press("PageUp");
+  await expect(
+    page.locator("li.task.selected", { hasText: "Sow Beans" }),
+  ).toBeVisible();
   await page.keyboard.press("Home");
   await expect.poll(scrolled).toBe(0);
 
@@ -4183,7 +4161,6 @@ test("UX-98 the keys scroll the list after a search, and open and walk its menus
   const display = page.getByRole("group", { name: "Display Options" });
   await expect(display).toBeVisible();
   await close(display);
-  await page.keyboard.press("ArrowDown");
   await expect(page.locator(".view [aria-current=true]")).toHaveCount(1);
   await page.keyboard.press(".");
   const menu = page.getByRole("group", { name: "Task", exact: true });
@@ -4439,7 +4416,7 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   await page.goto("/#/inbox");
   await Steps.capture(page, "Wind the clock");
   const row = page.locator("li.task", { hasText: "Wind the clock" });
-  await row.getByText("Wind the clock").click();
+  await Steps.open(row);
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const field = panel.getByRole("button", { name: /^Date:/ });
   await field.click();
@@ -4479,13 +4456,14 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   // For several tasks, a custom repeat is put together before it is set.
   await Steps.capture(page, "Oil the hands jan 5 2031");
   await Steps.capture(page, "Dust the case jan 5 2031");
+  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
   for (const title of ["Oil the hands", "Dust the case"]) {
     await page
       .locator("li.task", { hasText: title })
       .locator(".task-body")
       .click({ modifiers: ["Shift"] });
+    await expect(bar).toBeVisible();
   }
-  const bar = page.getByRole("toolbar", { name: "Bulk Actions" });
   await bar.getByRole("button", { name: "Schedule" }).click();
   await bar.getByLabel("Repeat", { exact: true }).selectOption("Custom");
   await bar.getByLabel("Unit").selectOption("month");
@@ -4493,7 +4471,7 @@ test("UX-104 one Date field holds the day, time, duration, and how a task repeat
   await expect(bar).toContainText("2 Selected");
   await bar.getByRole("button", { name: "Set Repeat" }).click();
   await expect(bar).toHaveCount(0);
-  await page.getByText("Dust the case").click();
+  await Steps.open(page.locator("li.task", { hasText: "Dust the case" }));
   await expect(field).toContainText("every 3 months on the 5th");
   await Steps.synced(page);
 
@@ -4709,7 +4687,9 @@ test("UX-109 two-step sign-in is turned on in its place, and then asks for a cod
   await twoStep
     .getByRole("button", { name: "Turn On Two-Step Sign-In" })
     .click();
-  const key = await twoStep.getByLabel("Setup Key").inputValue();
+  const key = await twoStep
+    .getByLabel("Setup Key", { exact: true })
+    .inputValue();
   await expect(
     twoStep.getByRole("link", { name: "open the app on this device" }),
   ).toHaveAttribute("href", new RegExp(`^otpauth://.*secret=${key}`));
@@ -4796,7 +4776,9 @@ test("UX-110 the owner lets someone in who lost their authenticator app", async 
   await twoStep
     .getByRole("button", { name: "Turn On Two-Step Sign-In" })
     .click();
-  const key = await twoStep.getByLabel("Setup Key").inputValue();
+  const key = await twoStep
+    .getByLabel("Setup Key", { exact: true })
+    .inputValue();
   await twoStep.getByLabel("Code", { exact: true }).fill(Accounts.codeFor(key));
   await twoStep.getByRole("button", { name: "Turn On" }).click();
   await expect(twoStep.getByLabel("Recovery Codes")).toBeVisible();
@@ -5076,6 +5058,8 @@ test("UX-114 sub-tasks are added along with their task", async ({
   const panel = phone.getByRole("dialog", { name: "New Task" });
   const field = (name: string): Locator => panel.getByRole("textbox", { name });
   await field("New Task").fill("Paint the boat");
+  await panel.getByRole("button", { name: "Add Sub-Task", exact: true }).tap();
+  await expect(field("Sub-Task 1")).toBeFocused();
   await field("Sub-Task 1").fill("Sand it");
   await field("Sub-Task 2").fill("Prime it");
   await panel.getByRole("button", { name: "Remove Sub-Task 1" }).tap();
@@ -5093,7 +5077,7 @@ test("UX-115 a description shows its Markdown, and pressing it edits the text", 
   await Accounts.signIn(page);
   await Steps.newProject(page, "Reading Room");
   await Steps.capture(page, "Shelve the atlases");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
   await notes.fill(
@@ -5139,7 +5123,7 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
   await Accounts.signIn(page);
   await Steps.newProject(page, "Quartz Cellar");
   await Steps.capture(page, "Sweep the quartz @quartz-dust");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   await page.goto("/#/settings/general");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await Steps.blur(page);
@@ -5277,14 +5261,14 @@ test("UX-118 the fields of a new task stay on one row, with examples set apart",
     all.map((one) => one.getBoundingClientRect().top),
   );
   expect(new Set(tops).size).toBe(1);
-  // The pin is beside the button that adds.
-  const pin = await Steps.across(
-    dialog.getByRole("button", { name: "Keep Open" }),
+  // The button that adds and opens is beside the one that only adds.
+  const open = await Steps.across(
+    dialog.getByRole("button", { name: "Add and Open" }),
   );
   const add = await Steps.across(
     dialog.getByRole("button", { name: "Add Task" }),
   );
-  expect(Math.abs(add.start - pin.end)).toBeLessThan(8);
+  expect(Math.abs(add.start - open.end)).toBeLessThan(8);
 });
 
 test("UX-119 sub-tasks change places before their task is added", async ({
@@ -5302,6 +5286,9 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   const sub = (number: number): Locator =>
     dialog.getByRole("textbox", { name: `Sub-Task ${String(number)}` });
   await page.keyboard.type("Tie knots");
+  await dialog
+    .getByRole("button", { name: "Add Sub-Task", exact: true })
+    .click();
   await sub(1).fill("Reef");
   await sub(2).fill("Bowline");
   await sub(3).fill("Hitch");
@@ -5335,6 +5322,7 @@ test("UX-119 sub-tasks change places before their task is added", async ({
   const { phone, close } = await Doings.openPhone(browser);
   await phone.getByRole("button", { name: "New Task" }).click();
   const panel = phone.getByRole("dialog", { name: "New Task" });
+  await panel.getByRole("button", { name: "Add Sub-Task", exact: true }).tap();
   await panel.getByRole("textbox", { name: "Sub-Task 1" }).fill("Over");
   await panel.getByRole("textbox", { name: "Sub-Task 2" }).fill("Under");
   await Finger.carry(
@@ -5411,7 +5399,7 @@ test("UX-122 a description is written with lists that go on, buttons, and a prev
   await Accounts.signIn(page);
   await Steps.newProject(page, "Bake House");
   await Steps.capture(page, "Bake the loaves");
-  await page.locator("li.task .task-body").click();
+  await Steps.open(page.locator("li.task"));
   const panel = page.getByRole("complementary", { name: "Task Details" });
   const notes = panel.getByRole("textbox", { name: "Description" });
   await notes.focus();
@@ -5509,14 +5497,12 @@ test("UX-123 the arrows go through an open task, and Escape steps back out", asy
   await expect(panel.getByRole("textbox", { name: "Title" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(stop("Title")).toBeFocused();
-  // Then to the list, with the task still open; there the arrows go through tasks.
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await expect(rows.nth(1)).toHaveClass(/selected/);
-  await expect(panel).toBeVisible();
+  // Then to the list, which closes the task; there the arrows go through tasks.
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+  await expect(rows.first()).toHaveClass(/selected/);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toHaveClass(/selected/);
 });
 
 test("UX-124 Tab passes over the checkboxes of a list", async ({ page }) => {
@@ -5551,7 +5537,7 @@ test("UX-125 a long list of choices shows a few and finds the rest", async ({
     `Sort the tins ${names.map((n) => `@${n}`).join(" ")}`,
   );
   await Steps.capture(page, "Shake the tins");
-  await page.locator("li.task .task-body").last().click();
+  await Steps.open(page.locator("li.task").last());
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await panel.getByRole("button", { name: "Add Label" }).click();
   const card = panel.locator(".menu-card");
@@ -5743,7 +5729,7 @@ test("UX-127 one key opens the menu of whatever the keys are at", async ({
   await shut("Place");
   await page.goBack();
   // In the open task it is the task's own menu, where its details are.
-  await rows.first().locator(".task-body").click();
+  await Steps.open(rows.first());
   const panel = page.getByRole("complementary", { name: "Task Details" });
   await page.keyboard.press("o");
   await page.keyboard.press("ArrowDown");
@@ -6009,8 +5995,9 @@ test("UX-129 Everything shows projects with their sections, which fold and chang
   await expect(project).toContainText("2");
 
   // The keys go from the task before it to the section, and to the project.
-  await region("Boat Shed").locator(".task-body").click();
-  await page.keyboard.press("Escape");
+  await Steps.light(
+    region("Boat Shed").locator("li.task", { hasText: "Order varnish" }),
+  );
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(hull).toBeFocused();
@@ -6200,9 +6187,8 @@ test("UX-133 the arrows stop at the lines that add tasks, and Enter types in one
   await page.keyboard.press("Escape");
   await expect(pitch).not.toBeFocused();
 
-  // A line that is clicked takes the keys from the task the pointer was on.
-  await rows.first().hover();
-  await expect(rows.first()).toHaveClass(/selected/);
+  // A line that is clicked takes the keys from the task pressed before.
+  await Steps.light(rows.first());
   await page.getByRole("textbox", { name: "Add Task", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(own).toBeFocused();
@@ -6307,10 +6293,7 @@ test("UX-135 a sub-task is added from the list by key, mouse, and finger", async
   await page.keyboard.press("Shift+Q");
   await expect(line).toBeFocused();
   await page.keyboard.type("edge");
-  await page
-    .locator(".view li.task", { hasText: "Cut the pins" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(page.locator(".view li.task", { hasText: "Cut the pins" }));
   await expect(line).toHaveCount(1);
   await expect(page.locator(".panel .new-sub-task")).toHaveCount(1);
   await expect(line).toHaveValue("Half a wedge");
@@ -6360,16 +6343,13 @@ test("UX-136 quick add goes where the keys are, and after Escape where the page 
   const line = dialog.getByRole("textbox", { name: "New Task" });
   // The pointer only happens to be somewhere, so it does not decide.
   await row.hover();
-  await expect(row).toHaveClass(/selected/);
   await page.keyboard.press("q");
   await expect(line).toHaveValue("#Inbox ");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
-  // The keys were taken there on purpose.
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowDown");
-  await expect(row).toHaveClass(/selected/);
+  // A press highlights it on purpose.
+  await Steps.light(row);
   await page.keyboard.press("q");
   await expect(line).toHaveValue("#Sail Plan /Reefs ");
   await page.keyboard.press("Escape");
@@ -6385,8 +6365,7 @@ test("UX-136 quick add goes where the keys are, and after Escape where the page 
   await expect(dialog).toHaveCount(0);
 
   // A heading says where as well, and the command in Search does the same as the key.
-  await page.getByRole("heading", { level: 1 }).hover();
-  await row.hover();
+  await Steps.light(row);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
@@ -6487,7 +6466,7 @@ class Late {
       return;
     }
     await Steps.blur(page);
-    await rows.first().hover();
+    await Steps.light(rows.first());
     // After each, the next one is highlighted.
     for (let left = count - 1; left >= 0; left -= 1) {
       await page.keyboard.press("Delete");
@@ -6619,10 +6598,10 @@ test("UX-140 a review's keys are for its task", async ({ page }) => {
   );
   const row = (title: string): Locator => rows.filter({ hasText: title });
   const review = page.getByRole("region", { name: "Overdue, One by One" });
-  // The pointer was on one task, and another was selected, before the review.
-  await row("Wind the clock").hover();
+  // One task was marked and another was highlighted before the review.
+  await Steps.light(row("Wind the clock"));
   await page.keyboard.press("x");
-  await row("Coil the ropes").hover();
+  await Steps.light(row("Coil the ropes"));
   await page.getByRole("button", { name: "Reschedule One by One" }).click();
   await expect(review).toContainText("Air the sails");
 
@@ -6802,7 +6781,7 @@ test("UX-148 a repeating task goes on from the earlier day it was done, by menu 
 
   // The arrows walk over the days, and stop at today.
   await Steps.blur(page);
-  await row.hover();
+  await Steps.light(row);
   await page.keyboard.press("Shift+E");
   const days = card.getByRole("group", { name: "Days" });
   await days.locator("button.today").focus();
@@ -6820,14 +6799,14 @@ test("UX-148 a repeating task goes on from the earlier day it was done, by menu 
 
   // Done so long ago that the next date has passed as well.
   await Steps.blur(page);
-  await row.hover();
+  await Steps.light(row);
   await page.keyboard.press("O");
   await page.getByRole("button", { name: "More for This Task" }).click();
   await page.getByRole("button", { name: "Completed earlier…" }).click();
   await Steps.isOnScreen(page, page.locator(".done-earlier"));
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await row.hover();
+  await Steps.light(row);
   await page.keyboard.press("Shift+E");
   await expect(card.getByRole("textbox", { name: "Type a Day" })).toBeFocused();
   await page.keyboard.type("8 days ago");
@@ -6894,7 +6873,7 @@ test("UX-142 what to focus on today stands first, by key, menu, or finger, and i
   await expect(focus).toHaveText([/Book the crane/, /Pay the fees/]);
   await expect(offer).toHaveCount(0);
 
-  await rows.filter({ hasText: "Ring the yard" }).hover();
+  await Steps.light(rows.filter({ hasText: "Ring the yard" }));
   await page.keyboard.press("f");
   await expect(focus).toHaveCount(3);
   await rows.filter({ hasText: "Pay the fees" }).click({ button: "right" });
@@ -6928,7 +6907,9 @@ test("UX-143 Today says how much time its tasks take together", async ({
   await expect(page.locator(".planned-time")).toHaveCount(0);
   await Steps.capture(page, "Sand the deck today for 90 minutes");
   await Steps.capture(page, "Oil the deck today for 45 minutes");
-  await expect(page.locator(".planned-time")).toHaveText("2h 15m planned");
+  await expect(page.locator(".planned-time")).toHaveText(
+    /^Your 2 tasks with a duration take 2h 15m together(; \d+ more have? none|; 1 more has none)?\.$/,
+  );
 });
 
 test("UX-155 a key changes one field beside its row, and one Escape is back in the list", async ({
@@ -7035,14 +7016,14 @@ test("UX-150 an unfinished sub-task goes on in a new task when its own is gone, 
   await Steps.capture(page, "Paint the hull");
   const row = page.locator(".view li.task", { hasText: "Paint the hull" });
   const panel = page.locator(".panel");
-  await row.locator(".task-body").click();
+  await Steps.open(row);
   await panel.getByRole("button", { name: "Add a sub-task" }).click();
   await page.keyboard.type("Buy red lead");
   await page.keyboard.press("Escape");
   await panel.getByRole("button", { name: "Close" }).first().click();
   const notice = page.getByRole("region", { name: "Unfinished Task" });
   await expect(notice).toContainText("Buy red lead");
-  await row.hover();
+  await Steps.light(row);
   await page.keyboard.press("Delete");
   await expect(row).toHaveCount(0);
   await notice.getByRole("button", { name: "Continue" }).click();
@@ -7108,10 +7089,9 @@ test("UX-152 pressing a sub-task of the open task edits its words, and a button 
   await Accounts.signIn(page);
   await Steps.newProject(page, "Chain Locker");
   await Steps.capture(page, "Sort the lines");
-  await page
-    .locator(".view li.task", { hasText: "Sort the lines" })
-    .locator(".task-body")
-    .click();
+  await Steps.open(
+    page.locator(".view li.task", { hasText: "Sort the lines" }),
+  );
   const panel = page.locator(".panel");
   await panel.getByRole("button", { name: "Add a sub-task" }).click();
   // Enter goes on to the next one, and there is nothing else to fill in.
@@ -7331,7 +7311,6 @@ test("UX-157 the sub-tasks of what a list finds are there to complete and to add
   // The project stays where it is while the buttons of the row come and go.
   const before = await Steps.across(projects);
   await rows.first().hover();
-  await expect(rows.first()).toHaveClass(/selected/);
   expect(await Steps.across(projects)).toStrictEqual(before);
 
   await rows.nth(1).getByRole("checkbox").click();
@@ -7398,7 +7377,7 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   const { height } = phone.viewportSize() ?? { height: 0 };
   const bar = phone.getByRole("navigation", { name: "Quick Access" });
   await expect(bar.getByRole("link")).toHaveText(["Inbox", "Today"]);
-  await expect(bar.getByRole("button")).toHaveCount(3);
+  await expect(bar.getByRole("button")).toHaveCount(4);
   for (const each of await bar.locator("a, button").all()) {
     const box = await Sheets.boxOf(each);
     expect(box.y).toBeGreaterThan(height - 64);
@@ -7445,7 +7424,9 @@ test("UX-154 on a phone, what is used most is at the bottom, and cards come up f
   await bar.getByRole("button", { name: "New Task" }).tap();
   const dialog = phone.getByRole("dialog", { name: "New Task" });
   await phone.keyboard.type("Hang the ropes");
-  await expect.poll(async () => Sheets.bottomOf(dialog)).toBe(height);
+  // It is above the bar, which stays.
+  const { y: barTop } = await Sheets.boxOf(bar);
+  await expect.poll(async () => Sheets.bottomOf(dialog)).toBe(barTop);
   await Finger.pullDown(phone, dialog, 160);
   await expect(dialog).toHaveCount(0);
   const notice = phone.getByRole("region", { name: "Unfinished Task" });
@@ -7498,6 +7479,23 @@ test("UX-170 deleting anything but a task asks first, right there, and says what
   await expect(page.locator(".toast")).toContainText("Deleted @hoops");
 });
 
+/** Connects what is outside. */
+class Integrations {
+  /** Use a provider other than OpenAI, in the settings that are open. */
+  static async useProvider(page: Page, address: string): Promise<Locator> {
+    const section = page.getByRole("region", { name: "Semantic Search" });
+    await section.getByText("Use Another Provider or Model").click();
+    const form = section.getByRole("form", { name: "Provider and Models" });
+    await form.getByLabel("Address").fill(address);
+    await form
+      .getByLabel("Key", { exact: false })
+      .fill("sk-test-0123456789-wxyz");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved the provider and models")).toBeVisible();
+    return section;
+  }
+}
+
 test("UX-171 tasks can be spoken, and are checked before they are added", async ({
   page,
 }) => {
@@ -7510,18 +7508,15 @@ test("UX-171 tasks can be spoken, and are checked before they are added", async 
   await page.keyboard.press("Shift+S");
   const panel = page.getByRole("dialog", { name: "Speak Tasks" });
   await panel.getByRole("button", { name: "Set Up" }).click();
-  const section = page.getByRole("region", {
-    name: "Speaking and Search by Meaning",
-  });
-  await section.locator("[name=key]").fill("sk-test-0123456789-wxyz");
-  await section.getByRole("button", { name: "Save Key" }).click();
-  await expect(section).toContainText("Your API key ends in wxyz.");
-  await section.getByText("Provider and Models").click();
-  const details = section.getByRole("form", { name: "Provider and Models" });
-  await details.getByLabel("Address").fill(provider.address);
-  await details.getByLabel("New API Key").fill("sk-test-0123456789-wxyz");
-  await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved the provider and models")).toBeVisible();
+  const section = page.getByRole("region", { name: "Semantic Search" });
+  const start = section.getByRole("form", { name: "OpenAI Embeddings Key" });
+  await expect(
+    section.getByRole("link", { name: "API keys at OpenAI" }),
+  ).toHaveAttribute("href", "https://platform.openai.com/api-keys");
+  await start.getByRole("textbox").fill("sk-test-0123456789-wxyz");
+  await start.getByRole("button", { name: "Save Key" }).click();
+  await expect(section).toContainText("Your key ends in wxyz.");
+  await Integrations.useProvider(page, provider.address);
 
   await page.getByRole("link", { name: "Lantern Loft" }).click();
   await expect(
@@ -7602,25 +7597,11 @@ test("UX-172 the search finds tasks by what they mean, once that is turned on", 
   await Accounts.signIn(page);
   await Steps.capture(page, "Rotate the tires");
   await Steps.openSettings(page, "Integrations");
-  const section = page.getByRole("region", {
-    name: "Speaking and Search by Meaning",
-  });
-  const more = section.getByText("Provider and Models");
-  const save = section.getByRole("button", { name: "Save Key" });
-  await expect(more.or(save)).toBeVisible();
-  if (await save.isVisible()) {
-    await section.locator("[name=key]").fill("sk-test-0123456789-wxyz");
-    await save.click();
-  }
-  await more.click();
-  const details = section.getByRole("form", { name: "Provider and Models" });
-  await details.getByLabel("Address").fill(provider.address);
-  await details.getByLabel("New API Key").fill("sk-test-0123456789-wxyz");
-  await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved the provider and models")).toBeVisible();
-  expect(provider.read).toHaveLength(0);
-  await section.getByLabel("Search by Meaning").check();
-  await expect(section.getByLabel("Search by Meaning")).toBeChecked();
+  // Naming the provider and giving its key is all it takes.
+  const section = await Integrations.useProvider(page, provider.address);
+  await expect(section.getByLabel("Semantic Search")).toBeChecked();
+  await section.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByText("It works: the provider answered")).toBeVisible();
 
   await Steps.blur(page);
   await page.keyboard.press("/");
@@ -7632,8 +7613,8 @@ test("UX-172 the search finds tasks by what they mean, once that is turned on", 
 
   // The key can be removed, and nothing is sent any more.
   await Steps.openSettings(page, "Integrations");
-  await section.getByRole("button", { name: "Remove API Key" }).click();
-  await section.getByRole("button", { name: "Remove API Key" }).click();
+  await section.getByRole("button", { name: "Remove Key" }).click();
+  await section.getByRole("button", { name: "Remove Key" }).click();
   await expect(section.getByRole("button", { name: "Save Key" })).toBeVisible();
   await provider.stop();
 });
@@ -7705,4 +7686,265 @@ test("UX-181 the phone app's small window is quick add alone, and says when it c
   const settings = await Steps.openSettings(page, "Notifications");
   await settings.getByRole("button", { name: "App settings" }).click();
   await expect.poll(heard).toContain("settings");
+});
+
+/** Pastes files, as a screenshot is pasted. */
+class Pasting {
+  /** Paste a picture where the focus is, or on the page. */
+  static async picture(page: Page, name: string): Promise<void> {
+    await page.evaluate((fileName) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 300;
+      canvas.height = 100;
+      const bytes = atob(canvas.toDataURL("image/png").split(",")[1] ?? "");
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(
+        new File(
+          [Uint8Array.from(bytes, (letter) => letter.charCodeAt(0))],
+          fileName,
+          { type: "image/png" },
+        ),
+      );
+      (document.activeElement ?? document.body).dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }, name);
+  }
+}
+
+test("UX-183 a press on a task edits its title, and a button opens it", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Net Loft");
+  await Steps.capture(page, "Mend the net");
+  const row = page.locator(".view li.task", { hasText: "Mend the net" });
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  const words = await row.locator(".task-title").boundingBox();
+  await page.mouse.click((words?.x ?? 0) + 1, (words?.y ?? 0) + 10);
+  const title = page.getByRole("textbox", { name: "Title of Mend the net" });
+  await expect(title).toBeFocused();
+  // The cursor is where the press was, and not at the end.
+  await page.keyboard.type("Now: ");
+  await page.keyboard.press("Enter");
+  await expect(row.locator(".task-title")).toHaveText(/^Now: Mend the net$/);
+  await expect(details).toHaveCount(0);
+  await row.hover();
+  await row.getByRole("button", { name: "Open Now: Mend the net" }).click();
+  await expect(details).toBeVisible();
+  // One Escape closes it.
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(row).toHaveClass(/selected/);
+  await Steps.synced(page);
+
+  // A tap opens it, as typing on a phone covers half the list.
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto(page.url());
+  await phone.locator(".view li.task .task-body").tap();
+  await expect(
+    phone.getByRole("complementary", { name: "Task Details" }),
+  ).toBeVisible();
+  await close();
+});
+
+test("UX-184 after a task is done, the keys go on from the one closest to it", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Rope Walk");
+  await Doings.fillList(
+    page,
+    "Lay the rope\n  Comb the hemp\n  Spin the yarn\n  Tar the yarn\nSweep the walk\n## Shed\nFix the door\nOil the lock",
+  );
+  const row = (title: string): Locator =>
+    page.locator(".view li.task", { hasText: title });
+  const done = async (title: string, next: string): Promise<void> => {
+    await Steps.light(row(title));
+    await page.keyboard.press("e");
+    await expect(row(title)).toHaveCount(0);
+    await expect(row(next)).toHaveClass(/selected/);
+  };
+  // The last sub-task goes on to another of the same task, and the last of all to that task.
+  await done("Tar the yarn", "Spin the yarn");
+  await done("Comb the hemp", "Spin the yarn");
+  await done("Spin the yarn", "Lay the rope");
+  // The last of a section goes on in that section.
+  await done("Oil the lock", "Fix the door");
+  await done("Sweep the walk", "Lay the rope");
+});
+
+test("UX-185 Shift Enter adds a task and opens it", async ({ page }) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Chart Room");
+  await page.keyboard.press("q");
+  await page.keyboard.type("Fold the charts tomorrow");
+  await page.keyboard.press("Shift+Enter");
+  await expect(page.getByRole("dialog", { name: "New Task" })).toHaveCount(0);
+  const details = page.getByRole("complementary", { name: "Task Details" });
+  await expect(details.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "Fold the charts",
+  );
+  await expect(details.getByRole("button", { name: /^Date:/ })).toContainText(
+    "Tomorrow",
+  );
+});
+
+test("UX-186 a pasted picture is attached to the task that is typed or highlighted, and opens in the page", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Dark Room");
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await page.keyboard.type("Hang the prints");
+  await Pasting.picture(page, "first.png");
+  await expect(dialog).toContainText("first.png");
+  await page.keyboard.press("Enter");
+  const row = page.locator(".view li.task", { hasText: "Hang the prints" });
+  await expect(row).toContainText("1 Comment");
+  await Steps.light(row);
+  await Pasting.picture(page, "second.png");
+  await expect(row).toContainText("2 Comments");
+
+  await Steps.open(row);
+  const comments = page
+    .getByRole("complementary", { name: "Task Details" })
+    .getByRole("region", { name: "Comments" });
+  await expect(comments.locator(".comment-author").first()).toHaveText(
+    Accounts.owner.name,
+  );
+  // The small picture has the shape of the large one.
+  const small = comments.getByRole("img", { name: "first.png" });
+  await expect
+    .poll(async () => {
+      const box = await small.boundingBox();
+      return box === null ? 0 : Math.round((box.width / box.height) * 10) / 10;
+    })
+    .toBe(3);
+  await small.click();
+  const viewer = page.getByRole("dialog", { name: "first.png" });
+  await expect(viewer.getByRole("img")).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(comments).toBeVisible();
+});
+
+test("UX-187 a title wraps the same whether its task is highlighted or not", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Long Room");
+  await Steps.capture(page, `Count ${"every single oar ".repeat(9)}twice`);
+  await Steps.blur(page);
+  const row = page.locator(".view li.task");
+  const title = row.locator(".task-title");
+  const before = await title.boundingBox();
+  await page.keyboard.press("ArrowDown");
+  await expect(row).toHaveClass(/selected/);
+  expect(await title.boundingBox()).toStrictEqual(before);
+  await row.hover();
+  expect(await title.boundingBox()).toStrictEqual(before);
+});
+
+test("UX-188 a task that repeats has an open checkbox again at its next date", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Clock Tower");
+  await Steps.capture(page, "Wind the tower clock every day");
+  const box = page.locator(".view li.task").getByRole("checkbox");
+  await box.click();
+  await expect(page.locator(".view li.task")).toContainText("Tomorrow");
+  await expect(box).not.toBeChecked();
+  // The pointer is still on it. The mark only hints at what a press does.
+  await expect(box.locator("svg")).toHaveCSS("opacity", "0.6");
+});
+
+test("UX-189 on a phone, projects and filters are a tap away, and the bar stays while a task is added", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Ferry Steps");
+  await Steps.synced(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  const bar = phone.getByRole("navigation", { name: "Quick Access" });
+  const sheet = phone.getByRole("group", { name: "Projects and Filters" });
+  await bar.getByRole("button", { name: "Projects" }).tap();
+  await sheet.getByRole("link", { name: "Ferry Steps" }).first().tap();
+  const heading = phone.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Ferry Steps");
+  await expect(sheet).toHaveCount(0);
+
+  // In the menu, the page that is shown already closes it as well.
+  await bar.getByRole("button", { name: "Menu" }).tap();
+  const link = phone
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Ferry Steps" });
+  await link.tap();
+  await expect(link).not.toBeInViewport();
+  await expect(heading).toHaveText("Ferry Steps");
+
+  await bar.getByRole("button", { name: "New Task" }).tap();
+  await phone.keyboard.type("Salt the steps");
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await phone.keyboard.press("Enter");
+  await expect(phone.locator(".view li.task")).toContainText("Salt the steps");
+
+  // The Enter key of the phone's keyboard adds a project.
+  await phone.goto("/#/manage/projects");
+  await phone.getByRole("button", { name: "New Project" }).first().tap();
+  const name = phone.getByRole("textbox", { name: "New Project" });
+  await expect(name).toHaveAttribute("enterkeyhint", "done");
+  await name.fill("Slip Rails");
+  await name.press("Enter");
+  await expect(
+    phone.getByRole("link", { name: "Slip Rails" }).first(),
+  ).toBeVisible();
+  await close();
+});
+
+test("UX-190 a token needs no name, is copied with one press, and can get a new secret", async ({
+  page,
+  request,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await Accounts.signIn(page);
+  await Steps.openSettings(page, "Integrations");
+  const form = page.getByRole("form", { name: "New Token" });
+  await form.getByRole("button", { name: "Create Token" }).click();
+  const secret = page.getByRole("textbox", { name: "New Token" });
+  await expect(secret).toHaveValue(/^waymark_/);
+  const old = await secret.inputValue();
+  await page.getByRole("button", { name: "Copy New Token" }).click();
+  expect(await page.evaluate(async () => navigator.clipboard.readText())).toBe(
+    old,
+  );
+  const row = page
+    .getByRole("table", { name: "Tokens" })
+    .getByRole("row", { name: /^Token \d+/ });
+  const rotate = row.getByRole("button", { name: /^Rotate Token/ });
+  await rotate.click();
+  await rotate.click();
+  await expect(secret).not.toHaveValue(old);
+  const answer = async (token: string): Promise<number> =>
+    (
+      await request.get("/api/v1/user", {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).status();
+  expect(await answer(old)).toBe(401);
+  expect(await answer(await secret.inputValue())).toBe(200);
+  await expect(row).toHaveCount(1);
+  const revoke = row.getByRole("button", { name: /^Revoke Token/ });
+  await revoke.click();
+  await revoke.click();
+  await expect(row).toHaveCount(0);
 });

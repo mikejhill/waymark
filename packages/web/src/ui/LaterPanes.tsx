@@ -28,6 +28,10 @@ class Lesser {
   }
 }
 
+export const AttachedFiles = Lesser.part(
+  (panes) => panes.AttachedFiles,
+  Later.field,
+);
 export const AuthScreen = Lesser.part((panes) => panes.AuthScreen);
 export const ChangesPane = Lesser.part((panes) => panes.ChangesPane);
 export const CodeScreen = Lesser.part((panes) => panes.CodeScreen);

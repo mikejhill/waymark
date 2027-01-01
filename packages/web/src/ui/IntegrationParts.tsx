@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useState,
   type ReactElement,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
 
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
+import { Icon } from "./Icons.tsx";
 
 /** A list kept on the server. */
 export interface ServerList<T> {
@@ -78,24 +80,61 @@ export function IntegrationSection(props: {
   );
 }
 
+/** What puts a text on the clipboard, and says whether that worked. */
+function useCopy(): (text: string, what: string) => void {
+  const { notify } = useController();
+  return (text, what) => {
+    const refused = (): void => {
+      notify(`The browser did not allow copying. Select the ${what} instead.`);
+    };
+    // Browsers offer the clipboard only over HTTPS or on localhost.
+    if (!("clipboard" in navigator)) {
+      refused();
+      return;
+    }
+    navigator.clipboard.writeText(text).then(() => {
+      notify(`Copied the ${what}`);
+    }, refused);
+  };
+}
+
 /** A secret that is shown once, ready to copy. */
 export function SecretField(props: {
   readonly label: string;
   readonly value: string;
   readonly hint: string;
 }): ReactElement {
+  const { label, value } = props;
+  const copy = useCopy();
+  const id = useId();
   return (
     <div role="status">
-      <label className="field secret">
-        <span>{props.label}</span>
-        <input
-          readOnly
-          value={props.value}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-        />
-      </label>
+      <div className="field secret">
+        <label htmlFor={id}>
+          <span>{label}</span>
+        </label>
+        <div className="secret-value">
+          <input
+            id={id}
+            readOnly
+            value={value}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+          />
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`Copy ${label}`}
+            title="Copy"
+            onClick={() => {
+              copy(value, label.toLowerCase());
+            }}
+          >
+            <Icon name="copy" />
+          </button>
+        </div>
+      </div>
       <p className="hint">{props.hint}</p>
     </div>
   );
@@ -108,20 +147,7 @@ export function CommandField(props: {
   readonly hint: string;
 }): ReactElement {
   const { label, command, hint } = props;
-  const { notify } = useController();
-  const copy = (): void => {
-    const refused = (): void => {
-      notify("The browser did not allow copying. Select the command instead.");
-    };
-    // Browsers offer the clipboard only over HTTPS or on localhost.
-    if (!("clipboard" in navigator)) {
-      refused();
-      return;
-    }
-    navigator.clipboard.writeText(command).then(() => {
-      notify("Copied the command");
-    }, refused);
-  };
+  const copy = useCopy();
   return (
     <div className="command" role="group" aria-label={label}>
       <div className="command-heading">
@@ -130,7 +156,9 @@ export function CommandField(props: {
           type="button"
           className="small"
           aria-label={`Copy ${label}`}
-          onClick={copy}
+          onClick={() => {
+            copy(command, "command");
+          }}
         >
           Copy
         </button>
@@ -176,7 +204,7 @@ export function EndButton(props: {
   ) : (
     <button
       type="button"
-      className="quiet small"
+      className="small"
       aria-label={`${verb} ${name}`}
       onClick={() => {
         setAsking(true);

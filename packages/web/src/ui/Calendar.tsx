@@ -37,6 +37,7 @@ import {
   type ResolvedView,
   type ViewRef,
 } from "../workspace/index.ts";
+import { AddedTasks } from "./added-tasks.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
@@ -569,13 +570,15 @@ function AddAt(props: {
         inputRef={input}
         describable
         divisible
+        adds
         fields={{ defaults, shown: true }}
         {...useUnfinished(props.draftKey)}
         onCancel={onClose}
         onSubmit={(draft, extra) => {
-          const added = controller.run(
+          const added = AddedTasks.run(
+            controller,
             new NewTasks(controller.context()).add(draft, defaults, extra),
-            "Added task",
+            extra,
             { silent: true },
           );
           if (added) {

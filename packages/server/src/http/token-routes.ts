@@ -50,10 +50,19 @@ export class TokenRoutes {
       const secret = new Noting(this.#auth).noted(context, "tokenMade", () =>
         this.#tokens.create(
           context.get("user").id,
-          Requests.stringField(body, "name"),
+          Requests.optionalField(body, "name") ?? "",
           Requests.stringField(body, "access"),
           TokenRoutes.#daysField(body),
         ),
+      );
+      return context.json({ secret, fingerprint, names });
+    });
+
+    this.#app.post(`${TOKENS_PATH}/rotate`, async (context) => {
+      const id = Requests.stringField(await Requests.jsonBody(context), "id");
+      const { fingerprint, names } = this.#certificate();
+      const secret = new Noting(this.#auth).noted(context, "tokenMade", () =>
+        this.#tokens.rotate(context.get("user").id, id),
       );
       return context.json({ secret, fingerprint, names });
     });

@@ -48,6 +48,11 @@ export interface EngineOptions {
   readonly newId: () => string;
   readonly timers?: Timers;
   readonly now?: () => Date;
+  /**
+   * How many times in a row the server may be out of reach before that is said; not one unless given.
+   * With `Infinity`, as while nobody looks, such misses do not count towards it either.
+   */
+  readonly patience?: () => number;
 }
 
 /** Owns the local copy of one user's workspace. */
@@ -75,6 +80,8 @@ export class SyncEngine {
   #loading: Promise<void> | null = null;
   #inFlight: Promise<void> | null = null;
   #loaded = false;
+  /** How many times in a row the server was out of reach while that mattered. */
+  #misses = 0;
 
   constructor(options: EngineOptions) {
     this.#options = options;
@@ -239,6 +246,7 @@ export class SyncEngine {
         return;
       }
       this.#retry.succeeded();
+      this.#misses = 0;
       this.#loaded = true;
       const isWaiting = this.#outbox.waiting.length > 0;
       this.#setStatus(isWaiting ? "queued" : "synced", null);
@@ -320,8 +328,8 @@ export class SyncEngine {
       this.#setStatus("signedOut", "Sign in again to keep syncing");
       return;
     }
-    if (error instanceof OfflineError) {
-      this.#setStatus("offline", this.#outbox.offlineMessage);
+    if (SyncEngine.#isOutOfReach(error)) {
+      this.#missed();
     } else {
       this.#setStatus(
         "error",
@@ -329,6 +337,25 @@ export class SyncEngine {
       );
     }
     this.#tryLater();
+  }
+
+  /** Whether the server was not there to answer: no connection, or what stands before it said so. */
+  static #isOutOfReach(error: unknown): boolean {
+    return (
+      error instanceof OfflineError ||
+      (error instanceof ServerError &&
+        error.status >= 502 &&
+        error.status <= 504)
+    );
+  }
+
+  /** The server was out of reach. It is often back in a moment, as after the computer slept. */
+  #missed(): void {
+    const patience = this.#loaded ? (this.#options.patience?.() ?? 0) : 0;
+    this.#misses = patience === Number.POSITIVE_INFINITY ? 0 : this.#misses + 1;
+    if (this.#misses > patience) {
+      this.#setStatus("offline", this.#outbox.offlineMessage);
+    }
   }
 
   /** Update the status and notify. */

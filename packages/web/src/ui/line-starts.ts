@@ -53,6 +53,7 @@ export class LineStarts {
       picks: begin?.picks ?? {},
       description: described,
       subTasks: [],
+      files: [],
     };
   }
 }

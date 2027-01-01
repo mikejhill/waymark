@@ -2,7 +2,6 @@
 
 import { Shortcuts, type ShortcutAction } from "../workspace/index.ts";
 import { AddStops } from "./add-stops.ts";
-import type { Pointing } from "./Pointing.tsx";
 
 /** Tells which key presses are shortcuts, and which are for what has the focus. */
 export class KeyEvents {
@@ -19,9 +18,8 @@ export class KeyEvents {
   static actionOf(
     event: KeyboardEvent,
     afterG: boolean,
-    pointing: Pointing,
   ): ShortcutAction | null {
-    if (KeyEvents.#isTaken(event, pointing)) {
+    if (KeyEvents.#isTaken(event)) {
       return null;
     }
     const ctrl = event.ctrlKey || event.metaKey;
@@ -102,28 +100,30 @@ export class KeyEvents {
   }
 
   /** Whether a key press is for what has the focus, or for the browser. */
-  static #isTaken(event: KeyboardEvent, pointing: Pointing): boolean {
+  static #isTaken(event: KeyboardEvent): boolean {
     return (
       // As a month does with the arrows.
       event.defaultPrevented ||
       // On a Mac, Command with an arrow goes back and forward.
       (event.metaKey && event.key.startsWith("Arrow")) ||
       KeyEvents.#isInMenu(event.target) ||
-      KeyEvents.#pressesControl(event, pointing)
+      // The details of a task scroll by themselves.
+      (event.key.startsWith("Page") &&
+        event.target instanceof Element &&
+        event.target.closest(".panel") !== null) ||
+      KeyEvents.#pressesControl(event)
     );
   }
 
-  /** Whether Enter is for the control that has the focus, which it presses. A task pointed at since comes before one pressed earlier. */
-  static #pressesControl(event: KeyboardEvent, pointing: Pointing): boolean {
+  /** Whether Enter is for the control that has the focus, which it presses. */
+  static #pressesControl(event: KeyboardEvent): boolean {
     if (event.key !== "Enter" || !(event.target instanceof Element)) {
       return false;
     }
-    const inList = event.target.closest("[data-task-id]") !== null;
     return (
       event.target.closest("a, button, summary") !== null &&
       // Enter on a task's row is for the task: it edits its title.
-      !event.target.matches(".task-body, .table-title") &&
-      !(inList && pointing.taskId !== null)
+      !event.target.matches(".task-body, .table-title")
     );
   }
 }

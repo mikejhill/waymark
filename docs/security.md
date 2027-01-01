@@ -116,11 +116,11 @@ sign in again to keep getting them.
 
 ## Asking Again
 
-Some steps give access that outlasts the session: making an API token, a webhook, a calendar link,
+Some steps give access that outlasts the session: making an API token or giving one a new secret, a webhook, a calendar link,
 an invite, or a password link, changing the recovery email, and removing a person. They ask for your password again unless you gave it in the last
 15 minutes, so a device left unlocked is not enough.
 
-## API Keys for Speaking and Search
+## API Keys for Semantic Search and Speaking
 
 An API key given in Settings, under Integrations, is stored encrypted, and is never sent back to a browser.
 What opens it is in the file `secrets.key` in the data directory. Waymark's own backups leave that file out.
@@ -129,7 +129,7 @@ Giving a key, and changing what it is used for, asks for your password again.
 - **Speak Tasks** sends the recording and the names of your projects and labels to the provider. Waymark
   keeps no recording on the server. One you have not sent stays in the open page until you send it,
   discard it, or close the page.
-- **Search by Meaning** sends the text of your open tasks, including those others share with you, and what
+- **Semantic Search** sends the text of your open tasks, including those others share with you, and what
   you search for. Tasks in archived projects are left out. Once you turn it off, nothing more is sent.
 
 Only the owner of the server can use a provider at another address.
@@ -156,9 +156,10 @@ about:
 
 If someone else had your account, also look at what they can have made:
 
-1. In Settings under Integrations, revoke API tokens and remove webhooks you do not know.
+1. In Settings under Integrations, revoke or rotate API tokens and remove webhooks you do not know.
 2. Open a view as a calendar and, under Calendar Feed, turn the feed off or replace its link.
 3. In Settings under Notifications, check the email address, and under Security, the recovery email.
 
 A new API token stops working after 90 days unless you choose another time when you make it. Tokens
-from before version 1.7 go on until you revoke them.
+from before version 1.7 go on until you revoke them. Rotate gives a token a new secret for as long again, and
+the old secret stops working at once.

@@ -12,6 +12,7 @@ import { AddStops } from "./add-stops.ts";
 import { Headings } from "./headings.ts";
 import { KeyTargets, type KeyScope } from "./key-targets.ts";
 import { ListTravel } from "./list-travel.ts";
+import { PageKeys } from "./page-keys.ts";
 import { Reach } from "./reach.ts";
 import { SectionDrags } from "./section-drags.ts";
 import { SectionKeys } from "./section-keys.ts";
@@ -63,6 +64,8 @@ export class ShortcutActions {
     ShortcutHandlers,
     | "next"
     | "previous"
+    | "pageDown"
+    | "pageUp"
     | "fold"
     | "unfold"
     | "edit"
@@ -77,6 +80,12 @@ export class ShortcutActions {
       },
       previous: () => {
         this.#step(-1);
+      },
+      pageDown: () => {
+        this.#turn(1);
+      },
+      pageUp: () => {
+        this.#turn(-1);
       },
       fold: () => {
         travel.outward();
@@ -231,10 +240,17 @@ export class ShortcutActions {
     }
   }
 
+  /** Go several tasks on or back; a page without any scrolls. */
+  #turn(step: 1 | -1): void {
+    if (!this.#travel.turn(step)) {
+      PageKeys.turn(step);
+    }
+  }
+
   /** Edit the name of what is highlighted; a project's leads to it, and an add line is typed in. */
   #edit(): void {
-    const { pointing, controller } = this.#scope;
-    if (pointing.taskId === null && AddStops.enter()) {
+    const { controller } = this.#scope;
+    if (AddStops.enter()) {
       return;
     }
     const projectId = this.#travel.projectAt();
@@ -252,13 +268,12 @@ export class ShortcutActions {
 
   /** Undo one step of what the keys did: leave a line, clear the selection, close the task, or highlight nothing. */
   #stepBack(): void {
-    const { pointing, controller, marked, clearMarks, openId } = this.#scope;
+    const { controller, marked, clearMarks, openId } = this.#scope;
     if (AddStops.isInside()) {
       AddStops.stepOut();
     } else if (marked.length > 0) {
       clearMarks();
     } else if (openId === null) {
-      pointing.clear();
       controller.selectTask(null);
       Headings.leaveList();
     } else {

@@ -278,10 +278,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Display", exact: true }).click();
     await page.getByLabel("Layout").selectOption({ label: "List" });
     await page.keyboard.press("Escape");
-    await page
-      .locator("li.task", { hasText: "Read the map" })
-      .locator(".task-body")
-      .click();
+    await Steps.open(page.locator("li.task", { hasText: "Read the map" }));
     await expect(
       page.getByRole("complementary", { name: "Task Details" }),
     ).toBeVisible();

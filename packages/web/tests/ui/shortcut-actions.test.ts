@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { describe, expect, it, vi } from "vitest";
 
 import { Headings } from "../../src/ui/headings.ts";
+import { KeyTargets } from "../../src/ui/key-targets.ts";
+import { RowTyping } from "../../src/ui/row-work.ts";
 import {
   ShortcutActions,
   type ShellActions,
@@ -93,9 +95,19 @@ describe("shortcuts that go through the list", () => {
     expect(press).toHaveBeenCalledOnce();
   });
 
-  it("go on from the task the mouse is on", () => {
+  it("go on from the task that was pressed", () => {
     const screen = Screen.inbox(["One", "Two", "Three"]).select("One");
-    expect(Keys.on(screen.pointAt("Two"), "next").selected).toBe("Three");
+    expect(Keys.on(screen.press("Two"), "next").selected).toBe("Three");
+  });
+
+  it("go ten tasks at a time with the page keys, and no further than the ends", () => {
+    const screen = Screen.inbox(
+      Array.from({ length: 15 }, (_, index) => `Task ${String(index + 1)}`),
+    );
+    expect(Keys.on(screen, "pageDown").selected).toBe("Task 10");
+    expect(Keys.on(screen, "pageDown").selected).toBe("Task 15");
+    expect(Keys.on(screen, "pageUp").selected).toBe("Task 5");
+    expect(Keys.on(screen, "pageUp").selected).toBe("Task 1");
   });
 
   it("go to the rows of a page of places first", () => {
@@ -340,7 +352,7 @@ describe("shortcuts on a task", () => {
     const screen = Screen.inbox(["One"]).select("One");
     const taskId = screen.ws.task("One").id;
     Keys.on(screen, "edit");
-    expect(screen.work).toStrictEqual({ kind: "title", taskId, group: "list" });
+    expect(screen.work).toMatchObject({ kind: "title", taskId, group: "list" });
     expect(screen.openId).toBeNull();
     screen.controller.openTask(taskId);
     screen.row("One").remove();
@@ -371,8 +383,8 @@ describe("shortcuts on a task", () => {
     expect(screen.said.at(-1)).toMatch(/Select one task/);
   });
 
-  it("are for the row that was pointed at, where a task has several", () => {
-    const screen = Screen.inbox(["One"]).pointAt("One");
+  it("are for the row that was pressed, where a task has several", () => {
+    const screen = Screen.inbox(["One"]).press("One");
     const first = screen.row("One").cloneNode(true);
     assert.ok(first instanceof HTMLElement);
     first.dataset["in"] = "another";
@@ -519,8 +531,8 @@ describe("shortcuts on a task", () => {
     expect(Keys.on(screen, "taskMenu").focused).toBe("first of menu");
   });
 
-  it("change nothing for a deleted task that is pointed at", () => {
-    const screen = Screen.inbox(["One", "Two"]).select("Two").pointAt("One");
+  it("change nothing for a deleted task that was pressed", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two").press("One");
     const one = screen.ws.task("One");
     screen.ws.state = {
       ...screen.ws.state,
@@ -608,9 +620,9 @@ describe("shortcuts for the page", () => {
 });
 
 describe("folding a project's heading", () => {
-  it("is for the task instead when the mouse is on one", () => {
+  it("is for the task instead once one is pressed", () => {
     const screen = Screen.inbox(["One", "Two /Jibs"], ["Jibs"]);
-    screen.focusHeading("Jibs").pointAt("One");
+    screen.focusHeading("Jibs").press("One");
     Keys.on(screen, "fold");
     expect(screen.titles).toStrictEqual(["One", "Two"]);
     const { ws } = screen;
@@ -618,5 +630,89 @@ describe("folding a project's heading", () => {
     assert.ok(group !== undefined);
     ws.run(new FoldActions(ws.context()).foldGroup(group, true));
     expect(screen.titles).toStrictEqual(["One"]);
+  });
+});
+
+describe("a press on a task", () => {
+  const press = (screen: Screen, title: string, isTap: boolean): void => {
+    RowTyping.press(screen.controller, screen.ws.task(title), "list", {
+      event: new MouseEvent("click"),
+      isTap,
+    });
+  };
+
+  it("edits its title", () => {
+    const screen = Screen.inbox(["One"]);
+    press(screen, "One", false);
+    expect(screen.work).toMatchObject({
+      kind: "title",
+      taskId: screen.ws.task("One").id,
+    });
+    expect(screen.openId).toBeNull();
+  });
+
+  it("opens it when it is a tap", () => {
+    const screen = Screen.inbox(["One"]);
+    press(screen, "One", true);
+    expect([screen.openId, screen.work]).toStrictEqual([
+      screen.ws.task("One").id,
+      null,
+    ]);
+  });
+
+  it("opens one that is deleted, as there is nothing to edit", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("One");
+    const { id } = screen.ws.task("One");
+    Keys.on(screen, "delete");
+    press(screen, "One", false);
+    expect(screen.openId).toBe(id);
+  });
+});
+
+describe("the keys as the open task closes", () => {
+  it("go back to its row from a sub-task that only its details show", () => {
+    const screen = Screen.inbox(["One"]);
+    screen.controller.openTask(screen.ws.task("One").id);
+    const other = { ...screen.ws.task("One"), id: "elsewhere" };
+    new KeyTargets({ ...screen.scope(), selected: other }).leaveDetails();
+    expect(screen.selected).toBe("One");
+  });
+
+  it("stay at a task of the list", () => {
+    const screen = Screen.inbox(["One", "Two"]).select("Two");
+    screen.controller.openTask(screen.ws.task("One").id);
+    new KeyTargets(screen.select("Two").scope()).leaveDetails();
+    expect(screen.selected).toBe("Two");
+  });
+
+  it("leave a sub-task in the details as another page comes", () => {
+    document.body.innerHTML = `<aside class="panel"><li data-task-id="a">
+      <button id="part"></button></li></aside><button id="other"></button>`;
+    document.getElementById("part")?.focus();
+    RowTyping.leavePanel();
+    expect(document.activeElement).toBe(document.body);
+    document.getElementById("other")?.focus();
+    RowTyping.leavePanel();
+    expect(document.activeElement?.id).toBe("other");
+  });
+});
+
+describe("KeyTargets", () => {
+  it("goes on only when the highlighted task is among those completed", () => {
+    const screen = Screen.inbox(["One", "Two", "Three"]).select("One");
+    new KeyTargets(screen.scope()).goOnFrom([screen.ws.task("Two")]);
+    expect(screen.selected).toBe("One");
+    new KeyTargets(screen.scope()).goOnFrom([screen.ws.task("One")]);
+    expect(screen.selected).toBe("Two");
+  });
+
+  it("finds the place a menu opens at by what has the focus", () => {
+    const screen = Screen.inbox(["One"]);
+    expect(KeyTargets.menuPlace()).toBeNull();
+    screen.row("One").querySelector("button")?.focus();
+    expect(KeyTargets.menuPlace()).toBe(screen.row("One"));
+    screen.controller.openTask(screen.ws.task("One").id);
+    document.querySelector<HTMLElement>("[data-field=title]")?.focus();
+    expect(KeyTargets.menuPlace()).toBe("panel");
   });
 });

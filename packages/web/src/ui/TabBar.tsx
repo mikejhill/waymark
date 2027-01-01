@@ -1,12 +1,26 @@
 /** @file The bar at the bottom of a phone's screen: what is used most, in reach of a thumb. */
 
+import type { WorkspaceState } from "@waymark/sync";
 import type { ReactElement } from "react";
 
-import { Routes, type ViewRef } from "../workspace/index.ts";
+import { Places, Routes, Teams, type ViewRef } from "../workspace/index.ts";
+import { useController } from "./Controller.tsx";
 import { Icon, type IconName } from "./Icons.tsx";
+import { Menu } from "./Menu.tsx";
+import {
+  Favorites,
+  Filters,
+  Labels,
+  NavLink,
+  Projects,
+  type PlacesProps,
+} from "./PlaceLists.tsx";
+import { Recents } from "./recents.ts";
+import { TeamSection } from "./TeamPlaces.tsx";
 
 /** Tab bar settings. */
 interface TabBarProps {
+  readonly state: WorkspaceState;
   readonly current: ViewRef;
   /** Whether the menu is open. */
   readonly isOpen: boolean;
@@ -49,12 +63,77 @@ function Tab(props: {
   );
 }
 
+/** How many of the places that were open lately are listed. */
+const RECENT = 4;
+
+/** What was open lately, first of all, as that is mostly what is gone back to. */
+function Recent(props: PlacesProps): ReactElement | null {
+  const { user } = useController();
+  const all = new Map(
+    new Places(props.state)
+      .all()
+      // The pages that everyone has are in the bar and the menu.
+      .filter(({ ref }) => ref.kind !== "builtin")
+      .map((place) => [Routes.hashOf(place.ref), place]),
+  );
+  const places = Recents.keysOf(user.id)
+    .filter((key) => key !== Routes.hashOf(props.current))
+    .flatMap((key) => all.get(key) ?? [])
+    .slice(0, RECENT);
+  return places.length === 0 ? null : (
+    <nav aria-label="Recent">
+      <h2 className="nav-heading">Recent</h2>
+      <ul>
+        {places.map(({ key, ref, label }) => (
+          <NavLink key={key} to={ref} current={props.current} label={label} />
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** Every project, filter, and label, one press away, also those that the menu leaves out. */
+function Lists(props: PlacesProps): ReactElement {
+  return (
+    <>
+      <Recent {...props} />
+      <Favorites {...props} />
+      <Projects {...props} />
+      {new Teams(props.state).all().map((team) => (
+        <TeamSection key={team.id} {...props} team={team} />
+      ))}
+      <Filters {...props} />
+      <Labels {...props} />
+    </>
+  );
+}
+
 /** The bar. It is there on a phone only; elsewhere the sidebar has all of it. */
 export function TabBar(props: TabBarProps): ReactElement {
   return (
     <nav className="tab-bar" aria-label="Quick Access">
       <Tab id="inbox" label="Inbox" icon="inbox" bar={props} />
       <Tab id="today" label="Today" icon="sun" bar={props} />
+      <Menu
+        label="Projects"
+        title="Projects and Filters"
+        className="tab"
+        icon="folder"
+      >
+        {(close) => (
+          <div
+            role="presentation"
+            onClick={({ target }) => {
+              // Also where it goes to the page that is open already, which changes no address.
+              if (target instanceof Element && target.closest("a") !== null) {
+                close();
+              }
+            }}
+          >
+            <Lists state={props.state} current={props.current} />
+          </div>
+        )}
+      </Menu>
       <button
         type="button"
         className="tab tab-add"

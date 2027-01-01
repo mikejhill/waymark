@@ -3,6 +3,7 @@
 import {
   LineEdits,
   TaskLineParser,
+  type Attachment,
   type LineContext,
   type LineToken,
   type TaskDraft,
@@ -33,14 +34,16 @@ import {
   type Picks,
   type ReadLine,
 } from "../workspace/index.ts";
+import { FilePastes, useAttaching, type Attaching } from "./Attaching.tsx";
 import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
 import { Icon } from "./Icons.tsx";
+import { AttachedFiles } from "./LaterPanes.tsx";
+import { NewSubTasks } from "./LaterSubTasks.tsx";
 import { LineStarts, type BegunLine, type GivenLine } from "./line-starts.ts";
 import { LineText } from "./line-text.ts";
 import { LineLayer } from "./LineLayer.tsx";
 import { MarkdownBox } from "./MarkdownBox.tsx";
-import { NewSubTasks } from "./NewSubTasks.tsx";
 import { NewTaskFields } from "./NewTaskFields.tsx";
 import { SaveKey } from "./save-key.ts";
 import { useSuggesting } from "./Suggest.tsx";
@@ -56,6 +59,10 @@ interface LineExtra {
   readonly subTasks: readonly string[];
   /** Whether Ctrl asked for more to follow. */
   readonly more: boolean;
+  /** Whether to open the task once it is added. */
+  readonly open: boolean;
+  /** What was pasted or chosen to go along. */
+  readonly files: readonly Attachment[];
 }
 
 /** The fields under a line, which show what the task will be. */
@@ -87,6 +94,8 @@ export interface CaptureLineProps extends GivenLine {
   readonly divisible?: boolean;
   /** The fields that show under the line instead of what it recognized. */
   readonly fields?: LineFields;
+  /** Whether the line adds a task, which files can go along with and which can be opened at once. */
+  readonly adds?: boolean;
   /** What the button that adds the task is called. */
   readonly addName?: string;
   /** What stands beside that button. */
@@ -114,6 +123,7 @@ interface Line extends Required<LineWords> {
   /** The lines of the sub-tasks, as they are typed. */
   readonly subTasks: readonly string[];
   readonly setSubTasks: (lines: readonly string[]) => void;
+  readonly attaching: Attaching;
   /** Empty all of it, once it is saved. */
   readonly clear: () => void;
   /** Go on from the text as it is now, until someone types in it. */
@@ -128,6 +138,8 @@ function useLine(props: CaptureLineProps): Line {
   const [description, setDescription] = useState(start.description);
   const [picks, setPicks] = useState<Picks>(start.picks);
   const [subTasks, setSubTasks] = useState(start.subTasks);
+  const attaching = useAttaching(start.files);
+  const { files } = attaching;
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
   const [followed, setFollowed] = useState(initial);
@@ -151,8 +163,9 @@ function useLine(props: CaptureLineProps): Line {
       description,
       picks: line === Drafts.nothing && picks === fresh.picks ? {} : picks,
       subTasks,
+      files,
     });
-  }, [typed, fresh, description, picks, subTasks, onKeep]);
+  }, [typed, fresh, description, picks, subTasks, files, onKeep]);
   return {
     text,
     disabled,
@@ -164,11 +177,13 @@ function useLine(props: CaptureLineProps): Line {
     setPicks,
     subTasks,
     setSubTasks,
+    attaching,
     clear: () => {
       write(fresh.line);
       setDescription("");
       setPicks(fresh.picks);
       setSubTasks([]);
+      attaching.clear();
     },
     touch: () => {
       setUntouched(text);
@@ -258,6 +273,37 @@ function useReading(props: CaptureLineProps, line: Line): Reading {
   return { context, draft, subContext, projectId, read };
 }
 
+/** The lines for sub-tasks, which are there once they are asked for: a small panel does without them. */
+function useDividing(
+  root: RefObject<HTMLDivElement | null>,
+  line: Line,
+  divisible: boolean,
+): {
+  readonly divided: boolean;
+  /** Start the first one; undefined where there are none. */
+  readonly divide: (() => void) | undefined;
+  /** Put the lines away, as the task is added. */
+  readonly putAway: () => void;
+} {
+  const [asked, setAsked] = useState(false);
+  const divide = (): void => {
+    flushSync(() => {
+      setAsked(true);
+    });
+    root.current
+      ?.closest("form")
+      ?.querySelector<HTMLElement>(".sub-line .capture-input")
+      ?.focus();
+  };
+  return {
+    divided: asked || line.subTasks.length > 0,
+    divide: divisible ? divide : undefined,
+    putAway: () => {
+      setAsked(false);
+    },
+  };
+}
+
 /** An editor for a task written as one line, which wraps, with live token highlights, and under it what they set. */
 export function CaptureLine(props: CaptureLineProps): ReactElement {
   const { inputRef, onSubmit, onCancel, described } = props;
@@ -267,6 +313,11 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   const form = useRef<HTMLFormElement>(null);
   useEscapeFromButtons(form, onCancel);
   const root = useRef<HTMLDivElement>(null);
+  const { divided, divide, putAway } = useDividing(
+    root,
+    line,
+    props.divisible === true,
+  );
   const { context, draft, subContext, projectId, read } = useReading(
     props,
     line,
@@ -291,7 +342,12 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       });
     },
   });
-  const submit = (more: boolean): void => {
+  const { attaching } = line;
+  const submit = (next: "stay" | "more" | "open" = "stay"): void => {
+    if (attaching.isBusy) {
+      setHint("Still uploading. Try again in a moment.");
+      return;
+    }
     const subTasks = line.subTasks.filter((each) => each.trim() !== "");
     const problem = LineLook.problemOf(draft, subTasks, subContext);
     setHint(problem);
@@ -303,16 +359,19 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         description: description.trim() === "" ? "" : description,
         picks,
         subTasks,
-        more,
+        more: next === "more",
+        open: next === "open",
+        files: attaching.files,
       })
     ) {
       line.clear();
+      putAway();
     } else {
       line.touch();
     }
   };
   const submitAndStay = (): void => {
-    submit(false);
+    submit();
     // Ready for the next task, where the line is still there.
     root.current?.querySelector("textarea")?.focus();
   };
@@ -340,7 +399,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     } else if (event.key === "Enter") {
       event.preventDefault();
       suggesting.offerAt(null);
-      submit(event.ctrlKey || event.metaKey);
+      submit(LineLook.nextAfter(event, props.adds === true));
     } else if (event.key === "Escape") {
       event.preventDefault();
       onCancel?.();
@@ -349,7 +408,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
   };
   const isOpen = LineLook.isDescribable(
     props.describable,
-    `${text}${description}${line.subTasks.join("")}`,
+    `${text}${description}${line.subTasks.join("")}${attaching.files.map(({ id }) => id).join("")}`,
   );
   const addName = LineLook.addNameOf(props, isOpen, text);
 
@@ -357,13 +416,20 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     <>
       {/* A form, so that the Enter key of a phone's keyboard, and a submit button, save the line too. */}
       <form
-        className={LineLook.classOf(addName, props.beside)}
+        className={LineLook.classOf(addName, props)}
         onSubmit={(event) => {
           event.preventDefault();
           suggesting.offerAt(null);
-          submit(false);
+          submit();
         }}
         ref={form}
+        onPaste={(event) => {
+          const files = FilePastes.filesIn(event.clipboardData);
+          if (props.adds === true && files.length > 0) {
+            event.preventDefault();
+            attaching.attach(files);
+          }
+        }}
       >
         <div className="capture-field" ref={root}>
           <div className="capture-text">
@@ -393,7 +459,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
                 if (LineText.isEnter(event.nativeEvent)) {
                   if (!suggesting.takesKey("Enter")) {
                     suggesting.offerAt(null);
-                    submit(false);
+                    submit();
                   }
                   return;
                 }
@@ -446,14 +512,23 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
           <More
             label={described === undefined ? "New Description" : "Description"}
             line={line}
-            divisible={props.divisible === true}
+            divided={divided}
+            onDivide={divide}
             context={subContext}
             projectId={projectId}
             onSubmit={submitAndStay}
             onCancel={onCancel}
           />
         ) : null}
-        <LineEnd addName={addName} beside={props.beside} />
+        <Files attaching={attaching} />
+        <LineEnd
+          addName={addName}
+          beside={props.beside}
+          opens={props.adds === true}
+          onOpen={() => {
+            submit("open");
+          }}
+        />
         {props.fields === undefined ? (
           <TokenChips
             tokens={draft.tokens}
@@ -477,8 +552,32 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
           given={props.context}
           draft={draft}
           onKeepAsText={keepAsText}
+          onDivide={divide}
         />
       )}
+    </>
+  );
+}
+
+/** The files that go along with the task, and whether more are on their way. */
+function Files(props: { readonly attaching: Line["attaching"] }): ReactElement {
+  const { files, remove, isBusy } = props.attaching;
+  return (
+    <>
+      {files.length === 0 ? null : (
+        <div className="capture-files">
+          <AttachedFiles
+            files={files}
+            label="Files to Attach"
+            onRemove={remove}
+          />
+        </div>
+      )}
+      {isBusy ? (
+        <p className="capture-hint" role="status">
+          Uploading…
+        </p>
+      ) : null}
     </>
   );
 }
@@ -487,8 +586,11 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
 function LineEnd(props: {
   readonly addName: string | null;
   readonly beside: ReactNode;
+  /** Whether there is a button that adds the task and opens it. */
+  readonly opens: boolean;
+  readonly onOpen: () => void;
 }): ReactElement | null {
-  const { addName, beside } = props;
+  const { addName, beside, opens, onOpen } = props;
   return addName === null ? null : (
     <div className="capture-end">
       <button
@@ -499,6 +601,17 @@ function LineEnd(props: {
       >
         <Icon name="plus" />
       </button>
+      {opens ? (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Add and Open"
+          title="Add and open. Key: Shift Enter"
+          onClick={onOpen}
+        >
+          <Icon name="right" />
+        </button>
+      ) : null}
       {beside}
     </div>
   );
@@ -512,10 +625,13 @@ function Fields(
     readonly given: LineContext;
     readonly draft: TaskDraft;
     readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
+    /** Whether the task can have sub-tasks. */
+    /** Open the line for the first sub-task. */
+    readonly onDivide: (() => void) | undefined;
   },
 ): ReactElement | null {
   const controller = useController();
-  const { line, given, draft, defaults, shown, onFollow } = props;
+  const { line, given, draft, defaults, shown, onFollow, onDivide } = props;
   const isShown = shown || Object.keys(line.picks).length > 0;
   const task = isShown
     ? new NewTasks(controller.context()).soFar(draft, defaults, line.picks)
@@ -552,6 +668,10 @@ function Fields(
       onTakeOut={(tokens) => {
         line.write(LineParts.without(line, tokens));
       }}
+      onAttach={line.attaching.attach}
+      {...(onDivide !== undefined && line.subTasks.length === 0
+        ? { onDivide }
+        : {})}
       {...(onFollow === undefined ? {} : { onFollow })}
     />
   );
@@ -625,6 +745,17 @@ class LineLook {
       : null;
   }
 
+  /** What Enter does once the task is added: with Ctrl another one follows, and with Shift it opens. */
+  static nextAfter(
+    event: KeyboardEvent,
+    adds: boolean,
+  ): "stay" | "more" | "open" {
+    if (event.ctrlKey || event.metaKey) {
+      return "more";
+    }
+    return event.shiftKey && adds ? "open" : "stay";
+  }
+
   /** The name of the button that adds the task; null where other buttons do its work, and before there is anything to add. */
   static addNameOf(
     { footer, addName = "Add", describable }: CaptureLineProps,
@@ -637,13 +768,16 @@ class LineLook {
   }
 
   /** The line's look: how much room it leaves for what stands at its end. */
-  static classOf(addName: string | null, beside: ReactNode): string {
-    if (addName === null) {
-      return "capture";
-    }
-    return beside === undefined
-      ? "capture with-add"
-      : "capture with-add with-two";
+  static classOf(
+    addName: string | null,
+    { beside, adds }: CaptureLineProps,
+  ): string {
+    const others = Number(beside !== undefined) + Number(adds === true);
+    return addName === null
+      ? "capture"
+      : ["capture with-add", " with-two", " with-three"]
+          .slice(0, others + 1)
+          .join("");
   }
 
   /** Whether the description shows, given what is typed so far. */
@@ -661,14 +795,17 @@ class LineLook {
 function More(props: {
   readonly label: string;
   readonly line: Line;
-  readonly divisible: boolean;
+  /** Whether the lines of its sub-tasks show. */
+  readonly divided: boolean;
+  /** Start the first sub-task; undefined where there are none. */
+  readonly onDivide: (() => void) | undefined;
   /** What the line of a sub-task is read with. */
   readonly context: LineContext;
   readonly projectId: string;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
 }): ReactElement {
-  const { line, onSubmit, onCancel } = props;
+  const { line, divided, onDivide, onSubmit, onCancel } = props;
   return (
     <>
       <NewDescription
@@ -677,8 +814,9 @@ function More(props: {
         onChange={line.setDescription}
         onSubmit={onSubmit}
         onCancel={onCancel}
+        onTab={divided ? undefined : onDivide}
       />
-      {props.divisible ? (
+      {divided ? (
         <NewSubTasks
           lines={line.subTasks}
           context={props.context}
@@ -702,7 +840,10 @@ function NewDescription(props: {
   readonly onChange: (text: string) => void;
   readonly onSubmit: () => void;
   readonly onCancel: (() => void) | undefined;
+  /** What Tab does, if it is not to go on to what is there. */
+  readonly onTab: (() => void) | undefined;
 }): ReactElement {
+  const { onTab } = props;
   return (
     <div className="capture-more">
       <MarkdownBox
@@ -719,6 +860,13 @@ function NewDescription(props: {
             event.preventDefault();
             props.onCancel?.();
             event.currentTarget.blur();
+          } else if (
+            onTab !== undefined &&
+            event.key === "Tab" &&
+            !event.shiftKey
+          ) {
+            event.preventDefault();
+            onTab();
           }
         }}
       />

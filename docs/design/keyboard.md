@@ -11,10 +11,10 @@ not only because a letter is free. `?` in the app lists every key, and
    is typed, so `Ctrl K` works there.
 2. **One key, one meaning.** A key does the same kind of thing wherever it works. Enter always
    changes the name of what is highlighted, or opens a field.
-3. **The highlight decides.** Keys act on the highlighted item, whether the arrows or the pointer
-   put it there. A new task is the exception: it goes with the highlight only where the arrows put
-   it, because the pointer is often somewhere by chance. The pointer's highlight is fainter. Where tasks are selected with `X`, a key that changes tasks is for those; Enter
-   and `O` are always for the highlighted one.
+3. **The highlight decides.** Keys act on the highlighted item: the one the arrows came to, or the
+   one that was pressed. Passing over others with the pointer highlights nothing, because it is often
+   somewhere by chance. Where tasks are selected with `X`, a key that changes tasks is for those;
+   Enter and `O` are always for the highlighted one.
 4. **Nothing needs a key.** Whatever a key does, a pointer and a finger can do too.
 5. **The browser keeps its keys.** Alt with an arrow stays Back and Forward.
 
@@ -24,7 +24,7 @@ Work goes in through four levels, and Escape always goes one step back out.
 
 ```mermaid
 flowchart LR
-  A[Page] -->|Up, Down, or the pointer| B[Highlighted item]
+  A[Page] -->|Up, Down, or a press| B[Highlighted item]
   B -->|Enter| C[Its name is edited in place]
   B -->|O| D[Task open beside the list]
   B -->|A field's key| G[That field is edited beside the row]
@@ -32,7 +32,7 @@ flowchart LR
   C -->|Esc| B
   G -->|Esc| B
   F -->|Esc| E
-  E -->|Esc| B
+  E -->|Esc, which closes the task| B
   D -->|Esc| B
   B -->|Esc| A
 ```
@@ -40,9 +40,14 @@ flowchart LR
 In the list, Escape first drops a selection, then closes the open task, then clears the
 highlight.
 
+Once the highlighted task is completed or deleted, the highlight goes to the closest one: another
+sub-task of the same task, then that task, then its section, then its project. In each, the next one
+comes first.
+
 ## In a List
 
 Up and Down stop at headings, tasks, and every "Add a task" line, in the order they are seen.
+Page Up and Page Down go several tasks at a time.
 
 | To                                         | Task            | Section      | Project heading  | "Add a task" |
 | ------------------------------------------ | --------------- | ------------ | ---------------- | ------------ |
@@ -67,9 +72,10 @@ task in the focus of today or takes it out, and `T` edits the whole task as text
 
 ## Where a New Task Goes
 
-`Q` opens quick add with what the item the arrow keys are at says: its project, section, day, or label.
-With nothing highlighted, or only by the pointer, the page says it, and a page with no project of its own means the Inbox.
-The Add Task button in the sidebar always takes the page.
+`Q` opens quick add with what the highlighted item says: its project, section, day, or label.
+With nothing highlighted, the page says it, and a page with no project of its own means the Inbox.
+The Add Task button in the sidebar always takes the page. In the line, Enter adds the task and Shift
+Enter also opens it.
 
 ## On the Manage Page
 

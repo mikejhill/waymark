@@ -11,6 +11,7 @@ import {
   Views,
   type AddDefaults,
 } from "../workspace/index.ts";
+import { AddedTasks } from "./added-tasks.ts";
 import { CaptureLine, LineReaders } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
@@ -88,6 +89,7 @@ export function QuickAdd(props: {
           inputRef={input}
           describable="always"
           divisible
+          adds
           addName="Add Task"
           fields={{
             defaults: Views.noDefaults,
@@ -117,18 +119,19 @@ export function QuickAdd(props: {
           {...useUnfinished(NewTaskKeys.quickAdd)}
           onCancel={onClose}
           onSubmit={(draft, { more, ...extra }) => {
-            const done = controller.run(
+            const done = AddedTasks.run(
+              controller,
               new NewTasks(controller.context()).add(
                 draft,
                 Views.noDefaults,
                 extra,
               ),
-              "Added task",
+              extra,
             );
             if (done) {
               props.onAdded?.();
             }
-            if (done && !more && !keepOpen) {
+            if (done && !more && (extra.open || !keepOpen)) {
               // The line goes away before it is emptied, so there is nothing to go on with.
               drafts.keep(NewTaskKeys.quickAdd, { text: "", disabled: [] });
               onClose();

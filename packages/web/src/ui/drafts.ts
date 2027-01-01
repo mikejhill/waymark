@@ -248,6 +248,7 @@ export class Drafts {
       line.text === "" &&
       (line.description ?? "") === "" &&
       Object.keys(line.picks ?? {}).length === 0 &&
+      (line.files ?? []).length === 0 &&
       (line.subTasks ?? []).every((subTask) => subTask.trim() === "")
     );
   }

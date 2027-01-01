@@ -8,6 +8,7 @@ import {
   type DragEvent,
   type ReactElement,
   type ReactNode,
+  type SubmitEvent,
 } from "react";
 
 import type { QueryProblem } from "../workspace/index.ts";
@@ -112,7 +113,11 @@ export function EditingInput(
       ref.current?.select();
     }
   }, [ref, selects]);
-  const submit = (): void => {
+  const submit = (event: SubmitEvent): void => {
+    event.preventDefault();
+    if (value.trim() === "") {
+      return;
+    }
     if (props.inUse === true && value.trim() === opened.trim()) {
       onDone();
       return;
@@ -129,6 +134,8 @@ export function EditingInput(
   const input = (
     <input
       ref={ref}
+      // Without it a phone's Enter key goes on to the next field of the page instead.
+      enterKeyHint="done"
       className="inline-input"
       aria-label={props.field ?? props.label}
       aria-describedby={problem === null ? undefined : problemId}
@@ -140,25 +147,21 @@ export function EditingInput(
       }}
       onBlur={onDone}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) {
-          return;
-        }
-        if (event.key === "Enter" && value.trim() !== "") {
-          submit();
-        } else if (event.key === "Escape") {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
           onDone();
         }
       }}
     />
   );
-  return problem === null ? (
-    input
-  ) : (
-    <>
+  return (
+    // A form, as that is what a phone's keyboard is sure to send off.
+    <form className="naming" onSubmit={submit}>
       {input}
-      <p id={problemId} className="query-error" role="alert">
-        {problem}
-      </p>
-    </>
+      {problem === null ? null : (
+        <p id={problemId} className="query-error" role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }

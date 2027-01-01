@@ -42,7 +42,7 @@ export class TokenService {
   /**
    * Make a token; returns its secret, which cannot be read back later.
    * @param userId - Whose it is.
-   * @param name - What it is for.
+   * @param name - What it is for; one is made up when it is empty.
    * @param access - `read` or `write`.
    * @param days - How long it works, or null to go on.
    * @throws HttpError when one of these is not usable, or there are too many tokens.
@@ -54,7 +54,7 @@ export class TokenService {
     days: number | null = TokenService.#usualDays,
   ): string {
     const cleanName = name.trim();
-    if (cleanName === "" || cleanName.length > TokenService.#maxName) {
+    if (cleanName.length > TokenService.#maxName) {
       throw new HttpError(
         400,
         "badRequest",
@@ -64,7 +64,8 @@ export class TokenService {
     if (access !== "read" && access !== "write") {
       throw new HttpError(400, "badRequest", "Access is read or write");
     }
-    if (this.list(userId).length >= TokenService.#maxTokens) {
+    const others = this.list(userId);
+    if (others.length >= TokenService.#maxTokens) {
       throw new HttpError(
         409,
         "conflict",
@@ -73,14 +74,42 @@ export class TokenService {
     }
     const now = this.#clock.now();
     const expiresAt = TokenService.#endAfter(now, days);
-    const secret = `${TokenService.#prefix}${Secrets.create()}`;
+    const secret = TokenService.#newSecret();
     this.#store.tokens.insert(userId, Secrets.hash(secret), {
       id: randomUUID(),
-      name: cleanName,
+      name: cleanName === "" ? TokenService.#freeName(others) : cleanName,
       access,
       createdAt: now.toISOString(),
       lastUsedAt: null,
       expiresAt,
+    });
+    return secret;
+  }
+
+  /**
+   * Give a token another secret: the earlier one stops working at once, and the time it lasts starts anew.
+   * @returns The new secret, which cannot be read back later.
+   * @throws HttpError when the user has no such token.
+   */
+  rotate(userId: string, id: string): string {
+    const token = this.list(userId).find((each) => each.id === id);
+    if (token === undefined) {
+      throw new HttpError(404, "notFound", "This token is no longer there");
+    }
+    const now = this.#clock.now();
+    const secret = TokenService.#newSecret();
+    this.#store.tokens.renew(userId, Secrets.hash(secret), {
+      ...token,
+      createdAt: now.toISOString(),
+      lastUsedAt: null,
+      expiresAt:
+        token.expiresAt === null
+          ? null
+          : new Date(
+              now.getTime() +
+                new Date(token.expiresAt).getTime() -
+                new Date(token.createdAt).getTime(),
+            ).toISOString(),
     });
     return secret;
   }
@@ -124,6 +153,21 @@ export class TokenService {
       this.#store.tokens.setUsed(token.id, now.toISOString());
     }
     return { userId, canWrite: token.access === "write" };
+  }
+
+  /** A secret nobody has yet. */
+  static #newSecret(): string {
+    return `${TokenService.#prefix}${Secrets.create()}`;
+  }
+
+  /** The first name of the kind "Token 2" that no other token has. */
+  static #freeName(others: readonly TokenRecord[]): string {
+    const taken = new Set(others.map(({ name }) => name));
+    let number = 1;
+    while (taken.has(`Token ${String(number)}`)) {
+      number++;
+    }
+    return `Token ${String(number)}`;
   }
 
   /** When a token that lasts some days ends, or null for one that goes on. */

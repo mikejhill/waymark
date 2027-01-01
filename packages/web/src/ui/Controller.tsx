@@ -63,6 +63,8 @@ export interface TokenActions {
     access: TokenAccess,
     days: number | null,
   ) => Promise<NewToken>;
+  /** Give a token another secret, which stops the earlier one. */
+  readonly rotate: (id: string) => Promise<NewToken>;
   /** Stop a token from working. */
   readonly revoke: (id: string) => Promise<void>;
 }

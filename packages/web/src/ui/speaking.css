@@ -50,13 +50,7 @@
   }
 }
 
-/* Room for a third button at the end of the line of a new task. */
+/* Room for one more button at the end of the line of a new task. */
 .capture:has(> .capture-end .speak-tasks) {
-  --end: calc(3 * var(--control-small) + 2 * var(--space-3));
-}
-
-@media (width < 760px) {
-  .capture:has(> .capture-end .speak-tasks) {
-    --end: 116px;
-  }
+  --end: calc(4 * var(--control-small) + var(--space-5));
 }

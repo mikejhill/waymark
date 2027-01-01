@@ -18,9 +18,9 @@ import { EndButton, IntegrationSection } from "./IntegrationParts.tsx";
 /** The fields for another provider or model, and what each is called. */
 const DETAILS = [
   ["address", "Address"],
+  ["meaningModel", "Embeddings Model"],
   ["speechModel", "Model for Speech"],
-  ["writingModel", "Model for Tidying Up"],
-  ["meaningModel", "Model for Search"],
+  ["writingModel", "Model for Tidying Up Speech"],
 ] as const;
 
 /** Makes a change; resolves to whether it worked. */
@@ -32,7 +32,7 @@ function KeyField(props: {
   readonly required?: boolean;
 }): ReactElement {
   return (
-    <label className="field">
+    <label className="field wide">
       <span>{props.label}</span>
       <input
         type="password"
@@ -56,20 +56,61 @@ class Forms {
   }
 }
 
-/** Give a key for the first time. */
+/** How to get a key, in as few steps as it takes. */
+function KeySteps(): ReactElement {
+  return (
+    <ol className="steps">
+      <li>
+        Open{" "}
+        <a
+          href="https://platform.openai.com/api-keys"
+          target="_blank"
+          rel="noreferrer"
+        >
+          API keys at OpenAI
+        </a>{" "}
+        and press Create new secret key.
+      </li>
+      <li>
+        Under Permissions, choose Restricted, and set only Model capabilities to
+        Request.
+      </li>
+      <li>
+        Paste the key here. OpenAI needs{" "}
+        <a
+          href="https://platform.openai.com/settings/organization/billing"
+          target="_blank"
+          rel="noreferrer"
+        >
+          credit on your account
+        </a>{" "}
+        for it to work.
+      </li>
+    </ol>
+  );
+}
+
+/** Give a key for the first time, which also turns the search on. */
 function NewKey(props: { readonly onChange: Change }): ReactElement {
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const key = Forms.text(event.currentTarget, "key");
-    void props.onChange({ key }, "Saved the API key");
+    void props.onChange({ key, meaning: true }, "Semantic search is on");
   };
   return (
-    <form aria-label="API Key" onSubmit={submit}>
-      <KeyField label="API Key" required />
-      <button type="submit" className="primary">
-        Save Key
-      </button>
-    </form>
+    <>
+      <form
+        className="start-form"
+        aria-label="OpenAI Embeddings Key"
+        onSubmit={submit}
+      >
+        <KeyField label="OpenAI Embeddings Key" required />
+        <button type="submit" className="primary">
+          Save Key
+        </button>
+      </form>
+      <KeySteps />
+    </>
   );
 }
 
@@ -80,6 +121,7 @@ function Details(props: {
 }): ReactElement {
   const { settings, onChange } = props;
   const { user } = useController();
+  const isNew = settings.keyEnd === null;
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -90,7 +132,11 @@ function Details(props: {
       ),
     );
     void onChange(
-      { ...change, ...(key === "" ? {} : { key }) },
+      {
+        ...change,
+        ...(key === "" ? {} : { key }),
+        ...(isNew ? { meaning: true } : {}),
+      },
       "Saved the provider and models",
     ).then((isDone) => {
       if (isDone) {
@@ -101,13 +147,26 @@ function Details(props: {
   };
   return (
     <details>
-      <summary>Provider and Models</summary>
-      <p className="hint">
-        Any provider that works like OpenAI will do. Enter the API key again
-        when you change the address. Without a model for tidying up, tasks are
-        written exactly as you say them.
-      </p>
+      <summary>
+        {user.owner ? "Use Another Provider or Model" : "Use Another Model"}
+      </summary>
+      {user.owner ? (
+        <>
+          <p className="hint">
+            A provider fits if its documentation calls its embeddings API
+            compatible with OpenAI: it then answers at its address followed by
+            /embeddings. Enter that address, the name of one of its embeddings
+            models, and its key, then press Test.
+          </p>
+          <p className="hint">
+            For example, Ollama on the computer that runs Waymark is free and
+            keeps your tasks at home: the address is http://localhost:11434/v1,
+            the model embeddinggemma, and the key any text.
+          </p>
+        </>
+      ) : null}
       <form
+        className="start-form"
         aria-label="Provider and Models"
         // What is saved is what the fields start from.
         key={JSON.stringify(settings)}
@@ -127,14 +186,18 @@ function Details(props: {
             </label>
           ),
         )}
-        <KeyField label="New API Key" />
+        <KeyField label={isNew ? "Key" : "New Key"} required={isNew} />
         <button type="submit">Save</button>
       </form>
+      <p className="hint">
+        {isNew ? "" : "A new address needs its key again. "}Without a model for
+        tidying up, spoken tasks are written exactly as you say them.
+      </p>
     </details>
   );
 }
 
-/** Set up speaking tasks and searching by meaning. */
+/** Set up searching by meaning, and speaking tasks, which goes with the same key. */
 export function AssistSettings(): ReactElement | null {
   const { assist, notify } = useController();
   const { confirmed, form } = useConfirmation();
@@ -163,6 +226,12 @@ export function AssistSettings(): ReactElement | null {
   };
   const change: Change = async (what, done) =>
     run(async () => assist.change(what), done);
+  const test = (): void => {
+    void run(async () => {
+      // Any search does: it goes all the way to the provider and back.
+      await assist.find("test");
+    }, "It works: the provider answered");
+  };
   const toggle = (name: "voice" | "meaning", label: string): ReactElement => (
     <label className="toggle">
       <input
@@ -187,40 +256,46 @@ export function AssistSettings(): ReactElement | null {
     </label>
   );
   return (
-    <IntegrationSection
-      title="Speaking and Search by Meaning"
-      error={error}
-      list={null}
-    >
+    <IntegrationSection title="Semantic Search" error={error} list={null}>
       <p className="hint">
-        Speak tasks instead of typing them, and find tasks by what they mean.
-        This uses your own API key from OpenAI, which charges you for it. The
-        key is stored encrypted on this server and never shown again.
+        Search then also finds tasks by what they mean: “car” finds “Renew the
+        parking permit”. For that, the text of your open tasks and of each
+        search goes to the provider, OpenAI unless you choose another, which
+        bills you for it.
       </p>
-      {settings === null ? null : settings.keyEnd === null ? (
-        <NewKey onChange={change} />
-      ) : (
+      {settings === null ? null : (
         <>
-          <p>
-            {settings.keyEnd === ""
-              ? "An API key is saved."
-              : `Your API key ends in ${settings.keyEnd}.`}{" "}
-            <EndButton
-              verb="Remove"
-              name="API Key"
-              onEnd={() => {
-                void run(async () => assist.remove(), "Removed the API key");
-              }}
-            />
-          </p>
-          {toggle("voice", "Speak Tasks")}
-          <p className="hint">
-            Sends your recording and the names of your projects and labels.
-          </p>
-          {toggle("meaning", "Search by Meaning")}
-          <p className="hint">
-            Sends the text of all your open tasks, and of each search.
-          </p>
+          {settings.keyEnd === null ? (
+            <NewKey onChange={change} />
+          ) : (
+            <>
+              <p className="saved-key">
+                <span>
+                  {settings.keyEnd === ""
+                    ? "Your key is saved."
+                    : `Your key ends in ${settings.keyEnd}.`}
+                </span>
+                {settings.meaning ? (
+                  <button type="button" className="small" onClick={test}>
+                    Test
+                  </button>
+                ) : null}
+                <EndButton
+                  verb="Remove"
+                  name="Key"
+                  onEnd={() => {
+                    void run(async () => assist.remove(), "Removed the key");
+                  }}
+                />
+              </p>
+              {toggle("meaning", "Semantic Search")}
+              {toggle("voice", "Speak Tasks with the Same Key")}
+              <p className="hint">
+                Speaking sends your recording and the names of your projects and
+                labels.
+              </p>
+            </>
+          )}
           <Details settings={settings} onChange={change} />
         </>
       )}

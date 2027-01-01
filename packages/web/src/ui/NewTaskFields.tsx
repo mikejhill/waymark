@@ -51,6 +51,10 @@ export interface NewTaskFieldsProps {
   readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
   /** Takes parts out of the line. */
   readonly onTakeOut: (tokens: readonly LineToken[]) => void;
+  /** Files were chosen to go along. */
+  readonly onAttach: (files: readonly File[]) => void;
+  /** Open the line for a sub-task; left out where it is open. */
+  readonly onDivide?: () => void;
   /** Called when the reader goes to Help. */
   readonly onFollow?: () => void;
 }
@@ -634,6 +638,36 @@ export function NewTaskFields(props: NewTaskFieldsProps): ReactElement {
       <DeadlinePick {...props} />
       <ReminderPicks {...props} />
       <LabelPicks {...props} />
+      {props.onDivide === undefined ? null : (
+        <Pick set={false}>
+          <button
+            type="button"
+            className="pick-face"
+            aria-label="Add Sub-Task"
+            title="Add sub-tasks, one line each"
+            onClick={props.onDivide}
+          >
+            <Icon name="steps" />
+            <span className="menu-label">Sub-task</span>
+          </button>
+        </Pick>
+      )}
+      <Pick set={false}>
+        <label className="pick-face" title="Attach files, or paste them">
+          <Icon name="clip" />
+          <span className="menu-label">Attach</span>
+          <input
+            type="file"
+            multiple
+            className="visually-hidden"
+            aria-label="Attach Files"
+            onChange={(event) => {
+              props.onAttach(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
+        </label>
+      </Pick>
       <a
         className="icon-button picks-end"
         href={Routes.hashOf({ kind: "help" })}

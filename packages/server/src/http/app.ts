@@ -246,6 +246,7 @@ export class WaymarkApp {
       FEED_PATH,
       `${PEOPLE_PATH}/*`,
       TOKENS_PATH,
+      `${TOKENS_PATH}/rotate`,
       WEBHOOKS_PATH,
       ASSIST_PATH,
     ]) {

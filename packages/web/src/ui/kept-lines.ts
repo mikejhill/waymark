@@ -70,7 +70,11 @@ export class KeptLines {
       if (line === null) {
         window.localStorage.removeItem(name);
       } else {
-        const kept: KeptLine = { line, at: Date.now() };
+        // Without its files: the server drops those that no comment has within a day.
+        const kept: KeptLine = {
+          line: { ...line, files: undefined },
+          at: Date.now(),
+        };
         window.localStorage.setItem(name, JSON.stringify(kept));
       }
     } catch {

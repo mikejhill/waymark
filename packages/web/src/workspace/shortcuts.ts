@@ -16,6 +16,8 @@ export type ShortcutAction =
   | "palette"
   | "next"
   | "previous"
+  | "pageDown"
+  | "pageUp"
   | "edit"
   | "open"
   | "fold"
@@ -64,6 +66,8 @@ export class Shortcuts {
     ["/", "palette"],
     ["ArrowDown", "next"],
     ["ArrowUp", "previous"],
+    ["PageDown", "pageDown"],
+    ["PageUp", "pageUp"],
     ["Enter", "edit"],
     ["o", "open"],
     ["ArrowLeft", "fold"],

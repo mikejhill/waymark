@@ -20,10 +20,18 @@ import { TaskFieldAlone } from "./TaskFields.tsx";
 
 /** Puts the card beside a row. */
 class BesideRow {
+  /** How tall a card is with all it holds, whatever it is cut to now. */
+  static #heightOf(card: HTMLElement): number {
+    return card.scrollHeight + card.offsetHeight - card.clientHeight;
+  }
+
   /** The room a card keeps from the edges of the screen, and from its row. */
   static readonly #edge = 8;
 
-  /** Put a card under a row, or over one in the lower half of the screen, so that it can grow away from the row. */
+  /**
+   * Put a card under a row, or over one in the lower half of the screen, so that it can grow away from the row.
+   * A card too tall for that side covers the row instead of being cut off.
+   */
   static place(card: HTMLElement, { taskId, group }: RowWork): void {
     const row = document.querySelector<HTMLElement>(
       `[data-task-id="${CSS.escape(taskId)}"][data-in="${CSS.escape(group)}"]`,
@@ -39,7 +47,13 @@ class BesideRow {
       edge,
       Math.min(left + 4 * edge, width - card.offsetWidth - edge),
     );
-    const away = Math.max(edge, isLow ? height - top : bottom);
+    const away = Math.max(
+      edge,
+      Math.min(
+        isLow ? height - top : bottom,
+        height - BesideRow.#heightOf(card) - edge,
+      ),
+    );
     card.dataset["side"] = isLow ? "over" : "under";
     card.style.setProperty("--x", `${String(x)}px`);
     card.style.setProperty("--away", `${String(away)}px`);

@@ -22,6 +22,7 @@ export class RowTyping {
     controller: Controller,
     task: Task,
     near: string | null,
+    caret?: number,
   ): void {
     if (!new People(controller.context().state).mayEdit(task.projectId)) {
       controller.notify("You can view this task but not edit it.");
@@ -29,13 +30,53 @@ export class RowTyping {
     }
     const group = RowTyping.#groupOf(task.id, near);
     if (group !== null) {
-      controller.workOn({ kind: "title", taskId: task.id, group });
+      controller.workOn({ kind: "title", taskId: task.id, group, caret });
       return;
     }
     flushSync(() => {
       controller.openTask(task.id);
     });
     Reach.field(".panel", "title");
+  }
+
+  /**
+   * What a press on the title of a task does: it edits the title, and a tap opens the task, as a phone
+   * would cover half the list with its keyboard. What cannot be edited opens too.
+   */
+  static press(
+    controller: Controller,
+    task: Task,
+    group: string,
+    press: { readonly event: MouseEvent; readonly isTap: boolean },
+  ): void {
+    const mayEdit =
+      task.deletedAt === null &&
+      new People(controller.context().state).mayEdit(task.projectId);
+    if (mayEdit && (!press.isTap || group === RowTyping.panel)) {
+      RowTyping.editTitle(
+        controller,
+        task,
+        group,
+        RowTyping.#caretAt(press.event, task.title),
+      );
+    } else {
+      controller.openTask(task.id);
+    }
+  }
+
+  /** Where in a title it was pressed; undefined when that was beside it. */
+  static #caretAt(
+    { clientX, clientY }: MouseEvent,
+    title: string,
+  ): number | undefined {
+    // Older browsers put the caret at the end.
+    const at =
+      "caretPositionFromPoint" in document
+        ? document.caretPositionFromPoint(clientX, clientY)
+        : null;
+    return at?.offsetNode instanceof Text && at.offsetNode.data === title
+      ? at.offset
+      : undefined;
   }
 
   /** Add a sub-task under the row of a task; where it has none, or from its details, there. */
@@ -112,6 +153,17 @@ export class RowTyping {
         `.panel [data-task-id="${CSS.escape(taskId)}"] .task-body`,
       )
       ?.focus();
+  }
+
+  /** Take the keys from the row of a sub-task in the open task, as another page comes beside it. */
+  static leavePanel(): void {
+    const row = document.activeElement?.closest(".panel [data-task-id]");
+    if (
+      row instanceof Element &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      document.activeElement.blur();
+    }
   }
 
   /** Open the line for a sub-task in the open task, or go on in it. */

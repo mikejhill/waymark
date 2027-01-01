@@ -39,6 +39,10 @@ export class ShortcutList {
           description: "Previous or next item in the list",
         },
         {
+          keys: "Page Up / Down",
+          description: "Ten tasks up or down",
+        },
+        {
           keys: "← / →",
           description: "Collapse or go to its parent; expand or go into it",
         },
@@ -80,7 +84,7 @@ export class ShortcutList {
       shortcuts: [
         { keys: "↑ / ↓", description: "Previous or next field" },
         { keys: "Enter", description: "Edit the field" },
-        { keys: "Esc", description: "Stop editing, then return to the list" },
+        { keys: "Esc", description: "Stop editing, then close the task" },
       ],
     },
     {
@@ -88,9 +92,10 @@ export class ShortcutList {
       shortcuts: [
         {
           keys: "Tab",
-          description: "Go to the description, then the sub-tasks",
+          description: "Go to the description, then the fields",
         },
         { keys: "Enter", description: "Add the task" },
+        { keys: "Shift Enter", description: "Add the task and open it" },
         { keys: "Ctrl Enter", description: "Add the task and start another" },
         { keys: "Alt ↑ / ↓", description: "Move a sub-task up or down" },
       ],

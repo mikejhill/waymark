@@ -4,10 +4,11 @@ import type { Task } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 
 import type { Controller } from "../../src/ui/Controller.tsx";
+import { Headings } from "../../src/ui/headings.ts";
 import type { KeyScope } from "../../src/ui/key-targets.ts";
 import { ListStops, type Stop } from "../../src/ui/list-stops.ts";
 import { MarkedTasks } from "../../src/ui/marked-tasks.ts";
-import { Pointing } from "../../src/ui/Pointing.tsx";
+import { PressedRow } from "../../src/ui/PressedRow.tsx";
 import type { RowWork } from "../../src/ui/RowWork.tsx";
 import {
   AddPlaces,
@@ -29,9 +30,7 @@ export class Screen {
   readonly said: (string | null)[] = [];
   readonly navigated: ViewRef[] = [];
   readonly editedAsText: string[] = [];
-  readonly pointing = new Pointing((id) => {
-    this.selectedId = id;
-  });
+  readonly pressed = new PressedRow();
   /** What is typed in a row. */
   work: RowWork | null = null;
   openId: string | null = null;
@@ -143,7 +142,7 @@ export class Screen {
     const { visible } = this;
     const { state } = this.ws;
     return {
-      pointing: this.pointing,
+      pressed: this.pressed,
       view: this.view,
       stops: this.stops,
       visible,
@@ -177,19 +176,10 @@ export class Screen {
     return this;
   }
 
-  /** Move the mouse onto a task's row. */
-  pointAt(title: string): this {
-    const row = this.row(title);
-    row.addEventListener(
-      "pointermove",
-      (event) => {
-        this.pointing.follow(event);
-      },
-      { once: true },
-    );
-    const move = new MouseEvent("pointermove", { clientX: 5, clientY: 5 });
-    Object.defineProperty(move, "pointerType", { value: "mouse" });
-    row.dispatchEvent(move);
+  /** Press a task's row with the mouse. */
+  press(title: string): this {
+    Headings.leave();
+    this.selectedId = this.pressed.press(this.row(title));
     return this;
   }
 

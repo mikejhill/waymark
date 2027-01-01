@@ -1,8 +1,7 @@
 /** @file The signed-in screen: sidebar, view pane, task panel, palette, and the keyboard map (P5). */
 
-import type { WorkspaceState } from "@waymark/sync";
+import type { Command, WorkspaceState } from "@waymark/sync";
 import {
-  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -28,8 +27,10 @@ import { AddedTeam } from "./added-team.ts";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { ControllerContext, type Services } from "./Controller.tsx";
 import type { DataActions } from "./DataSettings.tsx";
+import { Departures } from "./departures.ts";
 import { Drafts } from "./drafts.ts";
 import { Headings } from "./headings.ts";
+import { KeyTargets, type KeyScope } from "./key-targets.ts";
 import { useKeyboard, useShortcutActions } from "./Keyboard.tsx";
 import { BulkBar, CommandPalette, ShortcutsList } from "./LaterParts.tsx";
 import { Speaking } from "./LaterSpeaking.tsx";
@@ -41,11 +42,13 @@ import { MiddlePane } from "./MiddlePane.tsx";
 import { useOpenTask } from "./OpenTask.tsx";
 import { LostNotice, Toast } from "./Overlays.tsx";
 import type { Commands } from "./PaletteRows.tsx";
-import { usePointing } from "./Pointing.tsx";
+import { usePasteToTask } from "./PasteToTask.tsx";
+import { usePressedRow } from "./PressedRow.tsx";
 import { QuickAdd } from "./QuickAdd.tsx";
 import { useRecent } from "./RecentPlaces.tsx";
 import { ReminderAlert } from "./ReminderAlert.tsx";
 import { useReminderClock } from "./ReminderClock.tsx";
+import { RowTyping } from "./row-work.ts";
 import { RowField } from "./RowField.tsx";
 import { RowWorkContext, type RowWork } from "./RowWork.tsx";
 import { SheetDrags } from "./sheet-drags.ts";
@@ -186,51 +189,43 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const status = useSyncStatus();
   const now = useNow();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Drawn when there is time, so that a long list does not hold up the pointer.
-  const point = useCallback((taskId: string | null) => {
-    if (taskId === null) {
-      setSelectedId(null);
-      return;
+  const press = useCallback((taskId: string | null) => {
+    if (taskId !== null) {
+      Headings.leave();
     }
-    Headings.leave();
-    startTransition(() => {
-      setSelectedId(taskId);
-    });
+    setSelectedId(taskId);
   }, []);
-  const pointing = usePointing(point);
+  const pressed = usePressedRow(press);
   const [work, setWork] = useState<RowWork | null>(null);
-  const workOn = useCallback(
-    (next: RowWork | null) => {
-      // The keys go on from what is typed, not from where the pointer happens to rest.
-      pointing.clear();
-      setWork(next);
-    },
-    [pointing],
-  );
   const marks = useMarks();
   const { clear: clearMarks } = marks;
   // What was chosen in one view is not meant in the next.
   const leaveView = useCallback(() => {
-    pointing.clear();
+    pressed.forget();
+    RowTyping.leavePanel();
     setSelectedId(null);
     clearMarks();
     setWork(null);
-  }, [pointing, clearMarks]);
+  }, [pressed, clearMarks]);
   const aimAt = useCallback(
     (taskId: string | null) => {
-      pointing.clear();
       clearMarks();
       setSelectedId(taskId);
     },
-    [pointing, clearMarks],
+    [clearMarks],
   );
   const [viewRef, navigate] = useViewRef(leaveView);
   useHomeView(state);
   const { drafts, overlay, setOverlay } = useOverlay(state, user.id);
-  const opened = useOpenTask(pointing, drafts, setSelectedId);
+  const opened = useOpenTask(drafts, setSelectedId);
   const { openId, open: openDetails, setAsText } = opened;
+  // The list as it was drawn last, for what is completed in it and for what is closed beside it.
+  const scope = useRef<KeyScope | null>(null);
   const open = useCallback(
     (taskId: string | null) => {
+      if (taskId === null && scope.current !== null) {
+        new KeyTargets(scope.current).leaveDetails();
+      }
       openDetails(taskId);
       // Its sub-tasks are typed in its details from here on, and not in two places.
       setWork((current) =>
@@ -246,6 +241,22 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const toasts = useToasts();
 
   const { leaving, leave, stop } = useLeaving();
+  const leaveAndGoOn = useCallback(
+    (
+      commands: readonly Command[],
+      before: WorkspaceState,
+      after: WorkspaceState,
+    ) => {
+      leave(commands, before, after);
+      // However the highlighted task is completed, the keys go on from one near it.
+      if (scope.current !== null) {
+        new KeyTargets(scope.current).goOnFrom(
+          Departures.completedBy(commands, before, after),
+        );
+      }
+    },
+    [leave],
+  );
   const shown = useShownTasks(viewRef, state, leaving, now);
   const { view, viewKey, display, stops, visible } = shown;
   const [marked, readMarked] = useMarked(visible, marks.ids);
@@ -259,14 +270,14 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
     services,
     drafts,
     toasts,
-    leave,
+    leave: leaveAndGoOn,
     stopLeaving: stop,
     navigate,
     openTask: open,
     selectTask: setSelectedId,
     aimAt,
     toggleMark: marks.toggle,
-    workOn,
+    workOn: setWork,
     marked: readMarked,
   });
   const { notify } = toasts;
@@ -302,24 +313,30 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const closeOverlay = useCallback(() => {
     setOverlay(null);
   }, [setOverlay]);
-  const shortcuts = useShortcutActions(
-    {
-      pointing,
-      view,
-      stops,
-      visible,
-      selected: MarkedTasks.selected(selectedId, visible, openId, state),
-      marked,
-      clearMarks,
-      controller,
-      openId,
-      setAsText,
-    },
-    shell,
-  );
+  const listed: KeyScope = {
+    pressed,
+    view,
+    stops,
+    visible,
+    selected: MarkedTasks.selected(selectedId, visible, openId, state),
+    marked,
+    clearMarks,
+    controller,
+    openId,
+    setAsText,
+  };
+  useEffect(() => {
+    scope.current = listed;
+  });
+  const shortcuts = useShortcutActions(listed, shell);
   const covered = overlay !== null;
   // The focus can be gone with what was pressed in a card; the keys are still not for the list.
-  useKeyboard(shortcuts, pointing, Keys.areElsewhere(overlay, work));
+  useKeyboard(shortcuts, Keys.areElsewhere(overlay, work));
+  usePasteToTask(
+    controller,
+    MarkedTasks.atHand(listed.selected, openId, state),
+    covered,
+  );
   useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
   useEffect(
@@ -372,7 +389,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
             current={viewRef}
             now={now}
             userName={user.name}
-            // A pointer on its way there crosses tasks that are not meant.
             onAdd={() => {
               shell.addTask({});
             }}
@@ -446,8 +462,6 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
           recent={recent}
           navigate={navigate}
           openTask={(id) => {
-            // The keys act on the task just found, not on one chosen before.
-            pointing.clear();
             open(id);
             clearMarks();
           }}
