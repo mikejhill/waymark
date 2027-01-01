@@ -681,7 +681,7 @@ class Files {
   static async attached(team: Group, userId: string): Promise<string> {
     const file = await team.h.files.save(
       userId,
-      "plan ü.png",
+      "Ana's plan ü.png",
       "image/png",
       new Uint8Array([0, 200, 255]),
     );
@@ -708,7 +708,7 @@ describe("files", () => {
 
     const { items } = await api.page("/comments?taskId=t1");
     expect(items.at(-1)?.["attachments"]).toStrictEqual([
-      { id, name: "plan ü.png", type: "image/png", size: 3 },
+      { id, name: "Ana's plan ü.png", type: "image/png", size: 3 },
     ]);
     const response = await api.send("GET", `/files/${id}`);
 
@@ -718,7 +718,8 @@ describe("files", () => {
     );
     expect(Object.fromEntries(response.headers)).toMatchObject({
       "content-type": "application/octet-stream",
-      "content-disposition": "attachment; filename*=UTF-8''plan%20%C3%BC.png",
+      "content-disposition":
+        "attachment; filename*=UTF-8''Ana%27s%20plan%20%C3%BC.png",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
     });

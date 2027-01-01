@@ -3,6 +3,7 @@
 import { Lookup } from "@waymark/sync";
 
 import type { FileService } from "../files/index.ts";
+import { Disposition } from "../shared/disposition.ts";
 import { HttpError } from "../shared/errors.ts";
 import type { WorkspaceService } from "../workspace/index.ts";
 
@@ -23,7 +24,7 @@ export class FileAnswer {
   headers(): Record<string, string> {
     return {
       "content-type": FileAnswer.mediaType,
-      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(this.#name)}`,
+      "content-disposition": Disposition.of("attachment", this.#name),
       "content-security-policy": "default-src 'none'; sandbox",
     };
   }
