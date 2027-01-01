@@ -485,6 +485,9 @@ describe("completions from before", () => {
       value: { ...base, id: "timeZone", value: "America/New_York" },
     });
     expect(record(group, "ana", sent).recorded).toBe(0);
+    // The instant was on that day here, but was counted on the next one.
+    const dayBefore = [{ on: "2026-11-01" }];
+    expect(record(group, "ana", dayBefore).recorded).toBe(1);
   });
 
   it("go on from a page whose last entry is gone since", () => {

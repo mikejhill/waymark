@@ -571,10 +571,11 @@ describe("SyncEngine", () => {
   it("plans no sync once a listener has stopped it", async () => {
     const { engine, server, timers } = Engines.setup();
     await engine.start();
-    engine.subscribe(() => {
+    const unsubscribeFirst = engine.subscribe(() => {
       engine.stop();
     });
     engine.dispatch(Engines.add(engine, "Last words"), null);
+    unsubscribeFirst();
     expect(timers.delays()).toStrictEqual([]);
     server.offline = true;
     const unsubscribe = engine.subscribe(() => {
