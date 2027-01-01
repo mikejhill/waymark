@@ -367,6 +367,7 @@
           },
           "authorName": {
             "nullable": true,
+            "description": "Null in a project that is not shared, where it is you",
             "type": "string"
           },
           "body": {
@@ -513,7 +514,7 @@
             "name": "query",
             "in": "query",
             "required": false,
-            "description": "A query as in the app, such as `(today | overdue) & #Home & !@errand`. Combine with `&`, `|`, `!`, and brackets. Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday`, `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`; `next 7 days` is today and the 6 days after it, and what is overdue. Places: `#Project`, `##Project` with the projects inside it, `/Section`. Labels: `@label`, `no labels`. Names may hold `*` for any text. Priority: `p1` is the most urgent, to `p4` for none. People: `+Name`, `+me`, `unassigned`. Text: `search: word` looks in titles, descriptions, and comments, not in the names of projects or sections. Others: `subtask`, `focus`",
+            "description": "A query as in the app, such as `(today | overdue) & #Home & !@errand`. Combine with `&`, `|`, `!`, and brackets. Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday` (both leave out the day itself), `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`; `next 7 days` is today and the 6 days after it, and what is overdue. Places: `#Project`, `##Project` with the projects inside it, `/Section`. Labels: `@label`, `no labels`. Names may hold `*` for any text. Priority: `p1` is the most urgent, to `p4` for none. People: `+Name`, `+me`, `unassigned`. Text: `search: word` looks in titles, descriptions, and comments, not in the names of projects or sections. Others: `subtask`, `focus`",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -1071,7 +1072,7 @@
     "/projects": {
       "get": {
         "operationId": "listProjects",
-        "summary": "List projects, oldest first",
+        "summary": "List projects, oldest first, each with its number of open tasks (sub-tasks not counted)",
         "tags": [
           "projects"
         ],

@@ -172,7 +172,8 @@ export class Operations {
       method: "get",
       path: "/projects",
       name: "listProjects",
-      summary: "List projects, oldest first",
+      summary:
+        "List projects, oldest first, each with its number of open tasks (sub-tasks not counted)",
       ...Taking.with(ApiSchemas.pageFilter, ({ api, userId }, filter) =>
         api.projects.list(userId, filter),
       ),

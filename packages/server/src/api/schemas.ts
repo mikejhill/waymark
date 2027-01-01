@@ -103,7 +103,9 @@ export class ApiSchemas {
     taskId: ApiSchemas.#id.nullable(),
     projectId: ApiSchemas.#id.nullable(),
     authorId: ApiSchemas.#id.nullable(),
-    authorName: z.string().nullable(),
+    authorName: z.string().nullable().meta({
+      description: "Null in a project that is not shared, where it is you",
+    }),
     body: z.string(),
     attachments: z.array(
       z.object({
@@ -263,7 +265,7 @@ export class ApiSchemas {
   static readonly #queryGuide = [
     "A query as in the app, such as `(today | overdue) & #Home & !@errand`.",
     "Combine with `&`, `|`, `!`, and brackets.",
-    "Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday`, `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`;",
+    "Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday` (both leave out the day itself), `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`;",
     "`next 7 days` is today and the 6 days after it, and what is overdue.",
     "Places: `#Project`, `##Project` with the projects inside it, `/Section`.",
     "Labels: `@label`, `no labels`. Names may hold `*` for any text.",
