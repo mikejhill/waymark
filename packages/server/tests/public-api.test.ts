@@ -95,7 +95,7 @@ class Programs {
     const response = await h.send(
       "POST",
       "/api/tokens",
-      { name: "Script", access },
+      { name: access === "read" ? "Reader" : "Script", access },
       cookie,
     );
     return (await Harness.json<{ secret: string }>(response)).secret;
@@ -144,6 +144,15 @@ describe("tokens", () => {
     const id = h.store.tokens.of(h.store.users.all()[0]?.id ?? "")[0]?.id;
     await h.send("POST", "/api/tokens/revoke", { id }, cookie);
     expect((await api.send("GET", "/user")).status).toBe(401);
+  });
+
+  it("cannot have the name of another one", async () => {
+    const { h, cookie } = await Programs.connected();
+    const make = async (name: string): Promise<number> =>
+      (await h.send("POST", "/api/tokens", { name, access: "read" }, cookie))
+        .status;
+    await expect(make(" Script ")).resolves.toBe(409);
+    await expect(make("Other")).resolves.toBe(200);
   });
 
   it("get a name of their own when none is given", async () => {
@@ -696,7 +705,7 @@ class Files {
   /** A client with a token that may only read. */
   static reader(team: Group, userId: string): Client {
     const tokens = new TokenService(team.h.store, team.h.clock);
-    return new Client(team.h, tokens.create(userId, "Reader", "read"));
+    return new Client(team.h, tokens.create(userId, "Reader", "read").secret);
   }
 }
 

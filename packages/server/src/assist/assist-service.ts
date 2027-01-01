@@ -82,6 +82,14 @@ export class AssistService {
       );
     }
     const { key, ...change } = read.data;
+    if (key !== undefined && change.address === undefined) {
+      // Otherwise it would go to what another device saved since, which whoever typed it never saw.
+      throw new HttpError(
+        400,
+        "badRequest",
+        "Say which address the key is for. Reload Waymark and try again.",
+      );
+    }
     const record = this.#store.assists.get(asker.id);
     const before = AssistChoices.read(record?.choices);
     const choices = AssistChoices.changed(before, change);
@@ -149,6 +157,15 @@ export class AssistService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Try the provider and the embeddings model with a word of no meaning. No task is sent.
+   * @throws HttpError with what is wrong when it does not work.
+   */
+  async test(userId: string): Promise<void> {
+    const { provider, choices } = this.#saved(userId);
+    await this.#models.embed(provider, choices.meaningModel, ["test"]);
   }
 
   /** The ids of the open tasks that mean something like a text, the closest first. */
@@ -255,15 +272,32 @@ export class AssistService {
     readonly provider: Provider;
     readonly choices: Choices;
   } {
-    const record = this.#store.assists.get(userId);
-    const choices = AssistChoices.read(record?.choices);
-    if (record === null || !choices[use]) {
-      throw new HttpError(
-        409,
-        "conflict",
-        "Turn this on in Settings, under Integrations",
-      );
+    const saved = this.#saved(userId);
+    if (!saved.choices[use]) {
+      throw AssistService.#off();
     }
+    return saved;
+  }
+
+  /** What to say when something is not set up. */
+  static #off(): HttpError {
+    return new HttpError(
+      409,
+      "conflict",
+      "Turn this on in Settings, under Integrations",
+    );
+  }
+
+  /** The provider and choices of an account, whatever it uses them for. */
+  #saved(userId: string): {
+    readonly provider: Provider;
+    readonly choices: Choices;
+  } {
+    const record = this.#store.assists.get(userId);
+    if (record === null) {
+      throw AssistService.#off();
+    }
+    const choices = AssistChoices.read(record.choices);
     const key = this.#secrets.open(record.sealedKey, userId);
     if (key === null) {
       throw new HttpError(

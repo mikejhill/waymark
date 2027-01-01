@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -409,10 +410,19 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
       event.currentTarget.blur();
     }
   };
-  const isOpen = LineLook.isDescribable(
-    props.describable,
-    `${text}${description}${line.subTasks.join("")}${attaching.files.map(({ id }) => id).join("")}`,
-  );
+  const isOpen =
+    divided ||
+    LineLook.isDescribable(
+      props.describable,
+      `${text}${description}${line.subTasks.join("")}${attaching.files.map(({ id }) => id).join("")}`,
+    );
+  const paste = (event: ClipboardEvent): void => {
+    const files = FilePastes.filesIn(event.clipboardData, event.target);
+    if (props.adds === true && files.length > 0) {
+      event.preventDefault();
+      attaching.attach(files);
+    }
+  };
   const addName = LineLook.addNameOf(props, isOpen, text);
 
   return (
@@ -427,11 +437,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         }}
         ref={form}
         onPaste={(event) => {
-          const files = FilePastes.filesIn(event.clipboardData);
-          if (props.adds === true && files.length > 0) {
-            event.preventDefault();
-            attaching.attach(files);
-          }
+          paste(event);
         }}
       >
         <div className="capture-field" ref={root}>
@@ -556,6 +562,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
           draft={draft}
           onKeepAsText={keepAsText}
           onDivide={divide}
+          onPaste={paste}
         />
       )}
     </>
@@ -630,6 +637,8 @@ function Fields(
     readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
     /** Open the line for the first sub-task; undefined where there are none. */
     readonly onDivide: (() => void) | undefined;
+    /** Take files that are pasted while one of the fields has the focus. */
+    readonly onPaste: (event: ClipboardEvent) => void;
   },
 ): ReactElement | null {
   const controller = useController();
@@ -671,6 +680,7 @@ function Fields(
         line.write(LineParts.without(line, tokens));
       }}
       onAttach={line.attaching.attach}
+      onPaste={props.onPaste}
       {...(onDivide !== undefined && line.subTasks.length === 0
         ? { onDivide }
         : {})}

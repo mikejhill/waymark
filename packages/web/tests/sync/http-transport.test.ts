@@ -350,6 +350,12 @@ const CASES: readonly Case[] = [
     body: {},
   },
   {
+    name: "assist test",
+    call: async ({ assist }) => assist.test(),
+    sends: "POST /api/assist/test",
+    body: {},
+  },
+  {
     name: "assist find",
     call: async ({ assist }) => assist.find("food"),
     sends: "POST /api/assist/find",
@@ -591,6 +597,30 @@ describe("HttpTransport", () => {
   it("is offline when nothing answers", async () => {
     vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("failed")));
     await expect(transport.data.backups()).rejects.toThrow(OfflineError);
+  });
+
+  it("is offline when the connection ends in the middle of an answer", async () => {
+    const cut = new ReadableStream({
+      start: (controller) => {
+        controller.error(new TypeError("network error"));
+      },
+    });
+    vi.stubGlobal("fetch", async () => Promise.resolve(new Response(cut)));
+    await expect(transport.data.backups()).rejects.toThrow(OfflineError);
+  });
+
+  it("gives up on an answer that never comes", async () => {
+    const limit = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(AbortSignal.abort());
+    vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+      return Promise.resolve(Response.json({}));
+    });
+    await expect(
+      transport.sync.changes({ rev: 1, epoch: undefined }),
+    ).rejects.toThrow(OfflineError);
+    limit.mockRestore();
   });
 
   it.each([

@@ -1,6 +1,9 @@
-/** @file Stand-ins for the bar for selected tasks, the review of late ones, and menus, whose files hold pickers that need the other later file themselves, and for the phone app's small window. */
+/** @file Stand-ins for the bar for selected tasks, the review of late ones, reminders, and menus, whose files hold pickers that need the other later file themselves, and for the phone app's small window. */
 
 /* eslint-disable no-restricted-syntax -- a component that is loaded later is a value React gives, which can only be a constant */
+
+import type { Notification } from "@waymark/core";
+import type { ReactElement } from "react";
 
 import { Later } from "./Later.tsx";
 
@@ -29,6 +32,21 @@ export const OpenMenu = Later.part(
 export const QuickAddScreen = Later.part(
   async () => (await import("./QuickAddScreen.tsx")).QuickAddScreen,
   Later.layout,
+);
+
+/** A reminder without its buttons, so that it is told even if their file cannot be had. */
+function PlainReminder(props: { readonly latest: Notification }): ReactElement {
+  return (
+    <div className="reminder-alert" role="alert">
+      <a href="#/notifications">{props.latest.title}</a>
+    </div>
+  );
+}
+
+export const ReminderCard = Later.part(
+  async () => (await import("./ReminderCard.tsx")).ReminderCard,
+  { waiting: PlainReminder, missing: PlainReminder },
+  true,
 );
 
 export const ShortcutsList = Later.part(

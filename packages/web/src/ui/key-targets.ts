@@ -9,6 +9,7 @@ import { GoingOn } from "./going-on.ts";
 import { Headings } from "./headings.ts";
 import type { Stop } from "./list-stops.ts";
 import type { PressedRow } from "./PressedRow.tsx";
+import { RowTyping } from "./row-work.ts";
 
 /** What the keys have to do with: the list as it is, what is selected in it, and what is open. */
 export interface KeyScope {
@@ -119,10 +120,10 @@ export class KeyTargets {
 
   /** Once tasks leave the list, go on from the one closest to them. */
   goOnAfter(gone: readonly Task[]): void {
-    const { stops, visible, selected, controller } = this.#scope;
+    const { stops, visible, controller } = this.#scope;
     const ids = new Set(gone.map(({ id }) => id));
     if (!visible.some(({ id }) => ids.has(id))) {
-      controller.selectTask(this.#nextInDetails(ids) ?? selected?.id ?? null);
+      this.#goOnInDetails(ids);
       return;
     }
     const next = GoingOn.after(stops, ids);
@@ -134,6 +135,19 @@ export class KeyTargets {
         ?.scrollIntoView({ block: "nearest" });
     }
     controller.selectTask(next?.id ?? null);
+  }
+
+  /** Go on from sub-tasks that only the details show. */
+  #goOnInDetails(gone: ReadonlySet<string>): void {
+    const { selected, controller } = this.#scope;
+    const nextId = this.#nextInDetails(gone);
+    const isHere = gone.has(this.#inDetails()?.id ?? "");
+    controller.selectTask(nextId ?? selected?.id ?? null);
+    if (isHere && nextId !== null) {
+      // The next key is for what is highlighted, and not for the checkbox that was pressed.
+      Headings.leaveList();
+      RowTyping.focusInPanel(nextId);
+    }
   }
 
   /** The id of what to go on from after sub-tasks that only the details show: another one, or else their task. */

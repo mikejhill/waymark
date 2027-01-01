@@ -32,6 +32,31 @@ class Going {
 }
 
 describe("GoingOn", () => {
+  it("stays in the section where a list has no headings, and passes over what is done", () => {
+    const screen = Screen.inbox(
+      ["Hull /Jibs", "Mast /Jibs", "Rope /Jibs", "Loose"],
+      ["Jibs"],
+    );
+    const { ws } = screen;
+    const rope = ws.task("Rope");
+    const stops = screen.stops
+      .filter(({ kind }) => kind === "task")
+      .map((stop) =>
+        stop.kind === "task" && stop.task.id === rope.id
+          ? { ...stop, task: { ...rope, completedAt: rope.createdAt } }
+          : stop,
+      )
+      // Sorted by name, say, with the loose one right after.
+      .toSorted(
+        (a, b) =>
+          Number(a.kind === "task" && a.task.title === "Loose") -
+          Number(b.kind === "task" && b.task.title === "Loose"),
+      );
+    expect(GoingOn.after(stops, new Set([ws.task("Mast").id]))?.title).toBe(
+      "Hull",
+    );
+  });
+
   it.each([
     [["Pack"], "Book"],
     [["Book"], "Pack"],

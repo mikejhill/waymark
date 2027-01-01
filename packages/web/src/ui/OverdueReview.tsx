@@ -238,16 +238,10 @@ export function OverdueReview(
       className="review"
       aria-label="Overdue, One by One"
       onKeyDownCapture={() => {
-        // The key is for this task, whatever the pointer has passed since.
+        // The key is for this task, whatever was pressed in the list since.
         flushSync(() => {
           controller.aimAt(id);
         });
-      }}
-      onPointerEnter={() => {
-        // The rows passed on the way here are not meant.
-        if (!controller.marking()) {
-          controller.aimAt(id);
-        }
       }}
     >
       <div className="review-head">

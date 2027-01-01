@@ -22,8 +22,10 @@ import {
 } from "../sync/index.ts";
 import { AccountServices } from "./account-services.ts";
 import { QuickAddScreen } from "./LaterParts.tsx";
+import { useLookedAt } from "./LookedAt.tsx";
 import { SessionEnd } from "./session-end.ts";
 import { ToHomeAssistant } from "./ToHomeAssistant.tsx";
+import { ViewerCover } from "./viewer-cover.ts";
 import { WorkspaceScreen } from "./WorkspaceScreen.tsx";
 import { EngineContext, useSyncStatus } from "./WorkspaceStore.tsx";
 
@@ -38,11 +40,17 @@ const PATIENCE_MS = 10_000;
 class Patience {
   /** As many as take a few seconds, such as a network needs to come back after sleep. */
   static readonly #tries = 2;
+  /** As many as take a minute, such as a server needs to start again, in a window that is only in sight. */
+  static readonly #triesBeside = 6;
 
-  /** No limit while nobody looks at the page, and none at all once the device says it has no network. */
+  /** No limit while nobody looks at the page; none at all for who works in it while the device has no network. */
   static readonly now = (): number => {
-    if (document.hidden) {
+    // A frame that the page around it does not show has no width.
+    if (document.hidden || window.innerWidth === 0) {
       return Number.POSITIVE_INFINITY;
+    }
+    if (!document.hasFocus()) {
+      return Patience.#triesBeside;
     }
     return navigator.onLine ? Patience.#tries : 0;
   };
@@ -56,23 +64,20 @@ function useRunning(engine: SyncEngine): void {
       void engine.sync();
     };
     const handle = setInterval(refresh, REFRESH_MS);
-    // Not only the focus: a window in sight of another one that has it is looked at too.
-    const look = (): void => {
-      if (!document.hidden) {
-        refresh();
-      }
+    const resume = (): void => {
+      void engine.resume();
     };
-    document.addEventListener("visibilitychange", look);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
+    window.addEventListener("online", resume);
     return () => {
       clearInterval(handle);
-      document.removeEventListener("visibilitychange", look);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
+      window.removeEventListener("online", resume);
       engine.stop();
     };
   }, [engine]);
+  // Not only the focus: a window in sight of another one that has it is looked at too.
+  useLookedAt(() => {
+    void engine.resume();
+  });
 }
 
 /** Runs one engine for the signed-in user. */
@@ -166,15 +171,20 @@ export function SignedIn(props: {
   const inDoubt = useRef(false);
   useLayoutEffect(() => {
     inDoubt.current = isInDoubt;
+    // An open file is over the page and not in it, so it is hidden by itself.
+    document.documentElement.toggleAttribute("data-in-doubt", isInDoubt);
+    ViewerCover.hide(isInDoubt);
   }, [isInDoubt]);
   useLayoutEffect(() => {
-    const holdBack = (event: KeyboardEvent): void => {
+    const holdBack = (event: Event): void => {
       if (inDoubt.current) {
         event.stopImmediatePropagation();
       }
     };
     window.addEventListener("keydown", holdBack, true);
+    window.addEventListener("paste", holdBack, true);
     return () => {
+      window.removeEventListener("paste", holdBack, true);
       window.removeEventListener("keydown", holdBack, true);
     };
   }, []);

@@ -12,6 +12,7 @@ import { HttpError } from "../src/shared/errors.ts";
 import { Harness } from "./harness.ts";
 
 const KEY = "sk-test-0123456789abcdef";
+const OPENAI = "https://api.openai.com/v1";
 
 /** A signed-in owner, and what they do with their key. */
 class Desk {
@@ -28,7 +29,7 @@ class Desk {
     const h = Harness.open();
     const desk = new Desk(h, await h.signIn());
     if (change !== null) {
-      await desk.change({ key: KEY, ...change });
+      await desk.change({ key: KEY, address: OPENAI, ...change });
     }
     return desk;
   }
@@ -62,7 +63,7 @@ class Desk {
     const token = await this.h.send(
       "POST",
       "/api/tokens",
-      { name: "Script", access: "write" },
+      { access: "write" },
       this.cookie,
     );
     const { secret } = await Harness.json<{ secret: string }>(token);
@@ -146,6 +147,29 @@ describe("the settings", () => {
       keyEnd: "",
     });
     expect((await desk.change({ address: "file:///etc" })).status).toBe(400);
+  });
+
+  it("refuse a key that does not say which address it is for", async () => {
+    // As a page sends it that was opened before another device chose another provider.
+    const desk = await Desk.open({ address: "http://127.0.0.1:9/v1" });
+    expect((await desk.change({ key: "sk-openai" })).status).toBe(400);
+    await expect(desk.settings()).resolves.toMatchObject({
+      address: "http://127.0.0.1:9/v1",
+      keyEnd: "cdef",
+    });
+    await desk.change({ key: "sk-openai", address: OPENAI });
+    await expect(desk.settings()).resolves.toMatchObject({ address: OPENAI });
+  });
+
+  it("can be tested without sending a task, also while the search is off", async () => {
+    const desk = await Desk.open();
+    await desk.add("Something private");
+    const test = async (): Promise<Response> =>
+      desk.h.send("POST", "/api/assist/test", {}, desk.cookie);
+    expect((await test()).status).toBe(200);
+    expect(desk.h.models.asked).toMatchObject([{ text: "test", key: KEY }]);
+    await desk.h.send("POST", "/api/assist/remove", {}, desk.cookie);
+    expect((await test()).status).toBe(409);
   });
 });
 

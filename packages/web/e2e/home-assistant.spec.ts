@@ -436,3 +436,42 @@ test("UX-149 a token made in Home Assistant opens Waymark's API at a port of its
   expect(pretending.status()).toBe(404);
   expect((await request.get(`${api}/api/v1/user`)).status()).toBe(401);
 });
+
+test("UX-191 a frame that is not shown does not say it is offline", async ({
+  page,
+  context,
+}) => {
+  await Home.be(context, "mika");
+  const frame = await Home.open(page);
+  const show = async (display: string): Promise<void> => {
+    await page.locator("iframe").evaluate((element, to) => {
+      element.style.setProperty("display", to);
+    }, display);
+  };
+  const miss = async (): Promise<void> => {
+    const missed = page.waitForEvent("requestfailed");
+    await frame.locator("body").evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await missed;
+  };
+  await show("none");
+  await page.route("**/api/sync/**", async (route) => route.abort());
+  await miss();
+  // It tries again by itself, after longer and longer.
+  for (let tries = 0; tries < 3; tries += 1) {
+    await page.waitForEvent("requestfailed");
+  }
+  await page.unroute("**/api/sync/**");
+  await show("block");
+  await expect(frame.getByText("Offline", { exact: true })).toHaveCount(0);
+
+  // Shown, and without an answer for some seconds, it says so.
+  await page.route("**/api/sync/**", async (route) => route.abort());
+  await frame.locator("main").click({ position: { x: 5, y: 5 } });
+  await miss();
+  await expect(frame.getByText("Offline", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.unroute("**/api/sync/**");
+});

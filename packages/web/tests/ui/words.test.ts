@@ -69,6 +69,11 @@ describe("ConnectionText", () => {
     [{ state: "signedOut", message: "Bye" }, "Signed Out", "Bye"],
     [{ state: "error" }, "Sync Error", "The server refused what was sent."],
     [{ state: "error", message: "No" }, "Sync Error", "No"],
+    [
+      { state: "error", message: "No", kept: "no", queued: 1 },
+      "Sync Error",
+      "This browser did not save your changes. Keep this page open until you are back. No",
+    ],
   ] as const)("says %o as %s: %s", (status, title, text) => {
     expect(ConnectionText.troubleOf({ ...SYNCED, ...status })).toStrictEqual([
       title,

@@ -274,7 +274,8 @@ export function TokenSettings(): ReactElement {
   const revoke = async ({ id, name }: ApiToken): Promise<void> => {
     const worked = await run(async () => tokens.revoke(id));
     if (worked) {
-      setMade(null);
+      // The secret of another one is shown only now, so it stays.
+      setMade((current) => (current?.id === id ? null : current));
       notify(`Revoked ${name}`);
     }
   };

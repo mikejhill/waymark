@@ -114,6 +114,25 @@
     position: static;
   }
 
+  /* One dark part of the screen with the bar, as the menu is. */
+  .tab-bar > .menu > .menu-card {
+    background: var(--side);
+  }
+
+  /* All fields of a new task on one row; what can be typed is explained under Help in the menu. */
+  .add-line .picks {
+    gap: 3px;
+    padding-inline-start: 0;
+  }
+
+  .picks .pick.set .menu-label {
+    max-width: 96px;
+  }
+
+  .add-line .picks-end {
+    display: none;
+  }
+
   .tab-bar .menu-card nav {
     margin-block: 0 var(--space-3);
   }
@@ -235,7 +254,7 @@
   }
 
   .overdue-tools button.small {
-    padding-inline: var(--space-2);
+    padding-inline: 5px;
     font-size: var(--type-detail);
     white-space: nowrap;
   }
@@ -319,9 +338,14 @@
     background: rgb(0 0 0 / 45%);
   }
 
+  /* The bar under it is not dimmed, as it still works. */
   .overlay:has(> .quick-add) {
     align-items: flex-end;
     padding: 0 0 var(--tabs);
+  }
+
+  .shell:not(:has(.panel)) ~ .overlay:has(> .quick-add) {
+    background-clip: content-box;
   }
 
   .quick-add {
@@ -422,6 +446,11 @@
   .left-behind {
     bottom: calc(var(--tabs) + var(--space-2));
     inset-inline: var(--space-3);
+  }
+
+  /* With the keyboard up there is room for one of them: the line that is typed in. */
+  .shell:has(.add-line:focus-within) ~ .left-behind {
+    display: none;
   }
 
   .left-behind ~ .toast {

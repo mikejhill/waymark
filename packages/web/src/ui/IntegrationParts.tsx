@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useId,
   useState,
   type ReactElement,
@@ -12,6 +13,7 @@ import {
 import { CanceledError } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { Icon } from "./Icons.tsx";
+import { useLookedAt } from "./LookedAt.tsx";
 
 /** A list kept on the server. */
 export interface ServerList<T> {
@@ -29,11 +31,29 @@ export function useServerList<T>(
 ): ServerList<T> {
   const [items, setItems] = useState<readonly T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    read().then(setItems, (error_: unknown) => {
-      setError(CanceledError.textOf(error_));
-    });
+  const asked = useRef(0);
+  const shown = useRef(0);
+  /** Read it, and show it unless a newer answer is there, as an older one may come later. */
+  const refresh = useCallback(async (): Promise<void> => {
+    asked.current += 1;
+    const turn = asked.current;
+    const found = await read();
+    if (turn > shown.current) {
+      shown.current = turn;
+      setItems(found);
+    }
   }, [read]);
+  useEffect(() => {
+    refresh().catch((error_: unknown) => {
+      if (shown.current === 0) {
+        setError(CanceledError.textOf(error_));
+      }
+    });
+  }, [refresh]);
+  useLookedAt(() => {
+    // Another device or a script may have changed it. What is here stays when that cannot be asked.
+    refresh().catch(() => undefined);
+  });
   const run = useCallback(
     async (work: () => Promise<void>): Promise<boolean> => {
       let worked = true;
@@ -45,11 +65,13 @@ export function useServerList<T>(
         problem = CanceledError.textOf(error_);
       }
       setError(problem);
+      // What was asked before this does not know of it.
+      shown.current = asked.current;
       // Even after a failure: a failed test, say, may have changed something.
-      await read().then(setItems, () => undefined);
+      await refresh().catch(() => undefined);
       return worked;
     },
-    [read],
+    [refresh],
   );
   return { items, error, run };
 }
@@ -80,12 +102,40 @@ export function IntegrationSection(props: {
   );
 }
 
+/** Copies where the browser has no clipboard for pages, as over HTTP in a home network. */
+class OlderCopying {
+  /** Copy a text through a field that is there for a moment; whether that worked. */
+  static copy(text: string): boolean {
+    const before = document.activeElement;
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.className = "visually-hidden";
+    document.body.append(field);
+    field.select();
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else copies without HTTPS
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      if (before instanceof HTMLElement) {
+        before.focus({ preventScroll: true });
+      }
+    }
+  }
+}
+
 /** What puts a text on the clipboard, and says whether that worked. */
 function useCopy(): (text: string, what: string) => void {
   const { notify } = useController();
   return (text, what) => {
     const refused = (): void => {
-      notify(`The browser did not allow copying. Select the ${what} instead.`);
+      notify(
+        OlderCopying.copy(text)
+          ? `Copied the ${what}`
+          : `The browser did not allow copying. Select the ${what} instead.`,
+      );
     };
     // Browsers offer the clipboard only over HTTPS or on localhost.
     if (!("clipboard" in navigator)) {

@@ -1,7 +1,9 @@
 /** @file The part of the Integrations screen for speaking tasks and searching by meaning, with one's own API key. */
 
 import {
+  useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type SubmitEvent,
@@ -14,6 +16,7 @@ import type {
 import { CanceledError, useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
 import { EndButton, IntegrationSection } from "./IntegrationParts.tsx";
+import { useLookedAt } from "./LookedAt.tsx";
 
 /** The fields for another provider or model, and what each is called. */
 const DETAILS = [
@@ -49,6 +52,14 @@ function KeyField(props: {
 
 /** Reads the forms. */
 class Forms {
+  /** Whether something in a part of the page was typed and not saved yet. */
+  static isTyping(part: HTMLElement | null): boolean {
+    return [...(part?.querySelectorAll("input") ?? [])].some(
+      ({ type, value, defaultValue }) =>
+        type !== "checkbox" && value !== defaultValue,
+    );
+  }
+
   /** What a field of a form says. */
   static text(form: HTMLFormElement, name: string): string {
     const value = new FormData(form).get(name);
@@ -91,11 +102,19 @@ function KeySteps(): ReactElement {
 }
 
 /** Give a key for the first time, which also turns the search on. */
-function NewKey(props: { readonly onChange: Change }): ReactElement {
+function NewKey(props: {
+  readonly settings: Settings;
+  readonly onChange: Change;
+}): ReactElement {
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const key = Forms.text(event.currentTarget, "key");
-    void props.onChange({ key, meaning: true }, "Semantic search is on");
+    // With the address on the screen, so that the key never goes to another one.
+    const { address } = props.settings;
+    void props.onChange(
+      { key, address, meaning: true },
+      "Semantic search is on",
+    );
   };
   return (
     <>
@@ -127,13 +146,14 @@ function Details(props: {
     const form = event.currentTarget;
     const key = Forms.text(form, "key");
     const change = Object.fromEntries(
-      DETAILS.map(([name]) => [name, Forms.text(form, name)] as const).filter(
-        ([name, value]) => user.owner || name !== "address" || value !== "",
-      ),
+      DETAILS.map(([name]) => [name, Forms.text(form, name)] as const),
     );
+    // Who cannot choose the address still says which one the key is for.
+    const address = user.owner ? change["address"] : settings.address;
     void onChange(
       {
         ...change,
+        ...(address === undefined ? {} : { address }),
         ...(key === "" ? {} : { key }),
         ...(isNew ? { meaning: true } : {}),
       },
@@ -156,12 +176,19 @@ function Details(props: {
             A provider fits if its documentation calls its embeddings API
             compatible with OpenAI: it then answers at its address followed by
             /embeddings. Enter that address, the name of one of its embeddings
-            models, and its key, then press Test.
+            models, and its key. Press Save, and then Test.
           </p>
           <p className="hint">
-            For example, Ollama on the computer that runs Waymark is free and
-            keeps your tasks at home: the address is http://localhost:11434/v1,
-            the model embeddinggemma, and the key any text.
+            For example, Ollama is free and keeps your tasks at home. Run ollama
+            pull embeddinggemma on a computer of yours. The address is http://
+            followed by the name or IP address of that computer and :11434/v1,
+            the model is embeddinggemma, and the key is any text.
+          </p>
+          <p className="hint">
+            The address is opened by Waymark’s server, not by this browser. In
+            Docker or Home Assistant, localhost is Waymark itself, so use the
+            computer’s IP address, and have Ollama listen on it with
+            OLLAMA_HOST=0.0.0.0.
           </p>
         </>
       ) : null}
@@ -169,7 +196,7 @@ function Details(props: {
         className="start-form"
         aria-label="Provider and Models"
         // What is saved is what the fields start from.
-        key={JSON.stringify(settings)}
+        key={JSON.stringify(DETAILS.map(([name]) => settings[name]))}
         onSubmit={submit}
       >
         {DETAILS.filter(([name]) => user.owner || name !== "address").map(
@@ -206,16 +233,45 @@ export function AssistSettings(): ReactElement | null {
   const fail = (problem: unknown): void => {
     setError(CanceledError.textOf(problem));
   };
-  useEffect(() => {
-    assist.settings().then(setSettings, fail);
+  const root = useRef<HTMLDivElement>(null);
+  const asked = useRef(0);
+  const shown = useRef(0);
+  /** Ask for the settings. What is typed stays, with the address it is for, and so does what is newer. */
+  const refresh = useCallback(async (): Promise<void> => {
+    asked.current += 1;
+    const turn = asked.current;
+    const now = await assist.settings("fresh");
+    if (turn > shown.current && !Forms.isTyping(root.current)) {
+      shown.current = turn;
+      setSettings(now);
+    }
   }, [assist]);
+  useEffect(() => {
+    refresh().catch((error_: unknown) => {
+      if (shown.current === 0) {
+        fail(error_);
+      }
+    });
+  }, [refresh]);
+  useLookedAt(() => {
+    // What is here already is still shown when the server cannot be asked.
+    refresh().catch(() => undefined);
+  });
   const run = async (
     work: () => Promise<void>,
     done: string,
+    isChange = true,
   ): Promise<boolean> => {
+    if (isChange) {
+      // What was asked before a change does not know of it.
+      shown.current = asked.current;
+    }
     try {
       await confirmed(work);
-      setSettings(await assist.settings());
+      if (isChange) {
+        shown.current = asked.current;
+        setSettings(await assist.settings());
+      }
       setError(null);
       notify(done);
       return true;
@@ -227,10 +283,11 @@ export function AssistSettings(): ReactElement | null {
   const change: Change = async (what, done) =>
     run(async () => assist.change(what), done);
   const test = (): void => {
-    void run(async () => {
-      // Any search does: it goes all the way to the provider and back.
-      await assist.find("test");
-    }, "It works: the provider answered");
+    void run(
+      async () => assist.test(),
+      "It works: the provider answered",
+      false,
+    );
   };
   const toggle = (name: "voice" | "meaning", label: string): ReactElement => (
     <label className="toggle">
@@ -264,9 +321,9 @@ export function AssistSettings(): ReactElement | null {
         bills you for it.
       </p>
       {settings === null ? null : (
-        <>
+        <div ref={root}>
           {settings.keyEnd === null ? (
-            <NewKey onChange={change} />
+            <NewKey settings={settings} onChange={change} />
           ) : (
             <>
               <p className="saved-key">
@@ -275,11 +332,9 @@ export function AssistSettings(): ReactElement | null {
                     ? "Your key is saved."
                     : `Your key ends in ${settings.keyEnd}.`}
                 </span>
-                {settings.meaning ? (
-                  <button type="button" className="small" onClick={test}>
-                    Test
-                  </button>
-                ) : null}
+                <button type="button" className="small" onClick={test}>
+                  Test
+                </button>
                 <EndButton
                   verb="Remove"
                   name="Key"
@@ -297,7 +352,7 @@ export function AssistSettings(): ReactElement | null {
             </>
           )}
           <Details settings={settings} onChange={change} />
-        </>
+        </div>
       )}
       {form}
     </IntegrationSection>

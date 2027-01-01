@@ -5,6 +5,7 @@ import type { Command } from "@waymark/sync";
 
 import { CommentActions } from "../workspace/index.ts";
 import type { Controller, RunOptions } from "./Controller.tsx";
+import { PanelKeys } from "./panel-keys.ts";
 
 /** What was said about a new task besides what it is. */
 interface Extra {
@@ -47,6 +48,10 @@ export class AddedTasks {
     );
     if (isAdded && open && id !== null) {
       controller.openTask(id);
+      // The keys go on in its details, and not in the line that it was typed in.
+      setTimeout(() => {
+        PanelKeys.enter();
+      });
     }
     return isAdded;
   }

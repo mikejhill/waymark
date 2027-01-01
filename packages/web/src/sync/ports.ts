@@ -84,6 +84,7 @@ export type TokenAccess = "read" | "write";
 
 /** A token just made: the only time its secret is known. */
 export interface NewToken {
+  readonly id: string;
   readonly secret: string;
   /** The fingerprint of the certificate Waymark made for itself, or null when it made none. */
   readonly fingerprint: string | null;
@@ -416,12 +417,14 @@ export interface Spoken {
 
 /** Speaks tasks and finds them by meaning, with the account's own API key. */
 export interface AssistApi {
-  /** What the account has set. */
-  settings(): Promise<AssistSettings>;
+  /** What the account has set; `fresh` asks the server again, as another device may have changed it. */
+  settings(fresh?: "fresh"): Promise<AssistSettings>;
   /** Change it. */
   change(change: AssistChange): Promise<void>;
   /** Forget the key. */
   remove(): Promise<void>;
+  /** Try the provider that is saved, without sending it a task. */
+  test(): Promise<void>;
   /** Turn a recording into tasks. */
   hear(recording: Blob): Promise<Spoken>;
   /** The ids of the open tasks that mean something like a text, the closest first. */

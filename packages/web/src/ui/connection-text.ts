@@ -4,6 +4,9 @@ import type { SyncStatus } from "../sync/index.ts";
 
 /** Says how the connection is. */
 export class ConnectionText {
+  static readonly #unsaved =
+    "This browser did not save your changes. Keep this page open until you are back.";
+
   /** What an open connection says to those who listen rather than look. */
   static quiet(status: SyncStatus): string {
     if (status.state === "queued") {
@@ -20,15 +23,20 @@ export class ConnectionText {
       case "signedOut":
         return ["Signed Out", status.message ?? "Sign in again to sync."];
       case "error":
-        return [
-          "Sync Error",
-          status.message ?? "The server refused what was sent.",
-        ];
+        return ["Sync Error", ConnectionText.#refused(status)];
       case "synced":
       case "queued":
       case "syncing":
         return null;
     }
+  }
+
+  /** What a refusal of the server means: first of all that changes can still be lost. */
+  static #refused({ queued, kept, message }: SyncStatus): string {
+    const why = message ?? "The server refused what was sent.";
+    return kept === "no" && queued > 0
+      ? `${ConnectionText.#unsaved} ${why}`
+      : why;
   }
 
   /** What being offline means for what is changed here. */
@@ -37,7 +45,7 @@ export class ConnectionText {
       return "Your last change is being saved on this device.";
     }
     if (kept === "no") {
-      return "This browser did not save your changes. Keep this page open until you are back.";
+      return ConnectionText.#unsaved;
     }
     if (queued === 0) {
       return "You can go on working. Changes are kept on this device.";

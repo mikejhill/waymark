@@ -11,6 +11,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type ClipboardEvent,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
@@ -51,6 +52,8 @@ export interface NewTaskFieldsProps {
   readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
   /** Takes parts out of the line. */
   readonly onTakeOut: (tokens: readonly LineToken[]) => void;
+  /** Something was pasted while one of the fields has the focus. */
+  readonly onPaste: (event: ClipboardEvent) => void;
   /** Files were chosen to go along. */
   readonly onAttach: (files: readonly File[]) => void;
   /** Open the line for a sub-task; left out where it is open. */
@@ -618,7 +621,13 @@ export function NewTaskFields(props: NewTaskFieldsProps): ReactElement {
   const row = useRef<HTMLDivElement>(null);
   useFit(row);
   return (
-    <div className="picks" role="group" aria-label="New Task Details" ref={row}>
+    <div
+      className="picks"
+      role="group"
+      aria-label="New Task Details"
+      ref={row}
+      onPaste={props.onPaste}
+    >
       {task.uncompletable ? (
         <Pick
           set

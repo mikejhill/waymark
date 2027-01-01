@@ -17,11 +17,38 @@ export interface Attaching {
 
 /** Takes files from a paste, and sends them. */
 export class FilePastes {
-  /** The files a paste carries; none when it is text, which some programs add a picture of. */
-  static filesIn(data: DataTransfer | null): readonly File[] {
-    return data === null || data.types.includes("text/plain")
+  /**
+   * The files a paste carries. In a box of text, text goes before the picture that some programs add
+   * of it, unless the text only says where the picture is from.
+   */
+  static filesIn(
+    data: DataTransfer | null,
+    target: EventTarget | null,
+  ): readonly File[] {
+    const files = data === null ? [] : Array.from(data.files);
+    const isInText =
+      target instanceof Element &&
+      target.closest("textarea, input, [contenteditable]") !== null;
+    return data !== null && isInText && !FilePastes.#isOnlyFiles(data)
       ? []
-      : Array.from(data.files);
+      : files;
+  }
+
+  /** Whether a paste has no text of its own: none at all, or only the address of the picture that was copied. */
+  static #isOnlyFiles(data: DataTransfer): boolean {
+    const text = data.getData("text/plain").trim();
+    // A picture that is copied from a page comes with its tag. Any words beside it would be in the text too.
+    const [, tag = "", another] = data
+      .getData("text/html")
+      .replaceAll("&amp;", "&")
+      .split("<img");
+    return (
+      text === "" ||
+      (/^https?:\/\/\S+$/.test(text) &&
+        another === undefined &&
+        // With the space, as a page can have the address of another picture in "data-src".
+        tag.slice(0, tag.indexOf(">")).includes(` src="${text}"`))
+    );
   }
 
   /** Send a file to the server, and say so when that fails; null then. */

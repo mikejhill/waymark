@@ -58,6 +58,7 @@ import { Sidebar } from "./Sidebar.tsx";
 import { TaskPanel } from "./TaskPanel.tsx";
 import { useAccountLook } from "./Theme.tsx";
 import { useToasts } from "./Toasts.tsx";
+import { useTypingInSight } from "./TypingInSight.tsx";
 import { UnfinishedNotice } from "./UnfinishedNotice.tsx";
 import { useViewRef } from "./ViewAddress.tsx";
 import { ViewPane } from "./ViewPane.tsx";
@@ -336,6 +337,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   usePasteToTask(controller, [selectedId, openId], covered);
   useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
+  useTypingInSight();
   useEffect(
     () =>
       SheetDrags.follow(() => {
