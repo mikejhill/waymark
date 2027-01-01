@@ -698,6 +698,26 @@ describe("the keys as the open task closes", () => {
 });
 
 describe("KeyTargets", () => {
+  it("goes on in the details after a sub-task that only they show, or else from their task", () => {
+    const screen = Screen.inbox(["One", "Two", "Three"]);
+    const [parent, two, three] = ["One", "Two", "Three"].map((title) =>
+      screen.ws.task(title),
+    );
+    assert.ok(parent !== undefined && two !== undefined && three !== undefined);
+    screen.controller.openTask(parent.id);
+    document
+      .querySelector(".panel")
+      ?.insertAdjacentHTML(
+        "beforeend",
+        `<li data-task-id="${two.id}"></li><li data-task-id="${three.id}"></li>`,
+      );
+    const scope = { ...screen.scope(), visible: [] };
+    new KeyTargets({ ...scope, selected: three }).goOnFrom([three]);
+    expect(screen.selected).toBe("Two");
+    new KeyTargets({ ...scope, selected: two }).goOnFrom([two, three]);
+    expect(screen.selected).toBe("One");
+  });
+
   it("goes on only when the highlighted task is among those completed", () => {
     const screen = Screen.inbox(["One", "Two", "Three"]).select("One");
     new KeyTargets(screen.scope()).goOnFrom([screen.ws.task("Two")]);

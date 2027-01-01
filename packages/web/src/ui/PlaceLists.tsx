@@ -78,6 +78,8 @@ export function NavLink(props: NavLinkProps): ReactElement {
 export interface PlacesProps {
   readonly state: WorkspaceState;
   readonly current: ViewRef;
+  /** Whether all of it shows, whatever is folded away in the sidebar. */
+  readonly isWhole?: boolean;
 }
 
 /** Part settings. */
@@ -95,25 +97,30 @@ interface PartProps {
 /** A part of the sidebar: a heading that folds it away, and what is under it. */
 function Part(props: PartProps): ReactElement {
   const controller = useController();
-  const { part, title } = props;
-  const folded = new SidebarParts(props.places.state).folded().has(part);
+  const { part, title, places } = props;
+  const isWhole = places.isWhole === true;
+  const folded = !isWhole && new SidebarParts(places.state).folded().has(part);
   return (
     <nav aria-label={title}>
       <h2 className="nav-heading">
-        <button
-          type="button"
-          className="fold"
-          aria-expanded={!folded}
-          onClick={() => {
-            controller.run(
-              new SidebarActions(controller.context()).fold(part, !folded),
-              null,
-            );
-          }}
-        >
-          <FoldMark folded={folded} />
-          {title}
-        </button>
+        {isWhole ? (
+          title
+        ) : (
+          <button
+            type="button"
+            className="fold"
+            aria-expanded={!folded}
+            onClick={() => {
+              controller.run(
+                new SidebarActions(controller.context()).fold(part, !folded),
+                null,
+              );
+            }}
+          >
+            <FoldMark folded={folded} />
+            {title}
+          </button>
+        )}
         {props.add}
       </h2>
       {props.form}

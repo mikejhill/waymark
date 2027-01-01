@@ -130,7 +130,7 @@ export function TabBar(props: TabBarProps): ReactElement {
               }
             }}
           >
-            <Lists state={props.state} current={props.current} />
+            <Lists state={props.state} current={props.current} isWhole />
           </div>
         )}
       </Menu>

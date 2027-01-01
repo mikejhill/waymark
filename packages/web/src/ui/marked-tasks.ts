@@ -50,13 +50,4 @@ export class MarkedTasks {
       visible.find((each) => each.id === id) ?? (inPanel ? task : undefined)
     );
   }
-
-  /** The task that something is for when it names none: the selected one, or else the open one. */
-  static atHand(
-    selected: Task | undefined,
-    openId: string | null,
-    state: WorkspaceState,
-  ): Task | undefined {
-    return selected ?? state.task.get(openId ?? "");
-  }
 }

@@ -54,6 +54,8 @@ export function QuickAdd(props: {
   /** Speak instead; left out where there is only the panel. */
   readonly onSpeak?: () => void;
   readonly onClose: () => void;
+  /** Whether it is a window of its own, with no page to open a task in. */
+  readonly stands?: "alone" | undefined;
   /** Told of each task that was added. */
   readonly onAdded?: () => void;
 }): ReactElement {
@@ -90,6 +92,7 @@ export function QuickAdd(props: {
           describable="always"
           divisible
           adds
+          stands={props.stands}
           addName="Add Task"
           fields={{
             defaults: Views.noDefaults,

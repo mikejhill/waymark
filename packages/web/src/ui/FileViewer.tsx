@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Attachments } from "../workspace/index.ts";
 import { Icon } from "./Icons.tsx";
 import { Overlay } from "./Overlays.tsx";
+import { ViewerCover } from "./viewer-cover.ts";
 
 /** Viewer settings. */
 interface FileViewerProps {
@@ -135,7 +136,9 @@ export function FileViewer(props: FileViewerProps): ReactElement | null {
   const { files, at, onGo, onClose } = props;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const stop = ViewerCover.start();
     root.current?.focus();
+    return stop;
   }, []);
   const file = files[at];
   if (file === undefined) {

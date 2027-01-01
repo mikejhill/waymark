@@ -72,6 +72,7 @@ export function QuickAddScreen(props: {
       {isReady && !isClosed ? (
         <QuickAdd
           defaults={Views.noDefaults}
+          stands="alone"
           state={state}
           now={now}
           onAdded={() => {

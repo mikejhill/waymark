@@ -38,13 +38,12 @@ import { FilePastes, useAttaching, type Attaching } from "./Attaching.tsx";
 import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
 import { Icon } from "./Icons.tsx";
+import { NewSubTasks, NewTaskFields } from "./LaterNewTask.tsx";
 import { AttachedFiles } from "./LaterPanes.tsx";
-import { NewSubTasks } from "./LaterSubTasks.tsx";
 import { LineStarts, type BegunLine, type GivenLine } from "./line-starts.ts";
 import { LineText } from "./line-text.ts";
 import { LineLayer } from "./LineLayer.tsx";
 import { MarkdownBox } from "./MarkdownBox.tsx";
-import { NewTaskFields } from "./NewTaskFields.tsx";
 import { SaveKey } from "./save-key.ts";
 import { useSuggesting } from "./Suggest.tsx";
 import { TokenLabels } from "./token-labels.ts";
@@ -96,6 +95,8 @@ export interface CaptureLineProps extends GivenLine {
   readonly fields?: LineFields;
   /** Whether the line adds a task, which files can go along with and which can be opened at once. */
   readonly adds?: boolean;
+  /** Whether there is no place to open it in. */
+  readonly stands?: "alone" | undefined;
   /** What the button that adds the task is called. */
   readonly addName?: string;
   /** What stands beside that button. */
@@ -108,6 +109,8 @@ export interface CaptureLineProps extends GivenLine {
   readonly fixedPlace?: boolean;
   /** Called with the line as it changes, to show it again later. */
   readonly onKeep?: (line: UnfinishedLine) => void;
+  /** Called with a file that is on the server only once the line is gone. */
+  readonly onLateFile?: (file: Attachment) => void;
   /** Buttons under the line; one of type submit saves it, as Enter does. */
   readonly footer?: ReactNode;
 }
@@ -138,7 +141,7 @@ function useLine(props: CaptureLineProps): Line {
   const [description, setDescription] = useState(start.description);
   const [picks, setPicks] = useState<Picks>(start.picks);
   const [subTasks, setSubTasks] = useState(start.subTasks);
-  const attaching = useAttaching(start.files);
+  const attaching = useAttaching(start.files, props.onLateFile);
   const { files } = attaching;
   // The text the line showed before anyone typed in it, or that was saved last.
   const [untouched, setUntouched] = useState(initial);
@@ -399,7 +402,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
     } else if (event.key === "Enter") {
       event.preventDefault();
       suggesting.offerAt(null);
-      submit(LineLook.nextAfter(event, props.adds === true));
+      submit(LineLook.nextAfter(event, LineLook.canOpen(props)));
     } else if (event.key === "Escape") {
       event.preventDefault();
       onCancel?.();
@@ -524,7 +527,7 @@ export function CaptureLine(props: CaptureLineProps): ReactElement {
         <LineEnd
           addName={addName}
           beside={props.beside}
-          opens={props.adds === true}
+          opens={LineLook.canOpen(props)}
           onOpen={() => {
             submit("open");
           }}
@@ -625,8 +628,7 @@ function Fields(
     readonly given: LineContext;
     readonly draft: TaskDraft;
     readonly onKeepAsText: (tokens: readonly LineToken[]) => void;
-    /** Whether the task can have sub-tasks. */
-    /** Open the line for the first sub-task. */
+    /** Open the line for the first sub-task; undefined where there are none. */
     readonly onDivide: (() => void) | undefined;
   },
 ): ReactElement | null {
@@ -756,6 +758,11 @@ class LineLook {
     return event.shiftKey && adds ? "open" : "stay";
   }
 
+  /** Whether what the line adds can be opened at once. */
+  static canOpen({ adds, stands }: CaptureLineProps): boolean {
+    return adds === true && stands !== "alone";
+  }
+
   /** The name of the button that adds the task; null where other buttons do its work, and before there is anything to add. */
   static addNameOf(
     { footer, addName = "Add", describable }: CaptureLineProps,
@@ -768,11 +775,9 @@ class LineLook {
   }
 
   /** The line's look: how much room it leaves for what stands at its end. */
-  static classOf(
-    addName: string | null,
-    { beside, adds }: CaptureLineProps,
-  ): string {
-    const others = Number(beside !== undefined) + Number(adds === true);
+  static classOf(addName: string | null, props: CaptureLineProps): string {
+    const others =
+      Number(props.beside !== undefined) + Number(LineLook.canOpen(props));
     return addName === null
       ? "capture"
       : ["capture with-add", " with-two", " with-three"]

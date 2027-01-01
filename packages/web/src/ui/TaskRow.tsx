@@ -505,6 +505,8 @@ export function OpenDetails(props: { readonly task: Task }): ReactElement {
       title="Open details. Key: O"
       onClick={(event) => {
         event.stopPropagation();
+        // Or Enter would press it again once the details are closed.
+        event.currentTarget.blur();
         controller.openTask(id);
       }}
     >

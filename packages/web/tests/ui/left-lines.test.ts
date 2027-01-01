@@ -213,6 +213,25 @@ describe("Drafts of new tasks", () => {
   });
 });
 
+describe("files that arrive late", () => {
+  const photo = { id: "f", name: "photo.png", type: "image/png", size: 3 };
+
+  it("go along with the line that was left", () => {
+    const drafts = new Drafts();
+    drafts.keep(NewTaskKeys.quickAdd, LINE);
+    expect(drafts.attach(NewTaskKeys.quickAdd, photo)).toBe(true);
+    expect(drafts.of(NewTaskKeys.quickAdd).files).toStrictEqual([photo]);
+  });
+
+  it("are refused once the line is done with, or on the screen again", () => {
+    const drafts = new Drafts();
+    expect(drafts.attach(NewTaskKeys.quickAdd, photo)).toBe(false);
+    drafts.keep(NewTaskKeys.quickAdd, LINE);
+    drafts.show(NewTaskKeys.quickAdd);
+    expect(drafts.attach(NewTaskKeys.quickAdd, photo)).toBe(false);
+  });
+});
+
 describe("KeptLines", () => {
   beforeEach(() => {
     window.localStorage.clear();

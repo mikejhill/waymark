@@ -564,7 +564,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   const root = page.locator("html");
   const icon = page.locator("link[rel='icon']");
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
-  await expect(icon).toHaveAttribute("href", /5fdc7a/i);
+  await expect(icon).toHaveAttribute("href", /4a64f2/i);
 
   const other = await (await browser.newContext()).newPage();
   await Accounts.signIn(other);
@@ -575,7 +575,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   await expect(root).toHaveAttribute("data-theme", "dark");
   await expect(root).toHaveAttribute("data-palette", "lake");
   // The page, the logo, and the icon in the browser tab change together.
-  await expect(page.locator(".brand rect").last()).toHaveAttribute(
+  await expect(page.locator(".brand path").first()).toHaveAttribute(
     "fill",
     "#76b6f7",
   );
@@ -592,7 +592,7 @@ test("UX-18 the theme and its colors are the account's, on every device", async 
   // The sign-in screen keeps it too, until someone else signs in.
   await page.reload();
   await expect(root).toHaveAttribute("data-palette", "lake");
-  await look.getByText("Pine green").click();
+  await look.getByText("Deep blue").click();
   await look.getByRole("radio", { name: "System" }).check();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
   await Steps.synced(page);
@@ -7252,8 +7252,14 @@ test("UX-156 a project has a color of its own, the same wherever its name stands
   const link = page
     .getByRole("navigation", { name: "Projects" })
     .getByRole("link", { name: "Dyeworks" });
-  const paintOf = async (mark: Locator): Promise<string> =>
-    mark.evaluate((element) => getComputedStyle(element).color);
+  // The hue alone: the sidebar is dark in both themes, so a paint is lighter there.
+  const paintOf = async (mark: Locator): Promise<string | undefined> =>
+    mark.evaluate(
+      (element) =>
+        /(?<hue>[\d.]+)\)$/.exec(getComputedStyle(element).color)?.groups?.[
+          "hue"
+        ],
+    );
   const picked = await paintOf(link.locator(".hue .icon"));
 
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -7741,6 +7747,12 @@ test("UX-183 a press on a task edits its title, and a button opens it", async ({
   await page.keyboard.press("Escape");
   await expect(details).toHaveCount(0);
   await expect(row).toHaveClass(/selected/);
+  // Enter is for the title again, and not for the button that was pressed.
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("textbox", { name: "Title of Now: Mend the net" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
   await Steps.synced(page);
 
   // A tap opens it, as typing on a phone covers half the list.
@@ -7776,6 +7788,16 @@ test("UX-184 after a task is done, the keys go on from the one closest to it", a
   await done("Spin the yarn", "Lay the rope");
   // The last of a section goes on in that section.
   await done("Oil the lock", "Fix the door");
+  // So it does when one is deleted in its menu.
+  await Steps.light(row("Sweep the walk"));
+  await row("Sweep the walk").click({ button: "right" });
+  await page
+    .locator(".context-menu")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(row("Lay the rope")).toHaveClass(/selected/);
+  await page.keyboard.press("Control+z");
+  await expect(row("Sweep the walk")).toBeVisible();
   await done("Sweep the walk", "Lay the rope");
 });
 
@@ -7793,6 +7815,22 @@ test("UX-185 Shift Enter adds a task and opens it", async ({ page }) => {
   await expect(details.getByRole("button", { name: /^Date:/ })).toContainText(
     "Tomorrow",
   );
+
+  // So it does with a sub-task, and nothing of it is left in the line.
+  await details.getByRole("button", { name: "Add a sub-task" }).click();
+  await page.keyboard.type("Find the string");
+  await page.keyboard.press("Shift+Enter");
+  await expect(details.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "Find the string",
+  );
+  await page.keyboard.press("Escape");
+  await Steps.open(
+    page.locator(".view li.task", { hasText: "Fold the charts" }).first(),
+  );
+  await expect(details.locator("li.task")).toHaveCount(1);
+  await expect(
+    details.getByRole("textbox", { name: "New Sub-Task" }),
+  ).toHaveCount(0);
 });
 
 test("UX-186 a pasted picture is attached to the task that is typed or highlighted, and opens in the page", async ({
@@ -7831,9 +7869,57 @@ test("UX-186 a pasted picture is attached to the task that is typed or highlight
   const viewer = page.getByRole("dialog", { name: "first.png" });
   await expect(viewer.getByRole("img")).toBeVisible();
   expect(page.context().pages()).toHaveLength(1);
+  // Nothing under it takes a key or a paste.
+  await Pasting.picture(page, "third.png");
+  await page.keyboard.press("e");
+  for (let step = 0; step < 6; step += 1) {
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#root :focus")).toHaveCount(0);
+  }
+  await viewer.focus();
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   await expect(comments).toBeVisible();
+  await expect(row).toContainText("2 Comments");
+
+  // In the list as text there is no task that a picture could mean.
+  await page.keyboard.press("Escape");
+  await Steps.light(row);
+  await Steps.pressMore(page, "Edit as text");
+  await page.getByRole("textbox", { name: "List as Text" }).focus();
+  await Pasting.picture(page, "fourth.png");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toContainText("2 Comments");
+});
+
+test("UX-186 a file that arrives after its line is closed is with the unfinished task", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Mail Boat");
+  let arrive = (): void => undefined;
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route("**/api/files**", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.keyboard.press("q");
+  await page.keyboard.type("Sort the post");
+  await Pasting.picture(page, "stamp.png");
+  await page.keyboard.press("Escape");
+  const notice = page.getByRole("region", { name: "Unfinished Task" });
+  await expect(notice).toContainText("Sort the post");
+  arrive();
+  await expect(
+    page.getByText("Attached stamp.png to the unfinished task"),
+  ).toBeVisible();
+  await notice.getByRole("button", { name: "Continue" }).click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await expect(dialog).toContainText("stamp.png");
+  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await expect(page.locator(".view li.task")).toContainText("1 Comment");
 });
 
 test("UX-187 a title wraps the same whether its task is highlighted or not", async ({
@@ -7873,21 +7959,30 @@ test("UX-189 on a phone, projects and filters are a tap away, and the bar stays 
 }) => {
   await Accounts.signIn(page);
   await Steps.newProject(page, "Ferry Steps");
+  // What is folded away in the sidebar is there on the phone's sheet all the same.
+  const fold = page
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("button", { name: "Projects", exact: true });
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
   await Steps.synced(page);
   const { phone, close } = await Doings.openPhone(browser);
   const bar = phone.getByRole("navigation", { name: "Quick Access" });
   const sheet = phone.getByRole("group", { name: "Projects and Filters" });
   await bar.getByRole("button", { name: "Projects" }).tap();
-  await sheet.getByRole("link", { name: "Ferry Steps" }).first().tap();
+  await sheet
+    .getByRole("navigation", { name: "Projects" })
+    .getByRole("link", { name: "Ferry Steps" })
+    .tap();
   const heading = phone.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Ferry Steps");
   await expect(sheet).toHaveCount(0);
 
   // In the menu, the page that is shown already closes it as well.
   await bar.getByRole("button", { name: "Menu" }).tap();
-  const link = phone
-    .getByRole("navigation", { name: "Projects" })
-    .getByRole("link", { name: "Ferry Steps" });
+  const projects = phone.getByRole("navigation", { name: "Projects" });
+  await projects.getByRole("button", { name: "Projects", exact: true }).tap();
+  const link = projects.getByRole("link", { name: "Ferry Steps" });
   await link.tap();
   await expect(link).not.toBeInViewport();
   await expect(heading).toHaveText("Ferry Steps");

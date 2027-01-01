@@ -1,7 +1,7 @@
 /** @file Files on their way to a comment: chosen or pasted, sent to the server, and not yet part of anything. */
 
 import type { Attachment } from "@waymark/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useController, type Controller } from "./Controller.tsx";
 
@@ -43,11 +43,22 @@ export class FilePastes {
 /**
  * Keep the files that go along with what is being written.
  * @param left - Those that were there when it was left unfinished.
+ * @param onLate - Takes one that arrives after what was written is off the screen.
  */
-export function useAttaching(left: readonly Attachment[] = []): Attaching {
+export function useAttaching(
+  left: readonly Attachment[] = [],
+  onLate?: (file: Attachment) => void,
+): Attaching {
   const controller = useController();
   const [files, setFiles] = useState(left);
   const [sending, setSending] = useState(0);
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   return {
     files,
     isBusy: sending > 0,
@@ -55,7 +66,9 @@ export function useAttaching(left: readonly Attachment[] = []): Attaching {
       setSending((count) => count + chosen.length);
       for (const file of chosen) {
         void FilePastes.send(controller, file).then((attachment) => {
-          if (attachment !== null) {
+          if (attachment !== null && !isHere.current) {
+            onLate?.(attachment);
+          } else if (attachment !== null) {
             setFiles((current) => [...current, attachment]);
           }
           setSending((count) => count - 1);

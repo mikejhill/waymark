@@ -1,8 +1,8 @@
 # Brand
 
 **Waymark** is a marker along a trail that shows the way forward. Each task is a
-waymark: a small, visible step on the path you are taking. The mark is two trail
-blazes on a forest field: the cream blaze you have reached and the green one ahead.
+waymark: a small, visible step on the path you are taking. The mark is a trail
+sign that comes in from the left and points onward, with the check of a finished task on it.
 The interface around it is neutral; see the [design guide](../design/design-guide.md).
 
 ## Assets
@@ -17,16 +17,18 @@ The interface around it is neutral; see the [design guide](../design/design-guid
 | `social-preview.svg`, `social-preview.png` | 1280x640 repository social image                                                  |
 
 Runtime copies: the web app serves `icon.svg`, `icon-192` and `icon-512` equivalents,
-and `waymark.ico` from `packages/web/public/`.
+and `waymark.ico` from `packages/web/public/`, and Home Assistant
+shows `icon.png` and `logo.png` from `home-assistant/`. The script below writes them too. The Android
+app draws the sign in `ic_launcher_foreground.xml` and `ic_notice.xml`, by hand.
 
 ## Design Rules
 
-- Field: Forest `#17342C`. Reached blaze: Paper `#F2EAD3`. Next blaze: Trail Green
-  bright `#5FDC7A`. Interface accent: Trail Green `#14773C`.
-- Wordmark text: `#1E2A24` on light surfaces, `#E7E9E1` on dark surfaces. Nothing
+- Ground: Night `#131A3A`. Sign: Signal Blue `#4A64F2`. Check: white. Interface accent:
+  Cobalt `#2C46D8`.
+- Wordmark: Manrope ExtraBold, drawn as paths. Text is `#14182B` on light surfaces and
+  `#ECEEF7` on dark ones, where the ground is `#252C52` so that it stays visible. Nothing
   else changes between the variants.
-- The name is lowercase in the wordmark, `waymark` in packages and commands, and
-  Waymark in prose.
+- The name is Waymark in the wordmark and in prose, and `waymark` in packages and commands.
 - The icon has no text and reads at 16 px.
 
 ## Regenerate

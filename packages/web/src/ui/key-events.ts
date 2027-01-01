@@ -2,6 +2,7 @@
 
 import { Shortcuts, type ShortcutAction } from "../workspace/index.ts";
 import { AddStops } from "./add-stops.ts";
+import { ViewerCover } from "./viewer-cover.ts";
 
 /** Tells which key presses are shortcuts, and which are for what has the focus. */
 export class KeyEvents {
@@ -104,6 +105,7 @@ export class KeyEvents {
     return (
       // As a month does with the arrows.
       event.defaultPrevented ||
+      ViewerCover.isOn() ||
       // On a Mac, Command with an arrow goes back and forward.
       (event.metaKey && event.key.startsWith("Arrow")) ||
       KeyEvents.#isInMenu(event.target) ||

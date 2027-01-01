@@ -175,15 +175,18 @@ export function EndButton(props: {
   readonly name: string;
   /** What it says before it asks, where the verb is not enough. */
   readonly shown?: string;
+  /** Whether something else has to be over first. */
+  readonly disabled?: boolean;
   readonly onEnd: () => void;
 }): ReactElement {
-  const { verb, name, shown = verb, onEnd } = props;
+  const { verb, name, shown = verb, disabled, onEnd } = props;
   const [asking, setAsking] = useState(false);
   return asking ? (
     <>
       <button
         type="button"
         className="danger small"
+        disabled={disabled}
         onClick={() => {
           setAsking(false);
           onEnd();
@@ -206,6 +209,7 @@ export function EndButton(props: {
       type="button"
       className="small"
       aria-label={`${verb} ${name}`}
+      disabled={disabled}
       onClick={() => {
         setAsking(true);
       }}

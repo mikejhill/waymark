@@ -4,9 +4,10 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Departures } from "../../src/ui/departures.ts";
 import { useLeaving } from "../../src/ui/Leaving.tsx";
 import { Motion } from "../../src/ui/motion.ts";
-import { TaskActions } from "../../src/workspace/index.ts";
+import { EntityActions, TaskActions } from "../../src/workspace/index.ts";
 import { Screen } from "./screen.ts";
 
 /** A list with one task, which is completed again and again. */
@@ -106,5 +107,22 @@ describe("useLeaving", () => {
     list.complete();
     List.wait(299);
     expect(list.leaving).toBe(1);
+  });
+});
+
+describe("Departures", () => {
+  it("names the tasks a change put in the Trash", () => {
+    const screen = Screen.inbox(["One", "Two"]);
+    const before = screen.ws.state;
+    expect(Departures.deleted(before, before)).toStrictEqual([]);
+    screen.ws.run(
+      new EntityActions(screen.ws.context()).trash(
+        "task",
+        screen.ws.task("One").id,
+      ),
+    );
+    expect(
+      Departures.deleted(before, screen.ws.state).map(({ title }) => title),
+    ).toStrictEqual(["One"]);
   });
 });

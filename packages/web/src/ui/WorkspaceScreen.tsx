@@ -248,11 +248,12 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
       after: WorkspaceState,
     ) => {
       leave(commands, before, after);
-      // However the highlighted task is completed, the keys go on from one near it.
+      // However the highlighted task is completed or deleted, the keys go on from one near it.
       if (scope.current !== null) {
-        new KeyTargets(scope.current).goOnFrom(
-          Departures.completedBy(commands, before, after),
-        );
+        new KeyTargets(scope.current).goOnFrom([
+          ...Departures.completedBy(commands, before, after),
+          ...Departures.deleted(before, after),
+        ]);
       }
     },
     [leave],
@@ -332,11 +333,7 @@ export function WorkspaceScreen(props: WorkspaceScreenProps): ReactElement {
   const covered = overlay !== null;
   // The focus can be gone with what was pressed in a card; the keys are still not for the list.
   useKeyboard(shortcuts, Keys.areElsewhere(overlay, work));
-  usePasteToTask(
-    controller,
-    MarkedTasks.atHand(listed.selected, openId, state),
-    covered,
-  );
+  usePasteToTask(controller, [selectedId, openId], covered);
   useEffect(() => drafts.follow(), [drafts]);
   useReminderClock(controller);
   useEffect(

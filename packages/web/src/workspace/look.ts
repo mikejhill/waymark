@@ -17,7 +17,7 @@ export interface Look {
 /** The theme and the colors someone chose. */
 export class Looks {
   /** How Waymark looks until someone chooses. */
-  static readonly usual: Look = { theme: "system", palette: "forest" };
+  static readonly usual: Look = { theme: "system", palette: "cobalt" };
 
   /** The look as one line of text, to keep on this device for the next start. */
   static textOf({ theme, palette }: Look): string {

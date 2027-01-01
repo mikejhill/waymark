@@ -63,7 +63,7 @@
     height: var(--tabs);
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--rule);
-    background: var(--tint);
+    background: var(--side);
   }
 
   .sidebar .tab-bar .tab {
@@ -101,8 +101,8 @@
     width: 52px;
     height: 44px;
     border-radius: var(--radius-card);
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--fill);
+    color: var(--fill-ink);
   }
 
   /* What it opens comes up over the page, and over the bar itself. */
@@ -121,7 +121,7 @@
   .tab-bar .unread-dot {
     top: 9px;
     inset-inline-end: calc(50% - 16px);
-    border-color: var(--tint);
+    border-color: var(--side);
   }
 
   /* It stays while something is typed, so that it is always where the thumb expects it. */
@@ -258,7 +258,7 @@
     scrollbar-width: none;
   }
 
-  .tabs a {
+  main.view > .tabs a {
     flex: none;
     padding-block: var(--space-3);
   }

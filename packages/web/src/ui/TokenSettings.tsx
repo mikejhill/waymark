@@ -46,6 +46,8 @@ function NewTokenForm(props: {
     access: TokenAccess,
     days: number | null,
   ) => Promise<boolean>;
+  /** Whether another token is being changed. */
+  readonly isWaiting: boolean;
 }): ReactElement {
   const [name, setName] = useState("");
   const [access, setAccess] = useState<TokenAccess>("read");
@@ -100,7 +102,11 @@ function NewTokenForm(props: {
           ))}
         </select>
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <button
+        type="submit"
+        className="primary"
+        disabled={busy || props.isWaiting}
+      >
         Create Token
       </button>
     </form>
@@ -170,6 +176,8 @@ function Ending(props: { readonly expiresAt: string | null }): ReactElement {
 /** Every token, with what can be done to it. */
 function TokenTable(props: {
   readonly tokens: readonly ApiToken[];
+  /** Whether one of them, or a new one, is being changed. */
+  readonly isWaiting: boolean;
   readonly onRotate: (token: ApiToken) => void;
   readonly onRevoke: (token: ApiToken) => void;
 }): ReactElement {
@@ -208,6 +216,7 @@ function TokenTable(props: {
                   <EndButton
                     verb="Rotate"
                     name={name}
+                    disabled={props.isWaiting}
                     onEnd={() => {
                       props.onRotate(token);
                     }}
@@ -215,6 +224,7 @@ function TokenTable(props: {
                   <EndButton
                     verb="Revoke"
                     name={name}
+                    disabled={props.isWaiting}
                     onEnd={() => {
                       props.onRevoke(token);
                     }}
@@ -232,7 +242,17 @@ function TokenTable(props: {
 /** Make, list, rotate, and revoke tokens. */
 export function TokenSettings(): ReactElement {
   const { tokens, notify } = useController();
-  const { items, error, run } = useServerList(tokens.list);
+  const { items, error, run: runAny } = useServerList(tokens.list);
+  const [isWaiting, setWaiting] = useState(false);
+  // One at a time: a secret is shown once, and another must not take its place unseen.
+  const run = async (work: () => Promise<void>): Promise<boolean> => {
+    setWaiting(true);
+    try {
+      return await runAny(work);
+    } finally {
+      setWaiting(false);
+    }
+  };
   const { confirmed, form } = useConfirmation();
   const [made, setMade] = useState<NewToken | null>(null);
   const create = async (
@@ -262,6 +282,7 @@ export function TokenSettings(): ReactElement {
     items === null || items.length === 0 ? null : (
       <TokenTable
         tokens={items}
+        isWaiting={isWaiting}
         onRotate={(token) => {
           void rotate(token);
         }}
@@ -285,7 +306,7 @@ export function TokenSettings(): ReactElement {
           Assistant, under Network, enter 29296 and save.
         </p>
       ) : null}
-      <NewTokenForm onCreate={create} />
+      <NewTokenForm onCreate={create} isWaiting={isWaiting} />
       {form}
       {made === null ? null : <MadeToken made={made} />}
       {items?.length === 0 ? <p className="hint">No tokens yet.</p> : null}

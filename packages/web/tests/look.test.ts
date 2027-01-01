@@ -36,6 +36,26 @@ class Colors {
       .map(([ink, surface]) => `${ink} on ${surface}`);
   }
 
+  /** Text of the sidebar that is below WCAG AA on it, where it is lightest. */
+  static tooFaintAside({ colors, mark }: Palette): string[] {
+    return (["--ink", "--ink-2", "--ink-3", "--accent"] as const).filter(
+      (token) => Colors.#contrast(colors[token][1], mark[0]) < 4.5,
+    );
+  }
+
+  /** White on a fill, at rest and darkened by an eighth under the pointer. */
+  static whiteOn(fill: string): readonly [number, number] {
+    const darker = [1, 3, 5].map((at) =>
+      Math.round(Number.parseInt(fill.slice(at, at + 2), 16) * 0.88)
+        .toString(16)
+        .padStart(2, "0"),
+    );
+    return [
+      Colors.#contrast("#ffffff", fill),
+      Colors.#contrast("#ffffff", `#${darker.join("")}`),
+    ];
+  }
+
   /** Relative luminance, as WCAG defines it. */
   static #luminance(hex: string): number {
     const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
@@ -61,6 +81,22 @@ describe("palettes", () => {
     expect(Colors.tooFaint(palette, 1)).toStrictEqual([]);
   });
 
+  it.each(Palettes.all)("can be read in the sidebar: $name", (palette) => {
+    expect(Colors.tooFaintAside(palette)).toStrictEqual([]);
+  });
+
+  it.each(["#2c46d8", "#3e5af0", "#3450e6"])(
+    "has white text that can be read on the fill %s",
+    (fill) => {
+      expect(css).toContain(fill);
+      expect(Math.min(...Colors.whiteOn(fill))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it("is darker, never paler, under the pointer", () => {
+    expect(css).toContain("color-mix(in srgb, var(--fill) 88%, black)");
+  });
+
   it("starts with the colors in the stylesheet", () => {
     for (const [token, [light, dark]] of Object.entries(
       Palettes.all[0].colors,
@@ -76,7 +112,7 @@ describe("palettes", () => {
   });
 
   it("falls back to the usual one", () => {
-    expect(Palettes.of("no such palette").id).toBe("forest");
+    expect(Palettes.of("no such palette").id).toBe("cobalt");
   });
 });
 
@@ -86,7 +122,7 @@ describe("look", () => {
     expect(Looks.isChosen(ws.state)).toBe(false);
     expect(Looks.of(ws.state)).toStrictEqual({
       theme: "system",
-      palette: "forest",
+      palette: "cobalt",
     });
   });
 
@@ -107,11 +143,11 @@ describe("look", () => {
     expect(Looks.parse(Looks.textOf(look))).toStrictEqual(look);
     expect(Looks.parse("blinding neon")).toStrictEqual({
       theme: "system",
-      palette: "forest",
+      palette: "cobalt",
     });
     expect(Looks.parse("")).toStrictEqual({
       theme: "system",
-      palette: "forest",
+      palette: "cobalt",
     });
   });
 });

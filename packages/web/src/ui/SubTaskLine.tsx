@@ -47,8 +47,8 @@ export function SubTaskLine(props: {
         placeholder="Add a sub-task"
         onCancel={onCancel}
         adds
-        onSubmit={(draft, extra) =>
-          AddedTasks.run(
+        onSubmit={(draft, extra) => {
+          const isAdded = AddedTasks.run(
             controller,
             new TaskLineActions(controller.context()).add(
               draft,
@@ -57,8 +57,13 @@ export function SubTaskLine(props: {
             ),
             extra,
             { silent: true },
-          )
-        }
+          );
+          if (isAdded && extra.open) {
+            // The line goes away before it is emptied, so there is nothing to go on with.
+            controller.drafts.keep(draftKey, Drafts.nothing);
+          }
+          return isAdded;
+        }}
       />
     </div>
   );

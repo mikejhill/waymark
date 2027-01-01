@@ -122,7 +122,7 @@ export class KeyTargets {
     const { stops, visible, selected, controller } = this.#scope;
     const ids = new Set(gone.map(({ id }) => id));
     if (!visible.some(({ id }) => ids.has(id))) {
-      controller.selectTask(selected?.id ?? null);
+      controller.selectTask(this.#nextInDetails(ids) ?? selected?.id ?? null);
       return;
     }
     const next = GoingOn.after(stops, ids);
@@ -134,6 +134,23 @@ export class KeyTargets {
         ?.scrollIntoView({ block: "nearest" });
     }
     controller.selectTask(next?.id ?? null);
+  }
+
+  /** The id of what to go on from after sub-tasks that only the details show: another one, or else their task. */
+  #nextInDetails(gone: ReadonlySet<string>): string | null {
+    const { openId, controller } = this.#scope;
+    const { state } = controller.context();
+    const ids = [
+      ...document.querySelectorAll<HTMLElement>(".panel [data-task-id]"),
+    ].map((row) => row.dataset["taskId"] ?? "");
+    const at = ids.findLastIndex((id) => gone.has(id));
+    const isLeft = (id: string): boolean =>
+      !gone.has(id) && state.task.get(id)?.completedAt === null;
+    return at === -1
+      ? null
+      : (ids.slice(at + 1).find(isLeft) ??
+          ids.slice(0, at).findLast(isLeft) ??
+          openId);
   }
 
   /** The sub-task the keys are at in the details of the open task. */

@@ -57,6 +57,7 @@ export class DeviceLook {
       const [light, dark] = palette.colors[token];
       root.style.setProperty(token, `light-dark(${light}, ${dark})`);
     }
+    root.style.setProperty("--ground", palette.mark[0]);
     document
       .querySelector("meta[name='theme-color']")
       ?.setAttribute("content", palette.mark[0]);

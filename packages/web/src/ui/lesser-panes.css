@@ -1,5 +1,82 @@
 /* The looks of what comes in lesser-panes.ts, and of nothing else: they are not there before it. */
 
+/* Integrations: text lines up with the templates list. */
+.integration-body {
+  padding-inline-start: var(--lane);
+}
+
+.integration-body a,
+.integration a {
+  color: var(--accent);
+}
+
+.integration-body > button {
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.integration {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.integration .template-name + .hint {
+  margin-block: 0;
+}
+
+.secret input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+}
+
+.template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.template details {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.template summary {
+  cursor: pointer;
+  line-height: 1.8;
+}
+
+.template-name {
+  font-weight: 600;
+  margin-inline-end: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.template pre {
+  margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.template-actions,
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.template-hint {
+  padding-inline-start: var(--lane);
+}
+
 /* Theme: a palette is chosen by seeing it. */
 
 .modes,
@@ -1024,7 +1101,182 @@
   overflow-wrap: anywhere;
 }
 
+.confirm-password {
+  max-width: 420px;
+  margin-block: var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--accent);
+}
+
+.confirm-password p {
+  margin: 0;
+}
+
+/* Two-step sign-in. The QR code stays black on white: cameras need it so in the dark too. */
+.qr-code {
+  display: block;
+  width: 200px;
+  margin-block: var(--space-3);
+  border-radius: var(--radius-card);
+}
+
+.recovery-codes textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  resize: none;
+}
+
+/* The Trash: what is not a task, with the tasks that went with it. */
+.trashed-things,
+.trashed-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trashed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-2);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--lane);
+  border-bottom: 1px solid var(--rule);
+}
+
+.trashed details {
+  grid-column: 1 / -1;
+}
+
+.trashed-body,
+.trashed-tasks span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trashed-body > span {
+  display: block;
+  margin: 0;
+}
+
+.trashed summary {
+  cursor: pointer;
+  font-size: var(--type-detail);
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.trashed-tasks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+/* A password: the button that shows it sits in the end of the field. */
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  width: 100%;
+  padding-inline-end: 64px;
+}
+
+.password-field button {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  height: var(--control);
+}
+
+.code-field input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.settings .code-field,
+.recovery-codes .field {
+  max-width: 240px;
+}
+
+/* What an import left out: names and reasons, which can be long. */
+ul.left-out li {
+  display: block;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* Parts of a page, side by side */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tabs a {
+  margin-bottom: -1px;
+  padding: var(--space-2) 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current] {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.settings .field {
+  max-width: 420px;
+}
+
+/* Settings have no checkboxes to leave room for. */
+.settings .integration-body {
+  padding-inline-start: 0;
+}
+
+.settings .group-heading {
+  padding-inline: 0;
+}
+
+.settings .field + .hint {
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.sign-out {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* In Settings a list starts where the text above it does. */
+.settings .templates {
+  padding-inline-start: 0;
+}
+
 /* Settings for other programs and services */
+
+.secret-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Fields side by side are equally wide and high, whatever they hold. */
+.start-form .field {
+  flex: 0 1 220px;
+  margin: 0;
+}
 
 .start-form .field.wide {
   flex-basis: 420px;
