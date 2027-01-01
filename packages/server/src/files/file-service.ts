@@ -32,7 +32,8 @@ export interface FileServiceDependencies {
 export class FileService {
   /** Files no comment points at are removed once they are this old. */
   static readonly #unusedGraceMs = 24 * 60 * 60 * 1000;
-  static readonly #mediaType = /^[\w.+-]+\/[\w.+-]+$/;
+  // No longer than a comment can hold.
+  static readonly #mediaType = /^(?=.{1,255}$)[\w.+-]+\/[\w.+-]+$/;
 
   readonly #store: SqliteStore;
   readonly #blobs: BlobStore;
@@ -101,6 +102,18 @@ export class FileService {
       throw new HttpError(404, "notFound", "No such file");
     }
     return { file, bytes };
+  }
+
+  /** What a comment says about a file, under the same rule as `open`, or null when the user has no such file. */
+  describe(
+    userId: string,
+    id: string,
+    visible: ReadonlySet<string>,
+  ): Attachment | null {
+    const file = this.#store.files.find(id);
+    return file !== null && (file.userId === userId || visible.has(id))
+      ? { id: file.id, name: file.name, type: file.type, size: file.size }
+      : null;
   }
 
   /** A file's bytes under the same rule as `open`, or null when the user has no such file. */

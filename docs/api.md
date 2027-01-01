@@ -65,6 +65,7 @@ needs: Read Only, and an end date.
 | `/sections`, `/sections/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for sections         |
 | `/labels`, `/labels/{id}`     | `GET` the list, `POST`, and `DELETE` for labels                    |
 | `/comments`, `/comments/{id}` | `GET` the list, `POST`, `PATCH`, and `DELETE` for comments         |
+| `POST /files`                 | Takes a file in, to attach to a new comment                        |
 | `GET /files/{id}`             | The bytes of a file attached to a comment                          |
 
 ## Tasks
@@ -92,7 +93,11 @@ needs: Read Only, and an end date.
 
 A comment lists its `attachments`, each with an `id`, a `name`, a media `type`, and a `size` in
 bytes. `GET /files/{id}` answers with the file itself, not JSON. A token opens the files of the
-comments it can list, and no others. The API does not take files in.
+comments it can list, and no others.
+
+To add a file, send it to `POST /files` as `multipart/form-data`, in a part named `file`, up to
+25 MB. Then name its `id` in the `attachmentIds` of a new comment, which takes up to 10 files and
+may do without a `body`. The `id` of a file on another comment you can list works too. A file that no comment has after a day is removed.
 
 ## Queries
 

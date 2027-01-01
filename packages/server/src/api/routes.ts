@@ -64,13 +64,16 @@ export class PublicApi {
   /** What an operation was sent: the query string of a `get`, or the JSON body of the rest. */
   static async #inputOf(
     context: Context,
-    { method, input }: Operation,
+    { method, input, isForm }: Operation,
   ): Promise<unknown> {
     if (input === null) {
       return null;
     }
     if (method === "get") {
       return context.req.query();
+    }
+    if (isForm) {
+      return PublicApi.#formOf(context);
     }
     const text = await context.req.text();
     if (text === "" && input.safeParse(undefined).success) {
@@ -81,6 +84,18 @@ export class PublicApi {
       return body;
     } catch {
       throw new HttpError(400, "badRequest", "Send a JSON body");
+    }
+  }
+
+  /** The parts of a form; of several with one name, all of them. */
+  static async #formOf(context: Context): Promise<unknown> {
+    try {
+      return await context.req.parseBody({ all: true });
+    } catch (error: unknown) {
+      if (error instanceof HttpError) {
+        throw error;
+      }
+      throw new HttpError(400, "badRequest", "Send a multipart/form-data body");
     }
   }
 }

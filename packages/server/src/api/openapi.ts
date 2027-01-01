@@ -25,6 +25,7 @@ export class OpenApiWriter {
     [ApiSchemas.projectOutput, "Project"],
     [ApiSchemas.sectionOutput, "Section"],
     [ApiSchemas.labelOutput, "Label"],
+    [ApiSchemas.attachmentOutput, "Attachment"],
     [ApiSchemas.commentOutput, "Comment"],
     [ApiSchemas.userOutput, "User"],
     [OpenApiWriter.#errorSchema, "Error"],
@@ -85,6 +86,8 @@ export class OpenApiWriter {
     if (io === "output") {
       delete schema["additionalProperties"];
     }
+    // OpenAPI 3.0 says it with `format: binary` alone.
+    delete schema["contentEncoding"];
     if (schema["format"] === "date-time") {
       delete schema["pattern"];
     }
@@ -147,9 +150,9 @@ export class OpenApiWriter {
         };
   }
 
-  /** A JSON body. */
-  static #content(schema: Json): Json {
-    return { content: { "application/json": { schema } } };
+  /** A body: JSON, or a form. */
+  static #content(schema: Json, type = "application/json"): Json {
+    return { content: { [type]: { schema } } };
   }
 
   /** The query string's fields as parameters. */
@@ -194,6 +197,7 @@ export class OpenApiWriter {
               required: !input.safeParse(undefined).success,
               ...OpenApiWriter.#content(
                 OpenApiWriter.#schemaOf(input, "input"),
+                operation.isForm ? "multipart/form-data" : undefined,
               ),
             },
           }),
