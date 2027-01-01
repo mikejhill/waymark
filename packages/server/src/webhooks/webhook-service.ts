@@ -166,11 +166,12 @@ export class WebhookService {
 
   /** Queue messages about a user's reminders that came due. */
   reminded(userId: string, notifications: readonly Notification[]): void {
-    const { task } = this.#workspace.state(userId);
+    const state = this.#workspace.state(userId);
+    const views = new ApiViews(state);
     const due = notifications.flatMap((notification) => {
-      const about = task.get(notification.taskId ?? "");
+      const about = state.task.get(notification.taskId ?? "");
       return NewsText.of(notification) === null && about !== undefined
-        ? [{ at: notification.at, task: ApiViews.task(about) }]
+        ? [{ at: notification.at, task: views.task(about) }]
         : [];
     });
     const webhooks = this.#of(userId).filter(

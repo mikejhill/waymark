@@ -279,7 +279,8 @@ export class Operations {
       method: "get",
       path: "/comments",
       name: "listComments",
-      summary: "List comments, oldest first",
+      summary:
+        "List comments, oldest first: every one you can see, or those of one task or project",
       ...Taking.with(ApiSchemas.commentFilter, ({ api, userId }, filter) =>
         api.comments.list(userId, filter),
       ),

@@ -127,22 +127,23 @@ export class WebhookMessages {
     state: WorkspaceState,
     { kind, entityId }: ActivityDraft,
   ): object | null {
+    const views = new ApiViews(state);
     switch (kind) {
       case "task":
         return WebhookMessages.#field(kind, state.task.get(entityId), (task) =>
-          ApiViews.task(task),
+          views.task(task),
         );
       case "comment":
         return WebhookMessages.#field(
           kind,
           state.comment.get(entityId),
-          (comment) => ApiViews.comment(comment),
+          (comment) => views.comment(comment),
         );
       case "project":
         return WebhookMessages.#field(
           kind,
           state.project.get(entityId),
-          (project) => ApiViews.project(project),
+          (project) => views.project(project),
         );
       case "section":
         return WebhookMessages.#field(

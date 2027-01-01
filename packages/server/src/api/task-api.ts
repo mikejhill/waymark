@@ -28,8 +28,9 @@ import type { WorkspaceService } from "../workspace/index.ts";
 import type { Edits } from "./edits.ts";
 import { Finder } from "./finder.ts";
 import { Pages } from "./pages.ts";
-import { ApiViews, type ApiSchemas, type Page } from "./schemas.ts";
+import type { ApiSchemas, Page } from "./schemas.ts";
 import { TaskInput, type When } from "./task-input.ts";
+import { ApiViews } from "./views.ts";
 
 /** Lists, adds, and changes tasks. */
 export class TaskApi {
@@ -59,7 +60,8 @@ export class TaskApi {
         (sectionId === undefined || task.sectionId === sectionId) &&
         (matching === null || matching(task)),
     );
-    return Pages.of(tasks, filter, (task) => ApiViews.task(task));
+    const views = new ApiViews(state);
+    return Pages.of(tasks, filter, (task) => views.task(task));
   }
 
   /** A test for tasks that match a query. */
@@ -84,11 +86,17 @@ export class TaskApi {
     }
   }
 
+  /** One task as the API sends it. */
+  static #shown(
+    state: WorkspaceState,
+    id: string,
+  ): ReturnType<ApiViews["task"]> {
+    return new ApiViews(state).task(new Finder(state).find("task", id));
+  }
+
   /** One task. */
   get(userId: string, id: string): object {
-    return ApiViews.task(
-      new Finder(this.#workspace.state(userId)).find("task", id),
-    );
+    return TaskApi.#shown(this.#workspace.state(userId), id);
   }
 
   /** Read a task line as the app does. */
@@ -133,7 +141,7 @@ export class TaskApi {
   add(
     userId: string,
     input: z.output<typeof ApiSchemas.newTask>,
-  ): ReturnType<typeof ApiViews.task> {
+  ): ReturnType<ApiViews["task"]> {
     const { line, title, assigneeId } = input;
     const task = this.#edits.create(userId, "task", (context) => {
       const place = new TaskInput(context.state).placeFor(input);
@@ -163,7 +171,7 @@ export class TaskApi {
         ? commands
         : commands.map((command) => TaskInput.assignedTo(command, assigneeId));
     });
-    return ApiViews.task(task);
+    return TaskApi.#shown(this.#workspace.state(userId), task.id);
   }
 
   /** Change some fields of a task, and move it when its place is among them. */
@@ -174,11 +182,21 @@ export class TaskApi {
   ): object {
     const state = this.#edits.act(userId, (context) => {
       const task = new Finder(context.state).find("task", id);
-      const { due, labels, projectId, sectionId, parentId, ...fields } = input;
+      const { projectId, sectionId, parentId } = input;
+      const { title, description, priority } = input;
+      const { deadline, durationMinutes, assigneeId } = input;
+      const labels = TaskInput.labelsAfter(task, input);
       const named = new LabelNames(context).ensure(labels ?? []);
       const changes = {
-        ...TaskApi.#when(context, due),
-        ...TaskInput.sent(fields),
+        ...TaskApi.#when(context, input.due),
+        ...TaskInput.sent({
+          title,
+          description,
+          priority,
+          deadline,
+          durationMinutes,
+          assigneeId,
+        }),
         ...(labels === undefined ? {} : { labels: named.names }),
       };
       const spot = new TaskInput(context.state).spotFor(task, {
@@ -196,7 +214,7 @@ export class TaskApi {
           : [new EntityActions(context).update({ kind: "task", id, changes })]),
       ];
     });
-    return ApiViews.task(new Finder(state).find("task", id));
+    return TaskApi.#shown(state, id);
   }
 
   /** Complete a task, which moves a repeating one to its next date; `on` is the day it was done, if earlier. */
@@ -225,6 +243,6 @@ export class TaskApi {
         new TaskActions(context),
       ),
     );
-    return ApiViews.task(new Finder(state).find("task", id));
+    return TaskApi.#shown(state, id);
   }
 }

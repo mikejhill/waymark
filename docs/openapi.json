@@ -48,20 +48,28 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "projectName": {
+            "type": "string"
+          },
           "sectionId": {
             "nullable": true,
             "type": "string",
             "minLength": 1,
             "maxLength": 64
           },
+          "sectionName": {
+            "nullable": true,
+            "type": "string"
+          },
           "parentId": {
             "nullable": true,
+            "description": "The task it is a sub-task of",
             "type": "string",
             "minLength": 1,
             "maxLength": 64
           },
           "priority": {
-            "description": "1 is the most urgent",
+            "description": "1 is the most urgent, 4 is none",
             "type": "integer",
             "enum": [
               1,
@@ -85,8 +93,19 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "assigneeName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "commentCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many comments it has; read them with `taskId`"
+          },
           "due": {
             "nullable": true,
+            "description": "The day it is planned for",
             "type": "object",
             "properties": {
               "date": {
@@ -113,6 +132,7 @@
           },
           "deadline": {
             "nullable": true,
+            "description": "The last day it can be done",
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
@@ -124,6 +144,7 @@
           },
           "completedAt": {
             "nullable": true,
+            "description": "Null while it is open. Completing a repeating task moves `due` to its next date instead",
             "type": "string",
             "format": "date-time"
           },
@@ -141,11 +162,15 @@
           "title",
           "description",
           "projectId",
+          "projectName",
           "sectionId",
+          "sectionName",
           "parentId",
           "priority",
           "labels",
           "assigneeId",
+          "assigneeName",
+          "commentCount",
           "due",
           "deadline",
           "durationMinutes",
@@ -195,6 +220,33 @@
           "archived": {
             "type": "boolean"
           },
+          "openTasks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many open tasks it has, without their sub-tasks"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "Who shares it, whose `id` can be a task's `assigneeId`; empty when it is not shared"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -214,6 +266,8 @@
           "isInbox",
           "favorite",
           "archived",
+          "openTasks",
+          "members",
           "createdAt",
           "updatedAt"
         ]
@@ -311,6 +365,10 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "authorName": {
+            "nullable": true,
+            "type": "string"
+          },
           "body": {
             "type": "string"
           },
@@ -352,6 +410,7 @@
           "taskId",
           "projectId",
           "authorId",
+          "authorName",
           "body",
           "attachments",
           "createdAt",
@@ -454,7 +513,7 @@
             "name": "query",
             "in": "query",
             "required": false,
-            "description": "A query as in the app, such as `(today | overdue) & @home`",
+            "description": "A query as in the app, such as `(today | overdue) & #Home & !@errand`. Combine with `&`, `|`, `!`, and brackets. Dates: `today`, `overdue`, `no date`, `recurring`, `date: friday`, `date before: 2027-03-01`, `date after: yesterday`, `deadline before: 2027-03-01`, `no deadline`, `created after: yesterday`; `next 7 days` is today and the 6 days after it, and what is overdue. Places: `#Project`, `##Project` with the projects inside it, `/Section`. Labels: `@label`, `no labels`. Names may hold `*` for any text. Priority: `p1` is the most urgent, to `p4` for none. People: `+Name`, `+me`, `unassigned`. Text: `search: word` looks in titles, descriptions, and comments, not in the names of projects or sections. Others: `subtask`, `focus`",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -514,7 +573,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "Where the page before said the next one starts",
             "schema": {
               "type": "string",
               "maxLength": 200
@@ -586,7 +645,7 @@
                     "maxLength": 500
                   },
                   "description": {
-                    "description": "Notes",
+                    "description": "The text under the title, in Markdown; replaces what was there. To add a remark, add a comment",
                     "type": "string",
                     "maxLength": 16000
                   },
@@ -601,7 +660,7 @@
                     ]
                   },
                   "labels": {
-                    "description": "Every label it has, without @; replaces the rest",
+                    "description": "Every label it has, without @; replaces the rest. A new name makes a new label",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -615,7 +674,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "A date in words, such as `every monday 9am`"
+                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one without a start begins at the next day that fits, which may be today. Null clears it"
                   },
                   "deadline": {
                     "description": "The last day it can be done, as `2027-03-01`",
@@ -631,7 +690,7 @@
                     "maximum": 1440
                   },
                   "assigneeId": {
-                    "description": "Who does it, in a shared project",
+                    "description": "Who does it: one of the `members` of its project",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -644,13 +703,14 @@
                     "maxLength": 64
                   },
                   "sectionId": {
+                    "description": "The section to put it in, which also sets its project",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
                   },
                   "parentId": {
-                    "description": "The task it is a sub-task of",
+                    "description": "The task to make it a sub-task of, which also sets its project and section",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -755,7 +815,7 @@
                     "maxLength": 500
                   },
                   "description": {
-                    "description": "Notes",
+                    "description": "The text under the title, in Markdown; replaces what was there. To add a remark, add a comment",
                     "type": "string",
                     "maxLength": 16000
                   },
@@ -770,7 +830,7 @@
                     ]
                   },
                   "labels": {
-                    "description": "Every label it has, without @; replaces the rest",
+                    "description": "Every label it has, without @; replaces the rest. A new name makes a new label",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -784,7 +844,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200,
-                    "description": "A date in words, such as `every monday 9am`"
+                    "description": "A date in words: `tomorrow 9am`, `2027-03-01`, `next friday`, `every 1st 9am`, `every 3 months`, `every mon starting mar 1`. Counted from today in the account's time zone; a repeating one without a start begins at the next day that fits, which may be today. Null clears it"
                   },
                   "deadline": {
                     "description": "The last day it can be done, as `2027-03-01`",
@@ -800,7 +860,7 @@
                     "maximum": 1440
                   },
                   "assigneeId": {
-                    "description": "Who does it, in a shared project",
+                    "description": "Who does it: one of the `members` of its project",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
@@ -813,17 +873,38 @@
                     "maxLength": 64
                   },
                   "sectionId": {
+                    "description": "The section to put it in, which also sets its project",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
                   },
                   "parentId": {
-                    "description": "The task it is a sub-task of",
+                    "description": "The task to make it a sub-task of, which also sets its project and section",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "addLabels": {
+                    "description": "Labels to add to those it has, without @. A new name makes a new label",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
+                  },
+                  "removeLabels": {
+                    "description": "Labels to take off, without @; the rest stay",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -1011,7 +1092,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "Where the page before said the next one starts",
             "schema": {
               "type": "string",
               "maxLength": 200
@@ -1307,7 +1388,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "Where the page before said the next one starts",
             "schema": {
               "type": "string",
               "maxLength": 200
@@ -1528,7 +1609,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "Where the page before said the next one starts",
             "schema": {
               "type": "string",
               "maxLength": 200
@@ -1661,7 +1742,7 @@
     "/comments": {
       "get": {
         "operationId": "listComments",
-        "summary": "List comments, oldest first",
+        "summary": "List comments, oldest first: every one you can see, or those of one task or project",
         "tags": [
           "comments"
         ],
@@ -1704,7 +1785,7 @@
             "name": "cursor",
             "in": "query",
             "required": false,
-            "description": "The `nextCursor` of the page before",
+            "description": "Where the page before said the next one starts",
             "schema": {
               "type": "string",
               "maxLength": 200

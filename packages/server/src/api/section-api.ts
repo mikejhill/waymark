@@ -7,7 +7,8 @@ import type { WorkspaceService } from "../workspace/index.ts";
 import type { Edits } from "./edits.ts";
 import { Finder } from "./finder.ts";
 import { Pages } from "./pages.ts";
-import { ApiViews, type ApiSchemas, type Page } from "./schemas.ts";
+import type { ApiSchemas, Page } from "./schemas.ts";
+import { ApiViews } from "./views.ts";
 
 /** Lists, adds, and renames sections. */
 export class SectionApi {

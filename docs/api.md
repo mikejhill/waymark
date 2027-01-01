@@ -80,7 +80,19 @@ needs: Read Only, and an end date.
   projects, as the app does.
 - To move a task, send `parentId`, `sectionId`, or `projectId`. The first of these that is
   set decides. `null` takes a task out of its parent or section.
-- In a `PATCH`, fields you leave out stay as they are.
+- In a `PATCH`, fields you leave out stay as they are. `labels` replaces every label; `addLabels`
+  and `removeLabels` change single ones. A label that does not exist yet is made.
+- A task comes with the names of its project, section, and assignee, and with how many comments
+  it has. `GET /comments?taskId=...` reads them.
+- A project comes with how many open tasks it has, without sub-tasks, and with the people who
+  share it. The `id` of one of them is what `assigneeId` takes.
+
+## Queries
+
+`query` takes what a filter in the app takes, such as `(today | overdue) & #Home & !@errand`. The
+app's help lists every term, and the OpenAPI document the main ones. `next 7 days` is today and the
+six days after it, and what is overdue. `search:` looks in titles, descriptions, and comments, so
+find the tasks of a project or section with `#Project` or `/Section`.
 
 ## Lists
 

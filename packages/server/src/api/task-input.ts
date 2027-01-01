@@ -72,6 +72,27 @@ export class TaskInput {
     };
   }
 
+  /** Every label a task should have after a change, or undefined when its labels stay as they are. */
+  static labelsAfter(
+    task: Task,
+    {
+      labels,
+      addLabels,
+      removeLabels,
+    }: Pick<
+      z.output<typeof ApiSchemas.taskChanges>,
+      "labels" | "addLabels" | "removeLabels"
+    >,
+  ): readonly string[] | undefined {
+    if (addLabels === undefined && removeLabels === undefined) {
+      return labels;
+    }
+    const removed = new Set(removeLabels?.map((name) => name.toLowerCase()));
+    return [...task.labels, ...(addLabels ?? [])].filter(
+      (name) => !removed.has(name.toLowerCase()),
+    );
+  }
+
   /** The command with its new task given to someone. */
   static assignedTo(command: Command, assigneeId: string | null): Command {
     return command.type === "put" && command.target.kind === "task"

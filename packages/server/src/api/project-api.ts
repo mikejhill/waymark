@@ -1,14 +1,20 @@
 /** @file Projects, as the API offers them. */
 
-import { EntityActions, Lookup, ProjectActions } from "@waymark/sync";
+import {
+  EntityActions,
+  Lookup,
+  ProjectActions,
+  type WorkspaceState,
+} from "@waymark/sync";
 import type { z } from "zod";
 
 import type { WorkspaceService } from "../workspace/index.ts";
 import type { Edits } from "./edits.ts";
 import { Finder } from "./finder.ts";
 import { Pages } from "./pages.ts";
-import { ApiViews, type ApiSchemas, type Page } from "./schemas.ts";
+import type { ApiSchemas, Page } from "./schemas.ts";
 import { TaskInput } from "./task-input.ts";
+import { ApiViews } from "./views.ts";
 
 /** Lists, adds, and changes projects. */
 export class ProjectApi {
@@ -26,16 +32,20 @@ export class ProjectApi {
     filter: z.output<typeof ApiSchemas.pageFilter>,
   ): Page<object> {
     const state = this.#workspace.state(userId);
+    const views = new ApiViews(state);
     return Pages.of(Lookup.live(state.project), filter, (project) =>
-      ApiViews.project(project),
+      views.project(project),
     );
+  }
+
+  /** One project as the API sends it. */
+  static #shown(state: WorkspaceState, id: string): object {
+    return new ApiViews(state).project(new Finder(state).find("project", id));
   }
 
   /** One project. */
   get(userId: string, id: string): object {
-    return ApiViews.project(
-      new Finder(this.#workspace.state(userId)).find("project", id),
-    );
+    return ProjectApi.#shown(this.#workspace.state(userId), id);
   }
 
   /** Add a project. */
@@ -62,7 +72,7 @@ export class ProjectApi {
             : command,
         );
     });
-    return ApiViews.project(project);
+    return ProjectApi.#shown(this.#workspace.state(userId), project.id);
   }
 
   /** Change some fields of a project. */
@@ -87,6 +97,6 @@ export class ProjectApi {
         new EntityActions(context).update({ kind: "project", id, changes }),
       ];
     });
-    return ApiViews.project(new Finder(state).find("project", id));
+    return ProjectApi.#shown(state, id);
   }
 }
