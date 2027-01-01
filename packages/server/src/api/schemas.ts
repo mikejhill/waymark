@@ -248,7 +248,8 @@ export class ApiSchemas {
           "The text, in Markdown. Only a comment with files can do without",
       }),
       attachmentIds: z.array(ApiSchemas.#id).max(10).optional().meta({
-        description: "The `id` of each file to attach, as `addFile` gave it",
+        description:
+          "The `id` of each file to attach, as `addFile` gave it or as another comment lists it",
       }),
     })
     .refine(

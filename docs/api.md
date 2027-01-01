@@ -97,7 +97,7 @@ comments it can list, and no others.
 
 To add a file, send it to `POST /files` as `multipart/form-data`, in a part named `file`, up to
 25 MB. Then name its `id` in the `attachmentIds` of a new comment, which takes up to 10 files and
-may do without a `body`. A file that no comment has after a day is removed.
+may do without a `body`. The `id` of a file on another comment you can list works too. A file that no comment has after a day is removed.
 
 ## Queries
 

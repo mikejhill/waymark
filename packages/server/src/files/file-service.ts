@@ -32,7 +32,8 @@ export interface FileServiceDependencies {
 export class FileService {
   /** Files no comment points at are removed once they are this old. */
   static readonly #unusedGraceMs = 24 * 60 * 60 * 1000;
-  static readonly #mediaType = /^[\w.+-]+\/[\w.+-]+$/;
+  // No longer than a comment can hold.
+  static readonly #mediaType = /^(?=.{1,255}$)[\w.+-]+\/[\w.+-]+$/;
 
   readonly #store: SqliteStore;
   readonly #blobs: BlobStore;

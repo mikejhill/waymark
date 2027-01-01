@@ -833,6 +833,30 @@ describe("adding files", () => {
     expect(new Uint8Array(await back.arrayBuffer())).toStrictEqual(bytes);
   });
 
+  it("lets a file on a comment be used again by those who can list it", async () => {
+    const team = new Group();
+    const id = await Files.attached(team, "ana");
+    team.share("bo");
+    const api = Files.writer(team, "bo");
+    const again = { taskId: "t1", attachmentIds: [id] };
+
+    const comment = await api.ok("POST", "/comments", again);
+    expect(comment).toMatchObject({ attachments: [{ id }] });
+
+    team.h.api.remove("bo", "comment", Programs.idOf(comment));
+    team.h.api.remove("ana", "comment", "with-file");
+    expect((await api.fails("POST", "/comments", again))[0]).toBe(400);
+  });
+
+  it("keeps a type that a comment can hold", async () => {
+    const api = Files.writer(new Group(), "ana");
+    const type = `text/${"x".repeat(300)}`;
+
+    expect(
+      await Files.added(api, new File(["a"], "odd", { type })),
+    ).toMatchObject({ type: "application/octet-stream" });
+  });
+
   it("needs a token that may change things", async () => {
     const api = Files.reader(new Group(), "ana");
 

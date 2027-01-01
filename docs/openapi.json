@@ -1874,7 +1874,7 @@
                     "maxLength": 15000
                   },
                   "attachmentIds": {
-                    "description": "The `id` of each file to attach, as `addFile` gave it",
+                    "description": "The `id` of each file to attach, as `addFile` gave it or as another comment lists it",
                     "maxItems": 10,
                     "type": "array",
                     "items": {
