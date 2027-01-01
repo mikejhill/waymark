@@ -7,7 +7,7 @@ import {
   People,
   ProjectActions,
   Routes,
-  TeamActions,
+  TeamFolds,
   Teams,
   type ViewRef,
 } from "../workspace/index.ts";
@@ -33,10 +33,7 @@ function Fold(props: {
       aria-expanded={!collapsed}
       aria-label={kind === "team" ? `Show What Is in ${name}` : name}
       onClick={() => {
-        controller.run(
-          new TeamActions(controller.context()).toggleFold(kind, id),
-          null,
-        );
+        controller.run(TeamFolds.toggle(controller.context(), kind, id), null);
       }}
     >
       <FoldMark folded={collapsed} />

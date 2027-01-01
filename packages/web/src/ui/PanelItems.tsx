@@ -14,6 +14,7 @@ import {
 } from "../workspace/index.ts";
 import { CompleteOn, DoneEarlierItem } from "./CompleteOn.tsx";
 import { useController } from "./Controller.tsx";
+import { Phone } from "./phone.ts";
 
 /** What a day has to do with the task: whether to focus on it, and passing over one of its dates. */
 function DayItems(props: {
@@ -94,6 +95,7 @@ export function PanelItems(
       {text}
     </button>
   );
+  const trail = Routes.hashOf({ kind: "history", of: "task", id: task.id });
   if (completing) {
     return <CompleteOn tasks={[task]} close={close} />;
   }
@@ -145,7 +147,14 @@ export function PanelItems(
           : null}
         <a
           className="menu-item"
-          href={Routes.hashOf({ kind: "history", of: "task", id: task.id })}
+          onClick={() => {
+            close();
+            // Opened over its trail, it only has to go.
+            if (Phone.isNarrow() && window.location.hash === trail) {
+              onClose();
+            }
+          }}
+          href={trail}
         >
           Audit trail
         </a>

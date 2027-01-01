@@ -112,6 +112,7 @@ export { Taking } from "./taking.ts";
 export { Branches } from "./branches.ts";
 export { Tallies } from "./tallies.ts";
 export { ProjectPlaces, TeamActions } from "./team-changes.ts";
+export { TeamFolds } from "./team-folds.ts";
 export { Teams } from "./teams.ts";
 export { TemplateActions } from "./template-actions.ts";
 export { TemplateText } from "./template-text.ts";

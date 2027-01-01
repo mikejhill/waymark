@@ -5179,7 +5179,7 @@ test("UX-116 search groups what it finds, and starts from what was open lately",
   await expect(field).toBeFocused();
   await expect(group("Projects")).toHaveCount(0);
   await field.fill(">");
-  await expect(group("Commands").getByRole("button")).toHaveCount(9);
+  await expect(group("Commands").getByRole("button")).toHaveCount(10);
 
   // A long list opens in place, and the choice stays where it was.
   await field.fill("settings");
@@ -9094,4 +9094,264 @@ test("UX-205 what a program says was done before is in the history, on its day",
   await page.goto("/#/settings/integrations");
   await page.getByRole("button", { name: "Revoke Tidebook" }).click();
   await Steps.confirm(page, "Revoke", "Tidebook");
+});
+
+test("UX-206 what was undone can be redone, step by step, with the keys", async ({
+  page,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Forecastle");
+  await Steps.capture(page, "Splice the painter");
+  await Steps.capture(page, "Whip the painter");
+  await Steps.blur(page);
+  const rows = page.locator("main li.task");
+  const message = page.locator(".toast");
+  await page
+    .getByRole("checkbox", { name: "Complete Splice the painter" })
+    .click();
+  await expect(rows).toHaveCount(1);
+  await page
+    .getByRole("checkbox", { name: "Complete Whip the painter" })
+    .click();
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(rows).toHaveText([/Whip the painter/]);
+  await page.keyboard.press("Control+z");
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(message).toContainText("Redid: ");
+  await expect(rows).toHaveText([/Whip the painter/]);
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(rows).toHaveCount(0);
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(message).toContainText("Nothing to redo.");
+  // Redoing is a step that can be undone, and so on.
+  await page.keyboard.press("Control+z");
+  await expect(rows).toHaveText([/Whip the painter/]);
+  // Search has both.
+  for (const [command, count] of [
+    ["Redo", 0],
+    ["Undo", 1],
+  ] as const) {
+    await page.keyboard.press("/");
+    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").fill(command);
+    await search.getByRole("button", { name: command }).first().click();
+    await expect(rows).toHaveCount(count);
+  }
+  // While something is typed, the keys are for the text.
+  const line = page.getByRole("textbox", { name: "Add Task" });
+  await line.click();
+  await page.keyboard.type("Tar");
+  await expect(line).toHaveValue("Tar");
+  await page.keyboard.press("Control+z");
+  await expect(line).not.toHaveValue("Tar");
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(line).toHaveValue("Tar");
+  await expect(rows).toHaveText([/Whip the painter/]);
+  // Something new ends what could be redone.
+  await line.fill("Coil the painter");
+  await line.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await Steps.blur(page);
+  await page.keyboard.press("Control+Shift+Z");
+  await expect(message).toContainText("Nothing to redo.");
+  await expect(rows).toHaveCount(2);
+  await Steps.synced(page);
+  await page.reload();
+  await expect(rows).toHaveCount(2);
+});
+
+test("UX-206 a message that something was undone offers to redo it, on a phone too", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Fiddlehead");
+  await Steps.capture(page, "Varnish the tiller");
+  await Steps.synced(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto(`/${new URL(page.url()).hash}`);
+  const row = phone.locator("main li.task", { hasText: "Varnish the tiller" });
+  const message = phone.locator(".toast");
+  const offer = (name: "Undo" | "Redo"): Locator =>
+    message.getByRole("button", { name, exact: true });
+  await phone
+    .getByRole("checkbox", { name: "Complete Varnish the tiller" })
+    .tap();
+  await expect(row).toHaveCount(0);
+  // Undo pressed twice at once does not undo and redo.
+  await offer("Undo").dblclick();
+  await expect(message).toContainText("Undid: ");
+  await expect(row).toHaveCount(1);
+  await offer("Redo").tap();
+  await expect(message).toContainText("Redid: ");
+  await expect(row).toHaveCount(0);
+  // A click counts as one press, however soon after the tap on Redo.
+  await offer("Undo").click();
+  await expect(row).toHaveCount(1);
+  await Steps.synced(phone);
+  await close();
+});
+
+test("UX-207 on a phone the audit trail of a task is in front of it, and one step leads back", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Bowsprit");
+  await Steps.capture(page, "Grease the winch");
+  await Steps.synced(page);
+  const address = new URL(page.url()).hash;
+  const { phone, close } = await Doings.openPhone(browser);
+  await phone.goto(`/${address}`);
+  const panel = phone.locator(".panel");
+  const trail = phone.getByRole("main", {
+    name: "Audit trail of Grease the winch",
+  });
+  const openTrail = async (): Promise<void> => {
+    await panel.getByRole("button", { name: "More for This Task" }).tap();
+    await panel.getByRole("link", { name: "Audit trail" }).tap();
+    await expect(trail).toContainText("You added");
+    await expect(panel).toHaveCount(0);
+    await expect(phone.locator(".menu-card")).toHaveCount(0);
+  };
+  await phone
+    .locator("main li.task", { hasText: "Grease the winch" })
+    .locator(".task-body")
+    .tap();
+  await openTrail();
+  await trail.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(panel).toContainText("Grease the winch");
+  await expect(phone.locator(".menu-card")).toHaveCount(0);
+  await openTrail();
+  await phone.goBack();
+  await expect(panel).toContainText("Grease the winch");
+  expect(new URL(phone.url()).hash).toBe(address);
+  // Back from the task is the list, as ever.
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(
+    phone.getByRole("heading", { name: "Bowsprit", level: 1 }),
+  ).toBeVisible();
+
+  // Opened again from its trail, it is over that, and goes back to it.
+  const row = phone.locator("main li.task", { hasText: "Grease the winch" });
+  await row.locator(".task-body").tap();
+  await openTrail();
+  const again = trail.getByRole("button", { name: "Grease the winch" }).first();
+  await again.tap();
+  await expect(panel).toContainText("Grease the winch");
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(trail).toBeVisible();
+  await again.tap();
+  await panel.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(panel).toHaveCount(0);
+  await again.tap();
+  await openTrail();
+  await trail.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(panel).toContainText("Grease the winch");
+  await phone.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(row).toBeVisible();
+
+  // Another way from the trail leaves the task as well.
+  await phone
+    .locator("main li.task", { hasText: "Grease the winch" })
+    .locator(".task-body")
+    .tap();
+  await openTrail();
+  const bar = phone.getByRole("navigation", { name: "Quick Access" });
+  await bar.getByRole("button", { name: "Projects" }).tap();
+  await bar.getByRole("link", { name: "Inbox" }).tap();
+  await expect(
+    phone.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await close();
+
+  // On a wide window the task stays beside its trail, and the menu is shut.
+  await Steps.open(
+    page.locator("main li.task", { hasText: "Grease the winch" }),
+  );
+  await page.getByRole("button", { name: "More for This Task" }).click();
+  await page
+    .locator(".panel")
+    .getByRole("link", { name: "Audit trail" })
+    .click();
+  await expect(
+    page.getByRole("main", { name: "Audit trail of Grease the winch" }),
+  ).toContainText("You added");
+  await expect(page.locator(".panel .menu-card")).toHaveCount(0);
+  await expect(page.locator(".panel")).toContainText("Grease the winch");
+});
+
+test("UX-208 a message on a phone does not cover an open menu, and both can be used", async ({
+  page,
+  browser,
+}) => {
+  await Accounts.signIn(page);
+  await Steps.newProject(page, "Lazarette");
+  await Steps.capture(page, "Empty the locker");
+  await Steps.capture(page, "Scrub the locker");
+  await Steps.synced(page);
+  const { phone, close } = await Doings.openPhone(browser);
+  // The message stays as long as the test needs it, and not six seconds.
+  await phone.addInitScript(() => {
+    const wait = window.setTimeout.bind(window);
+    Object.assign(window, {
+      setTimeout: (work: () => void, delay = 0): number =>
+        wait(work, delay === 6_000 ? 600_000 : delay),
+    });
+  });
+  await phone.goto(`/${new URL(page.url()).hash}`);
+  await phone.reload();
+  await phone
+    .getByRole("checkbox", { name: "Complete Scrub the locker" })
+    .tap();
+  const message = phone.locator(".toast");
+  const row = phone.locator("main li.task", { hasText: "Empty the locker" });
+  await row.locator(".task-body").tap();
+  await phone
+    .locator(".panel")
+    .getByRole("button", { name: "More for This Task" })
+    .tap();
+  const card = phone.locator(".panel .menu-card");
+  await expect(card.getByRole("button", { name: "Delete" })).toBeVisible();
+  await expect(message).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [above, below] = [
+        await message.boundingBox(),
+        await card.boundingBox(),
+      ];
+      return above !== null && below !== null
+        ? above.y >= 0 && above.y + above.height <= below.y
+        : null;
+    })
+    .toBe(true);
+  // However long it is and however low the screen, it stays clear of the menu.
+  await phone.setViewportSize({ width: 375, height: 400 });
+  await message.locator("span").evaluate((text) => {
+    text.textContent = "Grommet ".repeat(80);
+  });
+  await expect
+    .poll(async () => {
+      const above = await message.boundingBox();
+      const below = await card.boundingBox();
+      return above !== null && below !== null
+        ? below.y - above.y - above.height
+        : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
+  await phone.setViewportSize({ width: 375, height: 740 });
+  // Its button works there, and the menu stays.
+  await message.getByRole("button", { name: "Undo", exact: true }).tap();
+  await expect(message).toContainText("Undid: ");
+  await expect(card).toBeVisible();
+  await phone.goBack();
+  await expect(card).toHaveCount(0);
+  await expect(message).toBeVisible();
+  await close();
 });

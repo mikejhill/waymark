@@ -384,7 +384,7 @@ describe("TaskEntries", () => {
 /** A runner, and what it works with. */
 interface Begun {
   readonly engine: SyncEngine;
-  readonly toasts: { readonly notify: Mock; readonly withdrawUndo: Mock };
+  readonly toasts: { readonly notify: Mock; readonly withdrawOffer: Mock };
   readonly leave: Mock;
   readonly runner: CommandRunner;
   readonly add: readonly Command[];
@@ -401,7 +401,7 @@ describe("CommandRunner", () => {
       newId: TestIds.from(),
     });
     await engine.start();
-    const toasts = { notify: vi.fn(), withdrawUndo: vi.fn() };
+    const toasts = { notify: vi.fn(), withdrawOffer: vi.fn() };
     const leave = vi.fn();
     const stopLeaving = vi.fn();
     const runner = new CommandRunner({ engine, toasts, leave, stopLeaving });
@@ -414,17 +414,21 @@ describe("CommandRunner", () => {
     return { engine, toasts, leave, runner, add };
   };
 
-  it("says what was done, and undoes it", async () => {
+  it("says what was done, undoes it, and does it again", async () => {
     const { engine, toasts, leave, runner, add } = await begin();
     expect(runner.run(add, "Added task")).toBe(true);
     expect(engine.state.task.size).toBe(1);
     expect(leave).toHaveBeenCalledOnce();
-    runner.undo();
-    runner.undo();
+    runner.take("undo");
+    runner.take("undo");
+    runner.take("redo");
+    runner.take("redo");
     expect(toasts.notify.mock.calls).toStrictEqual([
-      ["Added task", true],
-      ["Undid: Added task"],
+      ["Added task", "undo"],
+      ["Undid: Added task", "redo"],
       ["Nothing to undo."],
+      ["Redid: Added task", "undo"],
+      ["Nothing to redo."],
     ]);
   });
 
@@ -433,7 +437,7 @@ describe("CommandRunner", () => {
     expect(runner.run([], "Nothing")).toBe(true);
     runner.run(add, "Added task", { silent: true });
     expect(toasts.notify).not.toHaveBeenCalled();
-    expect(toasts.withdrawUndo).toHaveBeenCalledOnce();
+    expect(toasts.withdrawOffer).toHaveBeenCalledOnce();
   });
 
   it("says why something could not be done, or undone", async () => {
@@ -452,7 +456,7 @@ describe("CommandRunner", () => {
       label: "Added task",
       reason: "it has changed since",
     });
-    runner.undo();
+    runner.take("undo");
     expect(toasts.notify).toHaveBeenLastCalledWith(
       `Couldn't undo "Added task": it has changed since`,
     );

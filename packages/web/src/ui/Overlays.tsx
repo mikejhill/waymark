@@ -1,4 +1,4 @@
-/** @file What lies over the page for a moment: the undo toast, lost changes, and what holds Search and quick add. */
+/** @file What lies over the page for a moment: the message, lost changes, and what holds Search and quick add. */
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
@@ -7,35 +7,48 @@ import { useBackToClose } from "./BackCloses.tsx";
 import { Icon } from "./Icons.tsx";
 import { useSwipeAway } from "./Swipe.tsx";
 
-/** A message with an optional Undo button. */
+/** What a message can offer to do about what it says. */
+export type Offer = "undo" | "redo";
+
+/** A message, and what its button does if it has one. */
 export interface ToastMessage {
   readonly id: number;
   readonly text: string;
-  readonly undo: boolean;
+  readonly offer: Offer | undefined;
 }
 
 /** The toast; goes after six seconds, or at once when it is closed or swiped away (P4: undo instead of confirm). */
 export function Toast(props: {
   readonly toast: ToastMessage;
-  readonly onUndo: () => void;
+  readonly onTake: (offer: Offer) => void;
   readonly onDismiss: () => void;
 }): ReactElement {
-  const { onDismiss } = props;
+  const { toast, onDismiss, onTake } = props;
+  const { offer } = toast;
   const swipe = useSwipeAway(onDismiss);
   useEffect(() => {
     const handle = setTimeout(onDismiss, 6_000);
     return () => {
       clearTimeout(handle);
     };
-  }, [props.toast.id, onDismiss]);
+  }, [toast.id, onDismiss]);
   return (
     <div className="toast" role="status" aria-live="polite" {...swipe}>
-      <span>{props.toast.text}</span>
-      {props.toast.undo ? (
-        <button type="button" className="quiet" onClick={props.onUndo}>
-          Undo
+      <span>{toast.text}</span>
+      {offer === undefined ? null : (
+        <button
+          type="button"
+          className="quiet"
+          onClick={(event) => {
+            // Redo comes where Undo was, and the second press of a quick two is not meant for it.
+            if (event.detail < 2) {
+              onTake(offer);
+            }
+          }}
+        >
+          {offer === "undo" ? "Undo" : "Redo"}
         </button>
-      ) : null}
+      )}
       <button
         type="button"
         className="icon-button toast-close"

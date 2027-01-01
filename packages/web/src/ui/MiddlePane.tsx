@@ -44,11 +44,19 @@ function PastPane(props: {
   >;
   readonly state: WorkspaceState;
   readonly now: Date;
+  readonly onClose: (() => void) | undefined;
 }): ReactElement {
-  const { viewRef, state, now } = props;
+  const { viewRef, state, now, onClose } = props;
   switch (viewRef.kind) {
     case "history":
-      return <HistoryPane viewRef={viewRef} state={state} now={now} />;
+      return (
+        <HistoryPane
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          onClose={onClose}
+        />
+      );
     case "progress":
       return <ProgressPane state={state} now={now} />;
     case "notifications":
@@ -63,6 +71,8 @@ interface PaneProps<Shown extends ViewRef> {
   readonly now: Date;
   readonly data: DataActions;
   readonly onSignOut: (from: SignOutFrom) => void;
+  /** Leads back to the task that an audit trail is in front of, if it is. */
+  readonly onClose: (() => void) | undefined;
 }
 
 /** The screens that show no list of tasks. */
@@ -79,7 +89,14 @@ function OwnPane(props: PaneProps<OwnRef>): ReactElement {
     case "history":
     case "progress":
     case "notifications":
-      return <PastPane viewRef={viewRef} state={state} now={now} />;
+      return (
+        <PastPane
+          viewRef={viewRef}
+          state={state}
+          now={now}
+          onClose={props.onClose}
+        />
+      );
     case "templates":
       return <TemplatesPane state={state} />;
     case "settings":

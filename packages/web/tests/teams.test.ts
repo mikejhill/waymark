@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   TeamActions,
+  TeamFolds,
   LabelNames,
   ProjectActions,
   TaskActions,
@@ -142,9 +143,9 @@ describe("what a team holds", () => {
   it("folds and unfolds", () => {
     const ws = Crew.crew();
     const { teamId } = Crew.ids(ws);
-    ws.run(new TeamActions(ws.context()).toggleFold("team", teamId));
+    ws.run(TeamFolds.toggle(ws.context(), "team", teamId));
     expect(ws.state.team.get(teamId)?.collapsed).toBe(true);
-    ws.run(new TeamActions(ws.context()).toggleFold("team", teamId));
+    ws.run(TeamFolds.toggle(ws.context(), "team", teamId));
     expect(ws.state.team.get(teamId)?.collapsed).toBe(false);
   });
 });

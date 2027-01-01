@@ -38,6 +38,7 @@ export type ShortcutAction =
   | "priority4"
   | KeyedField
   | "undo"
+  | "redo"
   | "asText"
   | "taskMenu"
   | "more"
@@ -109,6 +110,7 @@ export class Shortcuts {
   static readonly #withCtrl: ReadonlyMap<string, ShortcutAction> = new Map([
     ["k", "palette"],
     ["z", "undo"],
+    ["Z", "redo"],
     ["arrowup", "moveUp"],
     ["arrowdown", "moveDown"],
     ["arrowright", "indent"],
@@ -121,7 +123,12 @@ export class Shortcuts {
       return null;
     }
     if (press.ctrl) {
-      return Shortcuts.#withCtrl.get(press.key.toLowerCase()) ?? null;
+      const { key } = press;
+      return (
+        Shortcuts.#withCtrl.get(key) ??
+        Shortcuts.#withCtrl.get(key.toLowerCase()) ??
+        null
+      );
     }
     return (
       (afterG ? Shortcuts.#afterG : Shortcuts.#single).get(press.key) ?? null

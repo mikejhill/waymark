@@ -31,7 +31,7 @@ class HashLinks {
  * always the same function.
  */
 export function useViewRef(
-  onLeave: () => void,
+  onLeave: (to: ViewRef) => void,
 ): [ViewRef, (ref: ViewRef) => void] {
   const [ref, setRef] = useState(() => Routes.viewOf(window.location.hash));
   const shown = useRef(Routes.hashOf(ref));
@@ -39,7 +39,7 @@ export function useViewRef(
     (next: ViewRef) => {
       if (Routes.hashOf(next) !== shown.current) {
         shown.current = Routes.hashOf(next);
-        onLeave();
+        onLeave(next);
       }
       setRef(next);
     },
@@ -81,16 +81,23 @@ export function useViewRef(
  * Give open details an entry in the browser's history, so that Back closes them and goes no further.
  * Moving from one task to another keeps the one entry; a link followed with them open leaves them
  * open; and an entry of details closed since is passed over rather than opening them again.
+ * @param openId - The task whose details are open.
+ * @param isBehind - Whether another page is in front of them, over their entry.
+ * @param show - Told which details the browser's history came to, or null for none; always the same function.
  */
 export function useBackCloses(
   openId: string | null,
-  setOpenId: (taskId: string | null) => void,
+  isBehind: boolean,
+  show: (taskId: string | null) => void,
 ): void {
   // Which opening of the details is showing, counted up; null while they are closed.
   const live = useRef<number | null>(null);
   const openings = useRef(0);
   useEffect(() => {
     if (openId !== null) {
+      if (isBehind) {
+        return;
+      }
       if (live.current === null) {
         openings.current += 1;
         live.current = openings.current;
@@ -111,7 +118,7 @@ export function useBackCloses(
         }
       });
     }
-  }, [openId]);
+  }, [openId, isBehind]);
   useEffect(() => {
     const onPop = (): void => {
       if (BackEntries.pop()) {
@@ -122,16 +129,15 @@ export function useBackCloses(
         TaskEntries.see();
         return;
       }
-      if (TaskEntries.current()?.opening !== live.current) {
-        setOpenId(null);
-      }
+      const entry = TaskEntries.current();
+      show(entry?.opening === live.current ? entry.taskId : null);
     };
     window.addEventListener("popstate", onPop);
     BackEntries.start();
     return () => {
       window.removeEventListener("popstate", onPop);
     };
-  }, [setOpenId]);
+  }, [show]);
 }
 
 /** Open the task of a notification pressed while the app is already open. */

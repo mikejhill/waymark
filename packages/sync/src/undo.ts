@@ -19,6 +19,8 @@ interface Step {
   readonly id: string;
   readonly before: Entity | undefined;
   readonly after: Entity | null;
+  /** Whether it went to the trash at the moment of things that were there already, and may stay without it. */
+  readonly joined: boolean;
 }
 
 /** What an action did, kept so that it can be undone. */
@@ -38,6 +40,15 @@ export class Undoing {
     "setting",
     "notification",
   ]);
+  /** Fields that say what something is in, or attached to. */
+  static readonly #places = [
+    "taskId",
+    "parentId",
+    "sectionId",
+    "projectId",
+    "folderId",
+    "teamId",
+  ];
   /** Fields that only a whole entity can carry, by kind. */
   static readonly #wholeOnly: Partial<Record<EntityKind, readonly string[]>> = {
     comment: ["authorId"],
@@ -55,12 +66,18 @@ export class Undoing {
 
   /**
    * Take back what an action did. What it deleted comes back first, because other things may
-   * return to it, and what it made goes last, because other things may have to leave it.
+   * return to it, and what it made goes last, because other things may have to leave it. What it
+   * restored goes once what stays has left it.
    */
   undo(done: Done): void {
-    const mine = new Set(done.map(({ kind, id }) => `${kind}:${id}`));
-    done.forEach((step) => {
-      this.#unmove(step, mine);
+    const keysOf = (steps: Done): ReadonlySet<string> =>
+      new Set(steps.map(({ kind, id }) => `${kind}:${id}`));
+    const going = keysOf(
+      done.filter(({ before }) => (before?.deletedAt ?? null) !== null),
+    );
+    const still = this.#withoutMoved(done);
+    still.forEach((step) => {
+      this.#unmove(step, going);
     });
     done.forEach((step) => {
       if (Undoing.#isFocus(step)) {
@@ -68,6 +85,10 @@ export class Undoing {
       } else {
         this.#unedit(step);
       }
+    });
+    const mine = keysOf(done);
+    still.forEach((step) => {
+      this.#unmove(step, mine);
     });
     done.forEach((step) => {
       this.#unmake(step);
@@ -90,11 +111,24 @@ export class Undoing {
     };
     const rank = ({ kind, id }: Step): number =>
       ENTITY_KINDS.indexOf(kind) * 100 + depth(kind, id);
+    const trashed = new Set<string | null | undefined>(
+      ENTITY_KINDS.flatMap((kind) =>
+        [...before[kind].values()].map(({ deletedAt }) => deletedAt),
+      ),
+    );
     return [...last.values()]
       .flatMap(({ kind, id, entity }): Step[] =>
         kind === "member"
           ? []
-          : [{ kind, id, before: before[kind].get(id), after: entity }],
+          : [
+              {
+                kind,
+                id,
+                before: before[kind].get(id),
+                after: entity,
+                joined: trashed.has(entity?.deletedAt),
+              },
+            ],
       )
       .sort((a, b) => rank(a) - rank(b));
   }
@@ -137,8 +171,40 @@ export class Undoing {
     }
   }
 
+  /** The steps about what is where the action left it, and not in or attached to what someone moved since. */
+  #withoutMoved(done: Done): Done {
+    const moved = new Set<unknown>();
+    // What holds something comes before it.
+    return done.filter((step) => {
+      const { id, after } = step;
+      const isMoved =
+        this.#hasMoved(step) ||
+        (after !== null &&
+          Undoing.#places.some((name) => moved.has(Reflect.get(after, name))));
+      if (isMoved) {
+        moved.add(id);
+      }
+      return !isMoved;
+    });
+  }
+
+  /** Whether something is in another place than the action left it in. */
+  #hasMoved({ kind, id, after }: Step): boolean {
+    const current: Entity | undefined = this.#state[kind].get(id);
+    return (
+      after !== null &&
+      current !== undefined &&
+      Undoing.#places.some(
+        (name) => Reflect.get(after, name) !== Reflect.get(current, name),
+      )
+    );
+  }
+
   /** Bring back what was deleted, and put back in the trash what was restored. */
-  #unmove({ kind, id, before, after }: Step, mine: ReadonlySet<string>): void {
+  #unmove(
+    { kind, id, before, after, joined }: Step,
+    along: ReadonlySet<string>,
+  ): void {
     if (before === undefined) {
       return;
     }
@@ -154,25 +220,34 @@ export class Undoing {
       return;
     }
     if (before.deletedAt === null && after.deletedAt !== null) {
-      this.#trash("restore", kind, id, this.#at());
+      this.#revive(kind, current, joined);
     }
     if (before.deletedAt !== null && after.deletedAt === null) {
-      this.#retrash(kind, id, before.deletedAt, mine);
+      this.#retrash(kind, id, before.deletedAt, along);
+    }
+  }
+
+  /** Bring something back with what went along with it, or `alone` where more has that moment than did. */
+  #revive(kind: Step["kind"], current: Entity, alone: boolean): void {
+    if (alone) {
+      this.#put(kind, { ...current, deletedAt: null, updatedAt: this.#at() });
+    } else {
+      this.#trash("restore", kind, current.id, this.#at());
     }
   }
 
   /**
    * Put back in the trash what the action restored, at the moment it went there before, so that
-   * it still belongs with what went with it then.
+   * it still belongs with what went with it then, unless it holds more than may go along.
    */
   #retrash(
     kind: Step["kind"],
     id: string,
     at: string,
-    mine: ReadonlySet<string>,
+    along: ReadonlySet<string>,
   ): void {
     // What came back along with it may hold something else by now.
-    if (!new Contents(this.#state).holdsLive(kind, id, mine)) {
+    if (!new Contents(this.#state).holdsLive(kind, id, along)) {
       this.#trash("delete", kind, id, at);
     }
   }

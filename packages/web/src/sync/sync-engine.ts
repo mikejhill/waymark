@@ -61,6 +61,8 @@ export class SyncEngine {
   readonly #outbox: Outbox;
   readonly #authoring: Authoring;
   readonly #undo = new UndoStack();
+  /** What was undone since the last action, each as the change that undoing it was. */
+  readonly #redo = new UndoStack();
   readonly #retry: RetryTimer;
   readonly #listeners = new Set<() => void>();
   /** The server's data, and the same with the commands that wait on top. */
@@ -139,10 +141,24 @@ export class SyncEngine {
   }
 
   /**
-   * Apply commands locally and queue them for the server.
+   * Apply commands locally and queue them for the server. With a label they can be undone, and what
+   * was undone before them cannot be redone anymore.
    * @returns An error when a command is invalid; nothing is applied or queued then.
    */
   dispatch(commands: readonly Command[], label: string | null): DispatchResult {
+    const result = this.#apply(commands, label, this.#undo);
+    if (result.ok && label !== null) {
+      this.#redo.clear();
+    }
+    return result;
+  }
+
+  /** Apply commands and queue them, and remember under a label how to take them back. */
+  #apply(
+    commands: readonly Command[],
+    label: string | null,
+    memory: UndoStack,
+  ): DispatchResult {
     if (this.#stopped) {
       return { ok: false, error: "Not saved: you are signing out" };
     }
@@ -152,7 +168,7 @@ export class SyncEngine {
       return authored;
     }
     if (label !== null) {
-      this.#undo.push(label, Undoing.stepsOf(before, authored.changes));
+      memory.push(label, Undoing.stepsOf(before, authored.changes));
     }
     this.#view = authored.state;
     this.#outbox.add(authored.commands);
@@ -164,11 +180,21 @@ export class SyncEngine {
 
   /** Take back the most recent undoable action, except for what changed again since. */
   undo(): UndoResult {
+    return this.#takeBack(this.#undo, this.#redo);
+  }
+
+  /** Do again what was undone last, except for what changed since. It can be undone again. */
+  redo(): UndoResult {
+    return this.#takeBack(this.#redo, this.#undo);
+  }
+
+  /** Take back the last of what one memory holds, which the other then can take back. */
+  #takeBack(from: UndoStack, to: UndoStack): UndoResult {
     const { now, newId } = this.#options;
-    return this.#undo.takeBack(
+    return from.takeBack(
       this.#view,
       { now: now?.() ?? new Date(), newId },
-      (commands) => this.dispatch(commands, null),
+      (commands, label) => this.#apply(commands, label, to),
     );
   }
 
@@ -303,6 +329,7 @@ export class SyncEngine {
     if (this.#seen.epoch !== undefined && this.#seen.epoch !== epoch) {
       // Undo would bring back what was there before the backup was restored.
       this.#undo.clear();
+      this.#redo.clear();
     }
     this.#confirmed = true;
     this.#base = StateChanges.into(base, changes);

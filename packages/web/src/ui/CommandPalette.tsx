@@ -11,18 +11,22 @@ import {
 } from "react";
 
 import { Finder, FindText } from "../workspace/index.ts";
+import { AddedTeam } from "./added-team.ts";
+import { useController } from "./Controller.tsx";
 import { useFocusOnMount } from "./Focus.tsx";
 import { Icon } from "./Icons.tsx";
 import { Overlay } from "./Overlays.tsx";
 import {
   PaletteRows,
+  type GivenCommands,
   type PaletteActions,
   type PaletteRow,
 } from "./PaletteRows.tsx";
 import { useSimilar } from "./Similar.tsx";
 
 /** Palette settings. */
-export interface CommandPaletteProps extends PaletteActions {
+export interface CommandPaletteProps extends Omit<PaletteActions, "commands"> {
+  readonly commands: GivenCommands;
   readonly state: WorkspaceState;
   /** What was opened before, the latest first, without what is open now. */
   readonly recent: readonly string[];
@@ -68,6 +72,16 @@ function Scopes(props: {
 /** The search over the page, from which everything can be reached. */
 export function CommandPalette(props: CommandPaletteProps): ReactElement {
   const { state, recent } = props;
+  const controller = useController();
+  const actions: PaletteActions = {
+    ...props,
+    commands: {
+      ...props.commands,
+      team: () => {
+        AddedTeam.make(controller);
+      },
+    },
+  };
   const [typed, setTyped] = useState("");
   const [active, setActive] = useState(0);
   const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
@@ -79,12 +93,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement {
   const similar = useSimilar(typed);
   const groups = [
     ...found.map((group) =>
-      PaletteRows.groupRows(group, typed, props, (title) => {
+      PaletteRows.groupRows(group, typed, actions, (title) => {
         setWhole(new Set([...whole, title]));
       }),
     ),
     ...PaletteRows.searches(typed, props.navigate),
-    ...PaletteRows.similar(similar, found, state, props),
+    ...PaletteRows.similar(similar, found, state, actions),
   ];
   const rows = groups.flatMap((group) => group.rows);
   const places = new Map(rows.map((row, index) => [row, index]));

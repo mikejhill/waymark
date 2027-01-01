@@ -18,9 +18,10 @@ import { SectionDrags } from "./section-drags.ts";
 import { SectionKeys } from "./section-keys.ts";
 import { TaskKeys } from "./task-keys.ts";
 
-/** What the keys can open over the page, and undoing. */
+/** What the keys can open over the page, undoing, and redoing. */
 export interface ShellActions {
   readonly undo: () => void;
+  readonly redo: () => void;
   /** Add a task, beside what the keys are at. */
   readonly addTask: (spot: AddSpot) => void;
   readonly speak: (spot: AddSpot) => void;
@@ -194,6 +195,7 @@ export class ShortcutActions {
     | "more"
     | "display"
     | "undo"
+    | "redo"
     | "help"
     | "close"
     | "notifications"
@@ -218,6 +220,7 @@ export class ShortcutActions {
         this.#shell.search(this.#travel.spot(view));
       },
       undo: this.#shell.undo,
+      redo: this.#shell.redo,
       help: this.#shell.listKeys,
       more: () => {
         Reach.header("more");

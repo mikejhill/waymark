@@ -19,6 +19,7 @@ import {
 } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
 import { GroupLists } from "./group-lists.ts";
+import { Icon } from "./Icons.tsx";
 import { TitleText } from "./TitleText.tsx";
 
 /** The view this screen shows. */
@@ -29,6 +30,8 @@ interface HistoryPaneProps {
   readonly viewRef: HistoryRef;
   readonly state: WorkspaceState;
   readonly now: Date;
+  /** Leads back to the task that this is in front of, if it is. */
+  readonly onClose?: (() => void) | undefined;
 }
 
 /** Entries read so far. */
@@ -364,6 +367,17 @@ export function HistoryPane(props: HistoryPaneProps): ReactElement {
             chosen={chosen}
             onChoose={setChosen}
           />
+        )}
+        {props.onClose === undefined || !isOfTask ? null : (
+          <button
+            type="button"
+            className="icon-button trail-close"
+            aria-label="Close"
+            title="Close"
+            onClick={props.onClose}
+          >
+            <Icon name="close" />
+          </button>
         )}
       </header>
       <Entries

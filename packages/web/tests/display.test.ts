@@ -97,6 +97,8 @@ describe("actionFor", () => {
     expect(Shortcuts.actionFor(press("n"), false)).toBe("addBelow");
     expect(Shortcuts.actionFor(press("ArrowDown"), false)).toBe("next");
     expect(Shortcuts.actionFor(press("K", true), false)).toBe("palette");
+    expect(Shortcuts.actionFor(press("z", true), false)).toBe("undo");
+    expect(Shortcuts.actionFor(press("Z", true), false)).toBe("redo");
     expect(Shortcuts.actionFor(press("t"), true)).toBe("goToday");
     expect(Shortcuts.actionFor(press("x"), true)).toBeNull();
     expect(Shortcuts.actionFor(press("d"), false)).toBe("due");

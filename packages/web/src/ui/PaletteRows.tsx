@@ -75,7 +75,10 @@ function Face(props: {
 }
 
 /** What the search can do, by the names its commands have. */
-export type Commands = Readonly<Record<FindCommand, () => void>>;
+type Commands = Readonly<Record<FindCommand, () => void>>;
+
+/** Those that the page gives the search; the others it does by itself. */
+export type GivenCommands = Omit<Commands, "team">;
 
 /** One row: a result, or a way to go on. */
 export interface PaletteRow {
