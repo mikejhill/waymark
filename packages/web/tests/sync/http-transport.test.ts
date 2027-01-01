@@ -374,6 +374,22 @@ const CASES: readonly Case[] = [
     gives: { secret: "s", fingerprint: "AA:BB", names: [] },
   },
   {
+    name: "createToken without a name",
+    call: async ({ integrations }) => integrations.createToken(" ", "read", 30),
+    sends: "POST /api/tokens",
+    body: { access: "read", days: 30 },
+    answer: { secret: "s", fingerprint: null, names: [] },
+    gives: { secret: "s", fingerprint: null, names: [] },
+  },
+  {
+    name: "rotateToken",
+    call: async ({ integrations }) => integrations.rotateToken("t1"),
+    sends: "POST /api/tokens/rotate",
+    body: { id: "t1" },
+    answer: { secret: "s", fingerprint: null, names: [] },
+    gives: { secret: "s", fingerprint: null, names: [] },
+  },
+  {
     name: "revokeToken",
     call: async ({ integrations }) => integrations.revokeToken("t1"),
     sends: "POST /api/tokens/revoke",

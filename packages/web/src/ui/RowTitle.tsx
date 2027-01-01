@@ -1,7 +1,7 @@
 /** @file The title of a task as a box in its row: Enter or leaving it saves, and Escape puts it back (P1). */
 
 import type { Task } from "@waymark/core";
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { TaskActions } from "../workspace/index.ts";
 import { useController } from "./Controller.tsx";
@@ -9,8 +9,9 @@ import { Drafts } from "./drafts.ts";
 import { useFieldDraft } from "./FieldDraft.tsx";
 import { FocusReturns } from "./focus-returns.ts";
 import { RowTyping } from "./row-work.ts";
+import { useTitleCaret } from "./RowWork.tsx";
 
-/** The box, with the caret at the end of the title. */
+/** The box, with the caret where the title was pressed, or else at its end. */
 export function RowTitle(props: {
   readonly task: Task;
   /** The key of the group the row is in. */
@@ -22,11 +23,13 @@ export function RowTitle(props: {
   const { draft, setDraft, settle } = useFieldDraft(`title/${task.id}`);
   const dropped = useRef(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Only where it starts: pressing elsewhere in the box moves it by itself.
+  const [caret] = useState(useTitleCaret() ?? -1);
   useEffect(() => {
     box.current?.focus();
-    box.current?.setSelectionRange(-1, -1);
+    box.current?.setSelectionRange(caret, caret);
     box.current?.scrollIntoView({ block: "nearest" });
-  }, []);
+  }, [caret]);
   const save = (): void => {
     const title = draft?.trim() ?? "";
     const isKept =

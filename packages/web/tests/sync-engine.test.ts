@@ -6,7 +6,11 @@ import { TaskLineParser } from "@waymark/core";
 import type { Command } from "@waymark/sync";
 import { describe, expect, it, vi } from "vitest";
 
-import { SyncEngine, type EngineOptions } from "../src/sync/index.ts";
+import {
+  ServerError,
+  SyncEngine,
+  type EngineOptions,
+} from "../src/sync/index.ts";
 import {
   ProjectActions,
   TaskLineActions,
@@ -137,6 +141,26 @@ describe("SyncEngine", () => {
     expect(
       [...server.state.task.values()].map((task) => task.title),
     ).toStrictEqual(["Call mom"]);
+  });
+
+  it("bears a few misses before it says so, and any number while nobody looks", async () => {
+    let patience = Number.POSITIVE_INFINITY;
+    const { engine: patient, server } = Engines.setup({
+      patience: () => patience,
+    });
+    await patient.start();
+    server.failure = new ServerError(503, "error", "Restarting");
+    await patient.sync();
+    await patient.sync();
+    expect(patient.status.state).toBe("syncing");
+    patience = 1;
+    await patient.sync();
+    expect(patient.status.state).toBe("syncing");
+    await patient.sync();
+    expect(patient.status.state).toBe("offline");
+    server.failure = null;
+    await patient.sync();
+    expect(patient.status.state).toBe("synced");
   });
 
   it("reports other failures as errors with their message", async () => {

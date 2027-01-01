@@ -15,16 +15,17 @@ export class HelpTopics {
       id: "tasks",
       title: "Working with Tasks",
       points: [
-        "Press a task to open its details, where everything about it can be changed: its name, dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
+        "Press a task to edit its title. The arrow at its end opens it, and so does a tap on a phone. There, everything about it can be changed: its dates, priority, project, labels, reminders, notes, sub-tasks, and comments with files.",
         "Enter edits the title of the task you are at, O opens it, E completes it, and Shift Q adds a sub-task under it. With a mouse, the plus sign on the task adds a sub-task; on a touchscreen, hold the task and choose Sub-Task.",
         "Finishing a task that repeats moves it to its next day. Undo takes back the last change, whatever it was.",
-        "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, to the list, and then the task closes.",
+        "In an open task, Up and Down go from field to field, Enter edits one, and Escape goes back a step: to the fields, and then the task closes.",
+        "Shift Enter adds a new task and opens it. Paste a picture or another file while you type a task, or with one highlighted, to attach it.",
         "Descriptions are written in Markdown: lists, checkboxes, links, bold, and more. Enter goes on with a list, Tab indents it, and Preview shows how it will look.",
         "Press Q anywhere to add a task. It goes to the project, section, or day of the task you are at; press Escape first to leave that task, and it goes to the page you are on. In a list, the line at its end adds to it, and each project and section has one of its own. The up and down arrow keys stop at these lines too, and Enter types in them.",
         "Shift and click selects several tasks, to finish, move, label, or plan them together. Dragging one of them takes the rest along.",
         "On a touchscreen, press and hold a task to select it, then tap others to add them. A swipe to the right completes a task and one to the left schedules it; Settings, General changes what each does.",
         "Deleting a project, section, or label asks first; a task goes at once, with Undo. Both wait in Trash for 30 days. Finished tasks are under Completed, where they can be reopened.",
-        "To speak tasks, press Shift S or the microphone beside a new task. Say one or several, with dates and projects, and check them before they are added. It needs an API key, which you enter in Settings, under Integrations. There you can also turn on Search by Meaning, which finds tasks that say the same in other words.",
+        "To speak tasks, press Shift S or the microphone beside a new task. Say one or several, with dates and projects, and check them before they are added. It needs an API key, which you enter in Settings, under Integrations. The same key turns on Semantic Search, which finds tasks that say the same in other words.",
       ],
     },
     {
@@ -105,7 +106,7 @@ export class HelpTopics {
       points: [
         "Waymark works without a connection. Changes are kept on the device and sent when it is back.",
         "Your Data, in Settings, has an export of everything, imports from other task managers, and the server's daily backups.",
-        "Integrations, in Settings, has API tokens, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
+        "Integrations, in Settings, has API tokens, semantic search, webhooks, and addresses that turn email into tasks. A view shown as a calendar has a link for other calendar apps.",
       ],
     },
   ];

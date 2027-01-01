@@ -18,6 +18,7 @@ import {
   type ViewRef,
 } from "../workspace/index.ts";
 import { AddStops } from "./add-stops.ts";
+import { AddedTasks } from "./added-tasks.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { useContinued } from "./Continued.tsx";
 import { useController } from "./Controller.tsx";
@@ -109,6 +110,7 @@ export function AddLine(
         placeholder="Add a task"
         describable
         divisible
+        adds
         fields={{ defaults, shown: inUse }}
         {...(inputRef === undefined ? {} : { inputRef })}
         {...useUnfinished(key)}
@@ -117,9 +119,10 @@ export function AddLine(
           props.onPasteLines(text, place ?? null);
         }}
         onSubmit={(draft, extra) =>
-          controller.run(
+          AddedTasks.run(
+            controller,
             new NewTasks(controller.context()).add(draft, defaults, extra),
-            "Added task",
+            extra,
             { silent: true },
           )
         }

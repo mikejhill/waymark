@@ -12,6 +12,7 @@ servers cannot run well.
 
 - **Each person uses their own API key**, for OpenAI from the start. Nothing is sent anywhere before a key
   is given, and searching by meaning is a choice of its own, as it sends the text of all open tasks.
+  Since 1.27.0 a key given in its section, Semantic Search, turns it on.
 - **The server asks the provider, not the browser.** So the key never goes back to a browser. It is stored
   encrypted with a key in a file beside the database, `secrets.key`. That file is in no backup of
   Waymark's own, so a copy of a backup gives nobody the API key.

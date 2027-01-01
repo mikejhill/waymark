@@ -1,6 +1,7 @@
 # 0029. Calmer Lists and Lines
 
-Status: Accepted, 2026-12-31.
+Status: Accepted, 2026-12-31. [Decision 0036](0036-pressing-and-pasting.md) changes what it says about
+the pointer: passing over a task highlights nothing.
 
 ## Context
 

@@ -147,8 +147,6 @@ describe("PageKeys", () => {
   });
 
   it.each([
-    ["PageDown", 290],
-    ["PageUp", 110],
     ["Home", 0],
     ["End", 1000],
     ["a", 200],
@@ -159,6 +157,14 @@ describe("PageKeys", () => {
     });
     expect(page.scrollTop).toBe(to);
     expect(taken).toBe(key !== "a");
+  });
+
+  it.each([
+    [1, 290],
+    [-1, 110],
+  ] as const)("turns the page by %i to %i", (step, to) => {
+    PageKeys.turn(step);
+    expect(page.scrollTop).toBe(to);
   });
 
   it("leaves the keys to a field, to shortcuts, and to a page without a list", () => {

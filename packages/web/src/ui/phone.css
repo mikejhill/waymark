@@ -14,6 +14,11 @@
     --tabs: calc(58px + env(safe-area-inset-bottom));
   }
 
+  /* A window for one new task has no bar. */
+  :root[data-alone] {
+    --tabs: env(safe-area-inset-bottom);
+  }
+
   /* The page has the whole screen but for the bar. */
   .shell,
   .shell.with-panel {
@@ -53,7 +58,7 @@
     inset: auto 0 0;
     z-index: 4;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: center;
     height: var(--tabs);
     padding-bottom: env(safe-area-inset-bottom);
@@ -100,23 +105,26 @@
     color: var(--fill-ink);
   }
 
+  /* What it opens comes up over the page, and over the bar itself. */
+  .tab-bar:has([aria-expanded="true"] + .menu-card) {
+    z-index: 30;
+  }
+
+  .tab-bar > .menu {
+    position: static;
+  }
+
+  .tab-bar .menu-card nav {
+    margin-block: 0 var(--space-3);
+  }
+
   .tab-bar .unread-dot {
     top: 9px;
     inset-inline-end: calc(50% - 16px);
     border-color: var(--side);
   }
 
-  /* The keyboard takes half the screen: what is typed needs the rest. */
-  :root:has(
-    main :is(input:not([type="checkbox"], [type="radio"]), textarea):focus
-  ) {
-    --tabs: 0px;
-  }
-
-  :root:has(
-      main :is(input:not([type="checkbox"], [type="radio"]), textarea):focus
-    )
-    .tab-bar,
+  /* It stays while something is typed, so that it is always where the thumb expects it. */
   .shell:has(~ .bulk-bar) .tab-bar {
     display: none;
   }
@@ -135,6 +143,15 @@
 
   .manage-top {
     top: 56px;
+  }
+
+  /* What is typed in has a line of its own. */
+  .manage-tools :is(.inline-input, input[type="search"]) {
+    width: 100%;
+  }
+
+  .manage-tools input[type="search"] {
+    order: 1;
   }
 
   main.view > .view-header {
@@ -304,14 +321,14 @@
 
   .overlay:has(> .quick-add) {
     align-items: flex-end;
-    padding: 0;
+    padding: 0 0 var(--tabs);
   }
 
   .quick-add {
     width: 100%;
-    max-height: 100dvh;
+    max-height: calc(100dvh - var(--tabs));
     padding-top: 0;
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    padding-bottom: var(--space-3);
     border-width: 1px 0 0;
     border-radius: 16px 16px 0 0;
   }

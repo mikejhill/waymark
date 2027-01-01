@@ -9,11 +9,14 @@ export type RowWork = {
   readonly taskId: string;
   /** The key of the group the row is in. */
   readonly group: string;
-} & (
-  | { readonly kind: "title" | "subTask" }
-  /** One field of the task, picked beside its row. */
-  | { readonly kind: "field"; readonly field: KeyedField }
-);
+} &
+  /** The caret starts where the title was pressed, or else at its end. */
+  (
+    | { readonly kind: "title"; readonly caret?: number | undefined }
+    | { readonly kind: "subTask" }
+    /** One field of the task, picked beside its row. */
+    | { readonly kind: "field"; readonly field: KeyedField }
+  );
 
 /** What is being typed in a row now; null for nothing. */
 // eslint-disable-next-line no-restricted-syntax -- React shares a context by the constant that holds it
@@ -25,6 +28,12 @@ export function useIsTitleTyped(taskId: string, group: string): boolean {
   return (
     work?.kind === "title" && work.taskId === taskId && work.group === group
   );
+}
+
+/** Where the caret starts in the title that is being typed; undefined for its end. */
+export function useTitleCaret(): number | undefined {
+  const work = useContext(RowWorkContext);
+  return work?.kind === "title" ? work.caret : undefined;
 }
 
 /**

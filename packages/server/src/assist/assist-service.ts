@@ -187,7 +187,7 @@ export class AssistService {
         throw new HttpError(
           409,
           "conflict",
-          "The settings of Search by Meaning changed meanwhile",
+          "The settings of Semantic Search changed meanwhile",
         );
       }
     };

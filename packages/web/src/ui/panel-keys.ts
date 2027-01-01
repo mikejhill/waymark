@@ -1,6 +1,6 @@
 /**
  * @file The keys in an open task: up and down go from field to field, Enter edits one, and Escape
- * steps back out: from editing to the fields, and from the fields to the list (P5).
+ * steps back out: from editing to the fields, and from the fields to the list, which closes the task (P5).
  */
 
 import type { KeyboardEvent } from "react";
@@ -31,7 +31,7 @@ export class PanelKeys {
   /**
    * Handle a key pressed in the panel, after the control it was pressed in.
    * @param event - The key.
-   * @param toList - Give the keys back to the list, with the panel still open.
+   * @param toList - Close the task, and give the keys back to the list.
    */
   static handle(event: KeyboardEvent<HTMLElement>, toList: () => void): void {
     const { target } = event;

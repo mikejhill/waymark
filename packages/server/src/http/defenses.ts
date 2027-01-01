@@ -69,6 +69,8 @@ export class Defenses {
           imgSrc: ["'self'", "data:"],
           styleSrc: ["'self'"],
           connectSrc: ["'self'"],
+          // An attached PDF, which the page itself puts together to show it.
+          frameSrc: ["'self'", "blob:"],
           frameAncestors: [isFramed ? "'self'" : "'none'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],

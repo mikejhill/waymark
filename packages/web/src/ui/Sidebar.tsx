@@ -255,6 +255,25 @@ function useUnfolded(): [boolean, (open: boolean) => void] {
       window.removeEventListener("hashchange", fold);
     };
   }, []);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    // The address stays as it is when the page behind is the one that is chosen.
+    const onClick = ({ target }: MouseEvent): void => {
+      const link =
+        target instanceof Element
+          ? target.closest("aside.sidebar a[href]")
+          : null;
+      if (link?.getAttribute("href") === window.location.hash) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("click", onClick);
+    };
+  }, [open]);
   return [open, setOpen];
 }
 
@@ -323,6 +342,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       {shown.has("library") ? <Library {...props} /> : null}
       <Footer {...props} onOther={folding(props.onOther)} />
       <TabBar
+        state={props.state}
         current={props.current}
         isOpen={open}
         unread={new NotificationLists(props.state).unread().length > 0}

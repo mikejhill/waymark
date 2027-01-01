@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { KeyEvents } from "./key-events.ts";
 import type { KeyScope } from "./key-targets.ts";
 import { PageKeys } from "./page-keys.ts";
-import type { Pointing } from "./Pointing.tsx";
 import {
   ShortcutActions,
   type ShellActions,
@@ -17,13 +16,13 @@ export function useShortcutActions(
   scope: KeyScope,
   shell: ShellActions,
 ): ShortcutHandlers {
-  const { pointing, view, stops, visible, selected, marked } = scope;
+  const { pressed, view, stops, visible, selected, marked } = scope;
   const { clearMarks, controller, openId, setAsText } = scope;
   return useMemo(
     () =>
       new ShortcutActions(
         {
-          pointing,
+          pressed,
           view,
           stops,
           visible,
@@ -37,7 +36,7 @@ export function useShortcutActions(
         shell,
       ).all(),
     [
-      pointing,
+      pressed,
       view,
       stops,
       visible,
@@ -55,14 +54,9 @@ export function useShortcutActions(
 /**
  * Do what the keys pressed on the page ask for.
  * @param handlers - What each shortcut does.
- * @param pointing - The pointer, for the task a key is for.
  * @param paused - Whether something is open over the page, which has the keys.
  */
-export function useKeyboard(
-  handlers: ShortcutHandlers,
-  pointing: Pointing,
-  paused: boolean,
-): void {
+export function useKeyboard(handlers: ShortcutHandlers, paused: boolean): void {
   // The g prefix must survive re-renders between the two key presses.
   const afterG = useRef(false);
   useEffect(() => {
@@ -71,7 +65,7 @@ export function useKeyboard(
         return;
       }
       PageKeys.scroll(event);
-      const action = KeyEvents.actionOf(event, afterG.current, pointing);
+      const action = KeyEvents.actionOf(event, afterG.current);
       afterG.current = !afterG.current && KeyEvents.isPrefix(event);
       if (action !== null) {
         event.preventDefault();
@@ -84,5 +78,5 @@ export function useKeyboard(
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [handlers, paused, pointing]);
+  }, [handlers, paused]);
 }

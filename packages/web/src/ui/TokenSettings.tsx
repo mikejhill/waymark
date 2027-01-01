@@ -1,9 +1,14 @@
 /** @file The API Tokens section of the Integrations screen. */
 
-import { useState, type ReactElement, type SubmitEvent } from "react";
+import {
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 
 import { AppAddress } from "../shared/app-address.ts";
-import type { NewToken, TokenAccess } from "../sync/index.ts";
+import type { ApiToken, NewToken, TokenAccess } from "../sync/index.ts";
 import { AgentSetup, type ApiPlace } from "../workspace/index.ts";
 import { useConfirmation } from "./ConfirmPassword.tsx";
 import { useController } from "./Controller.tsx";
@@ -24,6 +29,16 @@ const LENGTHS: readonly (readonly [label: string, days: number | null])[] = [
   ["Until Revoked", null],
 ];
 
+/** What the list says of each token. */
+const COLUMNS = [
+  "Name",
+  "Scopes",
+  "Created",
+  "Last Used",
+  "Expires",
+  "Actions",
+] as const;
+
 /** The form that makes a token. */
 function NewTokenForm(props: {
   readonly onCreate: (
@@ -31,6 +46,8 @@ function NewTokenForm(props: {
     access: TokenAccess,
     days: number | null,
   ) => Promise<boolean>;
+  /** Whether another token is being changed. */
+  readonly isWaiting: boolean;
 }): ReactElement {
   const [name, setName] = useState("");
   const [access, setAccess] = useState<TokenAccess>("read");
@@ -38,9 +55,6 @@ function NewTokenForm(props: {
   const [busy, setBusy] = useState(false);
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    if (name.trim() === "") {
-      return;
-    }
     setBusy(true);
     const days = LENGTHS.find(([label]) => label === length)?.[1] ?? null;
     void props.onCreate(name, access, days).then((made) => {
@@ -57,14 +71,14 @@ function NewTokenForm(props: {
         <input
           value={name}
           maxLength={60}
-          placeholder="What it is for"
+          placeholder="Optional"
           onChange={(event) => {
             setName(event.currentTarget.value);
           }}
         />
       </label>
       <label className="field">
-        <span>Access</span>
+        <span>Scopes</span>
         <select
           value={access}
           onChange={(event) => {
@@ -88,7 +102,11 @@ function NewTokenForm(props: {
           ))}
         </select>
       </label>
-      <button type="submit" className="primary" disabled={busy}>
+      <button
+        type="submit"
+        className="primary"
+        disabled={busy || props.isWaiting}
+      >
         Create Token
       </button>
     </form>
@@ -141,11 +159,100 @@ function MadeToken(props: { readonly made: NewToken }): ReactElement {
   );
 }
 
-/** Make, list, and revoke tokens. */
+/** When a token ends, or that it has. */
+function Ending(props: { readonly expiresAt: string | null }): ReactElement {
+  const dates = useDates();
+  if (props.expiresAt === null) {
+    return <>Never</>;
+  }
+  const end = new Date(props.expiresAt);
+  return end <= new Date() ? (
+    <span className="ended">Expired {dates.day(end)}</span>
+  ) : (
+    <>{dates.day(end)}</>
+  );
+}
+
+/** Every token, with what can be done to it. */
+function TokenTable(props: {
+  readonly tokens: readonly ApiToken[];
+  /** Whether one of them, or a new one, is being changed. */
+  readonly isWaiting: boolean;
+  readonly onRotate: (token: ApiToken) => void;
+  readonly onRevoke: (token: ApiToken) => void;
+}): ReactElement {
+  const dates = useDates();
+  return (
+    <table className="token-table" aria-label="Tokens">
+      <thead>
+        <tr>
+          {COLUMNS.map((column) => (
+            <th key={column} scope="col">
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {props.tokens.map((token) => {
+          const { id, name, access, createdAt, lastUsedAt, expiresAt } = token;
+          const facts: readonly ReactNode[] = [
+            access === "write" ? "Read and Change" : "Read Only",
+            dates.day(new Date(createdAt)),
+            lastUsedAt === null ? "Never" : dates.day(new Date(lastUsedAt)),
+            <Ending key="end" expiresAt={expiresAt} />,
+          ];
+          return (
+            <tr key={id}>
+              <th scope="row">{name}</th>
+              {facts.map((fact, index) => (
+                // On a phone there are no columns, so each fact says what it is.
+                <td key={COLUMNS[index + 1]} data-name={COLUMNS[index + 1]}>
+                  {fact}
+                </td>
+              ))}
+              <td>
+                <div className="template-actions">
+                  <EndButton
+                    verb="Rotate"
+                    name={name}
+                    disabled={props.isWaiting}
+                    onEnd={() => {
+                      props.onRotate(token);
+                    }}
+                  />
+                  <EndButton
+                    verb="Revoke"
+                    name={name}
+                    disabled={props.isWaiting}
+                    onEnd={() => {
+                      props.onRevoke(token);
+                    }}
+                  />
+                </div>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** Make, list, rotate, and revoke tokens. */
 export function TokenSettings(): ReactElement {
   const { tokens, notify } = useController();
-  const dates = useDates();
-  const { items, error, run } = useServerList(tokens.list);
+  const { items, error, run: runAny } = useServerList(tokens.list);
+  const [isWaiting, setWaiting] = useState(false);
+  // One at a time: a secret is shown once, and another must not take its place unseen.
+  const run = async (work: () => Promise<void>): Promise<boolean> => {
+    setWaiting(true);
+    try {
+      return await runAny(work);
+    } finally {
+      setWaiting(false);
+    }
+  };
   const { confirmed, form } = useConfirmation();
   const [made, setMade] = useState<NewToken | null>(null);
   const create = async (
@@ -156,15 +263,15 @@ export function TokenSettings(): ReactElement {
     run(async () => {
       setMade(await confirmed(async () => tokens.create(name, access, days)));
     });
-  /** When a token ends, or that it has. */
-  const endText = (expiresAt: string | null): string => {
-    if (expiresAt === null) {
-      return "";
+  const rotate = async ({ id, name }: ApiToken): Promise<void> => {
+    const worked = await run(async () => {
+      setMade(await confirmed(async () => tokens.rotate(id)));
+    });
+    if (worked) {
+      notify(`${name} has a new secret, and the earlier one is off`);
     }
-    const end = new Date(expiresAt);
-    return ` · ${end <= new Date() ? "Expired" : "Expires"} ${dates.day(end)}`;
   };
-  const revoke = async (id: string, name: string): Promise<void> => {
+  const revoke = async ({ id, name }: ApiToken): Promise<void> => {
     const worked = await run(async () => tokens.revoke(id));
     if (worked) {
       setMade(null);
@@ -173,32 +280,16 @@ export function TokenSettings(): ReactElement {
   };
   const list =
     items === null || items.length === 0 ? null : (
-      <ul className="templates" aria-label="Tokens">
-        {items.map(({ id, name, access, createdAt, lastUsedAt, expiresAt }) => (
-          <li key={id} className="template">
-            <div className="integration">
-              <span className="template-name">{name}</span>
-              <span className="hint">
-                {access === "write" ? "Read and Change" : "Read Only"}
-                {" · "}
-                {lastUsedAt === null
-                  ? `Made ${dates.day(new Date(createdAt))}, never used`
-                  : `Last used ${dates.day(new Date(lastUsedAt))}`}
-                {endText(expiresAt)}
-              </span>
-            </div>
-            <div className="template-actions">
-              <EndButton
-                verb="Revoke"
-                name={name}
-                onEnd={() => {
-                  void revoke(id, name);
-                }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
+      <TokenTable
+        tokens={items}
+        isWaiting={isWaiting}
+        onRotate={(token) => {
+          void rotate(token);
+        }}
+        onRevoke={(token) => {
+          void revoke(token);
+        }}
+      />
     );
   return (
     <IntegrationSection title="API Tokens" error={error} list={list}>
@@ -215,7 +306,7 @@ export function TokenSettings(): ReactElement {
           Assistant, under Network, enter 29296 and save.
         </p>
       ) : null}
-      <NewTokenForm onCreate={create} />
+      <NewTokenForm onCreate={create} isWaiting={isWaiting} />
       {form}
       {made === null ? null : <MadeToken made={made} />}
       {items?.length === 0 ? <p className="hint">No tokens yet.</p> : null}

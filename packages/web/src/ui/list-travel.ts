@@ -23,6 +23,8 @@ interface Level {
 
 /** Goes from stop to stop in a list: its tasks, the headings between them, and the add lines. */
 export class ListTravel {
+  /** How many tasks Page Up and Page Down go over. */
+  static readonly #page = 10;
   readonly #scope: KeyScope;
   readonly #targets: KeyTargets;
 
@@ -33,21 +35,34 @@ export class ListTravel {
 
   /** Go some stops on or back from where the keys are; the ends stay. */
   move(step: number): void {
-    const { pointing, stops, visible, selected } = this.#scope;
-    const here = pointing.taskId === null ? this.#focused() : -1;
-    const taken = this.#targets.take();
-    const task =
-      taken !== undefined && visible.includes(taken) ? taken : selected;
-    // The keys belong to the list from here on, not to the button pressed last.
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    const at =
-      here === -1
-        ? stops.findIndex((stop) => stop.kind === "task" && stop.task === task)
-        : here;
+    const { stops } = this.#scope;
+    const at = this.#at();
+    ListTravel.#leaveControl();
     const index = at === -1 && step < 0 ? stops.length : at;
     this.#go(stops[Math.min(Math.max(index + step, 0), stops.length - 1)]);
+  }
+
+  /**
+   * Go several tasks on or back, past headings and add lines; at the ends, to the last or first one.
+   * @returns Whether there was one to go to; without one, the key scrolls what is left of the page.
+   */
+  turn(step: 1 | -1): boolean {
+    const { stops } = this.#scope;
+    const at = this.#at();
+    const tasks = stops.flatMap((stop, index) =>
+      stop.kind === "task" ? [index] : [],
+    );
+    const ahead =
+      step === 1
+        ? tasks.filter((index) => index > at)
+        : tasks.filter((index) => index < at).reverse();
+    const to = ahead[ListTravel.#page - 1] ?? ahead.at(-1);
+    if (to === undefined) {
+      return false;
+    }
+    ListTravel.#leaveControl();
+    this.#go(stops[to]);
+    return true;
   }
 
   /**
@@ -73,20 +88,16 @@ export class ListTravel {
   }
 
   /**
-   * What the keys are at, for a new task to go with it; nothing when no part of the list is
-   * highlighted, or only by a pointer that passed over it on its way elsewhere.
+   * What the keys are at, for a new task to go with it; nothing when no part of the list is highlighted.
    */
   spot(view: ResolvedView): AddSpot {
-    const { pointing, stops } = this.#scope;
-    const stop = pointing.taskId === null ? stops[this.#focused()] : undefined;
+    const { pressed, stops } = this.#scope;
+    const stop = stops[this.#focused()];
     if (stop?.kind === "heading") {
       return { group: stop.group };
     }
     if (stop?.kind === "add") {
       return { group: view.groups.find(({ key }) => key === stop.key) };
-    }
-    if (pointing.isAiming) {
-      return {};
     }
     const task = this.#targets.take();
     const groups = view.groups.filter(
@@ -94,8 +105,8 @@ export class ListTravel {
         fold?.folded !== true &&
         nodes.some((node) => node.task.id === task?.id),
     );
-    // A task with two labels is in two groups, and the one it was pointed at in is meant.
-    const near = pointing.groupOf(task?.id ?? "");
+    // A task with two labels is in two groups, and the one it was pressed in is meant.
+    const near = pressed.groupOf(task?.id ?? "");
     return {
       task,
       group: groups.find(({ key }) => key === near) ?? groups[0],
@@ -134,8 +145,8 @@ export class ListTravel {
 
   /** The heading or the task the keys are at, as a level; null for neither. */
   #levelAt(): Level | null {
-    const { pointing, stops } = this.#scope;
-    const heading = pointing.taskId === null ? Headings.focused() : null;
+    const { stops } = this.#scope;
+    const heading = Headings.focused();
     const task =
       heading === null
         ? (this.#targets.focused() ?? this.#targets.take())
@@ -203,7 +214,7 @@ export class ListTravel {
 
   /** Give a stop the keys, and bring it into sight. */
   #go(stop: Stop | undefined): void {
-    this.#scope.pointing.forget();
+    this.#scope.pressed.forget();
     this.#scope.controller.selectTask(
       stop?.kind === "task" ? stop.task.id : null,
     );
@@ -217,6 +228,28 @@ export class ListTravel {
       AddStops.land(stop.key);
     } else if (stop !== undefined) {
       Headings.land(stop.group.key);
+    }
+  }
+
+  /** Where the keys are among the stops; -1 when nothing in the list is highlighted. */
+  #at(): number {
+    const { stops, visible, selected } = this.#scope;
+    const here = this.#focused();
+    if (here !== -1) {
+      return here;
+    }
+    const taken = this.#targets.take();
+    const task =
+      taken !== undefined && visible.includes(taken) ? taken : selected;
+    return stops.findIndex(
+      (stop) => stop.kind === "task" && stop.task === task,
+    );
+  }
+
+  /** The keys belong to the list from here on, not to the button pressed last. */
+  static #leaveControl(): void {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
     }
   }
 

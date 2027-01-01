@@ -354,6 +354,8 @@ export interface IntegrationApi {
     access: TokenAccess,
     days: number | null,
   ): Promise<NewToken>;
+  /** Give an API token another secret, which stops the earlier one. */
+  rotateToken(id: string): Promise<NewToken>;
   /** Stop an API token from working. */
   revokeToken(id: string): Promise<void>;
   /** The addresses that turn email into tasks. */

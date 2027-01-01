@@ -795,10 +795,9 @@ button.nav-link {
 
 .manage-tools .inline-input,
 .manage-tools input[type="search"] {
-  flex: 1 1 80px;
-  width: auto;
+  flex: none;
+  width: 220px;
   min-width: 0;
-  max-width: 280px;
   min-height: var(--control-small);
 }
 
@@ -894,7 +893,7 @@ button.nav-link {
 }
 
 .manage-row > a,
-.manage-row > .inline-input {
+.manage-row > .naming > .inline-input {
   flex: 1;
   min-width: 0;
   padding: 6px;
@@ -1230,7 +1229,7 @@ select.place option {
   border-top: 1px solid var(--rule);
 }
 
-.menu-part > .inline-input,
+.menu-part > .naming > .inline-input,
 .menu-part > select.place {
   width: auto;
   max-width: none;
@@ -1281,6 +1280,11 @@ code.query-chip {
   margin-inline-start: 0.5ch;
   vertical-align: text-bottom;
   border-bottom: 2px solid var(--overdue);
+}
+
+/* It is laid out as if the field stood there by itself. */
+.naming {
+  display: contents;
 }
 
 .inline-input {
@@ -1490,6 +1494,10 @@ button.quiet.add-button {
 
 .with-two {
   --end: calc(2 * var(--control-small) + var(--space-3));
+}
+
+.with-three {
+  --end: calc(3 * var(--control-small) + var(--space-4));
 }
 
 .with-add > .capture-field:first-child .capture-text {
@@ -1716,10 +1724,10 @@ button.capture-add {
   position: fixed;
   z-index: 30;
   inset-inline-start: var(--x, 0);
-  width: 300px;
+  width: 336px;
   max-height: calc(100dvh - var(--away, 0px) - var(--space-3));
   overflow-y: auto;
-  padding: var(--space-1);
+  padding: var(--space-3);
   background: var(--card);
   border: 1px solid var(--edge);
   border-radius: var(--radius-card);
@@ -1739,11 +1747,12 @@ button.capture-add {
 }
 
 .row-field .prop-name {
-  padding: var(--space-1) var(--space-2);
+  min-height: 0;
+  margin-bottom: var(--space-2);
 }
 
 .row-field .chips {
-  padding: 0 var(--space-2) var(--space-1);
+  padding-bottom: var(--space-2);
 }
 
 .row-field .menu-card input {
@@ -1756,7 +1765,9 @@ button.capture-add {
 
 .row-field .menu-card {
   position: static;
-  width: auto;
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
   max-height: none;
   padding: 0;
   border: 0;
@@ -2127,11 +2138,8 @@ button.review-title:hover {
 
 .review-facts,
 .planned-time {
+  margin: 0 0 var(--space-3);
   color: var(--ink-2);
-}
-
-.planned-time {
-  align-self: baseline;
   font-size: var(--type-detail);
 }
 
@@ -2207,12 +2215,6 @@ button.review-title:hover {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* Only passed by the pointer: a key changes it, but nothing new goes where it is. */
-:root[data-aiming] .task.selected:not(.marked) {
-  background: var(--softer);
-  box-shadow: none;
-}
-
 /* Priority bar (G3): paint and length both show priority. */
 .bar {
   position: absolute;
@@ -2277,66 +2279,70 @@ button.review-title:hover {
   outline: 0;
 }
 
-.icon-button.row-add {
+/*
+ * What adds a sub-task and what opens the details, in every row, so that a title wraps the same
+ * whether they show or not.
+ */
+.icon-button.row-add,
+.icon-button.open-details {
   flex: none;
   width: 24px;
   min-height: 24px;
-  /* No taller than the title, so the rows below stay where they are as it comes and goes. */
-  margin: -2px -12px -2px 0;
+  /* No taller than the title. */
+  margin: -2px -10px -2px 0;
   color: var(--ink-2);
+  visibility: hidden;
 }
 
-.panel .icon-button.open-part {
-  align-self: center;
-  margin-block: -6px;
+.icon-button.open-details:last-child {
+  margin-inline-end: 12px;
 }
 
-/* Clear of the mark that hides sub-tasks. */
-.selected > .row-add + .task-fold {
-  margin-inline-start: 6px;
+:is(.task, .table-task):hover > :is(.row-add, .open-details),
+.selected :is(.row-add, .open-details),
+:is(.row-add, .open-details):focus-visible {
+  visibility: visible;
 }
 
 /* How much room the buttons of a row take. */
-.task:has(> .task-fold),
-.task.selected:has(> .row-add) {
-  --acts: 22px;
-}
-
-.task.selected:has(> .row-add + .task-fold) {
-  --acts: 50px;
-}
-
-.task:not(.selected) > .row-add {
-  display: none;
+.task:has(> .open-details) {
+  --acts: 70px;
 }
 
 @media (pointer: coarse) {
-  .icon-button.row-add:not(.touch) {
+  /* A tap on the row opens it, and holding it has the rest. */
+  .icon-button.row-add:not(.touch),
+  :not(.panel *) > .icon-button.open-details {
     display: none;
   }
 
-  .task.selected:has(> .row-add) {
+  .icon-button.row-add.touch,
+  .panel .icon-button.open-details {
+    visibility: visible;
+  }
+
+  .task:has(> .open-details) {
     --acts: 0px;
   }
 
-  .task:has(> .task-fold),
-  .task.selected:has(> .row-add + .task-fold) {
+  .task:has(> .task-fold) {
     --acts: 37px;
   }
 
   .task:has(> .row-add.touch) {
-    --acts: 83px !important;
-  }
-
-  .selected > .row-add + .task-fold {
-    margin-inline-start: 0;
+    --acts: 83px;
   }
 
   .task > .icon-button.row-add.touch {
-    display: inline-flex;
     width: 36px;
     min-height: 40px;
     margin: -8px 0 -12px;
+  }
+
+  .panel .icon-button.open-details {
+    width: 40px;
+    min-height: 40px;
+    margin-block: -8px;
   }
 }
 
@@ -2497,13 +2503,19 @@ button.review-title:hover {
   --paint: var(--p3);
 }
 
-.check:hover {
-  --paint: var(--accent);
+/* Under the pointer it looks pressable, and never checked, as a task that repeats is open again under it. */
+@media (hover: hover) {
+  .check:hover {
+    --paint: var(--accent);
 
-  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .check:hover svg {
+    opacity: 0.6;
+  }
 }
 
-.check:hover svg,
 .check[aria-checked="true"] svg {
   opacity: 1;
 }
@@ -2556,29 +2568,6 @@ button.review-title:hover {
   width: var(--check);
 }
 
-/* Integrations: text lines up with the templates list. */
-.integration-body {
-  padding-inline-start: var(--lane);
-}
-
-.integration-body a,
-.integration a {
-  color: var(--accent);
-}
-
-.integration-body > button {
-  margin-block: var(--space-2) var(--space-3);
-}
-
-.integration {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.integration .template-name + .hint {
-  margin-block: 0;
-}
-
 .topics {
   display: flex;
   flex-wrap: wrap;
@@ -2603,64 +2592,11 @@ button.review-title:hover {
   min-height: var(--control);
 }
 
-.secret input {
-  width: 100%;
-  font-family: var(--font-mono);
-  font-size: var(--type-detail);
-}
-
 /* Templates: each a fold of its own lines, with its buttons beside the name. */
 .templates {
   list-style: none;
   margin: 0;
   padding: 0 0 var(--space-4) var(--lane);
-}
-
-.template {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.template details {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.template summary {
-  cursor: pointer;
-  line-height: 1.8;
-}
-
-.template-name {
-  font-weight: 600;
-  margin-inline-end: var(--space-2);
-  overflow-wrap: anywhere;
-}
-
-.template pre {
-  margin: var(--space-2) 0 var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--type-detail);
-  line-height: 1.6;
-  color: var(--ink-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.template-actions,
-.start-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.template-hint {
-  padding-inline-start: var(--lane);
 }
 
 .start-form {
@@ -2670,10 +2606,6 @@ button.review-title:hover {
   align-items: flex-end;
   gap: var(--space-3);
   padding-bottom: var(--space-2);
-}
-
-.start-form .field {
-  margin: 0;
 }
 
 /* Items of a menu that does things, rather than one that sets options. */
@@ -3487,7 +3419,7 @@ button.day[aria-pressed="true"] {
 /* Wide enough for the names of all fields with their examples. */
 .quick-add {
   position: relative;
-  width: min(900px, 94vw);
+  width: min(960px, 94vw);
 }
 
 .quick-add .capture {
@@ -3884,11 +3816,6 @@ button.bulk-action:hover,
   }
 }
 
-/* While the keyboard is in charge, the row under a resting pointer is not highlighted. */
-:root:not([data-pointing]) .task:not(.selected, .marked):hover {
-  background: transparent;
-}
-
 /* What a drag of several tasks shows */
 .drag-count {
   position: fixed;
@@ -4032,7 +3959,7 @@ button.bulk-action:hover,
 }
 
 .people .hint + button,
-.people .hint + .inline-input {
+.people .hint + .naming > .inline-input {
   margin-bottom: var(--space-4);
 }
 
@@ -4215,6 +4142,16 @@ button.reaction[aria-pressed="true"] {
     --end: 82px;
   }
 
+  /* So many buttons would leave no room for the words, so they have a row of their own. */
+  .quick-add .capture {
+    --end: 0px;
+  }
+
+  .quick-add .capture-end {
+    position: static;
+    margin-inline-end: -36px;
+  }
+
   .icon-button.section-fold {
     width: 32px;
     min-height: 40px;
@@ -4249,7 +4186,9 @@ button.reaction[aria-pressed="true"] {
       color var(--quick) ease-out;
   }
 
-  :root:not([data-motion="off"]) button:active:not(:disabled) {
+  /* Not the titles of tasks: as wide as the row, they would move from under a press near their start. */
+  :root:not([data-motion="off"])
+    button:active:not(:disabled, .task-body, .table-title, .cal-task-body) {
     transform: scale(0.97);
   }
 

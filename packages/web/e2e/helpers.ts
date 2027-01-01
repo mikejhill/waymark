@@ -120,6 +120,22 @@ export class Steps {
     await item.click();
   }
 
+  /** Open the details of a task by the button in its row, as a press on its title edits that. */
+  static async open(row: Locator): Promise<void> {
+    await row.hover();
+    await row
+      .locator(":scope > .open-details, :scope > .table-task > .open-details")
+      .click();
+  }
+
+  /** Highlight a task for the keys as a mouse does it: a press starts on its title, and Escape leaves that. */
+  static async light(row: Locator): Promise<void> {
+    await row.locator("> .task-body").click();
+    await expect(row.getByRole("textbox")).toBeFocused();
+    await row.page().keyboard.press("Escape");
+    await expect(row).toHaveClass(/selected/);
+  }
+
   /** Add a project from the sidebar and open it. */
   static async newProject(page: Page, name: string): Promise<void> {
     const projects = page.getByRole("navigation", { name: "Projects" });

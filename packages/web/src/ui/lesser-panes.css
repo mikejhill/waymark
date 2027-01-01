@@ -1,5 +1,82 @@
 /* The looks of what comes in lesser-panes.ts, and of nothing else: they are not there before it. */
 
+/* Integrations: text lines up with the templates list. */
+.integration-body {
+  padding-inline-start: var(--lane);
+}
+
+.integration-body a,
+.integration a {
+  color: var(--accent);
+}
+
+.integration-body > button {
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.integration {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.integration .template-name + .hint {
+  margin-block: 0;
+}
+
+.secret input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+}
+
+.template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.template details {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.template summary {
+  cursor: pointer;
+  line-height: 1.8;
+}
+
+.template-name {
+  font-weight: 600;
+  margin-inline-end: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.template pre {
+  margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--type-detail);
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.template-actions,
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.template-hint {
+  padding-inline-start: var(--lane);
+}
+
 /* Theme: a palette is chosen by seeing it. */
 
 .modes,
@@ -732,22 +809,26 @@
   max-inline-size: 100%;
 }
 
-.attachment a {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.attachment-open {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
   gap: var(--space-1) var(--space-2);
-  color: inherit;
-  text-decoration: none;
   min-inline-size: 0;
+  min-block-size: 0;
+  padding: var(--space-1) 0;
+  background: none;
+  text-align: start;
 }
 
+/* As large as it is or as fits, and never stretched: the browser works out the other side. */
 .attachment img {
-  display: block;
-  max-inline-size: 220px;
+  grid-column: 1 / -1;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: min(220px, 100%);
   max-block-size: 160px;
   border-radius: 6px;
-  flex-basis: 100%;
 }
 
 .attachment-name {
@@ -755,6 +836,125 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   max-inline-size: 200px;
+}
+
+.comment-author {
+  color: var(--ink);
+  font-size: var(--type-detail);
+}
+
+/* An attached file over the page */
+.overlay:has(> .viewer) {
+  z-index: 40;
+  padding: 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / 50%);
+}
+
+.viewer {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(1100px, 100% - 2 * var(--space-4));
+  max-block-size: calc(100dvh - 2 * var(--space-4));
+  margin: auto;
+  overflow: hidden;
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+.viewer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: 1px solid var(--rule);
+}
+
+.viewer-head .attachment-name {
+  max-inline-size: none;
+  min-inline-size: 0;
+}
+
+.viewer-head .count {
+  flex: none;
+}
+
+.viewer-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.viewer-body {
+  display: grid;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.viewer-picture {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.viewer-picture:hover {
+  background: none;
+}
+
+.viewer-picture img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 120px);
+}
+
+.viewer-picture.full {
+  place-items: start;
+  cursor: zoom-out;
+}
+
+.viewer-picture.full img {
+  max-inline-size: none;
+  max-block-size: none;
+}
+
+.viewer-text {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--type-detail);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.viewer-pdf {
+  inline-size: 100%;
+  block-size: calc(100dvh - 100px);
+  border: 0;
+}
+
+.viewer-note {
+  margin: 0;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+@media (width < 760px) {
+  .viewer {
+    inline-size: 100%;
+    max-block-size: 100dvh;
+    block-size: 100dvh;
+    border-radius: 0;
+  }
+
+  .viewer-body {
+    flex: 1;
+  }
 }
 
 .comments > .group-heading {
@@ -1062,4 +1262,113 @@ ul.left-out li {
 /* In Settings a list starts where the text above it does. */
 .settings .templates {
   padding-inline-start: 0;
+}
+
+/* Settings for other programs and services */
+
+.secret-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Fields side by side are equally wide and high, whatever they hold. */
+.start-form .field {
+  flex: 0 1 220px;
+  margin: 0;
+}
+
+.start-form .field.wide {
+  flex-basis: 420px;
+}
+
+.start-form .field input,
+.start-form .field select {
+  width: 100%;
+}
+
+.steps {
+  margin: 0 0 var(--space-4);
+  padding-inline-start: var(--space-6);
+  color: var(--ink-2);
+  font-size: var(--type-detail);
+}
+
+.saved-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.token-table {
+  width: 100%;
+  margin-block: var(--space-4);
+  border-collapse: collapse;
+  font-size: var(--type-detail);
+}
+
+.token-table :is(th, td) {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+}
+
+.token-table thead th {
+  color: var(--ink-2);
+  font-size: var(--type-small);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.token-table tbody th {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.token-table .ended {
+  color: var(--overdue);
+}
+
+/* A phone has no room for columns: each token is a block, and each fact has its name in front. */
+@media (width < 760px) {
+  .start-form .field,
+  .start-form .field.wide {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+
+  .token-table thead {
+    display: none;
+  }
+
+  .token-table :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .token-table tr {
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .token-table :is(th, td) {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .token-table td[data-name] {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .token-table td[data-name]::before {
+    content: attr(data-name);
+    flex: none;
+    width: 88px;
+    color: var(--ink-2);
+  }
+
+  .token-table .template-actions {
+    margin-top: var(--space-2);
+  }
 }

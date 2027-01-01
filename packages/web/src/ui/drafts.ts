@@ -1,5 +1,6 @@
 /** @file Lines left unfinished, so going somewhere else and back loses nothing that was typed. */
 
+import type { Attachment } from "@waymark/core";
 import type { WorkspaceState } from "@waymark/sync";
 
 import type { AskedTask } from "../shared/quick-add-address.ts";
@@ -215,6 +216,19 @@ export class Drafts {
     }
   }
 
+  /**
+   * Add a file that arrived after its line was left.
+   * @returns Whether the line is still waiting, and not on the screen again or done with.
+   */
+  attach(key: string, file: Attachment): boolean {
+    const line = this.of(key);
+    if (this.#shown.has(key) || Drafts.isEmpty(line)) {
+      return false;
+    }
+    this.keep(key, { ...line, files: [...(line.files ?? []), file] });
+    return true;
+  }
+
   /** The text left unfinished in a view, if any. */
   textOf(view: string): UnfinishedText | null {
     return this.#texts.get(view) ?? null;
@@ -248,6 +262,7 @@ export class Drafts {
       line.text === "" &&
       (line.description ?? "") === "" &&
       Object.keys(line.picks ?? {}).length === 0 &&
+      (line.files ?? []).length === 0 &&
       (line.subTasks ?? []).every((subTask) => subTask.trim() === "")
     );
   }

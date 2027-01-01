@@ -1,24 +1,21 @@
 /** @file Comments on a task or project: read them, write one with files attached, and edit or remove your own. */
 
-import { Mentions, type Attachment, type Comment } from "@waymark/core";
+import { Mentions, type Comment } from "@waymark/core";
 import { Access, type WorkspaceState } from "@waymark/sync";
-import {
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 
+import type { SessionUser } from "../sync/index.ts";
 import {
-  Attachments,
   CommentActions,
   CommentLists,
   People,
   type CommentOwner,
 } from "../workspace/index.ts";
+import { AttachedFiles } from "./AttachedFiles.tsx";
+import { FilePastes, useAttaching } from "./Attaching.tsx";
 import { useController } from "./Controller.tsx";
 import { useDates } from "./Dates.tsx";
+import { useFieldDraft } from "./FieldDraft.tsx";
 import { Reactions } from "./Reactions.tsx";
 import { SaveKey } from "./save-key.ts";
 
@@ -30,35 +27,6 @@ interface CommentsProps {
   readonly editable: boolean;
   /** Whether more can be written; false where they are only kept, as on a project. */
   readonly open?: boolean;
-}
-
-/** One attached file: a picture to open, or a file to download. */
-function AttachmentLink(props: {
-  readonly file: Attachment;
-  readonly onRemove?: (() => void) | undefined;
-}): ReactElement {
-  const { file } = props;
-  return (
-    <li className="attachment">
-      <a href={Attachments.fileUrl(file)} target="_blank" rel="noopener">
-        {Attachments.isPicture(file) ? (
-          <img src={Attachments.fileUrl(file)} alt={file.name} loading="lazy" />
-        ) : null}
-        <span className="attachment-name">{file.name}</span>
-        <span className="count">{Attachments.sizeText(file.size)}</span>
-      </a>
-      {props.onRemove === undefined ? null : (
-        <button
-          type="button"
-          className="quiet small"
-          aria-label={`Remove ${file.name}`}
-          onClick={props.onRemove}
-        >
-          Remove
-        </button>
-      )}
-    </li>
-  );
 }
 
 /** A comment's text with the people it mentions set apart. */
@@ -144,8 +112,10 @@ function CommentBody(props: {
 /** One comment with its files and actions. */
 function CommentItem(props: {
   readonly comment: Comment;
-  /** Who wrote it, or null for the reader. */
-  readonly author: string | null;
+  /** The name of who wrote it. */
+  readonly author: string;
+  /** Whether that is the reader. */
+  readonly isOwn: boolean;
   /** The names of people in the project, by user id. */
   readonly people: ReadonlyMap<string, string>;
   readonly editable: boolean;
@@ -159,18 +129,17 @@ function CommentItem(props: {
   return (
     <li className="comment">
       <div className="comment-head">
-        {props.author === null ? null : <strong>{props.author}</strong>}
+        <strong className="comment-author">{props.author}</strong>
+        {props.isOwn ? <span className="count">You</span> : null}
         <time dateTime={comment.createdAt}>
           {dates.moment(new Date(comment.createdAt))}
         </time>
         {comment.updatedAt === comment.createdAt ? null : (
           <span className="count">Edited</span>
         )}
-        {props.editable &&
-        !editing &&
-        (props.author === null || props.moderates) ? (
+        {props.editable && !editing && (props.isOwn || props.moderates) ? (
           <span className="comment-actions">
-            {props.author === null ? (
+            {props.isOwn ? (
               <button
                 type="button"
                 className="quiet small"
@@ -205,13 +174,7 @@ function CommentItem(props: {
           setEditing(false);
         }}
       />
-      {comment.attachments.length === 0 ? null : (
-        <ul className="attachments">
-          {comment.attachments.map((file) => (
-            <AttachmentLink key={file.id} file={file} />
-          ))}
-        </ul>
-      )}
+      <AttachedFiles files={comment.attachments} />
       <Reactions
         comment={comment}
         people={props.people}
@@ -221,22 +184,22 @@ function CommentItem(props: {
   );
 }
 
-/** Who wrote a comment, and what is pasted into one. */
+/** Who wrote a comment. */
 class CommentParts {
-  /** Who wrote a comment, when it was someone else. */
+  /** Whether the reader wrote a comment; one that is still on its way to the server says nobody. */
+  static isBy(comment: Comment, user: SessionUser): boolean {
+    return comment.authorId === undefined || comment.authorId === user.id;
+  }
+
+  /** The name of who wrote a comment. */
   static authorName(
     people: ReadonlyMap<string, string>,
     comment: Comment,
-    userId: string,
-  ): string | null {
-    return comment.authorId === undefined || comment.authorId === userId
-      ? null
-      : (people.get(comment.authorId) ?? "Former member");
-  }
-
-  /** Files from a paste, if it carried any. */
-  static pastedFiles(event: ClipboardEvent): File[] {
-    return Array.from(event.clipboardData.files);
+    user: SessionUser,
+  ): string {
+    return CommentParts.isBy(comment, user)
+      ? user.name
+      : (people.get(comment.authorId ?? "") ?? "Former member");
   }
 }
 
@@ -248,31 +211,15 @@ function Composer(props: {
 }): ReactElement {
   const controller = useController();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<readonly Attachment[]>([]);
-  const [uploading, setUploading] = useState(0);
-  const attach = (chosen: readonly File[]): void => {
-    setUploading((count) => count + chosen.length);
-    for (const file of chosen) {
-      controller
-        .upload(file)
-        .then(
-          (attachment) => {
-            setFiles((current) => [...current, attachment]);
-          },
-          (error: unknown) => {
-            controller.notify(
-              `Couldn't attach ${file.name}: ${error instanceof Error ? error.message : "upload failed"}`,
-            );
-          },
-        )
-        .finally(() => {
-          setUploading((count) => count - 1);
-        });
-    }
-  };
+  // Kept when the task is closed with something typed here.
+  const { draft, setDraft, settle } = useFieldDraft(
+    `comment/${props.owner.kind}/${props.owner.id}`,
+  );
+  const text = draft ?? "";
+  const attaching = useAttaching();
+  const { files, attach } = attaching;
   const submit = (): void => {
-    if (uploading > 0) {
+    if (attaching.isBusy) {
       return;
     }
     const sent = controller.run(
@@ -281,8 +228,8 @@ function Composer(props: {
       { silent: true },
     );
     if (sent) {
-      setText("");
-      setFiles([]);
+      settle(true);
+      attaching.clear();
     }
   };
   const empty = text.trim() === "" && files.length === 0;
@@ -295,10 +242,10 @@ function Composer(props: {
         value={text}
         rows={2}
         onChange={(event) => {
-          setText(event.target.value);
+          setDraft(event.target.value);
         }}
         onPaste={(event) => {
-          const pasted = CommentParts.pastedFiles(event);
+          const pasted = FilePastes.filesIn(event.clipboardData);
           if (pasted.length > 0) {
             event.preventDefault();
             attach(pasted);
@@ -320,7 +267,7 @@ function Composer(props: {
               type="button"
               className="quiet small"
               onClick={() => {
-                setText(`${text === "" ? "" : `${text.trimEnd()} `}+${name} `);
+                setDraft(`${text === "" ? "" : `${text.trimEnd()} `}+${name} `);
                 box.current?.focus();
               }}
             >
@@ -329,19 +276,11 @@ function Composer(props: {
           ))}
         </div>
       )}
-      {files.length === 0 ? null : (
-        <ul className="attachments" aria-label="Files to Attach">
-          {files.map((file) => (
-            <AttachmentLink
-              key={file.id}
-              file={file}
-              onRemove={() => {
-                setFiles((current) => current.filter((f) => f.id !== file.id));
-              }}
-            />
-          ))}
-        </ul>
-      )}
+      <AttachedFiles
+        files={files}
+        label="Files to Attach"
+        onRemove={attaching.remove}
+      />
       <div className="comment-actions">
         <label className="button small">
           Attach Files
@@ -355,7 +294,7 @@ function Composer(props: {
             }}
           />
         </label>
-        {uploading > 0 ? (
+        {attaching.isBusy ? (
           <span className="count" role="status">
             Uploading…
           </span>
@@ -363,7 +302,7 @@ function Composer(props: {
         <button
           type="button"
           className="primary small"
-          disabled={empty || uploading > 0}
+          disabled={empty || attaching.isBusy}
           onClick={submit}
         >
           Comment
@@ -401,7 +340,8 @@ export function Comments(props: CommentsProps): ReactElement {
             <CommentItem
               key={comment.id}
               comment={comment}
-              author={CommentParts.authorName(people, comment, user.id)}
+              author={CommentParts.authorName(people, comment, user)}
+              isOwn={CommentParts.isBy(comment, user)}
               people={people}
               editable={editable}
               moderates={moderates}

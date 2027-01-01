@@ -145,6 +145,61 @@ describe("tokens", () => {
     expect((await api.send("GET", "/user")).status).toBe(401);
   });
 
+  it("get a name of their own when none is given", async () => {
+    const { h, cookie } = await Programs.connected();
+    for (const body of [{}, { name: " " }, {}]) {
+      await h.send("POST", "/api/tokens", { ...body, access: "read" }, cookie);
+    }
+    const userId = h.store.users.all()[0]?.id ?? "";
+    expect(h.store.tokens.of(userId).map(({ name }) => name)).toStrictEqual([
+      "Script",
+      "Token 1",
+      "Token 2",
+      "Token 3",
+    ]);
+  });
+
+  it("can be given another secret, which ends the earlier one and starts their time anew", async () => {
+    const { h, cookie, api } = await Programs.connected();
+    const userId = h.store.users.all()[0]?.id ?? "";
+    const [before] = h.store.tokens.of(userId);
+    h.clock.advance(24 * 60 * 60 * 1000);
+    await h.send(
+      "POST",
+      "/api/account/confirm",
+      { password: "correct horse battery" },
+      cookie,
+    );
+    const response = await h.send(
+      "POST",
+      "/api/tokens/rotate",
+      { id: before?.id },
+      cookie,
+    );
+    const { secret } = await Harness.json<{ secret: string }>(response);
+    expect((await api.send("GET", "/user")).status).toBe(401);
+    expect((await new Client(h, secret).send("GET", "/user")).status).toBe(200);
+    expect(h.store.tokens.of(userId)).toMatchObject([
+      {
+        ...before,
+        createdAt: expect.any(String) as unknown,
+        lastUsedAt: expect.any(String) as unknown,
+        expiresAt: "2027-03-18T09:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("have no other secret for someone else's, or for one that is gone", async () => {
+    const { h, cookie } = await Programs.connected();
+    const response = await h.send(
+      "POST",
+      "/api/tokens/rotate",
+      { id: "other" },
+      cookie,
+    );
+    expect(response.status).toBe(404);
+  });
+
   it("are needed, and are not a session", async () => {
     const { h, cookie } = await Programs.connected();
     const withCookie = await h.app.request("/api/v1/user", {
@@ -165,7 +220,7 @@ describe("tokens", () => {
   });
 
   it.each([
-    [{ name: " ", access: "read" }, "Name the token"],
+    [{ name: "x".repeat(61), access: "read" }, "Name the token"],
     [{ name: "Gauge", access: "read", days: 0 }, "from 1 to 3650 days"],
     [{ name: "Gauge", access: "read", days: "30" }, "days as a number"],
     [{ name: "x", access: "admin" }, "read or write"],

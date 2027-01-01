@@ -49,7 +49,7 @@ function NewAddress(props: {
     props.onCreate(projectId);
   };
   return (
-    <form className="inline-form" aria-label="New Address" onSubmit={submit}>
+    <form className="start-form" aria-label="New Address" onSubmit={submit}>
       <label className="field">
         <span>Add Tasks To</span>
         <select

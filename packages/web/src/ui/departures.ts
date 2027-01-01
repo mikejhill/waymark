@@ -12,6 +12,19 @@ export class Departures {
   static readonly leaveMs = 300;
   static readonly none: LeavingTasks = new Map();
 
+  /** The tasks that were there before a change and are in the Trash after it. */
+  static deleted(
+    { task: before }: WorkspaceState,
+    { task: after }: WorkspaceState,
+  ): readonly Task[] {
+    return before === after
+      ? []
+      : [...before.values()].filter(
+          ({ id, deletedAt }) =>
+            deletedAt === null && (after.get(id)?.deletedAt ?? null) !== null,
+        );
+  }
+
   /**
    * The open tasks that commands complete, with the sub-tasks that went with them. A task that
    * repeats leaves too, though only to come back on its next day; its sub-tasks stay open.

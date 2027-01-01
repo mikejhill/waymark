@@ -18,10 +18,11 @@ import { GroupLists } from "./group-lists.ts";
 import { useIsLeaving } from "./Leaving.tsx";
 import { ListStops } from "./list-stops.ts";
 import { GroupMark } from "./PlaceMarks.tsx";
+import { RowTyping } from "./row-work.ts";
 import { RowTitle } from "./RowTitle.tsx";
 import { useIsTitleTyped, useSubTaskIn } from "./RowWork.tsx";
 import { GroupFold, GroupName, useHeadingStop } from "./SectionHeading.tsx";
-import { AddSubTask, Check, TaskFold } from "./TaskRow.tsx";
+import { AddSubTask, Check, OpenDetails, TaskFold } from "./TaskRow.tsx";
 
 /** Table settings. */
 interface TaskTableProps {
@@ -126,7 +127,12 @@ function Row(
                 if (event.shiftKey || event.ctrlKey || event.metaKey) {
                   controller.toggleMark(task.id);
                 } else {
-                  controller.openTask(task.id);
+                  RowTyping.press(controller, task, props.group.key, {
+                    event: event.nativeEvent,
+                    isTap:
+                      event.nativeEvent instanceof PointerEvent &&
+                      event.nativeEvent.pointerType === "touch",
+                  });
                 }
               }}
             >
@@ -136,13 +142,14 @@ function Row(
               ) : null}
             </button>
           )}
-          {selected && !isTyped && task.deletedAt === null ? (
+          {isTyped || task.deletedAt !== null ? null : (
             <AddSubTask
               task={task}
               state={props.state}
               group={props.group.key}
             />
-          ) : null}
+          )}
+          {isTyped ? null : <OpenDetails task={task} />}
           <TaskFold task={task} isParent={isParent} />
         </div>
       </th>

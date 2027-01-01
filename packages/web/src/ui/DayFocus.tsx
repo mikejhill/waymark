@@ -86,7 +86,7 @@ export function FocusOffer(props: {
   );
 }
 
-/** How long the tasks of Today take together, as far as they say. */
+/** How long the tasks of Today take together, once several of them say how long they take. */
 export function PlannedTime(props: {
   readonly view: ResolvedView;
   readonly viewRef: ViewRef;
@@ -94,24 +94,21 @@ export function PlannedTime(props: {
   const tasks = Arranger.tasksOf(props.view).filter(
     ({ completedAt }) => completedAt === null,
   );
-  const minutes = tasks.reduce(
-    (sum, { durationMinutes }) => sum + (durationMinutes ?? 0),
-    0,
-  );
-  const unsaid = tasks.filter(
-    ({ durationMinutes }) => durationMinutes === null,
-  ).length;
-  return minutes === 0 || !TodayPage.is(props.viewRef) ? null : (
-    <span
-      className="planned-time"
-      title={
-        unsaid === 0
-          ? "The durations of these tasks together"
-          : `The durations of these tasks together; ${String(unsaid)} without one`
-      }
-    >
+  const lengths = tasks.flatMap(({ durationMinutes }) => durationMinutes ?? []);
+  // One task says by itself how long it takes.
+  if (!TodayPage.is(props.viewRef) || lengths.length < 2) {
+    return null;
+  }
+  const total = lengths.reduce((sum, minutes) => sum + minutes, 0);
+  const unsaid = tasks.length - lengths.length;
+  return (
+    <p className="planned-time">
       {/* Never as whole days, as that much is not for one day. */}
-      {FieldChoices.workText(minutes)} planned
-    </span>
+      {`Your ${String(lengths.length)} tasks with a duration take ${FieldChoices.workText(total)} together${
+        unsaid === 0
+          ? ""
+          : `; ${String(unsaid)} more ${unsaid === 1 ? "has" : "have"} none`
+      }.`}
+    </p>
   );
 }

@@ -44,17 +44,22 @@ export class IntegrationCalls implements IntegrationApi {
     ).tokens;
   }
 
-  /** Make an API token. */
+  /** Make an API token; without a name the server makes one up. */
   async createToken(
     name: string,
     access: TokenAccess,
     days: number | null,
   ): Promise<NewToken> {
     return this.#client.request<NewToken>("POST", "/api/tokens", {
-      name,
+      ...(name.trim() === "" ? {} : { name }),
       access,
       days,
     });
+  }
+
+  /** Give an API token another secret. */
+  async rotateToken(id: string): Promise<NewToken> {
+    return this.#client.request<NewToken>("POST", "/api/tokens/rotate", { id });
   }
 
   /** Stop an API token from working. */

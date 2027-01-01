@@ -506,10 +506,12 @@ export function TaskPanel(props: TaskPanelProps): ReactElement {
       data-open-task={task.id}
       onKeyDown={(event) => {
         PanelKeys.handle(event, () => {
+          // Closed at once, with its row highlighted for the keys to go on from.
           if (document.activeElement instanceof HTMLElement) {
             document.activeElement.blur();
           }
           controller.selectTask(task.id);
+          props.onClose();
         });
       }}
     >

@@ -5,6 +5,7 @@ import type { WorkspaceState } from "@waymark/sync";
 import { useMemo, useRef, type ReactElement } from "react";
 
 import { ReadingContexts, TaskLineActions, Views } from "../workspace/index.ts";
+import { AddedTasks } from "./added-tasks.ts";
 import { CaptureLine } from "./CaptureLine.tsx";
 import { useController } from "./Controller.tsx";
 import { Drafts } from "./drafts.ts";
@@ -45,17 +46,24 @@ export function SubTaskLine(props: {
         label="New Sub-Task"
         placeholder="Add a sub-task"
         onCancel={onCancel}
-        onSubmit={(draft) =>
-          controller.run(
+        adds
+        onSubmit={(draft, extra) => {
+          const isAdded = AddedTasks.run(
+            controller,
             new TaskLineActions(controller.context()).add(
               draft,
               Views.noDefaults,
               { parentId: task.id },
             ),
-            "Added sub-task",
+            extra,
             { silent: true },
-          )
-        }
+          );
+          if (isAdded && extra.open) {
+            // The line goes away before it is emptied, so there is nothing to go on with.
+            controller.drafts.keep(draftKey, Drafts.nothing);
+          }
+          return isAdded;
+        }}
       />
     </div>
   );

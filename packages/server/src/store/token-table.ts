@@ -41,6 +41,23 @@ export class TokenTable {
       );
   }
 
+  /** Put another secret, and its dates, in the place of a token's earlier ones. */
+  renew(userId: string, tokenHash: string, token: TokenRecord): void {
+    this.#db
+      .prepare(
+        `UPDATE tokens SET token_hash = ?, created_at = ?, last_used_at = ?, expires_at = ?
+         WHERE user_id = ? AND id = ?`,
+      )
+      .run(
+        tokenHash,
+        token.createdAt,
+        token.lastUsedAt,
+        token.expiresAt,
+        userId,
+        token.id,
+      );
+  }
+
   /** The API token behind a secret's hash and whose it is, or null. */
   find(tokenHash: string): { userId: string; token: TokenRecord } | null {
     const row = this.#db

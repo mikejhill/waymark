@@ -41,13 +41,13 @@ export class TaskKeys {
 
   /** Edit the title of the task where it is. */
   editTitle(): void {
-    const { controller, pointing } = this.#scope;
+    const { controller, pressed } = this.#scope;
     const task = this.#targets.focused() ?? this.#targets.take();
     if (task === undefined) {
       return;
     }
     if (task.deletedAt === null) {
-      RowTyping.editTitle(controller, task, pointing.groupOf(task.id));
+      RowTyping.editTitle(controller, task, pressed.groupOf(task.id));
     } else {
       controller.notify("Restore this task to change it.");
     }
@@ -55,7 +55,7 @@ export class TaskKeys {
 
   /** Add a sub-task to the selected task, as the bar does, or else to the one the key is for. */
   addSubTask(): void {
-    const { controller, pointing, marked, clearMarks } = this.#scope;
+    const { controller, pressed, marked, clearMarks } = this.#scope;
     if (marked.length > 1) {
       controller.notify("Select one task to add a sub-task to it.");
       return;
@@ -64,7 +64,7 @@ export class TaskKeys {
       marked[0] ?? this.#targets.focused() ?? this.#targets.forField();
     if (task?.deletedAt === null) {
       clearMarks();
-      RowTyping.addSubTask(controller, task, pointing.groupOf(task.id));
+      RowTyping.addSubTask(controller, task, pressed.groupOf(task.id));
     }
   }
 
@@ -90,7 +90,7 @@ export class TaskKeys {
 
   /** Go to a field of the task: beside its row, or in its details once it is open; of several tasks, to what the bar can change. */
   toField(field: KeyedField): void {
-    const { marked, controller, openId, pointing } = this.#scope;
+    const { marked, controller, openId, pressed } = this.#scope;
     if (marked.length > 0) {
       // A list being edited as text hides what is selected in it.
       if (marked.every((task) => KeyTargets.isListed(task))) {
@@ -107,7 +107,7 @@ export class TaskKeys {
     }
     if (
       task.id !== openId &&
-      RowTyping.pickField(controller, task, field, pointing.groupOf(task.id))
+      RowTyping.pickField(controller, task, field, pressed.groupOf(task.id))
     ) {
       return;
     }
@@ -121,7 +121,7 @@ export class TaskKeys {
 
   /** Open the menu of what has the focus, or else of the task. */
   openMenu(): void {
-    const at = this.#targets.menuPlace();
+    const at = KeyTargets.menuPlace();
     if (at === "panel") {
       Reach.panelMenu();
       return;

@@ -63,7 +63,7 @@ flowchart LR
   as they need a decision and not only a later date.
 - Review asks about one task at a time, missed deadlines first. After two weeks it suggests
   removing the date.
-- The task the pointer comes to is selected, and stays so when the pointer leaves. Keys act on it.
+- The task that was pressed last is highlighted, and keys act on it. The pointer alone changes nothing.
 
 ## 3. Triage the Inbox
 

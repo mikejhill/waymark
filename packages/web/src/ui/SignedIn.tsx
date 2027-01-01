@@ -34,6 +34,20 @@ const ASK_AGAIN_MS = 5_000;
 /** How long the server may take to say so. */
 const PATIENCE_MS = 10_000;
 
+/** How many tries may find no server before the page says so. */
+class Patience {
+  /** As many as take a few seconds, such as a network needs to come back after sleep. */
+  static readonly #tries = 2;
+
+  /** No limit while nobody looks at the page, and none at all once the device says it has no network. */
+  static readonly now = (): number => {
+    if (document.hidden) {
+      return Number.POSITIVE_INFINITY;
+    }
+    return navigator.onLine ? Patience.#tries : 0;
+  };
+}
+
 /** Keep an engine running, and have it sync when the window or the connection comes back. */
 function useRunning(engine: SyncEngine): void {
   useEffect(() => {
@@ -42,10 +56,18 @@ function useRunning(engine: SyncEngine): void {
       void engine.sync();
     };
     const handle = setInterval(refresh, REFRESH_MS);
+    // Not only the focus: a window in sight of another one that has it is looked at too.
+    const look = (): void => {
+      if (!document.hidden) {
+        refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", look);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       clearInterval(handle);
+      document.removeEventListener("visibilitychange", look);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       engine.stop();
@@ -68,6 +90,7 @@ export function SignedIn(props: {
         server: transport.sync,
         storage,
         newId: () => Ids.next(),
+        patience: Patience.now,
       }),
     [user.id, transport, storage],
   );

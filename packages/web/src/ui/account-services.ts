@@ -62,6 +62,7 @@ export class AccountServices implements Services {
       list: async () => transport.integrations.tokens(),
       create: async (name, access, days) =>
         transport.integrations.createToken(name, access, days),
+      rotate: async (id) => transport.integrations.rotateToken(id),
       revoke: async (id) => transport.integrations.revokeToken(id),
     };
     this.webhooks = {

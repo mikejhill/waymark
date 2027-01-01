@@ -387,12 +387,10 @@ export function AddSubTask(props: {
   ) : null;
 }
 
-/** The plus of the highlighted row, and for a finger of every row with sub-tasks. */
+/** The plus of a row: for a mouse, it shows on the highlighted one and the one under the pointer, but takes its room in all. */
 function RowAdd(props: TaskRowProps): ReactElement | null {
   const isParent = props.isParent === true;
-  return (props.selected || isParent) &&
-    !props.trashed &&
-    props.group !== RowTyping.panel ? (
+  return !props.trashed && props.group !== RowTyping.panel ? (
     <AddSubTask
       task={props.task}
       state={props.state}
@@ -493,17 +491,22 @@ function useRowTouch(
   };
 }
 
-/** Opens a sub-task from the details of its task, where a press on its title edits that. */
-function OpenPart(props: { readonly task: Task }): ReactElement {
+/** Opens the details of a task, as a press on its title edits that. */
+export function OpenDetails(props: { readonly task: Task }): ReactElement {
   const controller = useController();
   const { id, title } = props.task;
   return (
     <button
       type="button"
-      className="icon-button open-part"
+      className="icon-button open-details"
+      // A key does it for the task the keys are at.
+      tabIndex={-1}
       aria-label={`Open ${title}`}
       title="Open details. Key: O"
-      onClick={() => {
+      onClick={(event) => {
+        event.stopPropagation();
+        // Or Enter would press it again once the details are closed.
+        event.currentTarget.blur();
         controller.openTask(id);
       }}
     >
@@ -512,7 +515,7 @@ function OpenPart(props: { readonly task: Task }): ReactElement {
   );
 }
 
-/** What a row says, as a button that opens the task, or edits the title of one in the details of another. */
+/** What a row says, as a button that edits its title, or opens the task for a finger. */
 function Body(
   props: TaskRowProps & { readonly touch: TaskTouch },
 ): ReactElement {
@@ -537,13 +540,11 @@ function Body(
             (touch.byTouch(event) && controller.marking()));
         if (adding) {
           controller.toggleMark(task.id);
-        } else if (
-          props.group === RowTyping.panel &&
-          new People(props.state).mayEdit(task.projectId)
-        ) {
-          RowTyping.editTitle(controller, task, props.group);
         } else {
-          controller.openTask(task.id);
+          RowTyping.press(controller, task, props.group, {
+            event: event.nativeEvent,
+            isTap: touch.byTouch(event),
+          });
         }
       }}
     >
@@ -584,7 +585,7 @@ function Restore(
   ) : null;
 }
 
-/** A task row; clicking selects it and opens its details, and a finger can swipe or hold it. */
+/** A task row; clicking selects it and edits its title, and a finger can tap it open, swipe it, or hold it. */
 export function TaskRow(props: TaskRowProps): ReactElement {
   const { task } = props;
   const leaving = useIsLeaving(task.id);
@@ -623,11 +624,9 @@ export function TaskRow(props: TaskRowProps): ReactElement {
       ) : (
         <Body {...props} touch={touch} />
       )}
-      {isTyped ? null : <RowAdd {...props} />}
+      <RowAdd {...props} />
+      <OpenDetails task={task} />
       <TaskFold task={task} isParent={props.isParent} />
-      {props.group === RowTyping.panel && !isTyped ? (
-        <OpenPart task={task} />
-      ) : null}
       {props.trashed ? <Restore task={task} state={props.state} /> : null}
     </li>
   );

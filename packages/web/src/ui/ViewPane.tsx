@@ -434,7 +434,6 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       <header className="view-header">
         <h1>{view.title}</h1>
         <ViewCount view={view} viewRef={viewRef} />
-        <PlannedTime view={view} viewRef={viewRef} />
         <ViewActions
           viewRef={viewRef}
           viewKey={props.viewKey}
@@ -455,6 +454,7 @@ export function ViewPane(props: ViewPaneProps): ReactElement {
       </header>
       <QueryBar view={view} viewRef={viewRef} />
       <AboveTasks viewRef={viewRef} state={state} />
+      <PlannedTime view={view} viewRef={viewRef} />
       <FocusOffer viewRef={viewRef} state={state} now={props.now} />
       {choosing && project !== null ? (
         <FromTemplate
