@@ -7727,21 +7727,21 @@ test("UX-183 a press on a task edits its title, and a button opens it", async ({
   browser,
 }) => {
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Net Loft");
-  await Steps.capture(page, "Mend the net");
-  const row = page.locator(".view li.task", { hasText: "Mend the net" });
+  await Steps.newProject(page, "Sail Loft");
+  await Steps.capture(page, "Mend the sail");
+  const row = page.locator(".view li.task", { hasText: "Mend the sail" });
   const details = page.getByRole("complementary", { name: "Task Details" });
   const words = await row.locator(".task-title").boundingBox();
   await page.mouse.click((words?.x ?? 0) + 1, (words?.y ?? 0) + 10);
-  const title = page.getByRole("textbox", { name: "Title of Mend the net" });
+  const title = page.getByRole("textbox", { name: "Title of Mend the sail" });
   await expect(title).toBeFocused();
   // The cursor is where the press was, and not at the end.
   await page.keyboard.type("Now: ");
   await page.keyboard.press("Enter");
-  await expect(row.locator(".task-title")).toHaveText(/^Now: Mend the net$/);
+  await expect(row.locator(".task-title")).toHaveText(/^Now: Mend the sail$/);
   await expect(details).toHaveCount(0);
   await row.hover();
-  await row.getByRole("button", { name: "Open Now: Mend the net" }).click();
+  await row.getByRole("button", { name: "Open Now: Mend the sail" }).click();
   await expect(details).toBeVisible();
   // One Escape closes it.
   await page.keyboard.press("Escape");
@@ -7750,7 +7750,7 @@ test("UX-183 a press on a task edits its title, and a button opens it", async ({
   // Enter is for the title again, and not for the button that was pressed.
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("textbox", { name: "Title of Now: Mend the net" }),
+    page.getByRole("textbox", { name: "Title of Now: Mend the sail" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await Steps.synced(page);
@@ -7769,7 +7769,7 @@ test("UX-184 after a task is done, the keys go on from the one closest to it", a
   page,
 }) => {
   await Accounts.signIn(page);
-  await Steps.newProject(page, "Rope Walk");
+  await Steps.newProject(page, "Hemp Yard");
   await Doings.fillList(
     page,
     "Lay the rope\n  Comb the hemp\n  Spin the yarn\n  Tar the yarn\nSweep the walk\n## Shed\nFix the door\nOil the lock",
@@ -7805,12 +7805,12 @@ test("UX-185 Shift Enter adds a task and opens it", async ({ page }) => {
   await Accounts.signIn(page);
   await Steps.newProject(page, "Chart Room");
   await page.keyboard.press("q");
-  await page.keyboard.type("Fold the charts tomorrow");
+  await page.keyboard.type("Roll the maps tomorrow");
   await page.keyboard.press("Shift+Enter");
   await expect(page.getByRole("dialog", { name: "New Task" })).toHaveCount(0);
   const details = page.getByRole("complementary", { name: "Task Details" });
   await expect(details.getByRole("textbox", { name: "Title" })).toHaveValue(
-    "Fold the charts",
+    "Roll the maps",
   );
   await expect(details.getByRole("button", { name: /^Date:/ })).toContainText(
     "Tomorrow",
@@ -7825,7 +7825,7 @@ test("UX-185 Shift Enter adds a task and opens it", async ({ page }) => {
   );
   await page.keyboard.press("Escape");
   await Steps.open(
-    page.locator(".view li.task", { hasText: "Fold the charts" }).first(),
+    page.locator(".view li.task", { hasText: "Roll the maps" }).first(),
   );
   await expect(details.locator("li.task")).toHaveCount(1);
   await expect(
