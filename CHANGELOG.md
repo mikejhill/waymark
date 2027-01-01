@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.0](https://github.com/mikejhill/waymark/compare/v1.25.0...v1.26.0) (2027-01-01)
+
+
+### Features
+
+* give Waymark a new logo, cobalt colors, and a dark sidebar ([#163](https://github.com/mikejhill/waymark/issues/163)) ([94e31d0](https://github.com/mikejhill/waymark/commit/94e31d016f93e52453c42742a36c5c675c5c8163))
+
 ## [1.25.0](https://github.com/mikejhill/waymark/compare/v1.24.0...v1.25.0) (2027-01-01)
 
 
