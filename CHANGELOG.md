@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/mikejhill/waymark/compare/v1.28.1...v1.29.0) (2027-01-01)
+
+
+### Features
+
+* let API tokens add files to new comments ([#171](https://github.com/mikejhill/waymark/issues/171)) ([8057418](https://github.com/mikejhill/waymark/commit/80574184099a3d2d3881f3166b2da8d47a479ee0))
+
 ## [1.28.1](https://github.com/mikejhill/waymark/compare/v1.28.0...v1.28.1) (2027-01-01)
 
 
