@@ -1,6 +1,6 @@
 /** @file Tests for which key presses are shortcuts, and which are for what has the focus. */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KeyEvents } from "../../src/ui/key-events.ts";
 import { SaveKey } from "../../src/ui/save-key.ts";
@@ -63,6 +63,27 @@ describe("KeyEvents", () => {
     expect(pressed("?", true)).toBe("help");
     expect(KeyEvents.isPrefix(Presses.on("#page", "G"))).toBe(true);
   });
+
+  // With Caps Lock on, a letter comes as a capital without Shift, and small with it.
+  it.each([
+    ["Win32", "Z", false, "undo"],
+    ["Win32", "Y", false, "redo"],
+    ["Win32", "y", false, "redo"],
+    ["Win32", "z", true, null],
+    ["Win32", "K", false, "palette"],
+    ["MacIntel", "Z", false, "undo"],
+    ["MacIntel", "z", true, "redo"],
+    ["MacIntel", "Y", false, null],
+  ] as const)(
+    "undoes and redoes by Shift, and not by Caps Lock: on %s, %s with Shift %s is %s",
+    (platform, key, shiftKey, action) => {
+      vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+      const held =
+        platform === "MacIntel" ? { metaKey: true } : { ctrlKey: true };
+      const event = Presses.on("#page", key, { shiftKey, ...held });
+      expect(Presses.action(event)).toBe(action);
+    },
+  );
 
   it("leaves every key but Search to fields and forms", () => {
     for (const at of ["#field", "#in-form"]) {

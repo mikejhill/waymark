@@ -40,6 +40,17 @@ export const QuickAddScreen = Later.part(
   Later.layout,
 );
 
+/** Nothing, for what is only a help. */
+function Nothing(): null {
+  return null;
+}
+
+export const UnfinishedCard = Later.part(
+  async () => (await import("./UnfinishedCard.tsx")).UnfinishedCard,
+  { waiting: Nothing, missing: Nothing },
+  true,
+);
+
 /** A reminder without its buttons, so that it is told even if their file cannot be had. */
 function PlainReminder(props: { readonly latest: Notification }): ReactElement {
   return (

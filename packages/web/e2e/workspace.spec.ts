@@ -4001,6 +4001,10 @@ test("UX-94 what moves slides to its new place, unless animations are off", asyn
   await toTop(2);
   await expect(rows.first()).toContainText("Slack water");
   await expect.poll(slid).toEqual(["Slack water", "Low water", "High water"]);
+  // A row that still slides is not where it is taken from.
+  await expect
+    .poll(async () => page.evaluate(() => document.getAnimations().length))
+    .toBe(0);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await toTop(2);
@@ -8939,6 +8943,19 @@ test("UX-202 Help has its contents beside it, in groups, and on a phone before i
   await expect(
     contents.getByRole("link", { name: "Typing a Task" }),
   ).toBeInViewport();
+  // With less room they are over the text, which then has all of it, and can be folded away.
+  await expect(contents.getByRole("button")).toBeHidden();
+  await page.setViewportSize({ width: 957, height: 760 });
+  const fold = contents.getByRole("button", { name: "Contents" });
+  await fold.click();
+  await expect(
+    contents.getByRole("link", { name: "Typing a Task" }),
+  ).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(
+    contents.getByRole("link", { name: "Typing a Task" }),
+  ).toBeVisible();
+
   const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/help");
   const links = phone.getByRole("navigation", { name: "Contents" });

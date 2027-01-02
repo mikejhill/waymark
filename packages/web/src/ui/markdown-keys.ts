@@ -102,9 +102,12 @@ export class MarkdownKeys {
       event.getModifierState(each),
     );
     if (held.some((each) => each !== "Shift")) {
+      // A capital without Shift is Caps Lock's.
       const isAlone = held.length === 1 && held[0] !== "Alt";
       return (
-        (isAlone ? MarkdownKeys.#markKeys.get(key)?.(selection) : null) ?? null
+        (isAlone
+          ? MarkdownKeys.#markKeys.get(key.toLowerCase())?.(selection)
+          : null) ?? null
       );
     }
     if (key === "Enter") {

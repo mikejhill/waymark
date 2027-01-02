@@ -250,20 +250,58 @@ dialog.confirm::backdrop {
   font-size: var(--type-detail);
 }
 
-/* The contents stay beside what is read. */
-.help-page {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: var(--space-8);
+/* The contents are over what is read, and can be folded away. */
+.help-contents {
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--rule);
 }
 
-.help-contents {
-  position: sticky;
-  top: calc(var(--stuck) + var(--space-2));
+button.quiet.help-fold {
+  margin-inline-start: calc(var(--space-2) * -1);
+  padding-inline: var(--space-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.help-groups {
   display: grid;
-  align-content: start;
-  align-self: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.help-groups[hidden] {
+  display: none;
+}
+
+/* Where both have room, the contents stay beside it. */
+@container (width >= 52rem) {
+  .help-page {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .help-contents {
+    position: sticky;
+    top: calc(var(--stuck) + var(--space-2));
+    align-self: start;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  button.quiet.help-fold {
+    display: none;
+  }
+
+  .help-groups,
+  .help-groups[hidden] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+  }
 }
 
 .help-contents h3 {
@@ -311,22 +349,31 @@ dialog.confirm::backdrop {
   margin: 0;
 }
 
-@media (max-width: 900px) {
-  .help-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .help-contents {
-    position: static;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    padding-bottom: var(--space-4);
-    border-bottom: 1px solid var(--rule);
+@media (pointer: coarse) {
+  .help-contents a {
+    padding: 7px 0;
   }
 }
 
-@media (max-width: 520px) {
-  .help-contents a {
-    padding: 7px 0;
+@container (width < 30rem) {
+  /* No room for columns: what is typed, what it does, and examples are under each other. */
+  .help-table :is(tbody, tr, td),
+  .help-table .help-group {
+    display: block;
+  }
+
+  .help-table thead {
+    display: none;
+  }
+
+  .help-table tr {
+    padding-block: var(--space-2);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .help-table :is(td, .help-group) {
+    padding: 2px 0;
+    border: 0;
   }
 
   .help-points > div {
@@ -551,7 +598,7 @@ dialog.confirm::backdrop {
 .progress-tiles,
 .progress-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: var(--space-6);
   margin-block: var(--space-4) var(--space-6);
 }
@@ -731,21 +778,28 @@ dialog.confirm::backdrop {
 }
 
 .history li {
-  display: grid;
-  grid-template-columns: 76px 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: 2px var(--space-3);
   margin-inline-start: var(--lane);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
 
+/* Where the project does not fit beside what was done, it is under it. */
+.history li > span:not(.hint) {
+  flex: 1 1 10rem;
+}
+
 .history .hint {
   margin: 0;
+  margin-inline-start: auto;
 }
 
 .history time {
+  flex: 0 0 76px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   font-size: var(--type-detail);
@@ -787,7 +841,7 @@ dialog.confirm::backdrop {
 
 /* The keys, by what they are for: two columns where there is room */
 .shortcuts {
-  columns: 2;
+  columns: 2 18rem;
   column-gap: var(--space-8);
 }
 
@@ -807,11 +861,13 @@ dialog.confirm::backdrop {
   margin: 0;
 }
 
+/* Where a key does not fit beside what it does, it is under it. */
 .shortcuts dl > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 2px var(--space-3);
   padding: 5px 0;
   border-top: 1px solid var(--rule);
 }
@@ -822,6 +878,7 @@ dialog.confirm::backdrop {
 }
 
 .shortcuts dd {
+  flex: 1 1 9rem;
   margin: 0;
 }
 
@@ -851,12 +908,6 @@ dialog.confirm::backdrop {
   margin: 0;
   font-size: var(--type-section);
   font-weight: 600;
-}
-
-@media (width < 760px) {
-  .shortcuts {
-    columns: 1;
-  }
 }
 
 /* Comments: oldest first */
@@ -1485,7 +1536,7 @@ ul.left-out li {
 }
 
 /* A date and the two buttons are read at a glance only on one line; the name gives way. */
-@media (width >= 760px) {
+@container (width >= 44rem) {
   .fact-table td {
     white-space: nowrap;
   }
@@ -1506,8 +1557,8 @@ ul.left-out li {
   }
 }
 
-/* A phone has no room for columns: each token is a block, and each fact has its name in front. */
-@media (width < 760px) {
+/* Without room for columns, each token is a block, and each fact has its name in front. */
+@container (width < 44rem) {
   .start-form .field,
   .start-form .field.wide {
     flex: 1 0 100%;
@@ -1714,7 +1765,7 @@ ul.left-out li {
   background: var(--selected);
 }
 
-@media (width < 760px) {
+@media (pointer: coarse) {
   .manage-row > .tick {
     min-width: 36px;
     margin-inline-end: calc(-1 * var(--space-5));
@@ -1943,7 +1994,9 @@ button.day[aria-pressed="true"] {
   .manage-top {
     top: 56px;
   }
+}
 
+@container (width < 30rem) {
   /* What is typed in has a line of its own. */
   .manage-tools :is(.inline-input, input[type="search"]) {
     width: 100%;

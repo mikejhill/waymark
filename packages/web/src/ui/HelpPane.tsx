@@ -1,8 +1,9 @@
 /** @file The Help screen: how to type a task, find tasks, use the keyboard, and what each part does. */
 
-import { useEffect, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 
 import { HelpTopics, Routes, SyntaxGuide } from "../workspace/index.ts";
+import { FoldMark } from "./Icons.tsx";
 import { ShortcutTables } from "./ShortcutsList.tsx";
 
 const RELEASES = "https://github.com/mikejhill/waymark/releases";
@@ -178,30 +179,45 @@ function PartOf({ id }: { readonly id: string }): ReactElement {
   }
 }
 
-/** The contents, in groups: beside the page where there is room, and staying there. */
+/** The contents, in groups: beside the page where there is room, and staying there, or over it, to be folded away. */
 function Contents(): ReactElement {
+  const [isFolded, setFolded] = useState(false);
   return (
     <nav className="help-contents" aria-label="Contents">
-      {HelpTopics.groups.map(({ title, parts }) => (
-        <div key={title} role="group" aria-label={title}>
-          <h3>{title}</h3>
-          <ul>
-            {parts.map((id) => (
-              <li key={id}>
-                <a
-                  href={Routes.hashOf({ kind: "help", part: id })}
-                  onClick={() => {
-                    // Also when it is the part that was asked for last.
-                    HelpParts.show(id);
-                  }}
-                >
-                  {HelpParts.titleOf(id)}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <button
+        type="button"
+        className="quiet help-fold"
+        aria-expanded={!isFolded}
+        aria-controls="help-groups"
+        onClick={() => {
+          setFolded(!isFolded);
+        }}
+      >
+        <FoldMark folded={isFolded} />
+        Contents
+      </button>
+      <div id="help-groups" className="help-groups" hidden={isFolded}>
+        {HelpTopics.groups.map(({ title, parts }) => (
+          <div key={title} role="group" aria-label={title}>
+            <h3>{title}</h3>
+            <ul>
+              {parts.map((id) => (
+                <li key={id}>
+                  <a
+                    href={Routes.hashOf({ kind: "help", part: id })}
+                    onClick={() => {
+                      // Also when it is the part that was asked for last.
+                      HelpParts.show(id);
+                    }}
+                  >
+                    {HelpParts.titleOf(id)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

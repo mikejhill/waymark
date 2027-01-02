@@ -1,13 +1,14 @@
 /* Calendar: only priority is painted */
 .cal-pages {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
 .cal-pages h2 {
-  flex: 1;
+  flex: 1 1 10rem;
   margin: 0;
   font-size: var(--type-section);
 }
@@ -30,7 +31,19 @@
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
-  overflow: hidden;
+  overflow: auto hidden;
+}
+
+/* A day keeps the room for a few words: where seven do not fit, they are moved sideways. */
+.cal-hours > * {
+  min-width: calc(60px + var(--days) * 4.5rem);
+}
+
+/* The hours stay beside the days that are moved. */
+.cal-gutter {
+  z-index: 1;
+  translate: var(--moved, 0);
+  background: var(--paper);
 }
 
 .cal-row {
@@ -75,7 +88,7 @@
 }
 
 /* A narrow month has the number under the weekday, so neighbors do not run together. */
-@media (width < 760px) {
+@container (width < 30rem) {
   .cal-cell .cal-day-name {
     width: min-content;
     white-space: normal;
@@ -255,9 +268,9 @@
   font-size: var(--type-detail);
 }
 
-@media (width < 760px) {
+@container (width < 30rem) {
   .cal-main {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
   }
 

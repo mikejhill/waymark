@@ -574,7 +574,7 @@ function Restore(
   return new TrashContents(state).mayRestore({ kind: "task", id: task.id }) ? (
     <button
       type="button"
-      className="quiet"
+      className="quiet restore"
       onClick={(event) => {
         event.stopPropagation();
         controller.run(

@@ -442,6 +442,20 @@ kbd {
 
 /* Layout */
 
+/*
+ * What is in a page, in the details of a task, or in a dialog asks how wide that is, and not the window
+ * (decision 0043): under 30rem, under 44rem, and from 52rem. Only what these are in asks for the window:
+ * under 760px it is a phone, and under 1080px the sidebar makes room for an open task.
+ */
+.view,
+.panel,
+.quick-add,
+.palette,
+.shortcuts-card,
+.viewer {
+  container-type: inline-size;
+}
+
 /* Nothing of its own: it is there to be hidden as a whole. */
 .workspace {
   display: contents;
@@ -891,7 +905,7 @@ button.icon-button.add:hover {
   scrollbar-gutter: stable;
   /* What the keys go to stays clear of what sticks to the top. */
   scroll-padding-top: calc(var(--stuck) + var(--stuck-section));
-  padding: var(--space-2) clamp(var(--space-4), 5vw, 72px) 96px;
+  padding: var(--space-2) clamp(var(--space-4), 7%, 72px) 96px;
 }
 
 /* Every part of a page has the same two edges, whatever margins it has elsewhere. */
@@ -1922,7 +1936,7 @@ button.capture-add {
   color: var(--ink-2);
 }
 
-@media (max-width: 720px) {
+@container (width < 30rem) {
   .group.project,
   .group.within {
     --step: 12px;
@@ -2111,6 +2125,21 @@ a.group-name:hover {
   background: transparent;
 }
 
+/* The button of a deleted task is under its name where it would squeeze it. */
+.task.task:has(> .restore) {
+  --acts: 0px;
+
+  flex-wrap: wrap;
+}
+
+.task:has(> .restore) > .task-body {
+  flex-basis: 12rem;
+}
+
+.task > .restore {
+  margin-inline-start: auto;
+}
+
 /* A title being typed in its row looks as it did, with a line under it. */
 .row-title {
   display: block;
@@ -2248,8 +2277,8 @@ a.group-name:hover {
   margin-inline-start: auto;
 }
 
-/* Small enough on a phone for a date, a label, and the project to share a line. */
-@media (max-width: 720px) {
+/* Small enough for a date, a label, and the project to share a line where there is little room. */
+@container (width < 30rem) {
   .task-meta {
     gap: var(--space-2);
     row-gap: 0;
@@ -3078,8 +3107,8 @@ textarea.description-field:focus {
   white-space: nowrap;
 }
 
-/* On a phone, what is searched for needs the room of what is searched through. */
-@media (width < 760px) {
+/* What is searched for needs the room of what is searched through. */
+@container (width < 30rem) {
   .found section[aria-label="Go On"] li:first-child .hint {
     display: none;
   }
@@ -3284,16 +3313,9 @@ button.icon-button.quick-close {
   z-index: 9;
 }
 
-/* Beside the bar for selected tasks, or over it where there is no room. */
+/* Over the bar for selected tasks. */
 .bulk-bar ~ .toast {
-  max-width: calc(50vw - 385px);
-}
-
-@media (width < 1240px) {
-  .bulk-bar ~ .toast {
-    bottom: calc(var(--space-6) + 104px);
-    max-width: min(480px, calc(100vw - var(--sidebar) - 2 * var(--space-4)));
-  }
+  bottom: calc(var(--space-6) + 104px);
 }
 
 /* A long word wraps, so the buttons stay within reach. */
