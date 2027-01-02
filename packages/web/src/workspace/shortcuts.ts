@@ -59,6 +59,24 @@ export interface KeyPress {
   readonly alt: boolean;
 }
 
+/** The key that redoes: the one that the system's own programs have for it. */
+export class RedoKey {
+  /** What is pressed with Ctrl, or Command: a capital is with Shift. */
+  static key(): string {
+    return RedoKey.#isMac() ? "Z" : "y";
+  }
+
+  /** How it is written. */
+  static label(): string {
+    return RedoKey.#isMac() ? "Cmd Shift Z" : "Ctrl Y";
+  }
+
+  /** Whether this is a Mac, or an iPad with a keyboard, where browsers open the history with Y. */
+  static #isMac(): boolean {
+    return /^(?:Mac|iP)/.test(globalThis.navigator.platform);
+  }
+}
+
 /** What each key does. */
 export class Shortcuts {
   static readonly #single: ReadonlyMap<string, ShortcutAction> = new Map([
@@ -110,7 +128,6 @@ export class Shortcuts {
   static readonly #withCtrl: ReadonlyMap<string, ShortcutAction> = new Map([
     ["k", "palette"],
     ["z", "undo"],
-    ["Z", "redo"],
     ["arrowup", "moveUp"],
     ["arrowdown", "moveDown"],
     ["arrowright", "indent"],
@@ -124,11 +141,13 @@ export class Shortcuts {
     }
     if (press.ctrl) {
       const { key } = press;
-      return (
-        Shortcuts.#withCtrl.get(key) ??
-        Shortcuts.#withCtrl.get(key.toLowerCase()) ??
-        null
-      );
+      if (key === RedoKey.key()) {
+        return "redo";
+      }
+      // With Shift, Z never undoes: where it does not redo, it is no key at all.
+      return key === "Z"
+        ? null
+        : (Shortcuts.#withCtrl.get(key.toLowerCase()) ?? null);
     }
     return (
       (afterG ? Shortcuts.#afterG : Shortcuts.#single).get(press.key) ?? null

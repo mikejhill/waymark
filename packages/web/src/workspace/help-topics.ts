@@ -1,5 +1,7 @@
 /** @file What the Help page explains, which only that page needs. */
 
+import { RedoKey } from "./shortcuts.ts";
+
 /** One thing to know: what it is about, and what there is to say, as short as it can be. */
 type HelpPoint = readonly [about: string, text: string];
 
@@ -64,7 +66,7 @@ export class HelpTopics {
         ],
         [
           "Undo and Redo",
-          "Ctrl Z takes back the last change, and Ctrl Shift Z does it again. Deleted things stay in Trash for 30 days.",
+          `Ctrl Z takes back the last change, and ${RedoKey.label()} does it again. Deleted things stay in Trash for 30 days.`,
         ],
       ],
     },

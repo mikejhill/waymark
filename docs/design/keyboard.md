@@ -17,8 +17,9 @@ not only because a letter is free. `?` in the app lists every key, and
    Enter and `O` are always for the highlighted one.
 4. **Nothing needs a key.** Whatever a key does, a pointer and a finger can do too.
 5. **The browser keeps its keys.** Alt with an arrow stays Back and Forward.
-6. **Shift is the other side of a key.** `E` completes, `Shift E` completes as of another day; `Ctrl Z`
-   undoes, `Ctrl Shift Z` redoes. Both of those are the text's own while something is typed.
+6. **Shift is the other side of a key.** `E` completes, `Shift E` completes as of another day;
+7. **Undo and redo are the system's.** `Ctrl Z` undoes and `Ctrl Y` redoes; on a Mac, where browsers open
+   the history with Y, `Cmd Shift Z` does. While something is typed, they are the text's own.
 
 ## Levels
 

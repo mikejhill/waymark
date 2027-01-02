@@ -73,15 +73,13 @@
 
   /* A trace of the accent: what is chosen */
   --tint-strong: color-mix(in srgb, var(--accent) 13%, var(--paper));
-  /* Where the keys are: gray, as the accent is for what is selected */
+  /* The choice that Enter takes */
   --here: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  /* Around the row the keys are at: in ink, as the accent is for what is selected or typed in */
+  --here-line: var(--ink-3);
   --selected: light-dark(
     color-mix(in srgb, var(--fill) 12%, transparent),
     color-mix(in srgb, var(--fill) 28%, transparent)
-  );
-  --selected-here: light-dark(
-    color-mix(in srgb, var(--fill) 16%, transparent),
-    color-mix(in srgb, var(--fill) 32%, transparent)
   );
 
   /* How much of the top is taken while a list scrolls: the name of the page, and of a section */
@@ -143,7 +141,6 @@
   --fill-ink: var(--accent-ink);
   --place: color-mix(in srgb, var(--accent) 26%, transparent);
   --selected: color-mix(in srgb, var(--fill) 12%, transparent);
-  --selected-here: color-mix(in srgb, var(--fill) 13%, transparent);
 }
 
 :root[data-theme="light"] {
@@ -1221,13 +1218,6 @@ code.query-chip {
   margin-top: 0;
 }
 
-/* The line the keys are at looks like the task they are at. */
-.add-stop:focus {
-  outline: 0;
-  border-radius: var(--radius);
-  background: var(--here);
-}
-
 /* A button where a line will be, so its words start where a task's would. */
 button.quiet.add-button {
   justify-content: flex-start;
@@ -1835,19 +1825,6 @@ button.capture-add {
   white-space: nowrap;
 }
 
-/* The section the keys are at looks like the task they are at. */
-.group-heading:focus {
-  outline: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--here);
-}
-
-.table-group:focus,
-.table-group:focus th {
-  outline: 0;
-  background: var(--here);
-}
-
 /* The mark that folds a section is on the axis of the checkboxes, and its name on that of the titles. */
 .icon-button.section-fold {
   width: 24px;
@@ -2071,20 +2048,20 @@ a.group-name:hover {
   background: var(--softer);
 }
 
-/* Where the keys are: gray, with a pointer at its edge. What is selected is in the accent. */
-.task.selected {
-  background: var(--here);
+/* Where the keys are: a line around the row, within it. What is selected is filled with the accent. */
+.task.selected,
+.task-table tr.selected,
+.cal-task.selected,
+.group-heading:focus,
+.table-group:focus,
+.add-stop:focus {
+  outline: 2px solid var(--here-line);
+  outline-offset: -2px;
 }
 
-.task.selected::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--route) - 5px);
-  inset-inline-start: 0;
-  width: 6px;
-  height: 12px;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+/* Words in a line with a border would look like a text box. */
+.add-stop:focus {
+  background: var(--here);
 }
 
 /* The row says it already; Shift held for a press would also have the browser draw a box. */
@@ -2575,13 +2552,15 @@ a.group-name:hover {
   padding-inline: 0;
 }
 
-/* Sub-tasks start at the panel's edge, like everything else in it. */
-.panel .task {
-  padding-inline-start: 0;
+/* Sub-tasks start at the panel's edge, like everything else in it, with room for the line around one. */
+.panel .tasks {
+  margin-inline-start: calc(var(--space-2) * -1);
 }
 
-.panel .task.selected::after {
-  inset-inline-start: -10px;
+/* Its plus is under their checkboxes. */
+.panel button.quiet.add-button {
+  width: calc(100% + var(--space-2));
+  margin-inline-start: calc(var(--space-2) * -1);
 }
 
 .panel .group-heading {
@@ -3452,16 +3431,13 @@ button.icon-button.quick-close {
 /* Selected rows join into one block (G4). */
 .task.marked {
   background: var(--selected);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-/* The one the keys act on, among those selected */
-.task.selected.marked {
-  background: var(--selected-here);
-}
-
-.task.selected.marked::after {
-  inset-inline-start: 2px;
+/* Windows takes every other color away in its contrast themes. */
+@media (forced-colors: active) {
+  :root:root {
+    --selected: SelectedItem;
+  }
 }
 
 /* What can be done with the selected tasks: the count on top, the actions under it. */
@@ -3635,7 +3611,7 @@ button.bulk-action:hover,
   padding-inline: var(--space-2);
 }
 
-.board .task:not(.selected, .marked) {
+.board .task:not(.marked) {
   background: var(--card);
 }
 

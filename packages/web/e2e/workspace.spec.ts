@@ -3298,9 +3298,9 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
       .locator("main .task", { hasText: title })
       .last()
       .evaluate((row) => {
-        const { borderTopWidth, backgroundColor } = getComputedStyle(row);
-        const { clipPath } = getComputedStyle(row, "::after");
-        return [borderTopWidth, clipPath, backgroundColor] as const;
+        const { borderTopWidth, backgroundColor, outlineStyle } =
+          getComputedStyle(row);
+        return [borderTopWidth, outlineStyle, backgroundColor] as const;
       });
   expect((await look("Post two"))[0]).toBe("1px");
 
@@ -3312,11 +3312,14 @@ test("UX-72 tasks in a list are told apart, and so is the one the keys act on", 
       .locator(".task-body")
       .click({ modifiers: ["Control"] });
   }
-  const [, pointer, tint] = await look("Post two");
-  const [, otherPointer, otherTint] = await look("Post one");
-  expect(pointer).toContain("polygon");
-  expect(otherPointer).toBe("none");
-  expect(tint).not.toBe(otherTint);
+  // Both are filled alike, and only the one the keys act on has a line around it.
+  await expect
+    .poll(
+      async () => (await look("Post two"))[2] === (await look("Post one"))[2],
+    )
+    .toBe(true);
+  expect((await look("Post two"))[1]).toBe("solid");
+  expect((await look("Post one"))[1]).toBe("none");
 
   // A menu opened with a key takes the keys after it, and the list of keys covers the bar.
   await page.keyboard.press("p");
@@ -3524,7 +3527,7 @@ test("UX-77 a task edited as text is saved with a button", async ({ page }) => {
   await Steps.synced(page);
 });
 
-test("UX-78 the mark leads home, the menu leaves the bar in place, and search marks its choice like a task", async ({
+test("UX-78 the mark leads home, the menu leaves the bar in place, and search marks its choice with a fill", async ({
   page,
   browser,
 }) => {
@@ -3546,18 +3549,13 @@ test("UX-78 the mark leads home, the menu leaves the bar in place, and search ma
   await expect(choice).toHaveCount(1);
   const looks = await choice.evaluate((one) => {
     const { boxShadow, backgroundColor } = getComputedStyle(one);
-    const list = document.createElement("ul");
-    list.className = "tasks";
-    const task = document.createElement("li");
-    task.className = "task selected";
-    list.append(task);
-    document.body.append(list);
-    const own = getComputedStyle(task).backgroundColor;
-    list.remove();
-    return { boxShadow, backgroundColor, own };
+    const { backgroundColor: other } = getComputedStyle(
+      document.querySelector(".palette li button:not(.active)") ?? one,
+    );
+    return { boxShadow, backgroundColor, other };
   });
   expect(looks.boxShadow).toBe("none");
-  expect(looks.backgroundColor).toBe(looks.own);
+  expect(looks.backgroundColor).not.toBe(looks.other);
   await phone.keyboard.press("Escape");
   await close();
 });
@@ -7239,7 +7237,7 @@ test("UX-193 terms of a filter with a space between them all have to match", asy
   await expect(titles).toHaveText(["Fold the genoa"]);
 });
 
-test("UX-194 selecting with Shift draws no box around a task or its title", async ({
+test("UX-194 selecting with Shift draws no box around a title, nor around a task the keys are not at", async ({
   page,
 }) => {
   await Accounts.signIn(page);
@@ -7260,8 +7258,11 @@ test("UX-194 selecting with Shift draws no box around a task or its title", asyn
   const last = rows.nth(1);
   await expect(last).toHaveClass(/selected/);
   await expect(last.locator(".task-body")).toHaveCSS("outline-style", "none");
-  // A stripe at its start, and nothing at its other sides.
-  await expect(last).toHaveCSS("box-shadow", /3px 0px 0px 0px inset$/);
+  await expect(last).toHaveCSS("outline-style", "solid");
+  for (const at of [0, 2]) {
+    await expect(rows.nth(at)).toHaveCSS("outline-style", "none");
+    await expect(rows.nth(at)).toHaveCSS("box-shadow", "none");
+  }
   await page.keyboard.press("Escape");
 });
 
@@ -7375,21 +7376,20 @@ test("UX-197 the task the keys are at does not look like one that is selected", 
       .click({ modifiers: ["Control"] });
     await Steps.light(rows.last());
     await page.mouse.move(0, 0);
-    const looks = async (row: Locator): Promise<readonly string[]> =>
-      row.evaluate((one) => {
-        const { backgroundColor, boxShadow } = getComputedStyle(one);
-        return [
-          backgroundColor,
-          boxShadow === "none" ? "no stripe" : "stripe",
-          getComputedStyle(one, "::after").content === "none"
-            ? "no pointer"
-            : "pointer",
-        ];
-      });
-    const [marked, at] = [await looks(rows.first()), await looks(rows.last())];
-    expect(marked.slice(1)).toStrictEqual(["stripe", "no pointer"]);
-    expect(at.slice(1)).toStrictEqual(["no stripe", "pointer"]);
-    expect(marked[0]).not.toBe(at[0]);
+    const clear = "rgba(0, 0, 0, 0)";
+    // Filled, without a line; and a line within the row, without a fill.
+    await expect(rows.first()).not.toHaveCSS("background-color", clear);
+    await expect(rows.first()).toHaveCSS("outline-style", "none");
+    await expect(rows.last()).toHaveCSS("background-color", clear);
+    await expect(rows.last()).toHaveCSS("outline", /^2px solid /);
+    await expect(rows.last()).toHaveCSS("outline-offset", "-2px");
+    // Nothing is beside the checkbox of either.
+    for (const row of [rows.first(), rows.last()]) {
+      expect(
+        await row.evaluate((one) => getComputedStyle(one, "::after").content),
+      ).toBe("none");
+      await expect(row).toHaveCSS("box-shadow", "none");
+    }
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
   }
@@ -9118,12 +9118,12 @@ test("UX-206 what was undone can be redone, step by step, with the keys", async 
   await expect(rows).toHaveText([/Whip the painter/]);
   await page.keyboard.press("Control+z");
   await expect(rows).toHaveCount(2);
-  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+y");
   await expect(message).toContainText("Redid: ");
   await expect(rows).toHaveText([/Whip the painter/]);
-  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+y");
   await expect(rows).toHaveCount(0);
-  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+y");
   await expect(message).toContainText("Nothing to redo.");
   // Redoing is a step that can be undone, and so on.
   await page.keyboard.press("Control+z");
@@ -9146,7 +9146,7 @@ test("UX-206 what was undone can be redone, step by step, with the keys", async 
   await expect(line).toHaveValue("Tar");
   await page.keyboard.press("Control+z");
   await expect(line).not.toHaveValue("Tar");
-  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+y");
   await expect(line).toHaveValue("Tar");
   await expect(rows).toHaveText([/Whip the painter/]);
   // Something new ends what could be redone.
@@ -9154,7 +9154,7 @@ test("UX-206 what was undone can be redone, step by step, with the keys", async 
   await line.press("Enter");
   await expect(rows).toHaveCount(2);
   await Steps.blur(page);
-  await page.keyboard.press("Control+Shift+Z");
+  await page.keyboard.press("Control+y");
   await expect(message).toContainText("Nothing to redo.");
   await expect(rows).toHaveCount(2);
   await Steps.synced(page);
