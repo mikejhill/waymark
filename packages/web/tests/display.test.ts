@@ -1,8 +1,9 @@
 /** @file Tests for task lines, routes, and the keyboard map. */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  RedoKey,
   Shortcuts,
   ProjectActions,
   TaskLineActions,
@@ -98,11 +99,25 @@ describe("actionFor", () => {
     expect(Shortcuts.actionFor(press("ArrowDown"), false)).toBe("next");
     expect(Shortcuts.actionFor(press("K", true), false)).toBe("palette");
     expect(Shortcuts.actionFor(press("z", true), false)).toBe("undo");
-    expect(Shortcuts.actionFor(press("Z", true), false)).toBe("redo");
     expect(Shortcuts.actionFor(press("t"), true)).toBe("goToday");
     expect(Shortcuts.actionFor(press("x"), true)).toBeNull();
     expect(Shortcuts.actionFor(press("d"), false)).toBe("due");
     expect(Shortcuts.actionFor(press("D"), false)).toBe("deadline");
+  });
+
+  it.each([
+    ["Win32", "y", "Ctrl Y"],
+    ["Linux x86_64", "y", "Ctrl Y"],
+    ["MacIntel", "Z", "Cmd Shift Z"],
+    ["iPad", "Z", "Cmd Shift Z"],
+  ])("redoes on %s with %s alone", (platform, key, label) => {
+    vi.stubGlobal("navigator", { platform });
+    const other = key === "y" ? "Z" : "y";
+    expect(Shortcuts.actionFor(press(key, true), false)).toBe("redo");
+    expect(Shortcuts.actionFor(press(other, true), false)).toBeNull();
+    expect(Shortcuts.actionFor(press("z", true), false)).toBe("undo");
+    expect(RedoKey.label()).toBe(label);
+    vi.unstubAllGlobals();
   });
 
   it("gives every action one key, but for searching while typing", () => {

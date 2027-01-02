@@ -20,8 +20,8 @@ class Colors {
     ["#465d6b", "#8fa9b8"],
     ["#0b5a61", "#7ccbd2"],
   ] as const;
-  /** How strong the fill is behind a selected task, and behind the one of them that the keys are at. */
-  static readonly #selected = { cobalt: [12, 16, 28, 32], other: [12, 13] };
+  /** How strong the fill is behind a selected task. */
+  static readonly #selected = { cobalt: [12, 28], other: 12 } as const;
 
   /** Text and the surface it sits on, where contrast is below WCAG AA. */
   static tooFaint(palette: Palette, side: 0 | 1): string[] {
@@ -41,7 +41,7 @@ class Colors {
       .map(([ink, surface]) => `${ink} on ${surface}`);
   }
 
-  /** What a row stands on: where the keys are, where it is selected, and both. */
+  /** What a row stands on: where it is the choice that Enter takes, and where it is selected. */
   static #rows({ id, colors }: Palette, side: 0 | 1): readonly string[] {
     const paper = colors["--paper"][side];
     const isFirst = id === "cobalt";
@@ -49,12 +49,24 @@ class Colors {
       ? (["#2c46d8", "#3e5af0"] as const)[side]
       : colors["--accent"][side];
     const strong = isFirst
-      ? Colors.#selected.cobalt.slice(side * 2, side * 2 + 2)
+      ? Colors.#selected.cobalt[side]
       : Colors.#selected.other;
     return [
       Colors.#mix(colors["--ink"][side], paper, 10),
-      ...strong.map((percent) => Colors.#mix(fill, paper, percent)),
+      Colors.#mix(fill, paper, strong),
     ];
+  }
+
+  /** How well the line around the row the keys are at is seen, on a plain row, a card, and a selected row. */
+  static aroundRow(palette: Palette, side: 0 | 1): number {
+    const { colors } = palette;
+    return Math.min(
+      ...[
+        colors["--paper"][side],
+        colors["--card"][side],
+        ...Colors.#rows(palette, side),
+      ].map((ground) => Colors.#contrast(colors["--ink-3"][side], ground)),
+    );
   }
 
   /** So many percent of a color in another. */
@@ -134,16 +146,18 @@ describe("palettes", () => {
       // Much more than the 1.2 of a line that is only guessed at, and less than a grid.
       expect(between).toBeGreaterThanOrEqual(1.5);
       expect(around).toBeGreaterThanOrEqual(3);
+      expect(Colors.aroundRow(palette, side)).toBeGreaterThanOrEqual(3);
     }
   });
 
   it("tints selected tasks as strongly as the tests of their text assume", () => {
     expect(css.match(/var\(--fill\) \d+%, transparent/g)).toStrictEqual(
-      [12, 28, 16, 32, 12, 13].map(
+      [12, 28, 12].map(
         (percent) => `var(--fill) ${String(percent)}%, transparent`,
       ),
     );
     expect(css).toContain("--here: color-mix(in srgb, var(--ink) 10%");
+    expect(css).toContain("--here-line: var(--ink-3);");
   });
 
   it.each(Palettes.all)("can be read in the sidebar: $name", (palette) => {

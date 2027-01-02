@@ -1,5 +1,7 @@
 /** @file Every shortcut as it is listed, for the list of them and the search (P5). */
 
+import { RedoKey } from "./shortcuts.ts";
+
 /** One shortcut, as it is listed. */
 interface Shortcut {
   readonly keys: string;
@@ -24,7 +26,7 @@ export class ShortcutList {
         { keys: "/", description: "Search or run a command" },
         { keys: "Ctrl K", description: "Search, also while typing" },
         { keys: "Ctrl Z", description: "Undo" },
-        { keys: "Ctrl Shift Z", description: "Redo" },
+        { keys: RedoKey.label(), description: "Redo" },
         { keys: "?", description: "Show these shortcuts" },
         { keys: "M", description: "Open the More menu" },
         { keys: "V", description: "Open the Display menu" },

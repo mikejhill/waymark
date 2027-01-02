@@ -1185,36 +1185,8 @@ dialog.confirm::backdrop {
   text-align: start;
 }
 
-/* As in a list: gray with a pointer where the keys are, and the accent for what is selected */
-.task-table tr.selected {
-  background: var(--here);
-}
-
 .task-table tr.marked {
   background: var(--selected);
-}
-
-.task-table tr.marked > :first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.task-table tr.selected.marked {
-  background: var(--selected-here);
-}
-
-.task-table tr.selected > :first-child {
-  position: relative;
-}
-
-.task-table tr.selected > :first-child::after {
-  content: "";
-  position: absolute;
-  top: calc(50% - 6px);
-  inset-inline-start: 0;
-  width: 6px;
-  height: 12px;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .task-table tr.done .table-title {

@@ -98,6 +98,7 @@ export { ShortcutList } from "./shortcut-list.ts";
 export {
   type KeyedField,
   type ShortcutAction,
+  RedoKey,
   Shortcuts,
 } from "./shortcuts.ts";
 export {
