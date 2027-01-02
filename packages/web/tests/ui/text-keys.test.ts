@@ -205,3 +205,14 @@ describe("MarkdownKeys", () => {
     expect(box.marked).toBe(to);
   });
 });
+
+describe("MarkdownKeys with Caps Lock", () => {
+  it("makes words bold and italic all the same, but not with Shift", () => {
+    const box = new Box("|word|");
+    for (const key of ["b", "B"]) {
+      expect(box.change(key, { ctrlKey: true })?.words).toBe("**word**");
+    }
+    expect(box.change("I", { ctrlKey: true })?.words).toBe("*word*");
+    expect(box.change("B", { ctrlKey: true, shiftKey: true })).toBeNull();
+  });
+});

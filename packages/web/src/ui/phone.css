@@ -15,6 +15,23 @@
     --stuck: 56px;
   }
 
+  /*
+   * A page and a dialog are as wide as the window, which is asked instead: in browsers from before 2025,
+   * what comes up from the bottom would otherwise be at the bottom of the page, and not of the screen.
+   */
+  :root {
+    container-type: inline-size;
+  }
+
+  .view,
+  .panel,
+  .quick-add,
+  .palette,
+  .shortcuts-card,
+  .viewer {
+    container-type: normal;
+  }
+
   /* A window for one new task has no bar. */
   :root[data-alone] {
     --tabs: env(safe-area-inset-bottom);

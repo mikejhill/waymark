@@ -29,8 +29,8 @@ export default defineConfig({
         },
       },
     ],
-    // Read the real stylesheet, so tests can compare palettes with it.
-    css: { include: [/styles\.css/] },
+    // Read the real stylesheets, so tests can look at what is in them.
+    css: { include: [/\.css/] },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

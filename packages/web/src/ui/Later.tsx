@@ -42,8 +42,8 @@ function MissingField(): ReactElement {
 
 /** What stands in for a part of the later file: while it is on its way, and when it cannot be had. */
 export interface StandIn<P> {
-  readonly waiting: (props: P) => ReactElement;
-  readonly missing: (props: P) => ReactElement;
+  readonly waiting: (props: P) => ReactElement | null;
+  readonly missing: (props: P) => ReactElement | null;
 }
 
 /** Makes stand-ins for screens and fields whose file comes later. */

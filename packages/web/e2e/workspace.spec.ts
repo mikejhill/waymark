@@ -8939,6 +8939,19 @@ test("UX-202 Help has its contents beside it, in groups, and on a phone before i
   await expect(
     contents.getByRole("link", { name: "Typing a Task" }),
   ).toBeInViewport();
+  // With less room they are over the text, which then has all of it, and can be folded away.
+  await expect(contents.getByRole("button")).toBeHidden();
+  await page.setViewportSize({ width: 957, height: 760 });
+  const fold = contents.getByRole("button", { name: "Contents" });
+  await fold.click();
+  await expect(
+    contents.getByRole("link", { name: "Typing a Task" }),
+  ).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(
+    contents.getByRole("link", { name: "Typing a Task" }),
+  ).toBeVisible();
+
   const { phone, close } = await Doings.openPhone(browser);
   await phone.goto("/#/help");
   const links = phone.getByRole("navigation", { name: "Contents" });

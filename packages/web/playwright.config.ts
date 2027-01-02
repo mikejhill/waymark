@@ -32,7 +32,7 @@ class Runs {
         { name: "contract", testMatch: "workspace.spec.ts" },
         {
           name: "design",
-          testMatch: "design.spec.ts",
+          testMatch: ["design.spec.ts", "widths.spec.ts"],
           dependencies: ["contract"],
         },
         {

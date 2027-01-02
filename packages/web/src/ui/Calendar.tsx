@@ -406,10 +406,26 @@ function Hours(
       element.scrollTop = hour.offsetTop;
     }
   }, []);
+  const start = props.days.map(({ date }) => Dates.format(date)).join();
+  useEffect(() => {
+    // Where the days are moved sideways, today is in sight.
+    const days = scroller.current?.parentElement;
+    const today = days?.querySelector(".today");
+    if (days instanceof Element && today instanceof Element) {
+      days.scrollBy({
+        left:
+          today.getBoundingClientRect().right -
+          days.getBoundingClientRect().right,
+      });
+    }
+  }, [start]);
   return (
     <div
       className={`cal-hours${props.days.length > 1 ? " several" : ""}`}
       style={{ "--days": props.days.length }}
+      onScroll={({ currentTarget: { scrollLeft, style } }) => {
+        style.setProperty("--moved", `${String(scrollLeft)}px`);
+      }}
     >
       <div className="cal-row">
         <span className="cal-gutter" />

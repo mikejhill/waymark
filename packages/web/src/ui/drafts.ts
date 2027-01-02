@@ -29,7 +29,7 @@ export interface UnfinishedText {
 }
 
 /** A new task left unfinished in a line that is not on the screen. */
-interface LeftBehind {
+export interface LeftBehind {
   readonly key: string;
   readonly line: UnfinishedLine;
 }

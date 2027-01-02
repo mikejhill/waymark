@@ -83,6 +83,13 @@ The name of the page, its buttons, and the name of the section stay at the top w
 and what the keys go to is never behind them. An open task never squeezes the list: under 1080 px the
 sidebar makes room for it, and under 760 px it has the whole screen.
 
+### G11. A Page Fits the Room It Has
+
+What is on a page, in the details of a task, or in a dialog asks how wide that is, and never the window
+([decision 0043](../decisions/0043-widths.md)). There are three sizes: narrow (under 30 rem), medium (under
+44 rem), and wide (from 52 rem). Columns come from what is in them, no column of text has fewer than about 20
+letters on a line, and where a label and its value do not fit side by side, the value goes below.
+
 ## Tokens
 
 Values live in `packages/web/src/ui/styles.css` and `packages/web/src/workspace/palettes.ts`.
