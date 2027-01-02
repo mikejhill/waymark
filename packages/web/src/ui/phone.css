@@ -203,6 +203,17 @@
     gap: 0;
   }
 
+  /* The filters of the audit trail have a line of their own where they do not fit. */
+  main.view:not(.manage) > .view-header:has(select) {
+    flex-wrap: wrap;
+  }
+
+  .view-actions:has(select) {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
   /* An icon has the room its word would take. */
   .view-actions .menu-sign {
     display: inline-flex;

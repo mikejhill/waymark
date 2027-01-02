@@ -138,6 +138,16 @@ test("UX-209 every page fits at any width, with nothing squeezed, cut off, or co
     page,
     "Refit of the Harbor Workshop and the Boat Shed behind It",
   );
+  // With someone else there, the audit trail has one more filter.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const share = page.getByRole("group", { name: "Share" });
+  await share.getByRole("button", { name: "Add Someone New" }).click();
+  await share
+    .getByRole("textbox", { name: "Name" })
+    .fill("Bartholomew Featherstonehaugh-Cholmondeley");
+  await page.keyboard.press("Enter");
+  await expect(share.getByRole("listitem")).toHaveCount(2);
+  await page.keyboard.press("Escape");
   await Steps.pressMore(page, "Save as template");
   for (const place of PLACES) {
     await Widths.open(page, place);
