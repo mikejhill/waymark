@@ -4001,6 +4001,10 @@ test("UX-94 what moves slides to its new place, unless animations are off", asyn
   await toTop(2);
   await expect(rows.first()).toContainText("Slack water");
   await expect.poll(slid).toEqual(["Slack water", "Low water", "High water"]);
+  // A row that still slides is not where it is taken from.
+  await expect
+    .poll(async () => page.evaluate(() => document.getAnimations().length))
+    .toBe(0);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await toTop(2);
