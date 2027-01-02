@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.0](https://github.com/mikejhill/waymark/compare/v1.31.0...v1.32.0) (2027-01-02)
+
+
+### Features
+
+* fit every page to the room it has ([#184](https://github.com/mikejhill/waymark/issues/184)) ([c782087](https://github.com/mikejhill/waymark/commit/c7820875d7cf2d4798a69e5796118c717709ad18))
+* redo with ctrl y, outline the focused row ([#182](https://github.com/mikejhill/waymark/issues/182)) ([4aa0dbc](https://github.com/mikejhill/waymark/commit/4aa0dbca01bdcb81c2a920be9f17bfb2f50c59c2))
+
 ## [1.31.0](https://github.com/mikejhill/waymark/compare/v1.30.0...v1.31.0) (2027-01-01)
 
 
